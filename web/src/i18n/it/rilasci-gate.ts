@@ -17,11 +17,13 @@ export default {
   "rilasci.desk.planned": "Previsti dal piano",
   "rilasci.desk.dependencies": "Dipendenze",
   "rilasci.desk.now": "{service} · in esercizio {version}",
-  "rilasci.desk.current": "In esercizio oggi · {current} su {total} versioni previste. Consulta le sostituzioni prima di valutare un nuovo rilascio.",
+  "rilasci.desk.current":
+    "In esercizio oggi · {current} su {total} versioni previste. Consulta le sostituzioni prima di valutare un nuovo rilascio.",
   "rilasci.desk.replaced": "Versione sostituita",
   "rilasci.desk.history": "{service} {version} è stata installata in {env}. Dal {when} è in esercizio la {current}.",
   "rilasci.desk.artifactChanged": "Stessa versione, artefatto diverso",
-  "rilasci.desk.recheck": "Per una nuova installazione riconferma test, UAT e attestazioni sull’artefatto da distribuire.",
+  "rilasci.desk.recheck":
+    "Per una nuova installazione riconferma test, UAT e attestazioni sull’artefatto da distribuire.",
   "rilasci.desk.original": "Apri versione e prove",
   "rilasci.desk.successor": "Apri la versione in esercizio",
   "rilasci.desk.change": "Change e rischio",
@@ -52,7 +54,8 @@ export default {
   "rilasci.desk.historyTitle": "Sedute concluse",
   "rilasci.desk.pending": "Sedute aperte",
   "rilasci.desk.noMeetings": "Nessuna seduta in questa sezione.",
-  "rilasci.gate.parziale": "Vista parziale. Alcune voci non sono mostrate. Verifica le singole destinazioni nei rilasci.",
+  "rilasci.gate.parziale":
+    "Vista parziale. Alcune voci non sono mostrate. Verifica le singole destinazioni nei rilasci.",
   "rilasci.gate.senzaDestinazione": "Ambiente da definire",
   "rilasci.gate.senzaRegola": "Nessuna regola applicabile al momento. Questa versione è collegata al change.",
   "rilasci.gate.unrecorded": "Senza decisione registrata ({count})",
@@ -83,11 +86,17 @@ export default {
   "rilasci.gate.il": "il {when}",
   "rilasci.gate.chi.override": "un override chiesto da {by} e approvato da {approvato} {when}.",
   "rilasci.gate.chi.motivo": "Motivo: «{reason}»",
-  "rilasci.gate.chi.warn": "il gate di {env} è in avviso: segnala ma non blocca. Lo ha deciso la configurazione del gate, nessuno ha dovuto accettare.",
-  "rilasci.gate.chi.ignored": "il gate aveva detto no e la pipeline ha installato lo stesso {when}. Nessun override approvato.",
+  "rilasci.gate.chi.warn":
+    "il gate di {env} è in avviso: segnala ma non blocca. Lo ha deciso la configurazione del gate, nessuno ha dovuto accettare.",
+  "rilasci.gate.chi.ignored":
+    "il gate aveva detto no e la pipeline ha installato lo stesso {when}. Nessun override approvato.",
   "rilasci.gate.chi.noDecision": "nessuna decisione del gate registrata per questa installazione in {env}.",
   "rilasci.gate.tag": "bloccato dal gate",
-  "rilasci.gate.sintesi": { zero: "Nessuna regola non soddisfatta.", one: "{count} regola non soddisfatta.", other: "{count} regole non soddisfatte." },
+  "rilasci.gate.sintesi": {
+    zero: "Nessuna regola non soddisfatta.",
+    one: "{count} regola non soddisfatta.",
+    other: "{count} regole non soddisfatte.",
+  },
   "rilasci.gate.tuttiMotivi": "Tutti i motivi ({count})",
   "rilasci.gate.installata.titolo": "Versione già installata",
   "rilasci.gate.installata": "installata il {when}{change}: {esito}.",

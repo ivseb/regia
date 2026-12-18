@@ -4,16 +4,19 @@ export default {
   "adozione.navigation": "Profilo di navigazione",
   "adozione.navFind": "Scegli un gruppo per personalizzare il suo menu.",
   "adozione.navLink": "Personalizza il menu per gruppo in Persone e accessi",
-  "adozione.navHelp": "Seleziona le aree da mostrare nel menu e nella ricerca delle pagine. I profili di più gruppi si sommano. I permessi restano invariati e gli amministratori conservano il menu completo.",
+  "adozione.navHelp":
+    "Seleziona le aree da mostrare nel menu e nella ricerca delle pagine. I profili di più gruppi si sommano. I permessi restano invariati e gli amministratori conservano il menu completo.",
   "adozione.navDefault": "Menu abituale del ruolo",
   "adozione.navCustom": "Menu personalizzato",
   "adozione.navSave": "Salva menu",
   "adozione.navReset": "Ripristina menu abituale",
   "adozione.reception": "Ricezione delle pipeline e recupero dei dati",
   "adozione.pilot": "Perimetro operativo CVE",
-  "adozione.intro": "Limita le funzioni operative del pilota CVE, anche via API. Il menu dei gruppi si personalizza in Persone e accessi. Gli amministratori mantengono tutte le funzioni.",
+  "adozione.intro":
+    "Limita le funzioni operative del pilota CVE, anche via API. Il menu dei gruppi si personalizza in Persone e accessi. Gli amministratori mantengono tutte le funzioni.",
   "adozione.chooseFeatures": "Quali altre funzioni servono al gruppo?",
-  "adozione.featureExplanation": "Per iniziare dalle sole CVE deseleziona tutte le opzioni. Il CAB richiede i change. Togliendo i change si disattiva anche il CAB.",
+  "adozione.featureExplanation":
+    "Per iniziare dalle sole CVE deseleziona tutte le opzioni. Il CAB richiede i change. Togliendo i change si disattiva anche il CAB.",
   "adozione.feature.inventory": "Ambienti e inventario",
   "adozione.feature.releases": "Rilasci e gate",
   "adozione.feature.changes": "Change e calendario",
@@ -28,10 +31,12 @@ export default {
   "adozione.apply": "Applica profilo",
   "adozione.saved": "Profilo salvato. Il menu cambia al prossimo caricamento.",
   "adozione.impact": "Servizi {services} · Campagne aperte {open} · Senza responsabile {unowned}",
-  "adozione.warning": "Spegnere DevSecOps interrompe anche gli invii delle pipeline. Assegna le campagne aperte e conserva gli eventi a monte per recuperarli alla riattivazione.",
+  "adozione.warning":
+    "Spegnere DevSecOps interrompe anche gli invii delle pipeline. Assegna le campagne aperte e conserva gli eventi a monte per recuperarli alla riattivazione.",
   "adozione.gap": "Ricezione sospesa",
   "adozione.paused": "in corso",
-  "adozione.check": "Ripeti gli invii rimasti in sospeso. Confronta servizi, versioni e orari con la fonte e registra il riferimento alla verifica. Regia non rigioca gli eventi in automatico.",
+  "adozione.check":
+    "Ripeti gli invii rimasti in sospeso. Confronta servizi, versioni e orari con la fonte e registra il riferimento alla verifica. Regia non rigioca gli eventi in automatico.",
   "adozione.receipts": "Confronta le ricevute",
   "adozione.evidence": "Riferimento alla verifica",
   "adozione.confirm": "Registra riconciliazione",
@@ -46,12 +51,15 @@ export default {
   "adozione.map": "Associa servizio",
   "adozione.dates": "Primo invio {first} · Ultimo invio {last}",
   "adozione.request": "Richiedo un’utenza Pipeline con token limitato a devsecops.write per la prova di ricezione",
-  "adozione.levels": "Per iniziare basta inviare i dati. Lettura del repository e azioni automatiche si abilitano separatamente. La prova verifica il collegamento senza creare servizi, scansioni o rilasci.",
+  "adozione.levels":
+    "Per iniziare basta inviare i dati. Lettura del repository e azioni automatiche si abilitano separatamente. La prova verifica il collegamento senza creare servizi, scansioni o rilasci.",
   "adozione.repo": "Repository",
   "adozione.names": "Servizi separati da virgola",
-  "adozione.formHint": "Indica il percorso gruppo/repository e fino a 20 servizi distinti. Usa lettere senza accenti, numeri, punti, trattini e trattini bassi.",
+  "adozione.formHint":
+    "Indica il percorso gruppo/repository e fino a 20 servizi distinti. Usa lettere senza accenti, numeri, punti, trattini e trattini bassi.",
   "adozione.identity": "Prepara i segreti della pipeline",
-  "adozione.credentials": "Salva il token del profilo Pipeline in REGIA_TOKEN con il solo permesso devsecops.write. Imposta REGIA_URL su",
+  "adozione.credentials":
+    "Salva il token del profilo Pipeline in REGIA_TOKEN con il solo permesso devsecops.write. Imposta REGIA_URL su",
   "adozione.copyRequest": "Copia richiesta per l’amministratore",
   "adozione.example": "Formato",
   "adozione.runGH": "Salva il file in .github/workflows/regia.yml e avvia manualmente il workflow Regia da Actions.",
@@ -69,7 +77,8 @@ export default {
   "adozione.ready": "attiva",
   "adozione.unknown": "da verificare",
   "adozione.automation": "Automazione",
-  "adozione.next": "Dopo la prova invia la prima scansione reale seguendo gli esempi qui sotto. Verifica data e servizio e associa gli eventuali servizi senza applicazione.",
+  "adozione.next":
+    "Dopo la prova invia la prima scansione reale seguendo gli esempi qui sotto. Verifica data e servizio e associa gli eventuali servizi senza applicazione.",
   "adozione.openQueue": "Verifica servizi e applicazioni",
   "adozione.placeholder": "shop-api, shop-web",
   "adozione.github": "GitHub Actions",
@@ -77,12 +86,14 @@ export default {
   "adozione.target": "Specifica ambiente e versione per la prova",
   "adozione.env": "Ambiente",
   "adozione.version": "Versione",
-  "adozione.targetHint": "Indica entrambi i valori oppure lasciali vuoti. La ricevuta verifica i dati inviati. Per confermare l’installazione serve l’evento di deploy.",
+  "adozione.targetHint":
+    "Indica entrambi i valori oppure lasciali vuoti. La ricevuta verifica i dati inviati. Per confermare l’installazione serve l’evento di deploy.",
   "adozione.conflict": "Servizio già associato a un repository diverso.",
-  "adozione.checkError": "Nessuna ricevuta per il servizio? Verifica il log del runner. 401 indica un token non valido, 403 un permesso mancante, 404 un percorso o modulo non disponibile e 422 dati da correggere.",
+  "adozione.checkError":
+    "Nessuna ricevuta per il servizio? Verifica il log del runner. 401 indica un token non valido, 403 un permesso mancante, 404 un percorso o modulo non disponibile e 422 dati da correggere.",
   "adozione.prod": "prod",
   "adozione.owner": "Referente del censimento",
   "adozione.noOwner": "Da assegnare",
   "adozione.assign": "Salva referente",
-  "adozione.assigned": "Referente aggiornato"
+  "adozione.assigned": "Referente aggiornato",
 } as const satisfies Source;

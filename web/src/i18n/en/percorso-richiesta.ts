@@ -22,19 +22,39 @@ export default {
   "percorso.richiesta.todo.compile_review": "You need to fill in the {detail} review ({key}).",
   "percorso.richiesta.todo.exam_review": "You need to examine the {detail} review ({key}) of team {who}.",
   "percorso.richiesta.todo.advance": "You can move the request on to the stage “{detail}”.",
-  "percorso.richiesta.todo.unblock": "Something is still missing to move to “{detail}”: you find it at the top, under the step buttons.",
+  "percorso.richiesta.todo.unblock":
+    "Something is still missing to move to “{detail}”: you find it at the top, under the step buttons.",
   "percorso.richiesta.todo.create_epic": "The impact is accepted but the team has no epic yet: you can create it.",
   "percorso.richiesta.todo.wait_approval": "You are waiting for the approval “{detail}” by {who}.",
-  "percorso.richiesta.todo.nudge_approval": "The approval “{detail}” is waiting for {who}: if it is late you can send a reminder, if it is no longer needed you can withdraw it.",
-  "percorso.richiesta.todo.wait_review": { one: "You are waiting for {count} review: up to {who}.", other: "You are waiting for {count} reviews: up to {who}." },
-  "percorso.richiesta.todo.wait_reviewAnon": { one: "You are waiting for {count} review.", other: "You are waiting for {count} reviews." },
-  "percorso.richiesta.todo.wait_team": { one: "You are waiting for {count} impact: up to team {who}.", other: "You are waiting for {count} impacts: up to teams {who}." },
-  "percorso.richiesta.todo.wait_teamAnon": { one: "You are waiting for {count} impact.", other: "You are waiting for {count} impacts." },
-  "percorso.richiesta.todo.wait_work": { one: "The teams' work is under way: {count} story to go.", other: "The teams' work is under way: {count} stories to go." },
-  "percorso.richiesta.todo.wait_project": "The request waits for project {key}, now in “{detail}”: it moves on together with it, by itself.",
+  "percorso.richiesta.todo.nudge_approval":
+    "The approval “{detail}” is waiting for {who}: if it is late you can send a reminder, if it is no longer needed you can withdraw it.",
+  "percorso.richiesta.todo.wait_review": {
+    one: "You are waiting for {count} review: up to {who}.",
+    other: "You are waiting for {count} reviews: up to {who}.",
+  },
+  "percorso.richiesta.todo.wait_reviewAnon": {
+    one: "You are waiting for {count} review.",
+    other: "You are waiting for {count} reviews.",
+  },
+  "percorso.richiesta.todo.wait_team": {
+    one: "You are waiting for {count} impact: up to team {who}.",
+    other: "You are waiting for {count} impacts: up to teams {who}.",
+  },
+  "percorso.richiesta.todo.wait_teamAnon": {
+    one: "You are waiting for {count} impact.",
+    other: "You are waiting for {count} impacts.",
+  },
+  "percorso.richiesta.todo.wait_work": {
+    one: "The teams' work is under way: {count} story to go.",
+    other: "The teams' work is under way: {count} stories to go.",
+  },
+  "percorso.richiesta.todo.wait_project":
+    "The request waits for project {key}, now in “{detail}”: it moves on together with it, by itself.",
   "percorso.richiesta.todo.nothing": "Nothing for you to do: nothing is waiting.",
-  "percorso.richiesta.todo.project_cancelled": "The project of this request was cancelled: you decide what to do with it, with the steps at the top of the page.",
-  "percorso.richiesta.todo.project_cancelled_wait": "The project of this request was cancelled: whoever governs demand decides what to do with it.",
+  "percorso.richiesta.todo.project_cancelled":
+    "The project of this request was cancelled: you decide what to do with it, with the steps at the top of the page.",
+  "percorso.richiesta.todo.project_cancelled_wait":
+    "The project of this request was cancelled: whoever governs demand decides what to do with it.",
   "percorso.richiesta.act.decide": "Go to the decision",
   "percorso.richiesta.act.compile_review": "Open the review",
   "percorso.richiesta.act.exam_review": "Open the review",
@@ -69,7 +89,8 @@ export default {
   "percorso.richiesta.work.impacts": "Impacts",
   "percorso.richiesta.work.epics": "Team epics",
   "percorso.richiesta.work.stories": "Stories closed",
-  "percorso.richiesta.work.none": "When a team accepts an impact, an epic is born in its space and the progress of its stories shows up here.",
+  "percorso.richiesta.work.none":
+    "When a team accepts an impact, an epic is born in its space and the progress of its stories shows up here.",
   "percorso.richiesta.work.progress": "{done} of {total} stories closed ({percent}%)",
   "percorso.richiesta.work.noStories": "no stories yet",
   "percorso.richiesta.work.epic": "Epic {key} · team {team}",
@@ -83,8 +104,14 @@ export default {
   "percorso.richiesta.next.notMine": "Someone with the required role does it",
   "percorso.richiesta.next.ready": "Nothing blocks the move.",
   "percorso.richiesta.next.blockedBy": "To move on you need:",
-  "percorso.richiesta.next.waitReviews": { one: "{count} mandatory review closed ({who})", other: "{count} mandatory reviews closed ({who})" },
-  "percorso.richiesta.next.waitReviewsAnon": { one: "{count} mandatory review closed", other: "{count} mandatory reviews closed" },
+  "percorso.richiesta.next.waitReviews": {
+    one: "{count} mandatory review closed ({who})",
+    other: "{count} mandatory reviews closed ({who})",
+  },
+  "percorso.richiesta.next.waitReviewsAnon": {
+    one: "{count} mandatory review closed",
+    other: "{count} mandatory reviews closed",
+  },
   "percorso.richiesta.next.waitApproval": "the approval of {who}",
   "percorso.richiesta.next.others": "Other possible moves: {names}",
   "percorso.richiesta.next.rulesLabel": "Rules that fire on entering “{phase}”",

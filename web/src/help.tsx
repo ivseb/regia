@@ -7,10 +7,27 @@ import { createPortal } from "react-dom";
 import { useT } from "./i18n/react";
 
 export const TERMS = [
-  "richiesta", "fase", "valutazione", "impatto", "epic", "story", "approvazione", "regola", "processo", "versione",
-  "progetto", "workpackage", "spazio", "ciclo", "gate", "change", "rilascio", "certificazione",
+  "richiesta",
+  "fase",
+  "valutazione",
+  "impatto",
+  "epic",
+  "story",
+  "approvazione",
+  "regola",
+  "processo",
+  "versione",
+  "progetto",
+  "workpackage",
+  "spazio",
+  "ciclo",
+  "gate",
+  "change",
+  "rilascio",
+  "certificazione",
   // Sigle e termini della panoramica del progetto (verifica di usabilità, G15).
-  "baseline", "sal",
+  "baseline",
+  "sal",
 ] as const;
 export type TermKey = (typeof TERMS)[number];
 
@@ -99,7 +116,12 @@ export function Term({ k, children }: { k: TermKey; children: ReactNode }) {
             ref={tip}
             id={id}
             role="tooltip"
-            style={{ position: "fixed", left: pos?.left ?? 0, top: pos?.top ?? 0, visibility: pos ? "visible" : "hidden" }}
+            style={{
+              position: "fixed",
+              left: pos?.left ?? 0,
+              top: pos?.top ?? 0,
+              visibility: pos ? "visible" : "hidden",
+            }}
             className="z-50 block w-[min(18rem,calc(100vw-16px))] border border-rule bg-bg px-3 py-2 text-left text-[12.5px] font-normal normal-case leading-snug tracking-normal text-fg shadow-sm"
           >
             {t(`help.term.${k}`)}
@@ -177,12 +199,22 @@ export function TermHint({ k, className = "" }: { k: TermKey; className?: string
           ref={box}
           id={id}
           data-term-box={k}
-          style={{ position: "fixed", left: pos?.left ?? 0, top: pos?.top ?? 0, visibility: pos ? "visible" : "hidden" }}
+          style={{
+            position: "fixed",
+            left: pos?.left ?? 0,
+            top: pos?.top ?? 0,
+            visibility: pos ? "visible" : "hidden",
+          }}
           className="z-50 flex w-[min(20rem,calc(100vw-16px))] flex-col gap-1.5 border border-rule bg-bg px-3 py-2.5 text-left font-sans text-[13px] font-normal normal-case leading-snug tracking-normal text-fg shadow-sm"
         >
           <span className="font-semibold">{term}</span>
           <span>{t(`help.term.${k}`)}</span>
-          <a href={`${DOCS_COME_FUNZIONA}#glossario`} target="_blank" rel="noreferrer noopener" className="text-accent underline">
+          <a
+            href={`${DOCS_COME_FUNZIONA}#glossario`}
+            target="_blank"
+            rel="noreferrer noopener"
+            className="text-accent underline"
+          >
             {t("help.more")}
           </a>
         </div>

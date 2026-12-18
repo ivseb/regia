@@ -7,7 +7,8 @@ export default {
   "sicurezza.title": "Test di sicurezza",
   "sicurezza.nav.menu": "Test di sicurezza",
   "sicurezza.config.nav": "Test di sicurezza",
-  "sicurezza.intro": "Pentest, DAST, revisioni del codice e audit: si chiedono, si preparano, si registrano i rilievi e un test concluso chiude in una volta i requisiti che copre.",
+  "sicurezza.intro":
+    "Pentest, DAST, revisioni del codice e audit: si chiedono, si preparano, si registrano i rilievi e un test concluso chiude in una volta i requisiti che copre.",
   "sicurezza.all": "Tutti",
   "sicurezza.save": "Salva",
   "sicurezza.summary": "Il test",
@@ -59,7 +60,8 @@ export default {
   "sicurezza.new.submit": "Richiedi il test",
 
   "sicurezza.due": "Scadenze",
-  "sicurezza.due.intro": "Ogni applicazione ha un tempo massimo tra un test e il successivo, secondo la sua criticità. Qui vedi i test scaduti e quelli in arrivo.",
+  "sicurezza.due.intro":
+    "Ogni applicazione ha un tempo massimo tra un test e il successivo, secondo la sua criticità. Qui vedi i test scaduti e quelli in arrivo.",
   "sicurezza.due.none": "Nessun test in scadenza.",
   "sicurezza.due.scaduto": "Scaduto il {date}",
   "sicurezza.due.in_scadenza": "Scade il {date}, tra {days} giorni",
@@ -78,7 +80,8 @@ export default {
 
   "sicurezza.findings": "Rilievi",
   "sicurezza.findings.none": "Nessun rilievo registrato.",
-  "sicurezza.findings.intro": "Registra più rilievi in una volta. Indica i requisiti che il rilievo smentisce: restano aperti finché il rilievo è aperto.",
+  "sicurezza.findings.intro":
+    "Registra più rilievi in una volta. Indica i requisiti che il rilievo smentisce: restano aperti finché il rilievo è aperto.",
   "sicurezza.findings.title": "Titolo",
   "sicurezza.findings.severity": "Gravità",
   "sicurezza.findings.requirements": "Requisiti smentiti",
@@ -88,7 +91,8 @@ export default {
   "sicurezza.findings.closed": "chiuso",
 
   "sicurezza.verify": "Verifica dei requisiti coperti",
-  "sicurezza.verify.intro": "Un test concluso senza esito negativo può chiudere in una volta i requisiti che copre. Prima guarda l'anteprima: non scrive niente.",
+  "sicurezza.verify.intro":
+    "Un test concluso senza esito negativo può chiudere in una volta i requisiti che copre. Prima guarda l'anteprima: non scrive niente.",
   "sicurezza.verify.methods": "Requisiti con metodo di verifica",
   "sicurezza.verify.preview": "Anteprima",
   "sicurezza.verify.run": "Verifica {n} requisiti",
@@ -99,7 +103,8 @@ export default {
 
   "sicurezza.config.path": "configurazione / devsecops",
   "sicurezza.config.title": "Test di sicurezza",
-  "sicurezza.config.intro": "Ogni quanto si rifà un test, quanto prima avvisare e da quali voci parte la lista di preparazione.",
+  "sicurezza.config.intro":
+    "Ogni quanto si rifà un test, quanto prima avvisare e da quali voci parte la lista di preparazione.",
   "sicurezza.config.cadence": "Cadenza",
   "sicurezza.config.cadenceIntro": "Mesi tra un test e il successivo, per tipo di test e criticità dell'applicazione.",
   "sicurezza.config.monthsHint": "Zero vuol dire nessuna scadenza per quella combinazione.",

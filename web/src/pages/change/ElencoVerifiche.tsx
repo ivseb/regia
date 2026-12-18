@@ -35,7 +35,11 @@ export function ElencoVerifichePartenza() {
     setNewItem("");
   };
   return (
-    <section className="flex flex-col gap-2" aria-label={t("change.modello.titolo")} data-testid="verifiche-di-partenza">
+    <section
+      className="flex flex-col gap-2"
+      aria-label={t("change.modello.titolo")}
+      data-testid="verifiche-di-partenza"
+    >
       <SectionTitle>{t("change.modello.titolo")}</SectionTitle>
       <p className="m-0 max-w-3xl text-[13px] text-muted">{t("change.modello.aiuto")}</p>
       {q.isPending && <Loading />}
@@ -46,7 +50,9 @@ export function ElencoVerifichePartenza() {
             <p className="m-0 text-[13px] text-muted">{t("change.modello.vuoto")}</p>
           ) : (
             <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-[13px]">
-              {items.map((x, i) => <li key={i}>{x}</li>)}
+              {items.map((x, i) => (
+                <li key={i}>{x}</li>
+              ))}
             </ul>
           )}
           <p className="m-0 text-[12.5px] text-muted">{t("change.modello.soloAdmin")}</p>
@@ -65,9 +71,19 @@ export function ElencoVerifichePartenza() {
             <div key={i} className="flex items-end gap-2">
               <label className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="label">{t("change.modello.voce", { n: i + 1 })}</span>
-                <input className="field" maxLength={300} value={x} onChange={(e) => touch(items.map((y, j) => (j === i ? e.target.value : y)))} />
+                <input
+                  className="field"
+                  maxLength={300}
+                  value={x}
+                  onChange={(e) => touch(items.map((y, j) => (j === i ? e.target.value : y)))}
+                />
               </label>
-              <button type="button" className="btn touch-44" aria-label={t("change.modello.togli", { n: i + 1 })} onClick={() => touch(items.filter((_, j) => j !== i))}>
+              <button
+                type="button"
+                className="btn touch-44"
+                aria-label={t("change.modello.togli", { n: i + 1 })}
+                onClick={() => touch(items.filter((_, j) => j !== i))}
+              >
                 {t("change.checks.togli")}
               </button>
             </div>
@@ -89,11 +105,23 @@ export function ElencoVerifichePartenza() {
                 data-testid="verifica-partenza-nuova"
               />
             </label>
-            <button type="button" className="btn touch-44" disabled={!newItem.trim()} onClick={addNew}>{t("change.modello.aggiungi")}</button>
+            <button type="button" className="btn touch-44" disabled={!newItem.trim()} onClick={addNew}>
+              {t("change.modello.aggiungi")}
+            </button>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <button className="btn btn-primary touch-44" disabled={save.isPending} data-testid="salva-verifiche-partenza">{t("change.modello.salva")}</button>
-            {saved && <span role="status" className="text-[13px] text-ok">{t("change.modello.salvato")}</span>}
+            <button
+              className="btn btn-primary touch-44"
+              disabled={save.isPending}
+              data-testid="salva-verifiche-partenza"
+            >
+              {t("change.modello.salva")}
+            </button>
+            {saved && (
+              <span role="status" className="text-[13px] text-ok">
+                {t("change.modello.salvato")}
+              </span>
+            )}
           </div>
           <ErrorNote error={save.error} />
         </form>

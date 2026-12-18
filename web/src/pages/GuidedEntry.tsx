@@ -15,7 +15,8 @@ export type GuideIndex = {
 function useIndex() {
   const { data: me } = useMe();
   const active = me?.active_tenant;
-  const enabled = moduleOn(me, "demand") && !!active?.permissions.some((p) => ["*", "portal.submit", "element.write"].includes(p));
+  const enabled =
+    moduleOn(me, "demand") && !!active?.permissions.some((p) => ["*", "portal.submit", "element.write"].includes(p));
   return useQuery({
     queryKey: ["guided", active?.tenant_id, active?.member_id],
     enabled,
@@ -52,7 +53,15 @@ export function GuidedConfig() {
   );
 }
 
-export function GuidedEntry({ compact = false, source, portalEntry }: { compact?: boolean; source?: string; portalEntry?: string }) {
+export function GuidedEntry({
+  compact = false,
+  source,
+  portalEntry,
+}: {
+  compact?: boolean;
+  source?: string;
+  portalEntry?: string;
+}) {
   const t = useT();
   const index = useIndex();
   const [shown, open] = useState(false);
@@ -73,7 +82,9 @@ export function GuidedEntry({ compact = false, source, portalEntry }: { compact?
           <div className="min-w-0 flex-1 basis-64">
             <h3 className="m-0 flex flex-wrap items-center gap-2 text-[17px] font-bold">
               {t("guidaidea.name")}{" "}
-              <span className="rounded border border-accent px-1.5 text-[11px] text-accent">{t("guidaidea.pilot")}</span>
+              <span className="rounded border border-accent px-1.5 text-[11px] text-accent">
+                {t("guidaidea.pilot")}
+              </span>
             </h3>
             <p className="mt-1 mb-0 max-w-prose text-muted">{t("guidaidea.enter")}</p>
           </div>

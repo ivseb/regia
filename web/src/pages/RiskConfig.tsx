@@ -7,7 +7,17 @@ import { Select } from "../select";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ErrorNote, SectionTitle, Loading } from "../ui";
-import { riskApi, type Band, type Criterion, type Matrix, type RiskConfig as Config, type Scheme, type Settings, type Stage, type Tone } from "../riskApi";
+import {
+  riskApi,
+  type Band,
+  type Criterion,
+  type Matrix,
+  type RiskConfig as Config,
+  type Scheme,
+  type Settings,
+  type Stage,
+  type Tone,
+} from "../riskApi";
 import { Heatmap } from "./riskUi";
 import { useT } from "../i18n/react";
 import { tr } from "../i18n/core";
@@ -22,10 +32,18 @@ import { NormeEditor } from "./riskConfig/Norme";
 import { ConformitaImpostazioni } from "./riskConfig/ConformitaImpostazioni";
 
 const TONES: Record<Tone, string> = {
-  get ok() { return tr("configurazione.risk.tone.ok"); },
-  get neutral() { return tr("configurazione.risk.tone.neutral"); },
-  get accent() { return tr("configurazione.risk.tone.accent"); },
-  get danger() { return tr("configurazione.risk.tone.danger"); },
+  get ok() {
+    return tr("configurazione.risk.tone.ok");
+  },
+  get neutral() {
+    return tr("configurazione.risk.tone.neutral");
+  },
+  get accent() {
+    return tr("configurazione.risk.tone.accent");
+  },
+  get danger() {
+    return tr("configurazione.risk.tone.danger");
+  },
 };
 
 export default function RiskConfig() {
@@ -69,34 +87,64 @@ function useSaved() {
 /** Le stesse righe del registro, senza scritture e senza estrapolare i rischi non visibili. */
 function ThresholdPreview({ matrix }: { matrix: Matrix }) {
   const t = useT();
-  const reg = useQuery({ queryKey: ["risk", "register", { fase: "aperti" }], queryFn: () => riskApi.risks({ fase: "aperti" }), retry: false });
+  const reg = useQuery({
+    queryKey: ["risk", "register", { fase: "aperti" }],
+    queryFn: () => riskApi.risks({ fase: "aperti" }),
+    retry: false,
+  });
   if (reg.isPending) return <Loading rows={1} />;
   if (!reg.data || reg.isError || !matrix.id) return <p>{t("configurazione.qa.previewMissing")}</p>;
-  const risks = reg.data.items.filter(it => it.matrix_id === matrix.id);
-  const assessed = risks.flatMap(it => {
+  const risks = reg.data.items.filter((it) => it.matrix_id === matrix.id);
+  const assessed = risks.flatMap((it) => {
     const score = it.residual ?? it.inherent;
     if (!score) return [];
-    return [{ it, before: score.over_appetite, after: matrix.appetite_score !== null && score.score > matrix.appetite_score }];
+    return [
+      { it, before: score.over_appetite, after: matrix.appetite_score !== null && score.score > matrix.appetite_score },
+    ];
   });
-  const changed = assessed.filter(r => r.before !== r.after);
-  return <section aria-live="polite" className="min-w-0 border-l-4 border-accent bg-sel/30 p-3 text-[14px]" data-testid="anteprima-soglia">
-    <strong>{t("configurazione.qa.previewTitle", { before: assessed.filter(r => r.before).length, after: assessed.filter(r => r.after).length })}</strong>
-    <p className="m-0">{t("configurazione.qa.previewBasis", { n: risks.length, missing: risks.length - assessed.length })}</p>
-    {reg.data.partial && <b>{t("configurazione.qa.partial")}</b>}
-    {changed.length > 0 && <details>
-      <summary className="cursor-pointer py-2">{t("configurazione.qa.previewChanged", { n: changed.length })}</summary>
-      <ul className="max-h-60 overflow-y-auto pl-4">
-        {changed.map(({it, after}) => <li key={it.id} className="break-words">{it.key} · {it.title} · {after ? t("configurazione.qa.enters") : t("configurazione.qa.leaves")}</li>)}
-      </ul>
-    </details>}
-  </section>;
+  const changed = assessed.filter((r) => r.before !== r.after);
+  return (
+    <section
+      aria-live="polite"
+      className="min-w-0 border-l-4 border-accent bg-sel/30 p-3 text-[14px]"
+      data-testid="anteprima-soglia"
+    >
+      <strong>
+        {t("configurazione.qa.previewTitle", {
+          before: assessed.filter((r) => r.before).length,
+          after: assessed.filter((r) => r.after).length,
+        })}
+      </strong>
+      <p className="m-0">
+        {t("configurazione.qa.previewBasis", { n: risks.length, missing: risks.length - assessed.length })}
+      </p>
+      {reg.data.partial && <b>{t("configurazione.qa.partial")}</b>}
+      {changed.length > 0 && (
+        <details>
+          <summary className="cursor-pointer py-2">
+            {t("configurazione.qa.previewChanged", { n: changed.length })}
+          </summary>
+          <ul className="max-h-60 overflow-y-auto pl-4">
+            {changed.map(({ it, after }) => (
+              <li key={it.id} className="break-words">
+                {it.key} · {it.title} · {after ? t("configurazione.qa.enters") : t("configurazione.qa.leaves")}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
 }
 
 function MatrixEditor({ m, c }: { m: Matrix; c: Config }) {
   const t = useT();
   const saved = useSaved();
   const [draft, setDraft] = useState<Matrix | null>(null);
-  const save = useMutation({ mutationFn: (x: Matrix) => riskApi.saveMatrix(x), onSuccess: () => (setDraft(null), saved()) });
+  const save = useMutation({
+    mutationFn: (x: Matrix) => riskApi.saveMatrix(x),
+    onSuccess: () => (setDraft(null), saved()),
+  });
   const x = draft ?? m;
   const edit = (fn: (d: Matrix) => void) => {
     const d = structuredClone(x);
@@ -106,7 +154,10 @@ function MatrixEditor({ m, c }: { m: Matrix; c: Config }) {
   const resize = (kind: "likelihood" | "impact", n: number) =>
     edit((d) => {
       const cur = d[kind];
-      d[kind] = Array.from({ length: n }, (_, i) => cur[i] ?? { value: i + 1, name: tr("configurazione.risk.levelDefault", { n: i + 1 }) });
+      d[kind] = Array.from(
+        { length: n },
+        (_, i) => cur[i] ?? { value: i + 1, name: tr("configurazione.risk.levelDefault", { n: i + 1 }) },
+      );
       const max = d.likelihood.length * d.impact.length;
       const last = d.bands[d.bands.length - 1];
       if (last) last.max = max;
@@ -115,7 +166,15 @@ function MatrixEditor({ m, c }: { m: Matrix; c: Config }) {
     x.impact.map((i) => {
       const score = l.value * i.value;
       const b = x.bands.find((b) => score >= b.min && score <= b.max);
-      return { likelihood: l.value, impact: i.value, score, band: b?.key ?? "", tone: b?.tone ?? ("neutral" as Tone), count: 0, keys: [] };
+      return {
+        likelihood: l.value,
+        impact: i.value,
+        score,
+        band: b?.key ?? "",
+        tone: b?.tone ?? ("neutral" as Tone),
+        count: 0,
+        keys: [],
+      };
     }),
   );
   return (
@@ -153,21 +212,32 @@ function MatrixEditor({ m, c }: { m: Matrix; c: Config }) {
                   className="field"
                   inputMode="numeric"
                   value={x.appetite_score ?? ""}
-                  onChange={(e) => edit((d) => (d.appetite_score = e.target.value === "" ? null : Number(e.target.value)))}
+                  onChange={(e) =>
+                    edit((d) => (d.appetite_score = e.target.value === "" ? null : Number(e.target.value)))
+                  }
                 />
               </label>
               <label className="flex items-center gap-2 pb-2 text-[13px]">
-                <input type="checkbox" checked={x.default} onChange={(e) => edit((d) => (d.default = e.target.checked))} />
+                <input
+                  type="checkbox"
+                  checked={x.default}
+                  onChange={(e) => edit((d) => (d.default = e.target.checked))}
+                />
                 {t("configurazione.risk.predefinita2")}
               </label>
             </div>
-            {m.appetite_score !== x.appetite_score && (x.appetite_score === null || Number.isInteger(x.appetite_score)) &&
-              <ThresholdPreview matrix={x} />}
+            {m.appetite_score !== x.appetite_score &&
+              (x.appetite_score === null || Number.isInteger(x.appetite_score)) && <ThresholdPreview matrix={x} />}
             {(["likelihood", "impact"] as const).map((kind) => (
               <fieldset key={kind} className="m-0 flex flex-col gap-1 border-0 p-0">
                 <legend className="label mb-1 flex items-center gap-2">
                   {kind === "likelihood" ? t("configurazione.risk.probabilita") : t("configurazione.risk.impatto")}
-                  <Select aria-label={t("configurazione.risk.numeroDiLivelli")} className="field w-16 py-0" value={x[kind].length} onChange={(e) => resize(kind, Number(e.target.value))}>
+                  <Select
+                    aria-label={t("configurazione.risk.numeroDiLivelli")}
+                    className="field w-16 py-0"
+                    value={x[kind].length}
+                    onChange={(e) => resize(kind, Number(e.target.value))}
+                  >
                     {[2, 3, 4, 5, 6, 7].map((n) => (
                       <option key={n}>{n}</option>
                     ))}
@@ -176,7 +246,12 @@ function MatrixEditor({ m, c }: { m: Matrix; c: Config }) {
                 {x[kind].map((lv, i) => (
                   <div key={i} className="flex flex-wrap gap-2">
                     <span className="w-6 pt-1.5 font-mono text-[12px] text-muted">{lv.value}</span>
-                    <input className="field w-40" aria-label={t("configurazione.risk.levelName", { n: lv.value })} value={lv.name} onChange={(e) => edit((d) => (d[kind][i].name = e.target.value))} />
+                    <input
+                      className="field w-40"
+                      aria-label={t("configurazione.risk.levelName", { n: lv.value })}
+                      value={lv.name}
+                      onChange={(e) => edit((d) => (d[kind][i].name = e.target.value))}
+                    />
                     <input
                       className="field min-w-0 flex-[1_1_220px]"
                       aria-label={t("configurazione.risk.levelDescription", { n: lv.value })}
@@ -188,15 +263,32 @@ function MatrixEditor({ m, c }: { m: Matrix; c: Config }) {
               </fieldset>
             ))}
             <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
-              <legend className="label mb-1">{t("configurazione.risk.scoreBands", { max: x.likelihood.length * x.impact.length })}</legend>
+              <legend className="label mb-1">
+                {t("configurazione.risk.scoreBands", { max: x.likelihood.length * x.impact.length })}
+              </legend>
               {x.bands.map((b, i) => (
-                <BandRow key={i} b={b} onChange={(nb) => edit((d) => (d.bands[i] = nb))} onRemove={x.bands.length > 2 ? () => edit((d) => d.bands.splice(i, 1)) : undefined} />
+                <BandRow
+                  key={i}
+                  b={b}
+                  onChange={(nb) => edit((d) => (d.bands[i] = nb))}
+                  onRemove={x.bands.length > 2 ? () => edit((d) => d.bands.splice(i, 1)) : undefined}
+                />
               ))}
               {x.bands.length < 6 && (
                 <button
                   type="button"
                   className="self-start text-[12px] text-accent underline"
-                  onClick={() => edit((d) => d.bands.push({ key: `fascia_${d.bands.length + 1}`, name: t("configurazione.risk.newBand"), min: 0, max: 0, tone: "danger" }))}
+                  onClick={() =>
+                    edit((d) =>
+                      d.bands.push({
+                        key: `fascia_${d.bands.length + 1}`,
+                        name: t("configurazione.risk.newBand"),
+                        min: 0,
+                        max: 0,
+                        tone: "danger",
+                      }),
+                    )
+                  }
                 >
                   {t("configurazione.risk.aggiungiUnaFascia")}
                 </button>
@@ -213,7 +305,9 @@ function MatrixEditor({ m, c }: { m: Matrix; c: Config }) {
             <ErrorNote error={save.error} />
           </form>
         ) : (
-          <p className="m-0 text-[13px] text-muted">{m.description || t("configurazione.risk.punteggioProbabilitaImpatto")}</p>
+          <p className="m-0 text-[13px] text-muted">
+            {m.description || t("configurazione.risk.punteggioProbabilitaImpatto")}
+          </p>
         )}
       </div>
     </section>
@@ -224,12 +318,39 @@ function BandRow({ b, onChange, onRemove }: { b: Band; onChange: (b: Band) => vo
   const t = useT();
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <input className="field w-28 font-mono" aria-label={t("configurazione.risk.chiaveDellaFascia")} value={b.key} onChange={(e) => onChange({ ...b, key: e.target.value })} />
-      <input className="field w-32" aria-label={t("configurazione.risk.nomeDellaFascia")} value={b.name} onChange={(e) => onChange({ ...b, name: e.target.value })} />
-      <input className="field w-16" aria-label={t("configurazione.processEditor.from")} inputMode="numeric" value={b.min} onChange={(e) => onChange({ ...b, min: Number(e.target.value) })} />
+      <input
+        className="field w-28 font-mono"
+        aria-label={t("configurazione.risk.chiaveDellaFascia")}
+        value={b.key}
+        onChange={(e) => onChange({ ...b, key: e.target.value })}
+      />
+      <input
+        className="field w-32"
+        aria-label={t("configurazione.risk.nomeDellaFascia")}
+        value={b.name}
+        onChange={(e) => onChange({ ...b, name: e.target.value })}
+      />
+      <input
+        className="field w-16"
+        aria-label={t("configurazione.processEditor.from")}
+        inputMode="numeric"
+        value={b.min}
+        onChange={(e) => onChange({ ...b, min: Number(e.target.value) })}
+      />
       <span className="text-muted">–</span>
-      <input className="field w-16" aria-label={t("configurazione.processEditor.to")} inputMode="numeric" value={b.max} onChange={(e) => onChange({ ...b, max: Number(e.target.value) })} />
-      <Select className="field w-44" aria-label={t("configurazione.risk.tono")} value={b.tone} onChange={(e) => onChange({ ...b, tone: e.target.value as Tone })}>
+      <input
+        className="field w-16"
+        aria-label={t("configurazione.processEditor.to")}
+        inputMode="numeric"
+        value={b.max}
+        onChange={(e) => onChange({ ...b, max: Number(e.target.value) })}
+      />
+      <Select
+        className="field w-44"
+        aria-label={t("configurazione.risk.tono")}
+        value={b.tone}
+        onChange={(e) => onChange({ ...b, tone: e.target.value as Tone })}
+      >
         {Object.entries(TONES).map(([k, v]) => (
           <option key={k} value={k}>
             {v}
@@ -256,8 +377,22 @@ function NewMatrix() {
         name: t("configurazione.risk.matrix3x3"),
         default: false,
         appetite_score: 4,
-        likelihood: [1, 2, 3].map((v) => ({ value: v, name: [t("configurazione.risk.level.lowF"), t("configurazione.risk.level.mediumF"), t("configurazione.risk.level.highF")][v - 1] })),
-        impact: [1, 2, 3].map((v) => ({ value: v, name: [t("configurazione.risk.level.lowM"), t("configurazione.risk.level.mediumM"), t("configurazione.risk.level.highM")][v - 1] })),
+        likelihood: [1, 2, 3].map((v) => ({
+          value: v,
+          name: [
+            t("configurazione.risk.level.lowF"),
+            t("configurazione.risk.level.mediumF"),
+            t("configurazione.risk.level.highF"),
+          ][v - 1],
+        })),
+        impact: [1, 2, 3].map((v) => ({
+          value: v,
+          name: [
+            t("configurazione.risk.level.lowM"),
+            t("configurazione.risk.level.mediumM"),
+            t("configurazione.risk.level.highM"),
+          ][v - 1],
+        })),
         bands: [
           { key: "basso", name: t("configurazione.risk.level.lowM"), min: 1, max: 2, tone: "ok" },
           { key: "medio", name: t("configurazione.risk.level.mediumM"), min: 3, max: 4, tone: "neutral" },
@@ -276,7 +411,14 @@ function NewMatrix() {
     >
       <label className="flex w-56 flex-col gap-1">
         <span className="label">{t("configurazione.risk.nuovaMatriceChiave")}</span>
-        <input className="field font-mono" required pattern="[a-z][a-z0-9_]*" value={key} onChange={(e) => setKey(e.target.value)} placeholder={t("configurazione.risk.esFornitori")} />
+        <input
+          className="field font-mono"
+          required
+          pattern="[a-z][a-z0-9_]*"
+          value={key}
+          onChange={(e) => setKey(e.target.value)}
+          placeholder={t("configurazione.risk.esFornitori")}
+        />
       </label>
       <button className="btn" disabled={create.isPending}>
         {t("configurazione.risk.creaUnaMatrice")}
@@ -316,7 +458,13 @@ function SettingsEditor({ c }: { c: Config }) {
         ).map(([k, label]) => (
           <label key={k} className="flex w-60 flex-col gap-1">
             <span className="label">{label}</span>
-            <input className="field" inputMode="numeric" disabled={!c.can_edit} value={s[k]} onChange={(e) => setS({ ...s, [k]: Number(e.target.value) })} />
+            <input
+              className="field"
+              inputMode="numeric"
+              disabled={!c.can_edit}
+              value={s[k]}
+              onChange={(e) => setS({ ...s, [k]: Number(e.target.value) })}
+            />
           </label>
         ))}
       </div>
@@ -332,14 +480,31 @@ function SettingsEditor({ c }: { c: Config }) {
                   aria-label={t("configurazione.risk.headerOf", { key: col.key })}
                   disabled={!c.can_edit}
                   value={col.label}
-                  onChange={(e) => setS({ ...s, register_columns: s.register_columns.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })}
+                  onChange={(e) =>
+                    setS({
+                      ...s,
+                      register_columns: s.register_columns.map((x, j) =>
+                        j === i ? { ...x, label: e.target.value } : x,
+                      ),
+                    })
+                  }
                 />
                 {c.can_edit && (
                   <span className="flex shrink-0 gap-2 text-[12px]">
-                    <button type="button" aria-label={t("configurazione.risk.up")} className="touch-44 text-muted hover:text-fg" onClick={() => move(i, -1)}>
+                    <button
+                      type="button"
+                      aria-label={t("configurazione.risk.up")}
+                      className="touch-44 text-muted hover:text-fg"
+                      onClick={() => move(i, -1)}
+                    >
                       ↑
                     </button>
-                    <button type="button" aria-label={t("configurazione.risk.giu")} className="touch-44 text-muted hover:text-fg" onClick={() => move(i, 1)}>
+                    <button
+                      type="button"
+                      aria-label={t("configurazione.risk.giu")}
+                      className="touch-44 text-muted hover:text-fg"
+                      onClick={() => move(i, 1)}
+                    >
                       ↓
                     </button>
                     <button
@@ -366,7 +531,13 @@ function SettingsEditor({ c }: { c: Config }) {
                     <span className="min-w-0 flex-1">
                       {x.label} <span className="text-[12px] text-muted">· {x.group}</span>
                     </span>
-                    <button type="button" className="text-[12px] text-accent underline" onClick={() => setS({ ...s, register_columns: [...s.register_columns, { key: x.key, label: x.label }] })}>
+                    <button
+                      type="button"
+                      className="text-[12px] text-accent underline"
+                      onClick={() =>
+                        setS({ ...s, register_columns: [...s.register_columns, { key: x.key, label: x.label }] })
+                      }
+                    >
                       {t("configurazione.risk.aggiungi")}
                     </button>
                   </li>
@@ -427,7 +598,9 @@ function SchemeEditor({ s, canEdit }: { s: Scheme; canEdit: boolean }) {
               {t("configurazione.common.modifica")}
             </button>
           ) : (
-            <span className="text-[12px] text-muted">{s.active ? t("configurazione.risk.attivo") : t("configurazione.common.nonAttivo")}</span>
+            <span className="text-[12px] text-muted">
+              {s.active ? t("configurazione.risk.attivo") : t("configurazione.common.nonAttivo")}
+            </span>
           )
         }
       >
@@ -443,16 +616,30 @@ function SchemeEditor({ s, canEdit }: { s: Scheme; canEdit: boolean }) {
                 <tr key={c.key} className="border-b border-hair align-baseline">
                   <td className="py-1 pr-3 font-medium">
                     {c.name}
-                    {c.primary && <span className="text-[12px] text-muted"> {t("configurazione.risk.principale")}</span>}
+                    {c.primary && (
+                      <span className="text-[12px] text-muted"> {t("configurazione.risk.principale")}</span>
+                    )}
                   </td>
-                  <td className="py-1 text-[12.5px] text-muted" title={c.condition}>{c.condition ? phrase(c.condition, names) : t("casa.risk.criterionNever")}</td>
+                  <td className="py-1 text-[12.5px] text-muted" title={c.condition}>
+                    {c.condition ? phrase(c.condition, names) : t("casa.risk.criterionNever")}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
           <p className="m-0">
             <span className="label mr-2">{t("configurazione.risk.outcomeIf", { name: s.outcome_name })}</span>
-            <span className="text-[12.5px]" title={s.when}>{s.when ? phrase(s.when, { ...Object.fromEntries(s.criteria.map((c) => [`criterio.${c.key}`, tr("casa.risk.criterionMet", { name: c.name })])), criteri_secondari: tr("casa.risk.secondaryCount"), ...names }) : t("casa.risk.outcomeNever")}</span>
+            <span className="text-[12.5px]" title={s.when}>
+              {s.when
+                ? phrase(s.when, {
+                    ...Object.fromEntries(
+                      s.criteria.map((c) => [`criterio.${c.key}`, tr("casa.risk.criterionMet", { name: c.name })]),
+                    ),
+                    criteri_secondari: tr("casa.risk.secondaryCount"),
+                    ...names,
+                  })
+                : t("casa.risk.outcomeNever")}
+            </span>
           </p>
           <Timeline stages={s.stages} />
         </div>
@@ -471,7 +658,11 @@ function SchemeEditor({ s, canEdit }: { s: Scheme; canEdit: boolean }) {
             </label>
             <label className="flex w-40 flex-col gap-1">
               <span className="label">{t("configurazione.risk.esitoPositivo")}</span>
-              <input className="field" value={x.outcome_name} onChange={(e) => edit((y) => (y.outcome_name = e.target.value))} />
+              <input
+                className="field"
+                value={x.outcome_name}
+                onChange={(e) => edit((y) => (y.outcome_name = e.target.value))}
+              />
             </label>
             <label className="flex items-center gap-2 pb-2 text-[13px]">
               <input type="checkbox" checked={x.active} onChange={(e) => edit((y) => (y.active = e.target.checked))} />
@@ -480,11 +671,19 @@ function SchemeEditor({ s, canEdit }: { s: Scheme; canEdit: boolean }) {
           </div>
           <label className="flex flex-col gap-1">
             <span className="label">{t("configurazione.risk.riferimentoSoloIlRiferimento")}</span>
-            <input className="field" value={x.reference ?? ""} onChange={(e) => edit((y) => (y.reference = e.target.value))} />
+            <input
+              className="field"
+              value={x.reference ?? ""}
+              onChange={(e) => edit((y) => (y.reference = e.target.value))}
+            />
           </label>
           <label className="flex flex-col gap-1">
             <span className="label">{t("configurazione.common.descrizione")}</span>
-            <textarea className="field min-h-12" value={x.description ?? ""} onChange={(e) => edit((y) => (y.description = e.target.value))} />
+            <textarea
+              className="field min-h-12"
+              value={x.description ?? ""}
+              onChange={(e) => edit((y) => (y.description = e.target.value))}
+            />
           </label>
           <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
             <legend className="label mb-1">{t("configurazione.risk.criteriCondizioniSuiFatti")}</legend>
@@ -496,7 +695,19 @@ function SchemeEditor({ s, canEdit }: { s: Scheme; canEdit: boolean }) {
                 onRemove={x.criteria.length > 1 ? () => edit((y) => y.criteria.splice(i, 1)) : undefined}
               />
             ))}
-            <button type="button" className="self-start text-[12px] text-accent underline" onClick={() => edit((y) => y.criteria.push({ key: `criterio_${y.criteria.length + 1}`, name: t("configurazione.risk.newCriterion"), condition: "clienti_coinvolti: >=1000" }))}>
+            <button
+              type="button"
+              className="self-start text-[12px] text-accent underline"
+              onClick={() =>
+                edit((y) =>
+                  y.criteria.push({
+                    key: `criterio_${y.criteria.length + 1}`,
+                    name: t("configurazione.risk.newCriterion"),
+                    condition: "clienti_coinvolti: >=1000",
+                  }),
+                )
+              }
+            >
               {t("configurazione.risk.aggiungiUnCriterio")}
             </button>
           </fieldset>
@@ -510,9 +721,27 @@ function SchemeEditor({ s, canEdit }: { s: Scheme; canEdit: boolean }) {
           <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
             <legend className="label mb-1">{t("configurazione.risk.tappeDiNotificaTermini")}</legend>
             {x.stages.map((st, i) => (
-              <StageRow key={i} st={st} earlier={x.stages.slice(0, i)} onChange={(ns) => edit((y) => (y.stages[i] = ns))} onRemove={() => edit((y) => y.stages.splice(i, 1))} />
+              <StageRow
+                key={i}
+                st={st}
+                earlier={x.stages.slice(0, i)}
+                onChange={(ns) => edit((y) => (y.stages[i] = ns))}
+                onRemove={() => edit((y) => y.stages.splice(i, 1))}
+              />
             ))}
-            <button type="button" className="self-start text-[12px] text-accent underline" onClick={() => edit((y) => y.stages.push({ key: `tappa_${y.stages.length + 1}`, name: t("configurazione.risk.newMilestone"), due: [{ from: "detected", hours: 24 }] }))}>
+            <button
+              type="button"
+              className="self-start text-[12px] text-accent underline"
+              onClick={() =>
+                edit((y) =>
+                  y.stages.push({
+                    key: `tappa_${y.stages.length + 1}`,
+                    name: t("configurazione.risk.newMilestone"),
+                    due: [{ from: "detected", hours: 24 }],
+                  }),
+                )
+              }
+            >
               {t("configurazione.risk.aggiungiUnaTappa")}
             </button>
             <Timeline stages={x.stages} />
@@ -520,17 +749,30 @@ function SchemeEditor({ s, canEdit }: { s: Scheme; canEdit: boolean }) {
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex w-48 flex-col gap-1">
               <span className="label">{t("configurazione.risk.anteprimaSuUnIncidente")}</span>
-              <input className="field font-mono" placeholder="INC-1" value={incident} onChange={(e) => setIncident(e.target.value.toUpperCase())} />
+              <input
+                className="field font-mono"
+                placeholder="INC-1"
+                value={incident}
+                onChange={(e) => setIncident(e.target.value.toUpperCase())}
+              />
             </label>
             <button type="button" className="btn" disabled={preview.isPending} onClick={() => preview.mutate()}>
               {t("configurazione.common.prova")}
             </button>
             {preview.data?.result && (
-              <span className={`text-[13px] ${preview.data.result.positive ? "font-semibold text-flag" : "text-muted"}`}>
-                {preview.data.result.outcome} · {preview.data.result.criteria.filter((c) => c.met).map((c) => c.name).join(", ") || t("configurazione.risk.nessunCriterio")}
+              <span
+                className={`text-[13px] ${preview.data.result.positive ? "font-semibold text-flag" : "text-muted"}`}
+              >
+                {preview.data.result.outcome} ·{" "}
+                {preview.data.result.criteria
+                  .filter((c) => c.met)
+                  .map((c) => c.name)
+                  .join(", ") || t("configurazione.risk.nessunCriterio")}
               </span>
             )}
-            {preview.data && !preview.data.result && <span className="text-[13px] text-ok">{t("configurazione.risk.schemaValido")}</span>}
+            {preview.data && !preview.data.result && (
+              <span className="text-[13px] text-ok">{t("configurazione.risk.schemaValido")}</span>
+            )}
           </div>
           <div className="flex gap-2">
             <button className="btn btn-primary" disabled={save.isPending}>
@@ -550,20 +792,50 @@ function SchemeEditor({ s, canEdit }: { s: Scheme; canEdit: boolean }) {
 /** Dati dell'esito: quelli dell'incidente più «criterio.<chiave>» per ogni criterio e il numero dei secondari. */
 function outcomeFacts(criteria: Criterion[], base: FactInfo[]): FactInfo[] {
   return [
-    ...criteria.map((c): FactInfo => ({ key: `criterio.${c.key}`, name: tr("casa.risk.criterionMet", { name: c.name }), kind: "bool", source: "modulo" })),
+    ...criteria.map((c): FactInfo => ({
+      key: `criterio.${c.key}`,
+      name: tr("casa.risk.criterionMet", { name: c.name }),
+      kind: "bool",
+      source: "modulo",
+    })),
     { key: "criteri_secondari", name: tr("casa.risk.secondaryCount"), kind: "number", source: "modulo" },
     ...base,
   ];
 }
 
-function CriterionRow({ c, onChange, onRemove }: { c: Criterion; onChange: (c: Criterion) => void; onRemove?: () => void }) {
+function CriterionRow({
+  c,
+  onChange,
+  onRemove,
+}: {
+  c: Criterion;
+  onChange: (c: Criterion) => void;
+  onRemove?: () => void;
+}) {
   const t = useT();
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-hair pb-1">
-      <input className="field w-36 font-mono text-[12.5px]" aria-label={t("configurazione.common.chiave")} value={c.key} onChange={(e) => onChange({ ...c, key: e.target.value })} />
-      <input className="field w-48" aria-label={t("configurazione.common.nome")} value={c.name} onChange={(e) => onChange({ ...c, name: e.target.value })} />
+      <input
+        className="field w-36 font-mono text-[12.5px]"
+        aria-label={t("configurazione.common.chiave")}
+        value={c.key}
+        onChange={(e) => onChange({ ...c, key: e.target.value })}
+      />
+      <input
+        className="field w-48"
+        aria-label={t("configurazione.common.nome")}
+        value={c.name}
+        onChange={(e) => onChange({ ...c, name: e.target.value })}
+      />
       <div className="min-w-0 basis-full">
-        <ConditionBuilder label={t("configurazione.common.condizione")} value={c.condition} onChange={(v) => onChange({ ...c, condition: v })} type="incident" noun={t("casa.risk.nounIncidents")} empty={t("casa.risk.criterionNever")} />
+        <ConditionBuilder
+          label={t("configurazione.common.condizione")}
+          value={c.condition}
+          onChange={(v) => onChange({ ...c, condition: v })}
+          type="incident"
+          noun={t("casa.risk.nounIncidents")}
+          empty={t("casa.risk.criterionNever")}
+        />
       </div>
       <label className="flex items-center gap-1 text-[12.5px]">
         <input type="checkbox" checked={!!c.primary} onChange={(e) => onChange({ ...c, primary: e.target.checked })} />
@@ -578,14 +850,38 @@ function CriterionRow({ c, onChange, onRemove }: { c: Criterion; onChange: (c: C
   );
 }
 
-function StageRow({ st, earlier, onChange, onRemove }: { st: Stage; earlier: Stage[]; onChange: (s: Stage) => void; onRemove: () => void }) {
+function StageRow({
+  st,
+  earlier,
+  onChange,
+  onRemove,
+}: {
+  st: Stage;
+  earlier: Stage[];
+  onChange: (s: Stage) => void;
+  onRemove: () => void;
+}) {
   const t = useT();
   return (
     <div className="flex flex-col gap-2 border-b border-hair pb-2" data-testid="tappa">
       <div className="flex flex-wrap items-center gap-2">
-        <input className="field w-32 font-mono text-[12.5px]" aria-label={t("configurazione.common.chiave")} value={st.key} onChange={(e) => onChange({ ...st, key: e.target.value })} />
-        <input className="field min-w-0 flex-[1_1_200px]" aria-label={t("configurazione.common.nome")} value={st.name} onChange={(e) => onChange({ ...st, name: e.target.value })} />
-        <button type="button" className="touch-44 inline-flex items-center text-[12px] text-muted underline hover:text-danger" onClick={onRemove}>
+        <input
+          className="field w-32 font-mono text-[12.5px]"
+          aria-label={t("configurazione.common.chiave")}
+          value={st.key}
+          onChange={(e) => onChange({ ...st, key: e.target.value })}
+        />
+        <input
+          className="field min-w-0 flex-[1_1_200px]"
+          aria-label={t("configurazione.common.nome")}
+          value={st.name}
+          onChange={(e) => onChange({ ...st, name: e.target.value })}
+        />
+        <button
+          type="button"
+          className="touch-44 inline-flex items-center text-[12px] text-muted underline hover:text-danger"
+          onClick={onRemove}
+        >
           {t("configurazione.common.togli2")}
         </button>
       </div>
@@ -608,10 +904,18 @@ function ImportExport() {
     <section aria-label={t("configurazione.risk.exportEImport")}>
       {/* Il JSON grezzo sta dietro «Opzioni avanzate», chiuso: serve a chi copia la configurazione. */}
       <details className="border border-hair px-3 py-2" data-testid="avanzato-json">
-        <summary className="cursor-pointer text-[12.5px] font-semibold">{t("configurazione.editorCommon.advanced")}</summary>
+        <summary className="cursor-pointer text-[12.5px] font-semibold">
+          {t("configurazione.editorCommon.advanced")}
+        </summary>
         <div className="mt-2 flex flex-col gap-2">
           <SectionTitle>{t("configurazione.risk.exportEImportJson")}</SectionTitle>
-          <textarea className="field min-h-32 font-mono text-[12px]" aria-label={t("configurazione.risk.configurazioneInJson")} value={raw} onChange={(e) => setRaw(e.target.value)} placeholder={t("configurazione.risk.formatRegiaRiskV")} />
+          <textarea
+            className="field min-h-32 font-mono text-[12px]"
+            aria-label={t("configurazione.risk.configurazioneInJson")}
+            value={raw}
+            onChange={(e) => setRaw(e.target.value)}
+            placeholder={t("configurazione.risk.formatRegiaRiskV")}
+          />
           <div className="flex gap-2">
             <button className="btn" disabled={exp.isPending} onClick={() => exp.mutate()}>
               {t("configurazione.risk.esportaLaConfigurazione")}
@@ -621,7 +925,10 @@ function ImportExport() {
             </button>
             {imp.data && (
               <span className="self-center text-[13px] text-ok">
-                {t("configurazione.risk.imported", { matrices: imp.data.matrices.length, schemes: imp.data.schemes.length })}
+                {t("configurazione.risk.imported", {
+                  matrices: imp.data.matrices.length,
+                  schemes: imp.data.schemes.length,
+                })}
               </span>
             )}
           </div>

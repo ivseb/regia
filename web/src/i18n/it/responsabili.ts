@@ -6,8 +6,10 @@ export default {
   "responsabili.tab": "Responsabili",
   "responsabili.path": "Configurazione · Persone",
   "responsabili.title": "Responsabili della configurazione",
-  "responsabili.intro": "Scegli chi può cambiare una parte di Regia senza essere amministratore: per esempio chi cura i processi, i questionari o i cataloghi dei requisiti. Puoi indicare un gruppo o una persona, per un'intera area o per un solo oggetto.",
-  "responsabili.intro2": "Chi ha già il permesso di un'area continua a poter fare tutto in quell'area. Il responsabile di un team valutatore gestisce da solo i questionari e i tipi di valutazione del suo team.",
+  "responsabili.intro":
+    "Scegli chi può cambiare una parte di Regia senza essere amministratore: per esempio chi cura i processi, i questionari o i cataloghi dei requisiti. Puoi indicare un gruppo o una persona, per un'intera area o per un solo oggetto.",
+  "responsabili.intro2":
+    "Chi ha già il permesso di un'area continua a poter fare tutto in quell'area. Il responsabile di un team valutatore gestisce da solo i questionari e i tipi di valutazione del suo team.",
 
   "responsabili.area.processes": "Processi",
   "responsabili.area.reviews": "Valutazioni e questionari",
@@ -24,9 +26,11 @@ export default {
   "responsabili.area.approvals.d": "Gli iter di approvazione e la riassegnazione dei passi fermi.",
   "responsabili.area.portal.d": "Le voci del catalogo del portale e le sue impostazioni.",
   "responsabili.area.governance.d": "Gli organi, i loro membri e il quorum.",
-  "responsabili.area.organization.d": "Il calendario aziendale: giorni lavorativi, chiusure, santo patrono e calendari per sede.",
+  "responsabili.area.organization.d":
+    "Il calendario aziendale: giorni lavorativi, chiusure, santo patrono e calendari per sede.",
   "responsabili.area.compliance": "Conformità",
-  "responsabili.area.compliance.d": "Controlli, evidenze, normative abilitate e perimetri in cui un controllo non si applica.",
+  "responsabili.area.compliance.d":
+    "Controlli, evidenze, normative abilitate e perimetri in cui un controllo non si applica.",
   "responsabili.area.risks": "Rischi",
   "responsabili.area.risks.d": "Registro dei rischi, matrici, trattamenti e fornitori ICT.",
   "responsabili.area.continuity": "Continuità operativa",
@@ -86,7 +90,8 @@ export default {
   "responsabili.open.hint": "Lo gestisce {who}: non puoi aprirlo.",
   "responsabili.chiApprova.path": "configurazione / chi approva",
   "responsabili.chiApprova.title": "Chi approva",
-  "responsabili.chiApprova.intro": "Gli iter di approvazione di richieste, progetti, budget, rischi, deroghe e gate, in un posto solo. Puoi modificare quelli di cui sei responsabile; gli altri li puoi solo guardare.",
+  "responsabili.chiApprova.intro":
+    "Gli iter di approvazione di richieste, progetti, budget, rischi, deroghe e gate, in un posto solo. Puoi modificare quelli di cui sei responsabile; gli altri li puoi solo guardare.",
   "responsabili.noticeAskOwner": "Chiedi a {who} di spostarla sulla versione nuova.",
   "responsabili.resumeAskOwner": "Chiedi a {who} di abilitarlo.",
   "responsabili.askOwner": "Chiedi a {who}.",

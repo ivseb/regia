@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { addClause, clausesOf, formatQuery, parseQuery, replaceClause, setClause } from "../src/views/filters.ts";
 
 test("clausole, ordinamento e testo libero si separano e si ricompongono", () => {
-  const q = 'tipo: application fase: aperta, "In produzione" -assegnatario: me aggiornata: -7g..oggi pagamenti urgenti ordina per: titolo desc';
+  const q =
+    'tipo: application fase: aperta, "In produzione" -assegnatario: me aggiornata: -7g..oggi pagamenti urgenti ordina per: titolo desc';
   const parts = parseQuery(q);
   assert.deepEqual(
     parts.map((p) => p.kind),
@@ -30,13 +31,25 @@ test("operatori separati dal valore, campi con virgolette, valori in alternativa
 
 test("un chip cambia solo la sua clausola", () => {
   const q = "tipo: impact fase: Aperto testo libero ordina per: aggiornata desc";
-  assert.equal(setClause(q, "fase", ["Chiuso", "In corso"]), 'tipo: impact fase: Chiuso, "In corso" testo libero ordina per: aggiornata desc');
-  assert.equal(setClause(q, "assegnatario", ["me"]), "tipo: impact fase: Aperto testo libero assegnatario: me ordina per: aggiornata desc");
+  assert.equal(
+    setClause(q, "fase", ["Chiuso", "In corso"]),
+    'tipo: impact fase: Chiuso, "In corso" testo libero ordina per: aggiornata desc',
+  );
+  assert.equal(
+    setClause(q, "assegnatario", ["me"]),
+    "tipo: impact fase: Aperto testo libero assegnatario: me ordina per: aggiornata desc",
+  );
   assert.equal(setClause(q, "fase", []), "tipo: impact testo libero ordina per: aggiornata desc");
   assert.equal(setClause("tipo: x", "fase", ["In produzione"]), 'tipo: x fase: "In produzione"');
-  assert.equal(replaceClause(q, 1, { kind: "clause", field: "fase", neg: true, values: ["Chiuso"] }), "tipo: impact -fase: Chiuso testo libero ordina per: aggiornata desc");
+  assert.equal(
+    replaceClause(q, 1, { kind: "clause", field: "fase", neg: true, values: ["Chiuso"] }),
+    "tipo: impact -fase: Chiuso testo libero ordina per: aggiornata desc",
+  );
   assert.equal(replaceClause(q, 0, null), "fase: Aperto testo libero ordina per: aggiornata desc");
-  assert.equal(addClause("tipo: x ordina per: titolo", { kind: "clause", field: "creata", neg: false, values: ["mese"] }), "tipo: x creata: mese ordina per: titolo");
+  assert.equal(
+    addClause("tipo: x ordina per: titolo", { kind: "clause", field: "creata", neg: false, values: ["mese"] }),
+    "tipo: x creata: mese ordina per: titolo",
+  );
 });
 
 test("query vuota o senza clausole", () => {

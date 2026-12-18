@@ -4,5 +4,6 @@ import type { Source } from "../types";
 
 export default {
   "casa.indice.e.projectsCfg.t": "Impostazioni dei progetti",
-  "casa.indice.e.projectsCfg.d": "Modello predefinito, metodo di avanzamento, programmi, ruoli del progetto e richieste approvate che diventano progetti.",
+  "casa.indice.e.projectsCfg.d":
+    "Modello predefinito, metodo di avanzamento, programmi, ruoli del progetto e richieste approvate che diventano progetti.",
 } satisfies Source;

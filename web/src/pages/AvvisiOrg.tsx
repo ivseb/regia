@@ -7,8 +7,18 @@ import { Fragment, useMemo, useState, type ReactNode, useEffect, useRef } from "
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../api";
 import {
-  avvisiApi, emptyInput, inputOf, inputReady, ORG_EVENTS, ORG_RECIPIENT_KINDS,
-  type OrgEvent, type OrgRecipient, type OrgRecipientKind, type OrgRule, type OrgRuleInput, type OrgRuleList,
+  avvisiApi,
+  emptyInput,
+  inputOf,
+  inputReady,
+  ORG_EVENTS,
+  ORG_RECIPIENT_KINDS,
+  type OrgEvent,
+  type OrgRecipient,
+  type OrgRecipientKind,
+  type OrgRule,
+  type OrgRuleInput,
+  type OrgRuleList,
 } from "../avvisiOrgApi";
 import { EntitySelect, OptionSelect } from "../select";
 import { ErrorNote, Loading, SectionTitle } from "../ui";
@@ -26,7 +36,9 @@ const strong = (children: ReactNode) => <strong className="font-semibold">{child
 
 /** Chi riceve, come lo direbbe una persona: «il gruppo PMO», «Maria Rossi», «chi ha il ruolo Sponsor…». */
 function whoNodes(t: ReturnType<typeof useT>, recipients: OrgRecipient[]): ReactNode[] {
-  return recipients.map((c) => strong(t(`configurazione.avvisi.who.${c.kind}` as const, { name: c.name || c.id || c.key || "?" })));
+  return recipients.map((c) =>
+    strong(t(`configurazione.avvisi.who.${c.kind}` as const, { name: c.name || c.id || c.key || "?" })),
+  );
 }
 
 /** Elenco con virgole e «e» nella lingua corrente, tenendo i pezzi di JSX. */
@@ -45,7 +57,11 @@ function joinNodes(nodes: ReactNode[]): ReactNode {
 }
 
 /** La regola in una frase: «Quando una richiesta di Demand entra in Approvazione, avvisa il gruppo PMO in app e per email.» */
-export function RuleSentence({ rule }: { rule: Pick<OrgRule, "process_name" | "event" | "stage" | "when" | "recipients" | "email" | "message"> }) {
+export function RuleSentence({
+  rule,
+}: {
+  rule: Pick<OrgRule, "process_name" | "event" | "stage" | "when" | "recipients" | "email" | "message">;
+}) {
   const t = useT();
   const key = rule.event === "approval_opened" && rule.stage ? "approval_opened_stage" : rule.event;
   const slots = {
@@ -60,10 +76,14 @@ export function RuleSentence({ rule }: { rule: Pick<OrgRule, "process_name" | "e
         <Trans k={`configurazione.avvisi.s.${key}` as const} slots={slots} />
       </span>
       {rule.when.trim() !== "" && (
-        <span className="text-[12.5px] text-muted [overflow-wrap:anywhere]">{t("configurazione.avvisi.s.when", { when: describeCondition(rule.when) })}</span>
+        <span className="text-[12.5px] text-muted [overflow-wrap:anywhere]">
+          {t("configurazione.avvisi.s.when", { when: describeCondition(rule.when) })}
+        </span>
       )}
       {rule.message !== "" && (
-        <span className="text-[12.5px] text-muted [overflow-wrap:anywhere]">{t("configurazione.avvisi.s.message", { message: rule.message })}</span>
+        <span className="text-[12.5px] text-muted [overflow-wrap:anywhere]">
+          {t("configurazione.avvisi.s.message", { message: rule.message })}
+        </span>
       )}
     </span>
   );
@@ -82,21 +102,34 @@ const plain = (r: OrgRule, t: ReturnType<typeof useT>) =>
 export function AvvisiRules({ processKey }: { processKey?: string }) {
   const t = useT();
   const qc = useQueryClient();
-  const list = useQuery({ queryKey: ["org-rules", processKey ?? "all"], queryFn: () => avvisiApi.list(processKey), retry: false });
+  const list = useQuery({
+    queryKey: ["org-rules", processKey ?? "all"],
+    queryFn: () => avvisiApi.list(processKey),
+    retry: false,
+  });
   const [editing, setEditing] = useState<string | null>(null); // id della regola, "new" per una nuova
   const refresh = () => qc.invalidateQueries({ queryKey: ["org-rules"] });
   const save = useMutation({
-    mutationFn: ({ id, input }: { id: string | null; input: OrgRuleInput }) => (id ? avvisiApi.update(id, input) : avvisiApi.create(input)),
+    mutationFn: ({ id, input }: { id: string | null; input: OrgRuleInput }) =>
+      id ? avvisiApi.update(id, input) : avvisiApi.create(input),
     onSuccess: () => {
       setEditing(null);
       void refresh();
     },
   });
-  const toggle = useMutation({ mutationFn: (r: OrgRule) => avvisiApi.update(r.id, { ...inputOf(r), enabled: !r.enabled }), onSuccess: () => void refresh() });
+  const toggle = useMutation({
+    mutationFn: (r: OrgRule) => avvisiApi.update(r.id, { ...inputOf(r), enabled: !r.enabled }),
+    onSuccess: () => void refresh(),
+  });
   const remove = useMutation({ mutationFn: (r: OrgRule) => avvisiApi.remove(r.id), onSuccess: () => void refresh() });
 
   if (list.isPending) return <Loading className="text-muted" />;
-  if (list.error instanceof ApiError && list.error.status === 403) return <p className="m-0 text-muted" role="status">{t("configurazione.avvisi.noProcess")}</p>;
+  if (list.error instanceof ApiError && list.error.status === 403)
+    return (
+      <p className="m-0 text-muted" role="status">
+        {t("configurazione.avvisi.noProcess")}
+      </p>
+    );
   if (list.error) return <ErrorNote error={list.error} />;
   const data = list.data;
   const editable = data.processes.filter((p) => p.can_edit);
@@ -107,7 +140,9 @@ export function AvvisiRules({ processKey }: { processKey?: string }) {
   return (
     <div className="flex min-w-0 max-w-3xl flex-col gap-4" data-testid="avvisi-regole">
       {data.items.length === 0 && editing !== "new" && (
-        <p className="m-0 text-muted" role="status">{t(processKey ? "configurazione.avvisi.empty" : "configurazione.avvisi.emptyAll")}</p>
+        <p className="m-0 text-muted" role="status">
+          {t(processKey ? "configurazione.avvisi.empty" : "configurazione.avvisi.emptyAll")}
+        </p>
       )}
       {groups.map(([key, rules]) => (
         <section key={key} className="flex min-w-0 flex-col" aria-label={rules[0].process_name}>
@@ -123,27 +158,53 @@ export function AvvisiRules({ processKey }: { processKey?: string }) {
                     editingExisting
                     pending={save.isPending}
                     error={save.error}
-                    onCancel={() => { setEditing(null); save.reset(); }}
+                    onCancel={() => {
+                      setEditing(null);
+                      save.reset();
+                    }}
                     onSave={(input) => save.mutate({ id: r.id, input })}
                   />
                 </li>
               ) : (
-                <li key={r.id} className="flex min-w-0 flex-col gap-2 border-b border-hair py-3" data-testid="avvisi-regola">
+                <li
+                  key={r.id}
+                  className="flex min-w-0 flex-col gap-2 border-b border-hair py-3"
+                  data-testid="avvisi-regola"
+                >
                   <div className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-1">
                     <span className={`min-w-0 flex-1 basis-64 ${r.enabled ? "" : "text-muted"}`}>
                       <RuleSentence rule={r} />
                     </span>
-                    <span className={`border px-1.5 text-[11.5px] font-semibold ${r.enabled ? "border-rule text-fg" : "border-hair text-muted"}`}>
+                    <span
+                      className={`border px-1.5 text-[11.5px] font-semibold ${r.enabled ? "border-rule text-fg" : "border-hair text-muted"}`}
+                    >
                       {t(r.enabled ? "configurazione.avvisi.on" : "configurazione.avvisi.off")}
                     </span>
                   </div>
-                  {r.created_by_name && <span className="text-[12px] text-muted">{t("configurazione.avvisi.createdBy", { name: r.created_by_name })}</span>}
+                  {r.created_by_name && (
+                    <span className="text-[12px] text-muted">
+                      {t("configurazione.avvisi.createdBy", { name: r.created_by_name })}
+                    </span>
+                  )}
                   {r.can_edit ? (
                     <div className="flex flex-wrap gap-2">
-                      <button type="button" className="btn touch-44" aria-label={t("configurazione.avvisi.editAria", { sentence: plain(r, t) })} onClick={() => { save.reset(); setEditing(r.id); }}>
+                      <button
+                        type="button"
+                        className="btn touch-44"
+                        aria-label={t("configurazione.avvisi.editAria", { sentence: plain(r, t) })}
+                        onClick={() => {
+                          save.reset();
+                          setEditing(r.id);
+                        }}
+                      >
                         {t("configurazione.avvisi.edit")}
                       </button>
-                      <button type="button" className="btn touch-44" disabled={toggle.isPending} onClick={() => toggle.mutate(r)}>
+                      <button
+                        type="button"
+                        className="btn touch-44"
+                        disabled={toggle.isPending}
+                        onClick={() => toggle.mutate(r)}
+                      >
                         {t(r.enabled ? "configurazione.avvisi.turnOff" : "configurazione.avvisi.turnOn")}
                       </button>
                       <ConfirmButton
@@ -172,13 +233,24 @@ export function AvvisiRules({ processKey }: { processKey?: string }) {
           lockProcess={!!processKey}
           pending={save.isPending}
           error={save.error}
-          onCancel={() => { setEditing(null); save.reset(); }}
+          onCancel={() => {
+            setEditing(null);
+            save.reset();
+          }}
           onSave={(input) => save.mutate({ id: null, input })}
         />
       ) : (
         editable.length > 0 && (
           <div>
-            <button type="button" className="btn btn-primary touch-44" data-testid="avvisi-nuova" onClick={() => { save.reset(); setEditing("new"); }}>
+            <button
+              type="button"
+              className="btn btn-primary touch-44"
+              data-testid="avvisi-nuova"
+              onClick={() => {
+                save.reset();
+                setEditing("new");
+              }}
+            >
               {t("configurazione.avvisi.new")}
             </button>
           </div>
@@ -191,7 +263,16 @@ export function AvvisiRules({ processKey }: { processKey?: string }) {
 // ---------------------------------------------------------------------------------------------------
 // Modulo
 
-function RuleForm({ initial, data, lockProcess, editingExisting, pending, error, onSave, onCancel }: {
+function RuleForm({
+  initial,
+  data,
+  lockProcess,
+  editingExisting,
+  pending,
+  error,
+  onSave,
+  onCancel,
+}: {
   initial: OrgRuleInput;
   data: OrgRuleList;
   lockProcess: boolean;
@@ -211,7 +292,10 @@ function RuleForm({ initial, data, lockProcess, editingExisting, pending, error,
     first?.focus();
   }, []);
   const proc = data.processes.find((p) => p.key === r.process);
-  const processOptions = useMemo(() => data.processes.filter((p) => p.can_edit).map((p) => ({ value: p.key, label: p.name })), [data.processes]);
+  const processOptions = useMemo(
+    () => data.processes.filter((p) => p.can_edit).map((p) => ({ value: p.key, label: p.name })),
+    [data.processes],
+  );
   const stageOptions = (proc?.phases ?? []).map((s) => ({ value: s, label: s }));
   const ready = inputReady(r);
   return (
@@ -258,7 +342,9 @@ function RuleForm({ initial, data, lockProcess, editingExisting, pending, error,
               noneLabel={r.event === "approval_opened" ? t("configurazione.avvisi.f.stageAny") : undefined}
               onChange={(v) => patch({ stage: v })}
             />
-            {proc && proc.phases.length === 0 && <span className="text-[12.5px] text-muted">{t("configurazione.avvisi.f.noStages")}</span>}
+            {proc && proc.phases.length === 0 && (
+              <span className="text-[12.5px] text-muted">{t("configurazione.avvisi.f.noStages")}</span>
+            )}
           </label>
         )}
       </div>
@@ -280,10 +366,18 @@ function RuleForm({ initial, data, lockProcess, editingExisting, pending, error,
         <span className="font-medium">{t("configurazione.avvisi.f.inApp")}</span>
         <span className="text-[12.5px] text-muted">{t("configurazione.avvisi.f.inAppHint")}</span>
         <label className="flex min-h-11 items-center gap-2 md:min-h-0">
-          <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={r.email} disabled={!data.email_available && !r.email} onChange={(e) => patch({ email: e.target.checked })} />
+          <input
+            type="checkbox"
+            className="size-4 accent-[var(--accent)]"
+            checked={r.email}
+            disabled={!data.email_available && !r.email}
+            onChange={(e) => patch({ email: e.target.checked })}
+          />
           {t("configurazione.avvisi.f.email")}
         </label>
-        {!data.email_available && <span className="text-[12.5px] text-muted">{t("configurazione.avvisi.f.emailOff")}</span>}
+        {!data.email_available && (
+          <span className="text-[12.5px] text-muted">{t("configurazione.avvisi.f.emailOff")}</span>
+        )}
       </fieldset>
       <label className="flex min-w-0 flex-col gap-1 md:max-w-xl">
         <span className="label">{t("configurazione.avvisi.f.message")}</span>
@@ -298,7 +392,12 @@ function RuleForm({ initial, data, lockProcess, editingExisting, pending, error,
       </label>
       {editingExisting && (
         <label className="flex min-h-11 items-center gap-2 md:min-h-0">
-          <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={r.enabled} onChange={(e) => patch({ enabled: e.target.checked })} />
+          <input
+            type="checkbox"
+            className="size-4 accent-[var(--accent)]"
+            checked={r.enabled}
+            onChange={(e) => patch({ enabled: e.target.checked })}
+          />
           {t("configurazione.avvisi.f.enabled")}
         </label>
       )}
@@ -306,7 +405,9 @@ function RuleForm({ initial, data, lockProcess, editingExisting, pending, error,
       {!ready && <span className="text-[12.5px] text-muted">{t("configurazione.avvisi.f.missing")}</span>}
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary touch-44" disabled={!ready || pending}>
-          {pending ? t("configurazione.avvisi.saving") : t(editingExisting ? "configurazione.avvisi.save" : "configurazione.avvisi.create")}
+          {pending
+            ? t("configurazione.avvisi.saving")
+            : t(editingExisting ? "configurazione.avvisi.save" : "configurazione.avvisi.create")}
         </button>
         <button type="button" className="btn touch-44" onClick={onCancel}>
           {t("configurazione.avvisi.cancel")}
@@ -317,31 +418,56 @@ function RuleForm({ initial, data, lockProcess, editingExisting, pending, error,
 }
 
 /** I destinatari: una riga per destinatario, con il tipo e la scelta della persona, del gruppo, del ruolo o dell'organo. */
-function Recipients({ data, value, onChange }: { data: OrgRuleList; value: OrgRecipient[]; onChange: (v: OrgRecipient[]) => void }) {
+function Recipients({
+  data,
+  value,
+  onChange,
+}: {
+  data: OrgRuleList;
+  value: OrgRecipient[];
+  onChange: (v: OrgRecipient[]) => void;
+}) {
   const t = useT();
   const set = (i: number, c: OrgRecipient) => onChange(value.map((x, j) => (j === i ? c : x)));
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
       <legend className="label p-0">{t("configurazione.avvisi.f.recipients")}</legend>
       {value.map((c, i) => (
-        <div key={i} className="flex min-w-0 flex-col gap-2 md:flex-row md:items-start" data-testid="avvisi-destinatario">
+        <div
+          key={i}
+          className="flex min-w-0 flex-col gap-2 md:flex-row md:items-start"
+          data-testid="avvisi-destinatario"
+        >
           <OptionSelect
             className="field md:w-56"
             aria-label={`${t("configurazione.avvisi.f.kind")} (${t("configurazione.avvisi.f.recipient", { n: i + 1 })})`}
             value={c.kind}
-            options={ORG_RECIPIENT_KINDS.map((k) => ({ value: k, label: t(`configurazione.avvisi.f.kind.${k}` as const) }))}
+            options={ORG_RECIPIENT_KINDS.map((k) => ({
+              value: k,
+              label: t(`configurazione.avvisi.f.kind.${k}` as const),
+            }))}
             onChange={(k) => set(i, { kind: k as OrgRecipientKind })}
           />
           <div className="min-w-0 flex-1 md:max-w-md">
             <RecipientPick data={data} c={c} n={i + 1} onChange={(next) => set(i, next)} />
           </div>
-          <button type="button" className="btn touch-44 self-start" aria-label={t("configurazione.avvisi.f.removeRecipient", { n: i + 1 })} onClick={() => onChange(value.filter((_, j) => j !== i))}>
+          <button
+            type="button"
+            className="btn touch-44 self-start"
+            aria-label={t("configurazione.avvisi.f.removeRecipient", { n: i + 1 })}
+            onClick={() => onChange(value.filter((_, j) => j !== i))}
+          >
             {t("configurazione.avvisi.delete")}
           </button>
         </div>
       ))}
       <div>
-        <button type="button" className="btn touch-44" data-testid="avvisi-aggiungi-destinatario" onClick={() => onChange([...value, { kind: "group" }])}>
+        <button
+          type="button"
+          className="btn touch-44"
+          data-testid="avvisi-aggiungi-destinatario"
+          onClick={() => onChange([...value, { kind: "group" }])}
+        >
           {t("configurazione.avvisi.f.addRecipient")}
         </button>
       </div>
@@ -349,7 +475,17 @@ function Recipients({ data, value, onChange }: { data: OrgRuleList; value: OrgRe
   );
 }
 
-function RecipientPick({ data, c, n, onChange }: { data: OrgRuleList; c: OrgRecipient; n: number; onChange: (c: OrgRecipient) => void }) {
+function RecipientPick({
+  data,
+  c,
+  n,
+  onChange,
+}: {
+  data: OrgRuleList;
+  c: OrgRecipient;
+  n: number;
+  onChange: (c: OrgRecipient) => void;
+}) {
   const t = useT();
   const label = t("configurazione.avvisi.f.recipient", { n });
   if (c.kind === "group" || c.kind === "member") {
@@ -375,7 +511,9 @@ function RecipientPick({ data, c, n, onChange }: { data: OrgRuleList; c: OrgReci
           options={data.roles.map((x) => ({ value: x.key, label: x.name }))}
           onChange={(key) => onChange({ kind: "role", key })}
         />
-        {data.roles.length === 0 && <span className="text-[12.5px] text-muted">{t("configurazione.avvisi.f.noRoles")}</span>}
+        {data.roles.length === 0 && (
+          <span className="text-[12.5px] text-muted">{t("configurazione.avvisi.f.noRoles")}</span>
+        )}
       </>
     );
   }
@@ -388,7 +526,9 @@ function RecipientPick({ data, c, n, onChange }: { data: OrgRuleList; c: OrgReci
         options={data.bodies.map((x) => ({ value: x.key, label: x.name }))}
         onChange={(id) => onChange({ kind: "body", id })}
       />
-      {data.bodies.length === 0 && <span className="text-[12.5px] text-muted">{t("configurazione.avvisi.f.noBodies")}</span>}
+      {data.bodies.length === 0 && (
+        <span className="text-[12.5px] text-muted">{t("configurazione.avvisi.f.noBodies")}</span>
+      )}
     </>
   );
 }
@@ -427,7 +567,9 @@ export function AvvisiOrganizzazione() {
         {canAll ? (
           <UltimeModifiche area="processes" />
         ) : (
-          editable.slice(0, 3).map((p) => <UltimeModifiche key={p.key} area="processes" kind="process" objectKey={p.key} />)
+          editable
+            .slice(0, 3)
+            .map((p) => <UltimeModifiche key={p.key} area="processes" kind="process" objectKey={p.key} />)
         )}
       </div>
     </>

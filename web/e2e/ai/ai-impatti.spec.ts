@@ -80,7 +80,9 @@ test.describe("Impatti proposti dalla richiesta", () => {
     const app = (c: string) => apps.items.find((a) => a.code === c)!.id;
     const assets = await call<{ items: { id: string; name: string }[] }>(req, "GET", "/api/v1/architecture/assets");
     // Una richiesta passata con due impatti; quella nuova cita l'area clienti e ha già la reportistica.
-    const past = await call<{ key: string }>(req, "POST", "/api/v1/demand/requests", { title: "Bonifici istantanei dall'app" });
+    const past = await call<{ key: string }>(req, "POST", "/api/v1/demand/requests", {
+      title: "Bonifici istantanei dall'app",
+    });
     for (const c of ["PAY", "FE"])
       await call(req, "POST", `/api/v1/demand/requests/${past.key}/impacts`, {
         application_id: app(c),

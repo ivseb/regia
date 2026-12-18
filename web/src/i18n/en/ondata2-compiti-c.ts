@@ -8,7 +8,8 @@ export default {
   "ondata2.c.eval.proposed": "· {value} proposed because {reason}",
 
   "ondata2.c.impacts.add": "Involve a team: add an impact",
-  "ondata2.c.impacts.addHint": "Choose the application to change: the team that looks after it gets the impact to estimate.",
+  "ondata2.c.impacts.addHint":
+    "Choose the application to change: the team that looks after it gets the impact to estimate.",
   "ondata2.c.analysis.application": "Application",
   "ondata2.c.analysis.changeKind": "Kind of change",
 
@@ -27,7 +28,8 @@ export default {
   "ondata2.c.budget.estimateUsed": "The first line starts from the highest estimate: correct it or split it if needed.",
   "ondata2.c.budget.noEstimate": "The request has no estimate yet: type the amount yourself.",
   "ondata2.c.budget.decides": "Awaiting approval: {who} decides.",
-  "ondata2.c.budget.decidesHint": "They find it in their “To do”; once they decide, the outcome shows here and on the request.",
+  "ondata2.c.budget.decidesHint":
+    "They find it in their “To do”; once they decide, the outcome shows here and on the request.",
   "ondata2.c.budget.approverRole": "{name} ({role})",
 
   "ondata2.c.ranking.projects": "Project status",
@@ -38,14 +40,16 @@ export default {
   "ondata2.c.plan.analysisLink": "Impacts over time",
 
   "ondata2.c.supplier.choose": "Choose the supplier to involve them",
-  "ondata2.c.supplier.chooseHint": "Pick the supplier in the “Supplier” row above. Then “Involve the team” proposes the work package to them: their contact accepts it, declares progress claims and delivers the deliverables.",
+  "ondata2.c.supplier.chooseHint":
+    "Pick the supplier in the “Supplier” row above. Then “Involve the team” proposes the work package to them: their contact accepts it, declares progress claims and delivers the deliverables.",
   "ondata2.c.supplier.chooseGo": "Choose the supplier",
   "ondata2.c.supplier.contract": "Contract",
   "ondata2.c.supplier.contractLinked": "Linked contract",
   "ondata2.c.supplier.contractNote": "From the supplier's ICT contract register.",
 
   "ondata2.c.notif.portalTitle": "Your notifications",
-  "ondata2.c.notif.portalIntro": "Here is what happened to your requests: when they come back to you, when they are approved or rejected, the comments.",
+  "ondata2.c.notif.portalIntro":
+    "Here is what happened to your requests: when they come back to you, when they are approved or rejected, the comments.",
   "ondata2.c.notif.portalBack": "Back to your requests",
   "ondata2.c.notif.back": "{key} is back with you: see what is needed and send it again",
   "ondata2.c.notif.approved": "{key} has been approved",
@@ -62,6 +66,7 @@ export default {
   "ondata2.c.notif.estimateNudge": "{actor} is waiting for the estimate of impact {key}",
 
   "ondata2.c.description.help": "You can paste links and make lists with “-”.",
-  "ondata2.c.comments.helpSend": "You can paste links, make lists with “-” and mention someone with @. ⌘/Ctrl+Enter to send.",
+  "ondata2.c.comments.helpSend":
+    "You can paste links, make lists with “-” and mention someone with @. ⌘/Ctrl+Enter to send.",
   "ondata2.c.notif.docNudge": "{actor} is waiting for the document “{document}” of project {project}",
 } satisfies Translation<typeof it>;

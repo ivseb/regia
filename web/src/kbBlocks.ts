@@ -8,7 +8,21 @@
 // un giro lettura → scrittura senza modifiche non cambia nemmeno uno spazio; un blocco toccato si
 // riscrive in forma canonica. Modulo senza dipendenze (né DOM né React): lo prova `pnpm test`.
 
-export type Kind = "paragraph" | "heading" | "bullet" | "number" | "task" | "quote" | "callout" | "code" | "table" | "image" | "file" | "ref" | "divider" | "raw";
+export type Kind =
+  | "paragraph"
+  | "heading"
+  | "bullet"
+  | "number"
+  | "task"
+  | "quote"
+  | "callout"
+  | "code"
+  | "table"
+  | "image"
+  | "file"
+  | "ref"
+  | "divider"
+  | "raw";
 
 export type Block = {
   id: string;
@@ -39,11 +53,17 @@ export type Doc = { blocks: Block[]; tail: string; crlf: boolean };
 
 export const CALLOUTS = ["NOTA", "SUGGERIMENTO", "IMPORTANTE", "ATTENZIONE", "PERICOLO"] as const;
 const CALLOUT_WORDS: Record<string, string> = {
-  nota: "NOTA", note: "NOTA", info: "NOTA",
-  suggerimento: "SUGGERIMENTO", tip: "SUGGERIMENTO",
-  importante: "IMPORTANTE", important: "IMPORTANTE",
-  attenzione: "ATTENZIONE", warning: "ATTENZIONE",
-  pericolo: "PERICOLO", caution: "PERICOLO",
+  nota: "NOTA",
+  note: "NOTA",
+  info: "NOTA",
+  suggerimento: "SUGGERIMENTO",
+  tip: "SUGGERIMENTO",
+  importante: "IMPORTANTE",
+  important: "IMPORTANTE",
+  attenzione: "ATTENZIONE",
+  warning: "ATTENZIONE",
+  pericolo: "PERICOLO",
+  caution: "PERICOLO",
 };
 
 const HEADING = /^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/;
@@ -64,7 +84,10 @@ export function newBlock(kind: Kind, over: Partial<Block> = {}): Block {
   if (kind === "callout") base.callout = "NOTA";
   if (kind === "task") base.checked = false;
   if (kind === "table") {
-    base.rows = [["", ""], ["", ""]];
+    base.rows = [
+      ["", ""],
+      ["", ""],
+    ];
     base.align = ["left", "left"];
   }
   return { ...base, ...over };
@@ -72,7 +95,8 @@ export function newBlock(kind: Kind, over: Partial<Block> = {}): Block {
 
 export const isList = (k: Kind) => k === "bullet" || k === "number" || k === "task";
 /** Blocchi il cui testo è Markdown in linea, modificabile con la barra sulla selezione. */
-export const isRich = (k: Kind) => k === "paragraph" || k === "heading" || isList(k) || k === "quote" || k === "callout";
+export const isRich = (k: Kind) =>
+  k === "paragraph" || k === "heading" || isList(k) || k === "quote" || k === "callout";
 
 export function splitRow(line: string): string[] {
   let s = line.trim();
@@ -101,8 +125,13 @@ export function parseBlocks(md: string): Doc {
   const blocks: Block[] = [];
   let prevEnd = 0;
   const push = (b: Partial<Block> & { kind: Kind }, from: number, to: number) => {
-    const blanks = lines.slice(prevEnd, from).map((l) => l + "\n").join("");
-    blocks.push(newBlock(b.kind, { ...b, pre: (blocks.length ? "\n" : "") + blanks, src: lines.slice(from, to).join("\n") }));
+    const blanks = lines
+      .slice(prevEnd, from)
+      .map((l) => l + "\n")
+      .join("");
+    blocks.push(
+      newBlock(b.kind, { ...b, pre: (blocks.length ? "\n" : "") + blanks, src: lines.slice(from, to).join("\n") }),
+    );
     prevEnd = to;
   };
   let i = 0;
@@ -131,12 +160,22 @@ export function parseBlocks(md: string): Doc {
     }
     if (line.includes("|") && i + 1 < lines.length && TABLE_SEP.test(lines[i + 1]) && lines[i + 1].includes("-")) {
       const head = splitRow(line);
-      const align = splitRow(lines[i + 1]).map((c) => (c.startsWith(":") && c.endsWith(":") ? "center" : c.endsWith(":") ? "right" : "left"));
+      const align = splitRow(lines[i + 1]).map((c) =>
+        c.startsWith(":") && c.endsWith(":") ? "center" : c.endsWith(":") ? "right" : "left",
+      );
       i += 2;
       const rows: string[][] = [head];
       while (i < lines.length && lines[i].includes("|") && lines[i].trim() !== "") rows.push(splitRow(lines[i++]));
       const cols = head.length;
-      push({ kind: "table", rows: rows.map((r) => Array.from({ length: cols }, (_, j) => r[j] ?? "")), align: Array.from({ length: cols }, (_, j) => align[j] ?? "left") }, start, i);
+      push(
+        {
+          kind: "table",
+          rows: rows.map((r) => Array.from({ length: cols }, (_, j) => r[j] ?? "")),
+          align: Array.from({ length: cols }, (_, j) => align[j] ?? "left"),
+        },
+        start,
+        i,
+      );
       continue;
     }
     const lm = LIST.exec(line);
@@ -148,12 +187,24 @@ export function parseBlocks(md: string): Doc {
         const from = i;
         const text = [m[3]];
         i++;
-        while (i < lines.length && lines[i].trim() !== "" && /^\s{2,}/.test(lines[i]) && !LIST.test(lines[i])) text.push(lines[i++].trim());
+        while (i < lines.length && lines[i].trim() !== "" && /^\s{2,}/.test(lines[i]) && !LIST.test(lines[i]))
+          text.push(lines[i++].trim());
         const task = /^\[( |x|X)\]\s+/.exec(text[0]);
         const indent = m[1].replace(/\t/g, "    ").length;
         const level = Math.min(Math.ceil(indent / 2), 6);
-        if (task) push({ kind: "task", level, checked: task[1] !== " ", text: [text[0].slice(task[0].length), ...text.slice(1)].join("\n") }, from, i);
-        else if (/\d/.test(m[2])) push({ kind: "number", level, num: parseInt(m[2], 10), text: text.join("\n") }, from, i);
+        if (task)
+          push(
+            {
+              kind: "task",
+              level,
+              checked: task[1] !== " ",
+              text: [text[0].slice(task[0].length), ...text.slice(1)].join("\n"),
+            },
+            from,
+            i,
+          );
+        else if (/\d/.test(m[2]))
+          push({ kind: "number", level, num: parseInt(m[2], 10), text: text.join("\n") }, from, i);
         else push({ kind: "bullet", level, text: text.join("\n") }, from, i);
       }
       continue;
@@ -164,7 +215,15 @@ export function parseBlocks(md: string): Doc {
       const c = CALLOUT.exec(quote[0] ?? "");
       const kind = c ? CALLOUT_WORDS[c[1].toLowerCase()] : undefined;
       const inner = kind ? [c![2], ...quote.slice(1)].filter((l, j) => j > 0 || l.trim() !== "") : quote;
-      const nested = inner.some((l) => LIST.test(l) || HEADING.test(l) || FENCE.test(l) || /^\s*>/.test(l) || (HR.test(l) && !LIST.test(l)) || TABLE_SEP.test(l));
+      const nested = inner.some(
+        (l) =>
+          LIST.test(l) ||
+          HEADING.test(l) ||
+          FENCE.test(l) ||
+          /^\s*>/.test(l) ||
+          (HR.test(l) && !LIST.test(l)) ||
+          TABLE_SEP.test(l),
+      );
       if (nested) push({ kind: "raw", text: lines.slice(start, i).join("\n") }, start, i);
       else if (kind) push({ kind: "callout", callout: kind, text: inner.join("\n") }, start, i);
       else push({ kind: "quote", text: inner.join("\n") }, start, i);
@@ -229,7 +288,10 @@ export function render(b: Block): string {
     case "quote":
       return lines.map((l) => (l === "" ? ">" : "> " + l)).join("\n");
     case "callout":
-      return [`> [!${b.callout ?? "NOTA"}] ${lines[0]}`.trimEnd(), ...lines.slice(1).map((l) => (l === "" ? ">" : "> " + l))].join("\n");
+      return [
+        `> [!${b.callout ?? "NOTA"}] ${lines[0]}`.trimEnd(),
+        ...lines.slice(1).map((l) => (l === "" ? ">" : "> " + l)),
+      ].join("\n");
     case "code": {
       const f = b.fence ?? "```";
       return `${f}${b.lang ?? ""}\n${b.text}\n${f}`;
@@ -238,7 +300,11 @@ export function render(b: Block): string {
       const rows = b.rows ?? [[""]];
       const al = (a: string | undefined) => (a === "center" ? ":---:" : a === "right" ? "---:" : "---");
       const row = (r: string[]) => "| " + r.map(cell).join(" | ") + " |";
-      return [row(rows[0]), "|" + rows[0].map((_, j) => al(b.align?.[j])).join("|") + "|", ...rows.slice(1).map(row)].join("\n");
+      return [
+        row(rows[0]),
+        "|" + rows[0].map((_, j) => al(b.align?.[j])).join("|") + "|",
+        ...rows.slice(1).map(row),
+      ].join("\n");
     }
     case "image":
       return `![${b.text}](${b.url ?? ""})`;
@@ -253,7 +319,8 @@ export function render(b: Block): string {
 
 const empty = (b: Block) => b.kind === "paragraph" && b.text === "" && b.src === undefined;
 const family = (k: Kind) => (k === "number" ? "n" : k === "bullet" || k === "task" ? "b" : "");
-const autoPre = (prev: Block | undefined, b: Block) => (!prev ? "" : family(prev.kind) !== "" && family(prev.kind) === family(b.kind) ? "\n" : "\n\n");
+const autoPre = (prev: Block | undefined, b: Block) =>
+  !prev ? "" : family(prev.kind) !== "" && family(prev.kind) === family(b.kind) ? "\n" : "\n\n";
 
 export function toMarkdown(doc: Doc): string {
   let out = "";
@@ -283,7 +350,8 @@ export function touched(b: Block, over: Partial<Block>): Block {
 /** Dopo uno spostamento, un inserimento o una rimozione: le distanze dei blocchi vicini tornano automatiche. */
 export function reflow(blocks: Block[], from: number, to: number = from): Block[] {
   const out = blocks.slice();
-  for (let i = Math.max(0, from - 1); i <= Math.min(out.length - 1, to + 1); i++) out[i] = { ...out[i], pre: undefined };
+  for (let i = Math.max(0, from - 1); i <= Math.min(out.length - 1, to + 1); i++)
+    out[i] = { ...out[i], pre: undefined };
   return renumber(out);
 }
 
@@ -336,7 +404,13 @@ export function convertBlock(b: Block, kind: Kind, over: Partial<Block> = {}): B
   const plain = isRich(b.kind) || b.kind === "code" || b.kind === "raw";
   const raw = plain ? b.text : b.kind === "divider" ? "" : render(b);
   const text = kind === "heading" ? raw.replace(/\n/g, " ") : raw;
-  const base: Block = { id: b.id, kind, text, level: kind === "heading" ? (over.level ?? 2) : isList(kind) && isList(b.kind) ? b.level : 0, rev: (b.rev ?? 0) + 1 };
+  const base: Block = {
+    id: b.id,
+    kind,
+    text,
+    level: kind === "heading" ? (over.level ?? 2) : isList(kind) && isList(b.kind) ? b.level : 0,
+    rev: (b.rev ?? 0) + 1,
+  };
   if (kind === "task") base.checked = false;
   if (kind === "callout") base.callout = over.callout ?? "NOTA";
   return { ...base, ...over, id: b.id };
@@ -360,7 +434,7 @@ export const CHOICES: Choice[] = [
   { id: "caution", kind: "callout", callout: "PERICOLO", words: "avviso pericolo caution" },
   { id: "code", kind: "code", words: "codice code" },
   { id: "table", kind: "table", words: "tabella table" },
-  { id: "diagram", kind:"image", words:"diagramma architettura diagram architecture" },
+  { id: "diagram", kind: "image", words: "diagramma architettura diagram architecture" },
   { id: "figure", kind: "image", words: "grafico barre linee disegno penna figura chart bars line drawing sketch" },
   { id: "image", kind: "image", words: "immagine allegato file image upload" },
   { id: "ref", kind: "ref", words: "elemento riferimento chiave item" },
@@ -377,16 +451,23 @@ export function filterChoices(label: (id: string) => string, q: string): Choice[
 /** Un blocco appena creato dalla scelta. */
 export function fromChoice(c: Choice, prev?: Block): Block {
   if (c.kind === "table") return newBlock("table");
-  return newBlock(c.kind, { level: c.kind === "heading" ? (c.level ?? 2) : isList(c.kind) && prev && isList(prev.kind) ? prev.level : 0, callout: c.callout });
+  return newBlock(c.kind, {
+    level: c.kind === "heading" ? (c.level ?? 2) : isList(c.kind) && prev && isList(prev.kind) ? prev.level : 0,
+    callout: c.callout,
+  });
 }
 
 /** Sigle di avviso: nome nel catalogo (`knowledge.md.callout.*`). */
 export const CALLOUT_LABEL: Record<string, "note" | "tip" | "important" | "warning" | "caution"> = {
-  NOTA: "note", SUGGERIMENTO: "tip", IMPORTANTE: "important", ATTENZIONE: "warning", PERICOLO: "caution",
+  NOTA: "note",
+  SUGGERIMENTO: "tip",
+  IMPORTANTE: "important",
+  ATTENZIONE: "warning",
+  PERICOLO: "caution",
 };
 
 /** Scorciatoie di scrittura: «## », «- », «1. », «> », «[] » all'inizio di un paragrafo vuoto. */
-export function shortcut(text: string): Partial<Block> & { kind: Kind } | null {
+export function shortcut(text: string): (Partial<Block> & { kind: Kind }) | null {
   let m: RegExpExecArray | null;
   if ((m = /^(#{1,3}) $/.exec(text))) return { kind: "heading", level: m[1].length };
   if (/^[-*] $/.test(text)) return { kind: "bullet" };

@@ -7,7 +7,19 @@ import { useSyncExternalStore } from "react";
 export type VisitaState = { step: number } | null;
 
 /** I passi della visita, in ordine: qui (modulo piccolo) perché anche l'invito ne dice il numero. */
-export const VISITA_STEPS = ["richiesta", "valutazioni", "impatti", "approvazione", "progetto", "lavoro", "codice", "rilascio", "vulnerabilita", "certificazione", "fine"] as const;
+export const VISITA_STEPS = [
+  "richiesta",
+  "valutazioni",
+  "impatti",
+  "approvazione",
+  "progetto",
+  "lavoro",
+  "codice",
+  "rilascio",
+  "vulnerabilita",
+  "certificazione",
+  "fine",
+] as const;
 export type VisitaStep = (typeof VISITA_STEPS)[number];
 
 const STORE_KEY = "regia.visita";
@@ -55,5 +67,9 @@ function subscribe(l: () => void) {
 }
 
 export function useVisita(): VisitaState {
-  return useSyncExternalStore(subscribe, () => state, () => null);
+  return useSyncExternalStore(
+    subscribe,
+    () => state,
+    () => null,
+  );
 }

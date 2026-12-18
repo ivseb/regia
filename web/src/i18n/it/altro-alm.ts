@@ -37,9 +37,12 @@ export default {
   "altro.alm.helpTitle": "Cosa serve in ALM",
   "altro.alm.help1":
     "Un'API key creata in Site Administration → API Key Management (da ALM 12.60), oppure un utente di servizio con accesso in lettura ai progetti.",
-  "altro.alm.help2": "Ogni lettura apre una sessione REST, che occupa una licenza di ALM per qualche secondo: Regia la chiude sempre alla fine.",
-  "altro.alm.help3": "Il numero di change sta di solito in un campo utente del test set ({field}): il nome del campo si vede in Customization → Project Entities.",
-  "altro.alm.help4": "La prova di connessione legge qualche entità da ogni collezione di ogni progetto e dice quali non sono leggibili.",
+  "altro.alm.help2":
+    "Ogni lettura apre una sessione REST, che occupa una licenza di ALM per qualche secondo: Regia la chiude sempre alla fine.",
+  "altro.alm.help3":
+    "Il numero di change sta di solito in un campo utente del test set ({field}): il nome del campo si vede in Customization → Project Entities.",
+  "altro.alm.help4":
+    "La prova di connessione legge qualche entità da ogni collezione di ogni progetto e dice quali non sono leggibili.",
 
   // Modulo
   "altro.alm.name": "Nome",
@@ -50,14 +53,16 @@ export default {
   "altro.alm.auth": "Accesso",
   "altro.alm.authApiKey": "API key (da ALM 12.60)",
   "altro.alm.authUser": "Utente di servizio e password",
-  "altro.alm.authApiKeyHelp": "Si crea in Site Administration → API Key Management: Regia usa il client ID e il segreto.",
+  "altro.alm.authApiKeyHelp":
+    "Si crea in Site Administration → API Key Management: Regia usa il client ID e il segreto.",
   "altro.alm.authUserHelp": "Un utente dedicato, con il solo permesso di leggere i progetti.",
   "altro.alm.clientId": "Client ID",
   "altro.alm.clientSecret": "Segreto dell'API key",
   "altro.alm.username": "Utente di servizio",
   "altro.alm.password": "Password",
   "altro.alm.savedKeep": "salvato: lascia vuoto per non cambiarlo",
-  "altro.alm.licenseNote": "Una sessione REST occupa una licenza di ALM finché è aperta: Regia la chiude alla fine di ogni lettura.",
+  "altro.alm.licenseNote":
+    "Una sessione REST occupa una licenza di ALM finché è aperta: Regia la chiude alla fine di ogni lettura.",
   "altro.alm.projects": "Progetti",
   "altro.alm.domain": "Dominio",
   "altro.alm.project": "Progetto",
@@ -87,7 +92,8 @@ export default {
   "altro.alm.defectClosed": "Stati dei difetti chiusi",
   "altro.alm.defectClosedHelp": "Separati da virgola. I difetti negli altri stati contano come aperti.",
   "altro.alm.keepTester": "Conserva il nome di chi ha eseguito i test",
-  "altro.alm.keepTesterHelp": "Il nome del tester è un dato personale: di norma Regia non lo conserva. Accendilo solo se serve a chi verifica.",
+  "altro.alm.keepTesterHelp":
+    "Il nome del tester è un dato personale: di norma Regia non lo conserva. Accendilo solo se serve a chi verifica.",
   "altro.alm.timezone": "Fuso orario del server ALM",
   "altro.alm.timezoneHelp": "ALM scrive le date senza fuso: serve per leggerle giuste.",
   "altro.alm.lookback": "Prima lettura (giorni indietro)",
@@ -211,7 +217,8 @@ export default {
   "altro.alm.syncNow": "Sincronizza adesso",
   "altro.alm.rereadAll": "Rileggi tutto",
   "altro.alm.rereadConfirm": "Rileggi dall'inizio",
-  "altro.alm.noConfirmed": "Nessuna unità associata: i test set si leggono lo stesso, ma non contano per nessuna applicazione.",
+  "altro.alm.noConfirmed":
+    "Nessuna unità associata: i test set si leggono lo stesso, ma non contano per nessuna applicazione.",
   "altro.alm.latest": "Ultime sincronizzazioni",
   "altro.alm.noRuns": "Nessuna sincronizzazione.",
   "altro.alm.statsLine":

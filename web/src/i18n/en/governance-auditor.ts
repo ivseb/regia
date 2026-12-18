@@ -15,7 +15,8 @@ export default {
   "governance.auditor.box_title": "Audit on this control",
   "governance.auditor.box_work": "Open the auditor space",
   "governance.auditor.cancel": "Cancel",
-  "governance.auditor.close_confirm": "Close the engagement? You will no longer be able to add samples, requests or findings.",
+  "governance.auditor.close_confirm":
+    "Close the engagement? You will no longer be able to add samples, requests or findings.",
   "governance.auditor.close_engagement": "Close the engagement",
   "governance.auditor.close_note": "Why you are closing the finding",
   "governance.auditor.closed": "closed",
@@ -30,7 +31,8 @@ export default {
   "governance.auditor.controls_title": "Controls in scope",
   "governance.auditor.ctl_counts": "{samples} samples · {requests} open requests · {findings} open findings",
   "governance.auditor.ctl_owner": "Owner: {name}",
-  "governance.auditor.empty_can": "There is no engagement yet. Open one to choose the scope (framework or controls) and the period to examine.",
+  "governance.auditor.empty_can":
+    "There is no engagement yet. Open one to choose the scope (framework or controls) and the period to examine.",
   "governance.auditor.empty_read": "There is no audit engagement yet.",
   "governance.auditor.engagement": "Engagement",
   "governance.auditor.finding_close": "Close the finding",
@@ -50,7 +52,8 @@ export default {
   },
   "governance.auditor.new_apps": "Applications (optional)",
   "governance.auditor.new_controls": "Controls (optional)",
-  "governance.auditor.new_controls_help": "With no controls chosen, the scope is every control of the framework (or every control).",
+  "governance.auditor.new_controls_help":
+    "With no controls chosen, the scope is every control of the framework (or every control).",
   "governance.auditor.new_create": "Open the engagement",
   "governance.auditor.new_framework": "Framework",
   "governance.auditor.new_framework_all": "All frameworks",
@@ -100,7 +103,8 @@ export default {
   "governance.auditor.sample_counts": "{ok} compliant, {ko} non-compliant, {unclear} to clarify, {pending} to assess",
   "governance.auditor.sample_draw": "Draw the sample",
   "governance.auditor.sample_drawn": "Drawn by {name} on {date}, evidence valid from {from} to {to}.",
-  "governance.auditor.sample_help": "The control's evidence within the engagement period, drawn at random. The same seed always gives the same sample.",
+  "governance.auditor.sample_help":
+    "The control's evidence within the engagement period, drawn at random. The same seed always gives the same sample.",
   "governance.auditor.sample_section": "Evidence sample",
   "governance.auditor.sample_seed": "Seed {seed}",
   "governance.auditor.sample_seed_auto": "automatic",

@@ -32,10 +32,14 @@ export default {
   "altro.sonar.panelLabel": "Sonar integration",
   "altro.sonar.notFound": "Integration not found.",
   "altro.sonar.helpTitle": "How to connect",
-  "altro.sonar.help1": "In Sonar, create a technical user with only the “Browse” permission on the projects to read (on SonarQube Cloud, a member of the organization).",
-  "altro.sonar.help2": "As that user, create a user token in My Account → Security and paste it here: Regia encrypts it and never shows it again.",
-  "altro.sonar.help3": "Test the connection, then confirm the proposed applications in “Projects”: Regia matches them by project key (same name as a service or a repository) or by name.",
-  "altro.sonar.help4": "The sync reads only linked projects. The status shows on the application's “Production” tab and in the gate with the “Code quality” rule.",
+  "altro.sonar.help1":
+    "In Sonar, create a technical user with only the “Browse” permission on the projects to read (on SonarQube Cloud, a member of the organization).",
+  "altro.sonar.help2":
+    "As that user, create a user token in My Account → Security and paste it here: Regia encrypts it and never shows it again.",
+  "altro.sonar.help3":
+    "Test the connection, then confirm the proposed applications in “Projects”: Regia matches them by project key (same name as a service or a repository) or by name.",
+  "altro.sonar.help4":
+    "The sync reads only linked projects. The status shows on the application's “Production” tab and in the gate with the “Code quality” rule.",
 
   "altro.sonar.name": "Name",
   "altro.sonar.baseUrl": "Sonar address",
@@ -45,9 +49,11 @@ export default {
   "altro.sonar.organizationHelp": "SonarQube Cloud only: the organization key. Leave it empty for SonarQube Server.",
   "altro.sonar.token": "Token",
   "altro.sonar.savedKeep": "saved: leave empty to keep it",
-  "altro.sonar.tokenHelp": "A user token with only the “Browse” permission. Regia sends it as Authorization: Bearer and only reads.",
+  "altro.sonar.tokenHelp":
+    "A user token with only the “Browse” permission. Regia sends it as Authorization: Bearer and only reads.",
   "altro.sonar.projectKeys": "Projects",
-  "altro.sonar.projectKeysHelp": "The keys of the projects to read, one per line. Empty = all the projects the token can see.",
+  "altro.sonar.projectKeysHelp":
+    "The keys of the projects to read, one per line. Empty = all the projects the token can see.",
   "altro.sonar.branch": "Branch",
   "altro.sonar.branchPh": "main",
   "altro.sonar.interval": "Every how many minutes",
@@ -154,7 +160,8 @@ export default {
   "altro.sonar.qg.unread": "not read yet",
 
   "altro.sonar.app.title": "Code quality",
-  "altro.sonar.app.note": "From the latest Sonar reading, main branch unless configured otherwise. Sonar vulnerabilities don't go into the vulnerability register.",
+  "altro.sonar.app.note":
+    "From the latest Sonar reading, main branch unless configured otherwise. Sonar vulnerabilities don't go into the vulnerability register.",
   "altro.sonar.app.projects": { one: "{count} project", other: "{count} projects" },
   "altro.sonar.app.failingCount": { one: "{count} gate failed", other: "{count} gates failed" },
   "altro.sonar.app.analyzed": "analysis {when}",
@@ -176,7 +183,8 @@ export default {
   "altro.sonar.m.maintainability": "Maintainability",
 
   "altro.sonar.gate.name": "Code quality",
-  "altro.sonar.gate.help": "The Sonar quality gate passes for all the projects linked to the application (latest reading of the Sonar connector).",
+  "altro.sonar.gate.help":
+    "The Sonar quality gate passes for all the projects linked to the application (latest reading of the Sonar connector).",
   "altro.sonar.gate.maxAge": "Analysis at most this many days old",
   "altro.sonar.gate.maxAgeHelp": "0 = the age of the analysis doesn't count.",
   "altro.sonar.gate.requireAnalysis": "Without Sonar projects read, the gate doesn't pass",

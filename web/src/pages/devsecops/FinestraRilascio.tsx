@@ -5,7 +5,8 @@ import { fmtDate, fmtDateTime, fmtTime } from "../../i18n/format";
 
 export type Finestra = { start: string; end: string | null; source: "change" | "plan" };
 
-const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+const sameDay = (a: Date, b: Date) =>
+  a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
 /** «giovedì 10 dicembre, 20:00–23:00»; su due giorni «dal 10/12 20:00 al 11/12 02:00». */
 export function finestraTesto(f: Finestra): string {
@@ -19,12 +20,22 @@ export function finestraTesto(f: Finestra): string {
 }
 
 /** La finestra con, se viene dal change, la nota. Senza finestra non scrive niente (chi chiama decide che cosa dire). */
-export function FinestraRilascio({ f, change, className = "" }: { f: Finestra | null | undefined; change?: string | null; className?: string }) {
+export function FinestraRilascio({
+  f,
+  change,
+  className = "",
+}: {
+  f: Finestra | null | undefined;
+  change?: string | null;
+  className?: string;
+}) {
   if (!f) return null;
   return (
     <span className={className} data-testid="finestra-orario">
       {finestraTesto(f)}
-      {f.source === "change" && change && <span className="text-muted"> {tr("rilasci.finestra.dal_change", { change })}</span>}
+      {f.source === "change" && change && (
+        <span className="text-muted"> {tr("rilasci.finestra.dal_change", { change })}</span>
+      )}
     </span>
   );
 }

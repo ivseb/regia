@@ -34,7 +34,14 @@ export type MatrixRow = {
   status: CellStatus;
   cells: (MatrixCell | null)[];
 };
-export type MissingItem = { key: string; title: string; status: CellStatus; status_label: string; impact?: string; application?: string };
+export type MissingItem = {
+  key: string;
+  title: string;
+  status: CellStatus;
+  status_label: string;
+  impact?: string;
+  application?: string;
+};
 export type Coverage = {
   requisiti: number;
   requisiti_aperti: number;
@@ -187,7 +194,13 @@ export type CreateRequirementInput = {
   verifier_team?: string;
   verifier_role?: string;
 };
-export type VerifyInput = { outcome: "verified" | "rejected"; note: string; links: string[]; attachments: string[]; evidence_element?: string };
+export type VerifyInput = {
+  outcome: "verified" | "rejected";
+  note: string;
+  links: string[];
+  attachments: string[];
+  evidence_element?: string;
+};
 export type ExceptionInput = {
   impacts: string[];
   reason: string;
@@ -197,9 +210,28 @@ export type ExceptionInput = {
 };
 
 // Configurazione
-export type CatalogVerification = { method: VerificationMethod; check?: string; criterion?: string; team?: string; role?: string };
-export type CatalogItem = { key: string; title: string; text?: string; category?: string; verification: CatalogVerification };
-export type Baseline = { key: string; name: string; description?: string; scope: "application" | "project"; when?: string; items: string[] };
+export type CatalogVerification = {
+  method: VerificationMethod;
+  check?: string;
+  criterion?: string;
+  team?: string;
+  role?: string;
+};
+export type CatalogItem = {
+  key: string;
+  title: string;
+  text?: string;
+  category?: string;
+  verification: CatalogVerification;
+};
+export type Baseline = {
+  key: string;
+  name: string;
+  description?: string;
+  scope: "application" | "project";
+  when?: string;
+  items: string[];
+};
 export type CatalogDefinition = { name: string; description?: string; items: CatalogItem[]; baselines: Baseline[] };
 export type CatalogSummary = {
   key: string;
@@ -248,7 +280,14 @@ export type RequirementConfig = {
   /** I controlli DevSecOps da scegliere per la verifica da evidenza. */
   checks?: string[];
 };
-export type PreviewItem = { id: string; key: string; code?: string; title: string; matched: boolean; facts: Record<string, string> };
+export type PreviewItem = {
+  id: string;
+  key: string;
+  code?: string;
+  title: string;
+  matched: boolean;
+  facts: Record<string, string>;
+};
 
 const filterQuery = (f: MatrixFilter, limit?: number) => {
   const p = new URLSearchParams();
@@ -265,37 +304,70 @@ const cfg = "/requirement-config";
 export const requirementsApi = {
   inbox: requirementInbox,
   /** limit: righe da caricare (le prime N); senza, la matrice intera. Il riepilogo è sempre di tutta la matrice. */
-  matrix: (ref: string, f: MatrixFilter, limit?: number) => call<Matrix>("GET", `/elements/${q(ref)}/requirements${filterQuery(f, limit)}`),
+  matrix: (ref: string, f: MatrixFilter, limit?: number) =>
+    call<Matrix>("GET", `/elements/${q(ref)}/requirements${filterQuery(f, limit)}`),
   csvUrl: (ref: string, f: MatrixFilter) => `/api/v1/elements/${q(ref)}/requirements.csv${filterQuery(f)}`,
-  create: (ref: string, input: CreateRequirementInput) => call<RequirementView>("POST", `/elements/${q(ref)}/requirements`, input),
-  applyBaseline: (ref: string, catalog: string) => call<{ created: string[] }>("POST", `/elements/${q(ref)}/requirements/baseline`, { catalog }),
+  create: (ref: string, input: CreateRequirementInput) =>
+    call<RequirementView>("POST", `/elements/${q(ref)}/requirements`, input),
+  applyBaseline: (ref: string, catalog: string) =>
+    call<{ created: string[] }>("POST", `/elements/${q(ref)}/requirements/baseline`, { catalog }),
   get: (ref: string) => call<RequirementView>("GET", rq(ref)),
   update: (ref: string, p: Partial<CreateRequirementInput>) => call<RequirementView>("PATCH", rq(ref), p),
-  ready: (ref: string, impact: string, note: string) => call<RequirementView>("POST", `${rq(ref)}/cells/${q(impact)}/ready`, { note }),
-  verify: (ref: string, impact: string, v: VerifyInput) => call<RequirementView>("POST", `${rq(ref)}/cells/${q(impact)}/verify`, v),
+  ready: (ref: string, impact: string, note: string) =>
+    call<RequirementView>("POST", `${rq(ref)}/cells/${q(impact)}/ready`, { note }),
+  verify: (ref: string, impact: string, v: VerifyInput) =>
+    call<RequirementView>("POST", `${rq(ref)}/cells/${q(impact)}/verify`, v),
   requestException: (ref: string, e: ExceptionInput) => call<ExceptionView>("POST", `${rq(ref)}/exceptions`, e),
   exception: (ref: string) => call<ExceptionView>("GET", `/exceptions/${q(ref)}`),
-  updateException: (ref: string, e: Partial<ExceptionInput>) => call<ExceptionView>("PATCH", `/exceptions/${q(ref)}`, e),
+  updateException: (ref: string, e: Partial<ExceptionInput>) =>
+    call<ExceptionView>("PATCH", `/exceptions/${q(ref)}`, e),
 
   config: () => call<RequirementConfig>("GET", cfg),
   exportUrl: () => `/api/v1${cfg}/export`,
   saveSettings: (s: RequirementSettings) => call<RequirementSettings>("PUT", `${cfg}/settings`, s),
   savePolicy: (rules: PolicyRule[]) => call<RequirementConfig["policy"]>("PUT", `${cfg}/exception-policy`, { rules }),
-  preview: (condition: string, scope: string) => call<{ items: PreviewItem[] }>("POST", `${cfg}/preview`, { condition, scope }),
+  preview: (condition: string, scope: string) =>
+    call<{ items: PreviewItem[] }>("POST", `${cfg}/preview`, { condition, scope }),
   catalog: (key: string) => call<Catalog>("GET", `${cfg}/catalogs/${q(key)}`),
   validate: (definition: unknown) => call<{ problems: Problem[] }>("POST", `${cfg}/catalogs/validate`, { definition }),
-  saveDraft: (key: string, definition: unknown, notes = "") => call<Catalog>("PUT", `${cfg}/catalogs/${q(key)}/draft`, { definition, notes }),
+  saveDraft: (key: string, definition: unknown, notes = "") =>
+    call<Catalog>("PUT", `${cfg}/catalogs/${q(key)}/draft`, { definition, notes }),
   discardDraft: (key: string) => call<void>("DELETE", `${cfg}/catalogs/${q(key)}/draft`),
   publish: (key: string, notes = "") => call<Catalog>("POST", `${cfg}/catalogs/${q(key)}/publish`, { notes }),
 };
 
 export const STATUS_LABELS: Record<CellStatus, string> = {
-  get proposed() { return tr("governance.requirementsapi.da_accettare"); },
-  get open() { return tr("governance.requirementsapi.da_realizzare"); },
-  get to_verify() { return tr("governance.requirements.da_verificare_2"); },
-  get verified() { return tr("governance.requirements.verificato"); },
-  get waived() { return tr("governance.requirementsapi.in_deroga"); },
-  get not_applicable() { return tr("governance.requirementsapi.non_applicabile"); },
+  get proposed() {
+    return tr("governance.requirementsapi.da_accettare");
+  },
+  get open() {
+    return tr("governance.requirementsapi.da_realizzare");
+  },
+  get to_verify() {
+    return tr("governance.requirements.da_verificare_2");
+  },
+  get verified() {
+    return tr("governance.requirements.verificato");
+  },
+  get waived() {
+    return tr("governance.requirementsapi.in_deroga");
+  },
+  get not_applicable() {
+    return tr("governance.requirementsapi.non_applicabile");
+  },
 };
 
-export const ORIGIN_LABELS: Record<string, string> = { get prescription() { return tr("governance.requirementsapi.prescrizione"); }, get catalog() { return tr("governance.requirementsapi.catalogo"); }, get manual() { return tr("governance.requirementsapi.manuale"); }, get questionnaire() { return tr("governance.requisitiQ.origine.questionario"); } };
+export const ORIGIN_LABELS: Record<string, string> = {
+  get prescription() {
+    return tr("governance.requirementsapi.prescrizione");
+  },
+  get catalog() {
+    return tr("governance.requirementsapi.catalogo");
+  },
+  get manual() {
+    return tr("governance.requirementsapi.manuale");
+  },
+  get questionnaire() {
+    return tr("governance.requisitiQ.origine.questionario");
+  },
+};

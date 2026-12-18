@@ -33,10 +33,7 @@ export function Starter({
           <>
             {what}
             <span className="mt-1.5 block">
-              <span className="font-semibold text-fg">
-                {t("altro.eaordine.siSblocca")}
-              </span>{" "}
-              {unlocks}
+              <span className="font-semibold text-fg">{t("altro.eaordine.siSblocca")}</span> {unlocks}
             </span>
           </>
         }
@@ -52,9 +49,7 @@ export function Starter({
               {extra}
             </div>
           ) : (
-            <p className="m-0 text-[12.5px] text-muted">
-              {t("altro.eaordine.chiediChiCura")}
-            </p>
+            <p className="m-0 text-[12.5px] text-muted">{t("altro.eaordine.chiediChiCura")}</p>
           )
         }
       />

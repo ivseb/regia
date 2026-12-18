@@ -4,11 +4,13 @@ import type it from "../it/dafare-ruolo";
 export default {
   "dafare.ruolo.title": "In Regia you are: {roles}",
   "dafare.ruolo.noneTitle": "You don't have a role in the processes yet",
-  "dafare.ruolo.none": "Below you find what is assigned to you. Once you get a role, for example in a team or on a request, this is where you'll see where to start.",
+  "dafare.ruolo.none":
+    "Below you find what is assigned to you. Once you get a role, for example in a team or on a request, this is where you'll see where to start.",
   "dafare.ruolo.tour": "First time here?",
 
   "dafare.ruolo.admin.name": "Administrator",
-  "dafare.ruolo.admin.next": "Set up the organization starting from “Start here”. When a step is stuck you can act as administrator, with a reason.",
+  "dafare.ruolo.admin.next":
+    "Set up the organization starting from “Start here”. When a step is stuck you can act as administrator, with a reason.",
   "dafare.ruolo.admin.link": "Open settings",
 
   "dafare.ruolo.demand.name": "Demand manager",

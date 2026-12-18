@@ -6,7 +6,13 @@ import { call, expectNoHorizontalScroll, login, scegli, uniq } from "../fixtures
 async function nuovoProcesso(page: import("@playwright/test").Page) {
   const name = uniq("Processo coinvolgi");
   const key = name.toLowerCase().replaceAll(/[^a-z0-9]+/g, "_");
-  await call(page.request, "POST", "/api/v1/processes", { key, name, type: "business_request", priority: 907, copy_from: "demand_standard" });
+  await call(page.request, "POST", "/api/v1/processes", {
+    key,
+    name,
+    type: "business_request",
+    priority: 907,
+    copy_from: "demand_standard",
+  });
   await call(page.request, "POST", `/api/v1/processes/${key}/publish`, { notes: "di partenza" });
   return { key, name };
 }
@@ -40,7 +46,9 @@ test("coinvolgi un team in quattro passi: anteprima, conferma, regola pubblicata
   await expect(page.getByText("Ecco cosa verrà scritto")).toBeVisible();
   const lista = page.getByRole("list").filter({ hasText: "nuovo tipo di valutazione" });
   await expect(lista).toContainText(`nuovo team «${team}»`);
-  await expect(lista).toContainText(`nuova regola nel processo «${name}»: entrando in «Valutazione» apre il parere e crea l'impatto per il team «${team}»`);
+  await expect(lista).toContainText(
+    `nuova regola nel processo «${name}»: entrando in «Valutazione» apre il parere e crea l'impatto per il team «${team}»`,
+  );
   await expect(lista).toContainText(`nuova versione ${before.versions.length + 1} del processo «${name}»`);
   await expect(lista).not.toContainText("open_review");
   expect((await call(page.request, "GET", `/api/v1/processes/${key}`)).versions.length).toBe(before.versions.length);
@@ -50,7 +58,9 @@ test("coinvolgi un team in quattro passi: anteprima, conferma, regola pubblicata
   await expect(page.getByRole("heading", { name: `Il team «${team}» è coinvolto` })).toBeVisible();
   const dopo = await call(page.request, "GET", `/api/v1/processes/${key}`);
   expect(dopo.versions.length).toBe(before.versions.length + 1);
-  const regola = (dopo.current.rules as { key: string; on: string; actions: { kind: string }[] }[]).find((r) => r.key.startsWith("coinvolgi_"))!;
+  const regola = (dopo.current.rules as { key: string; on: string; actions: { kind: string }[] }[]).find((r) =>
+    r.key.startsWith("coinvolgi_"),
+  )!;
   expect(regola.on).toBe("enter:Valutazione");
   expect(regola.actions.map((a) => a.kind)).toEqual(["open_review", "create_impact"]);
 
@@ -59,7 +69,9 @@ test("coinvolgi un team in quattro passi: anteprima, conferma, regola pubblicata
   await expect(page).toHaveURL(new RegExp(`/processi/${key}\\?regola=`));
 });
 
-test("coinvolgi un team: dal telefono (375 px) i passi stanno in colonna, e dalle valutazioni si arriva alla procedura", async ({ page }) => {
+test("coinvolgi un team: dal telefono (375 px) i passi stanno in colonna, e dalle valutazioni si arriva alla procedura", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "admin");
   await page.goto("/configurazione/valutazioni");

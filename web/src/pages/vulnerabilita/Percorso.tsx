@@ -20,8 +20,7 @@ export function Percorso({ path }: { path: DepPath | null | undefined }) {
       {path.kind === "direct" && <span>{tr("rimedi.percorso.diretta")}</span>}
       {path.kind === "transitive" && (
         <span className="break-words">
-          {tr("rimedi.percorso.transitiva")}{" "}
-          <span className="font-mono">{path.via.join(" → ")}</span>
+          {tr("rimedi.percorso.transitiva")} <span className="font-mono">{path.via.join(" → ")}</span>
         </span>
       )}
       {path.kind === "unknown" && (
@@ -30,7 +29,11 @@ export function Percorso({ path }: { path: DepPath | null | undefined }) {
           {path.reason !== "not_reachable" && <span className="text-muted">{tr("rimedi.percorso.serve")}</span>}
         </>
       )}
-      {ambito && <span className="text-muted" data-testid="ambito-sbom">{tr(`rimedi.ambito.${ambito}`)}</span>}
+      {ambito && (
+        <span className="text-muted" data-testid="ambito-sbom">
+          {tr(`rimedi.ambito.${ambito}`)}
+        </span>
+      )}
     </div>
   );
 }

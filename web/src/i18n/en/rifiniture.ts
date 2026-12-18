@@ -20,9 +20,12 @@ export default {
 
   "rifiniture.seduta.notif.label": "Committee meetings",
   "rifiniture.seduta.notif.hint": "A meeting you take part in was moved, changed place or was cancelled.",
-  "rifiniture.seduta.notif.moved": "{actor} moved the meeting <b>{title}</b> ({body}) from {before_date} at {before_time} to <b>{date} at {time}</b>",
-  "rifiniture.seduta.notif.relocated": "{actor} changed the place or link of the meeting <b>{title}</b> ({body}) on {date} at {time}",
-  "rifiniture.seduta.notif.cancelled": "{actor} <d>cancelled</d> the meeting <b>{title}</b> ({body}) on {date} at {time}: {reason}",
+  "rifiniture.seduta.notif.moved":
+    "{actor} moved the meeting <b>{title}</b> ({body}) from {before_date} at {before_time} to <b>{date} at {time}</b>",
+  "rifiniture.seduta.notif.relocated":
+    "{actor} changed the place or link of the meeting <b>{title}</b> ({body}) on {date} at {time}",
+  "rifiniture.seduta.notif.cancelled":
+    "{actor} <d>cancelled</d> the meeting <b>{title}</b> ({body}) on {date} at {time}: {reason}",
   "rifiniture.seduta.notif.plain": "News about the meeting <b>{title}</b> ({body}) on {date}",
 
   "rifiniture.condizioni.title": "Approval conditions to meet",

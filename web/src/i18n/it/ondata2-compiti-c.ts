@@ -48,7 +48,8 @@ export default {
 
   // Work package affidato a un fornitore.
   "ondata2.c.supplier.choose": "Scegli il fornitore per coinvolgerlo",
-  "ondata2.c.supplier.chooseHint": "Il fornitore si sceglie nella riga «Fornitore» qui sopra. Poi «Coinvolgi il team» glielo propone: il suo contatto lo accetta, dichiara i SAL e consegna i deliverable.",
+  "ondata2.c.supplier.chooseHint":
+    "Il fornitore si sceglie nella riga «Fornitore» qui sopra. Poi «Coinvolgi il team» glielo propone: il suo contatto lo accetta, dichiara i SAL e consegna i deliverable.",
   "ondata2.c.supplier.chooseGo": "Scegli il fornitore",
   "ondata2.c.supplier.contract": "Contratto",
   "ondata2.c.supplier.contractLinked": "Contratto collegato",
@@ -56,7 +57,8 @@ export default {
 
   // Notifiche per chi usa solo il portale.
   "ondata2.c.notif.portalTitle": "Le tue notifiche",
-  "ondata2.c.notif.portalIntro": "Qui trovi cosa è successo alle tue richieste: quando tornano da te, quando sono approvate o respinte, i commenti.",
+  "ondata2.c.notif.portalIntro":
+    "Qui trovi cosa è successo alle tue richieste: quando tornano da te, quando sono approvate o respinte, i commenti.",
   "ondata2.c.notif.portalBack": "Torna alle tue richieste",
   "ondata2.c.notif.back": "{key} è tornata da te: guarda cosa serve e rimandala",
   "ondata2.c.notif.approved": "{key} è stata approvata",
@@ -74,6 +76,7 @@ export default {
 
   // Aiuto sotto il campo dei commenti.
   "ondata2.c.description.help": "Puoi incollare link e fare elenchi con «-».",
-  "ondata2.c.comments.helpSend": "Puoi incollare link, fare elenchi con «-» e citare qualcuno con @. ⌘/Ctrl+Invio per inviare.",
+  "ondata2.c.comments.helpSend":
+    "Puoi incollare link, fare elenchi con «-» e citare qualcuno con @. ⌘/Ctrl+Invio per inviare.",
   "ondata2.c.notif.docNudge": "{actor} aspetta il documento «{document}» del progetto {project}",
 } satisfies Source;

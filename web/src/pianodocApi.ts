@@ -35,7 +35,10 @@ export type PlanPackage = {
 };
 
 /** «Cosa cambia se salvi»: il codice e i parametri li trasforma in frase la pagina. */
-export type PlanChange = { code: "row_added" | "row_removed" | "row_changed" | "order_changed" | "settings_changed"; params?: Record<string, unknown> };
+export type PlanChange = {
+  code: "row_added" | "row_removed" | "row_changed" | "order_changed" | "settings_changed";
+  params?: Record<string, unknown>;
+};
 export type PlanPreview = { changes: PlanChange[]; existing: number; version: number };
 export type PlanVersion = {
   version: number;
@@ -103,11 +106,24 @@ export type PlanDoc = PlanItem & {
   project?: { key: string; title: string };
 };
 
-export type Dossier = { project: { key: string; title: string }; at: string; documents: PlanDoc[]; required: number; missing: number };
+export type Dossier = {
+  project: { key: string; title: string };
+  at: string;
+  documents: PlanDoc[];
+  required: number;
+  missing: number;
+};
 
 /** when: la fase serve solo ai progetti che soddisfano la condizione; vuota o assente = sempre. */
 export type PlanTemplatePhase = { name: string; gate: boolean; build: boolean; when?: string };
-export type PlanTemplate = { key: string; name: string; description: string; phases: PlanTemplatePhase[]; system: boolean; archived: boolean };
+export type PlanTemplate = {
+  key: string;
+  name: string;
+  description: string;
+  phases: PlanTemplatePhase[];
+  system: boolean;
+  archived: boolean;
+};
 
 export const pianodocApi = {
   config: () => call<PlanPackage>("GET", "/projects/document-plan"),
@@ -117,8 +133,10 @@ export const pianodocApi = {
   forProject: (ref: string) => call<PlanView>("GET", `/projects/${q(ref)}/document-plan`),
   recalc: (ref: string) => call<PlanView>("POST", `/projects/${q(ref)}/document-plan/recalc`),
   complete: (deliverableId: string) => call<PlanView>("POST", `/deliverables/${q(deliverableId)}/complete`),
-  changeAuthor: (deliverableId: string, who: { member_id: string } | { group_id: string }) => call<PlanView>("PUT", `/deliverables/${q(deliverableId)}/author`, who),
-  remind: (deliverableId: string) => call<{ view: PlanView; already: boolean; sent: number }>("POST", `/deliverables/${q(deliverableId)}/remind`),
+  changeAuthor: (deliverableId: string, who: { member_id: string } | { group_id: string }) =>
+    call<PlanView>("PUT", `/deliverables/${q(deliverableId)}/author`, who),
+  remind: (deliverableId: string) =>
+    call<{ view: PlanView; already: boolean; sent: number }>("POST", `/deliverables/${q(deliverableId)}/remind`),
   dossier: (ref: string) => call<Dossier>("GET", `/projects/${q(ref)}/document-plan/dossier`),
   print: (pageKey: string) => call<PlanDoc>("GET", `/projects/document-plan/pages/${q(pageKey)}/print`),
   templates: () => call<{ items: PlanTemplate[] }>("GET", "/plan-templates"),

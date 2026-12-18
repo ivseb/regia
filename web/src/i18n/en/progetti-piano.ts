@@ -4,7 +4,10 @@ import type it from "../it/progetti-piano";
 export default {
   "progetti.piano.path": "projects / {key} / plan",
   "progetti.piano.openProject": "Open the project",
-  "progetti.piano.autoPlan": { one: "Schedule the item without dates", other: "Schedule the items without dates ({count})" },
+  "progetti.piano.autoPlan": {
+    one: "Schedule the item without dates",
+    other: "Schedule the items without dates ({count})",
+  },
   "progetti.piano.empty": "The plan is empty: add a work package to a phase.",
   "progetti.piano.noPhase": "No phase",
   "progetti.piano.phaseEmpty": "No items in this phase.",
@@ -22,9 +25,11 @@ export default {
   "progetti.piano.modeLabel": "Delivery mode",
   "progetti.piano.markerRegulatory": "regulatory deadline",
   "progetti.piano.markerDesired": "desired date",
-  "progetti.piano.helpEdit": "Drag a bar to move it, pull its edges to resize it: whatever depends on it shifts along. The diamond is a milestone.",
+  "progetti.piano.helpEdit":
+    "Drag a bar to move it, pull its edges to resize it: whatever depends on it shifts along. The diamond is a milestone.",
   "progetti.piano.helpReadOnly": "You can view the plan but not change it. The diamond is a milestone.",
-  "progetti.piano.helpCritical": "The critical path is in black; dashed red arrows are dependencies that are not respected.",
+  "progetti.piano.helpCritical":
+    "The critical path is in black; dashed red arrows are dependencies that are not respected.",
   "progetti.piano.addWp": "Add work package",
   "progetti.piano.addMilestone": "Add milestone",
   "progetti.piano.addActivity": "Add activity",

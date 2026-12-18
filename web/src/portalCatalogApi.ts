@@ -5,7 +5,14 @@ import type { FieldView } from "./fieldsApi";
 export type NamedKey = { key: string; name: string };
 
 /** Campo di un passo come lo vede il richiedente (etichetta vuota per un dato della domanda: vale quella di prodotto). */
-export type StepField = { key: string; std?: boolean; label: string; help?: string; required?: boolean; visible_when?: string };
+export type StepField = {
+  key: string;
+  std?: boolean;
+  label: string;
+  help?: string;
+  required?: boolean;
+  visible_when?: string;
+};
 export type StepView = { preset?: "context" | "details" | ""; title?: string; intro?: string; fields: StepField[] };
 export type EntryView = {
   key: string;
@@ -30,11 +37,32 @@ export type SponsorMode = "" | "requester" | "unit_manager" | "member";
 export type SponsorRule = { mode?: SponsorMode; member_id?: string };
 
 /** Il modulo come si modifica: le parti vuote seguono il campo del tipo. */
-export type FormField = { key: string; std?: boolean; label?: string; help?: string; required?: boolean; visible_when?: string };
+export type FormField = {
+  key: string;
+  std?: boolean;
+  label?: string;
+  help?: string;
+  required?: boolean;
+  visible_when?: string;
+};
 export type FormStep = { preset?: "context" | "details" | ""; title?: string; intro?: string; fields: FormField[] };
 export type Priority = "low" | "medium" | "high";
-export type Route = { when?: string; role?: string; team_id?: string; group_id?: string; priority?: Priority | ""; label?: string };
-export type EntryForm = { intro?: string; title_label?: string; desc_label?: string; steps: FormStep[]; routes: Route[]; sponsor?: SponsorRule };
+export type Route = {
+  when?: string;
+  role?: string;
+  team_id?: string;
+  group_id?: string;
+  priority?: Priority | "";
+  label?: string;
+};
+export type EntryForm = {
+  intro?: string;
+  title_label?: string;
+  desc_label?: string;
+  steps: FormStep[];
+  routes: Route[];
+  sponsor?: SponsorRule;
+};
 export type Entry = {
   id: string;
   key: string;
@@ -66,14 +94,17 @@ export type CatalogConfig = {
   /** Configura tutto il catalogo (nuove voci, ordine); le singole voci hanno il loro can_edit. */
   can_edit?: boolean;
 };
-export type EntryPatch = Partial<Pick<Entry, "label" | "description" | "category" | "icon" | "active" | "group_id">> & { form?: EntryForm };
+export type EntryPatch = Partial<Pick<Entry, "label" | "description" | "category" | "icon" | "active" | "group_id">> & {
+  form?: EntryForm;
+};
 export type EntryPreview = { entry: EntryView; units: NamedKey[]; my_unit: string };
 
 const q = encodeURIComponent;
 
 export const catalogApi = {
   config: () => call<CatalogConfig>("GET", "/portal/catalog"),
-  create: (e: { label: string; description?: string; category?: string; icon?: string; type: string }) => call<Entry>("POST", "/portal/catalog", e),
+  create: (e: { label: string; description?: string; category?: string; icon?: string; type: string }) =>
+    call<Entry>("POST", "/portal/catalog", e),
   update: (key: string, p: EntryPatch) => call<Entry>("PUT", `/portal/catalog/${q(key)}`, p),
   publish: (key: string) => call<Entry>("POST", `/portal/catalog/${q(key)}/publish`),
   discard: (key: string) => call<Entry>("DELETE", `/portal/catalog/${q(key)}/draft`),

@@ -5,11 +5,13 @@ import type { Source } from "../types";
 export default {
   "dafare.ruolo.title": "Per Regia sei: {roles}",
   "dafare.ruolo.noneTitle": "Non hai ancora un ruolo nei processi",
-  "dafare.ruolo.none": "Qui sotto trovi ciò che ti assegnano. Quando ti daranno un ruolo, per esempio in un team o su una richiesta, qui vedrai da dove partire.",
+  "dafare.ruolo.none":
+    "Qui sotto trovi ciò che ti assegnano. Quando ti daranno un ruolo, per esempio in un team o su una richiesta, qui vedrai da dove partire.",
   "dafare.ruolo.tour": "È la prima volta?",
 
   "dafare.ruolo.admin.name": "Amministratore",
-  "dafare.ruolo.admin.next": "Configura l'organizzazione partendo da «Inizia da qui». Quando un passo è fermo puoi agire d'ufficio, con una motivazione.",
+  "dafare.ruolo.admin.next":
+    "Configura l'organizzazione partendo da «Inizia da qui». Quando un passo è fermo puoi agire d'ufficio, con una motivazione.",
   "dafare.ruolo.admin.link": "Apri la configurazione",
 
   "dafare.ruolo.demand.name": "Demand manager",

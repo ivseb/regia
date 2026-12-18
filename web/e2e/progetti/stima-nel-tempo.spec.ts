@@ -3,12 +3,19 @@
 import { test, expect } from "@playwright/test";
 import { advance, apiAs, call, login, newRequest, scegli, uniq, valoreScelto } from "../fixtures";
 
-test("richiesta: il periodo previsto si sceglie per trimestre, si rilegge nei dati e nella sintesi, e si toglie", async ({ page, playwright, baseURL }) => {
+test("richiesta: il periodo previsto si sceglie per trimestre, si rilegge nei dati e nella sintesi, e si toglie", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const dm = await apiAs(playwright, baseURL!, "dm");
   const { id, key } = await newRequest(dm.req, uniq("Portale dei periti"));
   await advance(dm.req, id, "Triage", "Valutazione");
   const periodo = async () => {
-    const d = (await call(dm.req, "GET", `/api/v1/elements/${id}`)).demand as { period_from: string | null; period_to: string | null };
+    const d = (await call(dm.req, "GET", `/api/v1/elements/${id}`)).demand as {
+      period_from: string | null;
+      period_to: string | null;
+    };
     return [d.period_from, d.period_to];
   };
   const anno = new Date().getFullYear() + 1;

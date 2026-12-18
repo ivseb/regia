@@ -18,6 +18,6 @@ export const STEP_LINK: Record<StepKey, { to: string; search?: Record<string, st
 };
 
 export function currentSteps(me: Me | undefined, state: AvvioState) {
-  const steps = state.steps.filter(st => !st.not_needed && pathOn(me, STEP_LINK[st.key].to));
-  return { ...state, steps, total: steps.length, done: steps.filter(st => st.done).length };
+  const steps = state.steps.filter((st) => !st.not_needed && pathOn(me, STEP_LINK[st.key].to));
+  return { ...state, steps, total: steps.length, done: steps.filter((st) => st.done).length };
 }

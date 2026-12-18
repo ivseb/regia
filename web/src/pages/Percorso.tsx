@@ -24,15 +24,40 @@ import { Piega } from "./Piega";
 type Name = (name: string, labels?: Record<string, string> | null) => string;
 
 /** compact: pannello chiuso in una riga anche su schermo largo (decisione in primo piano, «decisione prima»). */
-export function PercorsoPanel({ refKey, onTab, compact = false }: { refKey: string; onTab: (t: TabKey) => void; compact?: boolean }) {
+export function PercorsoPanel({
+  refKey,
+  onTab,
+  compact = false,
+}: {
+  refKey: string;
+  onTab: (t: TabKey) => void;
+  compact?: boolean;
+}) {
   const t = useT();
   const q = useQuery({ queryKey: ["element", refKey, "percorso"], queryFn: () => percorsoApi.get(refKey) });
   if (q.isPending) return null;
   if (!q.data) return <ErrorNote error={q.error} />;
-  return <PercorsoBody p={q.data} onTab={onTab} compact={compact} label={t(q.data.type === "impact" ? "percorso.richiesta.titleImpact" : "percorso.richiesta.title")} />;
+  return (
+    <PercorsoBody
+      p={q.data}
+      onTab={onTab}
+      compact={compact}
+      label={t(q.data.type === "impact" ? "percorso.richiesta.titleImpact" : "percorso.richiesta.title")}
+    />
+  );
 }
 
-function PercorsoBody({ p, onTab, label, compact }: { p: PercorsoData; onTab: (t: TabKey) => void; label: string; compact: boolean }) {
+function PercorsoBody({
+  p,
+  onTab,
+  label,
+  compact,
+}: {
+  p: PercorsoData;
+  onTab: (t: TabKey) => void;
+  label: string;
+  compact: boolean;
+}) {
   const t = useT();
   const stateName = useStateName();
   const narrow = useNarrow();
@@ -52,7 +77,11 @@ function PercorsoBody({ p, onTab, label, compact }: { p: PercorsoData; onTab: (t
         </span>
       )}
       {p.type === "impact" && (
-        <Link to="/e/$key" params={{ key: p.request_key }} className="text-[12px] text-accent no-underline hover:underline">
+        <Link
+          to="/e/$key"
+          params={{ key: p.request_key }}
+          className="text-[12px] text-accent no-underline hover:underline"
+        >
           {t("percorso.richiesta.ofRequest", { key: p.request_key })}
         </Link>
       )}
@@ -60,18 +89,29 @@ function PercorsoBody({ p, onTab, label, compact }: { p: PercorsoData; onTab: (t
   );
   const body = (
     <>
-        <ol className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0" aria-label={t("percorso.richiesta.phases")}>
-          {line.map((ph, i) => (
-            <li key={ph.name} aria-current={ph.status === "current" ? "step" : undefined} className="flex min-w-0 items-center gap-1.5 text-[13px]">
-              <span aria-hidden="true" className={`inline-block h-2.5 w-2.5 shrink-0 ${ph.status === "done" ? "bg-fg" : ph.status === "current" ? "bg-accent" : "border border-muted"}`} />
-              <span className="font-mono text-[11px] text-muted tabular" aria-hidden="true">
-                {String(i + 1).padStart(2, "0")}
-              </span>
-              <span className={`min-w-0 break-words ${ph.status === "current" ? "border-b-2 border-accent font-semibold" : ph.status === "done" ? "" : "text-muted"}`}>{nm(ph.name, ph.labels)}</span>
-              <span className="sr-only">{t(`percorso.richiesta.phase.${ph.status}`)}</span>
-            </li>
-          ))}
-        </ol>
+      <ol className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0" aria-label={t("percorso.richiesta.phases")}>
+        {line.map((ph, i) => (
+          <li
+            key={ph.name}
+            aria-current={ph.status === "current" ? "step" : undefined}
+            className="flex min-w-0 items-center gap-1.5 text-[13px]"
+          >
+            <span
+              aria-hidden="true"
+              className={`inline-block h-2.5 w-2.5 shrink-0 ${ph.status === "done" ? "bg-fg" : ph.status === "current" ? "bg-accent" : "border border-muted"}`}
+            />
+            <span className="font-mono text-[11px] text-muted tabular" aria-hidden="true">
+              {String(i + 1).padStart(2, "0")}
+            </span>
+            <span
+              className={`min-w-0 break-words ${ph.status === "current" ? "border-b-2 border-accent font-semibold" : ph.status === "done" ? "" : "text-muted"}`}
+            >
+              {nm(ph.name, ph.labels)}
+            </span>
+            <span className="sr-only">{t(`percorso.richiesta.phase.${ph.status}`)}</span>
+          </li>
+        ))}
+      </ol>
 
       <VersionNotice p={p} />
       <ResumeOffer p={p} />
@@ -94,7 +134,9 @@ function PercorsoBody({ p, onTab, label, compact }: { p: PercorsoData; onTab: (t
         <details open={openNarrow} onToggle={(e) => setOpenNarrow(e.currentTarget.open)}>
           <summary className="flex min-h-11 cursor-pointer flex-col justify-center gap-0.5 py-1.5">
             <span className="label text-muted">
-              <span aria-hidden="true" className={`mr-1.5 inline-block w-2 ${openNarrow ? "rotate-90" : ""}`}>›</span>
+              <span aria-hidden="true" className={`mr-1.5 inline-block w-2 ${openNarrow ? "rotate-90" : ""}`}>
+                ›
+              </span>
               {label} · {nm(p.current)}
             </span>
             <span className="text-[13.5px] font-semibold">{nowHeading(t, p)}</span>
@@ -130,7 +172,14 @@ function nowHeading(t: ReturnType<typeof useT>, p: PercorsoData): string {
 
 function todoText(t: ReturnType<typeof useT>, d: PcTodo): string {
   const anon = !d.who && (d.kind === "wait_review" || d.kind === "wait_team") ? "Anon" : "";
-  return lookup(`percorso.richiesta.todo.${d.kind}${anon}`, { detail: d.detail ?? "", who: d.who ?? "", key: d.key ?? "", count: d.count ?? 0 }) ?? t("percorso.richiesta.todo.nothing");
+  return (
+    lookup(`percorso.richiesta.todo.${d.kind}${anon}`, {
+      detail: d.detail ?? "",
+      who: d.who ?? "",
+      key: d.key ?? "",
+      count: d.count ?? 0,
+    }) ?? t("percorso.richiesta.todo.nothing")
+  );
 }
 
 function Now({ p, onTab }: { p: PercorsoData; onTab: (t: TabKey) => void }) {
@@ -140,13 +189,22 @@ function Now({ p, onTab }: { p: PercorsoData; onTab: (t: TabKey) => void }) {
   const heading = nowHeading(t, p);
   const items = mine.length > 0 ? [...mine, ...rest] : rest;
   return (
-    <div role="region" aria-label={t("percorso.richiesta.now.title")} className="flex flex-col gap-2 border-l-[3px] border-accent bg-sel/60 px-3 py-2.5">
-      <span className="text-[15px]"><span className="font-bold">{t("percorso.richiesta.now.title")}</span> <span className="text-muted">· {heading}</span></span>
+    <div
+      role="region"
+      aria-label={t("percorso.richiesta.now.title")}
+      className="flex flex-col gap-2 border-l-[3px] border-accent bg-sel/60 px-3 py-2.5"
+    >
+      <span className="text-[15px]">
+        <span className="font-bold">{t("percorso.richiesta.now.title")}</span>{" "}
+        <span className="text-muted">· {heading}</span>
+      </span>
       {items.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {items.map((d, i) => (
             <li key={`${d.kind}-${d.key}-${i}`} className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-              <span className={`min-w-0 flex-1 basis-60 text-[13.5px] ${d.mine ? "" : "text-muted"}`}>{todoText(t, d)}</span>
+              <span className={`min-w-0 flex-1 basis-60 text-[13.5px] ${d.mine ? "" : "text-muted"}`}>
+                {todoText(t, d)}
+              </span>
               <TodoAction d={d} onTab={onTab} primary={i === 0 && !!d.mine} />
             </li>
           ))}
@@ -156,7 +214,15 @@ function Now({ p, onTab }: { p: PercorsoData; onTab: (t: TabKey) => void }) {
   );
 }
 
-function TodoAction({ d, onTab, primary }: { d: PcTodo; onTab: (t: TabKey) => void; /** Un solo pulsante pieno: il primo. */ primary: boolean }) {
+function TodoAction({
+  d,
+  onTab,
+  primary,
+}: {
+  d: PcTodo;
+  onTab: (t: TabKey) => void;
+  /** Un solo pulsante pieno: il primo. */ primary: boolean;
+}) {
   const text = lookup(`percorso.richiesta.act.${d.kind}`);
   if (!text) return null;
   const cls = `btn touch-44 ${primary ? "btn-primary" : d.mine ? "" : "btn-quiet"}`;
@@ -218,7 +284,11 @@ function Involved({ p, onTab }: { p: PercorsoData; onTab: (t: TabKey) => void })
       <div className="flex flex-col gap-1">
         <span className="flex flex-wrap items-baseline gap-x-2 text-[12.5px] font-semibold">
           <Term k="valutazione">{t("percorso.richiesta.involved.reviews")}</Term>
-          {p.reviews.length > 0 && <span className="font-normal text-muted tabular">{t("percorso.richiesta.involved.reviewsCount", { open, closed: p.reviews.length - open })}</span>}
+          {p.reviews.length > 0 && (
+            <span className="font-normal text-muted tabular">
+              {t("percorso.richiesta.involved.reviewsCount", { open, closed: p.reviews.length - open })}
+            </span>
+          )}
         </span>
         {p.reviews.length === 0 ? (
           <span className="text-[12.5px] text-muted">{t("percorso.richiesta.involved.reviewsNone")}</span>
@@ -226,7 +296,11 @@ function Involved({ p, onTab }: { p: PercorsoData; onTab: (t: TabKey) => void })
           <ul className="m-0 flex list-none flex-col gap-1 p-0">
             {p.reviews.map((r) => (
               <li key={r.key} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px]">
-                <Link to="/valutazioni/$key" params={{ key: r.key }} className="font-mono text-[12px] text-accent no-underline hover:underline">
+                <Link
+                  to="/valutazioni/$key"
+                  params={{ key: r.key }}
+                  className="font-mono text-[12px] text-accent no-underline hover:underline"
+                >
                   {r.key}
                 </Link>
                 <span className="min-w-0 break-words">
@@ -234,7 +308,13 @@ function Involved({ p, onTab }: { p: PercorsoData; onTab: (t: TabKey) => void })
                   {r.team && <span className="text-muted"> · {r.team}</span>}
                   {r.impact && <span className="text-muted"> · {r.impact}</span>}
                 </span>
-                <Chip tone={r.open && r.mandatory ? "flag" : "muted"}>{r.open ? (r.mandatory ? t("percorso.richiesta.involved.mandatory") : t("percorso.richiesta.involved.open")) : t("percorso.richiesta.involved.closed")}</Chip>
+                <Chip tone={r.open && r.mandatory ? "flag" : "muted"}>
+                  {r.open
+                    ? r.mandatory
+                      ? t("percorso.richiesta.involved.mandatory")
+                      : t("percorso.richiesta.involved.open")
+                    : t("percorso.richiesta.involved.closed")}
+                </Chip>
               </li>
             ))}
           </ul>
@@ -249,7 +329,14 @@ function Involved({ p, onTab }: { p: PercorsoData; onTab: (t: TabKey) => void })
         ) : (
           <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
             {p.approvals.map((a, i) => (
-              <li key={i}>{t("percorso.richiesta.involved.approval", { stage: a.stage, done: a.steps_done, all: a.steps_all, who: a.waiting.join(", ") })}</li>
+              <li key={i}>
+                {t("percorso.richiesta.involved.approval", {
+                  stage: a.stage,
+                  done: a.steps_done,
+                  all: a.steps_all,
+                  who: a.waiting.join(", "),
+                })}
+              </li>
             ))}
           </ul>
         )}
@@ -267,7 +354,11 @@ function Involved({ p, onTab }: { p: PercorsoData; onTab: (t: TabKey) => void })
           <ul className="m-0 flex list-none flex-col gap-1 p-0">
             {p.impacts.map((im) => (
               <li key={im.key} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px]">
-                <Link to="/e/$key" params={{ key: im.key }} className="font-mono text-[12px] text-accent no-underline hover:underline">
+                <Link
+                  to="/e/$key"
+                  params={{ key: im.key }}
+                  className="font-mono text-[12px] text-accent no-underline hover:underline"
+                >
                   {im.key}
                 </Link>
                 <span className="min-w-0 break-words">
@@ -318,25 +409,35 @@ function Work({ p }: { p: PercorsoData }) {
   const total = d?.progress?.total ?? 0;
   return (
     <Piega title={t("percorso.richiesta.work.title")} count={d?.epics.length ?? 0} testId="percorso-lavoro">
-      <ol className="m-0 flex list-none flex-wrap items-center gap-x-2 gap-y-1 p-0 text-[12.5px]" aria-label={t("percorso.richiesta.work.title")}>
+      <ol
+        className="m-0 flex list-none flex-wrap items-center gap-x-2 gap-y-1 p-0 text-[12.5px]"
+        aria-label={t("percorso.richiesta.work.title")}
+      >
         {p.type === "business_request" && (
           <li className="flex items-center gap-2">
             <Term k="richiesta">{t("percorso.richiesta.work.request")}</Term>
-            <span aria-hidden="true" className="text-muted">→</span>
+            <span aria-hidden="true" className="text-muted">
+              →
+            </span>
           </li>
         )}
         <li className="flex items-center gap-2">
           <Term k="impatto">{t("percorso.richiesta.work.impacts")}</Term>
           <span className="font-mono tabular text-muted">{p.impacts.length}</span>
-          <span aria-hidden="true" className="text-muted">→</span>
+          <span aria-hidden="true" className="text-muted">
+            →
+          </span>
         </li>
         <li className="flex items-center gap-2">
           <Term k="epic">{t("percorso.richiesta.work.epics")}</Term>
           <span className="font-mono tabular text-muted">{d?.epics.length ?? 0}</span>
-          <span aria-hidden="true" className="text-muted">→</span>
+          <span aria-hidden="true" className="text-muted">
+            →
+          </span>
         </li>
         <li>
-          <Term k="story">{t("percorso.richiesta.work.stories")}</Term> <span className="font-mono tabular text-muted">{d?.progress ? `${d.progress.done}/${total}` : "0/0"}</span>
+          <Term k="story">{t("percorso.richiesta.work.stories")}</Term>{" "}
+          <span className="font-mono tabular text-muted">{d?.progress ? `${d.progress.done}/${total}` : "0/0"}</span>
         </li>
       </ol>
       {!d || d.epics.length === 0 ? (
@@ -345,8 +446,20 @@ function Work({ p }: { p: PercorsoData }) {
         <>
           {d.progress && (
             <div className="flex flex-col gap-1">
-              <span className="text-[13px] tabular">{total > 0 ? t("percorso.richiesta.work.progress", { done: d.progress.done, total, percent: d.progress.percent }) : t("percorso.richiesta.work.noStories")}</span>
-              <span className="block h-1.5 w-full bg-hair" role="img" aria-label={t("percorso.richiesta.work.progress", { done: d.progress.done, total, percent: d.progress.percent })}>
+              <span className="text-[13px] tabular">
+                {total > 0
+                  ? t("percorso.richiesta.work.progress", { done: d.progress.done, total, percent: d.progress.percent })
+                  : t("percorso.richiesta.work.noStories")}
+              </span>
+              <span
+                className="block h-1.5 w-full bg-hair"
+                role="img"
+                aria-label={t("percorso.richiesta.work.progress", {
+                  done: d.progress.done,
+                  total,
+                  percent: d.progress.percent,
+                })}
+              >
                 <span className="block h-full bg-accent" style={{ width: `${Math.min(100, d.progress.percent)}%` }} />
               </span>
             </div>
@@ -356,7 +469,11 @@ function Work({ p }: { p: PercorsoData }) {
           <ul className="m-0 flex list-none flex-col gap-1 p-0">
             {d.epics.map((e) => (
               <li key={e.key} className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
-                <Link to="/e/$key" params={{ key: e.key }} className="font-mono text-[12px] text-accent no-underline hover:underline">
+                <Link
+                  to="/e/$key"
+                  params={{ key: e.key }}
+                  className="font-mono text-[12px] text-accent no-underline hover:underline"
+                >
                   {e.key}
                 </Link>
                 <span className="min-w-0 break-words text-muted">{e.team ?? ""}</span>
@@ -393,11 +510,21 @@ function Next({ p, nm }: { p: PercorsoData; nm: Name }) {
       ) : (
         <ul className="m-0 flex list-none flex-col gap-4 p-0">
           {fwd.map((n) => (
-            <NextStep key={n.to} n={n} nm={nm} names={p.fact_names ?? {}} rules={p.triggers.filter((r) => r.phase.toLowerCase() === n.to.toLowerCase())} />
+            <NextStep
+              key={n.to}
+              n={n}
+              nm={nm}
+              names={p.fact_names ?? {}}
+              rules={p.triggers.filter((r) => r.phase.toLowerCase() === n.to.toLowerCase())}
+            />
           ))}
         </ul>
       )}
-      {others.length > 0 && !p.closed && <span className="text-[12.5px] text-muted">{t("percorso.richiesta.next.others", { names: others.map((o) => nm(o.to)).join(", ") })}</span>}
+      {others.length > 0 && !p.closed && (
+        <span className="text-[12.5px] text-muted">
+          {t("percorso.richiesta.next.others", { names: others.map((o) => nm(o.to)).join(", ") })}
+        </span>
+      )}
     </Piega>
   );
 }
@@ -406,7 +533,10 @@ function NextStep({ n, nm, rules, names }: { n: PcNext; nm: Name; rules: PcTrigg
   const t = useT();
   const waits = n.waiting.map((w) =>
     w.kind === "reviews"
-      ? t(w.who ? "percorso.richiesta.next.waitReviews" : "percorso.richiesta.next.waitReviewsAnon", { count: w.count ?? 0, who: w.who ?? "" })
+      ? t(w.who ? "percorso.richiesta.next.waitReviews" : "percorso.richiesta.next.waitReviewsAnon", {
+          count: w.count ?? 0,
+          who: w.who ?? "",
+        })
       : t("percorso.richiesta.next.waitApproval", { who: w.who ?? "" }),
   );
   // I controlli che bloccano il passaggio si leggono una volta sola, in cima sotto i pulsanti e con il
@@ -417,7 +547,9 @@ function NextStep({ n, nm, rules, names }: { n: PcNext; nm: Name; rules: PcTrigg
     <li className="flex min-w-0 flex-col gap-1.5">
       <span className="flex flex-wrap items-baseline gap-x-3">
         <span className="font-semibold">{t("percorso.richiesta.next.to", { name: nm(n.to) })}</span>
-        <span className="text-[12px] text-muted">{n.mine ? t("percorso.richiesta.next.mine") : t("percorso.richiesta.next.notMine")}</span>
+        <span className="text-[12px] text-muted">
+          {n.mine ? t("percorso.richiesta.next.mine") : t("percorso.richiesta.next.notMine")}
+        </span>
       </span>
       {needs.length === 0 ? (
         !blocked && <span className="text-[13px] text-muted">{t("percorso.richiesta.next.ready")}</span>
@@ -437,7 +569,9 @@ function NextStep({ n, nm, rules, names }: { n: PcNext; nm: Name; rules: PcTrigg
           {t("percorso.richiesta.next.rulesLabel", { phase: nm(n.to) })}
           {rules.length > 0 && <span className="tabular"> ({rules.length})</span>}
         </summary>
-        <span className="mt-1 text-[12px] text-muted"><Term k="regola">{t("scheda.vista.rulesTerm")}</Term></span>
+        <span className="mt-1 text-[12px] text-muted">
+          <Term k="regola">{t("scheda.vista.rulesTerm")}</Term>
+        </span>
         {rules.length === 0 ? (
           <span>{t("percorso.richiesta.next.noRules")}</span>
         ) : (
@@ -449,10 +583,18 @@ function NextStep({ n, nm, rules, names }: { n: PcNext; nm: Name; rules: PcTrigg
                   <span className="text-muted">
                     {" "}
                     ({t("percorso.richiesta.rule.when", { when: describeCondition(r.when, names) })}
-                    {r.when_met != null && <>, {t(r.when_met ? "percorso.richiesta.rule.whenYes" : "percorso.richiesta.rule.whenNo")}</>})
+                    {r.when_met != null && (
+                      <>, {t(r.when_met ? "percorso.richiesta.rule.whenYes" : "percorso.richiesta.rule.whenNo")}</>
+                    )}
+                    )
                   </span>
                 )}
-                {r.action_when && <span className="text-muted"> ({t("percorso.richiesta.rule.perImpact", { when: describeCondition(r.action_when, names) })})</span>}
+                {r.action_when && (
+                  <span className="text-muted">
+                    {" "}
+                    ({t("percorso.richiesta.rule.perImpact", { when: describeCondition(r.action_when, names) })})
+                  </span>
+                )}
               </li>
             ))}
           </ul>
@@ -466,7 +608,12 @@ function NextStep({ n, nm, rules, names }: { n: PcNext; nm: Name; rules: PcTrigg
               {rules
                 .filter((r) => r.when || r.action_when)
                 .map((r, i) => (
-                  <li key={i}>{t("ondata2.c.rules.expertLine", { rule: r.rule || r.kind, when: [r.when, r.action_when].filter(Boolean).join(" · ") })}</li>
+                  <li key={i}>
+                    {t("ondata2.c.rules.expertLine", {
+                      rule: r.rule || r.kind,
+                      when: [r.when, r.action_when].filter(Boolean).join(" · "),
+                    })}
+                  </li>
                 ))}
             </ul>
           </details>

@@ -9,7 +9,8 @@ export default {
   "rilasci.finestra.etichetta": "Finestra",
   "rilasci.finestra.inizio": "Inizio della finestra",
   "rilasci.finestra.fine": "Fine della finestra",
-  "rilasci.finestra.aiuto": "Facoltativa. Se il rilascio ha un change con la finestra compilata, vale quella del change.",
+  "rilasci.finestra.aiuto":
+    "Facoltativa. Se il rilascio ha un change con la finestra compilata, vale quella del change.",
   "rilasci.finestra.nessuna": "A che ora esce non è ancora scritto.",
   "rilasci.finestra.nessuna_change": "A che ora esce non è ancora scritto: la finestra si compila nel change {change}.",
   "rilasci.finestra.nessuna_modifica": "A che ora esce non è ancora scritto: indicala con «Modifica il rilascio».",

@@ -37,10 +37,16 @@ export function SostitutiSection({ memberId, memberName }: { memberId?: string; 
   const [missing, setMissing] = useState(false);
   const [done, setDone] = useState<{ d: Delegation; warnings: DelegationWarning[] } | null>(null);
   // Appena scelto il sostituto: decide già passi delle stesse approvazioni di chi si assenta?
-  const check = useQuery({ queryKey: ["delegations", "check", memberId ?? "me", to], queryFn: () => sostitutiApi.check(memberId, to), enabled: !!to, retry: false });
+  const check = useQuery({
+    queryKey: ["delegations", "check", memberId ?? "me", to],
+    queryFn: () => sostitutiApi.check(memberId, to),
+    enabled: !!to,
+    retry: false,
+  });
   const iterWarnings = to ? (check.data?.warnings ?? []) : [];
   const create = useMutation({
-    mutationFn: () => sostitutiApi.create(memberId, { to_member_id: to, scope, from, to: until, note: note.trim() || undefined }),
+    mutationFn: () =>
+      sostitutiApi.create(memberId, { to_member_id: to, scope, from, to: until, note: note.trim() || undefined }),
     onSuccess: (r) => {
       setDone({ d: r.delegation, warnings: r.warnings });
       setTo("");
@@ -74,15 +80,27 @@ export function SostitutiSection({ memberId, memberName }: { memberId?: string; 
   return (
     <section id="sostituti" className="flex scroll-mt-4 flex-col gap-4" data-testid="sostituti">
       <SectionTitle>{other ? t("sostituti.titleOther", { name }) : t("sostituti.title")}</SectionTitle>
-      <p className="m-0 max-w-[640px] text-muted">{other ? t("sostituti.introOther", { name }) : t("sostituti.intro")}</p>
+      <p className="m-0 max-w-[640px] text-muted">
+        {other ? t("sostituti.introOther", { name }) : t("sostituti.intro")}
+      </p>
 
       <form className="flex max-w-[640px] flex-col gap-3" onSubmit={submit} aria-label={t("sostituti.form.title")}>
         <label className="flex flex-col gap-1">
           <span className="label">{other ? t("sostituti.form.whoOther", { name }) : t("sostituti.form.who")}</span>
-          <EntitySelect kind="member" memory="sostituto" value={to} onChange={setTo} filter={(o) => o.value !== memberId && !o.requester} />
+          <EntitySelect
+            kind="member"
+            memory="sostituto"
+            value={to}
+            onChange={setTo}
+            filter={(o) => o.value !== memberId && !o.requester}
+          />
         </label>
         {iterWarnings.length > 0 && (
-          <p role="status" className="m-0 border-l-2 border-flag pl-3 text-[13px] text-flag" data-testid="sostituti-stesso-iter">
+          <p
+            role="status"
+            className="m-0 border-l-2 border-flag pl-3 text-[13px] text-flag"
+            data-testid="sostituti-stesso-iter"
+          >
             {iterWarnings.map((w) => lookup(`sostituti.warning.${w.code}`, w.params) ?? w.text).join(" ")}
           </p>
         )}
@@ -93,11 +111,21 @@ export function SostitutiSection({ memberId, memberName }: { memberId?: string; 
           </label>
           <label className="flex flex-col gap-1">
             <span className="label">{t("sostituti.form.to")}</span>
-            <input className="field" type="date" min={from || today()} value={until} onChange={(e) => setUntil(e.target.value)} />
+            <input
+              className="field"
+              type="date"
+              min={from || today()}
+              value={until}
+              onChange={(e) => setUntil(e.target.value)}
+            />
           </label>
         </div>
         <p className="m-0 max-w-[640px] text-[12.5px] text-muted" data-testid="sostituti-scadenza">
-          {until ? <strong className="font-semibold text-fg">{t("lavoro.minori.sostituti.fineData", { date: dayText(until) })} </strong> : null}
+          {until ? (
+            <strong className="font-semibold text-fg">
+              {t("lavoro.minori.sostituti.fineData", { date: dayText(until) })}{" "}
+            </strong>
+          ) : null}
           {other ? t("lavoro.minori.sostituti.scadenzaAltro", { name }) : t("lavoro.minori.sostituti.scadenza")}
         </p>
         {/* Oggi al sostituto passano solo le approvazioni: «Tutto» valeva lo stesso e non si offre più. */}
@@ -106,52 +134,92 @@ export function SostitutiSection({ memberId, memberName }: { memberId?: string; 
           <span>
             <span className="font-semibold">{t("sostituti.scope.approvals.label")}</span>{" "}
             {/* Nella scheda di un'altra persona la frase parla di lei, non di chi guarda. */}
-            <span className="text-muted">{other ? t("ondata2.b.sostituti.ambitoAltro", { name }) : t("sostituti.scope.approvals.hint")}</span>
+            <span className="text-muted">
+              {other ? t("ondata2.b.sostituti.ambitoAltro", { name }) : t("sostituti.scope.approvals.hint")}
+            </span>
           </span>
         </p>
         <label className="flex flex-col gap-1">
           <span className="label">{t("sostituti.form.note")}</span>
-          <input className="field" maxLength={500} value={note} placeholder={t("sostituti.form.notePlaceholder")} onChange={(e) => setNote(e.target.value)} />
+          <input
+            className="field"
+            maxLength={500}
+            value={note}
+            placeholder={t("sostituti.form.notePlaceholder")}
+            onChange={(e) => setNote(e.target.value)}
+          />
         </label>
         <div>
           <button className="btn btn-primary touch-44" disabled={create.isPending}>
             {create.isPending ? t("sostituti.form.saving") : t("sostituti.form.submit")}
           </button>
         </div>
-        {missing && <p role="alert" className="m-0 text-danger">{t("sostituti.form.missing")}</p>}
+        {missing && (
+          <p role="alert" className="m-0 text-danger">
+            {t("sostituti.form.missing")}
+          </p>
+        )}
         <ErrorNote error={create.error} />
       </form>
 
       {done && (
         <div role="status" className="flex max-w-[640px] flex-col gap-1.5 border-l-2 border-ok pl-3">
-          <span>{t("sostituti.saved", { name: done.d.to_name, from: dayText(done.d.from_date), to: dayText(done.d.to_date) })}</span>
+          <span>
+            {t("sostituti.saved", {
+              name: done.d.to_name,
+              from: dayText(done.d.from_date),
+              to: dayText(done.d.to_date),
+            })}
+          </span>
           {done.warnings.map((w, i) => (
-            <span key={i} className="text-flag">{lookup(`sostituti.warning.${w.code}`, w.params) ?? w.text}</span>
+            <span key={i} className="text-flag">
+              {lookup(`sostituti.warning.${w.code}`, w.params) ?? w.text}
+            </span>
           ))}
         </div>
       )}
 
       <ErrorNote error={data.error ?? revoke.error} />
       <div className="flex flex-col gap-1">
-        <h4 className="label m-0">{other ? t("sostituti.absences.titleOther", { name }) : t("sostituti.absences.title")}</h4>
+        <h4 className="label m-0">
+          {other ? t("sostituti.absences.titleOther", { name }) : t("sostituti.absences.title")}
+        </h4>
         {absences.length === 0 ? (
           <p className="m-0 text-muted">{t("sostituti.absences.empty")}</p>
         ) : (
           <ul className="m-0 list-none p-0" data-testid="sostituti-assenze">
             {absences.map((d) => (
-              <Row key={d.id} d={d} who={t("sostituti.row.substitute", { name: d.to_name })} onRevoke={() => revoke.mutate(d.id)} pending={revoke.isPending} />
+              <Row
+                key={d.id}
+                d={d}
+                who={t("sostituti.row.substitute", { name: d.to_name })}
+                onRevoke={() => revoke.mutate(d.id)}
+                pending={revoke.isPending}
+              />
             ))}
           </ul>
         )}
       </div>
       <div className="flex flex-col gap-1">
-        <h4 className="label m-0">{other ? t("sostituti.substituting.titleOther", { name }) : t("sostituti.substituting.title")}</h4>
+        <h4 className="label m-0">
+          {other ? t("sostituti.substituting.titleOther", { name }) : t("sostituti.substituting.title")}
+        </h4>
         {substituting.length === 0 ? (
-          <p className="m-0 text-muted">{other ? t("sostituti.substituting.emptyOther", { name }) : t("sostituti.substituting.empty")}</p>
+          <p className="m-0 text-muted">
+            {other ? t("sostituti.substituting.emptyOther", { name }) : t("sostituti.substituting.empty")}
+          </p>
         ) : (
           <ul className="m-0 list-none p-0" data-testid="sostituti-sostituisco">
             {substituting.map((d) => (
-              <Row key={d.id} d={d} who={other ? t("sostituti.row.absentOther", { name: d.from_name }) : t("sostituti.row.absent", { name: d.from_name })} />
+              <Row
+                key={d.id}
+                d={d}
+                who={
+                  other
+                    ? t("sostituti.row.absentOther", { name: d.from_name })
+                    : t("sostituti.row.absent", { name: d.from_name })
+                }
+              />
             ))}
           </ul>
         )}
@@ -174,12 +242,31 @@ function Row({ d, who, onRevoke, pending }: { d: Delegation; who: string; onRevo
           {period} · {t(`sostituti.scope.short.${d.scope}`)}
           {d.created_by && <> · {t("sostituti.row.by", { name: d.created_by })}</>}
         </span>
-        {d.status !== "past" && <span className="text-[12.5px] font-semibold">{t(d.status === "active" ? "lavoro.minori.sostituti.fineRigaInCorso" : "lavoro.minori.sostituti.fineRiga", { date: dayText(d.to_date) })}</span>}
+        {d.status !== "past" && (
+          <span className="text-[12.5px] font-semibold">
+            {t(d.status === "active" ? "lavoro.minori.sostituti.fineRigaInCorso" : "lavoro.minori.sostituti.fineRiga", {
+              date: dayText(d.to_date),
+            })}
+          </span>
+        )}
         {d.note && <span className="min-w-0 text-[12.5px] break-words text-muted">«{d.note}»</span>}
       </span>
       {onRevoke && d.status !== "past" && (
-        <span aria-label={t("sostituti.revoke.label", { name: d.to_name, from: dayText(d.from_date), to: dayText(d.to_date) })} role="group">
-          <ConfirmButton label={t("sostituti.revoke")} confirm={t(d.status === "active" ? "sostituti.revoke.active" : "sostituti.revoke.future")} danger pending={pending} onConfirm={onRevoke} />
+        <span
+          aria-label={t("sostituti.revoke.label", {
+            name: d.to_name,
+            from: dayText(d.from_date),
+            to: dayText(d.to_date),
+          })}
+          role="group"
+        >
+          <ConfirmButton
+            label={t("sostituti.revoke")}
+            confirm={t(d.status === "active" ? "sostituti.revoke.active" : "sostituti.revoke.future")}
+            danger
+            pending={pending}
+            onConfirm={onRevoke}
+          />
         </span>
       )}
     </li>

@@ -91,7 +91,8 @@ export function monday(t: number): number {
 }
 
 // Nomi dei mesi con Intl, nella lingua corrente (le date sono in UTC).
-const md = (t: number, o: Intl.DateTimeFormatOptions) => new Date(t).toLocaleDateString(loc(), { timeZone: "UTC", ...o });
+const md = (t: number, o: Intl.DateTimeFormatOptions) =>
+  new Date(t).toLocaleDateString(loc(), { timeZone: "UTC", ...o });
 
 export function short(t: number): string {
   return md(t, { day: "numeric", month: "short" }).replace(/\.$/, "");

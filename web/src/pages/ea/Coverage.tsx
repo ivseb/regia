@@ -1,4 +1,4 @@
-import {usePages} from "../../components/Pages";
+import { usePages } from "../../components/Pages";
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -13,7 +13,12 @@ export function Quality() {
     [filter, setFilter] = useState("all"),
     [search, setSearch] = useState("");
   const graph = useQuery({ queryKey: ["ea", "graph"], queryFn: eaApi.graph, enabled: open, staleTime: 60000 });
-  const caps = useQuery({ queryKey: ["ea", "capabilities"], queryFn: eaApi.capabilities, enabled: open, staleTime: 60000 });
+  const caps = useQuery({
+    queryKey: ["ea", "capabilities"],
+    queryFn: eaApi.capabilities,
+    enabled: open,
+    staleTime: 60000,
+  });
   const rows = useMemo(() => {
     const g = graph.data;
     if (!g || !caps.data) return [];
@@ -36,7 +41,7 @@ export function Quality() {
       checks.some((k) => (filter === "all" || filter === k) && r[k]) &&
       [r.n.name, r.n.code, r.n.team].join(" ").toLowerCase().includes(search.toLowerCase().trim()),
   );
-  const slice=usePages(items,JSON.stringify([search,filter]),25);
+  const slice = usePages(items, JSON.stringify([search, filter]), 25);
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2 text-[13px]">
@@ -126,7 +131,7 @@ export function Matrix({ list, pick }: { list: Capability[]; pick: (id: string) 
         .toLowerCase()
         .includes(search.toLowerCase().trim()),
   );
-  const slice=usePages(rows,JSON.stringify([search,gaps]),25);
+  const slice = usePages(rows, JSON.stringify([search, gaps]), 25);
   return (
     <details className="rounded border border-hair p-3 text-[13px]">
       <summary className="cursor-pointer font-semibold">{t("altro.regia.matrix")}</summary>
@@ -139,7 +144,8 @@ export function Matrix({ list, pick }: { list: Capability[]; pick: (id: string) 
           onChange={(e) => setSearch(e.target.value)}
         />
         <label>
-          <input type="checkbox" checked={gaps} onChange={(e) => setGaps(e.target.checked)} /> {t("altro.regia.unowned")}
+          <input type="checkbox" checked={gaps} onChange={(e) => setGaps(e.target.checked)} />{" "}
+          {t("altro.regia.unowned")}
         </label>
         <b>
           {rows.length} / {list.length}

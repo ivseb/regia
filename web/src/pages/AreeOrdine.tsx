@@ -16,7 +16,9 @@ export function useAreeOrdine(requestKey: string, impacts: Impact[], canEdit: bo
   // Dopo lo spostamento il fuoco resta sul pulsante usato (o sull'altro, se quello è arrivato in cima o in fondo).
   const focusNext = useRef<{ id: string; dir: Dir } | null>(null);
   // Un'area annullata non ha un posto e non si sposta.
-  const movable = impacts.filter((i) => i.state_category !== "cancelled" && !["none","verify","pending"].includes(i.change_kind));
+  const movable = impacts.filter(
+    (i) => i.state_category !== "cancelled" && !["none", "verify", "pending"].includes(i.change_kind),
+  );
   const ordered = movable.some((i) => i.priority != null);
   const canMove = canEdit && movable.length >= 2;
 
@@ -31,7 +33,11 @@ export function useAreeOrdine(requestKey: string, impacts: Impact[], canEdit: bo
       const moved = data.impacts.find((i) => i.id === v.moved);
       setSaid(
         moved?.priority != null
-          ? t("richieste.ordine.moved", { name: moved.application, n: moved.priority, total: data.impacts.filter((i) => i.priority != null).length })
+          ? t("richieste.ordine.moved", {
+              name: moved.application,
+              n: moved.priority,
+              total: data.impacts.filter((i) => i.priority != null).length,
+            })
           : t("richieste.ordine.saved"),
       );
     },
@@ -100,7 +106,10 @@ export function useAreeOrdine(requestKey: string, impacts: Impact[], canEdit: bo
   /** Senza ordine: una riga breve, solo a chi può darlo. */
   const note: ReactNode =
     canEdit && !ordered && movable.length > 0 ? (
-      <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted" data-testid="aree-senza-ordine">
+      <p
+        className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted"
+        data-testid="aree-senza-ordine"
+      >
         <span>
           {t("richieste.ordine.none")}
           {canMove && ` ${t("richieste.ordine.noneHow")}`}

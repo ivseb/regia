@@ -3,20 +3,42 @@
 import { test, expect } from "@playwright/test";
 import { apiAs, call, login, scegli, uniq } from "../fixtures";
 
-test("elenco delle installazioni: dal menu, ricerca, esposizione, dismesse, e la scheda dell'applicazione", async ({ page, playwright, baseURL }) => {
+test("elenco delle installazioni: dal menu, ricerca, esposizione, dismesse, e la scheda dell'applicazione", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   test.setTimeout(120_000);
-  const tag = Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 5).padEnd(5, "x");
+  const tag = Math.random()
+    .toString(36)
+    .replace(/[^a-z]/g, "")
+    .slice(0, 5)
+    .padEnd(5, "x");
   const code = `EL${tag}`.toUpperCase();
   const svc = `vetrina-${tag}`;
   const nome = uniq("Vetrina");
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const app = await call<{ key: string }>(req, "POST", "/api/v1/architecture/applications", { name: nome, code });
-  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", { name: `CI ${tag}`, scopes: ["devsecops.write"] });
+  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", {
+    name: `CI ${tag}`,
+    scopes: ["devsecops.write"],
+  });
   const ci = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${token}` } });
   const ago = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString();
   const base = { format: "regia.devsecops/v1", service: { name: svc, application: code }, status: "succeeded" };
-  await call(ci, "POST", "/api/v1/devsecops/deployments", { ...base, version: "2.1.0", environment: "staging", at: ago(2) });
-  await call(ci, "POST", "/api/v1/devsecops/deployments", { ...base, version: "2.0.0", environment: "prod", at: ago(4), url: `https://${svc}.example/accesso` });
+  await call(ci, "POST", "/api/v1/devsecops/deployments", {
+    ...base,
+    version: "2.1.0",
+    environment: "staging",
+    at: ago(2),
+  });
+  await call(ci, "POST", "/api/v1/devsecops/deployments", {
+    ...base,
+    version: "2.0.0",
+    environment: "prod",
+    at: ago(4),
+    url: `https://${svc}.example/accesso`,
+  });
 
   await login(page, "admin");
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -53,13 +75,22 @@ test("elenco delle installazioni: dal menu, ricerca, esposizione, dismesse, e la
     await page.setViewportSize({ width, height: 900 });
     await expect(prod).toBeVisible();
     await page.screenshot({ path: `test-results/elenco-installazioni-${width}.png`, fullPage: true });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    ).toBeLessThanOrEqual(0);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
 
   // --- Le dismesse escono dall'elenco e tornano a richiesta.
-  const { items } = await call<{ items: { id: string; environment: string }[] }>(req, "GET", `/api/v1/devsecops/installations?q=${svc}`);
-  await call(req, "PATCH", `/api/v1/devsecops/installations/${items.find((i) => i.environment === "staging")!.id}`, { retired: true, reason: "Ambiente spento" });
+  const { items } = await call<{ items: { id: string; environment: string }[] }>(
+    req,
+    "GET",
+    `/api/v1/devsecops/installations?q=${svc}`,
+  );
+  await call(req, "PATCH", `/api/v1/devsecops/installations/${items.find((i) => i.environment === "staging")!.id}`, {
+    retired: true,
+    reason: "Ambiente spento",
+  });
   await page.reload();
   await cerca.fill(svc);
   await expect(elenco.getByRole("status")).toHaveText("1 installazione");

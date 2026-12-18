@@ -11,13 +11,15 @@ export default {
   "selettori.change.cambia": "Change request",
   "selettori.change.apri": "Link to a request",
   "selettori.change.nessuna": "No request linked to the change.",
-  "selettori.change.aiuto": "The request's demand manager, PM or PMO can do this. Releases, tests and certification follow the change.",
+  "selettori.change.aiuto":
+    "The request's demand manager, PM or PMO can do this. Releases, tests and certification follow the change.",
   "selettori.togli": "Remove",
   "selettori.aggiungi": "Add",
   "selettori.req.requisiti": "Requirements",
   "selettori.req.cerca": "Search by article or title",
   "selettori.req.primaNormativa": "Choose the regulation first",
-  "selettori.req.aiutoParziale": "Choose the regulation, then one or more requirements; tick “partial” if the control covers only part of them.",
+  "selettori.req.aiutoParziale":
+    "Choose the regulation, then one or more requirements; tick “partial” if the control covers only part of them.",
   "selettori.regola.riferimenti": "Requirements",
   "selettori.regola.tutti": "All the regulation's requirements",
   "selettori.raccolta.titolo": "Automatic collection: where the evidence comes from",
@@ -36,7 +38,8 @@ export default {
   "selettori.evidenza.perimetro.legal_entity": "Legal entity",
   "selettori.rischio.esposti": "Application, asset, supplier, project, request or control to link",
   "selettori.rischio.impattati": "Application, asset or risk to link",
-  "selettori.ciclo.sconosciuto": "Regia knows no change numbered {number}: the tests count for the certification and the gate only once the pipeline sends it. Check the spelling.",
+  "selettori.ciclo.sconosciuto":
+    "Regia knows no change numbered {number}: the tests count for the certification and the gate only once the pipeline sends it. Check the spelling.",
   "selettori.ciclo.vaBene": "The number is right",
   "selettori.seduta.cerca": "Search request or project by title",
   "selettori.budget.elemento": "Request or project",
@@ -44,7 +47,8 @@ export default {
   "selettori.budget.creaEInvia": "Create and submit for approval",
   "selettori.budget.costi": "Costs",
   "selettori.budget.prepara": "Prepare the budget",
-  "selettori.budget.preparaAiuto": "Opens this request's budget in the right fiscal year: add the lines and submit it for approval. It is needed before Approval.",
+  "selettori.budget.preparaAiuto":
+    "Opens this request's budget in the right fiscal year: add the lines and submit it for approval. It is needed before Approval.",
   "selettori.budget.completa": "Complete the budget",
   "selettori.budget.completaAiuto": "The proposal is still a draft: complete it and submit it for approval.",
   "selettori.seduta.punto": "Request or project to add",

@@ -29,6 +29,7 @@ export type AzioneResult = {
 export type AzioneInput = Record<string, unknown>;
 
 export const azioniApi = {
-  preview: (nome: AzioneNome, body: AzioneInput) => call<AzioneResult>("POST", `/azioni-pronte/${nome}/anteprima`, body),
+  preview: (nome: AzioneNome, body: AzioneInput) =>
+    call<AzioneResult>("POST", `/azioni-pronte/${nome}/anteprima`, body),
   apply: (nome: AzioneNome, body: AzioneInput) => call<AzioneResult>("POST", `/azioni-pronte/${nome}`, body),
 };

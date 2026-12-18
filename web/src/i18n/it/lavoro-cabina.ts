@@ -8,7 +8,8 @@ export default {
   "lavoro.cabina.ranking": "Graduatoria e linea di taglio",
   "lavoro.cabina.roadmap": "Roadmap con la linea di taglio",
   "lavoro.cabina.capacity": "Capacità dei team",
-  "lavoro.cabina.capacityHelp": "Carico delle richieste sopra la linea più il resto del piano, sulla capacità settimanale di ogni team. Tocca un team per vedere chi lo occupa.",
+  "lavoro.cabina.capacityHelp":
+    "Carico delle richieste sopra la linea più il resto del piano, sulla capacità settimanale di ogni team. Tocca un team per vedere chi lo occupa.",
   "lavoro.cabina.scenarios": "Scenari",
   "lavoro.cabina.outBadge": "Fuori dal taglio",
   "lavoro.cabina.csv": "Esporta il CSV",
@@ -21,7 +22,8 @@ export default {
   "lavoro.cabina.plafond": "Plafond {name}: {envelope} · approvato {allocated} · residuo {residual}",
   "lavoro.cabina.src.allocation": "Residuo dello stanziamento di {unit}, {period}: {amount}.",
   "lavoro.cabina.src.fiscalYear": "Budget dell'esercizio {name}, collegato alla Finanza.",
-  "lavoro.cabina.src.plafond": "Si parte dal residuo del plafond dell'esercizio {name} ({amount}): il Portafoglio non è ancora collegato alla Finanza.",
+  "lavoro.cabina.src.plafond":
+    "Si parte dal residuo del plafond dell'esercizio {name} ({amount}): il Portafoglio non è ancora collegato alla Finanza.",
   "lavoro.cabina.src.manual": "Valore impostato a mano.",
   "lavoro.cabina.src.simulation": "Simulazione: il budget salvato non cambia.",
   "lavoro.cabina.src.none": "Nessun budget: scrivilo o collega un esercizio in Finanza.",
@@ -67,7 +69,10 @@ export default {
   "lavoro.cabina.why.tie": "pari punteggio con {prev}: decide la scadenza",
 
   // Capacità
-  "lavoro.cabina.overWeeks": { one: "{count} settimana oltre la capacità", other: "{count} settimane oltre la capacità" },
+  "lavoro.cabina.overWeeks": {
+    one: "{count} settimana oltre la capacità",
+    other: "{count} settimane oltre la capacità",
+  },
   "lavoro.cabina.withinCapacity": "dentro la capacità",
   "lavoro.cabina.who": "Chi occupa {team}",
   "lavoro.cabina.whoNone": "Sopra la linea nessuna richiesta chiede questo team.",
@@ -84,7 +89,8 @@ export default {
   // Scenari
   "lavoro.cabina.sc.name": "Nome dello scenario",
   "lavoro.cabina.sc.save": "Salva lo scenario (taglio dopo {n})",
-  "lavoro.cabina.sc.empty": "Nessuno scenario: sposta la linea, dagli un nome e salvalo, poi salvane un secondo per confrontarli.",
+  "lavoro.cabina.sc.empty":
+    "Nessuno scenario: sposta la linea, dagli un nome e salvalo, poi salvane un secondo per confrontarli.",
   "lavoro.cabina.sc.cut": "dopo {n}",
   "lavoro.cabina.sc.delete": "Elimina lo scenario {name}",
   "lavoro.cabina.sc.current": "Linea attuale",
@@ -120,5 +126,8 @@ export default {
   "lavoro.cabina.pack.reqOf": "{done} verificati su {total}",
   "lavoro.cabina.pack.total": "Totale",
   "lavoro.cabina.pack.emptyAgenda": "Nessun punto all'ordine del giorno.",
-  "lavoro.cabina.pack.printHead": { one: "{count} punto all'ordine del giorno · {total}", other: "{count} punti all'ordine del giorno · {total}" },
+  "lavoro.cabina.pack.printHead": {
+    one: "{count} punto all'ordine del giorno · {total}",
+    other: "{count} punti all'ordine del giorno · {total}",
+  },
 } satisfies Source;

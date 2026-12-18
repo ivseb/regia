@@ -23,7 +23,13 @@ export type AuthorDoc = {
   updated_at: string;
 };
 
-export type ReviewStep = { approver: string; decision: string; comment: string | null; decided_by: string | null; decided_at: string | null };
+export type ReviewStep = {
+  approver: string;
+  decision: string;
+  comment: string | null;
+  decided_by: string | null;
+  decided_at: string | null;
+};
 
 export type AuthorPage = {
   page_id: string;
@@ -54,11 +60,15 @@ export type AuthorPage = {
 export const portaleDocumentiApi = {
   list: () => call<{ items: AuthorDoc[] }>("GET", B),
   get: (key: string) => call<AuthorPage>("GET", `${B}/${q(key)}`),
-  save: (key: string, s: { body: string; note?: string; base_version: number }) => call<AuthorPage>("PUT", `${B}/${q(key)}`, s),
-  lock: (key: string, force = false) => call<{ lock: Lock | null; taken: boolean }>("POST", `${B}/${q(key)}/lock${force ? "?force=true" : ""}`),
+  save: (key: string, s: { body: string; note?: string; base_version: number }) =>
+    call<AuthorPage>("PUT", `${B}/${q(key)}`, s),
+  lock: (key: string, force = false) =>
+    call<{ lock: Lock | null; taken: boolean }>("POST", `${B}/${q(key)}/lock${force ? "?force=true" : ""}`),
   review: (key: string, comment: string) => call<AuthorPage>("POST", `${B}/${q(key)}/review`, { comment }),
   complete: (key: string) => call<AuthorPage>("POST", `${B}/${q(key)}/complete`),
   /** Rilascio del blocco anche quando si chiude la scheda (fetch keepalive). */
   unlockKeepalive: (key: string) =>
-    void fetch(`/api/v1${B}/${q(key)}/lock`, { method: "DELETE", credentials: "same-origin", keepalive: true }).catch(() => undefined),
+    void fetch(`/api/v1${B}/${q(key)}/lock`, { method: "DELETE", credentials: "same-origin", keepalive: true }).catch(
+      () => undefined,
+    ),
 };

@@ -16,7 +16,13 @@ export type EffRule = {
   updated_by: string;
   updated_at: string | null;
 };
-export type EffRuleInput = { name: string; effective_when: string; at_risk_when: string; sources: string[]; active: boolean };
+export type EffRuleInput = {
+  name: string;
+  effective_when: string;
+  at_risk_when: string;
+  sources: string[];
+  active: boolean;
+};
 export type ProposalDecision = {
   id: string;
   proposed: string;
@@ -63,7 +69,15 @@ export type RiskControlsView = {
   cves: { cve: string; severity: string; application: string; exception: number; status: string }[];
 };
 
-export type WorkReq = { id: string; ref: string; framework: string; req_ref: string; title: string; summary: string; parent: string };
+export type WorkReq = {
+  id: string;
+  ref: string;
+  framework: string;
+  req_ref: string;
+  title: string;
+  summary: string;
+  parent: string;
+};
 export type WorkFramework = { key: string; name: string; total: number; missing: number; requirements: WorkReq[] };
 export type WorkControl = {
   key: string;
@@ -84,10 +98,12 @@ export const livingApi = {
   removeRule: (ref: string) => call<Proposal>("DELETE", `/grc/controls/${q(ref)}/proposal/rule`),
   decide: (ref: string, body: { decision: "confirm" | "not_confirm"; effectiveness?: string; note: string }) =>
     call<Proposal>("POST", `/grc/controls/${q(ref)}/proposal/decision`, body),
-  sync: (control?: string) => call<{ controls: number; created: number }>("POST", "/grc/living/sync", control ? { control } : {}),
+  sync: (control?: string) =>
+    call<{ controls: number; created: number }>("POST", "/grc/living/sync", control ? { control } : {}),
   riskControls: (ref: string) => call<RiskControlsView>("GET", `/grc/risks/${q(ref)}/controls`),
   workbench: () => call<Workbench>("GET", "/grc/mapping/workbench"),
-  suggest: (requirements: string[]) => call<{ items: Suggestion[] }>("POST", "/grc/mapping/suggestions", { requirements }),
+  suggest: (requirements: string[]) =>
+    call<{ items: Suggestion[] }>("POST", "/grc/mapping/suggestions", { requirements }),
   mapBulk: (control: string, requirements: string[], coverage: "full" | "partial") =>
     call<ControlView>("POST", "/grc/mapping/bulk", { control, requirements, coverage }),
 };

@@ -9,7 +9,18 @@ test.describe.configure({ mode: "serial" });
 test("un modulo spento sparisce da menu, ⌘K e pagine, e le sue API rispondono 404", async ({ page }) => {
   await login(page, "admin", "altro");
   const modules = (await call(page.request, "GET", "/api/v1/tenant/modules")).items;
-  expect(modules.map((m: { key: string }) => m.key)).toEqual(["discovery", "demand", "projects", "work", "knowledge", "devsecops", "grc", "architecture", "continuity", "testing"]);
+  expect(modules.map((m: { key: string }) => m.key)).toEqual([
+    "discovery",
+    "demand",
+    "projects",
+    "work",
+    "knowledge",
+    "devsecops",
+    "grc",
+    "architecture",
+    "continuity",
+    "testing",
+  ]);
   try {
     await page.goto("/configurazione/moduli");
     await expect(page.getByRole("heading", { name: "Moduli", level: 1 })).toBeVisible();
@@ -57,7 +68,11 @@ test("un modulo spento sparisce da menu, ⌘K e pagine, e le sue API rispondono 
   // Riacceso, tutto torna com'era.
   expect((await page.request.get("/api/v1/kb/spaces")).status()).toBe(200);
   await page.goto("/documenti");
-  await expect(page.getByRole("navigation", { name: "Navigazione principale" }).getByRole("link", { name: "Documenti", exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole("navigation", { name: "Navigazione principale" })
+      .getByRole("link", { name: "Documenti", exact: true }),
+  ).toBeVisible();
 });
 
 test("il revisore ha il menu ridotto ai moduli di controllo", async ({ page }) => {
@@ -74,7 +89,14 @@ test("il revisore ha il menu ridotto ai moduli di controllo", async ({ page }) =
   for (const name of ["Conformità", "Rischi e incidenti"]) {
     await expect(grc.getByRole("link", { name, exact: true }), name).toBeVisible();
   }
-  for (const name of ["Cruscotto", "Graduatoria", "Le mie approvazioni", "Board dei team", "Timesheet", "Nuova richiesta"]) {
+  for (const name of [
+    "Cruscotto",
+    "Graduatoria",
+    "Le mie approvazioni",
+    "Board dei team",
+    "Timesheet",
+    "Nuova richiesta",
+  ]) {
     await expect(nav.getByRole("link", { name, exact: true }), name).toHaveCount(0);
   }
   // Nessun gruppo di azioni per creare in ⌘K.
@@ -84,7 +106,11 @@ test("il revisore ha il menu ridotto ai moduli di controllo", async ({ page }) =
   await expect(dialog.getByRole("option", { name: /Nuova richiesta/ })).toHaveCount(0);
 });
 
-test("⌘K mostra il tipo accanto alla chiave e raggruppa i risultati per tipo", async ({ page, playwright, baseURL }) => {
+test("⌘K mostra il tipo accanto alla chiave e raggruppa i risultati per tipo", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "richiedente");
   const word = `granito${Date.now().toString(36)}`;
   const { key } = await newRequest(req, uniq(`Rilievo ${word} sul catalogo`));
@@ -99,10 +125,16 @@ test("⌘K mostra il tipo accanto alla chiave e raggruppa i risultati per tipo",
   await expect(option).toBeVisible();
   // Il gruppo porta il nome del tipo al plurale.
   await expect(dialog.getByRole("group", { name: "Richieste" })).toBeVisible();
-  await expect(dialog.getByRole("group", { name: "Richieste" }).getByRole("option", { name: new RegExp(key) })).toBeVisible();
+  await expect(
+    dialog.getByRole("group", { name: "Richieste" }).getByRole("option", { name: new RegExp(key) }),
+  ).toBeVisible();
 
   // Un impatto del demo: l'applicazione è il titolo, la richiesta il contesto (non due volte lo stesso testo).
-  const found = await call<{ items: { key: string; title: string }[] }>(page.request, "GET", "/api/v1/elements?q=" + encodeURIComponent("tipo: impact") + "&limit=50");
+  const found = await call<{ items: { key: string; title: string }[] }>(
+    page.request,
+    "GET",
+    "/api/v1/elements?q=" + encodeURIComponent("tipo: impact") + "&limit=50",
+  );
   const sample = found.items.find((i) => i.title.includes(" · "));
   expect(sample, "un impatto del demo con titolo «applicazione · richiesta»").toBeTruthy();
   await dialog.getByRole("combobox").fill(sample!.key);
@@ -145,7 +177,9 @@ test("menu e titoli: «Governance» e «Architettura» uguali nel menu e nelle p
   if (siede) {
     await expect(comitati).toHaveAttribute("aria-current", "page");
   } else {
-    await expect(page.getByRole("navigation", { name: "Portafoglio" }).getByRole("link", { name: "Organi e sedute", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(
+      page.getByRole("navigation", { name: "Portafoglio" }).getByRole("link", { name: "Organi e sedute", exact: true }),
+    ).toHaveAttribute("aria-current", "page");
     await expect(nav.getByRole("link", { name: "Portafoglio", exact: true })).toHaveAttribute("aria-current", "page");
   }
   // Il titolo della pagina segue il nome della voce.
@@ -172,7 +206,9 @@ test.describe("telefono (375 px)", () => {
       expect(box!.height, `altezza di «${name}»`).toBeGreaterThanOrEqual(43.5);
     }
     await header.getByRole("button", { name: "Menu" }).click();
-    const link = page.getByRole("navigation", { name: "Navigazione principale" }).getByRole("link", { name: "Cruscotto", exact: true });
+    const link = page
+      .getByRole("navigation", { name: "Navigazione principale" })
+      .getByRole("link", { name: "Cruscotto", exact: true });
     await expect(link).toBeVisible();
     expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
   });

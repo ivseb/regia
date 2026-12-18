@@ -27,11 +27,35 @@ function fakeGitea(owner: string, repo: string, message: string, when: Date): Pr
     if (p === "/user") return json(res, { id: 1, login: "regia" });
     if (p === `/orgs/${owner}`) return json(res, { id: 1, username: owner });
     if (p === `/orgs/${owner}/repos`)
-      return json(res, page === "1" ? [{ id: 4242, name: repo, full_name: `${owner}/${repo}`, default_branch: "main", html_url: `http://gitea/${owner}/${repo}` }] : []);
+      return json(
+        res,
+        page === "1"
+          ? [
+              {
+                id: 4242,
+                name: repo,
+                full_name: `${owner}/${repo}`,
+                default_branch: "main",
+                html_url: `http://gitea/${owner}/${repo}`,
+              },
+            ]
+          : [],
+      );
     if (p === `/repos/${owner}/${repo}/commits`)
-      return json(res, page === "1" ? [{ sha: "abc1234".padEnd(40, "0"), html_url: `http://gitea/${owner}/${repo}/commit/abc1234`,
-        commit: { message, author: { name: "Ana Rossi", date: d }, committer: { date: d } } }] : []);
-    if (p.startsWith(`/repos/${owner}/${repo}/`) && (p.endsWith("/releases") || p.endsWith("/pulls"))) return json(res, []);
+      return json(
+        res,
+        page === "1"
+          ? [
+              {
+                sha: "abc1234".padEnd(40, "0"),
+                html_url: `http://gitea/${owner}/${repo}/commit/abc1234`,
+                commit: { message, author: { name: "Ana Rossi", date: d }, committer: { date: d } },
+              },
+            ]
+          : [],
+      );
+    if (p.startsWith(`/repos/${owner}/${repo}/`) && (p.endsWith("/releases") || p.endsWith("/pulls")))
+      return json(res, []);
     if (p.endsWith("/status")) return json(res, { state: "pending", sha: "e".repeat(40), statuses: [] });
     res.statusCode = 404;
     res.end("{}");
@@ -40,7 +64,11 @@ function fakeGitea(owner: string, repo: string, message: string, when: Date): Pr
 }
 
 test("dal blocco Codice alla pagina del rilascio, con le note e la certificazione", async ({ page }) => {
-  const rnd = Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 5).padEnd(5, "x");
+  const rnd = Math.random()
+    .toString(36)
+    .replace(/[^a-z]/g, "")
+    .slice(0, 5)
+    .padEnd(5, "x");
   const code = `RL${rnd}`.toUpperCase();
   const repo = code.toLowerCase();
   const owner = `acme${rnd}`;
@@ -49,31 +77,59 @@ test("dal blocco Codice alla pagina del rilascio, con le note e la certificazion
   await login(page, "admin");
   const app = await call(page.request, "POST", "/api/v1/architecture/applications", { name: code, code });
   const inc = await call(page.request, "POST", "/api/v1/incidents", {
-    title: uniq("Totale errato"), detected_at: new Date(Date.now() - 36 * 3600e3).toISOString(), impacted: [app.key],
+    title: uniq("Totale errato"),
+    detected_at: new Date(Date.now() - 36 * 3600e3).toISOString(),
+    impacted: [app.key],
   });
   const key: string = inc.key;
-  const server = await fakeGitea(owner, repo, `${key} corregge il totale dell'ordine`, new Date(Date.now() - 6 * 3600e3));
+  const server = await fakeGitea(
+    owner,
+    repo,
+    `${key} corregge il totale dell'ordine`,
+    new Date(Date.now() - 6 * 3600e3),
+  );
   try {
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     const g = "/api/v1/devsecops/gitea";
     const it = await call(page.request, "POST", `${g}/integrations`, {
-      name: uniq("Gitea rilascio"), base_url: base, owners: [owner], token: TOKEN, webhook_secret: "segreto-del-webhook-e2e-02", private_network: true,
+      name: uniq("Gitea rilascio"),
+      base_url: base,
+      owners: [owner],
+      token: TOKEN,
+      webhook_secret: "segreto-del-webhook-e2e-02",
+      private_network: true,
     });
     await call(page.request, "POST", `${g}/integrations/${it.id}/discover`);
     const repos = await call<{ items: { id: string }[] }>(page.request, "GET", `${g}/integrations/${it.id}/repos`);
     await call(page.request, "POST", `${g}/integrations/${it.id}/repos/accept`, { ids: [repos.items[0].id] });
     await call(page.request, "POST", `${g}/integrations/${it.id}/sync`);
     await expect
-      .poll(async () => (await call<{ commits: unknown[] }>(page.request, "GET", `/api/v1/elements/${key}/commits`)).commits.length, { timeout: 30_000 })
+      .poll(
+        async () =>
+          (await call<{ commits: unknown[] }>(page.request, "GET", `/api/v1/elements/${key}/commits`)).commits.length,
+        { timeout: 30_000 },
+      )
       .toBe(1);
     const c = await call<{ commits: { service: string }[] }>(page.request, "GET", `/api/v1/elements/${key}/commits`);
 
     // Il rilascio in produzione, dopo il commit, dalla pipeline (token con devsecops.write).
-    const tok = await call(page.request, "POST", "/api/v1/me/tokens", { name: uniq("CI"), expires_in_days: 1, scopes: ["devsecops.write"] });
+    const tok = await call(page.request, "POST", "/api/v1/me/tokens", {
+      name: uniq("CI"),
+      expires_in_days: 1,
+      scopes: ["devsecops.write"],
+    });
     const r = await page.request.fetch("/api/v1/devsecops/releases", {
-      method: "POST", headers: { Authorization: `Bearer ${tok.token}` },
-      data: { format: "regia.devsecops/v1", service: { name: c.commits[0].service }, environment: "prod", version, change_number: change, included_keys: [key],
-        at: new Date(Date.now() - 3600e3).toISOString() },
+      method: "POST",
+      headers: { Authorization: `Bearer ${tok.token}` },
+      data: {
+        format: "regia.devsecops/v1",
+        service: { name: c.commits[0].service },
+        environment: "prod",
+        version,
+        change_number: change,
+        included_keys: [key],
+        at: new Date(Date.now() - 3600e3).toISOString(),
+      },
     });
     expect(r.ok(), await r.text()).toBeTruthy();
 

@@ -25,21 +25,46 @@ export default {
   // Cosa manca (applicazione)
   "scheda.action.no_owner": "Nessun team né responsabile assegnato",
   "scheda.action.no_service": "Nessun servizio collegato: rilasci e vulnerabilità non si leggono",
-  "scheda.action.vuln_overdue": { one: "{count} vulnerabilità oltre la scadenza", other: "{count} vulnerabilità oltre la scadenza" },
-  "scheda.action.vuln_kev": { one: "{count} vulnerabilità usata in attacchi nel mondo: aggiorna il prodotto", other: "{count} vulnerabilità usate in attacchi nel mondo: aggiorna il prodotto" },
-  "scheda.action.vuln_critical": { one: "{count} vulnerabilità critica da correggere", other: "{count} vulnerabilità critiche da correggere" },
+  "scheda.action.vuln_overdue": {
+    one: "{count} vulnerabilità oltre la scadenza",
+    other: "{count} vulnerabilità oltre la scadenza",
+  },
+  "scheda.action.vuln_kev": {
+    one: "{count} vulnerabilità usata in attacchi nel mondo: aggiorna il prodotto",
+    other: "{count} vulnerabilità usate in attacchi nel mondo: aggiorna il prodotto",
+  },
+  "scheda.action.vuln_critical": {
+    one: "{count} vulnerabilità critica da correggere",
+    other: "{count} vulnerabilità critiche da correggere",
+  },
   "scheda.action.gate_fail": { one: "{count} ambiente bloccato dal gate", other: "{count} ambienti bloccati dal gate" },
-  "scheda.action.gate_override": { one: "{count} richiesta di override in attesa", other: "{count} richieste di override in attesa" },
-  "scheda.action.pipeline_gap": { one: "{count} controllo della pipeline mancante: {detail}", other: "{count} controlli della pipeline mancanti: {detail}" },
-  "scheda.action.controls_invalid": { one: "{count} controllo senza evidenza valida", other: "{count} controlli senza evidenza valida" },
-  "scheda.action.compliance_gap": { one: "{count} requisito normativo non coperto", other: "{count} requisiti normativi non coperti" },
-  "scheda.action.incident_open": { one: "{count} incidente aperto: {detail}", other: "{count} incidenti aperti, l'ultimo: {detail}" },
+  "scheda.action.gate_override": {
+    one: "{count} richiesta di override in attesa",
+    other: "{count} richieste di override in attesa",
+  },
+  "scheda.action.pipeline_gap": {
+    one: "{count} controllo della pipeline mancante: {detail}",
+    other: "{count} controlli della pipeline mancanti: {detail}",
+  },
+  "scheda.action.controls_invalid": {
+    one: "{count} controllo senza evidenza valida",
+    other: "{count} controlli senza evidenza valida",
+  },
+  "scheda.action.compliance_gap": {
+    one: "{count} requisito normativo non coperto",
+    other: "{count} requisiti normativi non coperti",
+  },
+  "scheda.action.incident_open": {
+    one: "{count} incidente aperto: {detail}",
+    other: "{count} incidenti aperti, l'ultimo: {detail}",
+  },
 
   // Richiesta «decisione prima»
   "scheda.req.label": "Sintesi della richiesta",
   "scheda.req.missing": "Cosa serve per andare avanti",
   "scheda.req.missingNone": "Niente blocca questa richiesta.",
-  "scheda.req.blockedTop": "Per il prossimo passaggio manca ancora qualcosa: lo trovi in cima, sotto i pulsanti dei passaggi.",
+  "scheda.req.blockedTop":
+    "Per il prossimo passaggio manca ancora qualcosa: lo trovi in cima, sotto i pulsanti dei passaggi.",
   "scheda.req.decision": "Decisione in attesa",
   "scheda.req.decisionLine": "{stage}, {amount}",
   "scheda.req.decisionStage": "{stage}",
@@ -77,11 +102,18 @@ export default {
   "scheda.req.deadlineDesired": "desiderata {date}",
   "scheda.req.deadlineNone": "nessuna",
   "scheda.req.period": "previsto {period}",
-  "scheda.req.stageDays": { zero: "In questa fase da oggi", one: "In questa fase da {count} giorno", other: "In questa fase da {count} giorni" },
+  "scheda.req.stageDays": {
+    zero: "In questa fase da oggi",
+    one: "In questa fase da {count} giorno",
+    other: "In questa fase da {count} giorni",
+  },
   "scheda.req.reviews": "Valutazioni aperte",
   "scheda.req.reviewsNone": "Nessuna valutazione aperta.",
   "scheda.req.reviewLine": "{team}, {stage}",
-  "scheda.req.reviewMissing": { one: "manca {count} risposta obbligatoria", other: "mancano {count} risposte obbligatorie" },
+  "scheda.req.reviewMissing": {
+    one: "manca {count} risposta obbligatoria",
+    other: "mancano {count} risposte obbligatorie",
+  },
   "scheda.req.reviewLate": { one: "in ritardo di {count} giorno", other: "in ritardo di {count} giorni" },
   "scheda.req.reviewsAll": "Tutte le valutazioni",
   "scheda.req.requirements": "Requisiti",
@@ -134,7 +166,10 @@ export default {
   "scheda.app.releaseRequest": "per {key}",
   "scheda.app.releaseServices": { one: "{count} servizio", other: "{count} servizi" },
   "scheda.app.releaseStale": { one: "{count} non aggiornato da tempo", other: "{count} non aggiornati da tempo" },
-  "scheda.app.releaseUnscanned": { one: "{count} senza scansione in produzione", other: "{count} senza scansione in produzione" },
+  "scheda.app.releaseUnscanned": {
+    one: "{count} senza scansione in produzione",
+    other: "{count} senza scansione in produzione",
+  },
   "scheda.app.releasesAll": "Servizi e rilasci",
   "scheda.app.gate": "Gate di rilascio",
   "scheda.app.gateNone": "Nessuna regola di gate configurata.",

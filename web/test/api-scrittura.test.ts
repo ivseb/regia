@@ -22,7 +22,12 @@ function files(dir: string, ok: RegExp): string[] {
 // ---- Server: le rotte di scrittura registrate in internal/api ----
 
 // «/api/v1/elements/{ref}/links» diventa «/elements/:/links» con un asterisco al posto dei due punti: senza prefisso, un asterisco per parametro.
-const clean = (p: string) => p.replace(/^\/api\/v1/, "").replace(/\{[^}]*\}/g, "*").replace(/\?.*$/, "").replace(/\/$/, "");
+const clean = (p: string) =>
+  p
+    .replace(/^\/api\/v1/, "")
+    .replace(/\{[^}]*\}/g, "*")
+    .replace(/\?.*$/, "")
+    .replace(/\/$/, "");
 
 function serverRoutes(): string[] {
   const out = new Set<string>();
@@ -37,8 +42,15 @@ function serverRoutes(): string[] {
         if (!x.startsWith('"')) {
           const before = src.slice(0, m.index);
           // «b, it := "/api/v1/a", "/api/v1/b"»: il valore sta nella stessa posizione del nome.
-          const multi = [...before.matchAll(/((?:\w+, )+\w+) :?= ((?:"[^"]*", )+"[^"]*")/g)].map((y) => [y[1].split(", "), y[2].split(", ")]).filter((y) => y[0].includes(x)).pop();
-          const d = multi ? ["", multi[1][multi[0].indexOf(x)].slice(1, -1)] : [...before.matchAll(new RegExp(`\\b${x}\\s*:?=\\s*(?:"([^"]*)"|range \\[\\]string\\{([^}]*)\\})`, "g"))].pop();
+          const multi = [...before.matchAll(/((?:\w+, )+\w+) :?= ((?:"[^"]*", )+"[^"]*")/g)]
+            .map((y) => [y[1].split(", "), y[2].split(", ")])
+            .filter((y) => y[0].includes(x))
+            .pop();
+          const d = multi
+            ? ["", multi[1][multi[0].indexOf(x)].slice(1, -1)]
+            : [
+                ...before.matchAll(new RegExp(`\\b${x}\\s*:?=\\s*(?:"([^"]*)"|range \\[\\]string\\{([^}]*)\\})`, "g")),
+              ].pop();
           assert.ok(d, `${f}: non so quanto vale ${x} in ${m[0]}`);
           vs = d[2] ? [...d[2].matchAll(/"([^"]*)"/g)].map((y) => y[1]) : [d[1]];
         }
@@ -68,22 +80,32 @@ function declarations(n: Node, out: Decl[] = []): Decl[] {
   else if (n && typeof n === "object") {
     if (n.type === "VariableDeclarator" && n.id?.name && n.init) {
       const fn = n.init.type === "ArrowFunctionExpression";
-      out.push({ name: n.id.name, init: n.init, result: fn && n.init.body.type !== "BlockStatement" ? n.init.body : undefined });
+      out.push({
+        name: n.id.name,
+        init: n.init,
+        result: fn && n.init.body.type !== "BlockStatement" ? n.init.body : undefined,
+      });
     }
-    if (n.type === "FunctionDeclaration" && n.id) out.push({ name: n.id.name, result: n.body?.body.find((x: Node) => x.type === "ReturnStatement")?.argument });
+    if (n.type === "FunctionDeclaration" && n.id)
+      out.push({ name: n.id.name, result: n.body?.body.find((x: Node) => x.type === "ReturnStatement")?.argument });
     for (const k of Object.keys(n)) if (k !== "type" && n[k] && typeof n[k] === "object") declarations(n[k], out);
   }
   return out;
 }
 
-const bare = (e: Node): Node => (e && /^(ParenthesizedExpression|TSAsExpression|TSNonNullExpression|TSSatisfiesExpression|ChainExpression)$/.test(e.type) ? bare(e.expression) : e);
+const bare = (e: Node): Node =>
+  e &&
+  /^(ParenthesizedExpression|TSAsExpression|TSNonNullExpression|TSSatisfiesExpression|ChainExpression)$/.test(e.type)
+    ? bare(e.expression)
+    : e;
 
 /** I valori possibili di un'espressione: testi, modelli, condizioni, costanti e piccole funzioni dello stesso file. */
 function values(node: Node, decls: Decl[], depth = 0): string[] {
   const e = bare(node);
   if (!e || depth > 6) return ["*"];
   if (e.type === "Literal") return [String(e.value)];
-  if (e.type === "ConditionalExpression") return [...values(e.consequent, decls, depth + 1), ...values(e.alternate, decls, depth + 1)];
+  if (e.type === "ConditionalExpression")
+    return [...values(e.consequent, decls, depth + 1), ...values(e.alternate, decls, depth + 1)];
   if (e.type === "TemplateLiteral") {
     let acc: string[] = [e.quasis[0].value.cooked];
     e.expressions.forEach((x: Node, i: number) => {
@@ -132,7 +154,8 @@ function clientCalls(): Call[] {
       if (Array.isArray(n)) return n.forEach((x) => walk(x, up));
       if (!n || typeof n.type !== "string") return;
       const here = [...up, n];
-      const callee = n.type === "CallExpression" ? (n.callee.name ?? (n.callee.property?.name === "open" ? "open" : "")) : "";
+      const callee =
+        n.type === "CallExpression" ? (n.callee.name ?? (n.callee.property?.name === "open" ? "open" : "")) : "";
       if (callee) {
         let methods: string[] = [];
         let path: Node;
@@ -167,7 +190,12 @@ function same(route: string, path: string): boolean {
   if (a.length !== b.length) return false;
   return a.every((x, i) => {
     if (x === "*" || b[i] === "*") return true;
-    return new RegExp(`^${b[i].split("*").map((y) => y.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`).test(x);
+    return new RegExp(
+      `^${b[i]
+        .split("*")
+        .map((y) => y.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+        .join(".*")}$`,
+    ).test(x);
   });
 }
 
@@ -182,7 +210,15 @@ test("ogni scrittura del server ha una pagina che la chiama, o un motivo per non
   });
   const known = new Set(Object.keys(ECCEZIONI));
   const missing = orphan.filter((r) => !known.has(r));
-  assert.deepEqual(missing, [], "API di scrittura che nessuna pagina chiama: aggiungi il comando, oppure scrivi il motivo in web/test/api-scrittura-eccezioni.ts");
+  assert.deepEqual(
+    missing,
+    [],
+    "API di scrittura che nessuna pagina chiama: aggiungi il comando, oppure scrivi il motivo in web/test/api-scrittura-eccezioni.ts",
+  );
   const stale = [...known].filter((r) => !orphan.includes(r));
-  assert.deepEqual(stale, [], "Eccezioni non più vere (la pagina c'è, o la rotta non esiste più): toglile da web/test/api-scrittura-eccezioni.ts");
+  assert.deepEqual(
+    stale,
+    [],
+    "Eccezioni non più vere (la pagina c'è, o la rotta non esiste più): toglile da web/test/api-scrittura-eccezioni.ts",
+  );
 });

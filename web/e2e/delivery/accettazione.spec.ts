@@ -10,7 +10,10 @@ const SHOTS = process.env.E2E_SHOTS ?? "test-results/schermate/accettazione";
 
 async function foto(page: Page, nome: string) {
   mkdirSync(SHOTS, { recursive: true });
-  for (const [w, h, tag] of [[1440, 900, "1440"], [375, 800, "375"]] as const) {
+  for (const [w, h, tag] of [
+    [1440, 900, "1440"],
+    [375, 800, "375"],
+  ] as const) {
     await page.setViewportSize({ width: w, height: h });
     await expectNoHorizontalScroll(page);
     await page.screenshot({ path: `${SHOTS}/${nome}-${tag}.png`, fullPage: true });
@@ -18,20 +21,39 @@ async function foto(page: Page, nome: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
 }
 
-test("il ciclo di accettazione si chiede dal ciclo e la referente di business lo firma dal portale", async ({ page, playwright, baseURL }) => {
+test("il ciclo di accettazione si chiede dal ciclo e la referente di business lo firma dal portale", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   const ref = await memberId(admin.req, "Luca Neri"); // richiedente@demo.test: solo il ruolo Richiedente
   const apps = await call(admin.req, "GET", "/api/v1/architecture/applications");
   const app = apps.items[0];
   const pj = await call(admin.req, "POST", "/api/v1/projects", { title: uniq("Portale ordini"), template: "mixed" });
-  await call(admin.req, "PUT", `/api/v1/elements/${pj.key}/stakeholders/business_owner`, { reason: "prova", member_id: ref });
+  await call(admin.req, "PUT", `/api/v1/elements/${pj.key}/stakeholders/business_owner`, {
+    reason: "prova",
+    member_id: ref,
+  });
 
-  const obiettivo = await call(admin.req, "POST", "/api/v1/work/spaces/" + "WEB" + "/items", {type:"story",title:uniq("Obiettivo del collaudo")});
+  const obiettivo = await call(admin.req, "POST", "/api/v1/work/spaces/" + "WEB" + "/items", {
+    type: "story",
+    title: uniq("Obiettivo del collaudo"),
+  });
   const caso = await call(admin.req, "POST", "/api/v1/testing/cases", {
-    verifies: [obiettivo.key], space: "WEB", title: uniq("Ordine con carta"), steps: [{ action: "Paga con la carta", expected: "L'ordine è confermato" }],
+    verifies: [obiettivo.key],
+    space: "WEB",
+    title: uniq("Ordine con carta"),
+    steps: [{ action: "Paga con la carta", expected: "L'ordine è confermato" }],
   });
   const nome = uniq("UAT");
-  const cy = await call(admin.req, "POST", "/api/v1/testing/cycles", { name: nome, application: app.id, version: "1.0.0", kind: "accettazione", project: pj.key });
+  const cy = await call(admin.req, "POST", "/api/v1/testing/cycles", {
+    name: nome,
+    application: app.id,
+    version: "1.0.0",
+    kind: "accettazione",
+    project: pj.key,
+  });
   await call(admin.req, "POST", `/api/v1/testing/cycles/${cy.id}/items`, { cases: [caso.key] });
   const view = await call(admin.req, "GET", `/api/v1/testing/cycles/${cy.id}`);
   const run = await call(admin.req, "POST", `/api/v1/testing/items/${view.items[0].id}/runs`);
@@ -64,7 +86,10 @@ test("il ciclo di accettazione si chiede dal ciclo e la referente di business lo
   await page.goto("/portale");
   const da = page.getByTestId("portale-da-decidere");
   await expect(da).toContainText(pj.key);
-  await da.getByRole("link", { name: /Apri e decidi/ }).first().click();
+  await da
+    .getByRole("link", { name: /Apri e decidi/ })
+    .first()
+    .click();
   await expect(page).toHaveURL(/\/portale\/firma\//);
   const firma = page.getByTestId("portale-firma");
   await expect(firma).toContainText(nome);
@@ -91,7 +116,11 @@ test("matrice di tracciabilità del progetto: scheda e CSV", async ({ page, play
   const pj = await call(admin.req, "POST", "/api/v1/projects", { title: uniq("Progetto matrice"), template: "mixed" });
   await login(page, "admin");
   await page.goto(`/e/${pj.key}`);
-  await page.getByRole("tab", { name: "Tracciabilità" }).or(page.getByRole("button", { name: "Tracciabilità", exact: true })).first().click();
+  await page
+    .getByRole("tab", { name: "Tracciabilità" })
+    .or(page.getByRole("button", { name: "Tracciabilità", exact: true }))
+    .first()
+    .click();
   const tab = page.getByTestId("tracciabilita");
   await expect(tab).toBeVisible();
   await expect(tab.getByTestId("matrice-totali")).toBeVisible();

@@ -5,18 +5,90 @@ import { call } from "./api";
 
 const q = encodeURIComponent;
 
-export type PcPhase = { name: string; labels?: Record<string, string>; category: string; off_path?: boolean; status: "done" | "current" | "next" };
-export type PcReview = { key: string; title: string; type: string; team: string; stage: string; mandatory: boolean; open: boolean; impact?: string; mine?: boolean };
-export type PcApproval = { stage: string; status: string; waiting: string[]; steps_done: number; steps_all: number; can_decide: boolean };
-export type PcImpact = { key: string; title: string; application: string; team: string; state: string; state_category: string; current?: boolean };
+export type PcPhase = {
+  name: string;
+  labels?: Record<string, string>;
+  category: string;
+  off_path?: boolean;
+  status: "done" | "current" | "next";
+};
+export type PcReview = {
+  key: string;
+  title: string;
+  type: string;
+  team: string;
+  stage: string;
+  mandatory: boolean;
+  open: boolean;
+  impact?: string;
+  mine?: boolean;
+};
+export type PcApproval = {
+  stage: string;
+  status: string;
+  waiting: string[];
+  steps_done: number;
+  steps_all: number;
+  can_decide: boolean;
+};
+export type PcImpact = {
+  key: string;
+  title: string;
+  application: string;
+  team: string;
+  state: string;
+  state_category: string;
+  current?: boolean;
+};
 export type PcWaiting = { kind: "reviews" | "approval"; count?: number; who?: string };
-export type PcNext = { to: string; label: string; forward: boolean; roles?: string[]; mine: boolean; blocked: string[]; waiting: PcWaiting[] };
-export type PcTrigger = { phase: string; rule: string; kind: string; ref: string; name: string; role: string; when: string; when_met: boolean | null; action_when: string };
-export type PcTodo = { kind: string; mine: boolean; key?: string; detail?: string; who?: string; tab?: string; count?: number; link?: string };
-export type PcEpic = { key: string; title: string; state: string; team: string | null; application: string | null; progress: { done: number; total: number; percent: number } };
+export type PcNext = {
+  to: string;
+  label: string;
+  forward: boolean;
+  roles?: string[];
+  mine: boolean;
+  blocked: string[];
+  waiting: PcWaiting[];
+};
+export type PcTrigger = {
+  phase: string;
+  rule: string;
+  kind: string;
+  ref: string;
+  name: string;
+  role: string;
+  when: string;
+  when_met: boolean | null;
+  action_when: string;
+};
+export type PcTodo = {
+  kind: string;
+  mine: boolean;
+  key?: string;
+  detail?: string;
+  who?: string;
+  tab?: string;
+  count?: number;
+  link?: string;
+};
+export type PcEpic = {
+  key: string;
+  title: string;
+  state: string;
+  team: string | null;
+  application: string | null;
+  progress: { done: number; total: number; percent: number };
+};
 export type PcProgress = { done: number; total: number; percent: number; epics: number; open_epics: number };
 
-export type PcGuide = { id: string; phase: string | null; kind: "document" | "link" | "knowledge"; title: string; target: string; position: number };
+export type PcGuide = {
+  id: string;
+  phase: string | null;
+  kind: "document" | "link" | "knowledge";
+  title: string;
+  target: string;
+  position: number;
+};
 export type PcVersionNotice = {
   kind: "deprecated";
   process_key: string;
@@ -81,6 +153,7 @@ export type Percorso = {
 
 export const percorsoApi = {
   get: (ref: string) => call<Percorso>("GET", `/elements/${q(ref)}/percorso`),
-  correctPhase: (ref: string, to: string, reason: string) => call<{ key: string; state: string }>("POST", `/elements/${q(ref)}/correct-phase`, { to, reason }),
+  correctPhase: (ref: string, to: string, reason: string) =>
+    call<{ key: string; state: string }>("POST", `/elements/${q(ref)}/correct-phase`, { to, reason }),
   enableResume: (ref: string) => call<{ version: number; moved: number }>("POST", `/elements/${q(ref)}/resume/enable`),
 };

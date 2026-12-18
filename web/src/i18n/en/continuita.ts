@@ -5,7 +5,8 @@ export default {
   "continuita.module.name": "Business continuity",
   "continuita.tab": "Continuity",
   "continuita.title": "Business continuity",
-  "continuita.intro": "How long each function can stay down (BIA), what applications and providers commit to, and where dependencies cannot keep up. Every row says what is missing and takes you where it gets fixed.",
+  "continuita.intro":
+    "How long each function can stay down (BIA), what applications and providers commit to, and where dependencies cannot keep up. Every row says what is missing and takes you where it gets fixed.",
 
   "continuita.nav.label": "Continuity sections",
   "continuita.nav.overview": "What is missing",
@@ -45,10 +46,13 @@ export default {
   "continuita.severity.medium": "Medium severity",
 
   "continuita.setup.title": "Continuity is not set up yet",
-  "continuita.setup.text": "Setting up continuity adds what the organization needs to work with it, without touching existing data:",
+  "continuita.setup.text":
+    "Setting up continuity adds what the organization needs to work with it, without touching existing data:",
   "continuita.setup.item1": "the BIA and resilience test types, with their starter processes;",
-  "continuita.setup.item2": "the «continuity plan for» relation between a document page and a capability or an application;",
-  "continuita.setup.item3": "the Continuity manager role and the starter configuration (categories, horizons, test types, thresholds).",
+  "continuita.setup.item2":
+    "the «continuity plan for» relation between a document page and a capability or an application;",
+  "continuita.setup.item3":
+    "the Continuity manager role and the starter configuration (categories, horizons, test types, thresholds).",
   "continuita.setup.button": "Set up continuity",
   "continuita.setup.running": "Setting up…",
   "continuita.setup.askAdmin": "It can be set up by whoever administers continuity or the organization.",
@@ -90,9 +94,11 @@ export default {
   "continuita.issue.rpo_over_required_nosource": "{app} has an RPO of {declared}, but {required} is required",
   "continuita.issue.rto_missing": "{app} declares no RTO, and BIA {source} requires {required}",
   "continuita.issue.rto_missing_nosource": "{app} declares no RTO, and {required} is required",
-  "continuita.issue.dependency_slower": "{app} has an RTO of {declared} but depends on {other} with an RTO of {other_value}",
+  "continuita.issue.dependency_slower":
+    "{app} has an RTO of {declared} but depends on {other} with an RTO of {other_value}",
   "continuita.issue.dependency_rto_missing": "{app} depends on {other}, which declares no RTO",
-  "continuita.issue.critical_not_declared": "The BIA of {cap} is critical, but {app} is not flagged as supporting a critical function",
+  "continuita.issue.critical_not_declared":
+    "The BIA of {cap} is critical, but {app} is not flagged as supporting a critical function",
   "continuita.issue.plan_missing": "{subject} is a critical function without an approved continuity plan",
   "continuita.issue.test_missing": "{subject} is a critical function that has never closed a test",
   "continuita.issue.test_missing_days": "{subject} is a critical function and its last closed test was {days} days ago",
@@ -115,7 +121,8 @@ export default {
   "continuita.action.open_test": "Open the test",
 
   "continuita.bia.title": "Capability BIAs",
-  "continuita.bia.intro": "One BIA per capability: how long the function can stay down before the impact becomes intolerable, and so the RTO and RPO it requires from the applications that support it.",
+  "continuita.bia.intro":
+    "One BIA per capability: how long the function can stay down before the impact becomes intolerable, and so the RTO and RPO it requires from the applications that support it.",
   "continuita.bia.tree": "Capabilities",
   "continuita.bia.count": "{n} of {total} with a BIA",
   "continuita.bia.empty": "No capabilities. Create them in Architecture → Capabilities.",
@@ -133,7 +140,8 @@ export default {
   "continuita.biaSection.title": "Impact over time",
   "continuita.biaSection.allBia": "All BIAs",
   "continuita.biaSection.capability": "Capability",
-  "continuita.biaSection.configChanged": "The continuity configuration changed after this BIA (which uses version {v}): check categories and horizons before approving it.",
+  "continuita.biaSection.configChanged":
+    "The continuity configuration changed after this BIA (which uses version {v}): check categories and horizons before approving it.",
   "continuita.biaSection.readOnly": "Read-only: it is edited in Draft, with permission to write continuity.",
   "continuita.biaSection.grid": "Impact grid",
   "continuita.biaSection.gridCaption": "Impact level by category (rows) and disruption horizon (columns).",
@@ -142,35 +150,43 @@ export default {
   "continuita.biaSection.cellLabel": "{category}, after {horizon}",
   "continuita.biaSection.proposal": "Proposal",
   "continuita.biaSection.reason": "The first intolerable impact is «{category}» after {horizon}.",
-  "continuita.biaSection.reasonNone": "No category reaches the intolerable level: the proposed RTO is the last horizon.",
+  "continuita.biaSection.reasonNone":
+    "No category reaches the intolerable level: the proposed RTO is the last horizon.",
   "continuita.biaSection.reasonCritical": "With an MTPD within {limit} the function is proposed as critical.",
   "continuita.biaSection.reasonNotCritical": "Critical only with an MTPD within {limit}.",
   "continuita.biaSection.useProposal": "Use the proposal",
   "continuita.biaSection.chosen": "Chosen values",
-  "continuita.biaSection.rtoOverMtpd": "The RTO exceeds the MTPD: the function would come back after the tolerable limit.",
+  "continuita.biaSection.rtoOverMtpd":
+    "The RTO exceeds the MTPD: the function would come back after the tolerable limit.",
   "continuita.biaSection.criticalQuestion": "Critical or important function",
   "continuita.biaSection.undecided": "to be decided",
   "continuita.biaSection.differsFromProposal": "Different from the proposal: write the reason.",
   "continuita.biaSection.criticalReason": "Reason",
   "continuita.biaSection.notes": "Notes",
-  "continuita.biaSection.incomplete": "To send it to review or approve it, the grid must be full and the RTO and RPO set.",
+  "continuita.biaSection.incomplete":
+    "To send it to review or approve it, the grid must be full and the RTO and RPO set.",
   "continuita.biaSection.approve": "Approve",
   "continuita.biaSection.saveFirst": "Save your changes first",
   "continuita.biaSection.inForce": "In force",
   "continuita.biaSection.approvedLine": "Version {v} approved on {date} by {by}: MTPD {mtpd}, RTO {rto}, RPO {rpo}.",
-  "continuita.biaSection.neverApproved": "Never approved: until there is an approved version, nothing is required from the applications.",
+  "continuita.biaSection.neverApproved":
+    "Never approved: until there is an approved version, nothing is required from the applications.",
   "continuita.biaSection.versionValues": "MTPD {mtpd} · RTO {rto} · RPO {rpo}",
   "continuita.biaSection.settingsVersion": "configuration v{v}",
   "continuita.biaSection.applications": "Applications of the capability",
   "continuita.biaSection.noApplications": "No application supports this capability.",
 
   "continuita.tests.title": "Resilience test plan",
-  "continuita.tests.intro": "Critical functions and everything with a test in the year, month by month. Highlighted rows have no test in the year yet.",
+  "continuita.tests.intro":
+    "Critical functions and everything with a test in the year, month by month. Highlighted rows have no test in the year yet.",
   "continuita.tests.year": "Year",
   "continuita.tests.prevYear": "Previous year",
   "continuita.tests.nextYear": "Next year",
   "continuita.tests.rows": { one: "{count} row", other: "{count} rows" },
-  "continuita.tests.withoutTest": { one: "{count} without a test in the year", other: "{count} without a test in the year" },
+  "continuita.tests.withoutTest": {
+    one: "{count} without a test in the year",
+    other: "{count} without a test in the year",
+  },
   "continuita.tests.empty": "No critical functions and no tests in the year.",
   "continuita.tests.subject": "Function",
   "continuita.tests.requiredRto": "Required RTO",
@@ -240,7 +256,8 @@ export default {
   "continuita.map.toggle": "Continuity",
   "continuita.map.node": "RTO {rto} · required {required}",
   "continuita.map.declaredOnly": "RTO {rto}",
-  "continuita.map.legend": "Continuity: below the nodes the declared and the required RTO; in red the edges towards a slower dependency.",
+  "continuita.map.legend":
+    "Continuity: below the nodes the declared and the required RTO; in red the edges towards a slower dependency.",
 
   "continuita.contract.commitment": "Recovery (RTO / RPO)",
   "continuita.contract.values": "RTO {rto} · RPO {rpo}",
@@ -249,12 +266,14 @@ export default {
 
   "continuita.config.path": "settings / continuity",
   "continuita.config.title": "Business continuity",
-  "continuita.config.intro": "The rules used to fill in BIAs and plan tests. Every save creates a version: BIAs remember the one they were approved with.",
+  "continuita.config.intro":
+    "The rules used to fill in BIAs and plan tests. Every save creates a version: BIAs remember the one they were approved with.",
   "continuita.config.version": "Version {v}",
   "continuita.config.updated": "saved on {at} by {by}",
   "continuita.config.readOnly": "Read-only: it is edited by whoever administers continuity.",
   "continuita.config.categories": "Impact categories",
-  "continuita.config.categoriesHelp": "For each category the levels from mildest to most severe, and from which level the impact is intolerable.",
+  "continuita.config.categoriesHelp":
+    "For each category the levels from mildest to most severe, and from which level the impact is intolerable.",
   "continuita.config.newCategory": "New category",
   "continuita.config.name": "Name",
   "continuita.config.key": "Key",
@@ -276,16 +295,19 @@ export default {
   "continuita.config.biaReview": "BIA review (months)",
   "continuita.config.criticalMtpd": "Critical with MTPD within",
   "continuita.config.criticalHelp": "A function is proposed as critical when its MTPD is within {limit}.",
-  "continuita.config.conflict": "Someone saved the configuration while you were editing it. Reload to see the new version: your unsaved changes will be lost.",
+  "continuita.config.conflict":
+    "Someone saved the configuration while you were editing it. Reload to see the new version: your unsaved changes will be lost.",
   "continuita.config.reload": "Reload",
   "continuita.config.save": "Save the configuration",
   "continuita.config.saveHint": "Approved BIAs do not change; draft ones show that the configuration changed.",
   "continuita.config.history": "Version history",
   "continuita.config.noHistory": "No previous versions.",
   "continuita.config.historyLine": "{categories} categories · {horizons} horizons · {types} test types",
-  "continuita.config.historyThresholds": "Test valid {days} days · review every {months} months · critical within {limit}",
+  "continuita.config.historyThresholds":
+    "Test valid {days} days · review every {months} months · critical within {limit}",
   "continuita.config.collectors": "GRC controls that receive test evidence",
-  "continuita.config.collectorsHelp": "When a test moves to «Executed» an automatic evidence is created (collector {collector}) and linked to these controls.",
+  "continuita.config.collectorsHelp":
+    "When a test moves to «Executed» an automatic evidence is created (collector {collector}) and linked to these controls.",
   "continuita.config.noCollectors": "No control enrolled: the evidence is still created, but it covers no control.",
   "continuita.config.pickControl": "Choose a control",
   "continuita.config.enroll": "Enroll",

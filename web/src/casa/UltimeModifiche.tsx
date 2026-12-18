@@ -13,7 +13,15 @@ import { dateTime } from "../pages/adminUi";
 import { useT } from "../i18n/react";
 import { RipristinaValori } from "./ripristino";
 
-export function UltimeModifiche({ area, kind, objectKey, limit = 5, enabled = true, className = "", azioni }: {
+export function UltimeModifiche({
+  area,
+  kind,
+  objectKey,
+  limit = 5,
+  enabled = true,
+  className = "",
+  azioni,
+}: {
   area: string;
   /** Tipo e chiave dell'oggetto (come in config_owners); senza, le modifiche di tutta l'area. */
   kind?: string;
@@ -46,7 +54,11 @@ export function UltimeModifiche({ area, kind, objectKey, limit = 5, enabled = tr
   if (q.error instanceof ApiError && (q.error.status === 403 || q.error.status === 401)) return null;
   if (!enabled || q.isPending) return null;
   return (
-    <aside aria-label={t("configurazione.recenti.title")} className={`flex min-w-0 flex-col gap-2 border-t border-hair pt-4 ${className}`} data-testid="ultime-modifiche">
+    <aside
+      aria-label={t("configurazione.recenti.title")}
+      className={`flex min-w-0 flex-col gap-2 border-t border-hair pt-4 ${className}`}
+      data-testid="ultime-modifiche"
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 className="m-0 text-[13px] font-semibold text-muted">{t("configurazione.recenti.title")}</h2>
         {q.data?.can_audit && (
@@ -83,20 +95,28 @@ function Riga({ it }: { it: ConfigAuditItem }) {
       <span className="min-w-0 [overflow-wrap:anywhere] font-medium">{actionLabel(it.action)}</span>
       {restoredNote(it.payload, t) && <span className="text-[12.5px] text-muted">{restoredNote(it.payload, t)}</span>}
       <span className="text-[12.5px] text-muted">
-        {it.actor_name ?? (it.actor_member_id ? t("configurazione.audit.membroNonPiuPresente") : t("configurazione.recenti.system"))}
+        {it.actor_name ??
+          (it.actor_member_id ? t("configurazione.audit.membroNonPiuPresente") : t("configurazione.recenti.system"))}
         {" · "}
         <time dateTime={it.at}>{dateTime(it.at)}</time>
         {hasPayload && (
           <>
             {" · "}
-            <button type="button" className="text-muted underline" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+            <button
+              type="button"
+              className="text-muted underline"
+              aria-expanded={open}
+              onClick={() => setOpen((o) => !o)}
+            >
               {open ? t("configurazione.recenti.hideDetails") : t("configurazione.recenti.details")}
             </button>
           </>
         )}
       </span>
       {open && (
-        <pre className="m-0 mt-1 whitespace-pre-wrap break-all border-l-2 border-hair pl-3 font-mono text-[11.5px]">{JSON.stringify(it.payload, null, 2)}</pre>
+        <pre className="m-0 mt-1 whitespace-pre-wrap break-all border-l-2 border-hair pl-3 font-mono text-[11.5px]">
+          {JSON.stringify(it.payload, null, 2)}
+        </pre>
       )}
       {it.restorable && <RipristinaValori seq={it.seq} />}
     </li>

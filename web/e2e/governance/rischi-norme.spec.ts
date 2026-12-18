@@ -2,14 +2,17 @@
 // (DORA sì o no) con le etichette che ne dipendono, la conferma con nota nei passaggi del rischio,
 // i testi e i numeri dell'incidente e la chiusura dell'incidente dalla rilevazione al postmortem.
 import { test, expect, type Page } from "@playwright/test";
-import { apiAs, call, createTenant, expectNoHorizontalScroll, login, scegli, uniq } from "../fixtures";
+import { apiAs, call, createTenant, expectNoHorizontalScroll, login, uniq } from "../fixtures";
 
 const SHOTS = "test-results/schermate/voltaria-e";
 const MOBILE = { width: 375, height: 812 };
 const DESKTOP = { width: 1400, height: 900 };
 
 async function shots(page: Page, name: string) {
-  for (const [tag, size] of [["1400", DESKTOP], ["375", MOBILE]] as const) {
+  for (const [tag, size] of [
+    ["1400", DESKTOP],
+    ["375", MOBILE],
+  ] as const) {
     await page.setViewportSize(size);
     await page.screenshot({ path: `${SHOTS}/${name}-${tag}.png`, fullPage: false });
   }
@@ -33,7 +36,11 @@ test.describe("Norme dell'organizzazione", () => {
     });
   });
 
-  test("DORA si accende e si spegne dalla configurazione e cambia le etichette", async ({ page, playwright, baseURL }) => {
+  test("DORA si accende e si spegne dalla configurazione e cambia le etichette", async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
     const { req } = await apiAs(playwright, baseURL!, "admin", TENANT);
     await login(page, "admin", TENANT);
     // Un'organizzazione nuova parte con lo schema DORA attivo: la norma vale.
@@ -46,7 +53,10 @@ test.describe("Norme dell'organizzazione", () => {
     await shots(page, "norme-config");
 
     await page.goto("/rischi?tab=incidenti");
-    await page.getByRole("button", { name: /Segnala|Nuovo|Apri/ }).first().click();
+    await page
+      .getByRole("button", { name: /Segnala|Nuovo|Apri/ })
+      .first()
+      .click();
     await expect(page.getByText("DORA", { exact: true }).first()).toBeVisible();
 
     // Si spegne: resta «Funzione critica», senza il nome della norma, e lo schema DORA si disattiva.
@@ -60,7 +70,10 @@ test.describe("Norme dell'organizzazione", () => {
     await shots(page, "norme-config-spenta");
 
     await page.goto("/rischi?tab=incidenti");
-    await page.getByRole("button", { name: /Segnala|Nuovo|Apri/ }).first().click();
+    await page
+      .getByRole("button", { name: /Segnala|Nuovo|Apri/ })
+      .first()
+      .click();
     await expect(page.getByText("Funzione critica", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("DORA", { exact: true })).toHaveCount(0);
     // La scheda del registro delle entità DORA sparisce dalle schede.
@@ -76,7 +89,11 @@ test.describe("Norme dell'organizzazione", () => {
   });
 });
 
-test("rischio: «Valutato» e «In trattamento» chiedono conferma, con nota facoltativa", async ({ page, playwright, baseURL }) => {
+test("rischio: «Valutato» e «In trattamento» chiedono conferma, con nota facoltativa", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "rischi");
   const titolo = uniq("Rischio da confermare");
   const r = await call<{ key: string; element: { id: string } }>(req, "POST", "/api/v1/risks", {
@@ -91,20 +108,32 @@ test("rischio: «Valutato» e «In trattamento» chiedono conferma, con nota fac
   // Non passa da solo: serve la conferma in pagina.
   const conferma = page.getByTestId("conferma-rischio");
   await expect(conferma).toContainText("Segnare il rischio come valutato?");
-  expect((await call<{ element: { state: string } }>(req, "GET", `/api/v1/elements/${r.key}`)).element.state).toBe("Identificato");
+  expect((await call<{ element: { state: string } }>(req, "GET", `/api/v1/elements/${r.key}`)).element.state).toBe(
+    "Identificato",
+  );
   await shots(page, "rischio-conferma");
   // Annulla: lo stato non cambia.
   await page.getByRole("button", { name: "Annulla" }).click();
   await expect(conferma).toHaveCount(0);
-  expect((await call<{ element: { state: string } }>(req, "GET", `/api/v1/elements/${r.key}`)).element.state).toBe("Identificato");
+  expect((await call<{ element: { state: string } }>(req, "GET", `/api/v1/elements/${r.key}`)).element.state).toBe(
+    "Identificato",
+  );
   // Conferma senza nota (è facoltativa).
   await page.getByRole("button", { name: "Valuta", exact: true }).click();
   await page.getByRole("button", { name: "Conferma", exact: true }).click();
   await expect(conferma).toHaveCount(0);
-  await expect.poll(async () => (await call<{ element: { state: string } }>(req, "GET", `/api/v1/elements/${r.key}`)).element.state).toBe("Valutato");
+  await expect
+    .poll(
+      async () => (await call<{ element: { state: string } }>(req, "GET", `/api/v1/elements/${r.key}`)).element.state,
+    )
+    .toBe("Valutato");
 });
 
-test("incidente: testi e numeri nella lingua, il riquadro della risoluzione non resta nelle fasi dopo", async ({ page, playwright, baseURL }) => {
+test("incidente: testi e numeri nella lingua, il riquadro della risoluzione non resta nelle fasi dopo", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "incidenti");
   const inc = await call<{ key: string; element: { id: string } }>(req, "POST", "/api/v1/incidents", {
     title: uniq("Numeri incidente"),
@@ -115,7 +144,9 @@ test("incidente: testi e numeri nella lingua, il riquadro della risoluzione non 
     cause: "system",
   });
   await call(req, "POST", `/api/v1/elements/${inc.element.id}/transitions`, { to: "Classificato" });
-  await call(req, "PATCH", `/api/v1/incidents/${inc.key}`, { resolved_at: new Date(Date.now() - 3_600_000).toISOString() });
+  await call(req, "PATCH", `/api/v1/incidents/${inc.key}`, {
+    resolved_at: new Date(Date.now() - 3_600_000).toISOString(),
+  });
   await login(page, "incidenti");
   await page.goto(`/e/${inc.key}`);
   const impatto = page.getByRole("region", { name: "Impatto" });
@@ -124,7 +155,9 @@ test("incidente: testi e numeri nella lingua, il riquadro della risoluzione non 
   await expect(impatto).toContainText("fermo 4.200 min");
   await expect(impatto).toContainText(/17\d,\d ore/);
   // Nella fase «Risolto» la banda non dice «ma l'incidente è ancora in fase Risolto».
-  await call(req, "PATCH", `/api/v1/incidents/${inc.key}`, { resolved_at: new Date(Date.now() - 3 * 86_400_000).toISOString() });
+  await call(req, "PATCH", `/api/v1/incidents/${inc.key}`, {
+    resolved_at: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+  });
   await page.reload();
   await expect(page.getByText("ancora in fase «Risolto»")).toHaveCount(0);
 });
@@ -141,7 +174,8 @@ test("incidente: dalla rilevazione alla chiusura, ogni fase dice cosa manca", as
     economic_impact_cents: 21000000,
     cause: "system",
   });
-  const state = async () => (await call<{ element: { state: string } }>(req, "GET", `/api/v1/elements/${inc.key}`)).element.state;
+  const state = async () =>
+    (await call<{ element: { state: string } }>(req, "GET", `/api/v1/elements/${inc.key}`)).element.state;
   const bar = () => page.locator("main").getByRole("button");
   await login(page, "incidenti");
   await page.goto(`/e/${inc.key}`);
@@ -173,7 +207,12 @@ test("incidente: dalla rilevazione alla chiusura, ogni fase dice cosa manca", as
   await expect(chiudi).toBeDisabled();
   const motivi = page.locator("main").getByText("compila il postmortem").first();
   await expect(motivi).toBeVisible();
-  await expect(page.locator("main").getByText(/notifiche normative non ancora inviate/).first()).toBeVisible();
+  await expect(
+    page
+      .locator("main")
+      .getByText(/notifiche normative non ancora inviate/)
+      .first(),
+  ).toBeVisible();
   // Il rimedio porta dove si rimedia (postmortem e notifiche), non a «Compila il campo».
   await expect(page.getByRole("button", { name: "Compila il campo" })).toHaveCount(0);
   await expect(page.locator("main").getByRole("button", { name: "Compila il postmortem" })).toBeVisible();
@@ -190,12 +229,23 @@ test("incidente: dalla rilevazione alla chiusura, ogni fase dice cosa manca", as
   await page.getByRole("region", { name: "Postmortem" }).getByRole("button", { name: "Salva" }).click();
   await expect(page.getByText("compila il postmortem")).toHaveCount(0);
   await expect(chiudi).toBeDisabled();
-  await expect(page.locator("main").getByText(/notifiche normative non ancora inviate/).first()).toBeVisible();
+  await expect(
+    page
+      .locator("main")
+      .getByText(/notifiche normative non ancora inviate/)
+      .first(),
+  ).toBeVisible();
 
   // Le notifiche si dichiarano non dovute (con motivo): «Chiudi» si sblocca e l'incidente si chiude.
-  const view = await call<{ notifications: { id: string; status: string }[] }>(req, "GET", `/api/v1/incidents/${inc.key}`);
+  const view = await call<{ notifications: { id: string; status: string }[] }>(
+    req,
+    "GET",
+    `/api/v1/incidents/${inc.key}`,
+  );
   for (const n of view.notifications.filter((x) => ["open", "overdue", "pending", "draft"].includes(x.status))) {
-    await call(req, "POST", `/api/v1/regulatory-notifications/${n.id}/not-required`, { note: "Prova end-to-end: non dovuta." });
+    await call(req, "POST", `/api/v1/regulatory-notifications/${n.id}/not-required`, {
+      note: "Prova end-to-end: non dovuta.",
+    });
   }
   await page.reload();
   await expect(chiudi).toBeEnabled();

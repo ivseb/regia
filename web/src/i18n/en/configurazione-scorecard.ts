@@ -3,7 +3,8 @@ import type it from "../it/configurazione-scorecard";
 
 export default {
   "configurazione.editorCommon.advanced": "Advanced options",
-  "configurazione.editorCommon.advancedHelp": "The definition as JSON, for those who prefer to write it by hand. Changes are applied to the form above; then save the draft as usual.",
+  "configurazione.editorCommon.advancedHelp":
+    "The definition as JSON, for those who prefer to write it by hand. Changes are applied to the form above; then save the draft as usual.",
   "configurazione.editorCommon.applyJson": "Apply to the form",
   "configurazione.editorCommon.discardJson": "Discard the JSON changes",
   "configurazione.editorCommon.invalidJson": "Invalid JSON: {error}",
@@ -12,13 +13,15 @@ export default {
   "configurazione.editorCommon.remove": "Remove: {name}",
 
   "configurazione.scorecardEditor.editor": "Scorecard editor",
-  "configurazione.scorecardEditor.help": "Each criterion has a scale of levels and a weight: the final score is the weighted average. Proposal rules suggest a level when the condition is true; whoever scores can always change it.",
+  "configurazione.scorecardEditor.help":
+    "Each criterion has a scale of levels and a weight: the final score is the weighted average. Proposal rules suggest a level when the condition is true; whoever scores can always change it.",
   "configurazione.scorecardEditor.name": "Name",
   "configurazione.scorecardEditor.description": "Description",
   "configurazione.scorecardEditor.scorerRoles": "Roles that can score",
   "configurazione.scorecardEditor.addRole": "Add a role",
   "configurazione.scorecardEditor.totalWeight": "Total weight: {total} of 100",
-  "configurazione.scorecardEditor.notHundred": "The weights do not add up to 100: they only count in proportion, but they should add up to 100.",
+  "configurazione.scorecardEditor.notHundred":
+    "The weights do not add up to 100: they only count in proportion, but they should add up to 100.",
   "configurazione.scorecardEditor.normalize": "Make the total 100",
   "configurazione.scorecardEditor.addCriterion": "+ Add a criterion",
   "configurazione.scorecardEditor.criterionName": "Criterion",
@@ -45,7 +48,8 @@ export default {
   "configurazione.scorecardEditor.alwaysWhen": "always",
   "configurazione.scorecardEditor.suggestFact": "Fact to propose directly (optional)",
 
-  "configurazione.catalogEditor.help": "Items are the requirements of the catalog; baselines say which items apply to an application or a project, and when. Save the draft, then publish: the new version applies to new applications and requests.",
+  "configurazione.catalogEditor.help":
+    "Items are the requirements of the catalog; baselines say which items apply to an application or a project, and when. Save the draft, then publish: the new version applies to new applications and requests.",
   "configurazione.catalogEditor.addItem": "+ Add an item",
   "configurazione.catalogEditor.importCsv": "Import CSV",
   "configurazione.catalogEditor.searchItems": "Search the items",
@@ -69,7 +73,8 @@ export default {
   "configurazione.catalogEditor.appliesWhen": "Applies when",
   "configurazione.catalogEditor.baselineItems": "Baseline items ({n})",
   "configurazione.catalogEditor.addItems": "Add items",
-  "configurazione.catalogEditor.csvHelp": "Columns: {cols}. The first row can be the header. The method is manual or evidence. An existing key updates title, text, category and method; the others are added at the end. Nothing changes until you apply.",
+  "configurazione.catalogEditor.csvHelp":
+    "Columns: {cols}. The first row can be the header. The method is manual or evidence. An existing key updates title, text, category and method; the others are added at the end. Nothing changes until you apply.",
   "configurazione.catalogEditor.csvFile": "CSV file",
   "configurazione.catalogEditor.csvText": "Or paste the content",
   "configurazione.catalogEditor.csvSummary": "{valid} valid rows of {total}, of which {update} update existing items.",
@@ -78,5 +83,8 @@ export default {
   "configurazione.catalogEditor.csvError.key": "key missing",
   "configurazione.catalogEditor.csvError.title": "title missing",
   "configurazione.catalogEditor.csvError.method": "method not allowed",
-  "configurazione.catalogEditor.csvApply": { one: "Apply {count} item to the draft", other: "Apply {count} items to the draft" },
+  "configurazione.catalogEditor.csvApply": {
+    one: "Apply {count} item to the draft",
+    other: "Apply {count} items to the draft",
+  },
 } satisfies Translation<typeof it>;

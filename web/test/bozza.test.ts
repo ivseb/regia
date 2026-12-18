@@ -32,8 +32,14 @@ test("un elenco dà aggiunte, rimozioni e cambi", () => {
   type R = { id: string; on: boolean };
   const d = diffList<R>(
     "Regola",
-    [{ id: "a", on: true }, { id: "b", on: true }],
-    [{ id: "a", on: false }, { id: "c", on: true }],
+    [
+      { id: "a", on: true },
+      { id: "b", on: true },
+    ],
+    [
+      { id: "a", on: false },
+      { id: "c", on: true },
+    ],
     (r) => r.id,
     (r) => r.id.toUpperCase(),
     (r) => (r.on ? "accesa" : "spenta"),

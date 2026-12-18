@@ -49,7 +49,9 @@ test.afterAll(async () => {
 });
 
 async function waitSynced(page: Page) {
-  await expect(page.getByRole("listitem").filter({ hasText: "a mano" }).getByText("riuscita").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("listitem").filter({ hasText: "a mano" }).getByText("riuscita").first()).toBeVisible({
+    timeout: 30_000,
+  });
 }
 
 test("percorso in cinque passi e proposta di incidente", async ({ page }) => {
@@ -113,7 +115,10 @@ test("percorso in cinque passi e proposta di incidente", async ({ page }) => {
   const proposals = page.getByRole("region", { name: "Proposte da ServiceNow" });
   await expect(proposals).toBeVisible();
   await expect(proposals.getByText(/La classificazione DORA e NIS2/)).toBeVisible();
-  const carrello = proposals.getByRole("listitem").filter({ hasText: "Carrello vuoto dopo il login" }).filter({ has: page.getByRole("button") });
+  const carrello = proposals
+    .getByRole("listitem")
+    .filter({ hasText: "Carrello vuoto dopo il login" })
+    .filter({ has: page.getByRole("button") });
   await carrello.getByRole("button", { name: "Crea incidente di Regia" }).click();
   await expect(page.getByLabel("Cosa succede")).toHaveValue("Carrello vuoto dopo il login");
   await expect(page.getByText(/Dall'incidente INC0010004 di ServiceNow/)).toBeVisible();
@@ -126,7 +131,12 @@ test("a 375 px non scorre in orizzontale", async ({ page }) => {
   test.skip(!integration, "serve l'integrazione del test precedente");
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "admin");
-  for (const search of [`tab=integrazioni&sel=${integration}`, "tab=servizi", "tab=incidenti", "tab=sincronizzazioni"]) {
+  for (const search of [
+    `tab=integrazioni&sel=${integration}`,
+    "tab=servizi",
+    "tab=incidenti",
+    "tab=sincronizzazioni",
+  ]) {
     await page.goto(`${PATH}?${search}&integrazione=${integration}`);
     await expect(page.getByRole("heading", { name: "ServiceNow", exact: true })).toBeVisible();
     await reteFerma(page);

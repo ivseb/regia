@@ -6,7 +6,8 @@ export default {
   "import.ore.target.label": "Che cosa importi",
   "import.ore.target.costs": "Costi",
   "import.ore.target.hours": "Ore",
-  "import.ore.help": "Ogni riga è una registrazione di ore: l'attività o l'elemento si indica con la sua chiave, la persona con la sua email. Mappa una colonna per le ore (anche decimali) oppure una per i minuti. Una riga identica a una già importata viene saltata; per distinguere due registrazioni uguali mappa un riferimento.",
+  "import.ore.help":
+    "Ogni riga è una registrazione di ore: l'attività o l'elemento si indica con la sua chiave, la persona con la sua email. Mappa una colonna per le ore (anche decimali) oppure una per i minuti. Una riga identica a una già importata viene saltata; per distinguere due registrazioni uguali mappa un riferimento.",
   "import.ore.field.element": "Attività o elemento (chiave)",
   "import.ore.field.member": "Persona (email)",
   "import.ore.field.work_date": "Data",

@@ -8,7 +8,6 @@ import { useT } from "../i18n/react";
 
 // Pezzi comuni di budget e costi: importi, barra consumo/budget, curva S dell'earned value.
 
-
 /** Al posto di chiave e titolo, dove una voce conta nei totali ma è di un elemento riservato che chi guarda non vede. */
 export function VoceRiservata({ className = "" }: { className?: string }) {
   const t = useT();
@@ -19,7 +18,9 @@ export function VoceRiservata({ className = "" }: { className?: string }) {
 export function fmtMonth(period: string): string {
   const m = /^(\d{4})-(\d{2})/.exec(period);
   if (!m) return period;
-  return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, 1)).toLocaleDateString(loc(), { month: "short", year: "numeric", timeZone: "UTC" }).replace(/\./g, "");
+  return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, 1))
+    .toLocaleDateString(loc(), { month: "short", year: "numeric", timeZone: "UTC" })
+    .replace(/\./g, "");
 }
 
 /** Importo in centesimi: breve (k, M) per i totali, esatto (`precise`) per le voci. */
@@ -81,7 +82,11 @@ export function ConsumptionBar({
   const over = Math.max(actual - budget, 0);
   return (
     <div className="flex flex-col gap-1">
-      <div className="relative h-2 bg-hair" role="img" aria-label={t("budget.fui.barLabel", { pct: pct((100 * actual) / Math.max(budget, 1)) })}>
+      <div
+        className="relative h-2 bg-hair"
+        role="img"
+        aria-label={t("budget.fui.barLabel", { pct: pct((100 * actual) / Math.max(budget, 1)) })}
+      >
         <div className="absolute inset-0 flex gap-[2px]">
           <span className="h-full bg-fg" style={{ width: w(inBudget) }} />
           {over > 0 && <span className="h-full bg-danger" style={{ width: w(over) }} />}
@@ -89,7 +94,12 @@ export function ConsumptionBar({
         </div>
         {thresholds.map((th) =>
           (th * budget) / 100 <= scale ? (
-            <span key={th} className="absolute -top-1 -bottom-1 w-px bg-rule" style={{ left: w((th * budget) / 100) }} title={t("budget.fui.threshold", { pct: th })} />
+            <span
+              key={th}
+              className="absolute -top-1 -bottom-1 w-px bg-rule"
+              style={{ left: w((th * budget) / 100) }}
+              title={t("budget.fui.threshold", { pct: th })}
+            />
           ) : null,
         )}
       </div>
@@ -135,7 +145,8 @@ export function SCurve({ project, currency }: { project: EVProject; currency: st
     const now = Date.now();
     const t0 = Math.min(...ts, now);
     const t1 = Math.max(...ts, now);
-    const vmax = Math.max(project.bac_cents, ...pv.map((p) => p.v), ...ev.map((p) => p.v), ...ac.map((p) => p.v), 1) * 1.08;
+    const vmax =
+      Math.max(project.bac_cents, ...pv.map((p) => p.v), ...ev.map((p) => p.v), ...ac.map((p) => p.v), 1) * 1.08;
     return { pv, ev, ac, t0, t1: t1 === t0 ? t0 + 86_400_000 : t1, vmax, now };
   }, [project]);
   const x = (t: number) => pad.l + ((t - data.t0) / (data.t1 - data.t0)) * (W - pad.l - pad.r);
@@ -211,15 +222,22 @@ export function SCurve({ project, currency }: { project: EVProject; currency: st
     <figure className="m-0 flex flex-col gap-2">
       <figcaption className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]">
         <span className="flex items-center gap-1.5">
-          <svg width="22" height="8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" className="stroke-muted" strokeWidth="2" strokeDasharray="4 3" /></svg>
+          <svg width="22" height="8" aria-hidden="true">
+            <line x1="0" y1="4" x2="22" y2="4" className="stroke-muted" strokeWidth="2" strokeDasharray="4 3" />
+          </svg>
           {t("budget.fui.pv")}
         </span>
         <span className="flex items-center gap-1.5">
-          <svg width="22" height="8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" className="stroke-accent" strokeWidth="2" /><rect x="8" y="1" width="6" height="6" className="fill-accent" /></svg>
+          <svg width="22" height="8" aria-hidden="true">
+            <line x1="0" y1="4" x2="22" y2="4" className="stroke-accent" strokeWidth="2" />
+            <rect x="8" y="1" width="6" height="6" className="fill-accent" />
+          </svg>
           {t("budget.fui.ev")}
         </span>
         <span className="flex items-center gap-1.5">
-          <svg width="22" height="8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" className="stroke-fg" strokeWidth="2" /></svg>
+          <svg width="22" height="8" aria-hidden="true">
+            <line x1="0" y1="4" x2="22" y2="4" className="stroke-fg" strokeWidth="2" />
+          </svg>
           {t("budget.fui.ac")}
         </span>
         <span className="text-muted">BAC {money(project.bac_cents, currency)}</span>
@@ -237,7 +255,15 @@ export function SCurve({ project, currency }: { project: EVProject; currency: st
         >
           {yTicks.map((v, i) => (
             <g key={i}>
-              <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} className={i === 4 ? "stroke-rule" : "stroke-hair"} strokeWidth="1" strokeDasharray={i === 4 ? "2 3" : undefined} />
+              <line
+                x1={pad.l}
+                x2={W - pad.r}
+                y1={y(v)}
+                y2={y(v)}
+                className={i === 4 ? "stroke-rule" : "stroke-hair"}
+                strokeWidth="1"
+                strokeDasharray={i === 4 ? "2 3" : undefined}
+              />
               <text x={pad.l - 6} y={y(v) + 3.5} textAnchor="end" className="fill-muted font-mono text-[10.5px]">
                 {i === 4 ? "BAC" : money(v, currency)}
               </text>
@@ -255,26 +281,56 @@ export function SCurve({ project, currency }: { project: EVProject; currency: st
           <line x1={pad.l} x2={W - pad.r} y1={H - pad.b} y2={H - pad.b} className="stroke-rule" strokeWidth="1" />
           {data.now >= data.t0 && data.now <= data.t1 && (
             <g>
-              <line x1={x(data.now)} x2={x(data.now)} y1={pad.t} y2={H - pad.b} className="stroke-rule" strokeWidth="1" strokeDasharray="1 3" />
-              <text x={x(data.now) + 4} y={pad.t + 9} className="fill-muted font-mono text-[10px]">{t("budget.fui.today")}</text>
+              <line
+                x1={x(data.now)}
+                x2={x(data.now)}
+                y1={pad.t}
+                y2={H - pad.b}
+                className="stroke-rule"
+                strokeWidth="1"
+                strokeDasharray="1 3"
+              />
+              <text x={x(data.now) + 4} y={pad.t + 9} className="fill-muted font-mono text-[10px]">
+                {t("budget.fui.today")}
+              </text>
             </g>
           )}
           <path d={path(data.pv)} fill="none" className="stroke-muted" strokeWidth="2" strokeDasharray="5 4" />
           <path d={path(data.ac)} fill="none" className="stroke-fg" strokeWidth="2" />
           <path d={path(data.ev)} fill="none" className="stroke-accent" strokeWidth="2" />
           {data.ev.map((p, i) => (
-            <rect key={i} x={x(p.t) - 4} y={y(p.v) - 4} width="8" height="8" className="fill-accent stroke-bg" strokeWidth="2" />
+            <rect
+              key={i}
+              x={x(p.t) - 4}
+              y={y(p.v) - 4}
+              width="8"
+              height="8"
+              className="fill-accent stroke-bg"
+              strokeWidth="2"
+            />
           ))}
           {data.ac.map((p, i) => (
             <circle key={i} cx={x(p.t)} cy={y(p.v)} r="3.5" className="fill-fg stroke-bg" strokeWidth="2" />
           ))}
           {placed.map((l) => (
-            <text key={l.key} x={Math.min(x(l.p!.t) + 8, W - pad.r + 8)} y={l.yy} className={`${l.cls} font-mono text-[11px] font-semibold`}>
+            <text
+              key={l.key}
+              x={Math.min(x(l.p!.t) + 8, W - pad.r + 8)}
+              y={l.yy}
+              className={`${l.cls} font-mono text-[11px] font-semibold`}
+            >
               {l.key}
             </text>
           ))}
           {hv && (
-            <line x1={x(day(hv.period_end))} x2={x(day(hv.period_end))} y1={pad.t} y2={H - pad.b} className="stroke-accent" strokeWidth="1" />
+            <line
+              x1={x(day(hv.period_end))}
+              x2={x(day(hv.period_end))}
+              y1={pad.t}
+              y2={H - pad.b}
+              className="stroke-accent"
+              strokeWidth="1"
+            />
           )}
         </svg>
         {hv && (
@@ -282,12 +338,24 @@ export function SCurve({ project, currency }: { project: EVProject; currency: st
             className="pointer-events-none absolute top-2 z-10 min-w-44 border border-rule bg-bg px-2.5 py-2 text-[12px] tabular"
             style={{ left: `${(x(day(hv.period_end)) / W) * 100 > 60 ? 4 : 56}%` }}
           >
-            <div className="font-semibold">{new Date(day(hv.period_end)).toLocaleDateString(loc(), { month: "long", year: "numeric", timeZone: "UTC" })}</div>
+            <div className="font-semibold">
+              {new Date(day(hv.period_end)).toLocaleDateString(loc(), {
+                month: "long",
+                year: "numeric",
+                timeZone: "UTC",
+              })}
+            </div>
             <dl className="m-0 mt-1 grid grid-cols-[auto_1fr] gap-x-3">
-              <dt className="text-muted">PV</dt><dd className="m-0 text-right font-mono">{money(hv.pv_cents, currency)}</dd>
-              <dt className="text-muted">EV</dt><dd className="m-0 text-right font-mono">{money(hv.ev_cents, currency)}</dd>
-              <dt className="text-muted">AC</dt><dd className="m-0 text-right font-mono">{money(hv.ac_cents, currency)}</dd>
-              <dt className="text-muted">CPI · SPI</dt><dd className="m-0 text-right font-mono">{ratio(hv.cpi)} · {ratio(hv.spi)}</dd>
+              <dt className="text-muted">PV</dt>
+              <dd className="m-0 text-right font-mono">{money(hv.pv_cents, currency)}</dd>
+              <dt className="text-muted">EV</dt>
+              <dd className="m-0 text-right font-mono">{money(hv.ev_cents, currency)}</dd>
+              <dt className="text-muted">AC</dt>
+              <dd className="m-0 text-right font-mono">{money(hv.ac_cents, currency)}</dd>
+              <dt className="text-muted">CPI · SPI</dt>
+              <dd className="m-0 text-right font-mono">
+                {ratio(hv.cpi)} · {ratio(hv.spi)}
+              </dd>
             </dl>
           </div>
         )}

@@ -15,8 +15,20 @@ import { ConditionBuilder } from "./processEditor/ConditionBuilder";
 
 /** I dati su cui una classe sceglie (deadlines.Case.Facts). */
 const facts = (): FactInfo[] => [
-  { key: "tipo", name: tr("deroghe.fact.tipo"), kind: "text", values: ["requisito", "vulnerabilita", "piano_rimedio"], source: "base" },
-  { key: "gravita", name: tr("deroghe.fact.gravita"), kind: "text", values: ["low", "medium", "high", "critical"], source: "base" },
+  {
+    key: "tipo",
+    name: tr("deroghe.fact.tipo"),
+    kind: "text",
+    values: ["requisito", "vulnerabilita", "piano_rimedio"],
+    source: "base",
+  },
+  {
+    key: "gravita",
+    name: tr("deroghe.fact.gravita"),
+    kind: "text",
+    values: ["low", "medium", "high", "critical"],
+    source: "base",
+  },
   { key: "livello_rischio", name: tr("deroghe.fact.livello_rischio"), kind: "text", source: "base" },
   { key: "criticita", name: tr("deroghe.fact.criticita"), kind: "text", source: "base" },
   { key: "rinnovo", name: tr("deroghe.fact.rinnovo"), kind: "number", source: "base" },
@@ -60,16 +72,25 @@ export function DerogheClassiPage() {
       <div className="flex min-w-0 flex-col gap-5 px-4 pb-10 md:px-7" data-testid="deroghe-classi">
         <ErrorNote error={list.error} />
         {list.isPending && <Loading className="m-0 text-muted" />}
-        {list.data && items.length === 0 && sel !== "new" && <EmptyState title={t("deroghe.classi.emptyTitle")} text={t("deroghe.classi.emptyText")} />}
+        {list.data && items.length === 0 && sel !== "new" && (
+          <EmptyState title={t("deroghe.classi.emptyTitle")} text={t("deroghe.classi.emptyText")} />
+        )}
         {items.map((c) => (
           <div key={c.id} className="flex min-w-0 flex-col gap-2 border border-hair p-3" data-testid="deroghe-classe">
-            <button type="button" className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 bg-transparent p-0 text-left" aria-expanded={sel === c.id} onClick={() => setSel(sel === c.id ? "" : c.id)}>
+            <button
+              type="button"
+              className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 bg-transparent p-0 text-left"
+              aria-expanded={sel === c.id}
+              onClick={() => setSel(sel === c.id ? "" : c.id)}
+            >
               <span className="font-semibold">{c.name}</span>
               <span className="font-mono text-[12px] text-muted">{c.key}</span>
               <span className="text-[12.5px] text-muted">
                 {t("deroghe.classi.summary", { days: c.max_days, renewals: c.max_renewals, notice: c.notice_days })}
               </span>
-              {c.archived && <span className="border border-hair px-1.5 text-[11px] text-muted">{t("deroghe.classi.archived")}</span>}
+              {c.archived && (
+                <span className="border border-hair px-1.5 text-[11px] text-muted">{t("deroghe.classi.archived")}</span>
+              )}
             </button>
             {sel === c.id && <Editor cls={c} onDone={() => setSel("")} />}
           </div>
@@ -77,7 +98,12 @@ export function DerogheClassiPage() {
         {sel === "new" ? (
           <Editor cls={null} onDone={() => setSel("")} />
         ) : (
-          <button type="button" className="btn touch-44 self-start" onClick={() => setSel("new")} data-testid="deroghe-classe-nuova">
+          <button
+            type="button"
+            className="btn touch-44 self-start"
+            onClick={() => setSel("new")}
+            data-testid="deroghe-classe-nuova"
+          >
             {t("deroghe.classi.new")}
           </button>
         )}
@@ -102,7 +128,8 @@ function Editor({ cls, onDone }: { cls: WaiverClass | null; onDone: () => void }
   });
   const ok = d.key.trim() !== "" && d.name.trim() !== "" && d.applies_to.length > 0 && d.max_days > 0;
   const factList = useMemo(facts, []);
-  const toggle = (k: string) => patch({ applies_to: d.applies_to.includes(k) ? d.applies_to.filter((x) => x !== k) : [...d.applies_to, k] });
+  const toggle = (k: string) =>
+    patch({ applies_to: d.applies_to.includes(k) ? d.applies_to.filter((x) => x !== k) : [...d.applies_to, k] });
   return (
     <form
       className="flex min-w-0 flex-col gap-4 border-l-2 border-accent pl-3"
@@ -115,11 +142,24 @@ function Editor({ cls, onDone }: { cls: WaiverClass | null; onDone: () => void }
       <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label">{t("deroghe.classi.f.name")}</span>
-          <input className="field" required maxLength={100} value={d.name} onChange={(e) => patch({ name: e.target.value })} />
+          <input
+            className="field"
+            required
+            maxLength={100}
+            value={d.name}
+            onChange={(e) => patch({ name: e.target.value })}
+          />
         </label>
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label">{t("deroghe.classi.f.key")}</span>
-          <input className="field font-mono" required disabled={!!cls} pattern="[a-z][a-z0-9_]*" value={d.key} onChange={(e) => patch({ key: e.target.value })} />
+          <input
+            className="field font-mono"
+            required
+            disabled={!!cls}
+            pattern="[a-z][a-z0-9_]*"
+            value={d.key}
+            onChange={(e) => patch({ key: e.target.value })}
+          />
           <span className="text-[12px] text-muted">{t("deroghe.classi.f.keyHint")}</span>
         </label>
       </div>
@@ -127,26 +167,58 @@ function Editor({ cls, onDone }: { cls: WaiverClass | null; onDone: () => void }
         <legend className="label pb-1">{t("deroghe.classi.f.appliesTo")}</legend>
         {WAIVER_KINDS.map((k) => (
           <label key={k} className="flex min-h-11 items-center gap-2 md:min-h-0">
-            <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={d.applies_to.includes(k)} onChange={() => toggle(k)} />
+            <input
+              type="checkbox"
+              className="size-4 accent-[var(--accent)]"
+              checked={d.applies_to.includes(k)}
+              onChange={() => toggle(k)}
+            />
             {t(`deroghe.kind.${k}`)}
           </label>
         ))}
       </fieldset>
       <div className="min-w-0">
-        <ConditionBuilder label={t("deroghe.classi.f.condition")} value={d.condition} onChange={(v) => patch({ condition: v })} facts={factList} empty={t("deroghe.classi.f.always")} />
+        <ConditionBuilder
+          label={t("deroghe.classi.f.condition")}
+          value={d.condition}
+          onChange={(v) => patch({ condition: v })}
+          facts={factList}
+          empty={t("deroghe.classi.f.always")}
+        />
       </div>
       <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label">{t("deroghe.classi.f.maxDays")}</span>
-          <input className="field tabular" type="number" min={1} max={3650} value={d.max_days} onChange={(e) => patch({ max_days: Number(e.target.value) })} />
+          <input
+            className="field tabular"
+            type="number"
+            min={1}
+            max={3650}
+            value={d.max_days}
+            onChange={(e) => patch({ max_days: Number(e.target.value) })}
+          />
         </label>
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label">{t("deroghe.classi.f.maxRenewals")}</span>
-          <input className="field tabular" type="number" min={0} max={20} value={d.max_renewals} onChange={(e) => patch({ max_renewals: Number(e.target.value) })} />
+          <input
+            className="field tabular"
+            type="number"
+            min={0}
+            max={20}
+            value={d.max_renewals}
+            onChange={(e) => patch({ max_renewals: Number(e.target.value) })}
+          />
         </label>
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label">{t("deroghe.classi.f.notice")}</span>
-          <input className="field tabular" type="number" min={0} max={365} value={d.notice_days ?? 0} onChange={(e) => patch({ notice_days: Number(e.target.value) })} />
+          <input
+            className="field tabular"
+            type="number"
+            min={0}
+            max={365}
+            value={d.notice_days ?? 0}
+            onChange={(e) => patch({ notice_days: Number(e.target.value) })}
+          />
         </label>
       </div>
       <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
@@ -163,11 +235,22 @@ function Editor({ cls, onDone }: { cls: WaiverClass | null; onDone: () => void }
         </label>
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label">{t("deroghe.classi.f.source")}</span>
-          <input className="field" maxLength={300} value={d.source} placeholder={t("deroghe.classi.f.sourceHint")} onChange={(e) => patch({ source: e.target.value })} />
+          <input
+            className="field"
+            maxLength={300}
+            value={d.source}
+            placeholder={t("deroghe.classi.f.sourceHint")}
+            onChange={(e) => patch({ source: e.target.value })}
+          />
         </label>
       </div>
       <label className="flex min-h-11 items-start gap-2 md:min-h-0">
-        <input type="checkbox" className="mt-1 size-4 accent-[var(--accent)]" checked={d.ratify_in_meeting} onChange={(e) => patch({ ratify_in_meeting: e.target.checked })} />
+        <input
+          type="checkbox"
+          className="mt-1 size-4 accent-[var(--accent)]"
+          checked={d.ratify_in_meeting}
+          onChange={(e) => patch({ ratify_in_meeting: e.target.checked })}
+        />
         <span className="flex flex-col">
           <span>{t("deroghe.classi.f.ratify")}</span>
           <span className="text-[12.5px] text-muted">{t("deroghe.classi.f.ratifyHint")}</span>
@@ -175,13 +258,23 @@ function Editor({ cls, onDone }: { cls: WaiverClass | null; onDone: () => void }
       </label>
       {cls && (
         <label className="flex min-h-11 items-center gap-2 md:min-h-0">
-          <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={!!d.archived} onChange={(e) => patch({ archived: e.target.checked })} />
+          <input
+            type="checkbox"
+            className="size-4 accent-[var(--accent)]"
+            checked={!!d.archived}
+            onChange={(e) => patch({ archived: e.target.checked })}
+          />
           {t("deroghe.classi.f.archive")}
         </label>
       )}
       <ErrorNote error={save.error} />
       <div className="flex flex-wrap gap-2">
-        <button type="submit" className="btn btn-primary touch-44" disabled={!ok || save.isPending} data-testid="deroghe-classe-salva">
+        <button
+          type="submit"
+          className="btn btn-primary touch-44"
+          disabled={!ok || save.isPending}
+          data-testid="deroghe-classe-salva"
+        >
           {t("deroghe.classi.save")}
         </button>
         <button type="button" className="btn touch-44" onClick={onDone}>

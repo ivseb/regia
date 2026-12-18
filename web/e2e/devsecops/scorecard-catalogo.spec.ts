@@ -45,8 +45,16 @@ test("scorecard: peso e regola di proposta dal modulo, poi pubblica", async ({ p
   const lista = await call<{ items: { key: string }[] }>(page.request, "GET", "/api/v1/scorecards");
   const key = lista.items[0].key;
   // Il pulsante si disabilita già mentre la pubblicazione è in corso: si aspetta che la bozza sparisca.
-  await expect.poll(async () => (await call<{ draft: unknown }>(page.request, "GET", `/api/v1/scorecards/${key}`)).draft, { timeout: 15000 }).toBeNull();
-  const sc = await call<{ current: { definition: Def }; draft: unknown }>(page.request, "GET", `/api/v1/scorecards/${key}`);
+  await expect
+    .poll(async () => (await call<{ draft: unknown }>(page.request, "GET", `/api/v1/scorecards/${key}`)).draft, {
+      timeout: 15000,
+    })
+    .toBeNull();
+  const sc = await call<{ current: { definition: Def }; draft: unknown }>(
+    page.request,
+    "GET",
+    `/api/v1/scorecards/${key}`,
+  );
   const c0 = sc.current.definition.criteria[0];
   expect(c0.weight).toBe(prima + 7);
   expect(c0.suggest?.length ?? 0).toBeGreaterThan(0);
@@ -84,7 +92,11 @@ test("catalogo: voce, baseline, importazione CSV e pubblicazione senza JSON", as
   // Importazione CSV: anteprima, poi applica.
   await editor.getByRole("button", { name: "Importa CSV" }).click();
   const csv = page.getByTestId("csv-import");
-  await csv.getByLabel("Oppure incolla il contenuto").fill("key,title,text,category,method\nREQ-10,Backup verificati,Prova di ripristino ogni trimestre,Continuità,manual\n,Senza chiave,,,manual");
+  await csv
+    .getByLabel("Oppure incolla il contenuto")
+    .fill(
+      "key,title,text,category,method\nREQ-10,Backup verificati,Prova di ripristino ogni trimestre,Continuità,manual\n,Senza chiave,,,manual",
+    );
   await expect(csv.getByRole("status")).toContainText("1 righe valide su 2");
   await expect(csv.getByTestId("csv-anteprima")).toContainText("manca la chiave");
   await csv.getByRole("button", { name: "Applica 1 voce alla bozza" }).click();
@@ -105,10 +117,25 @@ test("catalogo: voce, baseline, importazione CSV e pubblicazione senza JSON", as
   await editor.getByRole("button", { name: "Salva la bozza" }).click();
   await expect(editor.getByRole("button", { name: "Pubblica", exact: true })).toBeEnabled();
   await editor.getByRole("button", { name: "Pubblica", exact: true }).click();
-  await expect.poll(async () => (await call<{ current: { definition: { items: { key: string }[]; baselines: { name: string; items: string[] }[] } } | null }>(page.request, "GET", `/api/v1/requirement-config/catalogs/${key}`)).current?.definition.items.length).toBe(3);
-  const cat = await call<{ current: { definition: { items: { key: string }[]; baselines: { name: string; items: string[] }[] } } }>(page.request, "GET", `/api/v1/requirement-config/catalogs/${key}`);
+  await expect
+    .poll(
+      async () =>
+        (
+          await call<{
+            current: {
+              definition: { items: { key: string }[]; baselines: { name: string; items: string[] }[] };
+            } | null;
+          }>(page.request, "GET", `/api/v1/requirement-config/catalogs/${key}`)
+        ).current?.definition.items.length,
+    )
+    .toBe(3);
+  const cat = await call<{
+    current: { definition: { items: { key: string }[]; baselines: { name: string; items: string[] }[] } };
+  }>(page.request, "GET", `/api/v1/requirement-config/catalogs/${key}`);
   expect(cat.current.definition.items.map((i) => i.key)).toContain("REQ-10");
-  expect(cat.current.definition.baselines.some((b) => b.name === "Base di prova" && b.items.includes("REQ-10"))).toBeTruthy();
+  expect(
+    cat.current.definition.baselines.some((b) => b.name === "Base di prova" && b.items.includes("REQ-10")),
+  ).toBeTruthy();
 });
 
 test.describe("telefono", () => {

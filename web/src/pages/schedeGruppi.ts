@@ -4,7 +4,10 @@
 
 /** «Dove siamo» (Avanzamento), «cosa si fa e quando» (Piano), «cosa è successo» (Storia). */
 export const GRUPPI_PROGETTO: { key: "avanzamento" | "piano" | "storia"; tabs: string[] }[] = [
-  { key: "avanzamento", tabs: ["panoramica", "valutazioni", "requisiti", "approvazioni", "documenti", "tracciabilita"] },
+  {
+    key: "avanzamento",
+    tabs: ["panoramica", "valutazioni", "requisiti", "approvazioni", "documenti", "tracciabilita"],
+  },
   { key: "piano", tabs: ["piano", "wp", "milestone"] },
   { key: "storia", tabs: ["attivita", "stato", "allegati"] },
 ];
@@ -15,7 +18,10 @@ export type Gruppo<T> = { key: string; tabs: T[] };
 export function raggruppa<T extends { key: string }>(type: string, tabs: T[]): Gruppo<T>[] | null {
   if (type !== "project") return null;
   const known = new Set(GRUPPI_PROGETTO.flatMap((g) => g.tabs));
-  const out = GRUPPI_PROGETTO.map((g) => ({ key: g.key, tabs: g.tabs.map((k) => tabs.find((x) => x.key === k)).filter((x): x is T => !!x) }));
+  const out = GRUPPI_PROGETTO.map((g) => ({
+    key: g.key,
+    tabs: g.tabs.map((k) => tabs.find((x) => x.key === k)).filter((x): x is T => !!x),
+  }));
   const extra = tabs.filter((x) => !known.has(x.key));
   if (extra.length > 0) out[out.length - 1].tabs.push(...extra);
   return out.filter((g) => g.tabs.length > 0);

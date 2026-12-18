@@ -6,7 +6,8 @@ export default {
   "configurazione.path.portale": "configurazione / portale",
   "configurazione.portale.title": "Catalogo del portale",
   "configurazione.portale.nav": "Catalogo del portale",
-  "configurazione.portale.intro": "Ogni voce è una carta del portale: chi chiede sceglie la voce giusta e compila il suo modulo. Qui decidi quali voci ci sono, in che ordine, a chi si vedono e come si compilano.",
+  "configurazione.portale.intro":
+    "Ogni voce è una carta del portale: chi chiede sceglie la voce giusta e compila il suo modulo. Qui decidi quali voci ci sono, in che ordine, a chi si vedono e come si compilano.",
   "configurazione.portale.entries": "Voci del catalogo",
   "configurazione.portale.active": "Attiva",
   "configurazione.portale.activeNamed": "Attiva la voce {name}",
@@ -31,7 +32,8 @@ export default {
   "configurazione.portale.justPublished": "Pubblicato: chi apre il portale vede già il modulo nuovo",
   "configurazione.portale.liveSince": "Il modulo online è aggiornato: pubblicato il {when}",
   "configurazione.portale.liveBy": "Il modulo online è aggiornato: pubblicato il {when} da {who}",
-  "configurazione.portale.immediateNote": "Nome, descrizione, categoria, gruppo e attivazione valgono subito. Il modulo e l'instradamento si pubblicano: chi chiede vede solo la versione pubblicata.",
+  "configurazione.portale.immediateNote":
+    "Nome, descrizione, categoria, gruppo e attivazione valgono subito. Il modulo e l'instradamento si pubblicano: chi chiede vede solo la versione pubblicata.",
   "configurazione.portale.tabEdit": "Modulo",
   "configurazione.portale.tabPreview": "Anteprima",
   "configurazione.portale.sectionEntry": "La voce",
@@ -54,7 +56,8 @@ export default {
   "configurazione.portale.descLabel": "Domanda della descrizione",
   "configurazione.portale.defaultsHint": "Se lasci vuoto, il richiedente trova le domande di sempre.",
   "configurazione.portale.sectionSteps": "Passi del modulo",
-  "configurazione.portale.firstStepNote": "Il primo passo, quello che chiede di che cosa si tratta, c'è sempre. Qui aggiungi i passi che lo seguono e scegli i campi di ciascuno.",
+  "configurazione.portale.firstStepNote":
+    "Il primo passo, quello che chiede di che cosa si tratta, c'è sempre. Qui aggiungi i passi che lo seguono e scegli i campi di ciascuno.",
   "configurazione.portale.stepNum": "Passo {n}",
   "configurazione.portale.stepTitleOf": "Titolo del passo {n}",
   "configurazione.portale.stepIntroOf": "Testo introduttivo del passo {n}",
@@ -66,19 +69,23 @@ export default {
   "configurazione.portale.removeNamed": "Togli {name}",
   "configurazione.portale.noFields": "Nessun campo in questo passo.",
   "configurazione.portale.newField": "Crea un campo nuovo",
-  "configurazione.portale.noFreeFields": "Tutti i campi del tipo «{type}» sono già nel modulo. Crea un campo nuovo per aggiungere una domanda.",
-  "configurazione.portale.newFieldHint": "Il campo si crea e si aggiunge subito a questo passo; vale anche nella scheda dei «{type}». Per tipi con valori scelti da un elenco usa «Campi personalizzati».",
+  "configurazione.portale.noFreeFields":
+    "Tutti i campi del tipo «{type}» sono già nel modulo. Crea un campo nuovo per aggiungere una domanda.",
+  "configurazione.portale.newFieldHint":
+    "Il campo si crea e si aggiunge subito a questo passo; vale anche nella scheda dei «{type}». Per tipi con valori scelti da un elenco usa «Campi personalizzati».",
   "configurazione.portale.newFieldName": "Nome della domanda",
   "configurazione.portale.newFieldType": "Tipo di risposta",
   "configurazione.portale.newFieldRequired": "Obbligatoria nel modulo",
   "configurazione.portale.newFieldCreate": "Crea e aggiungi",
-  "configurazione.portale.newFieldDone": "Campo «{name}» creato e aggiunto al passo {n}. Salva la bozza o pubblica per renderlo visibile a chi compila.",
+  "configurazione.portale.newFieldDone":
+    "Campo «{name}» creato e aggiunto al passo {n}. Salva la bozza o pubblica per renderlo visibile a chi compila.",
   "configurazione.portale.addField": "Aggiungi un campo…",
   "configurazione.portale.addFieldTo": "Aggiungi un campo al passo {n}",
   "configurazione.portale.addStep": "Aggiungi un passo",
   "configurazione.portale.dragHandle": "Trascina per spostare",
   "configurazione.portale.stdBadge": "dato della domanda",
-  "configurazione.portale.requiredOnlyWhenShown": "È obbligatorio solo quando compare: se la condizione non è vera, il richiedente non lo vede e può inviare senza.",
+  "configurazione.portale.requiredOnlyWhenShown":
+    "È obbligatorio solo quando compare: se la condizione non è vera, il richiedente non lo vede e può inviare senza.",
   "configurazione.portale.deadlineOnlyThen": "Compare solo se il richiedente spunta «Obbligo normativo».",
   "configurazione.portale.deadlineOnlyIfMandatory": "In più compare solo se il richiedente spunta «Obbligo normativo».",
   "configurazione.portale.required": "Obbligatorio",
@@ -93,7 +100,8 @@ export default {
   "configurazione.portale.alwaysShown": "sempre",
   "configurazione.portale.noun": "richieste",
   "configurazione.portale.sectionRouting": "Instradamento",
-  "configurazione.portale.routingHint": "Quando la richiesta arriva, ogni regola la cui condizione è vera assegna il ruolo al referente del team (o a un gruppo) e può dare una priorità e un'etichetta iniziali.",
+  "configurazione.portale.routingHint":
+    "Quando la richiesta arriva, ogni regola la cui condizione è vera assegna il ruolo al referente del team (o a un gruppo) e può dare una priorità e un'etichetta iniziali.",
   "configurazione.portale.ruleN": "Regola {n}",
   "configurazione.portale.ruleIf": "Se",
   "configurazione.portale.always": "sempre",

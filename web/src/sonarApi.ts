@@ -119,7 +119,13 @@ export type SonarRun = {
   finished_at: string | null;
 };
 
-export type SonarCondition = { metric: string; status: string; comparator?: string; threshold?: string; actual?: string };
+export type SonarCondition = {
+  metric: string;
+  status: string;
+  comparator?: string;
+  threshold?: string;
+  actual?: string;
+};
 export type SonarRating = "" | "A" | "B" | "C" | "D" | "E";
 export type SonarQuality = {
   project_id: string;
@@ -135,7 +141,12 @@ export type SonarQuality = {
   code_smells: number | null;
   coverage: number | null;
   duplications: number | null;
-  ratings: { reliability: SonarRating; security: SonarRating; maintainability: SonarRating; security_review: SonarRating };
+  ratings: {
+    reliability: SonarRating;
+    security: SonarRating;
+    maintainability: SonarRating;
+    security_review: SonarRating;
+  };
   lines_of_code: number | null;
   analysis_at: string | null;
   read_at: string;
@@ -160,9 +171,13 @@ export const sonarApi = {
   remove: (id: string) => call<void>("DELETE", `${S}/integrations/${q(id)}`),
   test: (id: string) => call<SonarTestResult>("POST", `${S}/integrations/${q(id)}/test`),
   projects: (id: string) => call<{ items: SonarProject[] }>("GET", `${S}/integrations/${q(id)}/projects`),
-  mapProject: (id: string, project: string, body: { status: "confirmed" | "ignored" | "none"; application_id?: string }) =>
-    call<SonarProject>("PUT", `${S}/integrations/${q(id)}/projects/${q(project)}`, body),
-  accept: (id: string, ids: string[]) => call<{ confirmed: number }>("POST", `${S}/integrations/${q(id)}/projects/accept`, { ids }),
+  mapProject: (
+    id: string,
+    project: string,
+    body: { status: "confirmed" | "ignored" | "none"; application_id?: string },
+  ) => call<SonarProject>("PUT", `${S}/integrations/${q(id)}/projects/${q(project)}`, body),
+  accept: (id: string, ids: string[]) =>
+    call<{ confirmed: number }>("POST", `${S}/integrations/${q(id)}/projects/accept`, { ids }),
   discover: (id: string) => call<SonarDiscoverResult>("POST", `${S}/integrations/${q(id)}/discover`),
   sync: (id: string) => call<{ run_id: string }>("POST", `${S}/integrations/${q(id)}/sync`),
   runs: (id: string) => call<{ items: SonarRun[] }>("GET", `${S}/integrations/${q(id)}/runs`),

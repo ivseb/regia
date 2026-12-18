@@ -7,11 +7,15 @@
 /* Prima che parta il JS (che risolve "sistema" in chiaro o scuro) il fondo segue il sistema,
    così chi usa il tema scuro non vede un lampo bianco. */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) { color-scheme: dark; background: #0c0c0e; }
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    background: #0c0c0e;
+  }
 }
 
 /* Coppie di font (appearance.ts imposta data-font su <html> e carica solo la coppia scelta). */
-:root, [data-font="atkinson"] {
+:root,
+[data-font="atkinson"] {
   --ui-sans: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
   --ui-mono: "Atkinson Hyperlegible Mono Variable", ui-monospace, monospace;
 }
@@ -29,8 +33,13 @@
 }
 
 /* Il bordo di pulsanti e campi: un grigio che resta sopra 3:1 sul fondo, meno duro della linea nera. */
-:root, [data-skin] { --edge: color-mix(in srgb, var(--fg) 56%, var(--bg)); }
-[data-skin="contrasto"] { --edge: var(--rule); }
+:root,
+[data-skin] {
+  --edge: color-mix(in srgb, var(--fg) 56%, var(--bg));
+}
+[data-skin="contrasto"] {
+  --edge: var(--rule);
+}
 
 @theme inline {
   --color-edge: var(--edge);
@@ -63,73 +72,196 @@
 }
 
 @layer base {
-  html, body { background: var(--bg); color: var(--fg); }
-  body { font-family: var(--font-sans); font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
-  :focus-visible { outline: var(--focus-w) solid var(--accent); outline-offset: 2px; }
-  ::selection { background: var(--accent); color: var(--accent-fg); }
+  html,
+  body {
+    background: var(--bg);
+    color: var(--fg);
+  }
+  body {
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: var(--focus-w) solid var(--accent);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--accent);
+    color: var(--accent-fg);
+  }
   /* Bersagli di almeno 24 px (WCAG 2.2, 2.5.8): caselle e opzioni. */
-  input[type="checkbox"], input[type="radio"] { width: 24px; height: 24px; margin: 0; accent-color: var(--accent); vertical-align: middle; flex-shrink: 0; }
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    accent-color: var(--accent);
+    vertical-align: middle;
+    flex-shrink: 0;
+  }
   /* Salto al contenuto: visibile solo con la tastiera. */
-  .skip-link { position: absolute; left: 8px; top: -64px; z-index: 100; padding: 8px 14px; background: var(--fg); color: var(--bg); font-weight: 600; }
-  .skip-link:focus { top: 8px; }
+  .skip-link {
+    position: absolute;
+    left: 8px;
+    top: -64px;
+    z-index: 100;
+    padding: 8px 14px;
+    background: var(--fg);
+    color: var(--bg);
+    font-weight: 600;
+  }
+  .skip-link:focus {
+    top: 8px;
+  }
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
 @layer components {
   /* Etichetta di campi, colonne e gruppi: minuscola, piccola e in grassetto leggero. Come titolo di sezione
      (h2, h3) è più grande: il peso e lo spazio separano le sezioni, non una riga nera né il maiuscolo. */
-  .label { font-size: 12.5px; font-weight: 600; letter-spacing: 0; }
-  h2.label, h3.label, summary > .label { font-size: 15px; font-weight: 700; line-height: 1.3; }
+  .label {
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+  h2.label,
+  h3.label,
+  summary > .label {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
   .field {
-    width: 100%; box-sizing: border-box; background: var(--field); color: var(--fg);
-    border: 1px solid var(--edge); padding: 6px 10px; font: inherit; border-radius: var(--radius);
-  }
-  .field:focus { outline: var(--focus-w) solid var(--accent); outline-offset: -1px; }
-  /* Campo bloccato: fondo della barra laterale, testo attenuato e bordo tratteggiato, così non si confonde
-     con uno attivo. Il testo resta leggibile: --muted su --side è nelle coppie di scripts/check-contrast.mjs. */
-  .field:disabled, .field[aria-disabled="true"] {
-    background: var(--side); color: var(--muted); border-style: dashed; cursor: not-allowed;
-    -webkit-text-fill-color: var(--muted); opacity: 1;
-  }
-  .btn {
-    display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; font-weight: 600;
-    border: 1px solid var(--edge); background: transparent; color: var(--fg); cursor: pointer; white-space: nowrap;
+    width: 100%;
+    box-sizing: border-box;
+    background: var(--field);
+    color: var(--fg);
+    border: 1px solid var(--edge);
+    padding: 6px 10px;
+    font: inherit;
     border-radius: var(--radius);
   }
-  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-  /* Bersagli minimi: 24 px ovunque (WCAG 2.2, 2.5.8) e 44 px sul telefono, dove si tocca col pollice. */
-  .btn { min-height: 32px; }
-  .field { min-height: 24px; }
-  @media (max-width: 767px), (pointer: coarse) {
-    .btn, button.field, input.field:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]) { min-height: 44px; }
+  .field:focus {
+    outline: var(--focus-w) solid var(--accent);
+    outline-offset: -1px;
   }
-  .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
-  .btn-danger { border-color: var(--danger); color: var(--danger); }
+  /* Campo bloccato: fondo della barra laterale, testo attenuato e bordo tratteggiato, così non si confonde
+     con uno attivo. Il testo resta leggibile: --muted su --side è nelle coppie di scripts/check-contrast.mjs. */
+  .field:disabled,
+  .field[aria-disabled="true"] {
+    background: var(--side);
+    color: var(--muted);
+    border-style: dashed;
+    cursor: not-allowed;
+    -webkit-text-fill-color: var(--muted);
+    opacity: 1;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    font-weight: 600;
+    border: 1px solid var(--edge);
+    background: transparent;
+    color: var(--fg);
+    cursor: pointer;
+    white-space: nowrap;
+    border-radius: var(--radius);
+  }
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  /* Bersagli minimi: 24 px ovunque (WCAG 2.2, 2.5.8) e 44 px sul telefono, dove si tocca col pollice. */
+  .btn {
+    min-height: 32px;
+  }
+  .field {
+    min-height: 24px;
+  }
+  @media (max-width: 767px), (pointer: coarse) {
+    .btn,
+    button.field,
+    input.field:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]) {
+      min-height: 44px;
+    }
+  }
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-fg);
+  }
+  .btn-danger {
+    border-color: var(--danger);
+    color: var(--danger);
+  }
   /* Le decisioni di una seduta (C40): sul telefono una griglia a due colonne, ognuna con l'aspetto di un pulsante
      (niente «Respingi» a capo da solo che sembra testo); dal tablet in su stanno in riga. Le note restano a tutta larghezza. */
-  .decisioni { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .decisioni > .btn { justify-content: center; white-space: normal; text-align: center; }
-  .decisioni > :not(.btn) { grid-column: 1 / -1; }
-  .decisioni .btn-danger { border-width: 2px; }
-  @media (min-width: 640px) {
-    .decisioni { display: flex; flex-wrap: wrap; }
-    .decisioni > .btn { white-space: nowrap; }
+  .decisioni {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
-  .tabular { font-variant-numeric: tabular-nums; }
+  .decisioni > .btn {
+    justify-content: center;
+    white-space: normal;
+    text-align: center;
+  }
+  .decisioni > :not(.btn) {
+    grid-column: 1 / -1;
+  }
+  .decisioni .btn-danger {
+    border-width: 2px;
+  }
+  @media (min-width: 640px) {
+    .decisioni {
+      display: flex;
+      flex-wrap: wrap;
+    }
+    .decisioni > .btn {
+      white-space: nowrap;
+    }
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 /* Misure del tema applicate alle classi già in uso, senza toccare i componenti:
    la regola forte (2 px in Atlante) e il peso dei titoli. */
 @layer utilities {
-  .border-b-2 { border-bottom-width: var(--rule-strong); }
+  .border-b-2 {
+    border-bottom-width: var(--rule-strong);
+  }
   /* La riga sotto i titoli di sezione e le intestazioni di tabella: sottile e grigia, non nera e spessa. */
-  .border-b-2.border-rule { border-bottom-width: 1px; border-bottom-color: var(--hair); }
-  th.border-b-2.border-rule, thead .border-b-2.border-rule { border-bottom-color: var(--edge); }
+  .border-b-2.border-rule {
+    border-bottom-width: 1px;
+    border-bottom-color: var(--hair);
+  }
+  th.border-b-2.border-rule,
+  thead .border-b-2.border-rule {
+    border-bottom-color: var(--edge);
+  }
   /* Atlante scuro: una linea chiara da 2 px sotto ogni titolo fa rumore, basta 1 px. */
-  [data-skin="atlante"][data-theme="dark"] .border-b-2 { border-bottom-width: 1px; }
-  h1.font-bold, h2.font-bold { font-weight: var(--title-weight); }
+  [data-skin="atlante"][data-theme="dark"] .border-b-2 {
+    border-bottom-width: 1px;
+  }
+  h1.font-bold,
+  h2.font-bold {
+    font-weight: var(--title-weight);
+  }
 }
 
 /* Commenti in linea di Knowledge: le frasi commentate si evidenziano senza toccare il DOM
@@ -144,147 +276,513 @@
 }
 
 /* Ondata 1 (lavoro): azioni negative meno evidenti; sul telefono i bersagli di approvazione hanno almeno 44 px. */
-.btn-quiet:not(.btn-primary) { border-color: transparent; color: var(--muted); font-weight: 500; }
-.btn-quiet:hover:not(:disabled, .btn-primary) { color: var(--fg); border-color: var(--rule); }
+.btn-quiet:not(.btn-primary) {
+  border-color: transparent;
+  color: var(--muted);
+  font-weight: 500;
+}
+.btn-quiet:hover:not(:disabled, .btn-primary) {
+  color: var(--fg);
+  border-color: var(--rule);
+}
 @media (max-width: 767px) {
-  .touch-44 { min-height: 44px; min-width: 44px; justify-content: center; }
+  .touch-44 {
+    min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
+  }
 }
 
 /* Ondata 2 (tastiera): la riga evidenziata con j/k nelle liste. */
-[data-riga-attiva] { outline: 2px solid var(--accent); outline-offset: -2px; }
+[data-riga-attiva] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
 
 /* ------------------------------------------------------------------------------------------
    Colori dei moduli e movimento (replica/mockup/interfaccia-colori.html).
    Le tinte servono solo per fondi, bordi e icone: il testo piccolo resta in --fg o --muted.
    --mc è il colore del modulo corrente: lo impostano le classi .m-* e data-modulo (shell.tsx). */
-:root { --tint: 11%; --ease: cubic-bezier(.2, .7, .2, 1); --mc: var(--m-platform); }
-[data-theme="dark"] { --tint: 16%; }
-:root { --g-critica: #a0261b; --g-alta: #d97a1c; --g-barre: #6b7280; }
-[data-theme="dark"] { --g-critica: #d9463e; --g-alta: #cf8f35; --g-barre: #8a919e; }
-.m-demand, [data-modulo="demand"] { --mc: var(--m-demand); }
-.m-work, [data-modulo="work"] { --mc: var(--m-work); }
-.m-budget, [data-modulo="budget"] { --mc: var(--m-budget); }
-.m-knowledge, [data-modulo="knowledge"] { --mc: var(--m-knowledge); }
-.m-devsecops, [data-modulo="devsecops"] { --mc: var(--m-devsecops); }
-.m-grc, [data-modulo="grc"] { --mc: var(--m-grc); }
-.m-arch, [data-modulo="arch"] { --mc: var(--m-arch); }
-.m-platform, [data-modulo="platform"] { --mc: var(--m-platform); }
+:root {
+  --tint: 11%;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --mc: var(--m-platform);
+}
+[data-theme="dark"] {
+  --tint: 16%;
+}
+:root {
+  --g-critica: #a0261b;
+  --g-alta: #d97a1c;
+  --g-barre: #6b7280;
+}
+[data-theme="dark"] {
+  --g-critica: #d9463e;
+  --g-alta: #cf8f35;
+  --g-barre: #8a919e;
+}
+.m-demand,
+[data-modulo="demand"] {
+  --mc: var(--m-demand);
+}
+.m-work,
+[data-modulo="work"] {
+  --mc: var(--m-work);
+}
+.m-budget,
+[data-modulo="budget"] {
+  --mc: var(--m-budget);
+}
+.m-knowledge,
+[data-modulo="knowledge"] {
+  --mc: var(--m-knowledge);
+}
+.m-devsecops,
+[data-modulo="devsecops"] {
+  --mc: var(--m-devsecops);
+}
+.m-grc,
+[data-modulo="grc"] {
+  --mc: var(--m-grc);
+}
+.m-arch,
+[data-modulo="arch"] {
+  --mc: var(--m-arch);
+}
+.m-platform,
+[data-modulo="platform"] {
+  --mc: var(--m-platform);
+}
 
 @layer components {
   /* Quadratino colorato con l'icona del modulo (moduleIcon.tsx). */
-  .ichip { display: inline-grid; place-items: center; width: 22px; height: 22px; flex-shrink: 0; background: var(--mc); color: var(--chip-ink); }
-  .ichip svg { width: 14px; height: 14px; }
-  .ichip-sm { width: 18px; height: 18px; }
-  .ichip-sm svg { width: 11px; height: 11px; }
+  .ichip {
+    display: inline-grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    background: var(--mc);
+    color: var(--chip-ink);
+  }
+  .ichip svg {
+    width: 14px;
+    height: 14px;
+  }
+  .ichip-sm {
+    width: 18px;
+    height: 18px;
+  }
+  .ichip-sm svg {
+    width: 11px;
+    height: 11px;
+  }
   /* Tinta tenue del colore corrente: fondi di chip, pillole, righe attive. */
-  .tinta { background: color-mix(in srgb, var(--mc) var(--tint), transparent); }
+  .tinta {
+    background: color-mix(in srgb, var(--mc) var(--tint), transparent);
+  }
 
   /* Barra laterale: voce con barretta del modulo quando è attiva, contatori a pillola. */
-  .nav-voce { position: relative; transition: background .15s; }
-  .nav-voce:hover { background: color-mix(in srgb, var(--mc) 8%, transparent); }
-  .nav-voce.nav-attiva { background: color-mix(in srgb, var(--mc) var(--tint), transparent); font-weight: 700; }
-  .nav-voce.nav-attiva::before { content: ""; position: absolute; left: 10px; top: 6px; bottom: 6px; width: 3px; background: var(--mc); }
-  .nav-testa.nav-attiva::before { display: none; }
-  .nav-conta { margin-left: auto; padding: 0 6px; font-family: var(--font-mono); font-size: 11px; background: color-mix(in srgb, var(--mc) var(--tint), transparent); }
-  .nav-conta.urgente { background: var(--mc); color: var(--chip-ink); font-weight: 700; }
+  .nav-voce {
+    position: relative;
+    transition: background 0.15s;
+  }
+  .nav-voce:hover {
+    background: color-mix(in srgb, var(--mc) 8%, transparent);
+  }
+  .nav-voce.nav-attiva {
+    background: color-mix(in srgb, var(--mc) var(--tint), transparent);
+    font-weight: 700;
+  }
+  .nav-voce.nav-attiva::before {
+    content: "";
+    position: absolute;
+    left: 10px;
+    top: 6px;
+    bottom: 6px;
+    width: 3px;
+    background: var(--mc);
+  }
+  .nav-testa.nav-attiva::before {
+    display: none;
+  }
+  .nav-conta {
+    margin-left: auto;
+    padding: 0 6px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    background: color-mix(in srgb, var(--mc) var(--tint), transparent);
+  }
+  .nav-conta.urgente {
+    background: var(--mc);
+    color: var(--chip-ink);
+    font-weight: 700;
+  }
 
   /* Fase dello stage-gate: il nome e i quadratini dell'avanzamento, senza fondo colorato. */
-  .chip-fase { display: inline-flex; align-items: center; gap: 7px; padding: 2px 0; font-size: 12.5px; font-weight: 600; white-space: nowrap; color: var(--fg); }
-  .gates { display: inline-flex; gap: 2px; }
-  .gates > i { width: 7px; height: 7px; background: color-mix(in srgb, var(--muted) 35%, transparent); }
-  .gates > i.d { background: var(--accent); }
-  .chip-fase.m-grc .gates > i.d { background: var(--danger); }
+  .chip-fase {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 2px 0;
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--fg);
+  }
+  .gates {
+    display: inline-flex;
+    gap: 2px;
+  }
+  .gates > i {
+    width: 7px;
+    height: 7px;
+    background: color-mix(in srgb, var(--muted) 35%, transparent);
+  }
+  .gates > i.d {
+    background: var(--accent);
+  }
+  .chip-fase.m-grc .gates > i.d {
+    background: var(--danger);
+  }
   /* Avatar tondo con le iniziali, colore stabile ricavato dal nome (tinte.ts). */
-  .avatar { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0; font-size: 10.5px; font-weight: 700; background: var(--mc); color: var(--chip-ink); }
+  .avatar {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    font-size: 10.5px;
+    font-weight: 700;
+    background: var(--mc);
+    color: var(--chip-ink);
+  }
   /* Mini-barra (punteggio, avanzamento): --sc è il colore. */
-  .mini-barra { position: relative; display: inline-block; width: 46px; height: 6px; background: var(--hair); }
-  .mini-barra > i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--sc, var(--mc)); }
+  .mini-barra {
+    position: relative;
+    display: inline-block;
+    width: 46px;
+    height: 6px;
+    background: var(--hair);
+  }
+  .mini-barra > i {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    background: var(--sc, var(--mc));
+  }
 
   /* Card sollevabile (board, riquadri): ombra piena del suo colore al passaggio del mouse. */
-  .solleva { transition: transform .18s var(--ease), box-shadow .18s var(--ease); }
-  .solleva:hover { transform: translate(-2px, -2px); box-shadow: 4px 4px 0 var(--sc, var(--mc)); }
+  .solleva {
+    transition:
+      transform 0.18s var(--ease),
+      box-shadow 0.18s var(--ease);
+  }
+  .solleva:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0 var(--sc, var(--mc));
+  }
 }
 
 /* Movimento: ingresso, sollevamento, righe evidenziate, avvisi. Tutto spento con prefers-reduced-motion. */
-@keyframes entra { from { opacity: 0; transform: translateY(6px); } }
-@keyframes disegna { from { stroke-dashoffset: 200; } to { stroke-dashoffset: 0; } }
-@keyframes cresce { from { transform: scaleX(0); } }
-@keyframes avviso { from { opacity: 0; transform: translateY(16px); } }
+@keyframes entra {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes disegna {
+  from {
+    stroke-dashoffset: 200;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes cresce {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes avviso {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
 @layer components {
-  .entra { animation: entra .35s var(--ease) both; }
-  .disegna { stroke-dasharray: 200; animation: disegna 1.2s var(--ease) .2s both; }
-  .cresce { transform-origin: left; animation: cresce .9s var(--ease) both; }
-  .avviso-entra { animation: avviso .4s var(--ease) both; }
-  .btn { transition: transform .15s var(--ease), box-shadow .15s var(--ease), background-color .15s, color .15s, border-color .15s; }
-  .btn:not(:disabled, .btn-quiet):hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--rule); }
-  .btn-primary:not(:disabled):hover { box-shadow: 3px 3px 0 var(--fg); }
-  .btn:active { transform: none; box-shadow: none; }
+  .entra {
+    animation: entra 0.35s var(--ease) both;
+  }
+  .disegna {
+    stroke-dasharray: 200;
+    animation: disegna 1.2s var(--ease) 0.2s both;
+  }
+  .cresce {
+    transform-origin: left;
+    animation: cresce 0.9s var(--ease) both;
+  }
+  .avviso-entra {
+    animation: avviso 0.4s var(--ease) both;
+  }
+  .btn {
+    transition:
+      transform 0.15s var(--ease),
+      box-shadow 0.15s var(--ease),
+      background-color 0.15s,
+      color 0.15s,
+      border-color 0.15s;
+  }
+  .btn:not(:disabled, .btn-quiet):hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0 var(--rule);
+  }
+  .btn-primary:not(:disabled):hover {
+    box-shadow: 3px 3px 0 var(--fg);
+  }
+  .btn:active {
+    transform: none;
+    box-shadow: none;
+  }
 }
 @layer base {
-  tbody tr { transition: background-color .12s; }
-  tbody tr:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+  tbody tr {
+    transition: background-color 0.12s;
+  }
+  tbody tr:hover {
+    background: color-mix(in srgb, var(--accent) 6%, transparent);
+  }
 }
 /* Scheda attiva sottolineata nell'unico colore d'accento (le schede usano role="tab"). */
 @layer utilities {
-  [role="tab"][aria-selected="true"].border-b-2, nav a[aria-current="page"].border-b-2 { border-bottom-color: var(--accent); border-bottom-width: 2px; }
+  [role="tab"][aria-selected="true"].border-b-2,
+  nav a[aria-current="page"].border-b-2 {
+    border-bottom-color: var(--accent);
+    border-bottom-width: 2px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .entra, .disegna, .cresce, .avviso-entra { animation: none; }
-  .btn:hover, .solleva:hover { transform: none; }
+  .entra,
+  .disegna,
+  .cresce,
+  .avviso-entra {
+    animation: none;
+  }
+  .btn:hover,
+  .solleva:hover {
+    transform: none;
+  }
 }
 
 /* ------------------------------------------------------------------------------------------
    Pannelli DevSecOps (pages/devsecops): testo un po' più grande, titoli di sezione con la riga
    forte, tabelle che sul telefono diventano schede (l'etichetta viene da data-l) e il percorso. */
 @layer components {
-  .pannello { font-size: 14.5px; line-height: 1.5; }
-  .pannello h2 { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.25; }
-  .pannello h3 { margin: 0; font-size: 15.5px; font-weight: 700; }
-  .pannello a:not(.btn) { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+  .pannello {
+    font-size: 14.5px;
+    line-height: 1.5;
+  }
+  .pannello h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+  .pannello h3 {
+    margin: 0;
+    font-size: 15.5px;
+    font-weight: 700;
+  }
+  .pannello a:not(.btn) {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
   /* Un nome che si apre (applicazione, versione, ramo) resta del colore del testo: sottolineato leggero, pieno al passaggio. */
-  .pannello a.nome { color: inherit; text-decoration-color: var(--muted); text-decoration-thickness: 1px; }
-  .pannello a.nome:hover { text-decoration-color: currentColor; text-decoration-thickness: 2px; }
-  .apribile::before { content: "▸"; display: inline-block; width: 1.1em; }
-  details[open] > summary .apribile::before { content: "▾"; }
-  .tab-schede { width: 100%; border-collapse: collapse; }
-  .tab-schede th { text-align: left; vertical-align: bottom; font-size: 12.5px; font-weight: 600; color: var(--muted); padding: 8px 14px 6px 0; border-bottom: 1px solid var(--rule); }
-  .tab-schede td { vertical-align: top; padding: 11px 14px 11px 0; border-bottom: 1px solid var(--hair); min-width: 0; overflow-wrap: anywhere; }
-  .tab-schede th:last-child, .tab-schede td:last-child { padding-right: 0; }
-  .tab-schede td.corta { overflow-wrap: break-word; }
-  .tab-schede td.fai { text-align: right; width: 1%; overflow-wrap: normal; white-space: nowrap; }
-  .tab-schede tr.gruppo td { padding: 22px 0 6px; border-bottom-color: var(--rule); }
-  .tab-schede tr.gruppo:hover { background: none; }
+  .pannello a.nome {
+    color: inherit;
+    text-decoration-color: var(--muted);
+    text-decoration-thickness: 1px;
+  }
+  .pannello a.nome:hover {
+    text-decoration-color: currentColor;
+    text-decoration-thickness: 2px;
+  }
+  .apribile::before {
+    content: "▸";
+    display: inline-block;
+    width: 1.1em;
+  }
+  details[open] > summary .apribile::before {
+    content: "▾";
+  }
+  .tab-schede {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .tab-schede th {
+    text-align: left;
+    vertical-align: bottom;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--muted);
+    padding: 8px 14px 6px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .tab-schede td {
+    vertical-align: top;
+    padding: 11px 14px 11px 0;
+    border-bottom: 1px solid var(--hair);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .tab-schede th:last-child,
+  .tab-schede td:last-child {
+    padding-right: 0;
+  }
+  .tab-schede td.corta {
+    overflow-wrap: break-word;
+  }
+  .tab-schede td.fai {
+    text-align: right;
+    width: 1%;
+    overflow-wrap: normal;
+    white-space: nowrap;
+  }
+  .tab-schede tr.gruppo td {
+    padding: 22px 0 6px;
+    border-bottom-color: var(--rule);
+  }
+  .tab-schede tr.gruppo:hover {
+    background: none;
+  }
   /* Grafici del cruscotto (pages/devsecops/grafici.tsx): due colori soli, critiche e alte, distinguibili anche per i daltonici. */
-  .grafico { display: block; width: 100%; overflow: visible; touch-action: pan-y; }
-  .grafico text { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-  .grafico .griglia { stroke: var(--hair); stroke-width: 1; }
-  .grafico .base { stroke: var(--rule); stroke-width: 1; }
-  .griglia-calda { border-collapse: separate; border-spacing: 2px; }
-  .griglia-calda button { width: 100%; min-height: 48px; cursor: pointer; border: 0; padding: 6px 10px; text-align: left; color: var(--fg); background: color-mix(in srgb, var(--g-critica) calc(var(--peso) * 1%), var(--side)); }
-  .griglia-calda button:hover { outline: 2px solid var(--fg); outline-offset: -2px; }
-  .griglia-calda button[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: -3px; }
-  .percorso { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
-  .tappa { border-top: 4px solid var(--hair); padding: 12px 18px 0 0; display: grid; gap: 6px; align-content: start; min-width: 0; overflow-wrap: anywhere; }
-  .tappa[data-tono="good"] { border-color: var(--ok); }
-  .tappa[data-tono="warn"] { border-color: var(--flag); }
-  .tappa[data-tono="bad"] { border-color: var(--danger); }
+  .grafico {
+    display: block;
+    width: 100%;
+    overflow: visible;
+    touch-action: pan-y;
+  }
+  .grafico text {
+    fill: var(--muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .grafico .griglia {
+    stroke: var(--hair);
+    stroke-width: 1;
+  }
+  .grafico .base {
+    stroke: var(--rule);
+    stroke-width: 1;
+  }
+  .griglia-calda {
+    border-collapse: separate;
+    border-spacing: 2px;
+  }
+  .griglia-calda button {
+    width: 100%;
+    min-height: 48px;
+    cursor: pointer;
+    border: 0;
+    padding: 6px 10px;
+    text-align: left;
+    color: var(--fg);
+    background: color-mix(in srgb, var(--g-critica) calc(var(--peso) * 1%), var(--side));
+  }
+  .griglia-calda button:hover {
+    outline: 2px solid var(--fg);
+    outline-offset: -2px;
+  }
+  .griglia-calda button[aria-pressed="true"] {
+    outline: 3px solid var(--accent);
+    outline-offset: -3px;
+  }
+  .percorso {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .tappa {
+    border-top: 4px solid var(--hair);
+    padding: 12px 18px 0 0;
+    display: grid;
+    gap: 6px;
+    align-content: start;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .tappa[data-tono="good"] {
+    border-color: var(--ok);
+  }
+  .tappa[data-tono="warn"] {
+    border-color: var(--flag);
+  }
+  .tappa[data-tono="bad"] {
+    border-color: var(--danger);
+  }
   @media (max-width: 767px) {
-    .percorso { grid-auto-flow: row; gap: 20px; }
+    .percorso {
+      grid-auto-flow: row;
+      gap: 20px;
+    }
   }
   /* A 768px si apre anche la barra laterale. Le colonne hanno spazio solo più avanti. */
   @media (max-width: 1023px) {
-    .tab-schede, .tab-schede tbody { display: block; }
-    .tab-schede thead { display: none; }
-    .tab-schede tr { display: block; border-bottom: 1px solid var(--hair); padding: 12px 0; }
-    .tab-schede td { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px; padding: 3px 0; border: 0; }
-    .tab-schede td::before { content: attr(data-l); color: var(--muted); font-size: 12.5px; }
-    .tab-schede td.intera, .tab-schede td.fai { display: block; width: auto; text-align: left; }
-    .tab-schede td.intera::before, .tab-schede td.fai::before { display: none; }
-    .tab-schede td.fai { padding-top: 8px; white-space: normal; }
-    .tab-schede td:empty { display: none; }
-    .tab-schede tr.gruppo { padding: 20px 0 6px; border-bottom-color: var(--rule); }
-    .tab-schede tr.gruppo td { display: block; padding: 0; }
-    .tab-schede tr.gruppo td::before { display: none; }
+    .tab-schede,
+    .tab-schede tbody {
+      display: block;
+    }
+    .tab-schede thead {
+      display: none;
+    }
+    .tab-schede tr {
+      display: block;
+      border-bottom: 1px solid var(--hair);
+      padding: 12px 0;
+    }
+    .tab-schede td {
+      display: grid;
+      grid-template-columns: 112px minmax(0, 1fr);
+      gap: 10px;
+      padding: 3px 0;
+      border: 0;
+    }
+    .tab-schede td::before {
+      content: attr(data-l);
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+    .tab-schede td.intera,
+    .tab-schede td.fai {
+      display: block;
+      width: auto;
+      text-align: left;
+    }
+    .tab-schede td.intera::before,
+    .tab-schede td.fai::before {
+      display: none;
+    }
+    .tab-schede td.fai {
+      padding-top: 8px;
+      white-space: normal;
+    }
+    .tab-schede td:empty {
+      display: none;
+    }
+    .tab-schede tr.gruppo {
+      padding: 20px 0 6px;
+      border-bottom-color: var(--rule);
+    }
+    .tab-schede tr.gruppo td {
+      display: block;
+      padding: 0;
+    }
+    .tab-schede tr.gruppo td::before {
+      display: none;
+    }
   }
 }
 
@@ -292,39 +790,168 @@
    Pulizia dell'interfaccia (pulizia.tsx): spiegazioni a richiesta, menu «Altro», gruppi chiudibili. */
 @layer components {
   /* Il «?» accanto a un titolo: apre e chiude la sua spiegazione. */
-  .spiega-btn { display: inline-grid; place-items: center; width: 24px; height: 24px; flex-shrink: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-weight: 700; font-size: 12.5px; cursor: pointer; }
-  .spiega-btn:hover, .spiega-btn[aria-expanded="true"] { background: var(--sel); color: var(--accent); }
+  .spiega-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--muted);
+    font-weight: 700;
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+  .spiega-btn:hover,
+  .spiega-btn[aria-expanded="true"] {
+    background: var(--sel);
+    color: var(--accent);
+  }
   /* Etichetta piccola senza bordo: fondo tenue, colore solo quando segnala qualcosa. */
-  .pillola { display: inline-flex; align-items: center; padding: 1px 7px; font-size: 12px; line-height: 1.45; font-variant-numeric: tabular-nums; background: var(--side); color: var(--muted); }
-  .pillola-flag { background: color-mix(in srgb, var(--flag) 8%, var(--bg)); color: var(--flag); }
-  .pillola-danger { background: color-mix(in srgb, var(--danger) 8%, var(--bg)); color: var(--danger); font-weight: 600; }
-  .pillola-ok { background: color-mix(in srgb, var(--ok) 8%, var(--bg)); color: var(--ok); }
+  .pillola {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    font-size: 12px;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+    background: var(--side);
+    color: var(--muted);
+  }
+  .pillola-flag {
+    background: color-mix(in srgb, var(--flag) 8%, var(--bg));
+    color: var(--flag);
+  }
+  .pillola-danger {
+    background: color-mix(in srgb, var(--danger) 8%, var(--bg));
+    color: var(--danger);
+    font-weight: 600;
+  }
+  .pillola-ok {
+    background: color-mix(in srgb, var(--ok) 8%, var(--bg));
+    color: var(--ok);
+  }
   /* Menu a comparsa «Altro». */
-  .altro { position: relative; }
-  .altro > summary { list-style: none; }
-  .altro > summary::-webkit-details-marker { display: none; }
-  .altro-menu { position: absolute; z-index: 40; right: 0; top: calc(100% + 4px); min-width: 210px; max-width: min(340px, calc(100vw - 16px)); display: flex; flex-direction: column; padding: 4px; background: var(--bg); border: 1px solid var(--edge); border-radius: var(--radius); box-shadow: 0 8px 24px color-mix(in srgb, #000 14%, transparent); }
-  .altro-menu > :is(a, button), .altro-menu .voce { display: flex; align-items: center; width: 100%; min-height: 34px; padding: 5px 10px; border: 0; background: transparent; color: var(--fg); font-weight: 500; text-align: left; text-decoration: none; white-space: normal; cursor: pointer; transform: none; box-shadow: none; }
-  .altro-menu > :is(a, button):hover:not(:disabled), .altro-menu .voce:hover:not(:disabled) { background: var(--sel); transform: none; box-shadow: none; }
+  .altro {
+    position: relative;
+  }
+  .altro > summary {
+    list-style: none;
+  }
+  .altro > summary::-webkit-details-marker {
+    display: none;
+  }
+  .altro-menu {
+    position: absolute;
+    z-index: 40;
+    right: 0;
+    top: calc(100% + 4px);
+    min-width: 210px;
+    max-width: min(340px, calc(100vw - 16px));
+    display: flex;
+    flex-direction: column;
+    padding: 4px;
+    background: var(--bg);
+    border: 1px solid var(--edge);
+    border-radius: var(--radius);
+    box-shadow: 0 8px 24px color-mix(in srgb, #000 14%, transparent);
+  }
+  .altro-menu > :is(a, button),
+  .altro-menu .voce {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 34px;
+    padding: 5px 10px;
+    border: 0;
+    background: transparent;
+    color: var(--fg);
+    font-weight: 500;
+    text-align: left;
+    text-decoration: none;
+    white-space: normal;
+    cursor: pointer;
+    transform: none;
+    box-shadow: none;
+  }
+  .altro-menu > :is(a, button):hover:not(:disabled),
+  .altro-menu .voce:hover:not(:disabled) {
+    background: var(--sel);
+    transform: none;
+    box-shadow: none;
+  }
   @media (max-width: 767px), (pointer: coarse) {
-    .altro-menu > :is(a, button), .altro-menu .voce { min-height: 44px; }
-    .spiega-btn { width: 44px; height: 44px; margin-block: -10px; }
+    .altro-menu > :is(a, button),
+    .altro-menu .voce {
+      min-height: 44px;
+    }
+    .spiega-btn {
+      width: 44px;
+      height: 44px;
+      margin-block: -10px;
+    }
   }
 }
 
 /* Menu a sole icone (shell.tsx, MenuIcone): icone da 40×36, contatore sull'angolo, pannello accanto. */
 @layer components {
-  .nav-icona { position: relative; display: flex; width: 40px; height: 36px; flex-shrink: 0; align-items: center; justify-content: center; color: var(--fg); text-decoration: none; }
-  .nav-icona:hover { background: color-mix(in srgb, var(--mc, var(--fg)) 10%, transparent); }
-  .nav-icona.attiva { background: color-mix(in srgb, var(--mc) var(--tint), transparent); }
-  .nav-icona.attiva::before { content: ""; position: absolute; left: -8px; top: 6px; bottom: 6px; width: 3px; background: var(--mc); }
-  .nav-icona .nav-conta { position: absolute; top: -1px; right: -5px; margin: 0; padding: 0 3px; font-size: 10px; line-height: 14px; }
-  .volo-pannello { z-index: 60; display: flex; min-width: 232px; flex-direction: column; overflow-y: auto; border: 1px solid var(--rule); background: var(--bg); box-shadow: 4px 4px 0 color-mix(in srgb, var(--fg) 12%, transparent); }
+  .nav-icona {
+    position: relative;
+    display: flex;
+    width: 40px;
+    height: 36px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    color: var(--fg);
+    text-decoration: none;
+  }
+  .nav-icona:hover {
+    background: color-mix(in srgb, var(--mc, var(--fg)) 10%, transparent);
+  }
+  .nav-icona.attiva {
+    background: color-mix(in srgb, var(--mc) var(--tint), transparent);
+  }
+  .nav-icona.attiva::before {
+    content: "";
+    position: absolute;
+    left: -8px;
+    top: 6px;
+    bottom: 6px;
+    width: 3px;
+    background: var(--mc);
+  }
+  .nav-icona .nav-conta {
+    position: absolute;
+    top: -1px;
+    right: -5px;
+    margin: 0;
+    padding: 0 3px;
+    font-size: 10px;
+    line-height: 14px;
+  }
+  .volo-pannello {
+    z-index: 60;
+    display: flex;
+    min-width: 232px;
+    flex-direction: column;
+    overflow-y: auto;
+    border: 1px solid var(--rule);
+    background: var(--bg);
+    box-shadow: 4px 4px 0 color-mix(in srgb, var(--fg) 12%, transparent);
+  }
 }
 
 /* Simulazione di un utente (pages/SimulaUtente.tsx): la barra è fissa in basso; la pagina lascia lo
    spazio, così l'ultima riga e i comandi in fondo non restano coperti. */
-html[data-simula] body { padding-bottom: 96px; }
+html[data-simula] body {
+  padding-bottom: 96px;
+}
 @media (max-width: 767px) {
-  html[data-simula] body { padding-bottom: 144px; }
+  html[data-simula] body {
+    padding-bottom: 144px;
+  }
 }

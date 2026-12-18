@@ -38,7 +38,17 @@ function Part({ title, id, children }: { title: string; id: string; children: Re
   );
 }
 
-function Num({ label, value, tone, sub }: { label: string; value: ReactNode; tone?: "flag" | "danger" | "ok"; sub?: ReactNode }) {
+function Num({
+  label,
+  value,
+  tone,
+  sub,
+}: {
+  label: string;
+  value: ReactNode;
+  tone?: "flag" | "danger" | "ok";
+  sub?: ReactNode;
+}) {
   const cls = tone === "ok" ? "text-ok" : tone === "flag" ? "text-flag" : tone === "danger" ? "text-danger" : "";
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
@@ -68,7 +78,9 @@ function NothingForYou({ next }: { next?: string }) {
   return (
     <div className="flex flex-col gap-0.5" role="status">
       <p className="m-0 flex items-center gap-2">
-        <span aria-hidden="true" className="text-ok">✓</span>
+        <span aria-hidden="true" className="text-ok">
+          ✓
+        </span>
         {t("vistaBreve.nothing")}
       </p>
       {next && <p className="m-0 text-[12.5px] text-muted">{next}</p>}
@@ -85,7 +97,10 @@ function GoToButtons() {
       className="btn btn-primary touch-44"
       onClick={() => {
         window.scrollTo({ top: 0, behavior: "smooth" });
-        (document.querySelector<HTMLElement>("header button.btn-primary") ?? document.querySelector<HTMLElement>("header button:not([aria-pressed])"))?.focus({ preventScroll: true });
+        (
+          document.querySelector<HTMLElement>("header button.btn-primary") ??
+          document.querySelector<HTMLElement>("header button:not([aria-pressed])")
+        )?.focus({ preventScroll: true });
       }}
     >
       {t("accordatura.a.goTop")}
@@ -105,9 +120,19 @@ function PercorsoTodos({ p, onTab }: { p: Percorso; onTab: (t: TabKey) => void }
   const stateName = useStateName();
   const mine = p.todo.filter((d) => d.mine && !NOT_AN_ACTION.includes(d.kind));
   const text = (d: PcTodo): string => {
-    if (d.kind === "advance") return t("accordatura.a.canAdvance", { phase: stateName(d.detail ?? "", p.phases.find((x) => x.name === d.detail)?.labels) });
+    if (d.kind === "advance")
+      return t("accordatura.a.canAdvance", {
+        phase: stateName(d.detail ?? "", p.phases.find((x) => x.name === d.detail)?.labels),
+      });
     if (d.kind === "unblock") return t("accordatura.a.canUnblock");
-    return lookup(`percorso.richiesta.todo.${d.kind}`, { detail: d.detail ?? "", who: d.who ?? "", key: d.key ?? "", count: d.count ?? 0 }) ?? "";
+    return (
+      lookup(`percorso.richiesta.todo.${d.kind}`, {
+        detail: d.detail ?? "",
+        who: d.who ?? "",
+        key: d.key ?? "",
+        count: d.count ?? 0,
+      }) ?? ""
+    );
   };
   return (
     <>
@@ -154,7 +179,11 @@ function People({ people }: { people: Stakeholder[] }) {
 
 /** Le prime righe della descrizione, senza la formattazione. */
 function excerpt(text: string, max = 280): string {
-  const plain = text.replace(/[#*_`>[\]]/g, "").replace(/\(https?:[^)]*\)/g, "").replace(/\s+/g, " ").trim();
+  const plain = text
+    .replace(/[#*_`>[\]]/g, "")
+    .replace(/\(https?:[^)]*\)/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
   return plain.length > max ? plain.slice(0, max).replace(/\s\S*$/, "") + "…" : plain;
 }
 
@@ -215,7 +244,15 @@ function ShowAll({ onFull }: { onFull: () => void }) {
 // ---------------------------------------------------------------------
 // Richiesta
 
-export function RequestBrief({ detail, onTab, onFull }: { detail: ElementDetail; onTab: (t: TabKey) => void; onFull: () => void }) {
+export function RequestBrief({
+  detail,
+  onTab,
+  onFull,
+}: {
+  detail: ElementDetail;
+  onTab: (t: TabKey) => void;
+  onFull: () => void;
+}) {
   const key = detail.element.key || detail.element.id;
   const q = useQuery({ queryKey: ["element", key, "summary"], queryFn: () => schedaApi.request(key) });
   // Lo stesso Percorso del pannello «Cosa faccio adesso» (stessa chiave: una richiesta sola): se non arriva, la vista
@@ -247,7 +284,19 @@ function LastReport({ refKey, kind }: { refKey: string; kind: "request" | "proje
   );
 }
 
-function RequestBriefBody({ detail, s, pc, onTab, onFull }: { detail: ElementDetail; s: RequestSummary; pc?: Percorso; onTab: (t: TabKey) => void; onFull: () => void }) {
+function RequestBriefBody({
+  detail,
+  s,
+  pc,
+  onTab,
+  onFull,
+}: {
+  detail: ElementDetail;
+  s: RequestSummary;
+  pc?: Percorso;
+  onTab: (t: TabKey) => void;
+  onFull: () => void;
+}) {
   const t = useT();
   const d = detail.demand;
   const key = detail.element.key || detail.element.id;
@@ -262,11 +311,20 @@ function RequestBriefBody({ detail, s, pc, onTab, onFull }: { detail: ElementDet
   return (
     <div className="flex max-w-3xl min-w-0 flex-col gap-6" data-testid="vista-breve">
       <Part title={t("vistaBreve.how")} id="breve-come">
-        <Where detail={detail} extra={s.days_in_stage != null ? <span className="text-[12.5px] text-muted">{t("vistaBreve.since", { count: s.days_in_stage })}</span> : undefined} />
+        <Where
+          detail={detail}
+          extra={
+            s.days_in_stage != null ? (
+              <span className="text-[12.5px] text-muted">{t("vistaBreve.since", { count: s.days_in_stage })}</span>
+            ) : undefined
+          }
+        />
         {s.decision && !decision && (
           <p className="m-0 text-[13px]">
             {t("vistaBreve.decisionOpen", { stage: s.decision.stage })}
-            {s.decision.waiting.length > 0 && <span className="text-muted"> · {t("vistaBreve.waitingOn", { who: s.decision.waiting.join(", ") })}</span>}
+            {s.decision.waiting.length > 0 && (
+              <span className="text-muted"> · {t("vistaBreve.waitingOn", { who: s.decision.waiting.join(", ") })}</span>
+            )}
           </p>
         )}
         <LastReport refKey={key} kind="request" />
@@ -274,13 +332,19 @@ function RequestBriefBody({ detail, s, pc, onTab, onFull }: { detail: ElementDet
 
       <Part title={t("vistaBreve.mine")} id="breve-mio">
         {mine.length === 0 && !decision && !blocked && !hasPercorsoTodo ? (
-          <NothingForYou next={next ? `${actionText(next)}${next.who ? ` · ${t("scheda.who", { who: next.who })}` : ""}` : undefined} />
+          <NothingForYou
+            next={next ? `${actionText(next)}${next.who ? ` · ${t("scheda.who", { who: next.who })}` : ""}` : undefined}
+          />
         ) : (
           <ul className="m-0 flex list-none flex-col p-0" aria-labelledby="breve-mio">
             <MyDecision detail={detail} onTab={onTab} />
             {pc && <PercorsoTodos p={pc} onTab={onTab} />}
             {mine.map((a: SummaryAction, i) => (
-              <Todo key={`${a.kind}-${i}`} text={actionText(a)} action={<RemedyOpen a={a} elementKey={key} onTab={onTab} />} />
+              <Todo
+                key={`${a.kind}-${i}`}
+                text={actionText(a)}
+                action={<RemedyOpen a={a} elementKey={key} onTab={onTab} />}
+              />
             ))}
             {blocked && <Todo text={t("scheda.req.blockedTop")} />}
           </ul>
@@ -291,13 +355,23 @@ function RequestBriefBody({ detail, s, pc, onTab, onFull }: { detail: ElementDet
         <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
           <Num
             label={t("vistaBreve.estimate")}
-            value={d && (d.estimate_low_cents != null || d.estimate_high_cents != null) ? euroRange(d.estimate_low_cents, d.estimate_high_cents) : t("vistaBreve.none")}
+            value={
+              d && (d.estimate_low_cents != null || d.estimate_high_cents != null)
+                ? euroRange(d.estimate_low_cents, d.estimate_high_cents)
+                : t("vistaBreve.none")
+            }
             tone={d && d.estimate_low_cents == null && d.estimate_high_cents == null ? "flag" : undefined}
           />
           {/* Approvato: l'importo approvato; la proposta in preparazione (per esempio dell'esercizio dopo) a parte. */}
           <Num
             label={t("vistaBreve.budget")}
-            value={budget?.approved ? euro(budget.approved_cents) : budget?.total_cents != null ? euro(budget.total_cents) : t("vistaBreve.none")}
+            value={
+              budget?.approved
+                ? euro(budget.approved_cents)
+                : budget?.total_cents != null
+                  ? euro(budget.total_cents)
+                  : t("vistaBreve.none")
+            }
             tone={budget && !budget.approved ? "flag" : undefined}
             sub={
               budget ? (
@@ -305,10 +379,15 @@ function RequestBriefBody({ detail, s, pc, onTab, onFull }: { detail: ElementDet
                   {budget.approved ? t("vistaBreve.budgetApproved") : t("vistaBreve.budgetNotApproved")}
                   {budget.approved && budget.pending && (
                     <span className="block" data-testid="breve-budget-in-preparazione">
-                      {t(budget.pending.state === "inviato" ? "vistaBreve.budgetSubmittedFor" : "vistaBreve.budgetPreparingFor", {
-                        year: budget.pending.year,
-                        amount: euro(budget.pending.total_cents),
-                      })}
+                      {t(
+                        budget.pending.state === "inviato"
+                          ? "vistaBreve.budgetSubmittedFor"
+                          : "vistaBreve.budgetPreparingFor",
+                        {
+                          year: budget.pending.year,
+                          amount: euro(budget.pending.total_cents),
+                        },
+                      )}
                     </span>
                   )}
                 </>
@@ -319,12 +398,28 @@ function RequestBriefBody({ detail, s, pc, onTab, onFull }: { detail: ElementDet
             label={t("vistaBreve.deadline")}
             value={deadline ? date(deadline) : t("vistaBreve.none")}
             tone={d?.regulatory_deadline ? "flag" : undefined}
-            sub={d?.regulatory_deadline ? t("vistaBreve.deadlineMandatory") : d?.desired_date ? t("vistaBreve.deadlineDesired") : undefined}
+            sub={
+              d?.regulatory_deadline
+                ? t("vistaBreve.deadlineMandatory")
+                : d?.desired_date
+                  ? t("vistaBreve.deadlineDesired")
+                  : undefined
+            }
           />
           <Num
             label={t("vistaBreve.rank")}
-            value={s.rank?.in_ranking ? t("vistaBreve.rankOf", { position: s.rank.position, total: s.rank.total }) : t("vistaBreve.none")}
-            sub={s.rank?.in_ranking && s.rank.funded != null ? (s.rank.funded ? t("vistaBreve.funded") : t("vistaBreve.unfunded")) : undefined}
+            value={
+              s.rank?.in_ranking
+                ? t("vistaBreve.rankOf", { position: s.rank.position, total: s.rank.total })
+                : t("vistaBreve.none")
+            }
+            sub={
+              s.rank?.in_ranking && s.rank.funded != null
+                ? s.rank.funded
+                  ? t("vistaBreve.funded")
+                  : t("vistaBreve.unfunded")
+                : undefined
+            }
           />
         </dl>
       </Part>
@@ -342,7 +437,15 @@ function RequestBriefBody({ detail, s, pc, onTab, onFull }: { detail: ElementDet
 // ---------------------------------------------------------------------
 // Progetto
 
-export function ProjectBrief({ detail, onTab, onFull }: { detail: ElementDetail; onTab: (t: TabKey) => void; onFull: () => void }) {
+export function ProjectBrief({
+  detail,
+  onTab,
+  onFull,
+}: {
+  detail: ElementDetail;
+  onTab: (t: TabKey) => void;
+  onFull: () => void;
+}) {
   const key = detail.element.key || detail.element.id;
   const q = useQuery({ queryKey: projectKeys.overview(key), queryFn: () => projectsApi.overview(key) });
   if (q.error) return <ErrorNote error={q.error} />;
@@ -350,11 +453,25 @@ export function ProjectBrief({ detail, onTab, onFull }: { detail: ElementDetail;
   return <ProjectBriefBody detail={detail} o={q.data} onTab={onTab} onFull={onFull} />;
 }
 
-function ProjectBriefBody({ detail, o, onTab, onFull }: { detail: ElementDetail; o: Overview; onTab: (t: TabKey) => void; onFull: () => void }) {
+function ProjectBriefBody({
+  detail,
+  o,
+  onTab,
+  onFull,
+}: {
+  detail: ElementDetail;
+  o: Overview;
+  onTab: (t: TabKey) => void;
+  onFull: () => void;
+}) {
   const t = useT();
   const key = detail.element.key || detail.element.id;
   const n = o.numbers;
-  const waiting = useQuery({ queryKey: ["project-waiting", key], queryFn: () => dafareApi.supplierWaiting(key), retry: false });
+  const waiting = useQuery({
+    queryKey: ["project-waiting", key],
+    queryFn: () => dafareApi.supplierWaiting(key),
+    retry: false,
+  });
   const toDecide = (waiting.data?.items ?? []).filter((x) => x.can_decide).length;
   const decision = !!yourApproval(detail);
   const b = n.budget;
@@ -395,8 +512,19 @@ function ProjectBriefBody({ detail, o, onTab, onFull }: { detail: ElementDetail;
             {coherence.map((c) => (
               <Todo
                 key={c.code + (c.ref?.id ?? "")}
-                text={t(`progetti.coerenza.${c.code}`, { count: c.count, key: c.ref?.key ?? "", state: c.state ?? "", date: c.date ? date(c.date) : "" })}
-                sub={c.ref ? <Link to="/e/$key" params={{ key: c.ref.key }} className="text-accent">{c.ref.title}</Link> : undefined}
+                text={t(`progetti.coerenza.${c.code}`, {
+                  count: c.count,
+                  key: c.ref?.key ?? "",
+                  state: c.state ?? "",
+                  date: c.date ? date(c.date) : "",
+                })}
+                sub={
+                  c.ref ? (
+                    <Link to="/e/$key" params={{ key: c.ref.key }} className="text-accent">
+                      {c.ref.title}
+                    </Link>
+                  ) : undefined
+                }
               />
             ))}
             {toDecide > 0 && (
@@ -415,7 +543,11 @@ function ProjectBriefBody({ detail, o, onTab, onFull }: { detail: ElementDetail;
 
       <Part title={t("vistaBreve.numbers")} id="breve-numeri">
         <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
-          <Num label={t("vistaBreve.progress")} value={`${Math.round(n.progress)}%`} sub={t("progetti.overview.progressSub", { done: n.work_packages_done, total: n.work_packages })} />
+          <Num
+            label={t("vistaBreve.progress")}
+            value={`${Math.round(n.progress)}%`}
+            sub={t("progetti.overview.progressSub", { done: n.work_packages_done, total: n.work_packages })}
+          />
           <Num
             label={t("vistaBreve.end")}
             value={n.end ? date(n.end) : t("vistaBreve.none")}
@@ -431,14 +563,32 @@ function ProjectBriefBody({ detail, o, onTab, onFull }: { detail: ElementDetail;
           <Num
             label={t("vistaBreve.spent")}
             value={b ? euro(b.spent_cents) : t("vistaBreve.none")}
-            tone={b?.consumption_pct != null && b.consumption_pct > 100 ? "danger" : b && b.approved_cents == null ? "flag" : undefined}
-            sub={b ? (b.approved_cents != null ? t("vistaBreve.ofApproved", { amount: euro(b.approved_cents) }) : t("vistaBreve.budgetNotApproved")) : undefined}
+            tone={
+              b?.consumption_pct != null && b.consumption_pct > 100
+                ? "danger"
+                : b && b.approved_cents == null
+                  ? "flag"
+                  : undefined
+            }
+            sub={
+              b
+                ? b.approved_cents != null
+                  ? t("vistaBreve.ofApproved", { amount: euro(b.approved_cents) })
+                  : t("vistaBreve.budgetNotApproved")
+                : undefined
+            }
           />
           <Num
             label={t("vistaBreve.nextMilestone")}
             value={n.next_milestone ? date(n.next_milestone.date) : t("vistaBreve.none")}
             tone={n.next_milestone && n.next_milestone.days_late > 0 ? "danger" : undefined}
-            sub={n.next_milestone ? <Link to="/e/$key" params={{ key: n.next_milestone.key }} className="text-accent">{n.next_milestone.title}</Link> : undefined}
+            sub={
+              n.next_milestone ? (
+                <Link to="/e/$key" params={{ key: n.next_milestone.key }} className="text-accent">
+                  {n.next_milestone.title}
+                </Link>
+              ) : undefined
+            }
           />
         </dl>
       </Part>

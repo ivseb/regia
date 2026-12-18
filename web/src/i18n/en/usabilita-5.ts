@@ -6,7 +6,8 @@ import type it from "../it/usabilita-5";
 export default {
   "usabilita.c5.modelli.path": "Settings / Organization",
   "usabilita.c5.modelli.title": "Common document templates",
-  "usabilita.c5.modelli.intro": "Page templates that apply in every space. Each space can add its own from its settings.",
+  "usabilita.c5.modelli.intro":
+    "Page templates that apply in every space. Each space can add its own from its settings.",
   "usabilita.c5.req.sceltaControllo": "Choose the pipeline check",
   "usabilita.c5.audit.tipo.approval_step": "Approval step",
   "usabilita.c5.audit.tipo.approval_request": "Approval",
@@ -146,8 +147,10 @@ export default {
   "usabilita.c5.audit.campo.four_eyes": "Four eyes",
   "usabilita.c5.audit.si": "yes",
   "usabilita.c5.audit.no": "no",
-  "usabilita.c5.cosaFare.approva.h": "Thresholds, steps and outcomes of every approval flow in one place: requests, projects, budget, transfers, exceptions.",
+  "usabilita.c5.cosaFare.approva.h":
+    "Thresholds, steps and outcomes of every approval flow in one place: requests, projects, budget, transfers, exceptions.",
   "usabilita.c5.cosaFare.azDomanda.h": "In a few questions, with a preview. Full templates are in Reviews → Templates.",
-  "usabilita.c5.cosaFare.azCampo.h": "In a few questions, with a preview. You can also do it from Fields by opening the field.",
+  "usabilita.c5.cosaFare.azCampo.h":
+    "In a few questions, with a preview. You can also do it from Fields by opening the field.",
   "usabilita.c5.cosaFare.azNorma.h": "For a rule that applies to several applications: Compliance → Rules.",
 } satisfies Translation<typeof it>;

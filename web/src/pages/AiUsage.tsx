@@ -68,11 +68,25 @@ export function AiUsage() {
   const b = u?.budget;
   return (
     <>
-      <PageHeader path={t("ai.usage.path")} title={t("ai.usage.title")} actions={<Link to="/configurazione/ai" className="btn">{t("ai.usage.settingsLink")}</Link>} aiuto={t("ai.usage.intro")} />
+      <PageHeader
+        path={t("ai.usage.path")}
+        title={t("ai.usage.title")}
+        actions={
+          <Link to="/configurazione/ai" className="btn">
+            {t("ai.usage.settingsLink")}
+          </Link>
+        }
+        aiuto={t("ai.usage.intro")}
+      />
       <div className="flex max-w-[960px] flex-col gap-6 px-4 pb-10 md:px-7">
         <label className="flex max-w-xs flex-col gap-1">
           <span className="label">{t("ai.usage.month")}</span>
-          <input className="field" type="month" value={month || u?.month || ""} onChange={(e) => setMonth(e.target.value)} />
+          <input
+            className="field"
+            type="month"
+            value={month || u?.month || ""}
+            onChange={(e) => setMonth(e.target.value)}
+          />
         </label>
         {usage.isPending && <Loading />}
         <ErrorNote error={usage.error} />
@@ -128,13 +142,17 @@ export function AiUsage() {
                           <td className="py-1.5 pr-3">{c.member || t("ai.usage.nobody")}</td>
                           <td className="py-1.5 pr-3">{featureName(c.feature)}</td>
                           <td className="py-1.5 pr-3 font-mono [overflow-wrap:anywhere]">{c.model}</td>
-                          <td className="py-1.5 pr-3 text-right tabular">{fmtNumber(c.input_tokens + c.output_tokens)}</td>
+                          <td className="py-1.5 pr-3 text-right tabular">
+                            {fmtNumber(c.input_tokens + c.output_tokens)}
+                          </td>
                           <td className="py-1.5 pr-3 text-right tabular">{usd(c.cost_usd)}</td>
                           <td className="py-1.5 pr-3">
                             {lookup(`ai.outcome.${c.outcome}`) ?? c.outcome}
                             {c.error_code ? ` (${c.error_code})` : ""}
                           </td>
-                          <td className="py-1.5 font-mono text-muted" title={c.prompt_sha256}>{c.prompt_sha256.slice(0, 10)}</td>
+                          <td className="py-1.5 font-mono text-muted" title={c.prompt_sha256}>
+                            {c.prompt_sha256.slice(0, 10)}
+                          </td>
                         </tr>
                       ))}
                     </tbody>

@@ -6,15 +6,18 @@ export default {
   "pianodoc.nav.plan": "Document plan",
   "pianodoc.nav.templates": "Plan templates",
   "pianodoc.indice.plan.t": "Project document plan",
-  "pianodoc.indice.plan.d": "Which documents a project needs according to its data, who writes them and who approves them.",
+  "pianodoc.indice.plan.d":
+    "Which documents a project needs according to its data, who writes them and who approves them.",
   "pianodoc.indice.plan.k": "required documents document plan project deliverable approver author gate phase dossier",
   "pianodoc.indice.tpl.t": "Project plan templates",
-  "pianodoc.indice.tpl.d": "The starting phases of a project, with the gate phase by phase: add those of your own life cycle.",
+  "pianodoc.indice.tpl.d":
+    "The starting phases of a project, with the gate phase by phase: add those of your own life cycle.",
   "pianodoc.indice.tpl.k": "plan templates phases gate life cycle sdlc waterfall project",
 
   "pianodoc.config.path": "Configuration · Projects",
   "pianodoc.config.title": "Document plan",
-  "pianodoc.config.intro": "Each row is a document a project must have when its data meets the condition. The project gets the page by itself, with the author and, if any, the approver; the phase gate waits for the documents.",
+  "pianodoc.config.intro":
+    "Each row is a document a project must have when its data meets the condition. The project gets the page by itself, with the author and, if any, the approver; the phase gate waits for the documents.",
   "pianodoc.config.rows": "Required documents",
   "pianodoc.config.emptyTitle": "No required documents",
   "pianodoc.config.emptyText": "Add a row or import a package: projects get no documents while the plan is empty.",
@@ -30,7 +33,8 @@ export default {
   "pianodoc.settings.gate": "Phase gate",
   "pianodoc.settings.gateBlock": "Block while documents are missing",
   "pianodoc.settings.gateWarn": "Warn but let it pass",
-  "pianodoc.settings.gateHelp": "With blocking, a phase gate does not close until the documents of that phase and earlier ones are ready. With a warning, passing stays possible and a note appears in the history.",
+  "pianodoc.settings.gateHelp":
+    "With blocking, a phase gate does not close until the documents of that phase and earlier ones are ready. With a warning, passing stays possible and a note appears in the history.",
   "pianodoc.row.name": "Document name",
   "pianodoc.row.key": "Key",
   "pianodoc.row.condition": "Needed when",
@@ -42,11 +46,13 @@ export default {
   "pianodoc.row.reviewerRole": "Reviewer: role",
   "pianodoc.row.approverRole": "Approver: role",
   "pianodoc.row.approverGroup": "Approver: group",
-  "pianodoc.row.approverHelp": "The approver is optional: without one, the document is done when the author marks it complete.",
+  "pianodoc.row.approverHelp":
+    "The approver is optional: without one, the document is done when the author marks it complete.",
   "pianodoc.row.groupMissing": "{name} (group that no longer exists)",
   "pianodoc.row.groupOf": "a member of the group {name}",
   "pianodoc.row.and": " and ",
-  "pianodoc.row.signers": "Signers: {who}. Role and group add up: they all become approvers of the document, and «Who approves» says whether one signature is enough or all are needed.",
+  "pianodoc.row.signers":
+    "Signers: {who}. Role and group add up: they all become approvers of the document, and «Who approves» says whether one signature is enough or all are needed.",
   "pianodoc.row.archived": "Archived: no longer applies to projects",
   "pianodoc.row.none": "Nobody",
   "pianodoc.row.up": "Move up {name}",
@@ -54,7 +60,8 @@ export default {
   "pianodoc.row.remove": "Remove {name}",
 
   "pianodoc.tpl.title": "Plan templates",
-  "pianodoc.tpl.intro": "The starting phases of a new project. The four system templates cannot be changed; add your own here.",
+  "pianodoc.tpl.intro":
+    "The starting phases of a new project. The four system templates cannot be changed; add your own here.",
   "pianodoc.tpl.system": "system",
   "pianodoc.tpl.archived": "archived",
   "pianodoc.tpl.legend": "The diamond marks a phase with a gate.",
@@ -73,8 +80,12 @@ export default {
   "pianodoc.tpl.cancel": "Cancel",
 
   "pianodoc.scheda.title": "Document plan",
-  "pianodoc.scheda.noSpace": "There is no documentation space to write the documents in: ask an administrator to choose one.",
-  "pianodoc.scheda.missing": { one: "{count} document still to complete.", other: "{count} documents still to complete." },
+  "pianodoc.scheda.noSpace":
+    "There is no documentation space to write the documents in: ask an administrator to choose one.",
+  "pianodoc.scheda.missing": {
+    one: "{count} document still to complete.",
+    other: "{count} documents still to complete.",
+  },
   "pianodoc.scheda.allDone": "All required documents are ready.",
   "pianodoc.scheda.author": "author {name}",
   "pianodoc.scheda.approvers": "approved by {names}",
@@ -89,15 +100,17 @@ export default {
   "pianodoc.status.approved": "Approved",
   "pianodoc.status.completed": "Complete",
   "pianodoc.status.cancelled": "Not required",
-  "pianodoc.variant.finished": "The field asks for the process \"{process}\", but the project is already finished: it stays in its previous process.",
-  "pianodoc.variant.noPhase": "The field asks for the process \"{process}\", but it has no phase matching \"{phase}\": the project stays in its previous process.",
+  "pianodoc.variant.finished":
+    'The field asks for the process "{process}", but the project is already finished: it stays in its previous process.',
+  "pianodoc.variant.noPhase":
+    'The field asks for the process "{process}", but it has no phase matching "{phase}": the project stays in its previous process.',
 
   "pianodoc.history.required": "Document required by the plan: {document}",
   "pianodoc.history.required_again": "Document required again by the plan: {document}",
   "pianodoc.history.not_required": "Document no longer required by the plan: {document}",
   "pianodoc.history.completed": "Document marked complete: {document}",
-  "pianodoc.history.variant": "Process changed by the field: from \"{from}\" to \"{to}\"",
-  "pianodoc.history.variantBlocked": "The field asks for the process \"{process}\", but the project could not be moved",
+  "pianodoc.history.variant": 'Process changed by the field: from "{from}" to "{to}"',
+  "pianodoc.history.variantBlocked": 'The field asks for the process "{process}", but the project could not be moved',
 
   "pianodoc.dossier.path": "Projects · Documents",
   "pianodoc.dossier.title": "Project dossier",

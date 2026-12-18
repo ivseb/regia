@@ -18,12 +18,26 @@ function freshYear() {
 async function setup(req: APIRequestContext) {
   const fyName = uniq("ES");
   const year = freshYear();
-  const fy = await call<{ id: string }>(req, "POST", "/api/v1/finance/fiscal-years", { name: fyName, start_date: `${year}-01-01`, end_date: `${year}-12-31`, envelope_cents: 100_000_000 });
-  const { items } = await call<{ items: { id: string; root_id: string | null; status: string }[] }>(req, "GET", `/api/v1/budget/periods?fiscal_year_id=${fy.id}`);
+  const fy = await call<{ id: string }>(req, "POST", "/api/v1/finance/fiscal-years", {
+    name: fyName,
+    start_date: `${year}-01-01`,
+    end_date: `${year}-12-31`,
+    envelope_cents: 100_000_000,
+  });
+  const { items } = await call<{ items: { id: string; root_id: string | null; status: string }[] }>(
+    req,
+    "GET",
+    `/api/v1/budget/periods?fiscal_year_id=${fy.id}`,
+  );
   const period = items[0];
   if (period.status === "planning") await call(req, "POST", `/api/v1/budget/periods/${period.id}/open`);
   const r = await newRequest(req, uniq("Portale"));
-  const node = await call<{ id: string }>(req, "POST", "/api/v1/budget/allocations", { period_id: period.id, parent_id: period.root_id, element_id: r.id, amount_cents: 300_000 });
+  const node = await call<{ id: string }>(req, "POST", "/api/v1/budget/allocations", {
+    period_id: period.id,
+    parent_id: period.root_id,
+    element_id: r.id,
+    amount_cents: 300_000,
+  });
   return { fyName, fyId: fy.id, periodId: period.id, key: r.key, nodeId: node.id };
 }
 
@@ -40,14 +54,25 @@ async function nuovoBudget(page: import("@playwright/test").Page, s: Awaited<Ret
 // creazione, prima del salvataggio, quindi si aspetta la risposta dell'API.
 async function savedOnNode(req: APIRequestContext, s: { fyId: string; key: string; nodeId: string }) {
   await expect
-    .poll(async () => {
-      const { items } = await call<{ items: { allocation_id: string | null }[] }>(req, "GET", `/api/v1/finance/budgets?fiscal_year=${s.fyId}&element=${s.key}`);
-      return items[0]?.allocation_id ?? null;
-    }, { timeout: 15_000 })
+    .poll(
+      async () => {
+        const { items } = await call<{ items: { allocation_id: string | null }[] }>(
+          req,
+          "GET",
+          `/api/v1/finance/budgets?fiscal_year=${s.fyId}&element=${s.key}`,
+        );
+        return items[0]?.allocation_id ?? null;
+      },
+      { timeout: 15_000 },
+    )
     .toBe(s.nodeId);
 }
 
-test("collega un budget a un nodo in creazione, vede il residuo e l'avviso, scollega e ricollega", async ({ page, playwright, baseURL }) => {
+test("collega un budget a un nodo in creazione, vede il residuo e l'avviso, scollega e ricollega", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const req = (await apiAs(playwright, baseURL!, "finanza")).req;
   const s = await setup(req);
   await login(page, "finanza");
@@ -84,7 +109,11 @@ test("collega un budget a un nodo in creazione, vede il residuo e l'avviso, scol
   await det.getByRole("button", { name: "Scollega" }).click();
   await det.getByRole("button", { name: "Sì, scollega" }).click();
   await expect(det).toHaveAttribute("data-linked", "no");
-  const dopo = await call<{ items: { allocation_id: string | null }[] }>(req, "GET", `/api/v1/finance/budgets?fiscal_year=${s.fyId}&element=${s.key}`);
+  const dopo = await call<{ items: { allocation_id: string | null }[] }>(
+    req,
+    "GET",
+    `/api/v1/finance/budgets?fiscal_year=${s.fyId}&element=${s.key}`,
+  );
   expect(dopo.items[0].allocation_id).toBeNull();
 
   // Ricollega dal dettaglio.
@@ -133,7 +162,10 @@ test("a 375 px il collegamento si legge senza scorrimento orizzontale", async ({
 
   await page.goto(`/budget?periodo=${s.periodId}`);
   // A questa larghezza l'albero è a carte: si scende nel plafond per vedere il nodo.
-  await page.getByRole("button", { name: /^Scendi/ }).first().click();
+  await page
+    .getByRole("button", { name: /^Scendi/ })
+    .first()
+    .click();
   const row = page.locator("[data-node]").filter({ hasText: s.key }).first();
   await row.getByRole("button", { name: /^Storia di / }).click();
   await page.getByRole("tab", { name: "Budget di progetto" }).click();
@@ -141,7 +173,11 @@ test("a 375 px il collegamento si legge senza scorrimento orizzontale", async ({
   await expectNoHorizontalScroll(page);
 });
 
-test("dalla scheda della richiesta si sceglie il nodo da cui attinge il budget e si scollega", async ({ page, playwright, baseURL }) => {
+test("dalla scheda della richiesta si sceglie il nodo da cui attinge il budget e si scollega", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const req = (await apiAs(playwright, baseURL!, "finanza")).req;
   const s = await setup(req);
   await call(req, "POST", "/api/v1/finance/budgets", { element: s.key, fiscal_year_id: s.fyId, kind: "requested" });
@@ -161,18 +197,36 @@ test("dalla scheda della richiesta si sceglie il nodo da cui attinge il budget e
   await expect(box.getByRole("link", { name: "Apri in Finanza" })).toBeVisible();
 });
 
-test("un solo budget: il nodo si propone dall'unità richiedente, si dichiara e si cambia", async ({ page, playwright, baseURL }) => {
+test("un solo budget: il nodo si propone dall'unità richiedente, si dichiara e si cambia", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const req = (await apiAs(playwright, baseURL!, "finanza")).req;
   const dm = (await apiAs(playwright, baseURL!, "dm")).req;
   const fyName = uniq("ES");
   const year = freshYear();
-  const fy = await call<{ id: string }>(req, "POST", "/api/v1/finance/fiscal-years", { name: fyName, start_date: `${year}-01-01`, end_date: `${year}-12-31`, envelope_cents: 100_000_000 });
-  const { items } = await call<{ items: { id: string; root_id: string | null; status: string }[] }>(req, "GET", `/api/v1/budget/periods?fiscal_year_id=${fy.id}`);
+  const fy = await call<{ id: string }>(req, "POST", "/api/v1/finance/fiscal-years", {
+    name: fyName,
+    start_date: `${year}-01-01`,
+    end_date: `${year}-12-31`,
+    envelope_cents: 100_000_000,
+  });
+  const { items } = await call<{ items: { id: string; root_id: string | null; status: string }[] }>(
+    req,
+    "GET",
+    `/api/v1/budget/periods?fiscal_year_id=${fy.id}`,
+  );
   const period = items[0];
   if (period.status === "planning") await call(req, "POST", `/api/v1/budget/periods/${period.id}/open`);
   const unitName = uniq("Reparto");
   const unit = await call<{ id: string }>(req, "POST", "/api/v1/org/units", { name: unitName, kind: "department" });
-  const node = await call<{ id: string }>(req, "POST", "/api/v1/budget/allocations", { period_id: period.id, parent_id: period.root_id, org_unit_id: unit.id, amount_cents: 5_000_000 });
+  const node = await call<{ id: string }>(req, "POST", "/api/v1/budget/allocations", {
+    period_id: period.id,
+    parent_id: period.root_id,
+    org_unit_id: unit.id,
+    amount_cents: 5_000_000,
+  });
   const r = await newRequest(dm, uniq("Richiesta con unità"));
   await call(dm, "PATCH", `/api/v1/demand/requests/${r.id}`, { requesting_unit_id: unit.id });
 
@@ -189,10 +243,17 @@ test("un solo budget: il nodo si propone dall'unità richiedente, si dichiara e 
   await page.getByLabel(/^Importo/).fill("1000");
   await page.getByRole("button", { name: "Crea la bozza" }).click();
   await expect
-    .poll(async () => {
-      const { items: bs } = await call<{ items: { allocation_id: string | null; allocation_auto: boolean }[] }>(req, "GET", `/api/v1/finance/budgets?fiscal_year=${fy.id}&element=${r.key}`);
-      return bs[0] ? `${bs[0].allocation_id}|${bs[0].allocation_auto}` : "";
-    }, { timeout: 15_000 })
+    .poll(
+      async () => {
+        const { items: bs } = await call<{ items: { allocation_id: string | null; allocation_auto: boolean }[] }>(
+          req,
+          "GET",
+          `/api/v1/finance/budgets?fiscal_year=${fy.id}&element=${r.key}`,
+        );
+        return bs[0] ? `${bs[0].allocation_id}|${bs[0].allocation_auto}` : "";
+      },
+      { timeout: 15_000 },
+    )
     .toBe(`${node.id}|true`);
   // Nel dettaglio la dichiarazione resta; scollegando scompare.
   const det = page.getByRole("region", { name: "Attinge da" });

@@ -10,7 +10,8 @@ export default {
 
   "dafare.value.title": "Benefici e risultati",
   "dafare.value.first": "Primo arrivo in produzione",
-  "dafare.value.intro": "Verifica a 30, 60 e 90 giorni se l’investimento ha raggiunto l’obiettivo. La prima consegna collegata può essere parziale.",
+  "dafare.value.intro":
+    "Verifica a 30, 60 e 90 giorni se l’investimento ha raggiunto l’obiettivo. La prima consegna collegata può essere parziale.",
   "dafare.value.lead": "giorni dalla richiesta",
   "dafare.value.wait": "In attesa di una consegna collegata",
   "dafare.value.empty": "Il responsabile del portafoglio o lo sponsor può definire un indicatore per questa richiesta.",
@@ -35,14 +36,16 @@ export default {
   "dafare.value.baseline": "Valore iniziale",
   "dafare.value.target": "Valore atteso",
   "dafare.value.owner": "Responsabile della misura",
-  "dafare.value.hint": "Lascia vuoto per usare il primo arrivo in produzione. Dopo la prima misura il piano resta invariato.",
+  "dafare.value.hint":
+    "Lascia vuoto per usare il primo arrivo in produzione. Dopo la prima misura il piano resta invariato.",
   "dafare.value.save": "Salva obiettivo",
   "dafare.value.cancel": "Annulla",
   "dafare.value.todo": "Benefici da verificare",
 
   "dafare.focus.top": "Da dove iniziare",
   "dafare.focus.explain": "Come scegliamo le priorità",
-  "dafare.focus.method": "Prima le urgenze critiche e le scadenze superate, poi le attività di oggi, le decisioni e i passaggi obbligatori. A parità di urgenza viene prima la scadenza più vicina. Sono esclusi i passaggi in attesa di altri.",
+  "dafare.focus.method":
+    "Prima le urgenze critiche e le scadenze superate, poi le attività di oggi, le decisioni e i passaggi obbligatori. A parità di urgenza viene prima la scadenza più vicina. Sono esclusi i passaggi in attesa di altri.",
   "dafare.focus.overdue": "Scaduto",
   "dafare.focus.today": "Oggi",
   "dafare.focus.critical": "Criticità alta",
@@ -54,7 +57,8 @@ export default {
   "dafare.focus.median": "Mediana",
   "dafare.focus.slow": "90° percentile",
   "dafare.focus.repeat": "Rientri",
-  "dafare.focus.help": "I tempi misurano le permanenze concluse. Il 90% si è concluso entro il valore della colonna P90. I rientri contano le permanenze ripetute della stessa richiesta nella fase. Il tempo in fase comprende sia il lavoro sia l’attesa.",
+  "dafare.focus.help":
+    "I tempi misurano le permanenze concluse. Il 90% si è concluso entro il valore della colonna P90. I rientri contano le permanenze ripetute della stessa richiesta nella fase. Il tempo in fase comprende sia il lavoro sia l’attesa.",
   "dafare.focus.bottleneck": "Fase con il P90 più lungo",
   "dafare.focus.sim": "Simula uno spostamento",
   "dafare.focus.offset": "Settimane di anticipo (−) o ritardo (+)",
@@ -65,7 +69,8 @@ export default {
   "dafare.focus.missing": "Carico fuori orizzonte o senza stima",
   "dafare.focus.safe": "Nessun conflitto rilevato nei dati disponibili",
   "dafare.focus.lock": "Salva la simulazione",
-  "dafare.focus.limits": "Stima sulle settimane disponibili. I successori slittano solo se la precedenza lo richiede. Verifica le attività senza date. Nessuna modifica al piano operativo.",
+  "dafare.focus.limits":
+    "Stima sulle settimane disponibili. I successori slittano solo se la precedenza lo richiede. Verifica le attività senza date. Nessuna modifica al piano operativo.",
   "dafare.focus.days": "Giorni di sovraccarico",
   "dafare.focus.snapshot": "Ipotesi salvate",
   "dafare.focus.delta": "Previsione e piano attuale",
@@ -102,7 +107,10 @@ export default {
   "dafare.cancel": "Annulla",
   "dafare.empty.title": "Hai finito.",
   "dafare.empty.titleUnowned": "Niente è assegnato a te.",
-  "dafare.unowned.text": { one: "C'è però una vulnerabilità da gestire che nessuno ha in carico.", other: "Ci sono però {count} vulnerabilità da gestire che nessuno ha in carico." },
+  "dafare.unowned.text": {
+    one: "C'è però una vulnerabilità da gestire che nessuno ha in carico.",
+    other: "Ci sono però {count} vulnerabilità da gestire che nessuno ha in carico.",
+  },
   "dafare.unowned.critical": { one: "Una è critica.", other: "{count} sono critiche." },
   "dafare.unowned.link": "Apri le Vulnerabilità",
   "dafare.empty.next": "Prossima seduta di {body}: {when}.",
@@ -118,7 +126,8 @@ export default {
   "dafare.sec.time": "Timesheet e report da inviare",
   "dafare.sec.mentions": "Menzioni",
   "dafare.sec.today": "Oggi",
-  "dafare.hint.decisions": "Aspettano la tua decisione. Con i dati della richiesta sotto gli occhi puoi decidere da qui.",
+  "dafare.hint.decisions":
+    "Aspettano la tua decisione. Con i dati della richiesta sotto gli occhi puoi decidere da qui.",
   "dafare.hint.reviews": "Questionari da compilare o da esaminare per il tuo team.",
   "dafare.hint.verify": "Requisiti realizzati da altri, pronti per la tua verifica.",
   "dafare.hint.impacts": "Perimetri tecnici del tuo team: stima i giorni, poi accetta o rimanda all'analisi.",
@@ -153,10 +162,18 @@ export default {
   "dafare.decision.whyRank": "Perché: punteggio e posizione in graduatoria",
   "dafare.decision.scoreExplained": "Punteggio {score}: lo calcola la scorecard dalle risposte della valutazione.",
   "dafare.decision.positionExplained": "Posizione {pos} di {total} nella graduatoria delle richieste.",
-  "dafare.decision.cumExplained": "Sommando le richieste che la precedono in graduatoria si arriva a {cum}; il budget dell'anno ancora libero è {budget}.",
-  "dafare.decision.cutExplained": "La linea di taglio è il punto della graduatoria dove il budget dell'anno finisce: chi sta sopra entra, chi sta sotto no.",
-  "dafare.decision.reviewsOpen": { one: "{count} valutazione obbligatoria aperta", other: "{count} valutazioni obbligatorie aperte" },
-  "dafare.decision.requirementsOpen": { one: "{count} requisito da accettare", other: "{count} requisiti da accettare" },
+  "dafare.decision.cumExplained":
+    "Sommando le richieste che la precedono in graduatoria si arriva a {cum}; il budget dell'anno ancora libero è {budget}.",
+  "dafare.decision.cutExplained":
+    "La linea di taglio è il punto della graduatoria dove il budget dell'anno finisce: chi sta sopra entra, chi sta sotto no.",
+  "dafare.decision.reviewsOpen": {
+    one: "{count} valutazione obbligatoria aperta",
+    other: "{count} valutazioni obbligatorie aperte",
+  },
+  "dafare.decision.requirementsOpen": {
+    one: "{count} requisito da accettare",
+    other: "{count} requisiti da accettare",
+  },
   "dafare.decision.group": "Decisione su {key}",
   "dafare.decision.approved": "Approva",
   "dafare.decision.conditions": "Con condizioni",
@@ -180,7 +197,10 @@ export default {
   "dafare.review.compile": "Da compilare",
   "dafare.review.exam": "Da esaminare",
   "dafare.review.mandatory": "Obbligatoria",
-  "dafare.review.missing": { one: "Manca {count} risposta obbligatoria", other: "Mancano {count} risposte obbligatorie" },
+  "dafare.review.missing": {
+    one: "Manca {count} risposta obbligatoria",
+    other: "Mancano {count} risposte obbligatorie",
+  },
   "dafare.review.due": "Scade il {date}",
   "dafare.review.late": { one: "In ritardo di {count} giorno", other: "In ritardo di {count} giorni" },
   "dafare.review.openCompile": "Compila",
@@ -240,7 +260,10 @@ export default {
   "dafare.today.overdue": "Scaduto il {date}",
   "dafare.today.none": "Non hai niente di assegnato.",
   "dafare.today.docBozza": "da scrivere e mandare in revisione",
-  "dafare.today.all": { one: "Vedi tutto il lavoro assegnato ({count})", other: "Vedi tutto il lavoro assegnato ({count})" },
+  "dafare.today.all": {
+    one: "Vedi tutto il lavoro assegnato ({count})",
+    other: "Vedi tutto il lavoro assegnato ({count})",
+  },
 
   // Le vecchie code rimandano a «Da fare»
   "dafare.old.banner": "Tutto ciò che aspetta te è ora in un posto solo.",
@@ -259,7 +282,8 @@ export default {
   "dafare.act.silenceAria": "Silenzia gli avvisi di {key}",
   "dafare.act.unsilenceAria": "Riattiva gli avvisi di {key}",
   "dafare.act.silenced": "Silenziato",
-  "dafare.act.silencedHint": "Gli avvisi informativi di questo elemento non arrivano più. Le menzioni e le decisioni arrivano comunque.",
+  "dafare.act.silencedHint":
+    "Gli avvisi informativi di questo elemento non arrivano più. Le menzioni e le decisioni arrivano comunque.",
 
   // Richieste: «Prendi in carico» e responsabile
   "dafare.req.owner": "Responsabile",
@@ -269,7 +293,8 @@ export default {
   "dafare.req.release": "Lascia",
   "dafare.req.select": "Seleziona {key}",
   "dafare.req.selectAll": "Seleziona tutte le richieste mostrate",
-  "dafare.req.selectHint": "Seleziona più richieste per agire su tutte insieme: prendile in carico, assegnale, cambia la fase.",
+  "dafare.req.selectHint":
+    "Seleziona più richieste per agire su tutte insieme: prendile in carico, assegnale, cambia la fase.",
   "dafare.req.takeMine": "Prendi in carico",
   "dafare.req.colOwner": "Responsabile",
 
@@ -277,7 +302,8 @@ export default {
   "dafare.portal.unitFromProfile": "Già compilata con la tua unità: cambiala se la richiesta è per un'altra.",
   "dafare.portal.resume": "Hai già una bozza: ripresa da dove l'avevi lasciata.",
   "dafare.portal.similarTitle": "Richieste simili già aperte",
-  "dafare.portal.similarHint": "Forse qualcuno ha già chiesto la stessa cosa. Aprila e aggiungi un commento invece di duplicarla.",
+  "dafare.portal.similarHint":
+    "Forse qualcuno ha già chiesto la stessa cosa. Aprila e aggiungi un commento invece di duplicarla.",
   "dafare.portal.similarOpen": "Apri {key}",
 
   // Backlog: creazione rapida e sprint
@@ -292,13 +318,22 @@ export default {
   "dafare.change.end": "Scadenza",
   "dafare.change.budget": "Budget",
   "dafare.change.fromTo": "da {from} a {to}",
-  "dafare.change.none": "Chi l'ha chiesta non ha scritto il motivo: apri la change request per vedere il piano proposto.",
+  "dafare.change.none":
+    "Chi l'ha chiesta non ha scritto il motivo: apri la change request per vedere il piano proposto.",
   "dafare.exc.until": "eccezione fino al {date}",
   "dafare.exc.by": "chiesta da {name}",
   "dafare.exc.compensating": "Misure compensative",
   "dafare.exc.noCompensating": "Nessuna indicata.",
-  "dafare.exc.findings": {"one": "{count} vulnerabilità che non si correggerebbe", "other": "{count} vulnerabilità che non si correggerebbero"},
-  "dafare.exc.more": {"one": "e {count} altra: l'elenco completo è nella pagina delle vulnerabilità, tra le eccezioni.", "other": "e altre {count}: l'elenco completo è nella pagina delle vulnerabilità, tra le eccezioni."},
-  "dafare.exc.rejectExplain": "«Respingi» nega l'eccezione: le vulnerabilità tornano da correggere, con la scadenza che avevano.",
-  "dafare.exc.deferExplain": "«Rinvia» non decide: l'eccezione resta in attesa e chi l'ha chiesta riceve la tua motivazione.",
+  "dafare.exc.findings": {
+    one: "{count} vulnerabilità che non si correggerebbe",
+    other: "{count} vulnerabilità che non si correggerebbero",
+  },
+  "dafare.exc.more": {
+    one: "e {count} altra: l'elenco completo è nella pagina delle vulnerabilità, tra le eccezioni.",
+    other: "e altre {count}: l'elenco completo è nella pagina delle vulnerabilità, tra le eccezioni.",
+  },
+  "dafare.exc.rejectExplain":
+    "«Respingi» nega l'eccezione: le vulnerabilità tornano da correggere, con la scadenza che avevano.",
+  "dafare.exc.deferExplain":
+    "«Rinvia» non decide: l'eccezione resta in attesa e chi l'ha chiesta riceve la tua motivazione.",
 } satisfies Source;

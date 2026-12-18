@@ -17,16 +17,26 @@ const COLUMNS: Record<"capabilities" | "dependencies", string> = {
 // Esempi di due righe, copiabili: i nomi si risolvono come nell'import vero (codice o nome).
 const EXAMPLES: Record<"capabilities" | "dependencies", string> = {
   // i18n-ok: file CSV di scambio, uguale in ogni lingua
-  capabilities: "codice;nome;padre;criticita;descrizione;applicazioni\nCAP-1;Pagamenti;;alta;Incassi e bonifici;Portale clienti\nCAP-1.1;Bonifici istantanei;CAP-1;critica;;CRM",
+  capabilities:
+    "codice;nome;padre;criticita;descrizione;applicazioni\nCAP-1;Pagamenti;;alta;Incassi e bonifici;Portale clienti\nCAP-1.1;Bonifici istantanei;CAP-1;critica;;CRM",
   // i18n-ok: file CSV di scambio, uguale in ogni lingua
-  dependencies: "origine;destinazione;tipo;protocollo;criticita\nPortale clienti;Anagrafica;chiama le API di;REST;alta\nCRM;Anagrafica;legge dati da;JDBC;media",
+  dependencies:
+    "origine;destinazione;tipo;protocollo;criticita\nPortale clienti;Anagrafica;chiama le API di;REST;alta\nCRM;Anagrafica;legge dati da;JDBC;media",
 };
 
 /**
  * Import ed export. Con `empty` (la pagina non ha ancora dati) è la via «Importa da CSV» di uno stato
  * vuoto: un esempio di due righe da copiare, niente esportazione, il catalogo JSON in secondo piano.
  */
-export function ImportBlock({ kind, canWrite, empty }: { kind: "capabilities" | "dependencies"; canWrite: boolean; empty?: boolean }) {
+export function ImportBlock({
+  kind,
+  canWrite,
+  empty,
+}: {
+  kind: "capabilities" | "dependencies";
+  canWrite: boolean;
+  empty?: boolean;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const file = useRef<HTMLInputElement>(null);
@@ -88,8 +98,17 @@ export function ImportBlock({ kind, canWrite, empty }: { kind: "capabilities" | 
       {empty && (
         <div className="flex w-full min-w-0 flex-col gap-1">
           <span className="label">{t("altro.eaordine.esempio")}</span>
-          <pre className="m-0 w-full min-w-0 max-w-full overflow-x-auto border border-hair bg-transparent p-2 font-mono text-[12px]" data-testid="esempio-csv">{EXAMPLES[kind]}</pre>
-          <button type="button" className="btn self-start px-2.5 py-1 text-[12px]" onClick={() => void navigator.clipboard?.writeText(EXAMPLES[kind])}>
+          <pre
+            className="m-0 w-full min-w-0 max-w-full overflow-x-auto border border-hair bg-transparent p-2 font-mono text-[12px]"
+            data-testid="esempio-csv"
+          >
+            {EXAMPLES[kind]}
+          </pre>
+          <button
+            type="button"
+            className="btn self-start px-2.5 py-1 text-[12px]"
+            onClick={() => void navigator.clipboard?.writeText(EXAMPLES[kind])}
+          >
             {t("altro.eaordine.copiaEsempio")}
           </button>
         </div>
@@ -110,7 +129,10 @@ export function ImportBlock({ kind, canWrite, empty }: { kind: "capabilities" | 
             />
             {report.errors > 0 && (
               <>
-                , <span className="font-semibold text-danger">{t("altro.ea.import.errorRows", { count: report.errors })}</span>
+                ,{" "}
+                <span className="font-semibold text-danger">
+                  {t("altro.ea.import.errorRows", { count: report.errors })}
+                </span>
               </>
             )}
             .
@@ -125,7 +147,11 @@ export function ImportBlock({ kind, canWrite, empty }: { kind: "capabilities" | 
             ))}
           {report.dry_run && pending && (
             <div className="flex gap-2">
-              <button className="btn btn-primary" disabled={run.isPending || report.created + report.updated === 0} onClick={() => run.mutate({ ...pending, dry: false })}>
+              <button
+                className="btn btn-primary"
+                disabled={run.isPending || report.created + report.updated === 0}
+                onClick={() => run.mutate({ ...pending, dry: false })}
+              >
                 {t("altro.ea.import.confirm")}
               </button>
               <button

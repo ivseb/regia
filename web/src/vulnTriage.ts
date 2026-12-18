@@ -74,7 +74,11 @@ export function segmentiFasi(p: Fasi): Segmento[] {
 /** Le fasi da elencare sotto la barra: quelle con del tempo e quella in corso, anche se appena iniziata. */
 export function legendaFasi(p: Fasi): { fase: Fase; ore: number; inCorso: boolean }[] {
   const corrente = faseInCorso(p.current);
-  return FASI.filter((f) => oreDi(p, f) > 0 || f === corrente).map((f) => ({ fase: f, ore: oreDi(p, f), inCorso: f === corrente }));
+  return FASI.filter((f) => oreDi(p, f) > 0 || f === corrente).map((f) => ({
+    fase: f,
+    ore: oreDi(p, f),
+    inCorso: f === corrente,
+  }));
 }
 
 export type Ambito = { kind: "all" | "allPkg" | "app" | "appPkg"; app: string; pkg: string };
@@ -83,7 +87,11 @@ export type Ambito = { kind: "all" | "allPkg" | "app" | "appPkg"; app: string; p
  * L'ambito di una dichiarazione: tutte le applicazioni o una, tutti i pacchetti o uno.
  * Il nome dell'applicazione è il titolo, altrimenti la chiave.
  */
-export function ambito(st: { application?: string | null; application_key?: string | null; package?: string | null }): Ambito {
+export function ambito(st: {
+  application?: string | null;
+  application_key?: string | null;
+  package?: string | null;
+}): Ambito {
   const app = (st.application ?? "").trim() || (st.application_key ?? "").trim();
   const pkg = (st.package ?? "").trim();
   if (!app) return { kind: pkg ? "allPkg" : "all", app: "", pkg };
@@ -132,19 +140,34 @@ export type Modulo = {
  * Cosa manca al modulo di triage perché si possa inviare: la risposta, l'ambito, il motivo
  * (solo per «non ci riguarda»), la nota e una scadenza futura entro maxDays.
  */
-export function mancaNelModulo(m: Modulo, maxDays: number, now: Date = new Date()): ("status" | "scope" | "justification" | "note" | "until")[] {
+export function mancaNelModulo(
+  m: Modulo,
+  maxDays: number,
+  now: Date = new Date(),
+): ("status" | "scope" | "justification" | "note" | "until")[] {
   const out: ("status" | "scope" | "justification" | "note" | "until")[] = [];
   if (!m.status) out.push("status");
   if (!m.scope) out.push("scope");
   if (m.status === "not_affected" && !m.justification) out.push("justification");
   if (!m.note.trim()) out.push("note");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(m.until) || m.until < piuGiorni(1, now) || m.until > piuGiorni(maxDays, now)) out.push("until");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(m.until) || m.until < piuGiorni(1, now) || m.until > piuGiorni(maxDays, now))
+    out.push("until");
   return out;
 }
 
 /** Il corpo di POST …/vuln/statements dal modulo: senza pacchetto né applicazione se valgono per tutti. */
-export function corpoDichiarazione(cve: string, pkg: string, m: Modulo): {
-  cve: string; package?: string; application?: string; status: string; justification?: string; note: string; until: string;
+export function corpoDichiarazione(
+  cve: string,
+  pkg: string,
+  m: Modulo,
+): {
+  cve: string;
+  package?: string;
+  application?: string;
+  status: string;
+  justification?: string;
+  note: string;
+  until: string;
 } {
   return {
     cve,

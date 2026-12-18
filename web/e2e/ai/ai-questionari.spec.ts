@@ -14,10 +14,17 @@ async function seriousA11y(page: Page): Promise<unknown[]> {
   await page.addScriptTag({ path: axePath });
   return page.evaluate(async () => {
     // @ts-expect-error axe è globale dopo addScriptTag
-    const r = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
+    const r = await window.axe.run(document, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      resultTypes: ["violations"],
+    });
     return r.violations
       .filter((v: { impact: string }) => v.impact === "serious" || v.impact === "critical")
-      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({ id: v.id, help: v.help, targets: v.nodes.slice(0, 5).map((n) => n.target) }));
+      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({
+        id: v.id,
+        help: v.help,
+        targets: v.nodes.slice(0, 5).map((n) => n.target),
+      }));
   });
 }
 
@@ -30,7 +37,10 @@ async function setAI(req: APIRequestContext, on: boolean) {
   const v = await call<{ providers: { id: string }[] }>(req, "GET", "/api/v1/ai/settings");
   for (const p of v.providers) await call(req, "DELETE", `/api/v1/ai/providers/${p.id}`);
   const p = await call<{ id: string }>(req, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Finto e2e" });
-  await call(req, "PUT", "/api/v1/ai/settings", { enabled: true, deep: { provider_id: p.id, model: "finto-approfondito" } });
+  await call(req, "PUT", "/api/v1/ai/settings", {
+    enabled: true,
+    deep: { provider_id: p.id, model: "finto-approfondito" },
+  });
 }
 
 test.describe("Questionari precompilati dall'AI", () => {
@@ -49,9 +59,17 @@ test.describe("Questionari precompilati dall'AI", () => {
     });
     const apps = await call<{ items: { id: string; code: string }[] }>(req, "GET", "/api/v1/architecture/applications");
     const fe = apps.items.find((a) => a.code === "FE")!;
-    const br = await call<{ id: string; key: string }>(req, "POST", "/api/v1/demand/requests", { title: "Area clienti rinnovata" });
-    const imp = await call<{ key: string }>(req, "POST", `/api/v1/demand/requests/${br.key}/impacts`, { application_id: fe.id, estimate_effort_days: 5 });
-    const opened = await call<{ review: { key: string } }>(req, "POST", `/api/v1/elements/${br.id}/reviews`, { type: "design_review", impact: imp.key });
+    const br = await call<{ id: string; key: string }>(req, "POST", "/api/v1/demand/requests", {
+      title: "Area clienti rinnovata",
+    });
+    const imp = await call<{ key: string }>(req, "POST", `/api/v1/demand/requests/${br.key}/impacts`, {
+      application_id: fe.id,
+      estimate_effort_days: 5,
+    });
+    const opened = await call<{ review: { key: string } }>(req, "POST", `/api/v1/elements/${br.id}/reviews`, {
+      type: "design_review",
+      impact: imp.key,
+    });
     REVIEW = opened.review.key;
     await setAI(req, false);
     await req.dispose();

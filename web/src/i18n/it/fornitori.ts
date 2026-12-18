@@ -13,8 +13,10 @@ export default {
   // Gestione (Configurazione → Fornitori e affidamenti).
   "fornitori.gestione.path": "configurazione / fornitori",
   "fornitori.gestione.title": "Fornitori e affidamenti",
-  "fornitori.gestione.intro": "Le persone di un fornitore usano il secondo fattore. Possono lavorare sulle vulnerabilità delle applicazioni affidate alla loro azienda e sugli incarichi personali assegnati dai test di sicurezza. Entrambi gli accessi hanno una scadenza. La responsabilità resta al team interno.",
-  "fornitori.gestione.forbidden": "Per gestire i fornitori serve il permesso di amministrare l'organizzazione o DevSecOps.",
+  "fornitori.gestione.intro":
+    "Le persone di un fornitore usano il secondo fattore. Possono lavorare sulle vulnerabilità delle applicazioni affidate alla loro azienda e sugli incarichi personali assegnati dai test di sicurezza. Entrambi gli accessi hanno una scadenza. La responsabilità resta al team interno.",
+  "fornitori.gestione.forbidden":
+    "Per gestire i fornitori serve il permesso di amministrare l'organizzazione o DevSecOps.",
   "fornitori.gestione.showArchived": "Mostra gli archiviati",
   "fornitori.gestione.add": "Nuovo fornitore",
   "fornitori.gestione.col.supplier": "Fornitore",
@@ -33,7 +35,8 @@ export default {
   "fornitori.gestione.save": "Salva",
   "fornitori.gestione.archivedNote": "Archiviato il {date}: le sue persone non vedono più nulla.",
   "fornitori.gestione.archive.title": "Archivia",
-  "fornitori.gestione.archive.help": "Le persone del fornitore perdono subito l'accesso alle applicazioni; gli affidamenti restano nella storia.",
+  "fornitori.gestione.archive.help":
+    "Le persone del fornitore perdono subito l'accesso alle applicazioni; gli affidamenti restano nella storia.",
   "fornitori.gestione.archive.button": "Archivia il fornitore",
   "fornitori.gestione.archive.confirm": "Sì, archivia",
   "fornitori.gestione.reactivate.title": "Riattiva",
@@ -46,7 +49,8 @@ export default {
   "fornitori.gestione.assign.open": "Affida un'applicazione",
   "fornitori.gestione.assign.application": "Applicazione del catalogo",
   "fornitori.gestione.assign.endsOn": "Fine dell'affidamento",
-  "fornitori.gestione.assign.endsHelp": "Al massimo un anno da oggi. Alla scadenza il fornitore non vede più l'applicazione; per continuare, la si affida di nuovo.",
+  "fornitori.gestione.assign.endsHelp":
+    "Al massimo un anno da oggi. Alla scadenza il fornitore non vede più l'applicazione; per continuare, la si affida di nuovo.",
   "fornitori.gestione.assign.note": "Nota (facoltativa)",
   "fornitori.gestione.assign.save": "Affida",
   "fornitori.gestione.revoke.open": "Revoca",
@@ -65,9 +69,11 @@ export default {
   "fornitori.gestione.invite.email": "Email",
   "fornitori.gestione.invite.name": "Nome e cognome",
   "fornitori.gestione.invite.how": "Come",
-  "fornitori.gestione.invite.modeInvite": "Con un link d'invito: la persona sceglie la password e attiva il secondo fattore.",
+  "fornitori.gestione.invite.modeInvite":
+    "Con un link d'invito: la persona sceglie la password e attiva il secondo fattore.",
   "fornitori.gestione.invite.modeCreate": "Creala subito: la persona riceve un link per scegliere la password.",
-  "fornitori.gestione.invite.mfa": "Al primo accesso Regia chiede di attivare il secondo fattore con un'app di autenticazione.",
+  "fornitori.gestione.invite.mfa":
+    "Al primo accesso Regia chiede di attivare il secondo fattore con un'app di autenticazione.",
   "fornitori.gestione.invite.send": "Invita",
   "fornitori.gestione.invite.create": "Crea",
   "fornitori.gestione.invite.createdNoLink": "Persona creata: entrerà con l'accesso aziendale.",
@@ -136,11 +142,13 @@ export default {
   "fornitori.action.take": "Prendo io",
   "fornitori.action.start": "Inizio",
   "fornitori.action.resolve": "Risolta",
-  "fornitori.criticalNote": "Le falle critiche le chiude chi ne risponde nell'azienda: quando avete finito, ci pensa il team interno.",
+  "fornitori.criticalNote":
+    "Le falle critiche le chiude chi ne risponde nell'azienda: quando avete finito, ci pensa il team interno.",
   "fornitori.result.take": "Fatto: risulta presa in carico da te.",
   "fornitori.result.start": "Fatto: risulta in correzione.",
   "fornitori.result.resolve": "Fatto: segnata come risolta.",
-  "fornitori.result.reserved": "Questa la chiude chi ne risponde nell'azienda: le falle critiche non le chiude il fornitore.",
+  "fornitori.result.reserved":
+    "Questa la chiude chi ne risponde nell'azienda: le falle critiche non le chiude il fornitore.",
   "fornitori.result.none": "Nessun cambiamento: qualcuno l'aveva già spostata. L'elenco è aggiornato.",
 
   // Applicazioni affidate.
@@ -163,8 +171,10 @@ export default {
   "fornitori.detail.who": "Chi ci lavora",
   "fornitori.detail.severity": "Gravità",
   "fornitori.detail.what": "Cosa fare",
-  "fornitori.detail.whatUpdate": "Aggiornate {package} alla versione {version} (o successiva), poi rilasciate: alla prossima analisi Regia vede la correzione.",
-  "fornitori.detail.whatManual": "Non c'è una versione che la corregge da sola: va corretta nel codice o nella configurazione. Se serve, chiedete al team interno.",
+  "fornitori.detail.whatUpdate":
+    "Aggiornate {package} alla versione {version} (o successiva), poi rilasciate: alla prossima analisi Regia vede la correzione.",
+  "fornitori.detail.whatManual":
+    "Non c'è una versione che la corregge da sola: va corretta nel codice o nella configurazione. Se serve, chiedete al team interno.",
   "fornitori.detail.nothingToDo": "Non c'è altro da fare: il problema è chiuso.",
   "fornitori.detail.tech": "Dettagli tecnici",
   "fornitori.detail.id": "Identificativo",
@@ -198,12 +208,15 @@ export default {
   "fornitori.notices.unreadSr": "Da leggere:",
   "fornitori.notices.more": "Mostra i precedenti",
   "fornitori.profile.title": "Profilo",
-  "fornitori.profile.mfa": "Per le persone dei fornitori il secondo fattore è sempre obbligatorio: se cambiate telefono, usate un codice di recupero o chiedete all'azienda di reimpostarlo.",
+  "fornitori.profile.mfa":
+    "Per le persone dei fornitori il secondo fattore è sempre obbligatorio: se cambiate telefono, usate un codice di recupero o chiedete all'azienda di reimpostarlo.",
   "fornitori.work.title": "Incarichi esterni",
   "fornitori.work.new": "Affida il test a una persona",
-  "fornitori.work.noPeople": "Serve una persona attiva di un fornitore. Chi amministra i fornitori può invitarla da Configurazione → Fornitori e affidamenti.",
+  "fornitori.work.noPeople":
+    "Serve una persona attiva di un fornitore. Chi amministra i fornitori può invitarla da Configurazione → Fornitori e affidamenti.",
   "fornitori.work.noChanges": "Serve un change accessibile che riguardi almeno una delle applicazioni del test.",
-  "fornitori.work.hint": "Al destinatario arriveranno solo il perimetro, i materiali riportati qui e la scadenza. Nessun accesso aggiuntivo ad applicazioni, documenti o change. Il rapporto approvato resterà collegato al change.",
+  "fornitori.work.hint":
+    "Al destinatario arriveranno solo il perimetro, i materiali riportati qui e la scadenza. Nessun accesso aggiuntivo ad applicazioni, documenti o change. Il rapporto approvato resterà collegato al change.",
   "fornitori.work.person": "Fornitore e destinatario",
   "fornitori.work.change": "Change da documentare",
   "fornitori.work.choose": "Seleziona…",
@@ -211,7 +224,8 @@ export default {
   "fornitori.work.invalidDate": "Scegli una scadenza futura entro 366 giorni.",
   "fornitori.work.scope": "Perimetro e attività richieste",
   "fornitori.work.materials": "Materiali autorizzati, testo facoltativo",
-  "fornitori.work.confirm": "Ho verificato destinatario, scadenza e testi. Autorizzo la condivisione di questi contenuti.",
+  "fornitori.work.confirm":
+    "Ho verificato destinatario, scadenza e testi. Autorizzo la condivisione di questi contenuti.",
   "fornitori.work.assign": "Conferisci incarico",
   "fornitori.work.revoked": "Incarico revocato",
   "fornitori.work.approved": "Rapporto approvato",
@@ -229,7 +243,8 @@ export default {
   "fornitori.work.confirmRevoke": "Conferma revoca",
   "fornitori.work.reports": "Rapporti di sicurezza approvati",
   "fornitori.work.mine": "I miei test di sicurezza",
-  "fornitori.work.externalHint": "Ogni incarico è personale. L’accesso termina alla scadenza, alla revoca o alla chiusura del lavoro. Dopo l’invio il rapporto resta invariato.",
+  "fornitori.work.externalHint":
+    "Ogni incarico è personale. L’accesso termina alla scadenza, alla revoca o alla chiusura del lavoro. Dopo l’invio il rapporto resta invariato.",
   "fornitori.work.report": "Rapporto da consegnare",
   "fornitori.work.deliver": "Consegna rapporto",
   "fornitori.work.confirmReturn": "Conferma l’invio definitivo",

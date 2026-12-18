@@ -25,7 +25,12 @@ export function fmtDate(v: Dateish, opts?: Intl.DateTimeFormatOptions): string {
 /** Data e ora con giorno, mese e anno a cifre e ora a due cifre. */
 export function fmtDateTime(v: Dateish, opts?: Intl.DateTimeFormatOptions): string {
   const d = asDate(v);
-  return d ? d.toLocaleString(loc(), opts ?? { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+  return d
+    ? d.toLocaleString(
+        loc(),
+        opts ?? { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" },
+      )
+    : "—";
 }
 
 export function fmtTime(v: Dateish, opts?: Intl.DateTimeFormatOptions): string {

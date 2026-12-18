@@ -3,7 +3,11 @@
 import { test, expect } from "@playwright/test";
 import { apiAs, call, login, newRequest, scegli, uniq } from "../fixtures";
 
-test("importa le ore da un CSV: prova con l'errore di una riga, conferma, ore visibili, annullamento", async ({ page, playwright, baseURL }) => {
+test("importa le ore da un CSV: prova con l'errore di una riga, conferma, ore visibili, annullamento", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const req = (await apiAs(playwright, baseURL!, "finanza")).req;
   const r = await newRequest(req, uniq("Portale ore"));
   const nome = uniq("Ore timesheet");
@@ -26,7 +30,10 @@ test("importa le ore da un CSV: prova con l'errore di una riga, conferma, ore vi
   await login(page, "finanza");
   await page.goto("/configurazione/import?cosa=costi");
   await page.getByTestId("import-target").getByRole("button", { name: "Ore" }).click();
-  await expect(page.getByTestId("import-target").getByRole("button", { name: "Ore" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("import-target").getByRole("button", { name: "Ore" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 
   await scegli(page.getByRole("combobox", { name: "Profilo di mappatura" }), nome);
   await page.getByLabel("File CSV").setInputFiles({ name: "ore.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
@@ -47,15 +54,26 @@ test("importa le ore da un CSV: prova con l'errore di una riga, conferma, ore vi
 
   // Le ore sono sull'elemento (90 minuti = 1,5 ore) e l'import compare tra i recenti, annullabile.
   await expect
-    .poll(async () => {
-      const { items } = await call<{ items: { hours: number }[] }>(req, "GET", `/api/v1/finance/work-logs?element=${r.key}`);
-      return items.reduce((n, x) => n + x.hours, 0);
-    }, { timeout: 15_000 })
+    .poll(
+      async () => {
+        const { items } = await call<{ items: { hours: number }[] }>(
+          req,
+          "GET",
+          `/api/v1/finance/work-logs?element=${r.key}`,
+        );
+        return items.reduce((n, x) => n + x.hours, 0);
+      },
+      { timeout: 15_000 },
+    )
     .toBe(1.5);
   const recenti = page.getByRole("row", { name: /ore\.csv/ }).first();
   await expect(recenti).toContainText(/importato/);
   await recenti.getByRole("button", { name: "Annulla" }).click();
   await expect
-    .poll(async () => (await call<{ items: unknown[] }>(req, "GET", `/api/v1/finance/work-logs?element=${r.key}`)).items.length, { timeout: 15_000 })
+    .poll(
+      async () =>
+        (await call<{ items: unknown[] }>(req, "GET", `/api/v1/finance/work-logs?element=${r.key}`)).items.length,
+      { timeout: 15_000 },
+    )
     .toBe(0);
 });

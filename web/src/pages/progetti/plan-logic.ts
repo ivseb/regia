@@ -45,7 +45,9 @@ export function cascadeFrom(items: PlanItem[], spans: Map<string, Span>, id: str
   const out = new Map(spans);
   const byId = new Map(items.map((i) => [i.id, i]));
   const dependents = new Map<string, { to: string; kind: DepKind; lag: number }[]>();
-  for (const i of items) for (const d of i.deps) dependents.set(d.id, [...(dependents.get(d.id) ?? []), { to: i.id, kind: d.kind, lag: d.lag }]);
+  for (const i of items)
+    for (const d of i.deps)
+      dependents.set(d.id, [...(dependents.get(d.id) ?? []), { to: i.id, kind: d.kind, lag: d.lag }]);
   const queue = [id];
   for (let steps = 0; queue.length && steps < 10_000; steps++) {
     const cur = queue.shift()!;
@@ -119,7 +121,13 @@ export function rowHeight(r: Row): number {
 }
 
 /** Voci di una fase (o «senza fase»): work package e milestone in ordine di inizio, con le loro attività sotto. */
-export function itemsByPhase(phases: Phase[], items: PlanItem[], spans: Map<string, Span>, ghost: Map<string, Span>, withAdd: boolean): Row[] {
+export function itemsByPhase(
+  phases: Phase[],
+  items: PlanItem[],
+  spans: Map<string, Span>,
+  ghost: Map<string, Span>,
+  withAdd: boolean,
+): Row[] {
   const known = new Set(phases.map((p) => p.id));
   const byId = new Map(items.map((i) => [i.id, i]));
   const startOf = (i: PlanItem) => (spans.get(i.id) ?? ghost.get(i.id))?.s ?? Infinity;
@@ -133,7 +141,9 @@ export function itemsByPhase(phases: Phase[], items: PlanItem[], spans: Map<stri
   const rows: Row[] = [];
   const group = (phase: Phase | null) => {
     const id = phase?.id ?? null;
-    const mine = tops.filter((i) => (i.phase_id && known.has(i.phase_id) ? i.phase_id : null) === id).sort((a, b) => startOf(a) - startOf(b));
+    const mine = tops
+      .filter((i) => (i.phase_id && known.has(i.phase_id) ? i.phase_id : null) === id)
+      .sort((a, b) => startOf(a) - startOf(b));
     rows.push({ k: "phase", phase, id: id ?? "none" });
     for (const w of mine) {
       rows.push({ k: "item", it: w, depth: 0 });
@@ -167,14 +177,20 @@ export function envelope(items: PlanItem[], spans: Map<string, Span>): Span | nu
  * Perché il modo di consegna di un work package non si può cambiare: l'epic è già sulla board (agile) o ci
  * sono già attività (a cascata). Rispecchia modeChangeAllowed in internal/modules/projects/items.go.
  */
-export function modeLock(it: Pick<PlanItem, "id" | "delivery_mode" | "epics">, items: PlanItem[]): "epic" | "activities" | null {
+export function modeLock(
+  it: Pick<PlanItem, "id" | "delivery_mode" | "epics">,
+  items: PlanItem[],
+): "epic" | "activities" | null {
   if (it.delivery_mode === "agile" && it.epics.length > 0) return "epic";
-  if (it.delivery_mode === "waterfall" && items.some((x) => x.kind === "plan_activity" && x.parent_id === it.id)) return "activities";
+  if (it.delivery_mode === "waterfall" && items.some((x) => x.kind === "plan_activity" && x.parent_id === it.id))
+    return "activities";
   return null;
 }
 
 /** Durata proposta per una voce senza date, in giorni lavorativi. */
 export function proposedDuration(i: PlanItem): number {
   if (i.kind === "milestone") return 1;
-  return i.estimate_effort_days && i.estimate_effort_days > 0 ? Math.max(1, Math.ceil(i.estimate_effort_days / ((i.team_capacity > 0 ? i.team_capacity : 5) / 5))) : 5;
+  return i.estimate_effort_days && i.estimate_effort_days > 0
+    ? Math.max(1, Math.ceil(i.estimate_effort_days / ((i.team_capacity > 0 ? i.team_capacity : 5) / 5)))
+    : 5;
 }

@@ -38,7 +38,8 @@ export type OpenApproval = {
 
 export const approvazioniApi = {
   open: () => call<{ items: OpenApproval[] }>("GET", "/approvals/open"),
-  withdraw: (requestId: string, reason: string) => call<void>("POST", `/approvals/requests/${q(requestId)}/withdraw`, { reason }),
+  withdraw: (requestId: string, reason: string) =>
+    call<void>("POST", `/approvals/requests/${q(requestId)}/withdraw`, { reason }),
   /** Il sollecito risponde con i nomi di chi l'ha ricevuto (L8). */
   remind: (requestId: string) => call<{ to: string[] }>("POST", `/approvals/requests/${q(requestId)}/remind`),
 };

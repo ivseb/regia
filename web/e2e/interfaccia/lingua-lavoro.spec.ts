@@ -9,7 +9,8 @@ test.use({ locale: "en-US" });
 
 // «Salva» e «Modifica» restano fuori: vengono da ViewsBar e fields.tsx, non convertiti qui.
 // Parole italiane che non devono comparire nel contenuto della pagina (il menu è della shell).
-const ITALIANO = /\b(Annulla|Aggiungi|Elimina|Nessun[aoi]?|Settimana|Filtri|Assegnat[aoi]|Scadenza|Torna|Avanti|Indietro|Conferma|Allegat[oi]|Commenti)\b/;
+const ITALIANO =
+  /\b(Annulla|Aggiungi|Elimina|Nessun[aoi]?|Settimana|Filtri|Assegnat[aoi]|Scadenza|Torna|Avanti|Indietro|Conferma|Allegat[oi]|Commenti)\b/;
 
 async function senzaItaliano(page: Page, dove: string) {
   const testo = await page.locator("main").first().innerText();

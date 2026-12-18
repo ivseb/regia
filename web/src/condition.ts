@@ -42,12 +42,18 @@ function parseMatcher(s: string): Matcher {
   if (absentWords.has(ls)) return { ...base, op: "absent" };
   if (trueWords.has(ls)) return { ...base, op: "bool", b: true };
   if (falseWords.has(ls)) return { ...base, op: "bool", b: false };
-  for (const [p, op] of [[">=", "ge"], ["<=", "le"], [">", "gt"], ["<", "lt"]] as const) {
+  for (const [p, op] of [
+    [">=", "ge"],
+    ["<=", "le"],
+    [">", "gt"],
+    ["<", "lt"],
+  ] as const) {
     if (s.startsWith(p)) {
       const v = s.slice(p.length).trim();
       if (!v) throw new Error(tr("configurazione.processEditor.cond.missingAfter", { op: p }));
       const n = parseNumber(v);
-      if (n == null && !isDate(v)) throw new Error(tr("configurazione.processEditor.cond.notNumberOrDate", { value: v }));
+      if (n == null && !isDate(v))
+        throw new Error(tr("configurazione.processEditor.cond.notNumberOrDate", { value: v }));
       return { op, raw: v, num: n ?? 0, isNum: n != null, b: false };
     }
   }
@@ -92,11 +98,13 @@ export function parseCondition(src: string): Condition {
       const lw = w.toLowerCase();
       if (quoted) throw new Error(tr("configurazione.processEditor.cond.valueNoField", { word: w }));
       if (lw === "oppure" || lw === "or") {
-        if (cur.length === 0 || neg) throw new Error(tr("configurazione.processEditor.cond.noConditionBefore", { word: w }));
+        if (cur.length === 0 || neg)
+          throw new Error(tr("configurazione.processEditor.cond.noConditionBefore", { word: w }));
         c.alts.push(cur);
         cur = [];
       } else if (lw === "non" || lw === "not") neg = !neg;
-      else if (lw !== "e" && lw !== "and") throw new Error(tr("configurazione.processEditor.cond.expectedClause", { pos: start + 1, word: w }));
+      else if (lw !== "e" && lw !== "and")
+        throw new Error(tr("configurazione.processEditor.cond.expectedClause", { pos: start + 1, word: w }));
       continue;
     }
     pos++; // ':'
@@ -344,9 +352,27 @@ export function proposedOutcome(percent: number, th: Threshold[] | undefined): s
  * dell'elemento e le risposte visibili che vengono prima. */
 export function evaluate(def: QDefinition, facts: Facts, answers: Record<string, unknown>): QEvaluation {
   const f: Facts = { ...facts };
-  const ev: QEvaluation = { sections: {}, visible: {}, total: 0, answered: 0, required: 0, missing: [], derived: [], derived_requirements: [], scored: false, score: 0, max_score: 0, percent: 0 };
+  const ev: QEvaluation = {
+    sections: {},
+    visible: {},
+    total: 0,
+    answered: 0,
+    required: 0,
+    missing: [],
+    derived: [],
+    derived_requirements: [],
+    scored: false,
+    score: 0,
+    max_score: 0,
+    percent: 0,
+  };
   for (const s of def.sections ?? []) {
-    const st: SectionState = { visible: !s.visible_when || evalCondition(compiled(s.visible_when), f), total: 0, answered: 0, missing: 0 };
+    const st: SectionState = {
+      visible: !s.visible_when || evalCondition(compiled(s.visible_when), f),
+      total: 0,
+      answered: 0,
+      missing: 0,
+    };
     for (const q of s.questions ?? []) {
       const vis = st.visible && (!q.visible_when || evalCondition(compiled(q.visible_when), f));
       ev.visible[q.key] = vis;
@@ -377,7 +403,8 @@ export function evaluate(def: QDefinition, facts: Facts, answers: Record<string,
   }
   for (const r of def.derivations ?? []) {
     if (!evalCondition(compiled(r.when), f)) continue;
-    if (r.kind === "requirement") ev.derived_requirements.push({ ...r, category: r.category || "Requisito", method: r.method ?? "manual" });
+    if (r.kind === "requirement")
+      ev.derived_requirements.push({ ...r, category: r.category || "Requisito", method: r.method ?? "manual" });
     else ev.derived.push(r);
   }
   if (ev.scored && ev.max_score! > 0) {

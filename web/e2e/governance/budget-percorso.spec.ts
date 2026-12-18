@@ -14,8 +14,17 @@ function freshYear() {
 async function setup(req: APIRequestContext, admin: APIRequestContext) {
   const fyName = uniq("ES guidato");
   const year = freshYear();
-  const fy = await call<{ id: string }>(req, "POST", "/api/v1/finance/fiscal-years", { name: fyName, start_date: `${year}-01-01`, end_date: `${year}-12-31`, envelope_cents: 50_000_000 });
-  const { items } = await call<{ items: { id: string; status: string }[] }>(req, "GET", `/api/v1/budget/periods?fiscal_year_id=${fy.id}`);
+  const fy = await call<{ id: string }>(req, "POST", "/api/v1/finance/fiscal-years", {
+    name: fyName,
+    start_date: `${year}-01-01`,
+    end_date: `${year}-12-31`,
+    envelope_cents: 50_000_000,
+  });
+  const { items } = await call<{ items: { id: string; status: string }[] }>(
+    req,
+    "GET",
+    `/api/v1/budget/periods?fiscal_year_id=${fy.id}`,
+  );
   if (items[0].status === "planning") await call(req, "POST", `/api/v1/budget/periods/${items[0].id}/open`);
   const title = uniq("Richiesta da finanziare");
   const r = await newRequest(admin, title);
@@ -23,7 +32,11 @@ async function setup(req: APIRequestContext, admin: APIRequestContext) {
   return { fyName, fyId: fy.id, title, ...r };
 }
 
-test("dalla richiesta al budget in approvazione: richiesta ed esercizio già scelti, un solo invio", async ({ page, playwright, baseURL }) => {
+test("dalla richiesta al budget in approvazione: richiesta ed esercizio già scelti, un solo invio", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "finanza");
   const s = await setup(req, (await apiAs(playwright, baseURL!, "admin")).req);
   await login(page, "finanza");
@@ -43,7 +56,11 @@ test("dalla richiesta al budget in approvazione: richiesta ed esercizio già sce
   await form.getByRole("button", { name: "Crea e invia in approvazione" }).click();
   await expect(form).toHaveCount(0);
 
-  const { items } = await call<{ items: { fiscal_year_id: string; status: string; total_cents: number }[] }>(req, "GET", `/api/v1/finance/budgets?element=${s.key}&all=true`);
+  const { items } = await call<{ items: { fiscal_year_id: string; status: string; total_cents: number }[] }>(
+    req,
+    "GET",
+    `/api/v1/finance/budgets?element=${s.key}&all=true`,
+  );
   expect(items).toHaveLength(1);
   expect(items[0].fiscal_year_id).toBe(s.fyId);
   expect(["submitted", "approved"]).toContain(items[0].status);
@@ -55,12 +72,21 @@ test("dalla richiesta al budget in approvazione: richiesta ed esercizio già sce
   await expect(page.getByTestId("prepara-budget")).toHaveCount(0);
 });
 
-test("una bozza lasciata a metà si riapre dalla richiesta, pronta da inviare", async ({ page, playwright, baseURL }) => {
+test("una bozza lasciata a metà si riapre dalla richiesta, pronta da inviare", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "finanza");
   const s = await setup(req, (await apiAs(playwright, baseURL!, "admin")).req);
   const ov = await call<{ categories: { id: string; code: string }[] }>(req, "GET", "/api/v1/finance/overview");
   const cat = (ov.categories.find((c) => c.code === "CONS") ?? ov.categories[0]).id;
-  await call(req, "POST", "/api/v1/finance/budgets", { element: s.key, fiscal_year_id: s.fyId, kind: "requested", lines: [{ cost_category_id: cat, amount_cents: 200_000 }] });
+  await call(req, "POST", "/api/v1/finance/budgets", {
+    element: s.key,
+    fiscal_year_id: s.fyId,
+    kind: "requested",
+    lines: [{ cost_category_id: cat, amount_cents: 200_000 }],
+  });
 
   await login(page, "finanza");
   await page.goto(`/e/${s.key}?scheda=dettagli`);
@@ -73,6 +99,10 @@ test("una bozza lasciata a metà si riapre dalla richiesta, pronta da inviare", 
   await expect(page.getByTestId("nuovo-budget")).toHaveCount(0);
   await detail.getByRole("button", { name: "Invia in approvazione" }).click();
   await expect
-    .poll(async () => (await call<{ items: { status: string }[] }>(req, "GET", `/api/v1/finance/budgets?element=${s.key}&all=true`)).items[0]?.status)
+    .poll(
+      async () =>
+        (await call<{ items: { status: string }[] }>(req, "GET", `/api/v1/finance/budgets?element=${s.key}&all=true`))
+          .items[0]?.status,
+    )
     .not.toBe("draft");
 });

@@ -38,7 +38,12 @@ export type CalChange = {
   applications: { id: string; code: string; name: string }[];
 };
 
-export type CalConflict = { kind: "blackout" | "overlap" | "no_meeting"; changes: string[]; blackout?: string; message: string };
+export type CalConflict = {
+  kind: "blackout" | "overlap" | "no_meeting";
+  changes: string[];
+  blackout?: string;
+  message: string;
+};
 
 /** Un rilascio pianificato nel calendario: il giorno previsto e, se si sa, la finestra (dal change o dal piano). */
 export type CalRelease = {

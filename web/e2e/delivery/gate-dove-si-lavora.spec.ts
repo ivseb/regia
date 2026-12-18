@@ -17,9 +17,16 @@ test("il change ha la scheda «Gate di rilascio», con le versioni collegate", a
   const policies = "/api/v1/devsecops/gate/policies/";
   const rule = { kind: "change_approved", enabled: true, level: "block", params: { phases: [], require_change: true } };
   for (const target of [env, "collaudo"]) {
-    await call(page.request, "PUT", policies + target, { mode: "block", rules: [rule], override_enabled: true, override_hours: 24 });
+    await call(page.request, "PUT", policies + target, {
+      mode: "block",
+      rules: [rule],
+      override_enabled: true,
+      override_hours: 24,
+    });
   }
-  await call(page.request, "POST", "/api/v1/architecture/applications/import", { csv: "codice;nome;criticita\nVT;Vendite;media\n" });
+  await call(page.request, "POST", "/api/v1/architecture/applications/import", {
+    csv: "codice;nome;criticita\nVT;Vendite;media\n",
+  });
   const apps = await call<{ items: { key: string }[] }>(page.request, "GET", "/api/v1/architecture/applications");
   const c = await call(page.request, "POST", "/api/v1/changes", { title: uniq("Gate sul change"), class: "Normale" });
 
@@ -32,7 +39,12 @@ test("il change ha la scheda «Gate di rilascio», con le versioni collegate", a
   await expect(page.getByText("Nessuna versione è ancora collegata a questo change")).toBeVisible();
 
   // Con un rilascio pianificato per quel change: una cella per versione e ambiente, con la frase unica.
-  await call(page.request, "POST", "/api/v1/devsecops/release-plans", { version: "9.8.7", application: apps.items[0].key, change: c.number, environment: env });
+  await call(page.request, "POST", "/api/v1/devsecops/release-plans", {
+    version: "9.8.7",
+    application: apps.items[0].key,
+    change: c.number,
+    environment: env,
+  });
   await page.goto(`/e/${c.key}?scheda=gate`);
   const frase = page.getByTestId("gate-frase").first();
   await expect(frase).toBeVisible();
@@ -50,7 +62,12 @@ test("il change ha la scheda «Gate di rilascio», con le versioni collegate", a
   await expect(page.getByTestId("gate-prova-apri")).toHaveCount(0);
   // Il pannello valuta al massimo 12 combinazioni e avvisa se il quadro è parziale.
   for (let i = 0; i < 12; i++) {
-    await call(page.request, "POST", "/api/v1/devsecops/release-plans", { version: "9.9." + i, application: apps.items[0].key, change: c.number, environment: env });
+    await call(page.request, "POST", "/api/v1/devsecops/release-plans", {
+      version: "9.9." + i,
+      application: apps.items[0].key,
+      change: c.number,
+      environment: env,
+    });
   }
   await page.reload();
   await expect(page.getByTestId("gate-parziale")).toBeVisible();
@@ -58,7 +75,9 @@ test("il change ha la scheda «Gate di rilascio», con le versioni collegate", a
   await expectNoHorizontalScroll(page);
 });
 
-test("applicazione: «Prova per» versione e istante, con «Chiedi override» e a 375 px senza scorrimento", async ({ page }) => {
+test("applicazione: «Prova per» versione e istante, con «Chiedi override» e a 375 px senza scorrimento", async ({
+  page,
+}) => {
   await login(page, "admin");
   const d = await call<Decisions>(page.request, "GET", "/api/v1/devsecops/gate/decisions?limit=50");
   test.skip(d.items.length === 0, "nessuna decisione del gate nei dati demo");
@@ -67,7 +86,8 @@ test("applicazione: «Prova per» versione e istante, con «Chiedi override» e 
   await expect(page.getByTestId("gate-frase").first()).toBeVisible();
   await expect(page.getByRole("button", { name: /Mostra i motivi \(/ })).toHaveCount(0);
   // Se non si sa quale versione valutare, non dice «bloccato»: chiede versione e change.
-  for (const n of await page.getByTestId("gate-serve-versione").all()) await expect(n).toContainText("Indica la versione e il change");
+  for (const n of await page.getByTestId("gate-serve-versione").all())
+    await expect(n).toContainText("Indica la versione e il change");
 
   await page.getByTestId("gate-prova-apri").first().click();
   const form = page.getByTestId("gate-prova").first();
@@ -106,7 +126,8 @@ test("i motivi del gate non rimandano a schede che non esistono", async ({ page 
     await expect(page.getByTestId("gate-frase").first()).toBeVisible();
     const motivi = page.getByRole("button", { name: "Motivi", exact: true });
     while ((await motivi.count()) > 0) await motivi.first().click(); // ogni clic lo trasforma in «Nascondi»
-    for (const a of await page.getByRole("link", { name: "Apri", exact: true }).all()) hrefs.add((await a.getAttribute("href")) ?? "");
+    for (const a of await page.getByRole("link", { name: "Apri", exact: true }).all())
+      hrefs.add((await a.getAttribute("href")) ?? "");
   }
   for (const h of hrefs) {
     // I progetti non hanno né il gate né i requisiti; il change ha la finestra nella scheda «Change» (che si apre da sola).
@@ -115,7 +136,9 @@ test("i motivi del gate non rimandano a schede che non esistono", async ({ page 
   }
 });
 
-test("decisioni del gate: pagina propria, blocchi aperti in cima, collegamento da «Pianifica un rilascio»", async ({ page }) => {
+test("decisioni del gate: pagina propria, blocchi aperti in cima, collegamento da «Pianifica un rilascio»", async ({
+  page,
+}) => {
   await login(page, "admin");
   await page.goto("/rilasci?elenco=1");
   await expect(page.getByRole("region", { name: "Gate di rilascio" })).toHaveCount(0);

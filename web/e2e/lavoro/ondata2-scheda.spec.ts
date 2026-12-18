@@ -9,12 +9,20 @@ const MOBILE = { width: 375, height: 812 };
 
 type Rank = { items: { key: string; position: number }[]; cut: number | null };
 
-test("richiesta: si apre sulla sintesi, con i numeri della graduatoria e cosa manca", async ({ page, playwright, baseURL }) => {
+test("richiesta: si apre sulla sintesi, con i numeri della graduatoria e cosa manca", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "pmo");
   const rk = await call<Rank>(req, "GET", "/api/v1/portfolio/ranking");
   const me = rk.items.find((i) => i.key === "DEM-5")!;
   expect(me).toBeTruthy();
-  const sum = await call<{ rank: { position: number; total: number }; missing: { kind: string }[] }>(req, "GET", "/api/v1/elements/DEM-5/summary");
+  const sum = await call<{ rank: { position: number; total: number }; missing: { kind: string }[] }>(
+    req,
+    "GET",
+    "/api/v1/elements/DEM-5/summary",
+  );
   // Una sola fonte: la posizione della sintesi è quella della graduatoria.
   expect(sum.rank.position).toBe(me.position);
   expect(sum.rank.total).toBe(rk.items.length);
@@ -34,7 +42,11 @@ test("richiesta: si apre sulla sintesi, con i numeri della graduatoria e cosa ma
   await expect(page.getByRole("tab", { name: /Approvazioni/ })).toHaveAttribute("aria-selected", "true");
 });
 
-test("apertura predefinita per ruolo: la decisione in attesa batte la sintesi", async ({ page, playwright, baseURL }) => {
+test("apertura predefinita per ruolo: la decisione in attesa batte la sintesi", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   // Una richiesta propria in approvazione (sotto 50 k€ decide lo sponsor): DEM-3 della demo è già
   // approvata dal comitato (scripts/dev-demo-progetto.sh).
   const r = await apiAs(playwright, baseURL!, "richiedente");
@@ -42,10 +54,16 @@ test("apertura predefinita per ruolo: la decisione in attesa batte la sintesi", 
   await r.req.dispose();
   const dm = await apiAs(playwright, baseURL!, "dm");
   await advance(dm.req, id, "Triage", "Valutazione");
-  await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, { estimate_low_cents: 2_000_000, estimate_high_cents: 3_000_000 });
+  await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, {
+    estimate_low_cents: 2_000_000,
+    estimate_high_cents: 3_000_000,
+  });
   await advance(dm.req, id, "Prioritizzazione");
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
-  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" } });
+  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
+    version: el.element.version,
+    fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
+  });
   await budgetApprovato(playwright, baseURL!, key); // in Approvazione con il budget approvato (N2)
   await advance(dm.req, id, "Approvazione");
   await dm.req.dispose();
@@ -61,10 +79,22 @@ test("apertura predefinita per ruolo: la decisione in attesa batte la sintesi", 
   await expect(page.getByRole("tab", { name: "Attività" })).toHaveAttribute("aria-selected", "true");
 });
 
-test("applicazione 360: ciò che richiede azione in cima, numeri uguali alle pagine di dettaglio", async ({ page, playwright, baseURL }) => {
+test("applicazione 360: ciò che richiede azione in cima, numeri uguali alle pagine di dettaglio", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const dash = await call<{ kpis: { critical_open: number; overdue: number } }>(req, "GET", "/api/v1/devsecops/vuln/dashboard?application=ARC-6");
-  const a = await call<{ vulns: { critical_open: number; overdue: number }; actions: { kind: string }[] }>(req, "GET", "/api/v1/architecture/applications/ARC-6/360");
+  const dash = await call<{ kpis: { critical_open: number; overdue: number } }>(
+    req,
+    "GET",
+    "/api/v1/devsecops/vuln/dashboard?application=ARC-6",
+  );
+  const a = await call<{ vulns: { critical_open: number; overdue: number }; actions: { kind: string }[] }>(
+    req,
+    "GET",
+    "/api/v1/architecture/applications/ARC-6/360",
+  );
   expect(a.vulns.critical_open).toBe(dash.kpis.critical_open);
   expect(a.vulns.overdue).toBe(dash.kpis.overdue);
 
@@ -75,13 +105,25 @@ test("applicazione 360: ciò che richiede azione in cima, numeri uguali alle pag
   const attention = panel.getByRole("region", { name: "Richiede azione" });
   await expect(attention).toBeVisible();
   if (dash.kpis.critical_open > 0) await expect(attention.getByText(/vulnerabilit/).first()).toBeVisible();
-  for (const name of ["Vulnerabilità e SLA", "Ultimi rilasci", "Gate di rilascio", "Controlli e conformità", "Rischi", "Incidenti", "Dipendenze", "Richieste e impatti aperti"]) {
+  for (const name of [
+    "Vulnerabilità e SLA",
+    "Ultimi rilasci",
+    "Gate di rilascio",
+    "Controlli e conformità",
+    "Rischi",
+    "Incidenti",
+    "Dipendenze",
+    "Richieste e impatti aperti",
+  ]) {
     await expect(panel.getByRole("region", { name, exact: true })).toBeVisible();
   }
   // La mappa piccola mostra i nomi sempre.
   await expect(panel.getByRole("group", { name: /Mappa delle dipendenze/ })).toContainText("Backend API clienti");
   // Un'azione porta al dettaglio.
-  await panel.getByRole("region", { name: "Ultimi rilasci" }).getByRole("button", { name: "Servizi e rilasci" }).click();
+  await panel
+    .getByRole("region", { name: "Ultimi rilasci" })
+    .getByRole("button", { name: "Servizi e rilasci" })
+    .click();
   await expect(page.getByRole("tab", { name: "Servizi e rilasci" })).toHaveAttribute("aria-selected", "true");
 });
 

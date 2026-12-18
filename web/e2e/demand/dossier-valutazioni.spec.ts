@@ -5,7 +5,10 @@ import { test, expect, type Page } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, uniq } from "../fixtures";
 
 async function foto(page: Page, nome: string) {
-  for (const [w, h, tag] of [[1440, 1000, "1440"], [375, 900, "375"]] as const) {
+  for (const [w, h, tag] of [
+    [1440, 1000, "1440"],
+    [375, 900, "375"],
+  ] as const) {
     await page.setViewportSize({ width: w, height: h });
     await expectNoHorizontalScroll(page);
     await page.screenshot({ path: test.info().outputPath(`${nome}-${tag}.png`), fullPage: true });
@@ -13,7 +16,11 @@ async function foto(page: Page, nome: string) {
   await page.setViewportSize({ width: 1440, height: 1000 });
 }
 
-test("dossier: risposta precompilata con la fonte, da rivedere quando il dato cambia", async ({ page, playwright, baseURL }) => {
+test("dossier: risposta precompilata con la fonte, da rivedere quando il dato cambia", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req: admin } = await apiAs(playwright, baseURL!, "admin");
   const sfx = Math.random().toString(36).slice(2, 7);
   const campo = `cloud_${sfx}`;
@@ -26,19 +33,38 @@ test("dossier: risposta precompilata con la fonte, da rivedere quando il dato ca
   await call(admin, "PUT", `/api/v1/review-config/templates/${tpl}/draft`, {
     definition: {
       name: `Cloud ${sfx}`,
-      sections: [{ key: "g", title: "Infrastruttura", questions: [{ key: "cloud", label: "Il progetto usa il cloud?", type: "yes_no", required: true, dossier: campo }] }],
+      sections: [
+        {
+          key: "g",
+          title: "Infrastruttura",
+          questions: [
+            { key: "cloud", label: "Il progetto usa il cloud?", type: "yes_no", required: true, dossier: campo },
+          ],
+        },
+      ],
     },
   });
   await call(admin, "POST", `/api/v1/review-config/templates/${tpl}/publish`, {});
   await call(admin, "POST", "/api/v1/review-config/types", {
-    key: tpl, name: `Valutazione cloud ${sfx}`, team, scope: "project", template_key: tpl,
+    key: tpl,
+    name: `Valutazione cloud ${sfx}`,
+    team,
+    scope: "project",
+    template_key: tpl,
     outcomes: [{ key: "ok", label: "Favorevole", polarity: "positive" }],
   });
 
-  const p = await call<{ key: string; id: string }>(admin, "POST", "/api/v1/projects", { title: uniq("Archivio in cloud"), template: "agile", no_phases: true });
+  const p = await call<{ key: string; id: string }>(admin, "POST", "/api/v1/projects", {
+    title: uniq("Archivio in cloud"),
+    template: "agile",
+    no_phases: true,
+  });
   const patch = async (value: boolean) => {
     const el = await call<{ element: { id: string; version: number } }>(admin, "GET", `/api/v1/elements/${p.key}`);
-    await call(admin, "PATCH", `/api/v1/elements/${el.element.id}`, { version: el.element.version, fields: { [campo]: value } });
+    await call(admin, "PATCH", `/api/v1/elements/${el.element.id}`, {
+      version: el.element.version,
+      fields: { [campo]: value },
+    });
   };
   await patch(true);
   const opened = await call(admin, "POST", `/api/v1/elements/${p.key}/reviews`, { type: tpl });
@@ -64,7 +90,10 @@ test("dossier: risposta precompilata con la fonte, da rivedere quando il dato ca
   await call(admin, "PUT", `/api/v1/reviews/${rk}/answers`, { answers: { cloud: true } });
   await call(admin, "POST", `/api/v1/elements/${opened.element.id}/transitions`, { to: "Inviata al team" });
   await call(admin, "POST", `/api/v1/elements/${opened.element.id}/transitions`, { to: "In esame" });
-  await call(admin, "POST", `/api/v1/reviews/${rk}/decision`, { outcome: "ok", note: "Cloud UE con accordo di trattamento." });
+  await call(admin, "POST", `/api/v1/reviews/${rk}/decision`, {
+    outcome: "ok",
+    note: "Cloud UE con accordo di trattamento.",
+  });
   await patch(false);
 
   await page.reload();

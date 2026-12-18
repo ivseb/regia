@@ -9,5 +9,10 @@ export function reads(perms: string[], perm: ModuleRead): boolean {
 
 /** «Rischi e incidenti» ha qualcosa da mostrare: uno dei tre registri, o la possibilità di segnalare. */
 export function seesRiskArea(perms: string[]): boolean {
-  return reads(perms, "risk.read") || reads(perms, "incident.read") || reads(perms, "provider.read") || perms.includes("risk.report");
+  return (
+    reads(perms, "risk.read") ||
+    reads(perms, "incident.read") ||
+    reads(perms, "provider.read") ||
+    perms.includes("risk.report")
+  );
 }

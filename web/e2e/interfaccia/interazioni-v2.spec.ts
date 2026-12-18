@@ -30,7 +30,11 @@ function pastWeek() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-test("dati della richiesta: il testo resta cambiando scheda, uscendo dalla pagina si avvisa", async ({ page, playwright, baseURL }) => {
+test("dati della richiesta: il testo resta cambiando scheda, uscendo dalla pagina si avvisa", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const dm = await apiAs(playwright, baseURL!, "dm");
   const { key } = await newRequest(dm.req, uniq("Portale fornitori"));
   await dm.req.dispose();
@@ -67,8 +71,17 @@ test("nuovo budget: le righe e il totale restano cambiando scheda", async ({ pag
   const { req } = await apiAs(playwright, baseURL!, "finanza");
   const admin = await apiAs(playwright, baseURL!, "admin");
   const year = 5000 + test.info().parallelIndex * 100 + Math.floor(Math.random() * 100);
-  const fy = await call<{ id: string }>(req, "POST", "/api/v1/finance/fiscal-years", { name: uniq("ES bozza"), start_date: `${year}-01-01`, end_date: `${year}-12-31`, envelope_cents: 50_000_000 });
-  const { items } = await call<{ items: { id: string; status: string }[] }>(req, "GET", `/api/v1/budget/periods?fiscal_year_id=${fy.id}`);
+  const fy = await call<{ id: string }>(req, "POST", "/api/v1/finance/fiscal-years", {
+    name: uniq("ES bozza"),
+    start_date: `${year}-01-01`,
+    end_date: `${year}-12-31`,
+    envelope_cents: 50_000_000,
+  });
+  const { items } = await call<{ items: { id: string; status: string }[] }>(
+    req,
+    "GET",
+    `/api/v1/budget/periods?fiscal_year_id=${fy.id}`,
+  );
   if (items[0].status === "planning") await call(req, "POST", `/api/v1/budget/periods/${items[0].id}/open`);
   const r = await newRequest(admin.req, uniq("Richiesta con budget a metà"));
   await call(admin.req, "PATCH", `/api/v1/demand/requests/${r.id}`, { budget_period_id: items[0].id });
@@ -78,9 +91,15 @@ test("nuovo budget: le righe e il totale restano cambiando scheda", async ({ pag
   await page.getByTestId("prepara-budget").click();
   const form = page.getByTestId("nuovo-budget");
   await expect(form).toBeVisible();
-  await form.getByLabel(/^Importo/).first().fill("1500");
+  await form
+    .getByLabel(/^Importo/)
+    .first()
+    .fill("1500");
   await form.getByRole("button", { name: "Aggiungi una riga" }).click();
-  await form.getByLabel(/^Importo/).nth(1).fill("500");
+  await form
+    .getByLabel(/^Importo/)
+    .nth(1)
+    .fill("500");
 
   await page.getByRole("tab", { name: "Voci di costo" }).click();
   await expect(page.getByRole("tab", { name: "Voci di costo" })).toHaveAttribute("aria-selected", "true");
@@ -93,11 +112,24 @@ test("nuovo budget: le righe e il totale restano cambiando scheda", async ({ pag
   await admin.req.dispose();
 });
 
-test("WP a fornitore e Panoramica: contratto, SAL e scadenza restano cambiando scheda", async ({ page, playwright, baseURL }) => {
+test("WP a fornitore e Panoramica: contratto, SAL e scadenza restano cambiando scheda", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", { title: uniq("Commessa bozza"), template: "contract", no_phases: true });
+  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", {
+    title: uniq("Commessa bozza"),
+    template: "contract",
+    no_phases: true,
+  });
   const wp = await call<{ key: string }>(req, "POST", `/api/v1/projects/${p.key}/items`, {
-    kind: "work_package", title: "Fornitura", delivery_mode: "supplier", estimate_effort_days: 5, start: "2031-05-05", end: "2031-05-30",
+    kind: "work_package",
+    title: "Fornitura",
+    delivery_mode: "supplier",
+    estimate_effort_days: 5,
+    start: "2031-05-05",
+    end: "2031-05-30",
   });
   await login(page, "admin");
   await page.goto(`/e/${wp.key}?scheda=dettagli`);
@@ -133,7 +165,11 @@ test("BIA: la cella scelta resta cambiando scheda", async ({ page }) => {
   await expect(section.getByLabel("Economico, dopo 4 ore")).toHaveAttribute("data-value", "4");
 });
 
-test("doppio clic su «Crea il progetto» e su «Crea» di una nuova applicazione: un elemento solo", async ({ page, playwright, baseURL }) => {
+test("doppio clic su «Crea il progetto» e su «Crea» di una nuova applicazione: un elemento solo", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   await login(page, "admin");
   await page.goto("/progetti/nuovo");
@@ -150,7 +186,10 @@ test("doppio clic su «Crea il progetto» e su «Crea» di una nuova applicazion
   const name = uniq("App doppio clic");
   await page.getByLabel("Nome", { exact: true }).fill(name);
   await page.getByRole("button", { name: "Crea", exact: true }).dblclick();
-  const quante = async () => (await call<{ items: { name: string }[] }>(req, "GET", "/api/v1/architecture/applications")).items.filter((a) => a.name === name).length;
+  const quante = async () =>
+    (await call<{ items: { name: string }[] }>(req, "GET", "/api/v1/architecture/applications")).items.filter(
+      (a) => a.name === name,
+    ).length;
   await expect.poll(quante).toBeGreaterThan(0);
   await page.waitForTimeout(1500);
   expect(await quante()).toBe(1);
@@ -163,17 +202,28 @@ async function settimanaConVoce(playwright: Parameters<typeof apiAs>[0], baseURL
   await call(admin.req, "POST", "/api/v1/teams", { name: team });
   const spaces = await call(admin.req, "GET", "/api/v1/work/spaces");
   const space = spaces.items.find((s: { team: string }) => s.team === team).key as string;
-  const item = await call<{ id: string; key: string }>(admin.req, "POST", `/api/v1/work/spaces/${space}/items`, { type: "story", title: "Lavoro a ore" });
+  const item = await call<{ id: string; key: string }>(admin.req, "POST", `/api/v1/work/spaces/${space}/items`, {
+    type: "story",
+    title: "Lavoro a ore",
+  });
   return { admin, item };
 }
 
-test("foglio ore: «1 ora e mezza» si salva, un testo non valido resta con l'errore, uscendo si salva", async ({ page, playwright, baseURL }) => {
+test("foglio ore: «1 ora e mezza» si salva, un testo non valido resta con l'errore, uscendo si salva", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { admin, item } = await settimanaConVoce(playwright, baseURL!);
   const dev = await apiAs(playwright, baseURL!, "dev");
   const week = pastWeek();
   await call(dev.req, "POST", `/api/v1/work/elements/${item.key}/time`, { duration: "1h", date: week });
   const giorni = async () => {
-    const ts = await call<{ rows: { id: string; days: number[] }[] }>(dev.req, "GET", `/api/v1/work/timesheet?week=${week}`);
+    const ts = await call<{ rows: { id: string; days: number[] }[] }>(
+      dev.req,
+      "GET",
+      `/api/v1/work/timesheet?week=${week}`,
+    );
     return ts.rows.find((r) => r.id === item.id)?.days ?? [];
   };
 
@@ -218,7 +268,11 @@ test("correzione delle ore approvate: la data della richiesta si legge", async (
   await dev.req.dispose();
 });
 
-test("questionario: l'ultima risposta si salva anche cambiando pagina subito", async ({ page, playwright, baseURL }) => {
+test("questionario: l'ultima risposta si salva anche cambiando pagina subito", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const dm = await apiAs(playwright, baseURL!, "dm");
   const { id } = await newRequest(dm.req, uniq("Nuovo portale clienti"));
   const opened = await call(dm.req, "POST", `/api/v1/elements/${id}/reviews`, { type: "dpia_preliminare" });
@@ -238,10 +292,19 @@ test("questionario: l'ultima risposta si salva anche cambiando pagina subito", a
   await dm.req.dispose();
 });
 
-test("registro dei rischi e degli incidenti: i filtri restano con «indietro»", async ({ page, playwright, baseURL }) => {
+test("registro dei rischi e degli incidenti: i filtri restano con «indietro»", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const rischi = await apiAs(playwright, baseURL!, "rischi");
   const title = uniq("Rischio filtrato");
-  const risk = await call<{ key: string }>(rischi.req, "POST", "/api/v1/risks", { title, category: "Sicurezza", inherent_likelihood: 2, inherent_impact: 2 });
+  const risk = await call<{ key: string }>(rischi.req, "POST", "/api/v1/risks", {
+    title,
+    category: "Sicurezza",
+    inherent_likelihood: 2,
+    inherent_impact: 2,
+  });
   await rischi.req.dispose();
 
   await login(page, "admin");
@@ -264,7 +327,11 @@ test("registro dei rischi e degli incidenti: i filtri restano con «indietro»",
   await expect(page.getByLabel("solo gravi o significativi")).toBeChecked();
 });
 
-test("eliminazione di un'applicazione: si torna al catalogo e con «indietro» non riappare", async ({ page, playwright, baseURL }) => {
+test("eliminazione di un'applicazione: si torna al catalogo e con «indietro» non riappare", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const name = uniq("Applicazione da eliminare");
   const app = await call<{ key: string }>(req, "POST", "/api/v1/architecture/applications", { name });
@@ -281,4 +348,3 @@ test("eliminazione di un'applicazione: si torna al catalogo e con «indietro» n
   await expect(page.getByRole("heading", { level: 1, name })).toHaveCount(0);
   await req.dispose();
 });
-

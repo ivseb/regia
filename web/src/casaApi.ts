@@ -24,7 +24,12 @@ export const casaApi = {
 
 /** Dati del costruttore per un tipo di elemento; vuoto finché non arrivano. */
 export function useTypeFacts(type: string | undefined): { facts: FactInfo[]; sample?: string } {
-  const r = useQuery({ queryKey: ["cond-facts", type], queryFn: () => casaApi.facts(type!), enabled: !!type, staleTime: 60_000 });
+  const r = useQuery({
+    queryKey: ["cond-facts", type],
+    queryFn: () => casaApi.facts(type!),
+    enabled: !!type,
+    staleTime: 60_000,
+  });
   return { facts: r.data?.facts ?? [], sample: r.data?.sample || undefined };
 }
 

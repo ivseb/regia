@@ -31,13 +31,16 @@ export default {
 
   "configurazione.azioniPronte.processo": "Quale processo",
   "configurazione.azioniPronte.nessunProcesso": "Non gestisci nessun processo pubblicato.",
-  "configurazione.azioniPronte.bozzaAperta": "Questo processo ha una bozza non pubblicata: prima pubblicala o scartala.",
+  "configurazione.azioniPronte.bozzaAperta":
+    "Questo processo ha una bozza non pubblicata: prima pubblicala o scartala.",
 
   "configurazione.azioniPronte.domanda.title": "Aggiungi o togli una domanda",
-  "configurazione.azioniPronte.domanda.intro": "Scegli il questionario del tuo team e dì cosa vuoi cambiare. Le valutazioni già aperte restano come sono: la domanda nuova compare nelle prossime.",
+  "configurazione.azioniPronte.domanda.intro":
+    "Scegli il questionario del tuo team e dì cosa vuoi cambiare. Le valutazioni già aperte restano come sono: la domanda nuova compare nelle prossime.",
   "configurazione.azioniPronte.domanda.questionario": "Quale questionario",
   "configurazione.azioniPronte.domanda.nessuno": "Non hai questionari da modificare.",
-  "configurazione.azioniPronte.domanda.bozza": "Questo questionario ha una bozza non pubblicata: prima pubblicala o scartala.",
+  "configurazione.azioniPronte.domanda.bozza":
+    "Questo questionario ha una bozza non pubblicata: prima pubblicala o scartala.",
   "configurazione.azioniPronte.domanda.cosa": "Cosa vuoi fare",
   "configurazione.azioniPronte.domanda.aggiungi": "Aggiungere una domanda",
   "configurazione.azioniPronte.domanda.togli": "Togliere una domanda",
@@ -54,13 +57,15 @@ export default {
   "configurazione.azioniPronte.domanda.quale": "Quale domanda togliere",
 
   "configurazione.azioniPronte.campo.title": "Rendi obbligatorio un campo",
-  "configurazione.azioniPronte.campo.intro": "Scegli un processo, una fase e un campo: da quel momento, per portare una richiesta in quella fase il campo deve essere compilato.",
+  "configurazione.azioniPronte.campo.intro":
+    "Scegli un processo, una fase e un campo: da quel momento, per portare una richiesta in quella fase il campo deve essere compilato.",
   "configurazione.azioniPronte.campo.fase": "Per entrare in quale fase",
   "configurazione.azioniPronte.campo.faseAiuto": "La richiesta non entra nella fase se il campo è vuoto.",
   "configurazione.azioniPronte.campo.campo": "Quale campo",
 
   "configurazione.azioniPronte.indietro.title": "Aggiungi un passaggio per tornare indietro",
-  "configurazione.azioniPronte.indietro.intro": "Aggiungi un pulsante per riportare una richiesta da una fase a una precedente. Le richieste che oggi sono ferme in quella fase passano da sole alla versione nuova del processo, così lo vedono subito.",
+  "configurazione.azioniPronte.indietro.intro":
+    "Aggiungi un pulsante per riportare una richiesta da una fase a una precedente. Le richieste che oggi sono ferme in quella fase passano da sole alla versione nuova del processo, così lo vedono subito.",
   "configurazione.azioniPronte.indietro.da": "Da quale fase si torna indietro",
   "configurazione.azioniPronte.indietro.a": "In quale fase si torna",
   "configurazione.azioniPronte.indietro.chi": "Chi può farlo",
@@ -68,7 +73,8 @@ export default {
   "configurazione.azioniPronte.indietro.soloRuoli": "Lo fa solo chi ha uno di questi ruoli sulla richiesta.",
 
   "configurazione.azioniPronte.sla.title": "Cambia i giorni per correggere",
-  "configurazione.azioniPronte.sla.intro": "Scegli una gravità e quanti giorni ci sono per correggere le vulnerabilità. Le scadenze di quelle già aperte si ricalcolano.",
+  "configurazione.azioniPronte.sla.intro":
+    "Scegli una gravità e quanti giorni ci sono per correggere le vulnerabilità. Le scadenze di quelle già aperte si ricalcolano.",
   "configurazione.azioniPronte.sla.gravita": "Quale gravità",
   "configurazione.azioniPronte.sla.criticita": "Per quali applicazioni",
   "configurazione.azioniPronte.sla.tutte": "Per tutte",
@@ -76,7 +82,8 @@ export default {
   "configurazione.azioniPronte.sla.oggi": "Oggi: {days} giorni.",
 
   "configurazione.azioniPronte.norma.title": "Questa norma vale anche per un'applicazione",
-  "configurazione.azioniPronte.norma.intro": "Scegli una norma e un'applicazione: la norma verrà segnata come applicabile a quell'applicazione. Le altre decisioni già prese restano.",
+  "configurazione.azioniPronte.norma.intro":
+    "Scegli una norma e un'applicazione: la norma verrà segnata come applicabile a quell'applicazione. Le altre decisioni già prese restano.",
   "configurazione.azioniPronte.norma.norma": "La norma",
   "configurazione.azioniPronte.norma.normativa": "Quale normativa",
   "configurazione.azioniPronte.norma.requisito": "Quale requisito",

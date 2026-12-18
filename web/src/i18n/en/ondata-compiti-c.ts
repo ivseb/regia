@@ -6,7 +6,8 @@ export default {
     one: "You already have a draft request of this kind",
     other: "You already have {count} draft requests of this kind",
   },
-  "ondata.compiti.c.portal.chooseIntro": "You can pick up where you left off, or start a new request: the draft stays as it is and you will find it in the portal.",
+  "ondata.compiti.c.portal.chooseIntro":
+    "You can pick up where you left off, or start a new request: the draft stays as it is and you will find it in the portal.",
   "ondata.compiti.c.portal.resumeNamed": "Resume “{title}”",
   "ondata.compiti.c.portal.resume": "Resume",
   "ondata.compiti.c.portal.startNew": "Start a new request",
@@ -37,7 +38,8 @@ export default {
   "ondata.compiti.c.wp.doneProgress": "Progress is at 100%: complete the work package.",
   "ondata.compiti.c.wp.complete": "Complete the work package",
   "ondata.compiti.c.wp.notYours": "The PM or the team lead completes it.",
-  "ondata.compiti.c.done.cannot": "The process does not allow closing it from here: use the steps at the top of the page.",
+  "ondata.compiti.c.done.cannot":
+    "The process does not allow closing it from here: use the steps at the top of the page.",
 
   "ondata.compiti.c.report.ask": "Ask {names} for an update",
   "ondata.compiti.c.report.askHint": "They get a notice and find it in their To do: they write the report.",

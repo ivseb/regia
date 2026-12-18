@@ -35,7 +35,8 @@ export default {
 
   "progetti.overview.loadError": "The overview could not be loaded.",
   "progetti.overview.emptyTitle": "The plan has no items yet",
-  "progetti.overview.emptyText": "Add work packages and milestones from the Plan tab: the signal, progress, delays and blocked dependencies will show up here.",
+  "progetti.overview.emptyText":
+    "Add work packages and milestones from the Plan tab: the signal, progress, delays and blocked dependencies will show up here.",
   "progetti.overview.openPlan": "Open the plan",
   "progetti.overview.signal": "Plan signal",
   "progetti.overview.noReasons": "No issues reported.",
@@ -60,7 +61,10 @@ export default {
   "progetti.overview.budgetNone": "No budget linked",
   "progetti.overview.margin": "Margin to the deadline",
   "progetti.overview.marginPlus": { one: "{count} working day of margin", other: "{count} working days of margin" },
-  "progetti.overview.marginMinus": { one: "{count} working day past the deadline", other: "{count} working days past the deadline" },
+  "progetti.overview.marginMinus": {
+    one: "{count} working day past the deadline",
+    other: "{count} working days past the deadline",
+  },
   "progetti.overview.marginNone": "No deadline",
   "progetti.overview.target.regulatory": "Regulatory deadline {date}",
   "progetti.overview.target.desired": "Desired go-live date {date}",
@@ -83,7 +87,8 @@ export default {
 
   "progetti.tables.loadError": "The table could not be loaded.",
   "progetti.tables.wpEmptyTitle": "No work packages",
-  "progetti.tables.wpHow": "Each work package is a piece of the project given to a team, a person or a supplier. Open it, choose who delivers it and involve them. When the team accepts it, an agile work package gets an epic on the team's board, where the stories are created; a waterfall one is split into activities; with a supplier you follow progress claims and deliverables. Under each title, «Next step» says what is missing and takes you where it is done.",
+  "progetti.tables.wpHow":
+    "Each work package is a piece of the project given to a team, a person or a supplier. Open it, choose who delivers it and involve them. When the team accepts it, an agile work package gets an epic on the team's board, where the stories are created; a waterfall one is split into activities; with a supplier you follow progress claims and deliverables. Under each title, «Next step» says what is missing and takes you where it is done.",
   "progetti.tables.wpAdd": "Add a work package",
   "progetti.tables.wpAddTitle": "Work package name",
   "progetti.tables.wpAddMode": "Delivery mode",
@@ -99,7 +104,8 @@ export default {
   "progetti.tables.next.activities": { one: "{count} activity", other: "{count} activities" },
   "progetti.tables.next.chooseSupplier": "Choose the supplier",
   "progetti.tables.next.claims": "Progress claims and deliverables",
-  "progetti.tables.wpEmptyText": "Add the first work package below: a piece of the project given to a team, a person or a supplier.",
+  "progetti.tables.wpEmptyText":
+    "Add the first work package below: a piece of the project given to a team, a person or a supplier.",
   "progetti.tables.msEmptyTitle": "No milestones",
   "progetti.tables.msEmptyText": "Milestones are added from the Plan tab.",
   "progetti.tables.filterMode": "Delivery mode",
@@ -126,7 +132,8 @@ export default {
   "progetti.list.includeClosed": "Include closed",
   "progetti.list.loadError": "The project list could not be loaded.",
   "progetti.list.emptyTitle": "No projects",
-  "progetti.list.emptyText": "A project starts from an approved request, or from scratch for work with no request: obligations, maintenance, home lab.",
+  "progetti.list.emptyText":
+    "A project starts from an approved request, or from scratch for work with no request: obligations, maintenance, home lab.",
   "progetti.list.project": "Project",
   "progetti.list.signal": "Signal",
   "progetti.list.progress": "Progress",
@@ -147,7 +154,8 @@ export default {
   "progetti.new.description": "Description",
   "progetti.new.template": "Template",
   // I modelli creano solo le fasi (internal/modules/projects/create.go, templatePhases): i testi le elencano tutte.
-  "progetti.new.templateHint": "The template creates the plan phases. You add work packages and activities yourself, in the plan.",
+  "progetti.new.templateHint":
+    "The template creates the plan phases. You add work packages and activities yourself, in the plan.",
   "progetti.new.start": "Start (optional)",
   "progetti.new.end": "End (optional)",
   "progetti.new.create": "Create the project",
@@ -157,10 +165,14 @@ export default {
   "progetti.new.template.waterfall": "Waterfall",
   "progetti.new.template.mixed": "Mixed",
   "progetti.new.template.contract": "Contract",
-  "progetti.new.hint.agile": "Two phases without gates: Realizzazione (build) and Rilascio (release). For agile work packages, each with its own epic on the team board.",
-  "progetti.new.hint.waterfall": "Six phases: Analisi, Disegno, Sviluppo, Test and Collaudo (analysis, design, build, test, acceptance), each with its approval gate, then Rilascio (release).",
-  "progetti.new.hint.mixed": "Four phases without gates: Analisi, Realizzazione, Collaudo and Rilascio (analysis, build, acceptance, release). For each work package choose the delivery mode: agile, waterfall or supplier.",
-  "progetti.new.hint.contract": "Three phases without gates: Gara, Esecuzione and Accettazione (tender, execution, acceptance). For work handed to a supplier, with contractual milestones and progress claims.",
+  "progetti.new.hint.agile":
+    "Two phases without gates: Realizzazione (build) and Rilascio (release). For agile work packages, each with its own epic on the team board.",
+  "progetti.new.hint.waterfall":
+    "Six phases: Analisi, Disegno, Sviluppo, Test and Collaudo (analysis, design, build, test, acceptance), each with its approval gate, then Rilascio (release).",
+  "progetti.new.hint.mixed":
+    "Four phases without gates: Analisi, Realizzazione, Collaudo and Rilascio (analysis, build, acceptance, release). For each work package choose the delivery mode: agile, waterfall or supplier.",
+  "progetti.new.hint.contract":
+    "Three phases without gates: Gara, Esecuzione and Accettazione (tender, execution, acceptance). For work handed to a supplier, with contractual milestones and progress claims.",
   "progetti.new.endBeforeStart": "The end cannot be before the start.",
 
   "progetti.request.is": "This request is project {key} “{title}”.",
@@ -182,16 +194,31 @@ export default {
   "progetti.head.gate.approved": "gate approved",
   "progetti.head.gate.rejected": "gate rejected",
   "progetti.head.gate.pending": "gate awaiting approval,",
-  "progetti.head.gate.pendingSince": { one: "gate awaiting approval for {count} day,", other: "gate awaiting approval for {count} days," },
+  "progetti.head.gate.pendingSince": {
+    one: "gate awaiting approval for {count} day,",
+    other: "gate awaiting approval for {count} days,",
+  },
   "progetti.head.gate.decides": "{names} decides",
   "progetti.head.gate.meeting": "meeting on {date}",
-  "progetti.overview.gateWaiting": { one: "Gate “{phase}” waiting for approval for {count} day", other: "Gate “{phase}” waiting for approval for {count} days" },
+  "progetti.overview.gateWaiting": {
+    one: "Gate “{phase}” waiting for approval for {count} day",
+    other: "Gate “{phase}” waiting for approval for {count} days",
+  },
   "progetti.overview.gateWaitingToday": "Gate “{phase}” waiting for approval since today",
   "progetti.overview.gateDecides": "{names} decides",
-  "progetti.overview.reportSays": "Latest status report sent: {rag}, of {date}. The signal above is calculated from the plan; the report is written by the manager.",
-  "progetti.overview.reportDiffers": "Latest status report sent: {rag}, of {date}: it says something different from the signal above. The signal is calculated from the plan, the report is written by the manager.",
-  "progetti.list.signalHint": "Calculated from the plan. The status report, written by the manager, is a different thing: read it in the Status tab.",
-  "progetti.list.gatesWaiting": { one: "{count} gate waiting for {days} days", other: "{count} gates waiting, the oldest for {days} days" },
+  "progetti.overview.reportSays":
+    "Latest status report sent: {rag}, of {date}. The signal above is calculated from the plan; the report is written by the manager.",
+  "progetti.overview.reportDiffers":
+    "Latest status report sent: {rag}, of {date}: it says something different from the signal above. The signal is calculated from the plan, the report is written by the manager.",
+  "progetti.list.signalHint":
+    "Calculated from the plan. The status report, written by the manager, is a different thing: read it in the Status tab.",
+  "progetti.list.gatesWaiting": {
+    one: "{count} gate waiting for {days} days",
+    other: "{count} gates waiting, the oldest for {days} days",
+  },
   "progetti.list.reportSays": "Latest report sent: {rag}",
-  "progetti.list.gatesWaitingToday": { one: "{count} gate waiting since today", other: "{count} gates waiting since today" },
+  "progetti.list.gatesWaitingToday": {
+    one: "{count} gate waiting since today",
+    other: "{count} gates waiting since today",
+  },
 } satisfies Translation<typeof it>;

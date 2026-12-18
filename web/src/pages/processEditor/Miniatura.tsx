@@ -19,13 +19,25 @@ export function Miniatura({ def, className = "" }: { def: Definition; className?
     >
       {l.edges.map((e) => (
         <g key={e.id}>
-          <path d={e.d} fill="none" className="stroke-muted" strokeWidth={3} strokeDasharray={e.system ? "10 8" : undefined} />
+          <path
+            d={e.d}
+            fill="none"
+            className="stroke-muted"
+            strokeWidth={3}
+            strokeDasharray={e.system ? "10 8" : undefined}
+          />
           <polygon points={e.arrow} className="fill-muted" />
         </g>
       ))}
       {l.nodes.map((n) => (
         <g key={n.name} transform={`translate(${n.x},${n.y})`}>
-          <rect width={n.w} height={n.h} className={`fill-bg ${n.name.toLowerCase() === initial ? "stroke-fg" : "stroke-rule"}`} strokeWidth={n.name.toLowerCase() === initial ? 4 : 2.5} strokeDasharray={n.pseudo ? "8 6" : undefined} />
+          <rect
+            width={n.w}
+            height={n.h}
+            className={`fill-bg ${n.name.toLowerCase() === initial ? "stroke-fg" : "stroke-rule"}`}
+            strokeWidth={n.name.toLowerCase() === initial ? 4 : 2.5}
+            strokeDasharray={n.pseudo ? "8 6" : undefined}
+          />
           {colors.get(n.name) && !n.pseudo && <rect width={10} height={n.h} fill={colors.get(n.name)} />}
         </g>
       ))}

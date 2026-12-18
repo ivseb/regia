@@ -4,13 +4,27 @@ import assert from "node:assert/strict";
 import { autoCut, evalCut, suggestMove, whyHere } from "../src/pages/cabina-calc.ts";
 
 const item = (n: number, o: Record<string, unknown> = {}) =>
-  ({ id: `i${n}`, key: `DEM-${n}`, position: n, estimate_cents: 100_000_00, score: 90 - n, is_mandatory: false, pinned: false, pin_reason: null, regulatory_deadline: null, can_move: true, ...o }) as never;
+  ({
+    id: `i${n}`,
+    key: `DEM-${n}`,
+    position: n,
+    estimate_cents: 100_000_00,
+    score: 90 - n,
+    is_mandatory: false,
+    pinned: false,
+    pin_reason: null,
+    regulatory_deadline: null,
+    can_move: true,
+    ...o,
+  }) as never;
 
 const items = [item(1), item(2), item(3), item(4)];
 // Un team con capacità 5 gg/settimana e già 1 giorno occupato; ogni richiesta ne chiede 2 nella prima settimana.
 const cab = {
   teams: [{ id: "t1", name: "Integrazioni", capacity: [5, 5], base: [1, 0] }],
-  rows: Object.fromEntries(items.map((i: { id: string }) => [i.id, { efforts: [{ team_id: "t1", days: 2, weeks: [2, 0] }] }])),
+  rows: Object.fromEntries(
+    items.map((i: { id: string }) => [i.id, { efforts: [{ team_id: "t1", days: 2, weeks: [2, 0] }] }]),
+  ),
   windows: { i1: { end: "2027-01-10" }, i2: { end: "2027-03-01" }, i3: { end: "2027-02-01" } },
 } as never;
 

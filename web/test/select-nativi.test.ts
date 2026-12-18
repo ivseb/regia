@@ -26,5 +26,9 @@ test("nessun <select> nativo fuori da src/select.tsx, salvo eccezioni commentate
       if (!/select-nativo:\s*\S/.test(near)) bad.push(`${relative(root, f)}:${i + 1}`);
     });
   }
-  assert.deepEqual(bad, [], `<select> nativo non ammesso (usare Select/EntitySelect da src/select.tsx): ${bad.join(", ")}`);
+  assert.deepEqual(
+    bad,
+    [],
+    `<select> nativo non ammesso (usare Select/EntitySelect da src/select.tsx): ${bad.join(", ")}`,
+  );
 });

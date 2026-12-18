@@ -9,7 +9,19 @@ import { PlanBar, usePlanFilter, PlanSelect } from "./Scope";
 // card si spostano dal loro menu.
 import { EntitySelect, Select } from "../select";
 import { EmptyState } from "../emptyState";
-import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import {
+  lazy,
+  memo,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type ReactNode,
+} from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "../api";
@@ -22,7 +34,20 @@ import { BulkBar, SelectBox, useSelection } from "./BulkBar";
 import { Dialog, MineChip, PriorityDot, ReadOnlyBanner, SpacePicker, TimeLogForm, useSpaces } from "./work-ui";
 import { Avatar } from "../moduleIcon";
 import { phaseTint, typeTint } from "../tinte";
-import { TYPE_MARK, fmtMinutes, fmtPoints, lastSprint, rememberSprint, workApi, type Board as BoardData, type BoardSettings, type Card, type CreateType, type MoveInput, type Swimlane } from "../workApi";
+import {
+  TYPE_MARK,
+  fmtMinutes,
+  fmtPoints,
+  lastSprint,
+  rememberSprint,
+  workApi,
+  type Board as BoardData,
+  type BoardSettings,
+  type Card,
+  type CreateType,
+  type MoveInput,
+  type Swimlane,
+} from "../workApi";
 import { useTypeNames } from "../typesApi";
 import { useDropBadSearch } from "../badSearch";
 import { useT } from "../i18n/react";
@@ -71,7 +96,13 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
     queryKey: key,
     // Dopo «Mostra altre» un aggiornamento dal vivo (qualcuno sposta una card) ricaricava solo le prime
     // cinquanta per colonna e le altre sparivano: la board richiede tante card quante ne sta mostrando.
-    queryFn: () => workApi.board(current!, { q: search.q, sprint: sprintSel, swimlane: search.corsie, limit: depth.current[key.join("|")] }),
+    queryFn: () =>
+      workApi.board(current!, {
+        q: search.q,
+        sprint: sprintSel,
+        swimlane: search.corsie,
+        limit: depth.current[key.join("|")],
+      }),
     enabled: !!current,
     placeholderData: (prev) => prev,
   });
@@ -81,7 +112,9 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
   }, [remembered, board.error, current]);
   const dropNav = useNavigate();
   // Anche uno sprint scritto a mano nell'indirizzo che non esiste: si toglie e resta la board.
-  useDropBadSearch(board.error instanceof ApiError && board.error.span ? null : board.error, !!search.sprint, () => dropNav({ to: "/delivery/board", search: { ...search, spazio: current, sprint: undefined }, replace: true }));
+  useDropBadSearch(board.error instanceof ApiError && board.error.span ? null : board.error, !!search.sprint, () =>
+    dropNav({ to: "/delivery/board", search: { ...search, spazio: current, sprint: undefined }, replace: true }),
+  );
   const [notice, setNotice] = useState<Notice>(null);
   const [menu, setMenu] = useState<Card | null>(null);
   const [askComment, setAskComment] = useState<Pending | null>(null);
@@ -89,7 +122,10 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
   const [creating, setCreating] = useState(false);
   // Selezione multipla per i comandi in blocco (Maiusc, Ctrl/Cmd o la casella; sul telefono «Seleziona»).
   const planView = usePlanFilter();
-  const order = useMemo(() => (board.data?.cards ?? []).filter(c => planView.accepts(c.key)).map((c) => c.id), [board.data?.cards, planView.accepts]);
+  const order = useMemo(
+    () => (board.data?.cards ?? []).filter((c) => planView.accepts(c.key)).map((c) => c.id),
+    [board.data?.cards, planView.accepts],
+  );
   const selection = useSelection(order);
   const [selectMode, setSelectMode] = useState(false);
   useEffect(() => {
@@ -105,14 +141,14 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
   const cells = useMemo(() => {
     const m = new Map<string, Card[]>();
     for (const c of b?.cards ?? []) {
-      if(!planView.accepts(c.key))continue;
+      if (!planView.accepts(c.key)) continue;
       const k = cellKey(swimlane === "none" ? "" : (c.lane ?? ""), c.col);
       let list = m.get(k);
       if (!list) m.set(k, (list = []));
       list.push(c);
     }
     return m;
-  }, [b?.cards, swimlane,planView.accepts]);
+  }, [b?.cards, swimlane, planView.accepts]);
   // Card caricate per colonna e totali: con la board paginata i totali sono quelli esatti del server.
   const loaded = useMemo(() => {
     const n = new Array(b?.columns.length ?? 0).fill(0) as number[];
@@ -136,7 +172,13 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
       const last = [...b.cards].reverse().find((c) => c.col === col);
       setLoadingCol(col);
       try {
-        const r = await workApi.board(current, { q: search.q, sprint: sprintSel, swimlane: search.corsie, col, after: last?.id });
+        const r = await workApi.board(current, {
+          q: search.q,
+          sprint: sprintSel,
+          swimlane: search.corsie,
+          col,
+          after: last?.id,
+        });
         qc.setQueryData<BoardData>(key, (old) => {
           if (!old) return old;
           const have = new Set(old.cards.map((c) => c.id));
@@ -144,7 +186,13 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
           const perCol = new Map<number, number>();
           for (const c of cards) perCol.set(c.col, (perCol.get(c.col) ?? 0) + 1);
           depth.current[key.join("|")] = Math.min(200, Math.max(...perCol.values()));
-          return { ...old, cards, members: { ...old.members, ...r.members }, epics: { ...old.epics, ...r.epics }, columns: r.columns };
+          return {
+            ...old,
+            cards,
+            members: { ...old.members, ...r.members },
+            epics: { ...old.epics, ...r.epics },
+            columns: r.columns,
+          };
         });
       } catch (e) {
         setNotice({ tone: "error", text: t("lavoro.board.moreFailed", { reason: reason(e) }) });
@@ -156,7 +204,10 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [b, current, loadingCol, search.q, search.corsie, sprintSel, qc, key],
   );
-  const pickTag = useCallback((name: string) => onSearch({ ...search, spazio: current, q: withLabel(search.q ?? "", name) }), [onSearch, search, current]);
+  const pickTag = useCallback(
+    (name: string) => onSearch({ ...search, spazio: current, q: withLabel(search.q ?? "", name) }),
+    [onSearch, search, current],
+  );
 
   const move = useMutation({
     mutationFn: (m: MoveInput) => workApi.move(current!, m),
@@ -170,7 +221,8 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
         qc.invalidateQueries({ queryKey: ["work", "board", current] });
         setNotice({ tone: "ok", text: t("accordatura.c.board.annullato", { key: u.key, phase: u.to }) });
       },
-      (e) => setNotice({ tone: "error", text: t("accordatura.c.board.nonAnnullato", { key: u.key, reason: reason(e) }) }),
+      (e) =>
+        setNotice({ tone: "error", text: t("accordatura.c.board.nonAnnullato", { key: u.key, reason: reason(e) }) }),
     );
   };
 
@@ -191,7 +243,9 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
       const after = target[p.index - 1]?.id;
       const before = target[p.index]?.id;
       const snapshot = qc.getQueryData<BoardData>(key);
-      qc.setQueryData<BoardData>(key, (old) => (old ? applyMove(old, p.card, p.col, p.lane, swimlane, after, before) : old));
+      qc.setQueryData<BoardData>(key, (old) =>
+        old ? applyMove(old, p.card, p.col, p.lane, swimlane, after, before) : old,
+      );
       move.mutate(
         {
           element: p.card.id,
@@ -204,7 +258,12 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
         },
         {
           onSuccess: (r) => {
-            if (colChanged) setNotice({ tone: "ok", text: `${p.card.key} → ${r.phase}`, undo: r.phase !== p.card.state ? { id: p.card.id, key: p.card.key, to: p.card.state } : undefined });
+            if (colChanged)
+              setNotice({
+                tone: "ok",
+                text: `${p.card.key} → ${r.phase}`,
+                undo: r.phase !== p.card.state ? { id: p.card.id, key: p.card.key, to: p.card.state } : undefined,
+              });
           },
           onError: (e) => {
             qc.setQueryData(key, snapshot); // la card torna al suo posto
@@ -226,7 +285,12 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
   );
 
   if (spaces.isPending) return <Loading className="px-4 py-6 text-muted md:px-7" />;
-  if (spaces.error) return <div className="px-4 py-6 md:px-7"><ErrorNote error={spaces.error} /></div>;
+  if (spaces.error)
+    return (
+      <div className="px-4 py-6 md:px-7">
+        <ErrorNote error={spaces.error} />
+      </div>
+    );
   if (!current) return <NoSpaces />;
 
   const lanes = swimlane === "none" || !b ? [{ key: "", name: "" }] : b.lanes;
@@ -264,49 +328,75 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
         }
       />
       <div className="flex flex-wrap items-end gap-x-5 gap-y-2 px-4 pb-3 md:px-7">
-        <SpacePicker value={current} items={items} onChange={(k) => onSearch({ spazio: k, sprint: undefined, q: search.q, corsie: search.corsie })} />
+        <SpacePicker
+          value={current}
+          items={items}
+          onChange={(k) => onSearch({ spazio: k, sprint: undefined, q: search.q, corsie: search.corsie })}
+        />
         {!b?.settings.no_sprint && (
-        <label className="flex items-center gap-2">
-          <span className="label text-muted">{t("lavoro.board.sprint")}</span>
-          <Select
-            className="field w-auto max-w-[220px] py-1.5"
-            value={sprintSel ?? (b?.sprint ? "" : "tutti")}
-            onChange={(e) => {
-              rememberSprint(current, e.target.value || "attivo");
-              onSearch({ ...search, spazio: current, sprint: e.target.value || undefined });
-            }}
-          >
-            <option value="">{b?.sprints.some((s) => s.category === "in_progress") ? t("lavoro.board.activeSprint") : t("lavoro.board.wholeSpace")}</option>
-            <option value="tutti">{t("lavoro.board.wholeSpace")}</option>
-            {b?.sprints.map((s) => (
-              <option key={s.id} value={s.key}>
-                {s.title} ({s.state.toLowerCase()})
+          <label className="flex items-center gap-2">
+            <span className="label text-muted">{t("lavoro.board.sprint")}</span>
+            <Select
+              className="field w-auto max-w-[220px] py-1.5"
+              value={sprintSel ?? (b?.sprint ? "" : "tutti")}
+              onChange={(e) => {
+                rememberSprint(current, e.target.value || "attivo");
+                onSearch({ ...search, spazio: current, sprint: e.target.value || undefined });
+              }}
+            >
+              <option value="">
+                {b?.sprints.some((s) => s.category === "in_progress")
+                  ? t("lavoro.board.activeSprint")
+                  : t("lavoro.board.wholeSpace")}
               </option>
-            ))}
-          </Select>
-        </label>
+              <option value="tutti">{t("lavoro.board.wholeSpace")}</option>
+              {b?.sprints.map((s) => (
+                <option key={s.id} value={s.key}>
+                  {s.title} ({s.state.toLowerCase()})
+                </option>
+              ))}
+            </Select>
+          </label>
         )}
         <label className="flex items-center gap-2">
           <span className="label text-muted">{t("lavoro.board.swimlane")}</span>
-          <Select className="field w-auto py-1.5" value={swimlane} onChange={(e) => onSearch({ ...search, spazio: current, corsie: e.target.value as Swimlane })}>
-            {SWIMLANES.filter(([v]) => v !== "epic" || b?.settings.types.includes("epic") || swimlane === "epic").map(([v, l]) => (
-              <option key={v} value={v}>
-                {v === "epic" ? tn.name("epic", t(l)) : t(l)}
-              </option>
-            ))}
+          <Select
+            className="field w-auto py-1.5"
+            value={swimlane}
+            onChange={(e) => onSearch({ ...search, spazio: current, corsie: e.target.value as Swimlane })}
+          >
+            {SWIMLANES.filter(([v]) => v !== "epic" || b?.settings.types.includes("epic") || swimlane === "epic").map(
+              ([v, l]) => (
+                <option key={v} value={v}>
+                  {v === "epic" ? tn.name("epic", t(l)) : t(l)}
+                </option>
+              ),
+            )}
           </Select>
         </label>
-        <Link to="/delivery/backlog" search={{ spazio: current }} className="pb-1.5 text-[12.5px] text-accent underline">
+        <Link
+          to="/delivery/backlog"
+          search={{ spazio: current }}
+          className="pb-1.5 text-[12.5px] text-accent underline"
+        >
           {t("lavoro.board.backlog")}
         </Link>
         {b && (
           <span className="ml-auto pb-1.5 font-mono text-[11.5px] text-muted tabular">
-            {t("lavoro.board.items", { count: visibleCounts.reduce((s, n) => s + n, 0) })}{b.hidden ? ` · ${t("lavoro.board.hidden", { count: b.hidden })}` : ""}
+            {t("lavoro.board.items", { count: visibleCounts.reduce((s, n) => s + n, 0) })}
+            {b.hidden ? ` · ${t("lavoro.board.hidden", { count: b.hidden })}` : ""}
             {b.truncated ? t("lavoro.board.tooMany") : ""}
           </span>
         )}
       </div>
-      {b&&<PlanBar view={planView} selected={b.cards.filter(c=>selection.sel.has(c.id)&&planView.accepts(c.key)).map(c=>c.key)} clear={selection.clear} editable={b.can_work}/>}
+      {b && (
+        <PlanBar
+          view={planView}
+          selected={b.cards.filter((c) => selection.sel.has(c.id) && planView.accepts(c.key)).map((c) => c.key)}
+          clear={selection.clear}
+          editable={b.can_work}
+        />
+      )}
       <QueryBar
         value={draft}
         onChange={setDraft}
@@ -317,18 +407,34 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
       />
       <div className="pb-2" />
       {/* I work package che i progetti hanno proposto al team, da accettare (il modulo dei progetti si carica a parte). */}
-      <Suspense fallback={null}>
-        {projectsOn && <IncomingLine spaceKey={current} />}
-      </Suspense>
+      <Suspense fallback={null}>{projectsOn && <IncomingLine spaceKey={current} />}</Suspense>
       {b && !b.can_work && <ReadOnlyBanner what={t("lavoro.board.readOnly")} from={b.access_from} lead={b.lead} />}
-      {board.error &&!(board.error instanceof ApiError && board.error.span) && (
+      {board.error && !(board.error instanceof ApiError && board.error.span) && (
         <div className="px-4 pt-3 md:px-7">
           <ErrorNote error={board.error} />
         </div>
       )}
       {b && (
-        <BoardGrid b={b} lanes={lanes} cells={cells} counts={visibleCounts} loaded={loaded} row={row} loadingCol={loadingCol} onMore={loadMore} onTag={pickTag} swimlane={swimlane} narrow={narrow} canDrag={canDrag} onMove={doMove} onMenu={setMenu}
-          sel={selection.sel} selectMode={selectMode} canSelect={b.can_work} onSelect={selection.toggle} />
+        <BoardGrid
+          b={b}
+          lanes={lanes}
+          cells={cells}
+          counts={visibleCounts}
+          loaded={loaded}
+          row={row}
+          loadingCol={loadingCol}
+          onMore={loadMore}
+          onTag={pickTag}
+          swimlane={swimlane}
+          narrow={narrow}
+          canDrag={canDrag}
+          onMove={doMove}
+          onMenu={setMenu}
+          sel={selection.sel}
+          selectMode={selectMode}
+          canSelect={b.can_work}
+          onSelect={selection.toggle}
+        />
       )}
       {b?.can_work && <BulkBar ids={[...selection.sel]} space={current} onClear={selection.clear} />}
       {notice && (
@@ -338,7 +444,10 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
         >
           <span className={`flex-1 ${notice.tone === "error" ? "text-danger" : ""}`}>{notice.text}</span>
           {notice.undo && (
-            <button className="touch-44 text-[12px] font-semibold text-accent underline md:min-h-0" onClick={() => undo(notice.undo!)}>
+            <button
+              className="touch-44 text-[12px] font-semibold text-accent underline md:min-h-0"
+              onClick={() => undo(notice.undo!)}
+            >
               {t("accordatura.c.board.annulla")}
             </button>
           )}
@@ -371,7 +480,14 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
         </Dialog>
       )}
       {settingsOpen && b && <SettingsDialog spaceKey={current} b={b} onClose={() => setSettingsOpen(false)} />}
-      {creating && b && <NewCard spaceKey={current} b={b} onClose={() => setCreating(false)} onCreated={(k) => setNotice({ tone: "ok", text: t("lavoro.board.created", { key: k }) })} />}
+      {creating && b && (
+        <NewCard
+          spaceKey={current}
+          b={b}
+          onClose={() => setCreating(false)}
+          onCreated={(k) => setNotice({ tone: "ok", text: t("lavoro.board.created", { key: k }) })}
+        />
+      )}
     </div>
   );
 }
@@ -384,9 +500,21 @@ function reason(e: unknown): string {
 }
 
 /** Applica lo spostamento ai dati in cache (ottimistico): fase, swimlane e posizione. */
-function applyMove(b: BoardData, card: Card, col: number, lane: string, swimlane: Swimlane, after?: string, before?: string): BoardData {
+function applyMove(
+  b: BoardData,
+  card: Card,
+  col: number,
+  lane: string,
+  swimlane: Swimlane,
+  after?: string,
+  before?: string,
+): BoardData {
   const cards = b.cards.filter((c) => c.id !== card.id);
-  const moved: Card = { ...card, col, state: col !== card.col ? (b.columns[col]?.phases[0] ?? card.state) : card.state };
+  const moved: Card = {
+    ...card,
+    col,
+    state: col !== card.col ? (b.columns[col]?.phases[0] ?? card.state) : card.state,
+  };
   if (swimlane !== "none") {
     moved.lane = lane;
     if (swimlane === "assignee") moved.assignee = lane || undefined;
@@ -399,7 +527,12 @@ function applyMove(b: BoardData, card: Card, col: number, lane: string, swimlane
   if (at < 0) at = cards.length;
   cards.splice(at, 0, moved);
   // Board paginata: i totali delle colonne seguono lo spostamento (le card non caricate non si toccano).
-  const columns = b.paged && col !== card.col ? b.columns.map((c, i) => (i === card.col ? { ...c, count: c.count - 1 } : i === col ? { ...c, count: c.count + 1 } : c)) : b.columns;
+  const columns =
+    b.paged && col !== card.col
+      ? b.columns.map((c, i) =>
+          i === card.col ? { ...c, count: c.count - 1 } : i === col ? { ...c, count: c.count + 1 } : c,
+        )
+      : b.columns;
   return { ...b, cards, columns };
 }
 
@@ -412,7 +545,11 @@ function NoSpaces() {
         <EmptyState
           title={t("lavoro.board.noSpace")}
           text={t("lavoro.board.noSpaceText")}
-          action={<Link to="/tempo/team" className="btn no-underline">{t("lavoro.board.goTeams")}</Link>}
+          action={
+            <Link to="/tempo/team" className="btn no-underline">
+              {t("lavoro.board.goTeams")}
+            </Link>
+          }
         />
       </div>
     </>
@@ -444,7 +581,26 @@ type GridProps = {
   onSelect: (id: string, e: { shiftKey?: boolean }) => void;
 };
 
-function BoardGrid({ b, lanes, cells, counts, loaded, row, loadingCol, onMore, onTag, swimlane, narrow, canDrag, onMove, onMenu, sel, selectMode, canSelect, onSelect }: GridProps) {
+function BoardGrid({
+  b,
+  lanes,
+  cells,
+  counts,
+  loaded,
+  row,
+  loadingCol,
+  onMore,
+  onTag,
+  swimlane,
+  narrow,
+  canDrag,
+  onMove,
+  onMenu,
+  sel,
+  selectMode,
+  canSelect,
+  onSelect,
+}: GridProps) {
   const t = useT();
   const stateName = useStateName();
   const scroller = useRef<HTMLDivElement>(null);
@@ -479,7 +635,7 @@ function BoardGrid({ b, lanes, cells, counts, loaded, row, loadingCol, onMore, o
   const startDrag = useCallback((c: Card, e: DragEvent) => {
     dragged.current = c;
     e.dataTransfer.setData("application/x-regia-key", c.key);
-      e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.effectAllowed = "move";
     e.dataTransfer.setData("text/plain", c.key);
   }, []);
   const endDrag = useCallback(() => {
@@ -510,10 +666,16 @@ function BoardGrid({ b, lanes, cells, counts, loaded, row, loadingCol, onMore, o
           <div
             key={col.name}
             className="flex shrink-0 snap-start items-center gap-2 border border-b-0 border-t-4 border-hair bg-side px-2.5 py-2"
-            style={{ width: colW, borderTopColor: col.color || `var(--m-${colTint(col.name, i, b.columns[i]?.category)})` }}
+            style={{
+              width: colW,
+              borderTopColor: col.color || `var(--m-${colTint(col.name, i, b.columns[i]?.category)})`,
+            }}
           >
             <span className="truncate text-[13px] font-semibold">{stateName(col.name)}</span>
-            <span className={`font-mono text-[11px] tabular ${full ? "font-bold text-flag" : "text-muted"}`} title={col.wip > 0 ? t("lavoro.board.wipTitle", { n, wip: col.wip }) : undefined}>
+            <span
+              className={`font-mono text-[11px] tabular ${full ? "font-bold text-flag" : "text-muted"}`}
+              title={col.wip > 0 ? t("lavoro.board.wipTitle", { n, wip: col.wip }) : undefined}
+            >
               {n}
               {col.wip > 0 && ` · ${t("lavoro.board.wipMax", { wip: col.wip })}`}
             </span>
@@ -523,7 +685,13 @@ function BoardGrid({ b, lanes, cells, counts, loaded, row, loadingCol, onMore, o
               </span>
             )}
             {!single && remaining(i) > 0 && (
-              <MoreButton name={stateName(col.name)} count={remaining(i)} loading={loadingCol === i} onClick={() => onMore(i)} className="ml-auto" />
+              <MoreButton
+                name={stateName(col.name)}
+                count={remaining(i)}
+                loading={loadingCol === i}
+                onClick={() => onMore(i)}
+                className="ml-auto"
+              />
             )}
           </div>
         );
@@ -570,8 +738,12 @@ function BoardGrid({ b, lanes, cells, counts, loaded, row, loadingCol, onMore, o
                   aria-expanded={!closed}
                   onClick={() => setCollapsed((m) => ({ ...m, [lane.key]: !closed }))}
                 >
-                  <span aria-hidden="true" className={`inline-block w-2 text-muted ${closed ? "" : "rotate-90"}`}>›</span>
-                  {lane.color !== undefined && swimlane === "priority" && <PriorityDot opt={{ id: lane.key, name: lane.name, color: lane.color }} />}
+                  <span aria-hidden="true" className={`inline-block w-2 text-muted ${closed ? "" : "rotate-90"}`}>
+                    ›
+                  </span>
+                  {lane.color !== undefined && swimlane === "priority" && (
+                    <PriorityDot opt={{ id: lane.key, name: lane.name, color: lane.color }} />
+                  )}
                   <span className={lane.key ? "" : "text-muted"}>{lane.name}</span>
                   <span className="font-mono text-[11.5px] font-normal text-muted tabular">{total}</span>
                 </button>
@@ -619,7 +791,11 @@ function BoardGrid({ b, lanes, cells, counts, loaded, row, loadingCol, onMore, o
             <EmptyState
               title={t("lavoro.vuoti.board.titolo")}
               text={t("lavoro.vuoti.board.testo")}
-              action={<Link to="/delivery/backlog" className="btn btn-primary no-underline">{t("lavoro.vuoti.board.azione")}</Link>}
+              action={
+                <Link to="/delivery/backlog" className="btn btn-primary no-underline">
+                  {t("lavoro.vuoti.board.azione")}
+                </Link>
+              }
             />
           </div>
         )}
@@ -653,14 +829,31 @@ function TypeBadge({ type }: { type: string }) {
   const base = TYPE_MARK[type] ?? { letter: type.slice(0, 1).toUpperCase(), name: type };
   const name = tn.name(type, base.name);
   return (
-    <span title={name} aria-label={name} className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center px-1 text-[10px] leading-none font-extrabold text-chip-ink uppercase" style={{ background: `var(--m-${typeTint(type)})` }}>
+    <span
+      title={name}
+      aria-label={name}
+      className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center px-1 text-[10px] leading-none font-extrabold text-chip-ink uppercase"
+      style={{ background: `var(--m-${typeTint(type)})` }}
+    >
       {base.letter}
     </span>
   );
 }
 
 /** «Mostra altre (N)»: carica le card successive di una colonna della board paginata. */
-function MoreButton({ name, count, loading, onClick, className = "" }: { name: string; count: number; loading: boolean; onClick: () => void; className?: string }) {
+function MoreButton({
+  name,
+  count,
+  loading,
+  onClick,
+  className = "",
+}: {
+  name: string;
+  count: number;
+  loading: boolean;
+  onClick: () => void;
+  className?: string;
+}) {
   const t = useT();
   return (
     <button
@@ -704,7 +897,31 @@ type CellProps = {
 };
 
 /** Cella della board: disegna solo le card nella parte visibile (altezza fissa ROW). */
-const Cell = memo(function Cell({ cellId, lane, col, width, cards, b, row: ROW, onTag, more, loadingMore, onMore, fill, canDrag, dropIndex, onStart, onEnd, onOver, onDrop, onMenu, sel, selectMode, canSelect, onSelect }: CellProps) {
+const Cell = memo(function Cell({
+  cellId,
+  lane,
+  col,
+  width,
+  cards,
+  b,
+  row: ROW,
+  onTag,
+  more,
+  loadingMore,
+  onMore,
+  fill,
+  canDrag,
+  dropIndex,
+  onStart,
+  onEnd,
+  onOver,
+  onDrop,
+  onMenu,
+  sel,
+  selectMode,
+  canSelect,
+  onSelect,
+}: CellProps) {
   const t = useT();
   const stateName = useStateName();
   const ref = useRef<HTMLDivElement>(null);
@@ -755,7 +972,13 @@ const Cell = memo(function Cell({ cellId, lane, col, width, cards, b, row: ROW, 
         width,
         height: fill ? "100%" : undefined,
         minHeight: 64,
-        ...(dropIndex >= 0 ? { outline: "2px dashed color-mix(in srgb, var(--m-devsecops) 60%, transparent)", outlineOffset: -2, background: "color-mix(in srgb, var(--m-devsecops) 8%, var(--side))" } : {}),
+        ...(dropIndex >= 0
+          ? {
+              outline: "2px dashed color-mix(in srgb, var(--m-devsecops) 60%, transparent)",
+              outlineOffset: -2,
+              background: "color-mix(in srgb, var(--m-devsecops) 8%, var(--side))",
+            }
+          : {}),
       }}
       role="group"
       aria-label={t("lavoro.board.cellLabel", { name: stateName(b.columns[col]?.name ?? ""), count: cards.length })}
@@ -763,15 +986,38 @@ const Cell = memo(function Cell({ cellId, lane, col, width, cards, b, row: ROW, 
       <div className="relative" style={{ height: Math.max(cards.length * ROW + foot + 8, 64) }}>
         {cards.slice(start, end).map((c, i) => (
           <div key={c.id} className="absolute inset-x-2" style={{ top: 8 + (start + i) * ROW, height: ROW - 8 }}>
-            <CardView card={c} delay={Math.min(i, 8) * 25} b={b} draggable={canDrag} onStart={onStart} onEnd={onEnd} onMenu={onMenu} onTag={onTag} selected={sel.has(c.id)} selecting={selectMode || sel.size > 0} canSelect={canSelect} onSelect={onSelect} />
+            <CardView
+              card={c}
+              delay={Math.min(i, 8) * 25}
+              b={b}
+              draggable={canDrag}
+              onStart={onStart}
+              onEnd={onEnd}
+              onMenu={onMenu}
+              onTag={onTag}
+              selected={sel.has(c.id)}
+              selecting={selectMode || sel.size > 0}
+              canSelect={canSelect}
+              onSelect={onSelect}
+            />
           </div>
         ))}
         {more > 0 && (
           <div className="absolute inset-x-2 flex items-center" style={{ top: 8 + cards.length * ROW, height: FOOT_H }}>
-            <MoreButton name={stateName(b.columns[col]?.name ?? "")} count={more} loading={loadingMore} onClick={() => onMore(col)} />
+            <MoreButton
+              name={stateName(b.columns[col]?.name ?? "")}
+              count={more}
+              loading={loadingMore}
+              onClick={() => onMore(col)}
+            />
           </div>
         )}
-        {dropIndex >= 0 && <div className="pointer-events-none absolute inset-x-2 h-[3px] bg-accent" style={{ top: Math.max(0, 8 + dropIndex * ROW - 6) }} />}
+        {dropIndex >= 0 && (
+          <div
+            className="pointer-events-none absolute inset-x-2 h-[3px] bg-accent"
+            style={{ top: Math.max(0, 8 + dropIndex * ROW - 6) }}
+          />
+        )}
         {/* Colonna vuota: una riga sobria, il disegno grande sembrava un segno di «fatto» (verifica di usabilità L19). */}
         {cards.length === 0 && more === 0 && fill && (
           <div className="pointer-events-none absolute inset-x-2 top-2 py-2 text-center text-[12.5px] text-muted">
@@ -838,7 +1084,15 @@ const CardView = memo(function CardView({
       className={`ux-card group entra m-${tint} flex h-full cursor-pointer flex-col gap-0.5 overflow-hidden border bg-bg px-2.5 py-1.5 hover:border-rule ${selected ? "border-accent bg-sel" : "border-hair"} ${draggable ? "active:cursor-grabbing" : ""}`}
     >
       <div className="flex items-center gap-1.5">
-        {canSelect && <SelectBox id={card.id} checked={selected} label={t("lavoro.board.selectCard", { key: card.key })} onToggle={onSelect} className={selected || selecting ? "" : "opacity-40 group-hover:opacity-100"} />}
+        {canSelect && (
+          <SelectBox
+            id={card.id}
+            checked={selected}
+            label={t("lavoro.board.selectCard", { key: card.key })}
+            onToggle={onSelect}
+            className={selected || selecting ? "" : "opacity-40 group-hover:opacity-100"}
+          />
+        )}
         <TypeBadge type={card.type} />
         <Link
           to="/e/$key"
@@ -862,12 +1116,24 @@ const CardView = memo(function CardView({
           ⋯
         </button>
       </div>
-      <p className={`m-0 line-clamp-2 text-[13px] font-semibold leading-[1.3] ${closed ? "text-muted" : ""}`}>{card.title}</p>
-      {card.tags && card.tags.length > 0 && <TagChips tags={card.tags} max={2} onPick={onTag} className="max-h-[18px] overflow-hidden" />}
+      <p className={`m-0 line-clamp-2 text-[13px] font-semibold leading-[1.3] ${closed ? "text-muted" : ""}`}>
+        {card.title}
+      </p>
+      {card.tags && card.tags.length > 0 && (
+        <TagChips tags={card.tags} max={2} onPick={onTag} className="max-h-[18px] overflow-hidden" />
+      )}
       <div className="mt-auto flex items-center gap-2 text-[11.5px] text-muted">
         <PriorityDot opt={prio} />
-        {card.points != null && <span className="tinta px-1.5 font-mono leading-[16px] text-fg tabular" title={t("lavoro.board.points")}>{t("lavoro.board.pts", { n: fmtPoints(card.points) })}</span>}
-        {card.points == null && card.estimate != null && <span className="font-mono tabular" title={t("lavoro.board.estimate")}>{fmtMinutes(card.estimate)}</span>}
+        {card.points != null && (
+          <span className="tinta px-1.5 font-mono leading-[16px] text-fg tabular" title={t("lavoro.board.points")}>
+            {t("lavoro.board.pts", { n: fmtPoints(card.points) })}
+          </span>
+        )}
+        {card.points == null && card.estimate != null && (
+          <span className="font-mono tabular" title={t("lavoro.board.estimate")}>
+            {fmtMinutes(card.estimate)}
+          </span>
+        )}
         {!!card.children && (
           <span className="font-mono tabular" title={t("lavoro.board.childrenDone")}>
             {t("lavoro.board.childrenOf", { done: card.children_done ?? 0, total: card.children })}
@@ -884,7 +1150,17 @@ const CardView = memo(function CardView({
 // ---------------------------------------------------------------------
 // Menu della card, motivazione, impostazioni, nuova card
 
-function CardMenu({ card, b, onClose, onMove }: { card: Card; b: BoardData; onClose: () => void; onMove: (col: number) => void }) {
+function CardMenu({
+  card,
+  b,
+  onClose,
+  onMove,
+}: {
+  card: Card;
+  b: BoardData;
+  onClose: () => void;
+  onMove: (col: number) => void;
+}) {
   const t = useT();
   const stateName = useStateName();
   const qc = useQueryClient();
@@ -902,7 +1178,13 @@ function CardMenu({ card, b, onClose, onMove }: { card: Card; b: BoardData; onCl
             ["ore", t("lavoro.board.logHours")],
           ] as const
         ).map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={tab === k} className={`pb-2 ${tab === k ? "border-b-2 border-fg font-semibold" : "text-muted"}`} onClick={() => setTab(k)}>
+          <button
+            key={k}
+            role="tab"
+            aria-selected={tab === k}
+            className={`pb-2 ${tab === k ? "border-b-2 border-fg font-semibold" : "text-muted"}`}
+            onClick={() => setTab(k)}
+          >
             {l}
           </button>
         ))}
@@ -916,9 +1198,19 @@ function CardMenu({ card, b, onClose, onMove }: { card: Card; b: BoardData; onCl
                 {b.columns.map((c, i) => {
                   // Solo le fasi del processo del tipo della card (una story non ha «Da verificare»).
                   const own = b.type_states?.[card.type];
-                  const offered = i === card.col || !own || (c.type_phases?.[card.type]?.length ? c.type_phases[card.type] : c.phases).some((p) => own.some((o) => o.toLowerCase() === p.toLowerCase()));
+                  const offered =
+                    i === card.col ||
+                    !own ||
+                    (c.type_phases?.[card.type]?.length ? c.type_phases[card.type] : c.phases).some((p) =>
+                      own.some((o) => o.toLowerCase() === p.toLowerCase()),
+                    );
                   return offered ? (
-                    <button key={c.name} className={`btn py-1 ${i === card.col ? "btn-primary" : ""}`} disabled={i === card.col} onClick={() => onMove(i)}>
+                    <button
+                      key={c.name}
+                      className={`btn py-1 ${i === card.col ? "btn-primary" : ""}`}
+                      disabled={i === card.col}
+                      onClick={() => onMove(i)}
+                    >
                       {stateName(c.name)}
                     </button>
                   ) : null;
@@ -929,7 +1221,13 @@ function CardMenu({ card, b, onClose, onMove }: { card: Card; b: BoardData; onCl
           {b.can_work && (
             <label className="flex flex-col gap-1">
               <span className="label text-muted">{t("lavoro.board.assignee")}</span>
-              <EntitySelect kind="member" noneLabel={t("lavoro.board.none")} className="field" value={card.assignee ?? ""} onChange={(v) => assign.mutate(v, { onSuccess: onClose })} />
+              <EntitySelect
+                kind="member"
+                noneLabel={t("lavoro.board.none")}
+                className="field"
+                value={card.assignee ?? ""}
+                onChange={(v) => assign.mutate(v, { onSuccess: onClose })}
+              />
             </label>
           )}
           <ErrorNote error={assign.error} />
@@ -938,7 +1236,11 @@ function CardMenu({ card, b, onClose, onMove }: { card: Card; b: BoardData; onCl
           </Link>
         </>
       ) : (
-        <TimeLogForm refKey={card.key} compact onDone={() => qc.invalidateQueries({ queryKey: ["work", "time", card.key] })} />
+        <TimeLogForm
+          refKey={card.key}
+          compact
+          onDone={() => qc.invalidateQueries({ queryKey: ["work", "time", card.key] })}
+        />
       )}
     </Dialog>
   );
@@ -968,7 +1270,10 @@ function SettingsDialog({ spaceKey, b, onClose }: { spaceKey: string; b: BoardDa
   const t = useT();
   const tn = useTypeNames();
   const qc = useQueryClient();
-  const [s, setS] = useState<BoardSettings>(() => ({ ...b.settings, columns: b.settings.columns.map((c) => ({ ...c })) }));
+  const [s, setS] = useState<BoardSettings>(() => ({
+    ...b.settings,
+    columns: b.settings.columns.map((c) => ({ ...c })),
+  }));
   const save = useMutation({
     mutationFn: () => workApi.saveSettings(spaceKey, s),
     onSuccess: () => {
@@ -978,9 +1283,7 @@ function SettingsDialog({ spaceKey, b, onClose }: { spaceKey: string; b: BoardDa
   });
   return (
     <Dialog title={t("lavoro.board.settingsOf", { key: spaceKey })} onClose={onClose} wide>
-      <p className="m-0 text-[12.5px] text-muted">
-        {t("lavoro.board.settingsHelp")}
-      </p>
+      <p className="m-0 text-[12.5px] text-muted">{t("lavoro.board.settingsHelp")}</p>
       <table className="w-full border-collapse">
         <thead>
           <tr className="label h-8 text-left">
@@ -1015,7 +1318,11 @@ function SettingsDialog({ spaceKey, b, onClose }: { spaceKey: string; b: BoardDa
       <div className="flex flex-wrap gap-3">
         <label className="flex flex-col gap-1">
           <span className="label text-muted">{t("lavoro.board.defaultSwimlane")}</span>
-          <Select className="field w-auto" value={s.swimlane} onChange={(e) => setS({ ...s, swimlane: e.target.value as Swimlane })}>
+          <Select
+            className="field w-auto"
+            value={s.swimlane}
+            onChange={(e) => setS({ ...s, swimlane: e.target.value as Swimlane })}
+          >
             {SWIMLANES.map(([v, l]) => (
               <option key={v} value={v}>
                 {v === "epic" ? tn.name("epic", t(l)) : t(l)}
@@ -1025,7 +1332,14 @@ function SettingsDialog({ spaceKey, b, onClose }: { spaceKey: string; b: BoardDa
         </label>
         <label className="flex flex-col gap-1">
           <span className="label text-muted">{t("lavoro.board.doneDays")}</span>
-          <input className="field w-24 font-mono" type="number" min={0} max={365} value={s.done_days} onChange={(e) => setS({ ...s, done_days: Number(e.target.value) || 0 })} />
+          <input
+            className="field w-24 font-mono"
+            type="number"
+            min={0}
+            max={365}
+            value={s.done_days}
+            onChange={(e) => setS({ ...s, done_days: Number(e.target.value) || 0 })}
+          />
         </label>
       </div>
       <ErrorNote error={save.error} />
@@ -1049,7 +1363,21 @@ const LEGACY_TYPES: CreateType[] = [
   { key: "epic", name: "Epic", parents: [], points: false },
 ];
 
-export function NewCard({ spaceKey, b, onClose, onCreated, sprint, sprints }: { spaceKey: string; b: Pick<BoardData, "epics" | "sprint" | "create_types">; onClose: () => void; onCreated: (key: string) => void; sprint?: string; sprints?: { key: string; title: string }[] }) {
+export function NewCard({
+  spaceKey,
+  b,
+  onClose,
+  onCreated,
+  sprint,
+  sprints,
+}: {
+  spaceKey: string;
+  b: Pick<BoardData, "epics" | "sprint" | "create_types">;
+  onClose: () => void;
+  onCreated: (key: string) => void;
+  sprint?: string;
+  sprints?: { key: string; title: string }[];
+}) {
   const t = useT();
   const qc = useQueryClient();
   const me = useMe().data?.active_tenant?.member_id ?? "";
@@ -1066,19 +1394,25 @@ export function NewCard({ spaceKey, b, onClose, onCreated, sprint, sprints }: { 
   const target = sprint ?? b.sprint?.key;
   const [inSprint, setInSprint] = useState(!!target);
   // Dal backlog il dialogo ha il selettore dello sprint (ondata 2): si sceglie dove nasce l'elemento.
-  const [plan,setPlan]=useState("");
+  const [plan, setPlan] = useState("");
   const [sprintPick, setSprintPick] = useState(sprint ?? "");
   // Valori accettati dall'assistente alla creazione (seguito dell'ondata 3 dell'AI).
   const [custom, setCustom] = useState<Record<string, unknown>>({});
   const create = useMutation({
     mutationFn: () =>
       workApi.createItem(spaceKey, {
-        release_plan:plan||undefined,
+        release_plan: plan || undefined,
         type,
         title,
         parent: parent || undefined,
         assignee_id: mine ? me : undefined,
-        sprint: sprints ? (type !== "epic" && sprintPick ? sprintPick : undefined) : inSprint && target && type !== "epic" ? target : undefined,
+        sprint: sprints
+          ? type !== "epic" && sprintPick
+            ? sprintPick
+            : undefined
+          : inSprint && target && type !== "epic"
+            ? target
+            : undefined,
         fields:
           points && cur?.points
             ? { ...custom, punti: Number(points.replace(",", ".")) }
@@ -1088,7 +1422,7 @@ export function NewCard({ spaceKey, b, onClose, onCreated, sprint, sprints }: { 
       }),
     onSuccess: (el) => {
       qc.invalidateQueries({ queryKey: ["work"] });
-      if(plan)void qc.invalidateQueries({queryKey:["scope"]});
+      if (plan) void qc.invalidateQueries({ queryKey: ["scope"] });
       onCreated(el.key);
       onClose();
     },
@@ -1103,19 +1437,38 @@ export function NewCard({ spaceKey, b, onClose, onCreated, sprint, sprints }: { 
           create.mutate();
         }}
       >
-        <div role="radiogroup" aria-label={t("lavoro.board.type")} className="flex self-start border border-hair text-[12.5px]">
-          {types.map((c) => [c.key, tn.name(c.key, c.name)] as const).map(([k, l]) => (
-            <button type="button" key={k} role="radio" aria-checked={type === k} className={`px-3 py-1 ${type === k ? "bg-fg text-bg" : "text-muted"}`} onClick={() => setType(k)}>
-              {l}
-            </button>
-          ))}
+        <div
+          role="radiogroup"
+          aria-label={t("lavoro.board.type")}
+          className="flex self-start border border-hair text-[12.5px]"
+        >
+          {types
+            .map((c) => [c.key, tn.name(c.key, c.name)] as const)
+            .map(([k, l]) => (
+              <button
+                type="button"
+                key={k}
+                role="radio"
+                aria-checked={type === k}
+                className={`px-3 py-1 ${type === k ? "bg-fg text-bg" : "text-muted"}`}
+                onClick={() => setType(k)}
+              >
+                {l}
+              </button>
+            ))}
         </div>
         <label className="flex flex-col gap-1">
           <span className="label">{t("lavoro.board.titleLabel")}</span>
           <input className="field" required maxLength={500} value={title} onChange={(e) => setTitle(e.target.value)} />
         </label>
         {/* Con l'AI accesa: duplicati probabili e valori dei campi a elenco, da accettare uno per uno. */}
-        <CreateAssistant key={type} type={type} title={title} description="" onAccept={(p) => setCustom((c) => ({ ...c, [p.key]: p.value }))} />
+        <CreateAssistant
+          key={type}
+          type={type}
+          title={title}
+          description=""
+          onAccept={(p) => setCustom((c) => ({ ...c, [p.key]: p.value }))}
+        />
         {cur?.parents.includes("epic") && epics.length > 0 && (
           <label className="flex flex-col gap-1">
             {/* i18n-ok: nome del tipo, riserva se la configurazione non è ancora arrivata */}
@@ -1133,13 +1486,23 @@ export function NewCard({ spaceKey, b, onClose, onCreated, sprint, sprints }: { 
         {cur && cur.parents.length > 0 && !cur.parents.includes("epic") && (
           <label className="flex flex-col gap-1">
             <span className="label text-muted">{t("lavoro.board.storyKey")}</span>
-            <input className="field font-mono" placeholder={`${spaceKey}-12`} value={parent} onChange={(e) => setParent(e.target.value.toUpperCase())} />
+            <input
+              className="field font-mono"
+              placeholder={`${spaceKey}-12`}
+              value={parent}
+              onChange={(e) => setParent(e.target.value.toUpperCase())}
+            />
           </label>
         )}
         {cur?.points && (
           <label className="flex flex-col gap-1">
             <span className="label text-muted">{t("lavoro.board.pointsLabel")}</span>
-            <input className="field w-24 font-mono" inputMode="decimal" value={points} onChange={(e) => setPoints(e.target.value)} />
+            <input
+              className="field w-24 font-mono"
+              inputMode="decimal"
+              value={points}
+              onChange={(e) => setPoints(e.target.value)}
+            />
           </label>
         )}
         <label className="flex items-center gap-2">
@@ -1165,7 +1528,7 @@ export function NewCard({ spaceKey, b, onClose, onCreated, sprint, sprints }: { 
             {t("lavoro.board.inSprint", { key: target })}
           </label>
         )}
-        <PlanSelect value={plan} set={setPlan} creation/>
+        <PlanSelect value={plan} set={setPlan} creation />
         <ErrorNote error={create.error} />
         <button className="btn btn-primary self-start" disabled={create.isPending}>
           {t("lavoro.board.create")}

@@ -14,7 +14,10 @@ export function TestSicurezzaElenco() {
   const t = useT();
   const [kind, setKind] = useState("");
   const [stage, setStage] = useState("");
-  const list = useQuery({ queryKey: ["sectest", "list", kind, stage], queryFn: () => sectestApi.list({ kind, stage }) });
+  const list = useQuery({
+    queryKey: ["sectest", "list", kind, stage],
+    queryFn: () => sectestApi.list({ kind, stage }),
+  });
   return (
     <div>
       <PageHeader path={t("sicurezza.path")} title={t("sicurezza.title")} aiuto={t("sicurezza.intro")} />
@@ -62,7 +65,9 @@ export function TestSicurezzaElenco() {
                 <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[12.5px]">
                   <span>{t(`sicurezza.stage.${x.stage}`)}</span>
                   {x.outcome && <span className="text-muted">{t(`sicurezza.outcome.${x.outcome}`)}</span>}
-                  {x.open_findings > 0 && <span className="text-danger">{t("sicurezza.list.openFindings", { n: x.open_findings })}</span>}
+                  {x.open_findings > 0 && (
+                    <span className="text-danger">{t("sicurezza.list.openFindings", { n: x.open_findings })}</span>
+                  )}
                 </span>
               </li>
             ))}
@@ -96,7 +101,10 @@ function Due() {
       {due.data && items.length === 0 && <p className="m-0 text-muted">{t("sicurezza.due.none")}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
         {items.map((x) => (
-          <li key={`${x.application.id}-${x.kind}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair py-2">
+          <li
+            key={`${x.application.id}-${x.kind}`}
+            className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair py-2"
+          >
             <Link to="/e/$key" params={{ key: x.application.key }} className="min-w-0 flex-[1_1_12rem] break-words">
               {x.application.code ?? x.application.key} · {t(`sicurezza.kind.${x.kind}`)}
             </Link>
@@ -108,7 +116,12 @@ function Due() {
                 {t("sicurezza.due.booked", { key: x.booked.key })}
               </Link>
             ) : (
-              <button type="button" className="btn" disabled={book.isPending} onClick={() => book.mutate({ app: x.application.id, kind: x.kind })}>
+              <button
+                type="button"
+                className="btn"
+                disabled={book.isPending}
+                onClick={() => book.mutate({ app: x.application.id, kind: x.kind })}
+              >
                 {t("sicurezza.due.book")}
               </button>
             )}
@@ -129,7 +142,14 @@ function NewTest() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const m = useMutation({
-    mutationFn: () => sectestApi.create({ kind, applications: apps, provider, window_from: from || undefined, window_to: to || undefined }),
+    mutationFn: () =>
+      sectestApi.create({
+        kind,
+        applications: apps,
+        provider,
+        window_from: from || undefined,
+        window_to: to || undefined,
+      }),
     onSuccess: (v) => {
       void qc.invalidateQueries({ queryKey: ["sectest"] });
       void nav({ to: "/sicurezza/test/$key", params: { key: v.key } });

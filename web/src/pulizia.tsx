@@ -56,16 +56,42 @@ export function useSpiega(id: string, testo: ReactNode, titolo: string): { botto
   if (!testo) return { bottone: null, testo: null };
   return {
     bottone: (
-      <button type="button" className="spiega-btn" aria-expanded={open} aria-controls={corpo} aria-label={t(open ? "pulizia.spiega.chiudi" : "pulizia.spiega.apri", { title: titolo })} title={t(open ? "pulizia.spiega.chiudi" : "pulizia.spiega.apri", { title: titolo })} onClick={() => setOpen(!open)}>
+      <button
+        type="button"
+        className="spiega-btn"
+        aria-expanded={open}
+        aria-controls={corpo}
+        aria-label={t(open ? "pulizia.spiega.chiudi" : "pulizia.spiega.apri", { title: titolo })}
+        title={t(open ? "pulizia.spiega.chiudi" : "pulizia.spiega.apri", { title: titolo })}
+        onClick={() => setOpen(!open)}
+      >
         ?
       </button>
     ),
-    testo: open ? <div id={corpo} className="m-0 max-w-3xl text-[12.5px] text-muted">{testo}</div> : null,
+    testo: open ? (
+      <div id={corpo} className="m-0 max-w-3xl text-[12.5px] text-muted">
+        {testo}
+      </div>
+    ) : null,
   };
 }
 
 /** Il titolo di una sezione con il suo «?» e, a destra, i comandi: la forma comune a tutte le pagine. */
-export function TitoloSezione({ id, title, count, hint, aside, level = 2 }: { id: string; title: string; count?: ReactNode; hint?: ReactNode; aside?: ReactNode; level?: 2 | 3 }) {
+export function TitoloSezione({
+  id,
+  title,
+  count,
+  hint,
+  aside,
+  level = 2,
+}: {
+  id: string;
+  title: string;
+  count?: ReactNode;
+  hint?: ReactNode;
+  aside?: ReactNode;
+  level?: 2 | 3;
+}) {
   const s = useSpiega(id, hint, title);
   const H = `h${level}` as "h2" | "h3";
   return (
@@ -87,7 +113,25 @@ export function TitoloSezione({ id, title, count, hint, aside, level = 2 }: { id
  * Il menu «Altro»: le azioni secondarie della pagina o della riga. Si chiude con Esc, col clic fuori e dopo
  * aver scelto; resta dentro lo schermo anche sul telefono.
  */
-export function Altro({ label, testId, className = "", compatto = false, tieni = false, ruolo, quieto = false, children }: { label?: string; testId?: string; className?: string; /** Solo i tre puntini, per le righe. */ compatto?: boolean; /** Non si chiude al clic dentro (contiene campi). */ tieni?: boolean; /** «menu» quando le voci sono menuitem. */ ruolo?: "menu"; quieto?: boolean; children: ReactNode }) {
+export function Altro({
+  label,
+  testId,
+  className = "",
+  compatto = false,
+  tieni = false,
+  ruolo,
+  quieto = false,
+  children,
+}: {
+  label?: string;
+  testId?: string;
+  className?: string;
+  /** Solo i tre puntini, per le righe. */ compatto?: boolean;
+  /** Non si chiude al clic dentro (contiene campi). */ tieni?: boolean;
+  /** «menu» quando le voci sono menuitem. */ ruolo?: "menu";
+  quieto?: boolean;
+  children: ReactNode;
+}) {
   const t = useT();
   const ref = useRef<HTMLDetailsElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -123,9 +167,20 @@ export function Altro({ label, testId, className = "", compatto = false, tieni =
     };
   }, [open]);
   return (
-    <details ref={ref} className={`altro ${className}`} data-testid={testId} onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <details
+      ref={ref}
+      className={`altro ${className}`}
+      data-testid={testId}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
       <summary className={`btn ${compatto ? "btn-quiet !px-2" : quieto ? "btn-quiet" : ""}`} aria-label={label}>
-        {compatto ? <span aria-hidden="true" className="tracking-[2px]">•••</span> : t("pulizia.altro")}
+        {compatto ? (
+          <span aria-hidden="true" className="tracking-[2px]">
+            •••
+          </span>
+        ) : (
+          t("pulizia.altro")
+        )}
         {compatto && !label && <span className="sr-only">{t("pulizia.altro")}</span>}
       </summary>
       <div
@@ -144,20 +199,49 @@ export function Altro({ label, testId, className = "", compatto = false, tieni =
 }
 
 /** Un gruppo della pagina che si apre a richiesta: titolo, riepilogo nella riga e scelta ricordata. */
-export function Gruppo({ id, title, count, riepilogo, aperto = false, apriOra, testId, children }: { id: string; title: string; count?: ReactNode; riepilogo?: ReactNode; aperto?: boolean; /** Quando cambia (e non è vuoto) il gruppo si apre: qualcosa nella pagina porta qui dentro. */ apriOra?: string; testId?: string; children: ReactNode }) {
+export function Gruppo({
+  id,
+  title,
+  count,
+  riepilogo,
+  aperto = false,
+  apriOra,
+  testId,
+  children,
+}: {
+  id: string;
+  title: string;
+  count?: ReactNode;
+  riepilogo?: ReactNode;
+  aperto?: boolean;
+  /** Quando cambia (e non è vuoto) il gruppo si apre: qualcosa nella pagina porta qui dentro. */ apriOra?: string;
+  testId?: string;
+  children: ReactNode;
+}) {
   const [open, setOpen] = useRicordato(`gruppo.${id}`, aperto);
   useEffect(() => {
     if (!apriOra) return;
     setOpen(true);
-    const a = window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 60);
+    const a = window.setTimeout(
+      () => document.getElementById(id)?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
+      60,
+    );
     return () => window.clearTimeout(a);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [apriOra]);
   return (
-    <details id={id} open={open} data-testid={testId} className="group flex min-w-0 scroll-mt-16 flex-col border-b border-hair" onToggle={(e) => e.currentTarget.open !== open && setOpen(e.currentTarget.open)}>
+    <details
+      id={id}
+      open={open}
+      data-testid={testId}
+      className="group flex min-w-0 scroll-mt-16 flex-col border-b border-hair"
+      onToggle={(e) => e.currentTarget.open !== open && setOpen(e.currentTarget.open)}
+    >
       <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-0 py-1.5 [&::-webkit-details-marker]:hidden">
         <h2 className="label m-0 flex items-baseline gap-2">
-          <span aria-hidden="true" className="inline-block w-2 text-muted group-open:rotate-90">›</span>
+          <span aria-hidden="true" className="inline-block w-2 text-muted group-open:rotate-90">
+            ›
+          </span>
           {title}
           {count !== undefined && <span className="font-mono text-[12px] font-normal text-muted tabular">{count}</span>}
         </h2>
@@ -169,11 +253,23 @@ export function Gruppo({ id, title, count, riepilogo, aperto = false, apriOra, t
 }
 
 /** Il numero con la sua etichetta, su una riga: i contatori in testa a una pagina. */
-export function Numero({ label, value, tone }: { label: ReactNode; value: ReactNode; tone?: "flag" | "danger" | "ok" }) {
+export function Numero({
+  label,
+  value,
+  tone,
+}: {
+  label: ReactNode;
+  value: ReactNode;
+  tone?: "flag" | "danger" | "ok";
+}) {
   return (
     <div className="flex min-w-0 flex-col">
       <dt className="text-[12px] text-muted">{label}</dt>
-      <dd className={`m-0 text-[15px] font-semibold tabular ${tone === "danger" ? "text-danger" : tone === "flag" ? "text-flag" : tone === "ok" ? "text-ok" : ""}`}>{value}</dd>
+      <dd
+        className={`m-0 text-[15px] font-semibold tabular ${tone === "danger" ? "text-danger" : tone === "flag" ? "text-flag" : tone === "ok" ? "text-ok" : ""}`}
+      >
+        {value}
+      </dd>
     </div>
   );
 }

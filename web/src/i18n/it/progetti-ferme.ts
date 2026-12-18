@@ -6,6 +6,9 @@ export default {
     one: "Una parte aspetta il cancello della fase «{phase}», già in approvazione.",
     other: "{count} parti aspettano il cancello della fase «{phase}», già in approvazione.",
   },
-  "progetti.ferme.accepted": { one: "Una è già stata accettata dalla sua area.", other: "{count} sono già state accettate dalle loro aree." },
+  "progetti.ferme.accepted": {
+    one: "Una è già stata accettata dalla sua area.",
+    other: "{count} sono già state accettate dalle loro aree.",
+  },
   "progetti.ferme.plan": "Apri il piano",
 } satisfies Source;

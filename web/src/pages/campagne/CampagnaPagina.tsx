@@ -47,12 +47,18 @@ export function CampagnaPage({ id }: { id: string }) {
               <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
                 <StatoChip status={c.status} />
                 <span>{t("campagna.esercizio", { year: c.fiscal_year })}</span>
-                {c.status === "closed" && c.closed_at && <span>· {t("campagna.chiusaIl", { when: date(c.closed_at) })}</span>}
+                {c.status === "closed" && c.closed_at && (
+                  <span>· {t("campagna.chiusaIl", { when: date(c.closed_at) })}</span>
+                )}
               </div>
               <BarraPlafond envelope={c.envelope_cents} used={c.committed_cents} />
             </div>
             <TabRail>
-              <div role="tablist" aria-label={t("campagna.schede")} className="flex gap-6 overflow-x-auto border-b border-hair">
+              <div
+                role="tablist"
+                aria-label={t("campagna.schede")}
+                className="flex gap-6 overflow-x-auto border-b border-hair"
+              >
                 {SCHEDE.map((k) => (
                   <button
                     key={k}
@@ -69,7 +75,12 @@ export function CampagnaPage({ id }: { id: string }) {
                 ))}
               </div>
             </TabRail>
-            <div role="tabpanel" id="pannello-campagna" aria-labelledby={`scheda-${scheda}`} className="flex flex-col gap-4">
+            <div
+              role="tabpanel"
+              id="pannello-campagna"
+              aria-labelledby={`scheda-${scheda}`}
+              className="flex flex-col gap-4"
+            >
               {scheda === "fasi" && <CampagnaFasi c={c} />}
               {scheda === "candidature" && <CampagnaCandidature c={c} />}
               {scheda === "censimento" && <CampagnaCensimento c={c} />}
@@ -95,7 +106,12 @@ function Azioni({ c }: { c: CampagnaPagina }) {
   return (
     <>
       {c.status === "draft" && (
-        <button className="btn btn-primary" disabled={open.isPending} onClick={() => open.mutate()} data-testid="apri-campagna">
+        <button
+          className="btn btn-primary"
+          disabled={open.isPending}
+          onClick={() => open.mutate()}
+          data-testid="apri-campagna"
+        >
           {t("campagna.apri")}
         </button>
       )}
@@ -125,7 +141,13 @@ function ChiudiCampagna({ c, onDone }: { c: CampagnaPagina; onDone: () => void }
     },
   });
   return (
-    <div role="dialog" aria-modal="false" aria-label={t("campagna.chiudi.titolo")} className="fixed inset-x-0 bottom-0 z-30 flex max-h-[85vh] flex-col gap-3 overflow-y-auto border-t-2 border-fg bg-bg p-4 shadow-lg md:inset-x-auto md:right-6 md:bottom-6 md:w-[460px] md:border-2" data-testid="chiudi-dialogo">
+    <div
+      role="dialog"
+      aria-modal="false"
+      aria-label={t("campagna.chiudi.titolo")}
+      className="fixed inset-x-0 bottom-0 z-30 flex max-h-[85vh] flex-col gap-3 overflow-y-auto border-t-2 border-fg bg-bg p-4 shadow-lg md:inset-x-auto md:right-6 md:bottom-6 md:w-[460px] md:border-2"
+      data-testid="chiudi-dialogo"
+    >
       <h2 className="m-0 text-[17px] font-bold">{t("campagna.chiudi.titolo")}</h2>
       <p className="m-0 text-[13px] text-muted">{t("campagna.chiudi.testo")}</p>
       <label className="flex flex-col gap-1">
@@ -139,13 +161,20 @@ function ChiudiCampagna({ c, onDone }: { c: CampagnaPagina; onDone: () => void }
           value={move}
           onChange={setMove}
           noneLabel={t("campagna.chiudi.restano")}
-          options={(type.data?.states ?? []).filter((s) => s.category !== "done").map((s) => ({ value: s.name, label: stateName(s.name, s.labels) }))}
+          options={(type.data?.states ?? [])
+            .filter((s) => s.category !== "done")
+            .map((s) => ({ value: s.name, label: stateName(s.name, s.labels) }))}
         />
         <span className="text-[12px] text-muted">{t("campagna.chiudi.spostaAiuto", { year: c.fiscal_year })}</span>
       </label>
       <ErrorNote error={close.error} />
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-primary" disabled={close.isPending} onClick={() => close.mutate()} data-testid="conferma-chiusura">
+        <button
+          className="btn btn-primary"
+          disabled={close.isPending}
+          onClick={() => close.mutate()}
+          data-testid="conferma-chiusura"
+        >
           {t("campagna.chiudi.conferma")}
         </button>
         <button className="btn" onClick={onDone}>

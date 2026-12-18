@@ -21,7 +21,13 @@ export type TeamSpace = {
 };
 export type TeamWithoutSpace = { id: string; name: string; proposed_key: string };
 
-export type BoardColumn = { name: string; phases: string[]; wip: number; color?: string; type_phases?: Record<string, string[]> };
+export type BoardColumn = {
+  name: string;
+  phases: string[];
+  wip: number;
+  color?: string;
+  type_phases?: Record<string, string[]>;
+};
 export type BoardSettings = {
   columns: BoardColumn[];
   swimlane: Swimlane;
@@ -34,7 +40,13 @@ export type BoardSettings = {
 };
 export type PhaseInfo = { name: string; category: string; types: string[] };
 export type BoardModel = { key: string; name: string; description: string; no_sprint: boolean; sort: string };
-export type BoardPreview = { settings: BoardSettings; columns: ColumnView[]; unassigned: string[]; empty: string[]; hidden: number };
+export type BoardPreview = {
+  settings: BoardSettings;
+  columns: ColumnView[];
+  unassigned: string[];
+  empty: string[];
+  hidden: number;
+};
 export type BoardConfig = {
   space: Ref;
   published: BoardSettings;
@@ -49,7 +61,15 @@ export type ColumnView = BoardColumn & { count: number; category: string; over: 
 export type Lane = { key: string; name: string; color?: string };
 export type Ref = { key: string; title: string; state?: string };
 export type Option = { id: string; name: string; color: string };
-export type SprintRef = { id: string; key: string; title: string; state: string; category: string; start: string | null; end: string | null };
+export type SprintRef = {
+  id: string;
+  key: string;
+  title: string;
+  state: string;
+  category: string;
+  start: string | null;
+  end: string | null;
+};
 
 /** Card compatta della board (migliaia per risposta). */
 export type Card = {
@@ -128,7 +148,13 @@ export type BacklogItem = {
   sprint?: string;
   tags?: Tag[];
 };
-export type SprintView = SprintRef & { goal: string; points: number; points_done: number; items: number; items_done: number };
+export type SprintView = SprintRef & {
+  goal: string;
+  points: number;
+  points_done: number;
+  items: number;
+  items_done: number;
+};
 export type Backlog = {
   space: Ref;
   sprints: SprintView[];
@@ -168,8 +194,24 @@ export type Burndown = {
   closed: boolean;
 };
 
-export type TimeEntry = { id: string; element_key: string; member_id: string; member: string; date: string; minutes: number; text: string | null; mine: boolean };
-export type TimeSummary = { entries: TimeEntry[]; minutes: number; total_minutes: number; estimate: number | null; can_log: boolean; /** ci sono ore di altri che chi guarda non può leggere */ partial: boolean };
+export type TimeEntry = {
+  id: string;
+  element_key: string;
+  member_id: string;
+  member: string;
+  date: string;
+  minutes: number;
+  text: string | null;
+  mine: boolean;
+};
+export type TimeSummary = {
+  entries: TimeEntry[];
+  minutes: number;
+  total_minutes: number;
+  estimate: number | null;
+  can_log: boolean;
+  /** ci sono ore di altri che chi guarda non può leggere */ partial: boolean;
+};
 export type TimeInput = { duration?: string; hours?: number; date?: string; text?: string };
 
 export type Progress = { done: number; total: number; percent: number; epics: number; open_epics: number };
@@ -199,7 +241,16 @@ export type Delivery = {
 };
 
 /** Voce di piano di un progetto in cui la persona lavora (work package o attività). */
-export type PlanItem = { id: string; key: string; title: string; type: string; state: string; project: string; project_title: string; assigned: boolean };
+export type PlanItem = {
+  id: string;
+  key: string;
+  title: string;
+  type: string;
+  state: string;
+  project: string;
+  project_title: string;
+  assigned: boolean;
+};
 export type MyItem = {
   id: string;
   key: string;
@@ -218,20 +269,34 @@ export type MyItem = {
   tags?: Tag[];
 };
 
-export type ItemInput = { release_plan?: string; type: string; title: string; parent?: string; assignee_id?: string; sprint?: string; fields?: Record<string, unknown>; top?: boolean };
+export type ItemInput = {
+  release_plan?: string;
+  type: string;
+  title: string;
+  parent?: string;
+  assignee_id?: string;
+  sprint?: string;
+  fields?: Record<string, unknown>;
+  top?: boolean;
+};
 export type SprintInput = { title?: string; goal?: string; start?: string; end?: string };
 
 const sp = (key: string) => `/work/spaces/${q(key)}`;
 
 export const workApi = {
   spaces: () => call<{ items: TeamSpace[]; teams_without_space: TeamWithoutSpace[] }>("GET", "/work/spaces"),
-  createSpace: (team_id: string, key?: string, model?: string) => call<TeamSpace>("POST", "/work/spaces", { team_id, key: key ?? "", model: model ?? "" }),
+  createSpace: (team_id: string, key?: string, model?: string) =>
+    call<TeamSpace>("POST", "/work/spaces", { team_id, key: key ?? "", model: model ?? "" }),
   boardConfig: (key: string) => call<BoardConfig>("GET", `${sp(key)}/board/config`),
   saveDraft: (key: string, s: BoardSettings) => call<BoardConfig>("PUT", `${sp(key)}/board/draft`, s),
   discardDraft: (key: string) => call<BoardConfig>("DELETE", `${sp(key)}/board/draft`),
-  previewBoard: (key: string, o: { model?: string; settings?: BoardSettings }) => call<BoardPreview>("POST", `${sp(key)}/board/preview`, o),
+  previewBoard: (key: string, o: { model?: string; settings?: BoardSettings }) =>
+    call<BoardPreview>("POST", `${sp(key)}/board/preview`, o),
   publishBoard: (key: string) => call<BoardConfig>("POST", `${sp(key)}/board/publish`),
-  board: (key: string, o: { q?: string; sprint?: string; swimlane?: string; col?: number; after?: string; limit?: number }) => {
+  board: (
+    key: string,
+    o: { q?: string; sprint?: string; swimlane?: string; col?: number; after?: string; limit?: number },
+  ) => {
     const p = new URLSearchParams();
     if (o.col != null) p.set("col", String(o.col));
     if (o.after) p.set("after", o.after);
@@ -243,7 +308,8 @@ export const workApi = {
     return call<Board>("GET", `${sp(key)}/board${s ? "?" + s : ""}`);
   },
   saveSettings: (key: string, s: BoardSettings) => call<BoardSettings>("PUT", `${sp(key)}/board/settings`, s),
-  move: (key: string, m: MoveInput) => call<{ element: Element; rank: string; phase: string }>("POST", `${sp(key)}/board/move`, m),
+  move: (key: string, m: MoveInput) =>
+    call<{ element: Element; rank: string; phase: string }>("POST", `${sp(key)}/board/move`, m),
   createItem: (key: string, i: ItemInput) => call<Element>("POST", `${sp(key)}/items`, i),
   /** limit: voci del backlog da caricare (gli sprint arrivano interi); senza, tutto il backlog. */
   backlog: (key: string, query?: string, limit?: number) => {
@@ -261,13 +327,15 @@ export const workApi = {
   /** Annulla uno sprint pianificato o attivo (avviato per errore): gli elementi non chiusi tornano nel backlog. */
   cancelSprint: (ref: string, comment: string) => call<Element>("POST", `/work/sprints/${q(ref)}/cancel`, { comment }),
   burndown: (ref: string) => call<Burndown>("GET", `/work/sprints/${q(ref)}/burndown`),
-  rank: (ref: string, after?: string, before?: string) => call<{ rank: string }>("PUT", `/work/elements/${q(ref)}/rank`, { after: after ?? "", before: before ?? "" }),
+  rank: (ref: string, after?: string, before?: string) =>
+    call<{ rank: string }>("PUT", `/work/elements/${q(ref)}/rank`, { after: after ?? "", before: before ?? "" }),
   setParent: (ref: string, parent: string) => call<Element>("PUT", `/work/elements/${q(ref)}/parent`, { parent }),
   assign: (ref: string, member_id: string) => call<Element>("PUT", `/work/elements/${q(ref)}/assignee`, { member_id }),
   plan: (ref: string, sprint: string, after?: string, before?: string) =>
     call<Element>("PUT", `/work/elements/${q(ref)}/sprint`, { sprint, after: after ?? "", before: before ?? "" }),
   time: (ref: string) => call<TimeSummary>("GET", `/work/elements/${q(ref)}/time`),
-  logTime: (ref: string, t: TimeInput) => call<{ id: string; costed: boolean; time: TimeSummary }>("POST", `/work/elements/${q(ref)}/time`, t),
+  logTime: (ref: string, t: TimeInput) =>
+    call<{ id: string; costed: boolean; time: TimeSummary }>("POST", `/work/elements/${q(ref)}/time`, t),
   deleteTime: (id: string) => call<void>("DELETE", `/work/time/${q(id)}`),
   delivery: (ref: string) => call<Delivery>("GET", `/work/elements/${q(ref)}/delivery`),
   createEpic: (impact: string) => call<Element>("POST", `/work/impacts/${q(impact)}/epic`),

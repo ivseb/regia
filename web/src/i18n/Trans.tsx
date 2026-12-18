@@ -16,7 +16,11 @@ export function Trans({ k, params, slots }: { k: Key; params?: Params; slots?: R
     <>
       {parts.map((p, i) => {
         const m = /^\{(\w+)\}$/.exec(p);
-        return m && slots && m[1] in slots ? <Fragment key={i}>{slots[m[1]]}</Fragment> : <Fragment key={i}>{p}</Fragment>;
+        return m && slots && m[1] in slots ? (
+          <Fragment key={i}>{slots[m[1]]}</Fragment>
+        ) : (
+          <Fragment key={i}>{p}</Fragment>
+        );
       })}
     </>
   );

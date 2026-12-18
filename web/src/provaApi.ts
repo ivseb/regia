@@ -13,7 +13,14 @@ export type ProvaState = {
 
 export type ProvaKind = "field" | "type" | "process" | "gate" | "body" | "catalog";
 /** sub_name: il nome leggibile della voce (blocchi per fase dei dati: «Stima massima»). */
-export type ProvaChange = { attr: string; sub?: string; sub_name?: string; detail?: string; before: unknown; after: unknown };
+export type ProvaChange = {
+  attr: string;
+  sub?: string;
+  sub_name?: string;
+  detail?: string;
+  before: unknown;
+  after: unknown;
+};
 export type ProvaItem = {
   kind: ProvaKind;
   key: string;
@@ -40,6 +47,7 @@ export const provaApi = {
   create: (sample: boolean) => call<{ tenant_id: string; slug: string }>("POST", "/prova", { sample }),
   recreate: () => call<{ objects: number }>("POST", "/prova/ricrea"),
   diff: () => call<ProvaDiff>("GET", "/prova/differenze"),
-  promote: (items: { kind: ProvaKind; key: string }[]) => call<{ promoted: ProvaItem[] }>("POST", "/prova/promuovi", { items }),
+  promote: (items: { kind: ProvaKind; key: string }[]) =>
+    call<{ promoted: ProvaItem[] }>("POST", "/prova/promuovi", { items }),
   history: () => call<{ items: ProvaHistoryRow[] }>("GET", "/prova/promozioni"),
 };

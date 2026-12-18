@@ -12,7 +12,14 @@ import { EntitySelect, OptionSelect } from "../select";
 import { PageHeader } from "../shell";
 import { ErrorNote, Loading } from "../ui";
 import { useT } from "../i18n/react";
-import { azioniApi, type AzioneInput, type AzioneLink, type AzioneNome, type AzioneResult, type AzioneSearch } from "../azioniProntaApi";
+import {
+  azioniApi,
+  type AzioneInput,
+  type AzioneLink,
+  type AzioneNome,
+  type AzioneResult,
+  type AzioneSearch,
+} from "../azioniProntaApi";
 
 const STEPS = ["domande", "conferma"] as const;
 type Step = (typeof STEPS)[number];
@@ -43,10 +50,20 @@ export function AzionePage({ nome, search }: { nome: AzioneNome; search: AzioneS
         ) : (
           <>
             <p className="m-0 text-muted">{t(`configurazione.azioniPronte.${nome}.intro`)}</p>
-            <ol aria-label={t("configurazione.azioniPronte.passi")} className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 text-[13px]">
+            <ol
+              aria-label={t("configurazione.azioniPronte.passi")}
+              className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 text-[13px]"
+            >
               {STEPS.map((s, i) => (
-                <li key={s} aria-current={s === step ? "step" : undefined} className={s === step ? "font-semibold text-fg" : "text-muted"}>
-                  {t("configurazione.azioniPronte.passo", { n: i + 1, name: t(`configurazione.azioniPronte.passo.${s}`) })}
+                <li
+                  key={s}
+                  aria-current={s === step ? "step" : undefined}
+                  className={s === step ? "font-semibold text-fg" : "text-muted"}
+                >
+                  {t("configurazione.azioniPronte.passo", {
+                    n: i + 1,
+                    name: t(`configurazione.azioniPronte.passo.${s}`),
+                  })}
                 </li>
               ))}
             </ol>
@@ -69,13 +86,27 @@ export function AzionePage({ nome, search }: { nome: AzioneNome; search: AzioneS
                 </button>
               )}
               {step === "domande" && (
-                <button type="button" className="btn btn-primary min-h-11 md:min-h-0" disabled={!body} onClick={() => goto("conferma")}>
+                <button
+                  type="button"
+                  className="btn btn-primary min-h-11 md:min-h-0"
+                  disabled={!body}
+                  onClick={() => goto("conferma")}
+                >
                   {t("configurazione.azioniPronte.avanti")}
                 </button>
               )}
               {step === "conferma" && (
-                <button type="button" className="btn btn-primary min-h-11 md:min-h-0" disabled={!preview.data || apply.isPending} onClick={() => apply.mutate()}>
-                  {t(preview.data?.needs_approval ? "configurazione.azioniPronte.proponi" : "configurazione.azioniPronte.conferma")}
+                <button
+                  type="button"
+                  className="btn btn-primary min-h-11 md:min-h-0"
+                  disabled={!preview.data || apply.isPending}
+                  onClick={() => apply.mutate()}
+                >
+                  {t(
+                    preview.data?.needs_approval
+                      ? "configurazione.azioniPronte.proponi"
+                      : "configurazione.azioniPronte.conferma",
+                  )}
                 </button>
               )}
             </div>
@@ -91,7 +122,9 @@ function Sentences({ r }: { r: AzioneResult }) {
   const t = useT();
   return (
     <div className="flex flex-col gap-3">
-      <p className="m-0">{t(r.applied ? "configurazione.azioniPronte.risultato" : "configurazione.azioniPronte.anteprima.intro")}</p>
+      <p className="m-0">
+        {t(r.applied ? "configurazione.azioniPronte.risultato" : "configurazione.azioniPronte.anteprima.intro")}
+      </p>
       <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5" data-testid="azione-frasi">
         {r.sentences.map((s, i) => (
           <li key={i}>{s}</li>
@@ -105,13 +138,23 @@ function Done({ r, nome }: { r: AzioneResult; nome: AzioneNome }) {
   const t = useT();
   return (
     <div className="flex flex-col gap-3" role="status">
-      <h2 className="m-0 text-[17px] font-bold">{t(r.needs_approval ? "configurazione.azioniPronte.fatto.proposta" : "configurazione.azioniPronte.fatto.titolo")}</h2>
+      <h2 className="m-0 text-[17px] font-bold">
+        {t(
+          r.needs_approval ? "configurazione.azioniPronte.fatto.proposta" : "configurazione.azioniPronte.fatto.titolo",
+        )}
+      </h2>
       <Sentences r={r} />
       <div className="flex flex-wrap gap-x-5 gap-y-2">
         {r.links.map((l, i) => (
           <LinkTo key={i} l={l} />
         ))}
-        <Link to="/configurazione/azioni/$nome" params={{ nome }} search={{}} className="text-accent underline" reloadDocument>
+        <Link
+          to="/configurazione/azioni/$nome"
+          params={{ nome }}
+          search={{}}
+          className="text-accent underline"
+          reloadDocument
+        >
           {t("configurazione.azioniPronte.fatto.altra")}
         </Link>
       </div>
@@ -194,12 +237,20 @@ function DomandaForm({ search, onBody }: FormProps) {
   const [options, setOptions] = useState("");
   const [section, setSection] = useState("");
   const [question, setQuestion] = useState("");
-  const detail = useQuery({ queryKey: ["review-template", tpl], queryFn: () => reviewsApi.template(tpl), enabled: !!tpl });
+  const detail = useQuery({
+    queryKey: ["review-template", tpl],
+    queryFn: () => reviewsApi.template(tpl),
+    enabled: !!tpl,
+  });
   const sections = detail.data?.current?.definition?.sections ?? [];
   const draft = !!detail.data?.draft;
-  const choices = options.split("\n").map((x) => x.trim()).filter(Boolean);
+  const choices = options
+    .split("\n")
+    .map((x) => x.trim())
+    .filter(Boolean);
   const body = { template: tpl, mode, label: label.trim(), type, required, options: choices, section, question };
-  const valid = !!tpl && !draft && (mode === "add" ? !!label.trim() && (type !== "single" || choices.length >= 2) : !!question);
+  const valid =
+    !!tpl && !draft && (mode === "add" ? !!label.trim() && (type !== "single" || choices.length >= 2) : !!question);
   useBody(onBody, body, valid);
   return (
     <>
@@ -219,7 +270,11 @@ function DomandaForm({ search, onBody }: FormProps) {
           />
         )}
       </Row>
-      {draft && <p className="m-0 text-danger" role="alert">{t("configurazione.azioniPronte.domanda.bozza")}</p>}
+      {draft && (
+        <p className="m-0 text-danger" role="alert">
+          {t("configurazione.azioniPronte.domanda.bozza")}
+        </p>
+      )}
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
         <legend className="label mb-1">{t("configurazione.azioniPronte.domanda.cosa")}</legend>
         <label className="flex items-center gap-2">
@@ -234,7 +289,13 @@ function DomandaForm({ search, onBody }: FormProps) {
       {mode === "add" ? (
         <>
           <Row label={t("configurazione.azioniPronte.domanda.testo")}>
-            <input className="field" aria-label={t("configurazione.azioniPronte.domanda.testo")} value={label} maxLength={300} onChange={(e) => setLabel(e.target.value)} />
+            <input
+              className="field"
+              aria-label={t("configurazione.azioniPronte.domanda.testo")}
+              value={label}
+              maxLength={300}
+              onChange={(e) => setLabel(e.target.value)}
+            />
           </Row>
           <Row label={t("configurazione.azioniPronte.domanda.tipo")}>
             <OptionSelect
@@ -249,8 +310,17 @@ function DomandaForm({ search, onBody }: FormProps) {
             />
           </Row>
           {type === "single" && (
-            <Row label={t("configurazione.azioniPronte.domanda.scelte")} hint={t("configurazione.azioniPronte.domanda.scelteAiuto")}>
-              <textarea className="field" rows={4} aria-label={t("configurazione.azioniPronte.domanda.scelte")} value={options} onChange={(e) => setOptions(e.target.value)} />
+            <Row
+              label={t("configurazione.azioniPronte.domanda.scelte")}
+              hint={t("configurazione.azioniPronte.domanda.scelteAiuto")}
+            >
+              <textarea
+                className="field"
+                rows={4}
+                aria-label={t("configurazione.azioniPronte.domanda.scelte")}
+                value={options}
+                onChange={(e) => setOptions(e.target.value)}
+              />
             </Row>
           )}
           <label className="flex items-center gap-2">
@@ -275,7 +345,9 @@ function DomandaForm({ search, onBody }: FormProps) {
             aria-label={t("configurazione.azioniPronte.domanda.quale")}
             value={question}
             onChange={setQuestion}
-            options={sections.flatMap((s) => s.questions.map((q) => ({ value: q.key, label: q.label, detail: s.title })))}
+            options={sections.flatMap((s) =>
+              s.questions.map((q) => ({ value: q.key, label: q.label, detail: s.title })),
+            )}
           />
         </Row>
       )}
@@ -288,10 +360,17 @@ function DomandaForm({ search, onBody }: FormProps) {
 
 function useProcessi(initial?: string) {
   const list = useQuery({ queryKey: ["processes"], queryFn: api.processes, staleTime: 30_000 });
-  const items = (list.data?.items ?? []).filter((p) => p.can_edit !== false && !p.archived && p.versions.some((v) => v.status === "published"));
+  const items = (list.data?.items ?? []).filter(
+    (p) => p.can_edit !== false && !p.archived && p.versions.some((v) => v.status === "published"),
+  );
   const [key, setKey] = useState(initial ?? "");
   const detail = useQuery({ queryKey: ["process", key], queryFn: () => api.process(key), enabled: !!key });
-  const meta = useQuery({ queryKey: ["processMeta", key], queryFn: () => processEditorApi.meta(key), enabled: !!key, staleTime: 60_000 });
+  const meta = useQuery({
+    queryKey: ["processMeta", key],
+    queryFn: () => processEditorApi.meta(key),
+    enabled: !!key,
+    staleTime: 60_000,
+  });
   const phases = useMemo(() => detail.data?.current?.phases ?? [], [detail.data]);
   return { list, items, key, setKey, detail, meta, phases };
 }
@@ -303,9 +382,18 @@ function ProcessoRow({ p }: { p: ReturnType<typeof useProcessi> }) {
       {p.items.length === 0 && !p.list.isPending ? (
         <p className="m-0 text-muted">{t("configurazione.azioniPronte.nessunProcesso")}</p>
       ) : (
-        <OptionSelect aria-label={t("configurazione.azioniPronte.processo")} value={p.key} onChange={p.setKey} options={p.items.map((x) => ({ value: x.key, label: x.name, detail: x.type_name }))} />
+        <OptionSelect
+          aria-label={t("configurazione.azioniPronte.processo")}
+          value={p.key}
+          onChange={p.setKey}
+          options={p.items.map((x) => ({ value: x.key, label: x.name, detail: x.type_name }))}
+        />
       )}
-      {p.detail.data?.draft && <span className="text-danger" role="alert">{t("configurazione.azioniPronte.bozzaAperta")}</span>}
+      {p.detail.data?.draft && (
+        <span className="text-danger" role="alert">
+          {t("configurazione.azioniPronte.bozzaAperta")}
+        </span>
+      )}
     </Row>
   );
 }
@@ -324,10 +412,20 @@ function CampoForm({ search, onBody }: FormProps) {
     <>
       <ProcessoRow p={p} />
       <Row label={t("configurazione.azioniPronte.campo.fase")} hint={t("configurazione.azioniPronte.campo.faseAiuto")}>
-        <OptionSelect aria-label={t("configurazione.azioniPronte.campo.fase")} value={phase} onChange={setPhase} options={p.phases.map((x) => ({ value: x.name, label: x.name }))} />
+        <OptionSelect
+          aria-label={t("configurazione.azioniPronte.campo.fase")}
+          value={phase}
+          onChange={setPhase}
+          options={p.phases.map((x) => ({ value: x.name, label: x.name }))}
+        />
       </Row>
       <Row label={t("configurazione.azioniPronte.campo.campo")}>
-        <OptionSelect aria-label={t("configurazione.azioniPronte.campo.campo")} value={field} onChange={setField} options={fields.map((f) => ({ value: f.key, label: f.name }))} />
+        <OptionSelect
+          aria-label={t("configurazione.azioniPronte.campo.campo")}
+          value={field}
+          onChange={setField}
+          options={fields.map((f) => ({ value: f.key, label: f.name }))}
+        />
       </Row>
     </>
   );
@@ -348,17 +446,37 @@ function IndietroForm({ search, onBody }: FormProps) {
     <>
       <ProcessoRow p={p} />
       <Row label={t("configurazione.azioniPronte.indietro.da")}>
-        <OptionSelect aria-label={t("configurazione.azioniPronte.indietro.da")} value={from} onChange={setFrom} options={phaseOpts} />
+        <OptionSelect
+          aria-label={t("configurazione.azioniPronte.indietro.da")}
+          value={from}
+          onChange={setFrom}
+          options={phaseOpts}
+        />
       </Row>
       <Row label={t("configurazione.azioniPronte.indietro.a")}>
-        <OptionSelect aria-label={t("configurazione.azioniPronte.indietro.a")} value={to} onChange={setTo} options={phaseOpts.filter((o) => o.value !== from)} />
+        <OptionSelect
+          aria-label={t("configurazione.azioniPronte.indietro.a")}
+          value={to}
+          onChange={setTo}
+          options={phaseOpts.filter((o) => o.value !== from)}
+        />
       </Row>
       <fieldset className="m-0 flex max-w-[460px] flex-col gap-2 border-0 p-0">
         <legend className="label mb-1">{t("configurazione.azioniPronte.indietro.chi")}</legend>
-        <span className="text-[13px] text-muted">{t(roles.length === 0 ? "configurazione.azioniPronte.indietro.chiunque" : "configurazione.azioniPronte.indietro.soloRuoli")}</span>
+        <span className="text-[13px] text-muted">
+          {t(
+            roles.length === 0
+              ? "configurazione.azioniPronte.indietro.chiunque"
+              : "configurazione.azioniPronte.indietro.soloRuoli",
+          )}
+        </span>
         {(p.meta.data?.roles ?? []).map((r) => (
           <label key={r.key} className="flex min-h-11 items-center gap-2 md:min-h-0">
-            <input type="checkbox" checked={roles.includes(r.key)} onChange={(e) => setRoles(e.target.checked ? [...roles, r.key] : roles.filter((x) => x !== r.key))} />
+            <input
+              type="checkbox"
+              checked={roles.includes(r.key)}
+              onChange={(e) => setRoles(e.target.checked ? [...roles, r.key] : roles.filter((x) => x !== r.key))}
+            />
             {r.name}
           </label>
         ))}
@@ -380,12 +498,19 @@ function SlaForm({ onBody }: FormProps) {
   useBody(onBody, body, !!severity && Number.isFinite(n) && n >= 1 && n <= 3650);
   const row = severity ? cfg.data?.policy.matrix[severity as keyof typeof cfg.data.policy.matrix] : undefined;
   const today = row
-    ? (criticality ? [row[criticality as keyof typeof row]] : CRITICALITIES.map((c) => row[c])).map((v) => (v == null ? "–" : String(v)))
+    ? (criticality ? [row[criticality as keyof typeof row]] : CRITICALITIES.map((c) => row[c])).map((v) =>
+        v == null ? "–" : String(v),
+      )
     : [];
   return (
     <>
       <Row label={t("configurazione.azioniPronte.sla.gravita")}>
-        <OptionSelect aria-label={t("configurazione.azioniPronte.sla.gravita")} value={severity} onChange={setSeverity} options={SEVERITIES.map((s) => ({ value: s, label: SEV_NAME[s] }))} />
+        <OptionSelect
+          aria-label={t("configurazione.azioniPronte.sla.gravita")}
+          value={severity}
+          onChange={setSeverity}
+          options={SEVERITIES.map((s) => ({ value: s, label: SEV_NAME[s] }))}
+        />
       </Row>
       <Row label={t("configurazione.azioniPronte.sla.criticita")}>
         <OptionSelect
@@ -396,8 +521,22 @@ function SlaForm({ onBody }: FormProps) {
           options={CRITICALITIES.map((c) => ({ value: c, label: CRIT_NAME[c] }))}
         />
       </Row>
-      <Row label={t("configurazione.azioniPronte.sla.giorni")} hint={today.length ? t("configurazione.azioniPronte.sla.oggi", { days: [...new Set(today)].join(", ") }) : undefined}>
-        <input className="field max-w-[140px]" type="number" min={1} max={3650} inputMode="numeric" aria-label={t("configurazione.azioniPronte.sla.giorni")} value={days} onChange={(e) => setDays(e.target.value)} />
+      <Row
+        label={t("configurazione.azioniPronte.sla.giorni")}
+        hint={
+          today.length ? t("configurazione.azioniPronte.sla.oggi", { days: [...new Set(today)].join(", ") }) : undefined
+        }
+      >
+        <input
+          className="field max-w-[140px]"
+          type="number"
+          min={1}
+          max={3650}
+          inputMode="numeric"
+          aria-label={t("configurazione.azioniPronte.sla.giorni")}
+          value={days}
+          onChange={(e) => setDays(e.target.value)}
+        />
       </Row>
     </>
   );
@@ -413,14 +552,24 @@ function NormaForm({ search, onBody }: FormProps) {
   const [req, setReq] = useState(preset);
   const [app, setApp] = useState("");
   const cov = useQuery({ queryKey: ["grc", "coverage", fw], queryFn: () => grcApi.coverage(fw), enabled: !!fw });
-  const one = useQuery({ queryKey: ["grc", "requirement", preset], queryFn: () => grcApi.requirement(preset), enabled: !!preset });
+  const one = useQuery({
+    queryKey: ["grc", "requirement", preset],
+    queryFn: () => grcApi.requirement(preset),
+    enabled: !!preset,
+  });
   const frameworks = (lib.data?.frameworks ?? []).filter((f) => f.current);
   useBody(onBody, { requirement: req, application: app }, !!req && !!app);
   return (
     <>
       {preset ? (
         <Row label={t("configurazione.azioniPronte.norma.norma")}>
-          {one.isPending ? <Loading className="m-0 text-muted" /> : <p className="m-0 font-semibold">{one.data ? `${one.data.framework.name} ${one.data.ref}: ${one.data.title}` : ""}</p>}
+          {one.isPending ? (
+            <Loading className="m-0 text-muted" />
+          ) : (
+            <p className="m-0 font-semibold">
+              {one.data ? `${one.data.framework.name} ${one.data.ref}: ${one.data.title}` : ""}
+            </p>
+          )}
           <ErrorNote error={one.error} />
         </Row>
       ) : (
@@ -441,13 +590,20 @@ function NormaForm({ search, onBody }: FormProps) {
               aria-label={t("configurazione.azioniPronte.norma.requisito")}
               value={req}
               onChange={setReq}
-              options={(cov.data?.items ?? []).filter((i) => i.assessable).map((i) => ({ value: i.id, label: `${i.ref} ${i.title}` }))}
+              options={(cov.data?.items ?? [])
+                .filter((i) => i.assessable)
+                .map((i) => ({ value: i.id, label: `${i.ref} ${i.title}` }))}
             />
           </Row>
         </>
       )}
       <Row label={t("configurazione.azioniPronte.norma.applicazione")}>
-        <EntitySelect kind="application" aria-label={t("configurazione.azioniPronte.norma.applicazione")} value={app} onChange={setApp} />
+        <EntitySelect
+          kind="application"
+          aria-label={t("configurazione.azioniPronte.norma.applicazione")}
+          value={app}
+          onChange={setApp}
+        />
       </Row>
     </>
   );

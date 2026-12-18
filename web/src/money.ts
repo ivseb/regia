@@ -17,16 +17,27 @@ function nf(currency: string, digits: number): Intl.NumberFormat {
   let f = cache.get(k);
   if (!f) {
     try {
-      f = new Intl.NumberFormat(loc(), { style: "currency", currency, minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: GROUP_ALWAYS });
+      f = new Intl.NumberFormat(loc(), {
+        style: "currency",
+        currency,
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+        useGrouping: GROUP_ALWAYS,
+      });
     } catch {
-      f = new Intl.NumberFormat(loc(), { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: GROUP_ALWAYS });
+      f = new Intl.NumberFormat(loc(), {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+        useGrouping: GROUP_ALWAYS,
+      });
     }
     cache.set(k, f);
   }
   return f;
 }
 
-const plain = (v: number, max: number) => v.toLocaleString(loc(), { maximumFractionDigits: max, useGrouping: GROUP_ALWAYS });
+const plain = (v: number, max: number) =>
+  v.toLocaleString(loc(), { maximumFractionDigits: max, useGrouping: GROUP_ALWAYS });
 
 /** Forma breve di un importo in centesimi. Vuoto: «—». */
 export function moneyShort(cents: number | null | undefined, currency = "EUR"): string {
@@ -46,7 +57,11 @@ export function moneyExact(cents: number | null | undefined, currency = "EUR"): 
 }
 
 /** Intervallo in forma breve: «400–550 k€». */
-export function moneyShortRange(low: number | null | undefined, high: number | null | undefined, currency = "EUR"): string {
+export function moneyShortRange(
+  low: number | null | undefined,
+  high: number | null | undefined,
+  currency = "EUR",
+): string {
   if (low == null && high == null) return "—";
   if (low == null || high == null || low === high) return moneyShort(high ?? low, currency);
   const a = moneyShort(low, currency);

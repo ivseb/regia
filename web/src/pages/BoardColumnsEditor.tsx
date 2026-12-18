@@ -8,7 +8,14 @@ import { OptionSelect, Select } from "../select";
 import { ErrorNote } from "../ui";
 import { useT } from "../i18n/react";
 import { useStateName } from "../stateLabels";
-import { workApi, type BoardConfig, type BoardModel, type BoardPreview, type BoardSettings, type Swimlane } from "../workApi";
+import {
+  workApi,
+  type BoardConfig,
+  type BoardModel,
+  type BoardPreview,
+  type BoardSettings,
+  type Swimlane,
+} from "../workApi";
 import { Dialog } from "./work-ui";
 
 const MODEL_NAME = {
@@ -30,7 +37,14 @@ export function useModelName() {
   return (m: { key: string; name: string }) => (isModel(m.key) ? t(MODEL_NAME[m.key]) : m.name);
 }
 
-const clone = (s: BoardSettings): BoardSettings => ({ ...s, columns: s.columns.map((c) => ({ ...c, phases: [...c.phases], type_phases: c.type_phases ? { ...c.type_phases } : undefined })) });
+const clone = (s: BoardSettings): BoardSettings => ({
+  ...s,
+  columns: s.columns.map((c) => ({
+    ...c,
+    phases: [...c.phases],
+    type_phases: c.type_phases ? { ...c.type_phases } : undefined,
+  })),
+});
 
 export function BoardColumnsEditor({ spaceKey, teamName }: { spaceKey: string; teamName: string }) {
   const t = useT();
@@ -44,8 +58,14 @@ export function BoardColumnsEditor({ spaceKey, teamName }: { spaceKey: string; t
     qc.setQueryData(["work", "board-config", spaceKey], c);
     qc.invalidateQueries({ queryKey: ["work", "board", spaceKey] });
   };
-  const save = useMutation({ mutationFn: (s: BoardSettings) => workApi.saveDraft(spaceKey, s), onSuccess: (c) => (after(c), setDone(false)) });
-  const discard = useMutation({ mutationFn: () => workApi.discardDraft(spaceKey), onSuccess: (c) => (after(c), setEdit(null)) });
+  const save = useMutation({
+    mutationFn: (s: BoardSettings) => workApi.saveDraft(spaceKey, s),
+    onSuccess: (c) => (after(c), setDone(false)),
+  });
+  const discard = useMutation({
+    mutationFn: () => workApi.discardDraft(spaceKey),
+    onSuccess: (c) => (after(c), setEdit(null)),
+  });
   const publish = useMutation({
     mutationFn: async (s: BoardSettings | null) => {
       if (s) await workApi.saveDraft(spaceKey, s);
@@ -59,29 +79,61 @@ export function BoardColumnsEditor({ spaceKey, teamName }: { spaceKey: string; t
   const p = data.published;
   const modelInfo = data.models.find((m) => m.key === p.model);
   return (
-    <section aria-label={t("lavoro.boardTeam.title")} data-testid="board-colonne" className="flex flex-col gap-2 border border-hair p-3">
+    <section
+      aria-label={t("lavoro.boardTeam.title")}
+      data-testid="board-colonne"
+      className="flex flex-col gap-2 border border-hair p-3"
+    >
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h3 className="m-0 text-[14px] font-bold">{t("lavoro.boardTeam.title")}</h3>
-        {modelInfo && <span className="label text-muted">{t("lavoro.boardTeam.modelBadge", { name: modelName(modelInfo) })}</span>}
+        {modelInfo && (
+          <span className="label text-muted">{t("lavoro.boardTeam.modelBadge", { name: modelName(modelInfo) })}</span>
+        )}
         {p.no_sprint && <span className="label text-muted">{t("lavoro.boardTeam.noSprintBadge")}</span>}
       </div>
-      <p className="m-0 text-[12.5px] text-muted">{p.custom ? p.columns.map((c) => c.name).join(" · ") : t("lavoro.boardTeam.default")}</p>
-      {done && !data.draft && <p role="status" className="m-0 text-[12.5px] text-ok">{t("lavoro.boardTeam.published")}</p>}
+      <p className="m-0 text-[12.5px] text-muted">
+        {p.custom ? p.columns.map((c) => c.name).join(" · ") : t("lavoro.boardTeam.default")}
+      </p>
+      {done && !data.draft && (
+        <p role="status" className="m-0 text-[12.5px] text-ok">
+          {t("lavoro.boardTeam.published")}
+        </p>
+      )}
       {data.draft && !edit && (
         <div role="status" className="flex flex-col gap-2 border-l-2 border-accent bg-sunken px-3 py-2">
           <span className="text-[13px]">{t("lavoro.boardTeam.draftBanner")}</span>
           <div className="flex flex-wrap gap-2">
-            <button className="btn min-h-[44px]" onClick={() => setEdit(clone(data.draft!))}>{t("lavoro.boardTeam.continue")}</button>
-            <button className="btn btn-primary min-h-[44px]" disabled={publish.isPending} onClick={() => publish.mutate(null)}>{t("lavoro.boardTeam.publish")}</button>
-            <button className="btn min-h-[44px]" disabled={discard.isPending} onClick={() => discard.mutate()}>{t("lavoro.boardTeam.discard")}</button>
+            <button className="btn min-h-[44px]" onClick={() => setEdit(clone(data.draft!))}>
+              {t("lavoro.boardTeam.continue")}
+            </button>
+            <button
+              className="btn btn-primary min-h-[44px]"
+              disabled={publish.isPending}
+              onClick={() => publish.mutate(null)}
+            >
+              {t("lavoro.boardTeam.publish")}
+            </button>
+            <button className="btn min-h-[44px]" disabled={discard.isPending} onClick={() => discard.mutate()}>
+              {t("lavoro.boardTeam.discard")}
+            </button>
           </div>
         </div>
       )}
       {!edit && data.can_manage && (
         <div className="flex flex-wrap gap-2">
-          <button className="btn min-h-[44px]" onClick={() => setEdit(clone(data.draft ?? { ...p, custom: true }))}>{t("lavoro.boardTeam.edit")}</button>
-          <button className="btn min-h-[44px]" onClick={() => setPicking(true)}>{t("lavoro.boardTeam.applyModel")}</button>
-          <Link to="/delivery/board" search={{ spazio: spaceKey }} className="btn inline-flex min-h-[44px] items-center no-underline">{t("lavoro.boardTeam.openBoard")}</Link>
+          <button className="btn min-h-[44px]" onClick={() => setEdit(clone(data.draft ?? { ...p, custom: true }))}>
+            {t("lavoro.boardTeam.edit")}
+          </button>
+          <button className="btn min-h-[44px]" onClick={() => setPicking(true)}>
+            {t("lavoro.boardTeam.applyModel")}
+          </button>
+          <Link
+            to="/delivery/board"
+            search={{ spazio: spaceKey }}
+            className="btn inline-flex min-h-[44px] items-center no-underline"
+          >
+            {t("lavoro.boardTeam.openBoard")}
+          </Link>
         </div>
       )}
       <ErrorNote error={discard.error ?? publish.error} />
@@ -117,11 +169,27 @@ export function BoardColumnsEditor({ spaceKey, teamName }: { spaceKey: string; t
 // ---------------------------------------------------------------------
 // Modelli
 
-function ModelPicker({ spaceKey, models, onClose, onApply, error }: { spaceKey: string; models: BoardModel[]; onClose: () => void; onApply: (s: BoardSettings) => void; error: unknown }) {
+function ModelPicker({
+  spaceKey,
+  models,
+  onClose,
+  onApply,
+  error,
+}: {
+  spaceKey: string;
+  models: BoardModel[];
+  onClose: () => void;
+  onApply: (s: BoardSettings) => void;
+  error: unknown;
+}) {
   const t = useT();
   const modelName = useModelName();
   const [pick, setPick] = useState("");
-  const pv = useQuery({ queryKey: ["work", "board-model-preview", spaceKey, pick], queryFn: () => workApi.previewBoard(spaceKey, { model: pick }), enabled: !!pick });
+  const pv = useQuery({
+    queryKey: ["work", "board-model-preview", spaceKey, pick],
+    queryFn: () => workApi.previewBoard(spaceKey, { model: pick }),
+    enabled: !!pick,
+  });
   return (
     <Dialog title={t("lavoro.boardTeam.models.title")} onClose={onClose} wide>
       <p className="m-0 text-[12.5px] text-muted">{t("lavoro.boardTeam.models.help")}</p>
@@ -149,10 +217,16 @@ function ModelPicker({ spaceKey, models, onClose, onApply, error }: { spaceKey: 
       )}
       <ErrorNote error={pv.error ?? error} />
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-primary min-h-[44px]" disabled={!pv.data} onClick={() => pv.data && onApply(pv.data.settings)}>
+        <button
+          className="btn btn-primary min-h-[44px]"
+          disabled={!pv.data}
+          onClick={() => pv.data && onApply(pv.data.settings)}
+        >
           {t("lavoro.boardTeam.models.apply")}
         </button>
-        <button className="btn min-h-[44px]" onClick={onClose}>{t("lavoro.boardTeam.cancel")}</button>
+        <button className="btn min-h-[44px]" onClick={onClose}>
+          {t("lavoro.boardTeam.cancel")}
+        </button>
       </div>
     </Dialog>
   );
@@ -168,14 +242,24 @@ function PreviewColumns({ pv }: { pv: BoardPreview }) {
     <div className="flex flex-col gap-2">
       <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2 lg:grid-cols-4">
         {pv.columns.map((c, i) => (
-          <li key={i} className={`flex flex-col gap-0.5 border-t-2 px-2 py-1.5 ${c.over ? "border-flag" : "border-rule"}`} style={c.color && !c.over ? { borderColor: c.color } : undefined}>
+          <li
+            key={i}
+            className={`flex flex-col gap-0.5 border-t-2 px-2 py-1.5 ${c.over ? "border-flag" : "border-rule"}`}
+            style={c.color && !c.over ? { borderColor: c.color } : undefined}
+          >
             <span className="font-semibold">{stateName(c.name)}</span>
             <span className="font-mono text-[12px] tabular">
               {t("lavoro.boardTeam.preview.count", { n: c.count })}
               {c.wip > 0 && ` / ${c.wip}`}
             </span>
-            {c.over && <span className="text-[12px] font-semibold text-flag">{t("lavoro.boardTeam.preview.over", { n: c.count, wip: c.wip })}</span>}
-            <span className="text-[12px] text-muted">{c.phases.length ? c.phases.map((p) => stateName(p)).join(", ") : t("lavoro.boardTeam.preview.empty")}</span>
+            {c.over && (
+              <span className="text-[12px] font-semibold text-flag">
+                {t("lavoro.boardTeam.preview.over", { n: c.count, wip: c.wip })}
+              </span>
+            )}
+            <span className="text-[12px] text-muted">
+              {c.phases.length ? c.phases.map((p) => stateName(p)).join(", ") : t("lavoro.boardTeam.preview.empty")}
+            </span>
           </li>
         ))}
       </ul>
@@ -186,8 +270,14 @@ function PreviewColumns({ pv }: { pv: BoardPreview }) {
       ) : (
         <p className="m-0 text-[12.5px] text-muted">{t("lavoro.boardTeam.preview.allAssigned")}</p>
       )}
-      {pv.empty.length > 0 && <p className="m-0 text-[12.5px] text-flag">{t("lavoro.boardTeam.preview.emptyColumns", { names: pv.empty.join(", ") })}</p>}
-      {pv.hidden > 0 && <p className="m-0 text-[12.5px] text-flag">{t("lavoro.boardTeam.preview.hidden", { n: pv.hidden })}</p>}
+      {pv.empty.length > 0 && (
+        <p className="m-0 text-[12.5px] text-flag">
+          {t("lavoro.boardTeam.preview.emptyColumns", { names: pv.empty.join(", ") })}
+        </p>
+      )}
+      {pv.hidden > 0 && (
+        <p className="m-0 text-[12.5px] text-flag">{t("lavoro.boardTeam.preview.hidden", { n: pv.hidden })}</p>
+      )}
     </div>
   );
 }
@@ -195,7 +285,18 @@ function PreviewColumns({ pv }: { pv: BoardPreview }) {
 // ---------------------------------------------------------------------
 // Editor
 
-function Editor({ spaceKey, teamName, cfg, value, onChange, busy, error, onSave, onPublish, onClose }: {
+function Editor({
+  spaceKey,
+  teamName,
+  cfg,
+  value,
+  onChange,
+  busy,
+  error,
+  onSave,
+  onPublish,
+  onClose,
+}: {
   spaceKey: string;
   teamName: string;
   cfg: BoardConfig;
@@ -220,8 +321,12 @@ function Editor({ spaceKey, teamName, cfg, value, onChange, busy, error, onSave,
     queryFn: () => workApi.previewBoard(spaceKey, { settings: debounced }),
     placeholderData: keepPreviousData,
   });
-  const phaseOpts = useMemo(() => cfg.phases.map((p) => ({ value: p.name, label: stateName(p.name), detail: p.types.join(", ") })), [cfg.phases, stateName]);
-  const setCol = (i: number, patch: Partial<BoardSettings["columns"][number]>) => onChange({ ...value, columns: value.columns.map((c, j) => (j === i ? { ...c, ...patch } : c)) });
+  const phaseOpts = useMemo(
+    () => cfg.phases.map((p) => ({ value: p.name, label: stateName(p.name), detail: p.types.join(", ") })),
+    [cfg.phases, stateName],
+  );
+  const setCol = (i: number, patch: Partial<BoardSettings["columns"][number]>) =>
+    onChange({ ...value, columns: value.columns.map((c, j) => (j === i ? { ...c, ...patch } : c)) });
   const move = (from: number, to: number) => {
     if (to < 0 || to >= value.columns.length || from === to) return;
     const cols = [...value.columns];
@@ -288,9 +393,32 @@ function Editor({ spaceKey, teamName, cfg, value, onChange, busy, error, onSave,
                   value={c.color || "#8a8f98"}
                   onChange={(e) => setCol(i, { color: e.target.value })}
                 />
-                <button type="button" className="btn min-h-[44px] min-w-[44px]" disabled={i === 0} aria-label={t("lavoro.boardTeam.editor.up", { name: label })} onClick={() => move(i, i - 1)}>↑</button>
-                <button type="button" className="btn min-h-[44px] min-w-[44px]" disabled={i === value.columns.length - 1} aria-label={t("lavoro.boardTeam.editor.down", { name: label })} onClick={() => move(i, i + 1)}>↓</button>
-                <button type="button" className="btn min-h-[44px] min-w-[44px] text-danger" aria-label={t("lavoro.boardTeam.editor.remove", { name: label })} onClick={() => onChange({ ...value, columns: value.columns.filter((_, j) => j !== i) })}>×</button>
+                <button
+                  type="button"
+                  className="btn min-h-[44px] min-w-[44px]"
+                  disabled={i === 0}
+                  aria-label={t("lavoro.boardTeam.editor.up", { name: label })}
+                  onClick={() => move(i, i - 1)}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  className="btn min-h-[44px] min-w-[44px]"
+                  disabled={i === value.columns.length - 1}
+                  aria-label={t("lavoro.boardTeam.editor.down", { name: label })}
+                  onClick={() => move(i, i + 1)}
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  className="btn min-h-[44px] min-w-[44px] text-danger"
+                  aria-label={t("lavoro.boardTeam.editor.remove", { name: label })}
+                  onClick={() => onChange({ ...value, columns: value.columns.filter((_, j) => j !== i) })}
+                >
+                  ×
+                </button>
               </div>
               <div className="flex flex-col gap-1">
                 <span className="label text-muted">{t("lavoro.boardTeam.editor.phasesLabel")}</span>
@@ -305,7 +433,9 @@ function Editor({ spaceKey, teamName, cfg, value, onChange, busy, error, onSave,
               </div>
               {multiType && (
                 <details className="text-[12.5px]">
-                  <summary className="min-h-[44px] cursor-pointer py-2 text-muted">{t("lavoro.boardTeam.editor.perType")}</summary>
+                  <summary className="min-h-[44px] cursor-pointer py-2 text-muted">
+                    {t("lavoro.boardTeam.editor.perType")}
+                  </summary>
                   <p className="m-0 pb-2 text-muted">{t("lavoro.boardTeam.editor.perTypeHelp")}</p>
                   <div className="flex flex-col gap-2">
                     {value.types.map((ty) => (
@@ -320,7 +450,9 @@ function Editor({ spaceKey, teamName, cfg, value, onChange, busy, error, onSave,
                             else delete tp[ty];
                             setCol(i, { type_phases: Object.keys(tp).length ? tp : undefined });
                           }}
-                          options={cfg.phases.filter((p) => p.types.includes(ty)).map((p) => ({ value: p.name, label: stateName(p.name) }))}
+                          options={cfg.phases
+                            .filter((p) => p.types.includes(ty))
+                            .map((p) => ({ value: p.name, label: stateName(p.name) }))}
                           placeholder={t("lavoro.boardTeam.editor.phasesPlaceholder")}
                           aria-label={t("lavoro.boardTeam.editor.perTypeOf", { type: ty, name: label })}
                         />
@@ -337,7 +469,12 @@ function Editor({ spaceKey, teamName, cfg, value, onChange, busy, error, onSave,
         <button
           type="button"
           className="btn min-h-[44px]"
-          onClick={() => onChange({ ...value, columns: [...value.columns, { name: t("lavoro.boardTeam.editor.newName"), phases: [], wip: 0 }] })}
+          onClick={() =>
+            onChange({
+              ...value,
+              columns: [...value.columns, { name: t("lavoro.boardTeam.editor.newName"), phases: [], wip: 0 }],
+            })
+          }
         >
           {t("lavoro.boardTeam.editor.add")}
         </button>
@@ -345,7 +482,11 @@ function Editor({ spaceKey, teamName, cfg, value, onChange, busy, error, onSave,
       <div className="flex flex-wrap gap-3">
         <label className="flex flex-col gap-1">
           <span className="label text-muted">{t("lavoro.boardTeam.editor.swimlane")}</span>
-          <Select className="field min-h-[44px] w-auto" value={value.swimlane} onChange={(e) => onChange({ ...value, swimlane: e.target.value as Swimlane })}>
+          <Select
+            className="field min-h-[44px] w-auto"
+            value={value.swimlane}
+            onChange={(e) => onChange({ ...value, swimlane: e.target.value as Swimlane })}
+          >
             <option value="none">{t("lavoro.boardTeam.editor.swimNone")}</option>
             <option value="assignee">{t("lavoro.boardTeam.editor.swimAssignee")}</option>
             <option value="priority">{t("lavoro.boardTeam.editor.swimPriority")}</option>
@@ -353,13 +494,21 @@ function Editor({ spaceKey, teamName, cfg, value, onChange, busy, error, onSave,
         </label>
         <label className="flex flex-col gap-1">
           <span className="label text-muted">{t("lavoro.boardTeam.editor.sort")}</span>
-          <Select className="field min-h-[44px] w-auto" value={value.sort ?? ""} onChange={(e) => onChange({ ...value, sort: e.target.value })}>
+          <Select
+            className="field min-h-[44px] w-auto"
+            value={value.sort ?? ""}
+            onChange={(e) => onChange({ ...value, sort: e.target.value })}
+          >
             <option value="">{t("lavoro.boardTeam.editor.sortManual")}</option>
             <option value="due">{t("lavoro.boardTeam.editor.sortDue")}</option>
           </Select>
         </label>
         <label className="flex min-h-[44px] items-center gap-2 self-end">
-          <input type="checkbox" checked={!!value.no_sprint} onChange={(e) => onChange({ ...value, no_sprint: e.target.checked })} />
+          <input
+            type="checkbox"
+            checked={!!value.no_sprint}
+            onChange={(e) => onChange({ ...value, no_sprint: e.target.checked })}
+          />
           <span>{t("lavoro.boardTeam.editor.noSprint")}</span>
         </label>
       </div>
@@ -369,16 +518,34 @@ function Editor({ spaceKey, teamName, cfg, value, onChange, busy, error, onSave,
       </div>
       <ErrorNote error={error ?? pv.error} />
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-primary min-h-[44px]" disabled={busy || value.columns.length === 0} onClick={onPublish}>{t("lavoro.boardTeam.publish")}</button>
-        <button className="btn min-h-[44px]" disabled={busy} onClick={onSave}>{t("lavoro.boardTeam.saveDraft")}</button>
-        <button className="btn min-h-[44px]" onClick={onClose}>{t("lavoro.boardTeam.cancel")}</button>
+        <button
+          className="btn btn-primary min-h-[44px]"
+          disabled={busy || value.columns.length === 0}
+          onClick={onPublish}
+        >
+          {t("lavoro.boardTeam.publish")}
+        </button>
+        <button className="btn min-h-[44px]" disabled={busy} onClick={onSave}>
+          {t("lavoro.boardTeam.saveDraft")}
+        </button>
+        <button className="btn min-h-[44px]" onClick={onClose}>
+          {t("lavoro.boardTeam.cancel")}
+        </button>
       </div>
     </div>
   );
 }
 
 /** Scelta del modello alla creazione dello spazio di un team (nessun modello = una colonna per fase). */
-export function SpaceModelCreate({ teamId, busy, onCreate }: { teamId: string; busy: boolean; onCreate: (model: string) => void }) {
+export function SpaceModelCreate({
+  teamId,
+  busy,
+  onCreate,
+}: {
+  teamId: string;
+  busy: boolean;
+  onCreate: (model: string) => void;
+}) {
   const t = useT();
   const modelName = useModelName();
   const [model, setModel] = useState("");
@@ -404,7 +571,9 @@ export function SpaceModelCreate({ teamId, busy, onCreate }: { teamId: string; b
           ))}
         </Select>
       </label>
-      <button className="btn btn-primary min-h-[44px]" disabled={busy}>{t("lavoro.boardTeam.models.createSpace")}</button>
+      <button className="btn btn-primary min-h-[44px]" disabled={busy}>
+        {t("lavoro.boardTeam.models.createSpace")}
+      </button>
     </form>
   );
 }

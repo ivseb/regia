@@ -2,7 +2,19 @@ import { AssistantScope } from "./assistantScope";
 import { sessionQuery } from "./session";
 import { Select } from "./select";
 import { AltraOrganizzazione, useDaFareAltrove } from "./altreOrganizzazioni";
-import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  Fragment,
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Navigate, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tempoApi } from "./tempoApi";
@@ -13,10 +25,29 @@ import { aiApi } from "./aiApi";
 import { applyTheme, getTheme, type Theme } from "./theme";
 import { ErrorNote } from "./ui";
 import { useLiveUpdates } from "./live";
-import { createKinds, SHORTCUT, useCurrentKey, useKeyboardShortcuts, usePaletteShortcut, type CreateKind, type ItemAction, type PaletteStart } from "./shortcuts";
+import {
+  createKinds,
+  SHORTCUT,
+  useCurrentKey,
+  useKeyboardShortcuts,
+  usePaletteShortcut,
+  type CreateKind,
+  type ItemAction,
+  type PaletteStart,
+} from "./shortcuts";
 import { FavoriteViews } from "./views/FavoriteViews";
 import { viewsApi } from "./views/viewsApi";
-import { areaForProfiles, buildNav, menuTrimmed, navItemActive, navPages, sectionKey, type MenuView, type NavItem, type NavSection } from "./nav";
+import {
+  areaForProfiles,
+  buildNav,
+  menuTrimmed,
+  navItemActive,
+  navPages,
+  sectionKey,
+  type MenuView,
+  type NavItem,
+  type NavSection,
+} from "./nav";
 import { Avatar, ModuleChip, uiIconOfPath, uiModuleOfPath } from "./moduleIcon";
 import { useSpiega } from "./pulizia";
 import { useTypeNames } from "./typesApi";
@@ -63,11 +94,30 @@ export function Root() {
   if (me.isPending) return null;
   // Consenso al collegamento di un'app (OAuth): senza menu; senza sessione prima l'accesso, poi si torna qui.
   if (path === "/autorizza") {
-    const needsLogin = me.error instanceof ApiError && me.error.status === 401 && new URLSearchParams(window.location.search).has("richiesta");
-    return needsLogin ? <Suspense fallback={null}><Login /></Suspense> : <Outlet />;
+    const needsLogin =
+      me.error instanceof ApiError &&
+      me.error.status === 401 &&
+      new URLSearchParams(window.location.search).has("richiesta");
+    return needsLogin ? (
+      <Suspense fallback={null}>
+        <Login />
+      </Suspense>
+    ) : (
+      <Outlet />
+    );
   }
-  if (me.error instanceof ApiError && me.error.status === 401) return <Suspense fallback={null}><Login /></Suspense>;
-  if (me.error) return <div className="p-8"><ErrorNote error={me.error} /></div>;
+  if (me.error instanceof ApiError && me.error.status === 401)
+    return (
+      <Suspense fallback={null}>
+        <Login />
+      </Suspense>
+    );
+  if (me.error)
+    return (
+      <div className="p-8">
+        <ErrorNote error={me.error} />
+      </div>
+    );
   return (
     <>
       <Guscio me={me.data!} />
@@ -79,7 +129,12 @@ export function Root() {
 /** Il guscio giusto per la persona: interno, portale del richiedente o portale del fornitore. */
 function Guscio({ me }: { me: Me }) {
   // Portale del richiedente (piano, passo 14): i membri «requester» non vedono i menu interni.
-  if (me.active_tenant?.member_type === "requester") return <PortalShell me={me}><Outlet /></PortalShell>;
+  if (me.active_tenant?.member_type === "requester")
+    return (
+      <PortalShell me={me}>
+        <Outlet />
+      </PortalShell>
+    );
   // Persone dei fornitori delegati: solo il loro portale (/fornitore), con le API che il server lascia passare.
   if (me.active_tenant?.member_type === "supplier") {
     return (
@@ -90,22 +145,41 @@ function Guscio({ me }: { me: Me }) {
       </Suspense>
     );
   }
-  return <Shell me={me}><Outlet /></Shell>;
+  return (
+    <Shell me={me}>
+      <Outlet />
+    </Shell>
+  );
 }
 
 /** Simulazione di un utente: sopra qualunque guscio, perché chi amministra può simulare anche un richiedente o un fornitore. */
 function Simula({ me }: { me: Me }) {
   const open = useSimulaOpen();
   if (!me.impersonated_by && !open) return null;
-  return <Suspense fallback={null}><SimulaLayer me={me} /></Suspense>;
+  return (
+    <Suspense fallback={null}>
+      <SimulaLayer me={me} />
+    </Suspense>
+  );
 }
 
 // All'apertura di «Da fare» il totale è già nella risposta usata dalla pagina.
 // Menu, campanello e lista condividono la stessa lettura e lo stesso aggiornamento.
 function useTodoCounter(enabled: boolean) {
   const home = useRouterState({ select: (s) => s.location.pathname === "/da-fare" });
-  const list = useQuery({ queryKey: ["todo"], queryFn: dafareApi.todo, enabled: enabled && home, refetchInterval: 120_000, select: (data) => data.counts });
-  const count = useQuery({ queryKey: ["todo", "count"], queryFn: dafareApi.count, enabled: enabled && !home, refetchInterval: 120_000 });
+  const list = useQuery({
+    queryKey: ["todo"],
+    queryFn: dafareApi.todo,
+    enabled: enabled && home,
+    refetchInterval: 120_000,
+    select: (data) => data.counts,
+  });
+  const count = useQuery({
+    queryKey: ["todo", "count"],
+    queryFn: dafareApi.count,
+    enabled: enabled && !home,
+    refetchInterval: 120_000,
+  });
   return home ? list : count;
 }
 
@@ -115,9 +189,19 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
   // «Da fare» (ondata 2): un solo numero per ciò che chiede un'azione, per il menu e per il campanello.
   const todoCount = useTodoCounter(!!me.active_tenant && !cveOnly(me));
   // Avvisi non letti: il numero accanto ad «Attività».
-  const unread = useQuery({ queryKey: ["notifications", "count"], queryFn: collab.unread, enabled: !!me.active_tenant, refetchInterval: 120_000 });
+  const unread = useQuery({
+    queryKey: ["notifications", "count"],
+    queryFn: collab.unread,
+    enabled: !!me.active_tenant,
+    refetchInterval: 120_000,
+  });
   // Timesheet da approvare (piano, passo 18): il numero accanto alla voce Timesheet.
-  const timePending = useQuery({ queryKey: ["tempo", "pending"], queryFn: tempoApi.pending, enabled: !!me.active_tenant && moduleOn(me, "work"), staleTime: 60_000 });
+  const timePending = useQuery({
+    queryKey: ["tempo", "pending"],
+    queryFn: tempoApi.pending,
+    enabled: !!me.active_tenant && moduleOn(me, "work"),
+    staleTime: 60_000,
+  });
   useLiveUpdates(me.active_tenant?.tenant_id);
   // I nomi della criticità scelti dall'azienda, pronti prima che le pagine li mostrino.
   useCriticalityLabels(!!me.active_tenant);
@@ -139,15 +223,30 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
   }, []);
   usePaletteShortcut(togglePalette);
   // Assistente (replica/ai.md, ondata 1): solo con l'AI accesa e un modello pronto.
-  const aiStatus = useQuery({ queryKey: ["ai-status"], queryFn: aiApi.status, enabled: !!me.active_tenant && !cveOnly(me), staleTime: 60_000, refetchInterval: (q) => q.state.data?.intake_running ? 4000 : false });
+  const aiStatus = useQuery({
+    queryKey: ["ai-status"],
+    queryFn: aiApi.status,
+    enabled: !!me.active_tenant && !cveOnly(me),
+    staleTime: 60_000,
+    refetchInterval: (q) => (q.state.data?.intake_running ? 4000 : false),
+  });
   const aiReady = !cveOnly(me) && !!me.active_tenant && !!aiStatus.data?.enabled && !!aiStatus.data?.ready;
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [scope, register] = useState("");
   const [host, mount] = useState<HTMLDivElement | null>(null);
   const closeLocalAssistant = useCallback(() => setAssistantOpen(false), []);
-  const localAssistant = useMemo(() => aiReady ? {
-    register, host, open: () => setAssistantOpen(true), close: closeLocalAssistant,
-  } : null, [aiReady, host, closeLocalAssistant]);
+  const localAssistant = useMemo(
+    () =>
+      aiReady
+        ? {
+            register,
+            host,
+            open: () => setAssistantOpen(true),
+            close: closeLocalAssistant,
+          }
+        : null,
+    [aiReady, host, closeLocalAssistant],
+  );
   useEffect(() => setAssistantOpen(false), [me.active_tenant?.tenant_id]);
   // Tastiera e «+ Crea» (replica/usabilita.md, proposta 10): pannello «?», dialogo di creazione e avvisi brevi.
   const navigate = useNavigate();
@@ -158,8 +257,12 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
     const dismiss = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
       // Il primo Esc spetta al selettore o al dialogo sopra il menu.
-      if (Array.from(document.querySelectorAll('[role="dialog"], [role="menu"], [role="listbox"], [aria-modal="true"]'))
-        .some(el => el.getClientRects().length > 0)) return;
+      if (
+        Array.from(
+          document.querySelectorAll('[role="dialog"], [role="menu"], [role="listbox"], [aria-modal="true"]'),
+        ).some((el) => el.getClientRects().length > 0)
+      )
+        return;
       setMenuOpen(false);
       menuButton.current?.focus({ preventScroll: true });
     };
@@ -186,10 +289,14 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
   }, [notify, qc]);
   const canCreate = createKinds(me).length > 0;
   // Il comando resta nella testata. Le pagine con creazione propria lo conservano solo nel menu.
-  const mobileCreate = canCreate && !MOBILE_CREATE_EXCLUDED.some((x) => path === x || path.startsWith(x + "/")) && !path.includes("/sedute/");
+  const mobileCreate =
+    canCreate &&
+    !MOBILE_CREATE_EXCLUDED.some((x) => path === x || path.startsWith(x + "/")) &&
+    !path.includes("/sedute/");
   const openCreate = useCallback((kind?: CreateKind) => setCreating({ kind }), []);
   const visita = useVisita();
-  const tenantName = me.tenants.find((t) => t.tenant_id === me.active_tenant?.tenant_id)?.name ?? me.tenants[0]?.name ?? "Regia";
+  const tenantName =
+    me.tenants.find((t) => t.tenant_id === me.active_tenant?.tenant_id)?.name ?? me.tenants[0]?.name ?? "Regia";
   // Organizzazioni sospese: se l'account non ne ha di attive, la pagina lo dice invece di un errore generico.
   const suspendedOrgs = me.tenants.filter((o) => o.status && o.status !== "active");
   const switchTenant = useMutation({
@@ -221,7 +328,12 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
     timePending: timePending.data?.items.filter((p) => p.correction == null).length,
   };
   // Menu per ruolo: chi non usa Board, Backlog, Tempo, Test o DevSecOps non li vede; «Mostra tutto il menu» li riapre.
-  const profilo = useQuery({ queryKey: ["me", "profilo"], queryFn: dafareApi.profile, enabled: !!me.active_tenant, staleTime: 5 * 60_000 });
+  const profilo = useQuery({
+    queryKey: ["me", "profilo"],
+    queryFn: dafareApi.profile,
+    enabled: !!me.active_tenant,
+    staleTime: 5 * 60_000,
+  });
   const [showAll, setShowAll] = useMenuAll(me.active_tenant?.member_id ?? "");
   // Finché il profilo non è arrivato nessuna voce sparisce: nel dubbio il menu resta intero.
   const menuView: MenuView = { team: (profilo.data?.teams.length ?? 0) > 0, all: showAll || !profilo.data, path };
@@ -238,7 +350,8 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
   const member = me.active_tenant?.member_id ?? "";
   const [aree, setArea] = useAreeMenu(member);
   // Con «Mostra tutto il menu» si vede tutto: nessuna area parte chiusa (restano quelle chiuse a mano).
-  const areaOpen = (key: string) => aree[key] ?? (showAll || areaForProfiles(key, profilo.data?.profiles, me.active_tenant?.permissions));
+  const areaOpen = (key: string) =>
+    aree[key] ?? (showAll || areaForProfiles(key, profilo.data?.profiles, me.active_tenant?.permissions));
   // Menu a sole icone (dal tablet in su): la scelta si ricorda per persona; sul telefono il menu resta intero.
   const [icone, setIcone] = useMenuIcone(member);
   const desktop = useDesktop();
@@ -273,22 +386,57 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
-      <a href="#contenuto" className="skip-link">{t("shell.skip")}</a>
+      <a href="#contenuto" className="skip-link">
+        {t("shell.skip")}
+      </a>
       <header className="ux-mobile sticky top-0 z-40 flex items-center gap-2 border-b border-hair bg-bg px-4 py-1 md:hidden">
         <Logo />
-        <span className="line-clamp-2 min-w-0 flex-1 text-[13px] leading-tight font-bold [overflow-wrap:anywhere]" title={tenantName}>{tenantName}</span>
-        <button className="ux-search" aria-haspopup="dialog" aria-label={t("shell.search")} title={t("shell.search")} onClick={() => openPalette()}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />
+        <span
+          className="line-clamp-2 min-w-0 flex-1 text-[13px] leading-tight font-bold [overflow-wrap:anywhere]"
+          title={tenantName}
+        >
+          {tenantName}
+        </span>
+        <button
+          className="ux-search"
+          aria-haspopup="dialog"
+          aria-label={t("shell.search")}
+          title={t("shell.search")}
+          onClick={() => openPalette()}
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+          >
+            <circle cx="10" cy="10" r="7" />
+            <path d="m15 15 6 6" />
           </svg>
         </button>
         {mobileCreate && !menuOpen && !paletteOpen && !creating && (
-          <button type="button" className="ux-create" aria-label={t("tastiera.create.button")} title={t("tastiera.create.button")} aria-haspopup="dialog" onClick={() => openCreate()}>
+          <button
+            type="button"
+            className="ux-create"
+            aria-label={t("tastiera.create.button")}
+            title={t("tastiera.create.button")}
+            aria-haspopup="dialog"
+            onClick={() => openCreate()}
+          >
             <span aria-hidden="true">+</span>
           </button>
         )}
         <Bell enabled={!!me.active_tenant} todo />
-        <button ref={menuButton} className="btn py-1" aria-expanded={menuOpen} aria-controls="menu-principale" onClick={() => setMenuOpen((o) => !o)}>
+        <button
+          ref={menuButton}
+          className="btn py-1"
+          aria-expanded={menuOpen}
+          aria-controls="menu-principale"
+          onClick={() => setMenuOpen((o) => !o)}
+        >
           {menuOpen ? t("shell.menu.close") : t("shell.menu.open")}
         </button>
       </header>
@@ -315,136 +463,214 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
             onNomi={() => setIcone(false)}
           />
         ) : (
-        <>
-        <div className="flex items-center gap-2.5">
-          <Logo />
-          {me.tenants.length + (me.other_tenants?.length ?? 0) > 1 ? (
-            <OrgSelect me={me} onPick={(id) => switchTenant.mutate(id)} />
-          ) : (
-            <span className="text-[15px] font-bold">{me.tenants[0]?.name ?? t("shell.noOrganization")}</span>
-          )}
-          <span className="ml-auto hidden shrink-0 md:inline-flex">
-            <Bell enabled={!!me.active_tenant} todo />
-          </span>
-        </div>
-        {me.is_platform_admin && (
-          <Link to={"/piattaforma/organizzazioni" as never} className="-mt-3 flex min-h-11 shrink-0 items-center text-[12.5px] text-muted underline hover:text-fg md:min-h-0">
-            {t("organizzazioni.gestisci")}
-          </Link>
-        )}
-        <button
-          className="hidden items-center gap-2 border border-hair px-2.5 py-1.5 text-left text-muted hover:border-rule hover:text-fg md:flex"
-          aria-haspopup="dialog"
-          aria-keyshortcuts="Meta+K Control+K"
-          onClick={() => openPalette()}
-        >
-          <span className="flex-1">{t("shell.searchOrGo")}</span>
-          <kbd className="font-mono text-[11px]">{SHORTCUT}</kbd>
-        </button>
-        <div className="hidden gap-1.5 md:flex">
-          {canCreate && (
-            <button className="btn btn-primary flex-1 justify-center" aria-haspopup="dialog" aria-keyshortcuts="c" onClick={() => openCreate()}>
-              {t("tastiera.create.button")}
-              {/* La scorciatoia come un tasto: piena opacità, centrata sulla riga e con un bordo, così
-                  sul colore d'accento non sembra una lettera tagliata. */}
-              <kbd className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[3px] border border-current/50 px-1 font-mono text-[11px] leading-none font-semibold">
-                C
-              </kbd>
-            </button>
-          )}
-          <button className="btn flex-1 justify-center md:flex-none" aria-haspopup="dialog" aria-keyshortcuts="?" aria-label={t("tastiera.help.open")} title={t("tastiera.help.open")} onClick={() => setHelpOpen(true)}>
-            ?
-          </button>
-        </div>
-        {aiReady && (
-          <button className="btn justify-center" aria-haspopup="dialog" aria-expanded={assistantOpen} data-testid="apri-assistente" onClick={() => setAssistantOpen(true)}>
-            <AiMark /> {t("ai.panel.open")}
-          </button>
-        )}
-        <FavoriteViews enabled={!!me.active_tenant} />
-        {sections.map((sec) => {
-          const key = sectionKey(sec);
-          const open = areaOpen(key);
-          return <NavGroup key={key} id={key} sec={sec} path={path} closed={!open} onToggle={() => setArea(key, !open)} />;
-        })}
-        {trimmed && (
-          <button type="button" className="-mt-2 min-h-11 shrink-0 self-start text-left text-[12.5px] text-muted underline hover:text-fg md:min-h-0" data-testid="menu-mostra-tutto" onClick={() => setShowAll(!showAll)}>
-            {showAll ? t("accordatura2.c.menu.soloMio") : t("accordatura2.c.menu.mostraTutto")}
-          </button>
-        )}
-        <div className="mt-auto flex flex-col gap-3 border-t border-hair pt-4">
-          {me.active_tenant && (
+          <>
+            <div className="flex items-center gap-2.5">
+              <Logo />
+              {me.tenants.length + (me.other_tenants?.length ?? 0) > 1 ? (
+                <OrgSelect me={me} onPick={(id) => switchTenant.mutate(id)} />
+              ) : (
+                <span className="text-[15px] font-bold">{me.tenants[0]?.name ?? t("shell.noOrganization")}</span>
+              )}
+              <span className="ml-auto hidden shrink-0 md:inline-flex">
+                <Bell enabled={!!me.active_tenant} todo />
+              </span>
+            </div>
+            {me.is_platform_admin && (
+              <Link
+                to={"/piattaforma/organizzazioni" as never}
+                className="-mt-3 flex min-h-11 shrink-0 items-center text-[12.5px] text-muted underline hover:text-fg md:min-h-0"
+              >
+                {t("organizzazioni.gestisci")}
+              </Link>
+            )}
             <button
-              type="button"
-              className="flex min-h-11 items-center gap-2 text-left text-[13px] text-fg underline decoration-hair underline-offset-4 hover:decoration-fg md:min-h-0"
+              className="hidden items-center gap-2 border border-hair px-2.5 py-1.5 text-left text-muted hover:border-rule hover:text-fg md:flex"
               aria-haspopup="dialog"
-              data-testid="avvia-visita"
-              onClick={() => {
-                setMenuOpen(false);
-                startVisita();
-              }}
+              aria-keyshortcuts="Meta+K Control+K"
+              onClick={() => openPalette()}
             >
-              <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-rule font-mono text-[11px] font-bold" aria-hidden="true">?</span>
-              {t("visita.start")}
+              <span className="flex-1">{t("shell.searchOrGo")}</span>
+              <kbd className="font-mono text-[11px]">{SHORTCUT}</kbd>
             </button>
-          )}
-          <SimulaVoce me={me} onOpen={() => setMenuOpen(false)} />
-          <ThemeSwitch />
-          <button type="button" className="hidden items-center gap-2 text-left text-[12.5px] text-muted underline hover:text-fg md:flex" data-testid="menu-solo-icone" onClick={() => setIcone(true)}>
-            <FrecciaMenu verso="sinistra" />
-            {t("shell.menu.icons")}
-          </button>
-          <div className="flex items-center gap-2.5">
-            <Link to="/profilo" title={t("shell.profileLink")} className="flex min-w-0 flex-1 items-center gap-2.5 text-fg no-underline hover:text-accent">
-            <Avatar name={me.display_name} className="size-7 text-[11px]" />
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="font-semibold [overflow-wrap:anywhere]">{me.display_name}</span>
-              <span className="text-[12px] [overflow-wrap:anywhere] text-muted">{me.email}</span>
-            </span>
-            </Link>
-            <button className="touch-44 text-[12px] text-muted underline hover:text-fg" onClick={() => logout.mutate()}>
-              {t("shell.logout")}
-            </button>
-          </div>
-          <SourceLink className="text-muted" />
-        </div>
-        </>
+            <div className="hidden gap-1.5 md:flex">
+              {canCreate && (
+                <button
+                  className="btn btn-primary flex-1 justify-center"
+                  aria-haspopup="dialog"
+                  aria-keyshortcuts="c"
+                  onClick={() => openCreate()}
+                >
+                  {t("tastiera.create.button")}
+                  {/* La scorciatoia come un tasto: piena opacità, centrata sulla riga e con un bordo, così
+                  sul colore d'accento non sembra una lettera tagliata. */}
+                  <kbd className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[3px] border border-current/50 px-1 font-mono text-[11px] leading-none font-semibold">
+                    C
+                  </kbd>
+                </button>
+              )}
+              <button
+                className="btn flex-1 justify-center md:flex-none"
+                aria-haspopup="dialog"
+                aria-keyshortcuts="?"
+                aria-label={t("tastiera.help.open")}
+                title={t("tastiera.help.open")}
+                onClick={() => setHelpOpen(true)}
+              >
+                ?
+              </button>
+            </div>
+            {aiReady && (
+              <button
+                className="btn justify-center"
+                aria-haspopup="dialog"
+                aria-expanded={assistantOpen}
+                data-testid="apri-assistente"
+                onClick={() => setAssistantOpen(true)}
+              >
+                <AiMark /> {t("ai.panel.open")}
+              </button>
+            )}
+            <FavoriteViews enabled={!!me.active_tenant} />
+            {sections.map((sec) => {
+              const key = sectionKey(sec);
+              const open = areaOpen(key);
+              return (
+                <NavGroup
+                  key={key}
+                  id={key}
+                  sec={sec}
+                  path={path}
+                  closed={!open}
+                  onToggle={() => setArea(key, !open)}
+                />
+              );
+            })}
+            {trimmed && (
+              <button
+                type="button"
+                className="-mt-2 min-h-11 shrink-0 self-start text-left text-[12.5px] text-muted underline hover:text-fg md:min-h-0"
+                data-testid="menu-mostra-tutto"
+                onClick={() => setShowAll(!showAll)}
+              >
+                {showAll ? t("accordatura2.c.menu.soloMio") : t("accordatura2.c.menu.mostraTutto")}
+              </button>
+            )}
+            <div className="mt-auto flex flex-col gap-3 border-t border-hair pt-4">
+              {me.active_tenant && (
+                <button
+                  type="button"
+                  className="flex min-h-11 items-center gap-2 text-left text-[13px] text-fg underline decoration-hair underline-offset-4 hover:decoration-fg md:min-h-0"
+                  aria-haspopup="dialog"
+                  data-testid="avvia-visita"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    startVisita();
+                  }}
+                >
+                  <span
+                    className="inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-rule font-mono text-[11px] font-bold"
+                    aria-hidden="true"
+                  >
+                    ?
+                  </span>
+                  {t("visita.start")}
+                </button>
+              )}
+              <SimulaVoce me={me} onOpen={() => setMenuOpen(false)} />
+              <ThemeSwitch />
+              <button
+                type="button"
+                className="hidden items-center gap-2 text-left text-[12.5px] text-muted underline hover:text-fg md:flex"
+                data-testid="menu-solo-icone"
+                onClick={() => setIcone(true)}
+              >
+                <FrecciaMenu verso="sinistra" />
+                {t("shell.menu.icons")}
+              </button>
+              <div className="flex items-center gap-2.5">
+                <Link
+                  to="/profilo"
+                  title={t("shell.profileLink")}
+                  className="flex min-w-0 flex-1 items-center gap-2.5 text-fg no-underline hover:text-accent"
+                >
+                  <Avatar name={me.display_name} className="size-7 text-[11px]" />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="font-semibold [overflow-wrap:anywhere]">{me.display_name}</span>
+                    <span className="text-[12px] [overflow-wrap:anywhere] text-muted">{me.email}</span>
+                  </span>
+                </Link>
+                <button
+                  className="touch-44 text-[12px] text-muted underline hover:text-fg"
+                  onClick={() => logout.mutate()}
+                >
+                  {t("shell.logout")}
+                </button>
+              </div>
+              <SourceLink className="text-muted" />
+            </div>
+          </>
         )}
       </nav>
       <div className="flex min-w-0 flex-1 flex-col">
-      {me.active_tenant && <div className="hidden border-b border-hair px-6 py-2 md:flex print:hidden">
-        <button type="button" aria-haspopup="dialog" className="flex min-h-9 w-full max-w-2xl items-center gap-3 rounded-lg border border-hair px-3 text-sm text-muted hover:border-current hover:text-fg" onClick={() => openPalette()}>
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" /></svg>
-          <strong className="text-fg">{t("palette.global")}</strong>
-          <span className="hidden truncate xl:block">{t("palette.hint")}</span>
-          <kbd className="ml-auto text-xs">{SHORTCUT}</kbd>
-        </button>
-      </div>}
-      {!cveOnly(me) && aiStatus.data?.enabled && <AiActivity background={!!aiStatus.data.intake_running} />}
-      <main id="contenuto" tabIndex={-1} data-modulo={uiModuleOfPath(path)} className="flex min-w-0 flex-1 flex-col outline-none">
-        {!me.active_tenant ? (
-          // Le pagine di piattaforma restano raggiungibili al superamministratore anche senza organizzazione attiva.
-          me.is_platform_admin && path.startsWith("/piattaforma/") ? (
-            <PageEnter path={path}>{children}</PageEnter>
-          ) : suspendedOrgs.length > 0 ? (
-            <OrganizationSuspended names={suspendedOrgs.map((o) => o.name)} />
-          ) : (
-            <p className="p-8 text-muted">{t("shell.noActiveOrg")}</p>
-          )
-        ) : pathOn(me, path) ? (
-          <>
-            <ProvaBar />
-            {!cveOnly(me) && <AvvioStrip me={me} />}
-            {/* C30: cambiando organizzazione la pagina si rimonta: conferme, bozze e messaggi dell'altra non restano. */}
-            <AssistantScope.Provider value={localAssistant}>
-              <PageEnter key={me.active_tenant.tenant_id} path={path}>{children}</PageEnter>
-            </AssistantScope.Provider>
-          </>
-        ) : (
-          cveOnly(me) ? <Navigate to="/devsecops/vulnerabilita" replace /> :
-          <ModuleOff module={moduleOfPath(path)!} me={me} />
+        {me.active_tenant && (
+          <div className="hidden border-b border-hair px-6 py-2 md:flex print:hidden">
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              className="flex min-h-9 w-full max-w-2xl items-center gap-3 rounded-lg border border-hair px-3 text-sm text-muted hover:border-current hover:text-fg"
+              onClick={() => openPalette()}
+            >
+              <svg
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <circle cx="10" cy="10" r="7" />
+                <path d="m15 15 6 6" />
+              </svg>
+              <strong className="text-fg">{t("palette.global")}</strong>
+              <span className="hidden truncate xl:block">{t("palette.hint")}</span>
+              <kbd className="ml-auto text-xs">{SHORTCUT}</kbd>
+            </button>
+          </div>
         )}
-      </main>
+        {!cveOnly(me) && aiStatus.data?.enabled && <AiActivity background={!!aiStatus.data.intake_running} />}
+        <main
+          id="contenuto"
+          tabIndex={-1}
+          data-modulo={uiModuleOfPath(path)}
+          className="flex min-w-0 flex-1 flex-col outline-none"
+        >
+          {!me.active_tenant ? (
+            // Le pagine di piattaforma restano raggiungibili al superamministratore anche senza organizzazione attiva.
+            me.is_platform_admin && path.startsWith("/piattaforma/") ? (
+              <PageEnter path={path}>{children}</PageEnter>
+            ) : suspendedOrgs.length > 0 ? (
+              <OrganizationSuspended names={suspendedOrgs.map((o) => o.name)} />
+            ) : (
+              <p className="p-8 text-muted">{t("shell.noActiveOrg")}</p>
+            )
+          ) : pathOn(me, path) ? (
+            <>
+              <ProvaBar />
+              {!cveOnly(me) && <AvvioStrip me={me} />}
+              {/* C30: cambiando organizzazione la pagina si rimonta: conferme, bozze e messaggi dell'altra non restano. */}
+              <AssistantScope.Provider value={localAssistant}>
+                <PageEnter key={me.active_tenant.tenant_id} path={path}>
+                  {children}
+                </PageEnter>
+              </AssistantScope.Provider>
+            </>
+          ) : cveOnly(me) ? (
+            <Navigate to="/devsecops/vulnerabilita" replace />
+          ) : (
+            <ModuleOff module={moduleOfPath(path)!} me={me} />
+          )}
+        </main>
       </div>
       {me.active_tenant && paletteOpen && (
         <Suspense fallback={null}>
@@ -465,7 +691,12 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
       )}
       {aiReady && assistantOpen && (
         <Suspense fallback={null}>
-          <AssistantPanel key={scope} mount={scope ? mount : undefined} me={me} onClose={() => setAssistantOpen(false)} />
+          <AssistantPanel
+            key={scope}
+            mount={scope ? mount : undefined}
+            me={me}
+            onClose={() => setAssistantOpen(false)}
+          />
         </Suspense>
       )}
       {me.active_tenant && (helpOpen || creating) && (
@@ -487,9 +718,16 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
           <VisitaGuidata me={me} step={visita.step} />
         </Suspense>
       )}
-      <div role="status" aria-live="polite" className={`pointer-events-none fixed inset-x-4 z-[80] flex justify-center ${me.impersonated_by ? "bottom-44 md:bottom-20" : "bottom-20 md:bottom-6"}`}>
+      <div
+        role="status"
+        aria-live="polite"
+        className={`pointer-events-none fixed inset-x-4 z-[80] flex justify-center ${me.impersonated_by ? "bottom-44 md:bottom-20" : "bottom-20 md:bottom-6"}`}
+      >
         {notice && (
-          <span key={notice} className="avviso-entra pointer-events-auto flex items-center gap-2.5 bg-fg px-3.5 py-2.5 text-[13px] font-semibold text-bg shadow-[5px_5px_0_var(--m-devsecops)]">
+          <span
+            key={notice}
+            className="avviso-entra pointer-events-auto flex items-center gap-2.5 bg-fg px-3.5 py-2.5 text-[13px] font-semibold text-bg shadow-[5px_5px_0_var(--m-devsecops)]"
+          >
             <span className="size-2.5 shrink-0 bg-m-devsecops" aria-hidden="true" />
             {notice}
           </span>
@@ -500,7 +738,15 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
 }
 
 /** Percorsi le cui voci restano attive anche nelle sottopagine. */
-const NAV_PREFIX = new Set(["/processi", "/configurazione/valutazioni", "/configurazione/campi", "/configurazione/tipi", "/configurazione/requisiti", "/documenti", "/architettura"]);
+const NAV_PREFIX = new Set([
+  "/processi",
+  "/configurazione/valutazioni",
+  "/configurazione/campi",
+  "/configurazione/tipi",
+  "/configurazione/requisiti",
+  "/documenti",
+  "/architettura",
+]);
 
 const CLOSED_KEY = "regia.menu.chiuse";
 
@@ -536,7 +782,9 @@ function readAree(storeKey: string): Record<string, boolean> {
       return Object.fromEntries(Object.entries(v).filter((e): e is [string, boolean] => typeof e[1] === "boolean"));
     }
     const old: unknown = JSON.parse(localStorage.getItem(CLOSED_KEY) ?? "[]");
-    return Array.isArray(old) ? Object.fromEntries(old.filter((x): x is string => typeof x === "string").map((k) => [k, false])) : {};
+    return Array.isArray(old)
+      ? Object.fromEntries(old.filter((x): x is string => typeof x === "string").map((k) => [k, false]))
+      : {};
   } catch {
     return {};
   }
@@ -607,7 +855,17 @@ function useDesktop() {
 /** Freccia della sezione richiudibile: giù se aperta, a destra se chiusa. */
 function Chevron({ open }: { open: boolean }) {
   return (
-    <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square" aria-hidden="true" className={`shrink-0 text-muted transition-transform ${open ? "rotate-90" : ""}`}>
+    <svg
+      viewBox="0 0 12 12"
+      width="12"
+      height="12"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="square"
+      aria-hidden="true"
+      className={`shrink-0 text-muted transition-transform ${open ? "rotate-90" : ""}`}
+    >
       <path d="M4.5 2.5 8 6l-3.5 3.5" />
     </svg>
   );
@@ -616,7 +874,17 @@ function Chevron({ open }: { open: boolean }) {
 /** Freccia doppia del pulsante che riduce o allarga il menu. */
 function FrecciaMenu({ verso }: { verso: "sinistra" | "destra" }) {
   return (
-    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square" aria-hidden="true" className={`shrink-0 ${verso === "destra" ? "rotate-180" : ""}`}>
+    <svg
+      viewBox="0 0 16 16"
+      width="14"
+      height="14"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="square"
+      aria-hidden="true"
+      className={`shrink-0 ${verso === "destra" ? "rotate-180" : ""}`}
+    >
       <path d="M8 3 3 8l5 5M13 3 8 8l5 5" />
     </svg>
   );
@@ -626,7 +894,15 @@ function FrecciaMenu({ verso }: { verso: "sinistra" | "destra" }) {
  * Pannello del menu a sole icone: si apre al passaggio del mouse e quando l'icona prende il fuoco (Tab), si chiude
  * uscendo, con Esc o portando il fuoco altrove. Sta in posizione fissa, così la colonna può scorrere senza tagliarlo.
  */
-function Volo({ className = "", trigger, children }: { className?: string; trigger: (aperto: boolean, apri: () => void) => ReactNode; children: ReactNode }) {
+function Volo({
+  className = "",
+  trigger,
+  children,
+}: {
+  className?: string;
+  trigger: (aperto: boolean, apri: () => void) => ReactNode;
+  children: ReactNode;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const zitto = useRef(false);
   const [pos, setPos] = useState<{ top?: number; bottom?: number; left: number; maxHeight: number } | null>(null);
@@ -637,7 +913,11 @@ function Volo({ className = "", trigger, children }: { className?: string; trigg
     // Il pannello parte dal bordo della colonna, così non copre il contatore sull'icona.
     const left = (ref.current?.closest("nav")?.getBoundingClientRect().right ?? r.right) - 1;
     // Vicino al fondo il pannello si apre verso l'alto.
-    setPos(h - r.top < 280 ? { bottom: h - r.bottom, left, maxHeight: r.bottom - 8 } : { top: r.top, left, maxHeight: h - r.top - 8 });
+    setPos(
+      h - r.top < 280
+        ? { bottom: h - r.bottom, left, maxHeight: r.bottom - 8 }
+        : { top: r.top, left, maxHeight: h - r.top - 8 },
+    );
   }, []);
   const chiudi = useCallback(() => {
     zitto.current = false;
@@ -709,7 +989,12 @@ function MenuIcone(p: MenuIconeProps) {
   const { me, path } = p;
   const pannelloTitolo = "px-6 pt-1 pb-1.5 text-[12.5px] font-bold";
   // Stessa richiesta delle viste preferite nella barra intera: la stella compare solo se ce n'è almeno una.
-  const favs = useQuery({ queryKey: ["views", "favorites"], queryFn: viewsApi.favorites, enabled: !!me.active_tenant, staleTime: 15_000 });
+  const favs = useQuery({
+    queryKey: ["views", "favorites"],
+    queryFn: viewsApi.favorites,
+    enabled: !!me.active_tenant,
+    staleTime: 15_000,
+  });
   const icona = "nav-icona";
   return (
     <>
@@ -727,7 +1012,10 @@ function MenuIcone(p: MenuIconeProps) {
             <span className="text-[15px] font-bold">{p.tenantName}</span>
           )}
           {me.is_platform_admin && (
-            <Link to={"/piattaforma/organizzazioni" as never} className="text-[12.5px] text-muted underline hover:text-fg">
+            <Link
+              to={"/piattaforma/organizzazioni" as never}
+              className="text-[12.5px] text-muted underline hover:text-fg"
+            >
               {t("organizzazioni.gestisci")}
             </Link>
           )}
@@ -736,37 +1024,84 @@ function MenuIcone(p: MenuIconeProps) {
       <span className="flex h-9 items-center">
         <Bell enabled={!!me.active_tenant} todo />
       </span>
-      <button type="button" className={icona} aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K" aria-label={t("shell.searchOrGo")} title={`${t("shell.searchOrGo")} ${SHORTCUT}`} onClick={p.onSearch}>
-        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+      <button
+        type="button"
+        className={icona}
+        aria-haspopup="dialog"
+        aria-keyshortcuts="Meta+K Control+K"
+        aria-label={t("shell.searchOrGo")}
+        title={`${t("shell.searchOrGo")} ${SHORTCUT}`}
+        onClick={p.onSearch}
+      >
+        <svg
+          viewBox="0 0 16 16"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          aria-hidden="true"
+        >
           <circle cx="7" cy="7" r="4.5" />
           <path d="m10.5 10.5 3.5 3.5" strokeLinecap="square" />
         </svg>
       </button>
       {p.onCreate && (
-        <button type="button" className="btn btn-primary size-9 justify-center p-0 text-[18px] leading-none" aria-haspopup="dialog" aria-keyshortcuts="c" aria-label={t("tastiera.create.button")} title={`${t("tastiera.create.button")} (C)`} onClick={p.onCreate}>
+        <button
+          type="button"
+          className="btn btn-primary size-9 justify-center p-0 text-[18px] leading-none"
+          aria-haspopup="dialog"
+          aria-keyshortcuts="c"
+          aria-label={t("tastiera.create.button")}
+          title={`${t("tastiera.create.button")} (C)`}
+          onClick={p.onCreate}
+        >
           +
         </button>
       )}
-      <button type="button" className={`${icona} font-bold`} aria-haspopup="dialog" aria-keyshortcuts="?" aria-label={t("tastiera.help.open")} title={t("tastiera.help.open")} onClick={p.onHelp}>
+      <button
+        type="button"
+        className={`${icona} font-bold`}
+        aria-haspopup="dialog"
+        aria-keyshortcuts="?"
+        aria-label={t("tastiera.help.open")}
+        title={t("tastiera.help.open")}
+        onClick={p.onHelp}
+      >
         ?
       </button>
       {p.onAssistant && (
-        <button type="button" className={`${icona} font-mono text-[11px] font-bold`} aria-haspopup="dialog" aria-expanded={p.assistantOpen} aria-label={t("ai.panel.open")} title={t("ai.panel.open")} data-testid="apri-assistente" onClick={p.onAssistant}>
+        <button
+          type="button"
+          className={`${icona} font-mono text-[11px] font-bold`}
+          aria-haspopup="dialog"
+          aria-expanded={p.assistantOpen}
+          aria-label={t("ai.panel.open")}
+          title={t("ai.panel.open")}
+          data-testid="apri-assistente"
+          onClick={p.onAssistant}
+        >
           AI
         </button>
       )}
       {(favs.data?.items.length ?? 0) > 0 && (
-      <Volo
-        trigger={(aperto, apri) => (
-          <button type="button" className={`${icona} text-flag`} aria-label={t("altro.views.mine")} aria-expanded={aperto} onClick={apri}>
-            <span aria-hidden="true">★</span>
-          </button>
-        )}
-      >
-        <div className="p-1">
-          <FavoriteViews enabled={!!me.active_tenant} />
-        </div>
-      </Volo>
+        <Volo
+          trigger={(aperto, apri) => (
+            <button
+              type="button"
+              className={`${icona} text-flag`}
+              aria-label={t("altro.views.mine")}
+              aria-expanded={aperto}
+              onClick={apri}
+            >
+              <span aria-hidden="true">★</span>
+            </button>
+          )}
+        >
+          <div className="p-1">
+            <FavoriteViews enabled={!!me.active_tenant} />
+          </div>
+        </Volo>
       )}
       <span className="my-1 h-px w-8 bg-hair" aria-hidden="true" />
       {p.sections.map((sec) => {
@@ -786,7 +1121,11 @@ function MenuIcone(p: MenuIconeProps) {
             )}
             {descr && (
               <span id={descr} className="sr-only">
-                {c.conti.map((it) => `${it.label} ${it.count}${it.more ? "+" : ""}${it.countLabel ? ` ${it.countLabel}` : ""}`).join(", ")}
+                {c.conti
+                  .map(
+                    (it) => `${it.label} ${it.count}${it.more ? "+" : ""}${it.countLabel ? ` ${it.countLabel}` : ""}`,
+                  )
+                  .join(", ")}
               </span>
             )}
           </>
@@ -807,7 +1146,14 @@ function MenuIcone(p: MenuIconeProps) {
                   {corpo}
                 </Link>
               ) : (
-                <button type="button" aria-label={sec.label} aria-describedby={descr} aria-expanded={aperto} className={`${icona} ${attiva ? "attiva" : ""}`} onClick={apri}>
+                <button
+                  type="button"
+                  aria-label={sec.label}
+                  aria-describedby={descr}
+                  aria-expanded={aperto}
+                  className={`${icona} ${attiva ? "attiva" : ""}`}
+                  onClick={apri}
+                >
                   {corpo}
                 </button>
               )
@@ -823,36 +1169,73 @@ function MenuIcone(p: MenuIconeProps) {
       <div className="mt-auto flex flex-col items-center gap-1.5 border-t border-hair pt-3">
         <Volo
           trigger={(aperto, apri) => (
-            <button type="button" className={icona} aria-label={`${me.display_name}, ${t("shell.menu.account")}`} aria-expanded={aperto} onClick={apri}>
+            <button
+              type="button"
+              className={icona}
+              aria-label={`${me.display_name}, ${t("shell.menu.account")}`}
+              aria-expanded={aperto}
+              onClick={apri}
+            >
               <Avatar name={me.display_name} className="size-7 text-[11px]" />
             </button>
           )}
         >
           <div className="flex w-[248px] flex-col gap-3 p-3">
-            <Link to="/profilo" title={t("shell.profileLink")} className="flex min-w-0 flex-col text-fg no-underline hover:text-accent">
+            <Link
+              to="/profilo"
+              title={t("shell.profileLink")}
+              className="flex min-w-0 flex-col text-fg no-underline hover:text-accent"
+            >
               <span className="font-semibold [overflow-wrap:anywhere]">{me.display_name}</span>
               <span className="text-[12px] [overflow-wrap:anywhere] text-muted">{me.email}</span>
             </Link>
             {me.active_tenant && (
-              <button type="button" className="flex items-center gap-2 text-left text-[13px] text-fg underline decoration-hair underline-offset-4 hover:decoration-fg" aria-haspopup="dialog" data-testid="avvia-visita" onClick={() => startVisita()}>
-                <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-rule font-mono text-[11px] font-bold" aria-hidden="true">?</span>
+              <button
+                type="button"
+                className="flex items-center gap-2 text-left text-[13px] text-fg underline decoration-hair underline-offset-4 hover:decoration-fg"
+                aria-haspopup="dialog"
+                data-testid="avvia-visita"
+                onClick={() => startVisita()}
+              >
+                <span
+                  className="inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-rule font-mono text-[11px] font-bold"
+                  aria-hidden="true"
+                >
+                  ?
+                </span>
                 {t("visita.start")}
               </button>
             )}
             <SimulaVoce me={me} />
             {p.mostraTutto && (
-              <button type="button" className="self-start text-left text-[12.5px] text-muted underline hover:text-fg" data-testid="menu-mostra-tutto" onClick={() => p.mostraTutto!.set(!p.mostraTutto!.on)}>
+              <button
+                type="button"
+                className="self-start text-left text-[12.5px] text-muted underline hover:text-fg"
+                data-testid="menu-mostra-tutto"
+                onClick={() => p.mostraTutto!.set(!p.mostraTutto!.on)}
+              >
                 {p.mostraTutto.on ? t("accordatura2.c.menu.soloMio") : t("accordatura2.c.menu.mostraTutto")}
               </button>
             )}
             <ThemeSwitch />
-            <button type="button" className="self-start text-[12px] text-muted underline hover:text-fg" onClick={p.onLogout}>
+            <button
+              type="button"
+              className="self-start text-[12px] text-muted underline hover:text-fg"
+              onClick={p.onLogout}
+            >
               {t("shell.logout")}
             </button>
             <SourceLink className="text-muted" />
           </div>
         </Volo>
-        <button type="button" className={icona} aria-label={t("shell.menu.names")} title={t("shell.menu.names")} data-testid="menu-mostra-nomi" onClick={p.onNomi}>
+        <button
+          type="button"
+          className={icona}
+          aria-label={t("shell.menu.names")}
+          title={t("shell.menu.names")}
+          data-testid="menu-mostra-nomi"
+          onClick={p.onNomi}
+        >
           <FrecciaMenu verso="destra" />
         </button>
       </div>
@@ -878,7 +1261,14 @@ function SimulaVoce({ me, onOpen }: { me: Me; onOpen?: () => void }) {
         openSimula();
       }}
     >
-      <svg viewBox="0 0 20 20" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+      <svg
+        viewBox="0 0 20 20"
+        className="size-5 shrink-0"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        aria-hidden="true"
+      >
         <circle cx="7" cy="7" r="3" />
         <path d="M1.5 17c.5-3 2.7-4.5 5.5-4.5s5 1.5 5.5 4.5" />
         <path d="M13 5.5h5.5m-2-2 2 2-2 2M18.5 11H13m2 2-2-2 2-2" />
@@ -935,7 +1325,19 @@ function VociSezione({ items, path, indent = true }: { items: NavItem[]; path: s
  * Le sezioni con più voci si chiudono dalla testata; quella della pagina attiva resta sempre aperta.
  * Ad area chiusa i contatori delle voci restano sulla testata, così «Da fare 14» non si perde.
  */
-function NavGroup({ id, sec, path, closed, onToggle }: { id: string; sec: NavSection; path: string; closed: boolean; onToggle: () => void }) {
+function NavGroup({
+  id,
+  sec,
+  path,
+  closed,
+  onToggle,
+}: {
+  id: string;
+  sec: NavSection;
+  path: string;
+  closed: boolean;
+  onToggle: () => void;
+}) {
   const t = useT();
   // La prima voce con il nome della sezione (DevSecOps, Documenti, Architettura) diventa la testata.
   const head = sec.items[0]?.to && sec.items[0].label === sec.label ? sec.items[0] : null;
@@ -1017,7 +1419,13 @@ function PageEnter({ path, children }: { path: string; children: ReactNode }) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el?.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    el.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 250, easing: "cubic-bezier(.2,.7,.2,1)" });
+    el.animate(
+      [
+        { opacity: 0, transform: "translateY(6px)" },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: 250, easing: "cubic-bezier(.2,.7,.2,1)" },
+    );
   }, [path]);
   return (
     <div ref={ref} className="flex min-w-0 flex-1 flex-col">
@@ -1056,12 +1464,12 @@ function ModuleOff({ module, me }: { module: ModuleKey; me: Me }) {
       {/* C30: l'indirizzo è di un dato di un'altra organizzazione della persona: lo dice e offre di andarci. */}
       <AltraOrganizzazione me={me} />
       <div className="flex max-w-[60ch] flex-col gap-3 px-4 pb-8 md:px-7">
-        <p className="m-0">
-          {t("shell.moduleOff.text", { name: t(MODULE_NAMES[module]) })}
-        </p>
+        <p className="m-0">{t("shell.moduleOff.text", { name: t(MODULE_NAMES[module]) })}</p>
         {canSwitch ? (
           <div className="flex gap-2">
-            <Link to="/configurazione/moduli" className="btn btn-primary no-underline">{t("shell.moduleOff.goTo")}</Link>
+            <Link to="/configurazione/moduli" className="btn btn-primary no-underline">
+              {t("shell.moduleOff.goTo")}
+            </Link>
           </div>
         ) : (
           <p className="m-0 text-muted">{t("shell.moduleOff.askAdmin")}</p>
@@ -1096,7 +1504,9 @@ function pageTitleFor(path: string, pages: NavItem[]): string | null {
     }
   }
   // Pagine senza voce di menu propria (o con voce di un gruppo più ampio, come «Configurazione»): il loro nome.
-  const own = EXTRA_TITLES.filter(([p]) => path === p || path.startsWith(p + "/")).sort((x, y) => y[0].length - x[0].length)[0];
+  const own = EXTRA_TITLES.filter(([p]) => path === p || path.startsWith(p + "/")).sort(
+    (x, y) => y[0].length - x[0].length,
+  )[0];
   if (own) return tr(own[1]);
   if (best) return best.label;
   if (path.startsWith("/notifiche")) return tr("dafare.nav.activity");
@@ -1140,7 +1550,19 @@ export function ThemeSwitch() {
  * Intestazione di pagina, su una riga: icona del modulo, titolo, percorso, una nota breve (i contatori) e le azioni a
  * destra. `aiuto` è la spiegazione della pagina: sta dietro il «?» accanto al titolo, chiusa di partenza.
  */
-export function PageHeader({ path, title, actions, nota, aiuto }: { path: string; title: string; actions?: ReactNode; nota?: ReactNode; aiuto?: ReactNode }) {
+export function PageHeader({
+  path,
+  title,
+  actions,
+  nota,
+  aiuto,
+}: {
+  path: string;
+  title: string;
+  actions?: ReactNode;
+  nota?: ReactNode;
+  aiuto?: ReactNode;
+}) {
   // Il modulo viene dal percorso della pagina: dà l'icona accanto al titolo.
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const module = uiModuleOfPath(pathname);
@@ -1168,7 +1590,12 @@ export function PageHeader({ path, title, actions, nota, aiuto }: { path: string
 function Bell({ enabled, todo = false }: { enabled: boolean; todo?: boolean }) {
   const t = useT();
   // Si aggiorna con il flusso SSE (live.ts invalida tutte le query); l'intervallo è una riserva.
-  const count = useQuery({ queryKey: ["notifications", "count"], queryFn: collab.unread, enabled: enabled && !todo, refetchInterval: 120_000 });
+  const count = useQuery({
+    queryKey: ["notifications", "count"],
+    queryFn: collab.unread,
+    enabled: enabled && !todo,
+    refetchInterval: 120_000,
+  });
   const todoCount = useTodoCounter(enabled && todo);
   const n = todo ? (todoCount.data?.total ?? 0) : (count.data?.unread ?? 0);
   const big = todo ? (todoCount.data?.more ?? false) || n >= 100 : n >= 100;
@@ -1189,7 +1616,16 @@ function Bell({ enabled, todo = false }: { enabled: boolean; todo?: boolean }) {
       className="relative flex size-11 items-center justify-center text-fg no-underline hover:text-accent md:size-8"
       activeProps={{ className: "!text-accent" }}
     >
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" aria-hidden="true">
+      <svg
+        viewBox="0 0 24 24"
+        width="18"
+        height="18"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="square"
+        aria-hidden="true"
+      >
         <path d="M6 9a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9Z" />
         <path d="M10 19a2 2 0 0 0 4 0" />
       </svg>
@@ -1217,32 +1653,39 @@ function OrgSelect({ me, onPick, className = "" }: { me: Me; onPick: (tenantId: 
   const [wanted, setWanted] = useState(false);
   const altrove = useDaFareAltrove(me, wanted);
   return (
-    <span className="contents" onPointerEnter={() => setWanted(true)} onPointerDown={() => setWanted(true)} onFocusCapture={() => setWanted(true)}>
-    <Select
-      aria-label={t("shell.organization")}
-      ellipsis
-      className={`min-w-0 flex-1 border-0 bg-transparent text-[15px] font-bold text-fg max-md:min-h-11 ${className}`}
-      value={me.active_tenant?.tenant_id ?? ""}
-      onChange={(e) => onPick(e.target.value)}
+    <span
+      className="contents"
+      onPointerEnter={() => setWanted(true)}
+      onPointerDown={() => setWanted(true)}
+      onFocusCapture={() => setWanted(true)}
     >
-      {me.tenants.map((o) => (
-        <option key={o.tenant_id} value={o.tenant_id} disabled={!!o.status && o.status !== "active"}>
-          {o.status && o.status !== "active"
-            ? tr("organizzazioni.sospesaTra", { name: o.name })
-            : o.tenant_id !== me.active_tenant?.tenant_id && altrove.has(o.tenant_id)
-              ? tr("organizzazioni.conDaFare", { name: o.name, count: altrove.get(o.tenant_id)! })
-              : o.name}
-        </option>
-      ))}
-      {/* Superamministratore: le organizzazioni di cui non fa parte; ci entra d'ufficio come amministratore. */}
-      {!!me.other_tenants?.length && (
-        <optgroup label={t("organizzazioni.altre")}>
-          {me.other_tenants.map((o) => (
-            <option key={o.tenant_id} value={o.tenant_id}>{o.name}</option>
-          ))}
-        </optgroup>
-      )}
-    </Select>
+      <Select
+        aria-label={t("shell.organization")}
+        ellipsis
+        className={`min-w-0 flex-1 border-0 bg-transparent text-[15px] font-bold text-fg max-md:min-h-11 ${className}`}
+        value={me.active_tenant?.tenant_id ?? ""}
+        onChange={(e) => onPick(e.target.value)}
+      >
+        {me.tenants.map((o) => (
+          <option key={o.tenant_id} value={o.tenant_id} disabled={!!o.status && o.status !== "active"}>
+            {o.status && o.status !== "active"
+              ? tr("organizzazioni.sospesaTra", { name: o.name })
+              : o.tenant_id !== me.active_tenant?.tenant_id && altrove.has(o.tenant_id)
+                ? tr("organizzazioni.conDaFare", { name: o.name, count: altrove.get(o.tenant_id)! })
+                : o.name}
+          </option>
+        ))}
+        {/* Superamministratore: le organizzazioni di cui non fa parte; ci entra d'ufficio come amministratore. */}
+        {!!me.other_tenants?.length && (
+          <optgroup label={t("organizzazioni.altre")}>
+            {me.other_tenants.map((o) => (
+              <option key={o.tenant_id} value={o.tenant_id}>
+                {o.name}
+              </option>
+            ))}
+          </optgroup>
+        )}
+      </Select>
     </span>
   );
 }
@@ -1283,13 +1726,22 @@ function PortalShell({ me, children }: { me: Me; children: ReactNode }) {
       window.location.assign("/");
     },
   });
-  const initials = me.display_name.split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
+  const initials = me.display_name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0])
+    .join("")
+    .toUpperCase();
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-40 flex items-center gap-3 border-b border-hair bg-bg px-4 py-2 md:px-7">
         {several ? (
           <>
-            <Link to="/portale" className="flex shrink-0 items-center text-fg no-underline max-md:size-9 max-md:justify-center" aria-label={t("shell.portal.name")}>
+            <Link
+              to="/portale"
+              className="flex shrink-0 items-center text-fg no-underline max-md:size-9 max-md:justify-center"
+              aria-label={t("shell.portal.name")}
+            >
               <Logo />
             </Link>
             <OrgSelect me={me} className="sm:max-w-[340px]" onPick={(id) => switchTenant.mutate(id)} />
@@ -1297,24 +1749,38 @@ function PortalShell({ me, children }: { me: Me; children: ReactNode }) {
         ) : (
           <Link to="/portale" className="flex min-w-0 items-center gap-2.5 text-fg no-underline">
             <Logo />
-            <span className="truncate text-[15px] font-bold" title={tenantName}>{tenantName}</span>
+            <span className="truncate text-[15px] font-bold" title={tenantName}>
+              {tenantName}
+            </span>
             <span className="hidden font-mono text-[11.5px] text-muted sm:inline">{t("shell.portal.name")}</span>
           </Link>
         )}
         <span className="ml-auto flex shrink-0 items-center gap-1.5">
           {/* Nella home del portale il catalogo ha già «Inizia» per ogni voce: il pulsante della testata sarebbe un doppione (C2). */}
-          {path.replace(/\/+$/, "") !== "/portale" && <Link to="/portale/nuova" className="btn btn-primary hidden py-1 no-underline sm:inline-flex">{tn.create("business_request", t("shell.portal.requestFallback"))}</Link>}
+          {path.replace(/\/+$/, "") !== "/portale" && (
+            <Link to="/portale/nuova" className="btn btn-primary hidden py-1 no-underline sm:inline-flex">
+              {tn.create("business_request", t("shell.portal.requestFallback"))}
+            </Link>
+          )}
           <Bell enabled={!!me.active_tenant} />
-          <Link to="/profilo" title={t("shell.portal.profile")} className="flex size-8 items-center justify-center no-underline">
+          <Link
+            to="/profilo"
+            title={t("shell.portal.profile")}
+            className="flex size-8 items-center justify-center no-underline"
+          >
             <span className="sr-only">{t("shell.portal.profileOf")}</span>
-            <span className="flex size-7 items-center justify-center rounded-full bg-accent text-[11px] font-semibold text-accent-fg">{initials}</span>
+            <span className="flex size-7 items-center justify-center rounded-full bg-accent text-[11px] font-semibold text-accent-fg">
+              {initials}
+            </span>
           </Link>
           <button className="touch-44 text-[12px] text-muted underline hover:text-fg" onClick={() => logout.mutate()}>
             {t("shell.logout")}
           </button>
         </span>
       </header>
-      <main className="flex min-w-0 flex-1 flex-col">{allowed && me.active_tenant ? <Fragment key={me.active_tenant.tenant_id}>{children}</Fragment> : null}</main>
+      <main className="flex min-w-0 flex-1 flex-col">
+        {allowed && me.active_tenant ? <Fragment key={me.active_tenant.tenant_id}>{children}</Fragment> : null}
+      </main>
       <footer className="flex flex-wrap items-center gap-3 border-t border-hair px-4 py-3 md:px-7">
         <span className="w-48">
           <ThemeSwitch />

@@ -14,24 +14,40 @@ test("DPO: home, trattamento, DPIA, violazione con 72 ore, CSV e telefono", asyn
   await call(admin, "POST", "/api/v1/architecture/applications/import", { csv });
   const incTitle = uniq("Esposizione anagrafica");
   const inc = await call(admin, "POST", "/api/v1/incidents", {
-    title: incTitle, description: "Creato dai test end-to-end.", detected_at: new Date(Date.now() - 2 * 3_600_000).toISOString(), impacted: [code],
+    title: incTitle,
+    description: "Creato dai test end-to-end.",
+    detected_at: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+    impacted: [code],
   });
   // Un incidente su dati personali è «da valutare»: l'orologio delle 72 ore corre solo dopo che il DPO l'ha segnato come violazione.
   const daValutare = uniq("Accesso dubbio");
-  await call(admin, "POST", "/api/v1/incidents", { title: daValutare, description: "Creato dai test end-to-end.", impacted: [code] });
-  await call(admin, "PUT", `/api/v1/privacy/breaches/${inc.element.id}`, { personal: true, note: "", treatment_ids: [] });
+  await call(admin, "POST", "/api/v1/incidents", {
+    title: daValutare,
+    description: "Creato dai test end-to-end.",
+    impacted: [code],
+  });
+  await call(admin, "PUT", `/api/v1/privacy/breaches/${inc.element.id}`, {
+    personal: true,
+    note: "",
+    treatment_ids: [],
+  });
 
   await login(page, "dpo");
   await page.goto("/");
   // «Privacy (DPO)» è una scheda della voce «Rischi e conformità» (menu snello).
-  await page.getByRole("navigation", { name: "Navigazione principale" }).getByRole("link", { name: "Rischi e conformità", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Navigazione principale" })
+    .getByRole("link", { name: "Rischi e conformità", exact: true })
+    .click();
   const grc = page.getByRole("navigation", { name: "Rischi e conformità" });
   await expect(grc.getByRole("link", { name: "Privacy (DPO)" })).toBeVisible();
   await grc.getByRole("link", { name: "Privacy (DPO)" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Privacy e protezione dei dati" })).toBeVisible();
 
   // Home: l'applicazione con dati personali senza trattamento e la violazione da notificare.
-  await expect(page.getByRole("heading", { name: /Applicazioni con dati personali senza trattamento/ }).first()).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /Applicazioni con dati personali senza trattamento/ }).first(),
+  ).toBeVisible();
   await expect(page.getByRole("link", { name: appName }).first()).toBeVisible();
   await expect(page.getByText(incTitle).first()).toBeVisible();
   await expect(page.getByRole("timer").first()).toContainText(/mancano|scaduta/);
@@ -87,7 +103,12 @@ test("DPO: home, trattamento, DPIA, violazione con 72 ore, CSV e telefono", asyn
   await breach.getByRole("button", { name: "Registra la notifica" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Salva", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByRole("listitem").filter({ hasText: incTitle }).getByText(/Notificata (il |l').*nei termini/)).toBeVisible();
+  await expect(
+    page
+      .getByRole("listitem")
+      .filter({ hasText: incTitle })
+      .getByText(/Notificata (il |l').*nei termini/),
+  ).toBeVisible();
 
   // Flussi: il trattamento con la sua applicazione.
   await page.getByRole("tab", { name: "Flussi di dati" }).click();
@@ -96,7 +117,10 @@ test("DPO: home, trattamento, DPIA, violazione con 72 ore, CSV e telefono", asyn
 
   // CSV del registro.
   await page.getByRole("tab", { name: "Trattamenti" }).click();
-  const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Esporta il CSV" }).click()]);
+  const [dl] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: "Esporta il CSV" }).click(),
+  ]);
   expect(dl.suggestedFilename()).toMatch(/^registro-trattamenti-.*\.csv$/);
   const { readFileSync } = await import("node:fs");
   const body = readFileSync((await dl.path())!, "utf8");

@@ -8,13 +8,28 @@ import { apiAs, call, expectNoHorizontalScroll, login, mostraTutteDaFare, newReq
 type Item = { id: string; key: string; title: string };
 
 async function supplierClaim(req: APIRequestContext) {
-  const p = await call<{ key: string; title: string }>(req, "POST", "/api/v1/projects", { title: uniq("Commessa firma"), template: "contract", no_phases: true });
-  const wp = await call<Item>(req, "POST", `/api/v1/projects/${p.key}/items`, {
-    kind: "work_package", title: uniq("Integrazione firma"), delivery_mode: "supplier", estimate_effort_days: 10, start: "2032-03-01", end: "2032-03-26",
+  const p = await call<{ key: string; title: string }>(req, "POST", "/api/v1/projects", {
+    title: uniq("Commessa firma"),
+    template: "contract",
+    no_phases: true,
   });
-  await call(req, "PUT", `/api/v1/plan-items/${wp.id}/supplier`, { contract_ref: "Ordine 32/1", contract_amount_cents: 2_000_000 });
+  const wp = await call<Item>(req, "POST", `/api/v1/projects/${p.key}/items`, {
+    kind: "work_package",
+    title: uniq("Integrazione firma"),
+    delivery_mode: "supplier",
+    estimate_effort_days: 10,
+    start: "2032-03-01",
+    end: "2032-03-26",
+  });
+  await call(req, "PUT", `/api/v1/plan-items/${wp.id}/supplier`, {
+    contract_ref: "Ordine 32/1",
+    contract_amount_cents: 2_000_000,
+  });
   // Il PM registra il SAL ricevuto fuori da Regia senza accettarlo: resta da accettare.
-  const sv = await call<{ claims: { key: string }[] }>(req, "POST", `/api/v1/plan-items/${wp.id}/claims`, { percent: 30, note: "SAL di marzo" });
+  const sv = await call<{ claims: { key: string }[] }>(req, "POST", `/api/v1/plan-items/${wp.id}/claims`, {
+    percent: 30,
+    note: "SAL di marzo",
+  });
   return { p, wp, claim: sv.claims[0].key };
 }
 
@@ -37,12 +52,19 @@ test("richiesta inviata: il demand manager la prende in carico da Da fare", asyn
 });
 
 // Il richiedente del portale non usa «Da fare» (la pagina lo porta al portale): qui chiede un architetto.
-test("richiesta rimandata: tocca al richiedente, con il motivo, e la rinvia da Da fare", async ({ page, playwright, baseURL }) => {
+test("richiesta rimandata: tocca al richiedente, con il motivo, e la rinvia da Da fare", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "arch");
   const { id, key } = await newRequest(req, uniq("Firma digitale dei contratti"));
   await req.dispose();
   const dm = await apiAs(playwright, baseURL!, "dm");
-  await call(dm.req, "POST", `/api/v1/elements/${id}/transitions`, { to: "Bozza", comment: "Manca il preventivo del fornitore." });
+  await call(dm.req, "POST", `/api/v1/elements/${id}/transitions`, {
+    to: "Bozza",
+    comment: "Manca il preventivo del fornitore.",
+  });
   await dm.req.dispose();
   await login(page, "arch");
   await page.goto("/da-fare");
@@ -74,7 +96,11 @@ test("SAL da accettare: un passo dalla Panoramica del progetto", async ({ page, 
   await req.dispose();
 });
 
-test("SAL da accettare: anche da Da fare, con il collegamento al work package", async ({ page, playwright, baseURL }) => {
+test("SAL da accettare: anche da Da fare, con il collegamento al work package", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const { wp, claim } = await supplierClaim(req);
   await login(page, "admin");
@@ -89,7 +115,11 @@ test("SAL da accettare: anche da Da fare, con il collegamento al work package", 
   await card.getByRole("textbox", { name: /Perché lo respingi/ }).fill("Manca il verbale di collaudo.");
   await card.getByRole("button", { name: "Conferma", exact: true }).click();
   await expect(card).toHaveCount(0);
-  const sv = await call<{ claims: { key: string; status: string }[] }>(req, "GET", `/api/v1/plan-items/${wp.id}/supplier`);
+  const sv = await call<{ claims: { key: string; status: string }[] }>(
+    req,
+    "GET",
+    `/api/v1/plan-items/${wp.id}/supplier`,
+  );
   expect(sv.claims.find((c) => c.key === claim)?.status).toBe("rejected");
   await req.dispose();
 });

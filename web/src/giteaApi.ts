@@ -43,7 +43,13 @@ export type GTIntegration = {
   created_at: string;
   updated_at: string;
 };
-export type GTIntegrationList = { items: GTIntegration[]; allow_private: boolean; dev: boolean; storing: boolean; base_url: string };
+export type GTIntegrationList = {
+  items: GTIntegration[];
+  allow_private: boolean;
+  dev: boolean;
+  storing: boolean;
+  base_url: string;
+};
 export type GTIntegrationInput = {
   name: string;
   active?: boolean;
@@ -62,7 +68,15 @@ export type GTIntegrationInput = {
   include_archived: boolean;
   update_authors: string[];
 };
-export type GTTestResult = { ok: boolean; message: string; details: string[]; warnings: string[]; server: string; scopes: string[]; rate_limit?: RateLimit };
+export type GTTestResult = {
+  ok: boolean;
+  message: string;
+  details: string[];
+  warnings: string[];
+  server: string;
+  scopes: string[];
+  rate_limit?: RateLimit;
+};
 
 // Un repository scoperto ha la forma del repository di GitHub.
 export type GTRepo = Repository;
@@ -83,7 +97,16 @@ export type GTRunStats = {
   errors?: string[];
   warnings?: string[];
 };
-export type GTRun = { id: string; trigger: "schedule" | "manual" | "webhook"; scope: string; status: SyncStatus; stats: GTRunStats; error: string | null; started_at: string; finished_at: string | null };
+export type GTRun = {
+  id: string;
+  trigger: "schedule" | "manual" | "webhook";
+  scope: string;
+  status: SyncStatus;
+  stats: GTRunStats;
+  error: string | null;
+  started_at: string;
+  finished_at: string | null;
+};
 
 export const giteaApi = {
   list: () => call<GTIntegrationList>("GET", `${G}/integrations`),
@@ -94,11 +117,17 @@ export const giteaApi = {
   webhookSecret: (id: string) => call<{ secret: string }>("POST", `${G}/integrations/${q(id)}/webhook-secret`),
   repos: (id: string) => call<{ items: GTRepo[] }>("GET", `${G}/integrations/${q(id)}/repositories`),
   discover: (id: string) => call<DiscoverResult>("POST", `${G}/integrations/${q(id)}/discover`),
-  tagFilter: (id: string, repo: string, pattern: string) => call<TagFilterResult>("PUT", `${G}/integrations/${q(id)}/repositories/${q(repo)}/tag-filter`, { pattern }),
-  mapRepo: (id: string, repo: string, body: { status: "confirmed" | "ignored" | "none"; application_id?: string; service_name?: string }) =>
-    call<GTRepo>("PUT", `${G}/integrations/${q(id)}/repositories/${q(repo)}`, body),
-  accept: (id: string, ids: string[]) => call<{ confirmed: number }>("POST", `${G}/integrations/${q(id)}/repositories/accept`, { ids }),
-  sync: (id: string, full = false) => call<{ run_id: string }>("POST", `${G}/integrations/${q(id)}/sync${full ? "?full=true" : ""}`),
+  tagFilter: (id: string, repo: string, pattern: string) =>
+    call<TagFilterResult>("PUT", `${G}/integrations/${q(id)}/repositories/${q(repo)}/tag-filter`, { pattern }),
+  mapRepo: (
+    id: string,
+    repo: string,
+    body: { status: "confirmed" | "ignored" | "none"; application_id?: string; service_name?: string },
+  ) => call<GTRepo>("PUT", `${G}/integrations/${q(id)}/repositories/${q(repo)}`, body),
+  accept: (id: string, ids: string[]) =>
+    call<{ confirmed: number }>("POST", `${G}/integrations/${q(id)}/repositories/accept`, { ids }),
+  sync: (id: string, full = false) =>
+    call<{ run_id: string }>("POST", `${G}/integrations/${q(id)}/sync${full ? "?full=true" : ""}`),
   runs: (id: string) => call<{ items: GTRun[] }>("GET", `${G}/integrations/${q(id)}/runs`),
   preview: (id: string, body: { repository: string; definition?: unknown; profile_id?: string; tag?: string }) =>
     call<Preview>("POST", `${G}/integrations/${q(id)}/preview`, body),

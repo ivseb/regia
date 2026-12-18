@@ -13,16 +13,40 @@ import { RemindApproval, WithdrawApproval } from "./RitiraApprovazione";
  * «In approvazione: decide Marta Ferri (Sponsor).» dai passi aperti della richiesta di approvazione. Il passo si
  * legge «Sponsor · Marta Ferri» (ruolo e persone) o con il solo nome; senza passi leggibili resta la frase generale.
  */
-export function BudgetChiDecide({ elementKey, requestId, onDone }: { elementKey: string; requestId: string | null; onDone?: () => void }) {
+export function BudgetChiDecide({
+  elementKey,
+  requestId,
+  onDone,
+}: {
+  elementKey: string;
+  requestId: string | null;
+  onDone?: () => void;
+}) {
   const t = useT();
   const refresh = useRefreshElement(elementKey);
-  const el = useQuery({ queryKey: ["element", elementKey], queryFn: () => api.element(elementKey), enabled: !!requestId, retry: false });
-  const open = (el.data?.approvals.find((a) => a.id === requestId)?.steps ?? []).filter((s) => s.decision === "pending" || s.decision === "");
+  const el = useQuery({
+    queryKey: ["element", elementKey],
+    queryFn: () => api.element(elementKey),
+    enabled: !!requestId,
+    retry: false,
+  });
+  const open = (el.data?.approvals.find((a) => a.id === requestId)?.steps ?? []).filter(
+    (s) => s.decision === "pending" || s.decision === "",
+  );
   const step = open.find((s) => s.can_decide);
   if (open.length === 0) {
     return (
       <p className="m-0 text-[13px] text-muted">
-        <Trans k="budget.fin.inApproval" slots={{ link: <Link to="/approvazioni" className="text-accent underline">{t("budget.fin.leMieApprovazioni")}</Link> }} />
+        <Trans
+          k="budget.fin.inApproval"
+          slots={{
+            link: (
+              <Link to="/approvazioni" className="text-accent underline">
+                {t("budget.fin.leMieApprovazioni")}
+              </Link>
+            ),
+          }}
+        />
       </p>
     );
   }
@@ -61,7 +85,13 @@ function chi(t: ReturnType<typeof useT>, open: Step[]): string {
  * Un trasferimento tra due aree in attesa: chi decide, il comando per deciderlo e quelli di chi l'ha chiesto
  * («Sollecita», «Ritira»). Non riguarda nessuna richiesta: si decide qui e in «Da fare».
  */
-export function DecidiTrasferimento({ approval, onDone }: { approval: NonNullable<AllocationTransfer["approval"]>; onDone: () => void }) {
+export function DecidiTrasferimento({
+  approval,
+  onDone,
+}: {
+  approval: NonNullable<AllocationTransfer["approval"]>;
+  onDone: () => void;
+}) {
   const t = useT();
   const open = approval.steps.filter((s) => s.decision === "pending");
   const step = open.find((s) => s.can_decide);
@@ -83,7 +113,12 @@ export function DecidiTrasferimento({ approval, onDone }: { approval: NonNullabl
 export function ApriApprovazione({ elementKey }: { elementKey: string }) {
   const t = useT();
   return (
-    <Link to="/e/$key" params={{ key: elementKey }} search={{ scheda: "approvazioni" }} className="block text-[12px] text-accent underline">
+    <Link
+      to="/e/$key"
+      params={{ key: elementKey }}
+      search={{ scheda: "approvazioni" }}
+      className="block text-[12px] text-accent underline"
+    >
       {t("separazione.apri")}
     </Link>
   );

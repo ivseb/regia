@@ -8,10 +8,25 @@ import { apiAs, apriSezione, call, login, uniq } from "../fixtures";
 type Item = { id: string; key: string };
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 
-test("il PM scrive lo status report del progetto partendo dai numeri; la Panoramica ne mostra lo storico", async ({ page, playwright, baseURL }) => {
+test("il PM scrive lo status report del progetto partendo dai numeri; la Panoramica ne mostra lo storico", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", { title: uniq("Report progetto"), template: "agile", no_phases: true });
-  await call(req, "POST", `/api/v1/projects/${p.key}/items`, { kind: "work_package", title: "Sviluppo", delivery_mode: "waterfall", estimate_effort_days: 5, start: "2031-09-01", end: "2031-09-12" });
+  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", {
+    title: uniq("Report progetto"),
+    template: "agile",
+    no_phases: true,
+  });
+  await call(req, "POST", `/api/v1/projects/${p.key}/items`, {
+    kind: "work_package",
+    title: "Sviluppo",
+    delivery_mode: "waterfall",
+    estimate_effort_days: 5,
+    start: "2031-09-01",
+    end: "2031-09-12",
+  });
 
   await login(page, "admin");
   await page.goto(`/e/${p.key}?scheda=stato`);
@@ -37,10 +52,23 @@ test("il PM scrive lo status report del progetto partendo dai numeri; la Panoram
   await req.dispose();
 });
 
-test("tolleranze del progetto dall'interfaccia; un work package aggiunto dopo la baseline apre la change request di perimetro", async ({ page, playwright, baseURL }) => {
+test("tolleranze del progetto dall'interfaccia; un work package aggiunto dopo la baseline apre la change request di perimetro", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", { title: uniq("Perimetro"), template: "agile", no_phases: true });
-  await call(req, "POST", `/api/v1/projects/${p.key}/items`, { kind: "work_package", title: "Analisi", start: "2031-10-06", end: "2031-10-17" });
+  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", {
+    title: uniq("Perimetro"),
+    template: "agile",
+    no_phases: true,
+  });
+  await call(req, "POST", `/api/v1/projects/${p.key}/items`, {
+    kind: "work_package",
+    title: "Analisi",
+    start: "2031-10-06",
+    end: "2031-10-17",
+  });
   await call(req, "POST", `/api/v1/projects/${p.key}/baselines`, { note: "e2e" });
 
   await login(page, "admin");
@@ -54,7 +82,12 @@ test("tolleranze del progetto dall'interfaccia; un work package aggiunto dopo la
   await expect(page.getByTestId("tolleranze-progetto")).toContainText("tolleranze proprie");
   await expect(page.getByText("+8 giorni lavorativi").first()).toBeVisible();
 
-  const wp = await call<Item>(req, "POST", `/api/v1/projects/${p.key}/items`, { kind: "work_package", title: "Formazione", start: "2031-10-20", end: "2031-10-24" });
+  const wp = await call<Item>(req, "POST", `/api/v1/projects/${p.key}/items`, {
+    kind: "work_package",
+    title: "Formazione",
+    start: "2031-10-20",
+    end: "2031-10-24",
+  });
   await page.reload();
   const cr = page.getByTestId("change-request").first();
   await expect(cr).toContainText("Variazione del perimetro");
@@ -65,17 +98,35 @@ test("tolleranze del progetto dall'interfaccia; un work package aggiunto dopo la
   await req.dispose();
 });
 
-test("il team vede nel backlog il lavoro che i progetti hanno pianificato su di lui", async ({ page, playwright, baseURL }) => {
+test("il team vede nel backlog il lavoro che i progetti hanno pianificato su di lui", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   // Il team nuovo riceve subito il suo spazio di consegna (board e backlog).
   const name = uniq("Team arrivi");
   await call(req, "POST", "/api/v1/teams", { name });
-  const teams = await call<{ items: { id: string; name: string; space_key: string | null }[] }>(req, "GET", "/api/v1/work/teams");
+  const teams = await call<{ items: { id: string; name: string; space_key: string | null }[] }>(
+    req,
+    "GET",
+    "/api/v1/work/teams",
+  );
   const team = teams.items.find((x) => x.name === name);
   expect(team?.space_key, JSON.stringify(team)).toBeTruthy();
-  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", { title: uniq("In arrivo"), template: "agile", no_phases: true });
+  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", {
+    title: uniq("In arrivo"),
+    template: "agile",
+    no_phases: true,
+  });
   const wp = await call<Item>(req, "POST", `/api/v1/projects/${p.key}/items`, {
-    kind: "work_package", title: "Nuovo canale", delivery_mode: "agile", team_id: team!.id, estimate_effort_days: 4, start: day(7), end: day(14),
+    kind: "work_package",
+    title: "Nuovo canale",
+    delivery_mode: "agile",
+    team_id: team!.id,
+    estimate_effort_days: 4,
+    start: day(7),
+    end: day(14),
   });
 
   await login(page, "admin");

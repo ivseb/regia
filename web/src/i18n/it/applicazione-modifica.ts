@@ -15,15 +15,18 @@ export default {
   "applicazione.unit.min": "minuti",
   "applicazione.unit.h": "ore",
   "applicazione.unit.d": "giorni",
-  "applicazione.codeHint": "Il codice riconosce l'applicazione negli import CSV. Se è sbagliato correggilo qui: un import con il nome uguale aggiorna questa applicazione, senza doppioni.",
+  "applicazione.codeHint":
+    "Il codice riconosce l'applicazione negli import CSV. Se è sbagliato correggilo qui: un import con il nome uguale aggiorna questa applicazione, senza doppioni.",
   "applicazione.origin": "Origine",
   "applicazione.origin.internal": "Sviluppata da noi",
   "applicazione.origin.third_party": "Di terze parti",
-  "applicazione.originHint": "Il software di terze parti (Gitea, Traefik...) lo gestiamo ma non lo scriviamo: le viste lo segnano con «Di terze parti» e si può isolare o nascondere.",
+  "applicazione.originHint":
+    "Il software di terze parti (Gitea, Traefik...) lo gestiamo ma non lo scriviamo: le viste lo segnano con «Di terze parti» e si può isolare o nascondere.",
   "applicazione.hosting": "Hosting",
   "applicazione.hostingHint": "Dove gira: per esempio on-premise, cloud UE, cloud extra UE, SaaS.",
   "applicazione.critical": "Supporta una funzione critica o importante (DORA)",
-  "applicazione.continuityOnly": "Puoi cambiare RTO, RPO e funzione critica. Codice, team, criticità, dati e hosting li cambia chi gestisce l'architettura.",
+  "applicazione.continuityOnly":
+    "Puoi cambiare RTO, RPO e funzione critica. Codice, team, criticità, dati e hosting li cambia chi gestisce l'architettura.",
   "applicazione.save": "Salva",
   "applicazione.cancel": "Annulla",
   "applicazione.saved": "Modifiche salvate.",
@@ -34,7 +37,8 @@ export default {
 
   // Dati come scelta guidata (G32)
   "applicazione.data.legend": "Dati trattati",
-  "applicazione.data.hint": "Scegli tutti i tipi che l'applicazione conserva o elabora. La privacy li usa per riconoscere le violazioni di dati personali: anche i dati finanziari e le credenziali contano come personali, se non sono solo dell'azienda.",
+  "applicazione.data.hint":
+    "Scegli tutti i tipi che l'applicazione conserva o elabora. La privacy li usa per riconoscere le violazioni di dati personali: anche i dati finanziari e le credenziali contano come personali, se non sono solo dell'azienda.",
   "applicazione.data.personali": "Personali",
   "applicazione.data.personali.hint": "nomi, contatti, anagrafiche, identificativi",
   "applicazione.data.particolari": "Particolari",
@@ -47,7 +51,8 @@ export default {
   "applicazione.data.credenziali.hint": "password, chiavi, token di accesso",
   "applicazione.data.aziendali": "Solo aziendali",
   "applicazione.data.aziendali.box": "Solo dati aziendali, non di persone",
-  "applicazione.data.aziendali.hint": "conti dell'azienda, chiavi di servizio: la privacy non li conta come dati personali",
+  "applicazione.data.aziendali.hint":
+    "conti dell'azienda, chiavi di servizio: la privacy non li conta come dati personali",
   "applicazione.data.nessuno": "Nessuno di questi",
   "applicazione.data.nessuno.hint": "solo dati pubblici, aggregati o tecnici",
 
@@ -75,6 +80,7 @@ export default {
   "applicazione.breach.why.manual": "Il DPO l'ha segnata come violazione di dati personali.",
   "applicazione.breach.alerted": "Avviso al DPO partito il {when} ({dpos}): decide se e come notificare.",
   "applicazione.breach.toAlert": "Avvisa il DPO ({dpos}): decide se e come notificare.",
-  "applicazione.breach.noDpo": "Nessuno in Regia ha il ruolo di DPO: avvisa tu chi si occupa della protezione dei dati.",
+  "applicazione.breach.noDpo":
+    "Nessuno in Regia ha il ruolo di DPO: avvisa tu chi si occupa della protezione dei dati.",
   "applicazione.breach.open": "Apri la vista DPO",
 } satisfies Source;

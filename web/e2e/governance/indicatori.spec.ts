@@ -4,7 +4,11 @@
 import { test, expect } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, uniq } from "../fixtures";
 
-test("indicatori: pacchetto, valore e stato, soglie dalla configurazione, monitoraggio e 375 px", async ({ page, playwright, baseURL }) => {
+test("indicatori: pacchetto, valore e stato, soglie dalla configurazione, monitoraggio e 375 px", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   test.setTimeout(120_000);
   const nome = uniq("Team attivi");
   const chiave = `team_${Date.now().toString(36)}`;
@@ -61,10 +65,19 @@ test("indicatori: pacchetto, valore e stato, soglie dalla configurazione, monito
 
   // A 375 px le pagine non scorrono in orizzontale.
   await page.setViewportSize({ width: 375, height: 812 });
-  for (const [url, nomeFile] of [["/indicatori", "indicatori"], ["/monitoraggio", "monitoraggio"], ["/configurazione/indicatori", "configurazione"]]) {
+  for (const [url, nomeFile] of [
+    ["/indicatori", "indicatori"],
+    ["/monitoraggio", "monitoraggio"],
+    ["/configurazione/indicatori", "configurazione"],
+  ]) {
     await page.goto(url);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await page.getByTestId("elenco-indicatori").or(page.getByTestId("elenco-config-indicatori")).or(page.getByText("Solo ciò che è fuori tolleranza")).first().waitFor();
+    await page
+      .getByTestId("elenco-indicatori")
+      .or(page.getByTestId("elenco-config-indicatori"))
+      .or(page.getByText("Solo ciò che è fuori tolleranza"))
+      .first()
+      .waitFor();
     await expectNoHorizontalScroll(page);
     await page.screenshot({ path: test.info().outputPath(`${nomeFile}-375.png`), fullPage: true });
   }

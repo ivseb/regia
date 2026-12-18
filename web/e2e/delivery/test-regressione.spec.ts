@@ -14,10 +14,17 @@ async function seriousA11y(page: Page): Promise<unknown[]> {
   await page.addScriptTag({ path: axePath });
   return page.evaluate(async () => {
     // @ts-expect-error axe è globale dopo addScriptTag
-    const r = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
+    const r = await window.axe.run(document, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      resultTypes: ["violations"],
+    });
     return r.violations
       .filter((v: { impact: string }) => v.impact === "serious" || v.impact === "critical")
-      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({ id: v.id, help: v.help, targets: v.nodes.slice(0, 5).map((n) => n.target) }));
+      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({
+        id: v.id,
+        help: v.help,
+        targets: v.nodes.slice(0, 5).map((n) => n.target),
+      }));
   });
 }
 
@@ -51,17 +58,30 @@ test.describe("Regressione per rischio", () => {
     await call(req, "POST", "/api/v1/architecture/applications", { name: "Ordini online", code: "ORD" });
     await call(req, "POST", "/api/v1/architecture/applications", { name: "Portale clienti", code: "POR" });
     await call(req, "POST", "/api/v1/architecture/relations", { type: "calls_api", source: "POR", target: "ORD" });
-    const story = async (title: string) => (await call<{ key: string }>(req, "POST", "/api/v1/work/spaces/WEB/items", { type: "story", title })).key;
+    const story = async (title: string) =>
+      (await call<{ key: string }>(req, "POST", "/api/v1/work/spaces/WEB/items", { type: "story", title })).key;
     K.carta = await story("Pagamento con carta");
     K.sconto = await story("Sconto sul totale");
     // 2.0.0 in produzione 20 giorni fa; la carta prima, lo sconto dopo (tocca anche il file della carta).
     const service = { name: "ordini-api", repository: "acme/ordini-api", provider: "github", application: "ORD" };
-    await call(req, "POST", "/api/v1/devsecops/releases", { format: "regia.devsecops/v1", service, version: "2.0.0", commit: "0".repeat(40), environment: "prod", at: ago(20) });
+    await call(req, "POST", "/api/v1/devsecops/releases", {
+      format: "regia.devsecops/v1",
+      service,
+      version: "2.0.0",
+      commit: "0".repeat(40),
+      environment: "prod",
+      at: ago(20),
+    });
     await call(req, "POST", "/api/v1/devsecops/commits", {
       format: "regia.devsecops/v1",
       service,
       commits: [
-        { sha: "a".repeat(40), message: `${K.carta} pagamento con carta`, at: ago(30), files: [{ path: "src/pay/carta.go", additions: 80, deletions: 0 }] },
+        {
+          sha: "a".repeat(40),
+          message: `${K.carta} pagamento con carta`,
+          at: ago(30),
+          files: [{ path: "src/pay/carta.go", additions: 80, deletions: 0 }],
+        },
         {
           sha: "b".repeat(40),
           message: `${K.sconto} sconto sul totale`,
@@ -73,11 +93,19 @@ test.describe("Regressione per rischio", () => {
         },
       ],
     });
-    const mk = async (title: string, extra: Record<string, unknown>) => (await call<{ key: string }>(req, "POST", "/api/v1/testing/cases", { space: "WEB", title, ...extra })).key;
+    const mk = async (title: string, extra: Record<string, unknown>) =>
+      (await call<{ key: string }>(req, "POST", "/api/v1/testing/cases", { space: "WEB", title, ...extra })).key;
     K.cSconto = await mk("Totale con lo sconto", { verifies: [K.sconto] });
     K.cCarta = await mk("Pagamento con carta valida", { verifies: [K.carta] });
     K.cPortale = await mk("Ordine dal portale", { application: "POR" });
-    CYCLE = (await call<{ id: string }>(req, "POST", "/api/v1/testing/cycles", { name: "Regressione 2.1", application: "ORD", version: "2.1.0", environment: "collaudo" })).id;
+    CYCLE = (
+      await call<{ id: string }>(req, "POST", "/api/v1/testing/cycles", {
+        name: "Regressione 2.1",
+        application: "ORD",
+        version: "2.1.0",
+        environment: "collaudo",
+      })
+    ).id;
     await setAI(req, false);
     await req.dispose();
   });
@@ -103,10 +131,16 @@ test.describe("Regressione per rischio", () => {
     await box.getByRole("button", { name: "Aggiungi al ciclo (2)" }).click();
     await expect(box.getByText(`Aggiunti al ciclo 2 casi: ${K.cSconto}, ${K.cCarta}.`)).toBeVisible();
     await expect(items).toHaveCount(1);
-    await expect(page.getByRole("region", { name: "Casi pianificati" }).getByText("Pagamento con carta valida")).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "Casi pianificati" }).getByText("Pagamento con carta valida"),
+    ).toBeVisible();
   });
 
-  test("con l'AI l'ordine e la spiegazione vengono dal modello e contano nella resa", async ({ page, playwright, baseURL }) => {
+  test("con l'AI l'ordine e la spiegazione vengono dal modello e contano nella resa", async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
     const { req } = await apiAs(playwright, baseURL!, "admin", TENANT);
     await setAI(req, true);
     await req.dispose();

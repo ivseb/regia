@@ -41,7 +41,12 @@ export function ModificaEvidenza({ e, refKey, onClose }: { e: EvidenceView; refK
       onClose();
     },
   });
-  const missing = !title.trim() || controls.length === 0 || (scope !== "tenant" && !target) || (e.kind === "link" && !url.trim()) || (e.kind === "knowledge_page" && !page && !e.page_restricted);
+  const missing =
+    !title.trim() ||
+    controls.length === 0 ||
+    (scope !== "tenant" && !target) ||
+    (e.kind === "link" && !url.trim()) ||
+    (e.kind === "knowledge_page" && !page && !e.page_restricted);
   return (
     <form
       className="grid grid-cols-1 gap-2 border-y border-hair py-3 md:grid-cols-2"
@@ -51,34 +56,72 @@ export function ModificaEvidenza({ e, refKey, onClose }: { e: EvidenceView; refK
         if (!missing) m.mutate();
       }}
     >
-      {expired && <p className="m-0 text-[12.5px] text-muted md:col-span-2">{tr("gestibile.evidenza.scaduta_testo")}</p>}
+      {expired && (
+        <p className="m-0 text-[12.5px] text-muted md:col-span-2">{tr("gestibile.evidenza.scaduta_testo")}</p>
+      )}
       <label className="flex flex-col gap-1">
         <span className="label text-muted">{tr("governance.compliance.titolo")}</span>
         <input className="field" required value={title} onChange={(ev) => setTitle(ev.target.value)} />
       </label>
       <label className="flex flex-col gap-1">
         <span className="label text-muted">{tr("governance.compliance.controlli")}</span>
-        <EntitySelect kind="element" types={["control"]} multiple className="field" value={controls} onChange={setControls} aria-label={tr("governance.compliance.controlli")} />
+        <EntitySelect
+          kind="element"
+          types={["control"]}
+          multiple
+          className="field"
+          value={controls}
+          onChange={setControls}
+          aria-label={tr("governance.compliance.controlli")}
+        />
       </label>
       {e.kind === "link" && (
         <label className="flex flex-col gap-1 md:col-span-2">
           <span className="label text-muted">{tr("governance.compliancesections.indirizzo")}</span>
-          <input className="field" type="url" required value={url} onChange={(ev) => setUrl(ev.target.value)} placeholder="https://" />
+          <input
+            className="field"
+            type="url"
+            required
+            value={url}
+            onChange={(ev) => setUrl(ev.target.value)}
+            placeholder="https://"
+          />
         </label>
       )}
       {e.kind === "knowledge_page" && (
         <label className="flex flex-col gap-1 md:col-span-2">
           <span className="label text-muted">{tr("selettori.evidenza.pagina")}</span>
-          <EntitySelect kind="element" types={["page"]} memory="pagina-evidenza" required={!e.page_restricted} value={page} onChange={setPage} hints={e.page ? { [e.page.id]: `${e.page.key} ${e.page.title}` } : undefined} placeholder={e.page_restricted ? tr("progetti.restricted") : tr("selettori.evidenza.cercaPagina")} />
+          <EntitySelect
+            kind="element"
+            types={["page"]}
+            memory="pagina-evidenza"
+            required={!e.page_restricted}
+            value={page}
+            onChange={setPage}
+            hints={e.page ? { [e.page.id]: `${e.page.key} ${e.page.title}` } : undefined}
+            placeholder={e.page_restricted ? tr("progetti.restricted") : tr("selettori.evidenza.cercaPagina")}
+          />
         </label>
       )}
       <label className="flex flex-col gap-1 md:col-span-2">
         <span className="label text-muted">{tr("governance.compliancesections.nota")}</span>
-        <textarea className="field min-h-[56px]" required={e.kind === "note"} value={note} onChange={(ev) => setNote(ev.target.value)} />
+        <textarea
+          className="field min-h-[56px]"
+          required={e.kind === "note"}
+          value={note}
+          onChange={(ev) => setNote(ev.target.value)}
+        />
       </label>
       <label className="flex flex-col gap-1">
         <span className="label text-muted">{tr("governance.compliancesections.vale_per")}</span>
-        <Select className="field" value={scope} onChange={(ev) => { setScope(ev.target.value); setTarget(""); }}>
+        <Select
+          className="field"
+          value={scope}
+          onChange={(ev) => {
+            setScope(ev.target.value);
+            setTarget("");
+          }}
+        >
           <option value="tenant">{tr("governance.compliancesections.tutta_l_organizzazione")}</option>
           <option value="application">{tr("governance.compliancesections.un_applicazione")}</option>
           <option value="process">{tr("governance.compliancesections.un_processo")}</option>
@@ -103,8 +146,12 @@ export function ModificaEvidenza({ e, refKey, onClose }: { e: EvidenceView; refK
       </label>
       <ErrorNote error={m.error} />
       <div className="flex flex-wrap gap-2 md:col-span-2">
-        <button className="btn btn-primary touch-44" disabled={m.isPending || missing}>{expired ? tr("gestibile.evidenza.salva_bozza") : tr("gestibile.salva")}</button>
-        <button type="button" className="btn touch-44" onClick={onClose}>{tr("governance.compliance.annulla")}</button>
+        <button className="btn btn-primary touch-44" disabled={m.isPending || missing}>
+          {expired ? tr("gestibile.evidenza.salva_bozza") : tr("gestibile.salva")}
+        </button>
+        <button type="button" className="btn touch-44" onClick={onClose}>
+          {tr("governance.compliance.annulla")}
+        </button>
       </div>
     </form>
   );

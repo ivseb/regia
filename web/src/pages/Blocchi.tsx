@@ -12,7 +12,16 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { blocchiApi, blocchiKeys, lockFromError, needFromError, type ClearNeed, type FieldLock, type TypeLockItem, type TypeLocks } from "../blocchiApi";
+import {
+  blocchiApi,
+  blocchiKeys,
+  lockFromError,
+  needFromError,
+  type ClearNeed,
+  type FieldLock,
+  type TypeLockItem,
+  type TypeLocks,
+} from "../blocchiApi";
 import { indietroApi } from "../indietroApi";
 import { useT } from "../i18n/react";
 import { Select } from "../select";
@@ -22,7 +31,16 @@ import { announceRemedy } from "./Rimedio";
 /** Il lucchetto, decorativo: il testo accanto dice che il campo è bloccato. */
 export function Lucchetto({ className = "" }: { className?: string }) {
   return (
-    <svg aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" className={`inline-block shrink-0 align-[-1px] ${className}`} fill="none" stroke="currentColor" strokeWidth="1.6">
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 16 16"
+      width="12"
+      height="12"
+      className={`inline-block shrink-0 align-[-1px] ${className}`}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+    >
       <rect x="3" y="7" width="10" height="7" rx="1" />
       <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
     </svg>
@@ -42,7 +60,15 @@ function useRiporta(elementKey: string) {
 /**
  * Il motivo del blocco e il rimedio. `compact` per le righe dei dati: solo il lucchetto e una riga.
  */
-export function LockNote({ lock, elementKey, compact = false }: { lock: FieldLock; elementKey: string; compact?: boolean }) {
+export function LockNote({
+  lock,
+  elementKey,
+  compact = false,
+}: {
+  lock: FieldLock;
+  elementKey: string;
+  compact?: boolean;
+}) {
   const t = useT();
   const riporta = useRiporta(elementKey);
   // Chi può correggere la fase (amministratore del processo, demand manager, PMO, PM…) e verso dove.
@@ -62,13 +88,20 @@ export function LockNote({ lock, elementKey, compact = false }: { lock: FieldLoc
     );
   }
   return (
-    <span className={`flex ${compact ? "items-baseline" : "flex-col"} flex-wrap gap-x-2 gap-y-1 text-[12.5px]`} data-testid={`blocco-${lock.key}`}>
+    <span
+      className={`flex ${compact ? "items-baseline" : "flex-col"} flex-wrap gap-x-2 gap-y-1 text-[12.5px]`}
+      data-testid={`blocco-${lock.key}`}
+    >
       <span className="flex items-start gap-1.5 text-muted">
         <Lucchetto className="mt-[3px]" />
         <span>{t("blocchi.motivo", { key: elementKey, phase: lock.phase, until: lock.until })}</span>
       </span>
       {canGoBack ? (
-        <button type="button" className="self-start text-[12.5px] font-semibold text-accent underline" onClick={() => riporta(lock.until)}>
+        <button
+          type="button"
+          className="self-start text-[12.5px] font-semibold text-accent underline"
+          onClick={() => riporta(lock.until)}
+        >
           {t("blocchi.riporta", { until: lock.until })}
         </button>
       ) : (
@@ -83,7 +116,17 @@ export function LockNote({ lock, elementKey, compact = false }: { lock: FieldLoc
  * si cambia ma non si toglie; per toglierlo si riporta l'elemento alla fase prima. `compact` sotto il campo,
  * `named` quando la riga sta sotto più campi e deve dire di quale parla.
  */
-export function NeedNote({ need, elementKey, compact = false, named = false }: { need: ClearNeed; elementKey: string; compact?: boolean; named?: boolean }) {
+export function NeedNote({
+  need,
+  elementKey,
+  compact = false,
+  named = false,
+}: {
+  need: ClearNeed;
+  elementKey: string;
+  compact?: boolean;
+  named?: boolean;
+}) {
   const t = useT();
   const riporta = useRiporta(elementKey);
   const correction = useQuery({
@@ -96,28 +139,40 @@ export function NeedNote({ need, elementKey, compact = false, named = false }: {
   if (need.by_admin) {
     return (
       <span className="text-[12px] text-muted" data-testid={`serve-${need.key}`}>
-        {named ? t("blocchi.serve.ufficioCampo", { field: need.name, since: need.since }) : t("blocchi.serve.ufficio", { since: need.since })}
+        {named
+          ? t("blocchi.serve.ufficioCampo", { field: need.name, since: need.since })
+          : t("blocchi.serve.ufficio", { since: need.since })}
       </span>
     );
   }
   if (compact) {
     return (
       <span className="text-[12px] text-muted" data-testid={`serve-${need.key}`}>
-        {named ? t("blocchi.serve.breveCampo", { field: need.name, since: need.since }) : t("blocchi.serve.breve", { since: need.since })}
+        {named
+          ? t("blocchi.serve.breveCampo", { field: need.name, since: need.since })
+          : t("blocchi.serve.breve", { since: need.since })}
       </span>
     );
   }
   return (
     <span className="flex flex-col gap-1 text-[12.5px]" data-testid={`serve-${need.key}`}>
       <span className="text-muted">
-        {need.until ? t("blocchi.serve.motivo", { key: elementKey, phase: need.phase, since: need.since, gate: need.gate }) : t("blocchi.serve.sempre", { key: elementKey, since: need.since, gate: need.gate })}
+        {need.until
+          ? t("blocchi.serve.motivo", { key: elementKey, phase: need.phase, since: need.since, gate: need.gate })
+          : t("blocchi.serve.sempre", { key: elementKey, since: need.since, gate: need.gate })}
       </span>
       {canGoBack ? (
-        <button type="button" className="self-start text-[12.5px] font-semibold text-accent underline" onClick={() => riporta(need.until)}>
+        <button
+          type="button"
+          className="self-start text-[12.5px] font-semibold text-accent underline"
+          onClick={() => riporta(need.until)}
+        >
           {t("blocchi.serve.riporta", { until: need.until })}
         </button>
       ) : (
-        need.until && <span className="text-muted">{t("blocchi.serve.chiedi", { key: elementKey, until: need.until })}</span>
+        need.until && (
+          <span className="text-muted">{t("blocchi.serve.chiedi", { key: elementKey, until: need.until })}</span>
+        )
       )}
     </span>
   );
@@ -139,9 +194,13 @@ export function BloccoErrore({ error, elementKey }: { error: unknown; elementKey
   if (!l) return <ErrorNote error={error} />;
   return (
     <div role="alert" className="flex flex-col gap-1 border-l-[3px] border-flag pl-3" data-testid="blocco-errore">
-      <span className="text-[13px] font-semibold">{l.requester ? t("blocchi.erroreRichiedente") : t("blocchi.errore", { field: l.name || l.key })}</span>
+      <span className="text-[13px] font-semibold">
+        {l.requester ? t("blocchi.erroreRichiedente") : t("blocchi.errore", { field: l.name || l.key })}
+      </span>
       <LockNote lock={l} elementKey={l.elementKey ?? elementKey} />
-      {!l.requester && <span className="text-[12px] text-muted">{t("blocchi.dopo", { key: l.elementKey ?? elementKey })}</span>}
+      {!l.requester && (
+        <span className="text-[12px] text-muted">{t("blocchi.dopo", { key: l.elementKey ?? elementKey })}</span>
+      )}
     </div>
   );
 }
@@ -163,7 +222,17 @@ export function useCorreggiDaBlocco(enabled: boolean, open: (to: string) => void
 // Configurazione per tipo
 
 /** La proposta dei blocchi consigliati: accettarla li mette in vigore, scartarla la toglie. */
-export function PropostaBlocchi({ typeKey, typeName, items, onDone }: { typeKey: string; typeName: string; items: TypeLockItem[]; onDone?: (tl: TypeLocks) => void }) {
+export function PropostaBlocchi({
+  typeKey,
+  typeName,
+  items,
+  onDone,
+}: {
+  typeKey: string;
+  typeName: string;
+  items: TypeLockItem[];
+  onDone?: (tl: TypeLocks) => void;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const decide = useMutation({
@@ -176,18 +245,31 @@ export function PropostaBlocchi({ typeKey, typeName, items, onDone }: { typeKey:
   });
   if (items.length === 0) return null;
   return (
-    <section aria-labelledby={`proposta-blocchi-${typeKey}`} className="flex max-w-3xl flex-col gap-2 border-l-[3px] border-accent bg-sel/40 px-3 py-2 text-[13px]" data-testid="proposta-blocchi">
+    <section
+      aria-labelledby={`proposta-blocchi-${typeKey}`}
+      className="flex max-w-3xl flex-col gap-2 border-l-[3px] border-accent bg-sel/40 px-3 py-2 text-[13px]"
+      data-testid="proposta-blocchi"
+    >
       <h3 id={`proposta-blocchi-${typeKey}`} className="m-0 text-[13px] font-semibold">
         {t("blocchi.proposta.title", { type: typeName })}
       </h3>
       <p className="m-0 text-muted">{t("blocchi.proposta.intro")}</p>
       <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5">
         {items.map((it) => (
-          <li key={it.key}>{it.requester ? t("blocchi.proposta.richiedente", { until: it.until }) : t("blocchi.proposta.item", { name: it.name, until: it.until })}</li>
+          <li key={it.key}>
+            {it.requester
+              ? t("blocchi.proposta.richiedente", { until: it.until })
+              : t("blocchi.proposta.item", { name: it.name, until: it.until })}
+          </li>
         ))}
       </ul>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn btn-primary" disabled={decide.isPending} onClick={() => decide.mutate(true)}>
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={decide.isPending}
+          onClick={() => decide.mutate(true)}
+        >
           {t("blocchi.proposta.accept")}
         </button>
         <button type="button" className="btn" disabled={decide.isPending} onClick={() => decide.mutate(false)}>
@@ -218,21 +300,31 @@ export function BlocchiTipo({ typeKey, heading = true }: { typeKey: string; head
   const tl = q.data;
   if (!tl || tl.items.length === 0 || tl.phases.length === 0) return null;
   return (
-    <section className="flex max-w-4xl flex-col gap-3" aria-labelledby={`blocchi-${typeKey}`} data-testid="blocchi-tipo">
+    <section
+      className="flex max-w-4xl flex-col gap-3"
+      aria-labelledby={`blocchi-${typeKey}`}
+      data-testid="blocchi-tipo"
+    >
       {heading ? (
         <SectionTitle>
           <span id={`blocchi-${typeKey}`}>{t("blocchi.config.title", { type: tl.type.name })}</span>
         </SectionTitle>
       ) : (
-        <span id={`blocchi-${typeKey}`} className="sr-only">{t("blocchi.config.title", { type: tl.type.name })}</span>
+        <span id={`blocchi-${typeKey}`} className="sr-only">
+          {t("blocchi.config.title", { type: tl.type.name })}
+        </span>
       )}
       <p className="m-0 max-w-3xl text-[13px] text-muted">{t("blocchi.config.intro")}</p>
       {tl.can_edit && <PropostaBlocchi typeKey={typeKey} typeName={tl.type.name} items={tl.proposal} />}
       <table className="w-full max-w-3xl border-collapse text-[13px]">
         <thead>
           <tr className="label h-8 text-left">
-            <th scope="col" className="border-b-2 border-rule pr-3">{t("blocchi.config.field")}</th>
-            <th scope="col" className="border-b-2 border-rule px-3">{t("blocchi.config.until")}</th>
+            <th scope="col" className="border-b-2 border-rule pr-3">
+              {t("blocchi.config.field")}
+            </th>
+            <th scope="col" className="border-b-2 border-rule px-3">
+              {t("blocchi.config.until")}
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -241,7 +333,9 @@ export function BlocchiTipo({ typeKey, heading = true }: { typeKey: string; head
             return (
               <tr key={it.kind + it.key} className="border-b border-hair align-top">
                 <td className="py-2 pr-3">
-                  <label htmlFor={id} className="font-medium">{it.requester ? t("blocchi.config.richiedente") : it.name}</label>
+                  <label htmlFor={id} className="font-medium">
+                    {it.requester ? t("blocchi.config.richiedente") : it.name}
+                  </label>
                   <span className="block text-[12px] text-muted">
                     {it.kind === "field" ? t("blocchi.config.kindField") : t("blocchi.config.kindData")}
                     {it.default ? ` · ${t("blocchi.config.default", { phase: it.default })}` : ""}
@@ -260,13 +354,21 @@ export function BlocchiTipo({ typeKey, heading = true }: { typeKey: string; head
                       >
                         <option value="">{t("blocchi.config.always")}</option>
                         {tl.phases.map((p) => (
-                          <option key={p} value={p}>{t("blocchi.config.untilPhase", { phase: p })}</option>
+                          <option key={p} value={p}>
+                            {t("blocchi.config.untilPhase", { phase: p })}
+                          </option>
                         ))}
                       </Select>
-                      {savedKey === it.key && !set.isPending && <span role="status" className="text-[12px] text-muted">{t("blocchi.config.saved")}</span>}
+                      {savedKey === it.key && !set.isPending && (
+                        <span role="status" className="text-[12px] text-muted">
+                          {t("blocchi.config.saved")}
+                        </span>
+                      )}
                     </span>
                   ) : (
-                    <span id={id}>{it.until ? t("blocchi.config.untilPhase", { phase: it.until }) : t("blocchi.config.always")}</span>
+                    <span id={id}>
+                      {it.until ? t("blocchi.config.untilPhase", { phase: it.until }) : t("blocchi.config.always")}
+                    </span>
                   )}
                 </td>
               </tr>
@@ -280,8 +382,20 @@ export function BlocchiTipo({ typeKey, heading = true }: { typeKey: string; head
 }
 
 /** La proposta dei blocchi nella scheda di un elemento, per chi la può decidere. */
-export function PropostaBlocchiElemento({ elementKey, typeKey, typeName }: { elementKey: string; typeKey: string; typeName: string }) {
-  const q = useQuery({ queryKey: blocchiKeys.element(elementKey), queryFn: () => blocchiApi.element(elementKey), retry: false });
+export function PropostaBlocchiElemento({
+  elementKey,
+  typeKey,
+  typeName,
+}: {
+  elementKey: string;
+  typeKey: string;
+  typeName: string;
+}) {
+  const q = useQuery({
+    queryKey: blocchiKeys.element(elementKey),
+    queryFn: () => blocchiApi.element(elementKey),
+    retry: false,
+  });
   const [done, setDone] = useState(false);
   const items = q.data?.proposal ?? [];
   if (done || items.length === 0) return null;

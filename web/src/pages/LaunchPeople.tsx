@@ -44,7 +44,9 @@ export function LaunchPeople({ draft }: { draft: LaunchDraft }) {
       <h2 className="text-xl font-semibold">{t("guidaAvvio.people")}</h2>
       <p>{t("guidaAvvio.peopleIntro")}</p>
       {!draft.mail && <p className="text-flag">{t("guidaAvvio.noMail")}</p>}
-      {!draft.local && (access === "local" || access === "mixed") && <p className="text-flag">{t("guidaAvvio.noLocal")}</p>}
+      {!draft.local && (access === "local" || access === "mixed") && (
+        <p className="text-flag">{t("guidaAvvio.noLocal")}</p>
+      )}
       {!draft.oidc && (access === "oidc" || access === "mixed") && <p className="text-flag">{t("guidaAvvio.noSso")}</p>}
       {access !== "local" && (
         <GuidedTool title={t("guidaAvvio.identity")} hint={t("guidaAvvio.identityHint")}>

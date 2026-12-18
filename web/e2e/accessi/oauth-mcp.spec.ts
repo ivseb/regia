@@ -15,10 +15,17 @@ async function seriousA11y(page: Page): Promise<unknown[]> {
   await page.addScriptTag({ path: axePath });
   return page.evaluate(async () => {
     // @ts-expect-error axe è globale dopo addScriptTag
-    const r = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
+    const r = await window.axe.run(document, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      resultTypes: ["violations"],
+    });
     return r.violations
       .filter((v: { impact: string }) => v.impact === "serious" || v.impact === "critical")
-      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({ id: v.id, help: v.help, targets: v.nodes.slice(0, 5).map((n) => n.target) }));
+      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({
+        id: v.id,
+        help: v.help,
+        targets: v.nodes.slice(0, 5).map((n) => n.target),
+      }));
   });
 }
 
@@ -35,8 +42,14 @@ function pkce() {
 
 function authorizeURL(baseURL: string, challenge: string, state: string) {
   const q = new URLSearchParams({
-    response_type: "code", client_id: CLIENT_ID, redirect_uri: REDIRECT, state, scope: "mcp:read mcp:write",
-    code_challenge: challenge, code_challenge_method: "S256", resource: `${baseURL}/api/v1/mcp`,
+    response_type: "code",
+    client_id: CLIENT_ID,
+    redirect_uri: REDIRECT,
+    state,
+    scope: "mcp:read mcp:write",
+    code_challenge: challenge,
+    code_challenge_method: "S256",
+    resource: `${baseURL}/api/v1/mcp`,
   });
   return `/oauth/authorize?${q}`;
 }
@@ -64,13 +77,18 @@ test.describe("Collegamento con OAuth del server MCP", () => {
     const { req } = await apiAs(playwright, baseURL!, "admin", slug);
     await call(req, "PUT", "/api/v1/ai/settings", { mcp_enabled: true });
     // Registrazione dinamica, come fa l'app (senza sessione).
-    const reg = await req.post("/oauth/register", { data: { client_name: CLIENT, redirect_uris: [REDIRECT], token_endpoint_auth_method: "none" } });
+    const reg = await req.post("/oauth/register", {
+      data: { client_name: CLIENT, redirect_uris: [REDIRECT], token_endpoint_auth_method: "none" },
+    });
     expect(reg.status()).toBe(201);
     CLIENT_ID = ((await reg.json()) as { client_id: string }).client_id;
     await req.dispose();
   });
 
-  test("senza sessione: accesso, poi consenso a 375 px con axe, ritorno all'app con il codice", async ({ page, baseURL }) => {
+  test("senza sessione: accesso, poi consenso a 375 px con axe, ritorno all'app con il codice", async ({
+    page,
+    baseURL,
+  }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     const { verifier, challenge } = pkce();
     await page.goto(authorizeURL(baseURL!, challenge, "stato-1"));
@@ -100,7 +118,14 @@ test.describe("Collegamento con OAuth del server MCP", () => {
 
     // Il codice vale i token una volta sola, con il verificatore PKCE.
     const tok = await page.request.post("/oauth/token", {
-      form: { grant_type: "authorization_code", client_id: CLIENT_ID, code: q.get("code")!, redirect_uri: REDIRECT, code_verifier: verifier, resource: `${baseURL}/api/v1/mcp` },
+      form: {
+        grant_type: "authorization_code",
+        client_id: CLIENT_ID,
+        code: q.get("code")!,
+        redirect_uri: REDIRECT,
+        code_verifier: verifier,
+        resource: `${baseURL}/api/v1/mcp`,
+      },
     });
     expect(tok.status()).toBe(200);
     const body = (await tok.json()) as { access_token: string; scope: string };
@@ -113,7 +138,10 @@ test.describe("Collegamento con OAuth del server MCP", () => {
     expect(await mcp.text()).toContain("conferma");
   });
 
-  test("Rifiuta torna all'app con access_denied; un indirizzo di ritorno non registrato si ferma in Regia", async ({ page, baseURL }) => {
+  test("Rifiuta torna all'app con access_denied; un indirizzo di ritorno non registrato si ferma in Regia", async ({
+    page,
+    baseURL,
+  }) => {
     await login(page, "admin", TENANT);
     const { challenge } = pkce();
     await page.goto(authorizeURL(baseURL!, challenge, "stato-2"));
@@ -124,16 +152,25 @@ test.describe("Collegamento con OAuth del server MCP", () => {
     expect(q.get("state")).toBe("stato-2");
 
     await page.unrouteAll();
-    await page.goto(authorizeURL(baseURL!, challenge, "stato-3").replace(encodeURIComponent(REDIRECT), encodeURIComponent("http://127.0.0.1:9/altro")));
+    await page.goto(
+      authorizeURL(baseURL!, challenge, "stato-3").replace(
+        encodeURIComponent(REDIRECT),
+        encodeURIComponent("http://127.0.0.1:9/altro"),
+      ),
+    );
     await expect(page).toHaveURL(/\/autorizza\?errore=redirect/);
     await expect(page.getByRole("alert")).toContainText("non è tra quelli che ha registrato");
     // Senza PKCE la richiesta non torna all'app: la pagina dice il motivo.
-    await page.goto(authorizeURL(baseURL!, challenge, "stato-4").replace("code_challenge_method=S256", "code_challenge_method=plain"));
+    await page.goto(
+      authorizeURL(baseURL!, challenge, "stato-4").replace("code_challenge_method=S256", "code_challenge_method=plain"),
+    );
     await expect(page).toHaveURL(/\/autorizza\?errore=richiesta&motivo=pkce/);
     await expect(page.getByRole("alert")).toContainText("PKCE");
   });
 
-  test("App collegate nel profilo e nella configurazione: si vede, a 375 px con axe, e si scollega", async ({ page }) => {
+  test("App collegate nel profilo e nella configurazione: si vede, a 375 px con axe, e si scollega", async ({
+    page,
+  }) => {
     await login(page, "admin", TENANT);
     await page.goto("/configurazione/ai");
     const org = page.getByTestId("mcp-oauth");

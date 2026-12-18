@@ -89,19 +89,35 @@ export function FieldsConfig() {
       <div className="flex flex-wrap items-center gap-3 border-b border-hair px-4 pb-3 md:px-7">
         <label className="flex min-w-[200px] flex-1 items-center gap-2 sm:max-w-xs">
           <span className="sr-only">{tr("configurazione.common.cerca")}</span>
-          <input className="field" placeholder={tr("configurazione.fields.cercaPerNomeChiave")} value={text} onChange={(e) => setText(e.target.value)} />
+          <input
+            className="field"
+            placeholder={tr("configurazione.fields.cercaPerNomeChiave")}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
         </label>
         <label className="flex items-center gap-2">
           <span className="label">{tr("configurazione.common.tipo")}</span>
-          <Select className="field w-auto" value={tipo ?? ""} onChange={(e) => navigate({ search: { campo, tipo: e.target.value || undefined } })}>
+          <Select
+            className="field w-auto"
+            value={tipo ?? ""}
+            onChange={(e) => navigate({ search: { campo, tipo: e.target.value || undefined } })}
+          >
             <option value="">{tr("configurazione.fields.tuttiITipi")}</option>
             {(catalog.data?.types ?? []).map((ty) => (
-              <option key={ty.key} value={ty.key}>{ty.name}</option>
+              <option key={ty.key} value={ty.key}>
+                {ty.name}
+              </option>
             ))}
           </Select>
         </label>
         <label className="flex items-center gap-2">
-          <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
+          <input
+            type="checkbox"
+            className="size-4 accent-[var(--accent)]"
+            checked={archived}
+            onChange={(e) => setArchived(e.target.checked)}
+          />
           <span>{tr("configurazione.common.mostraGliArchiviati")}</span>
         </label>
       </div>
@@ -109,18 +125,41 @@ export function FieldsConfig() {
         <div className="@container/campi min-w-0 flex-[999_1_520px] px-4 md:px-7">
           <ErrorNote error={list.error} />
           {/* Blocchi consigliati non ancora in vigore (organizzazioni nate prima): la richiesta li ha. */}
-          {!tipo && (catalog.data?.types ?? []).some((ty) => ty.key === "business_request") && <PropostaTipo typeKey="business_request" />}
-          {tipo && catalog.data && <TypeOrder type={tipo} fields={shown.filter((f) => !f.archived)} catalog={catalog.data} />}
-          {tipo && <div className="py-5"><BlocchiTipo typeKey={tipo} /></div>}
+          {!tipo && (catalog.data?.types ?? []).some((ty) => ty.key === "business_request") && (
+            <PropostaTipo typeKey="business_request" />
+          )}
+          {tipo && catalog.data && (
+            <TypeOrder type={tipo} fields={shown.filter((f) => !f.archived)} catalog={catalog.data} />
+          )}
+          {tipo && (
+            <div className="py-5">
+              <BlocchiTipo typeKey={tipo} />
+            </div>
+          )}
           <FieldList items={shown} selected={campo} onSelect={(k) => go({ campo: k })} loading={list.isPending} />
           {!tipo && !t && <EtichetteConfig />}
         </div>
         {campo && catalog.data && (
-          <aside ref={editor} aria-label={tr("configurazione.fields.modificaDelCampo")} className="flex min-w-0 flex-[1_1_420px] flex-col gap-5 border-l border-rule px-4 py-5 md:px-6">
+          <aside
+            ref={editor}
+            aria-label={tr("configurazione.fields.modificaDelCampo")}
+            className="flex min-w-0 flex-[1_1_420px] flex-col gap-5 border-l border-rule px-4 py-5 md:px-6"
+          >
             {campo === NEW ? (
-              <FieldForm key={NEW} catalog={catalog.data} onSaved={(f) => go({ campo: f.key })} onClose={() => go({})} />
+              <FieldForm
+                key={NEW}
+                catalog={catalog.data}
+                onSaved={(f) => go({ campo: f.key })}
+                onClose={() => go({})}
+              />
             ) : selected ? (
-              <FieldForm key={selected.key + selected.updated_at} field={selected} catalog={catalog.data} onSaved={(f) => go({ campo: f.key })} onClose={() => go({})} />
+              <FieldForm
+                key={selected.key + selected.updated_at}
+                field={selected}
+                catalog={catalog.data}
+                onSaved={(f) => go({ campo: f.key })}
+                onClose={() => go({})}
+              />
             ) : (
               list.data && <p className="text-muted">{tr("configurazione.fields.fieldNotFound", { name: campo })}</p>
             )}
@@ -146,16 +185,34 @@ function ordOf(f: FieldConfig, type: string): number {
   return f.types.find((a) => a.type === type)?.ordinal ?? 9999;
 }
 
-function FieldList({ items, selected, onSelect, loading }: { items: FieldConfig[]; selected?: string; onSelect: (k: string) => void; loading: boolean }) {
+function FieldList({
+  items,
+  selected,
+  onSelect,
+  loading,
+}: {
+  items: FieldConfig[];
+  selected?: string;
+  onSelect: (k: string) => void;
+  loading: boolean;
+}) {
   const t = useT();
   return (
     <table className="w-full border-collapse tabular [overflow-wrap:anywhere]">
       <thead>
         <tr className="label h-9 text-left">
-          <th scope="col" className="border-b-2 border-rule pr-3">{t("configurazione.fields.campo")}</th>
-          <th scope="col" className="hidden border-b-2 border-rule px-3 @min-[36rem]/campi:table-cell">{t("configurazione.fields.chiaveEAlias")}</th>
-          <th scope="col" className="border-b-2 border-rule px-3">{t("configurazione.common.tipo")}</th>
-          <th scope="col" className="hidden border-b-2 border-rule pl-3 @min-[48rem]/campi:table-cell">{t("configurazione.common.tipiDiElemento")}</th>
+          <th scope="col" className="border-b-2 border-rule pr-3">
+            {t("configurazione.fields.campo")}
+          </th>
+          <th scope="col" className="hidden border-b-2 border-rule px-3 @min-[36rem]/campi:table-cell">
+            {t("configurazione.fields.chiaveEAlias")}
+          </th>
+          <th scope="col" className="border-b-2 border-rule px-3">
+            {t("configurazione.common.tipo")}
+          </th>
+          <th scope="col" className="hidden border-b-2 border-rule pl-3 @min-[48rem]/campi:table-cell">
+            {t("configurazione.common.tipiDiElemento")}
+          </th>
         </tr>
       </thead>
       <tbody>
@@ -164,10 +221,18 @@ function FieldList({ items, selected, onSelect, loading }: { items: FieldConfig[
           return (
             <tr key={f.id} className={`border-b border-hair align-top ${on ? "bg-sel" : "hover:bg-sel/50"}`}>
               <td className="py-2.5 pr-3">
-                <button className="touch-44 text-left font-medium text-fg hover:underline" aria-current={on ? "true" : undefined} onClick={() => onSelect(f.key)}>
+                <button
+                  className="touch-44 text-left font-medium text-fg hover:underline"
+                  aria-current={on ? "true" : undefined}
+                  onClick={() => onSelect(f.key)}
+                >
                   {f.name}
                 </button>
-                {f.archived && <span className="ml-2 border border-hair px-1 text-[11px] text-muted">{t("configurazione.common.archiviato")}</span>}
+                {f.archived && (
+                  <span className="ml-2 border border-hair px-1 text-[11px] text-muted">
+                    {t("configurazione.common.archiviato")}
+                  </span>
+                )}
                 {f.help && <span className="block text-[12px] text-muted">{f.help}</span>}
                 <span className="block font-mono text-[11.5px] text-muted @min-[36rem]/campi:hidden">
                   {f.key}
@@ -183,7 +248,12 @@ function FieldList({ items, selected, onSelect, loading }: { items: FieldConfig[
                 {f.multi && <span className="text-muted"> {t("configurazione.fields.multiplo")}</span>}
                 {f.options && f.options.length > 0 && (
                   <span className="mt-1 flex flex-wrap gap-1">
-                    {f.options.filter((o) => !o.archived).slice(0, 4).map((o) => <OptionChip key={o.id} o={o} />)}
+                    {f.options
+                      .filter((o) => !o.archived)
+                      .slice(0, 4)
+                      .map((o) => (
+                        <OptionChip key={o.id} o={o} />
+                      ))}
                     {f.options.filter((o) => !o.archived).length > 4 && <span className="text-muted">…</span>}
                   </span>
                 )}
@@ -197,7 +267,11 @@ function FieldList({ items, selected, onSelect, loading }: { items: FieldConfig[
                       <li key={a.type}>
                         {a.type_name}
                         <span className="text-muted">
-                          {a.required ? t("configurazione.fields.obbligatorio") : a.required_from ? t("configurazione.fields.requiredFromSuffix", { stage: a.required_from }) : ""}
+                          {a.required
+                            ? t("configurazione.fields.obbligatorio")
+                            : a.required_from
+                              ? t("configurazione.fields.requiredFromSuffix", { stage: a.required_from })
+                              : ""}
                           {a.editable_until ? t("blocchi.assoc.suffix", { stage: a.editable_until }) : ""}
                           {a.visible_when ? t("configurazione.fields.condizionale") : ""}
                         </span>
@@ -212,7 +286,9 @@ function FieldList({ items, selected, onSelect, loading }: { items: FieldConfig[
         })}
         {!loading && items.length === 0 && (
           <tr>
-            <td colSpan={4} className="py-8 text-muted">{t("configurazione.fields.nessunCampoCreaneUno")}</td>
+            <td colSpan={4} className="py-8 text-muted">
+              {t("configurazione.fields.nessunCampoCreaneUno")}
+            </td>
           </tr>
         )}
       </tbody>
@@ -252,17 +328,40 @@ function TypeOrder({ type, fields, catalog }: { type: string; fields: FieldConfi
             <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
               {byKey.get(k)?.name}
               {byKey.get(k)?.types.find((a) => a.type === type)?.section && (
-                <span className="text-[12px] text-muted"> · {byKey.get(k)?.types.find((a) => a.type === type)?.section}</span>
+                <span className="text-[12px] text-muted">
+                  {" "}
+                  · {byKey.get(k)?.types.find((a) => a.type === type)?.section}
+                </span>
               )}
             </span>
-            <button className="btn px-2 py-0.5" aria-label={t("configurazione.common.moveUpNamed", { name: byKey.get(k)?.name ?? "" })} disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
-            <button className="btn px-2 py-0.5" aria-label={t("configurazione.common.moveDownNamed", { name: byKey.get(k)?.name ?? "" })} disabled={i === order.length - 1} onClick={() => move(i, 1)}>↓</button>
+            <button
+              className="btn px-2 py-0.5"
+              aria-label={t("configurazione.common.moveUpNamed", { name: byKey.get(k)?.name ?? "" })}
+              disabled={i === 0}
+              onClick={() => move(i, -1)}
+            >
+              ↑
+            </button>
+            <button
+              className="btn px-2 py-0.5"
+              aria-label={t("configurazione.common.moveDownNamed", { name: byKey.get(k)?.name ?? "" })}
+              disabled={i === order.length - 1}
+              onClick={() => move(i, 1)}
+            >
+              ↓
+            </button>
           </li>
         ))}
       </ol>
       <div className="mt-2 flex gap-2">
-        <button className="btn btn-primary" disabled={!changed || save.isPending} onClick={() => save.mutate()}>{t("configurazione.fields.salvaLOrdine")}</button>
-        {changed && <button className="btn" onClick={() => setOrder(sig.split("|"))}>{t("configurazione.common.annulla")}</button>}
+        <button className="btn btn-primary" disabled={!changed || save.isPending} onClick={() => save.mutate()}>
+          {t("configurazione.fields.salvaLOrdine")}
+        </button>
+        {changed && (
+          <button className="btn" onClick={() => setOrder(sig.split("|"))}>
+            {t("configurazione.common.annulla")}
+          </button>
+        )}
       </div>
       <ErrorNote error={save.error} />
     </details>
@@ -294,7 +393,17 @@ const KEY_FROM = (name: string) =>
     .replace(/^(\d)/, "c_$1")
     .slice(0, 63);
 
-function FieldForm({ field, catalog, onSaved, onClose }: { field?: FieldConfig; catalog: FieldCatalog; onSaved: (f: FieldConfig) => void; onClose: () => void }) {
+function FieldForm({
+  field,
+  catalog,
+  onSaved,
+  onClose,
+}: {
+  field?: FieldConfig;
+  catalog: FieldCatalog;
+  onSaved: (f: FieldConfig) => void;
+  onClose: () => void;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const isNew = !field;
@@ -311,7 +420,15 @@ function FieldForm({ field, catalog, onSaved, onClose }: { field?: FieldConfig; 
     option_set_id: "",
   }));
   const [keyTouched, setKeyTouched] = useState(!isNew);
-  const [options, setOptions] = useState<OptionInput[]>(() => (field?.options ?? []).map((o) => ({ id: o.id, name: o.name, color: o.color ?? "", archived: o.archived, labels: o.labels })));
+  const [options, setOptions] = useState<OptionInput[]>(() =>
+    (field?.options ?? []).map((o) => ({
+      id: o.id,
+      name: o.name,
+      color: o.color ?? "",
+      archived: o.archived,
+      labels: o.labels,
+    })),
+  );
   function set<K extends keyof Draft>(k: K, v: Draft[K]) {
     setD((x) => ({ ...x, [k]: v }));
   }
@@ -329,7 +446,10 @@ function FieldForm({ field, catalog, onSaved, onClose }: { field?: FieldConfig; 
         name: d.name,
         help: d.help,
         settings: d.settings,
-        aliases: d.aliases.split(",").map((a) => a.trim()).filter(Boolean),
+        aliases: d.aliases
+          .split(",")
+          .map((a) => a.trim())
+          .filter(Boolean),
         default: d.defaultValue ?? null,
       };
       if (isNew) {
@@ -345,12 +465,19 @@ function FieldForm({ field, catalog, onSaved, onClose }: { field?: FieldConfig; 
       if (d.key !== field.key) body.key = d.key;
       if (d.multi !== field.multi) body.multi = d.multi;
       let out = await fieldsApi.update(field.key, body);
-      if (choice && optionsChanged(field, options)) out = await fieldsApi.saveOptions(out.key, options.filter((o) => o.name.trim()));
+      if (choice && optionsChanged(field, options))
+        out = await fieldsApi.saveOptions(
+          out.key,
+          options.filter((o) => o.name.trim()),
+        );
       return out;
     },
     onSuccess: done,
   });
-  const archive = useMutation({ mutationFn: (v: boolean) => fieldsApi.update(field!.key, { archived: v }), onSuccess: done });
+  const archive = useMutation({
+    mutationFn: (v: boolean) => fieldsApi.update(field!.key, { archived: v }),
+    onSuccess: done,
+  });
   const remove = useMutation({
     mutationFn: () => fieldsApi.remove(field!.key),
     onSuccess: () => {
@@ -369,7 +496,13 @@ function FieldForm({ field, catalog, onSaved, onClose }: { field?: FieldConfig; 
     ordinal: 0,
     required: false,
     settings: d.settings,
-    options: (choice ? options : []).map((o, i) => ({ id: o.id ?? `nuova-${i}`, name: o.name, color: o.color, archived: o.archived, labels: o.labels })),
+    options: (choice ? options : []).map((o, i) => ({
+      id: o.id ?? `nuova-${i}`,
+      name: o.name,
+      color: o.color,
+      archived: o.archived,
+      labels: o.labels,
+    })),
     visible: true,
     required_now: false,
   };
@@ -379,15 +512,26 @@ function FieldForm({ field, catalog, onSaved, onClose }: { field?: FieldConfig; 
     <>
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <span className="font-mono text-[12px] text-accent">{isNew ? t("configurazione.fields.newFieldCaps") : field.key}</span>
-          <h2 className="m-0 text-[20px] leading-[1.15] font-bold">{isNew ? t("configurazione.fields.nuovoCampo") : field.name}</h2>
+          <span className="font-mono text-[12px] text-accent">
+            {isNew ? t("configurazione.fields.newFieldCaps") : field.key}
+          </span>
+          <h2 className="m-0 text-[20px] leading-[1.15] font-bold">
+            {isNew ? t("configurazione.fields.nuovoCampo") : field.name}
+          </h2>
           {!isNew && (
             <span className="text-[12.5px] text-muted">
-              {field.elements > 0 ? t("configurazione.fields.usedIn", { count: field.elements }) : used ? t("configurazione.fields.inUso") : t("configurazione.fields.nonAncoraUsato")} · {t("configurazione.fields.updatedAgo", { when: ago(field.updated_at) })}
+              {field.elements > 0
+                ? t("configurazione.fields.usedIn", { count: field.elements })
+                : used
+                  ? t("configurazione.fields.inUso")
+                  : t("configurazione.fields.nonAncoraUsato")}{" "}
+              · {t("configurazione.fields.updatedAgo", { when: ago(field.updated_at) })}
             </span>
           )}
         </div>
-        <button className="btn py-1" onClick={onClose}>{t("configurazione.common.chiudi")}</button>
+        <button className="btn py-1" onClick={onClose}>
+          {t("configurazione.common.chiudi")}
+        </button>
       </div>
       <form
         className="flex flex-col gap-4"
@@ -410,7 +554,10 @@ function FieldForm({ field, catalog, onSaved, onClose }: { field?: FieldConfig; 
           />
         </Labeled>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Labeled label={t("configurazione.common.chiave")} hint={used ? t("configurazione.fields.nonCambiaSuUn2") : t("configurazione.fields.perQueryCondizioniE")}>
+          <Labeled
+            label={t("configurazione.common.chiave")}
+            hint={used ? t("configurazione.fields.nonCambiaSuUn2") : t("configurazione.fields.perQueryCondizioniE")}
+          >
             <input
               className="field font-mono"
               required
@@ -427,7 +574,10 @@ function FieldForm({ field, catalog, onSaved, onClose }: { field?: FieldConfig; 
             label={t("configurazione.fields.tipoDiDato")}
             hint={
               isNew
-                ? t("configurazione.fields.typeHint", { example: (d.data_type && DATA_TYPE_EXAMPLES[d.data_type]) || t("configurazione.fields.chooseTypeExample") })
+                ? t("configurazione.fields.typeHint", {
+                    example:
+                      (d.data_type && DATA_TYPE_EXAMPLES[d.data_type]) || t("configurazione.fields.chooseTypeExample"),
+                  })
                 : t("configurazione.fields.nonCambiaDopoLa")
             }
           >
@@ -438,26 +588,44 @@ function FieldForm({ field, catalog, onSaved, onClose }: { field?: FieldConfig; 
               value={d.data_type}
               onChange={(e) => {
                 const dt = e.target.value as DataType;
-                setD((x) => ({ ...x, data_type: dt, settings: {}, defaultValue: null, multi: x.multi && catalog.multi_types.includes(dt) }));
+                setD((x) => ({
+                  ...x,
+                  data_type: dt,
+                  settings: {},
+                  defaultValue: null,
+                  multi: x.multi && catalog.multi_types.includes(dt),
+                }));
               }}
             >
               {isNew && <option value="">{t("configurazione.fields.scegliIlTipo")}</option>}
               {catalog.data_types.map((t) => (
-                <option key={t} value={t}>{DATA_TYPE_LABELS[t] ?? t}</option>
+                <option key={t} value={t}>
+                  {DATA_TYPE_LABELS[t] ?? t}
+                </option>
               ))}
             </Select>
           </Labeled>
         </div>
         {catalog.multi_types.includes(d.data_type) && (
           <label className="flex items-center gap-2">
-            <input type="checkbox" className="size-4 accent-[var(--accent)]" disabled={used} checked={d.multi}
-              onChange={(e) => setD((x) => ({ ...x, multi: e.target.checked, defaultValue: null }))} />
+            <input
+              type="checkbox"
+              className="size-4 accent-[var(--accent)]"
+              disabled={used}
+              checked={d.multi}
+              onChange={(e) => setD((x) => ({ ...x, multi: e.target.checked, defaultValue: null }))}
+            />
             <span>{t("configurazione.fields.piuValori")}</span>
             {used && <span className="text-[12px] text-muted">{t("configurazione.fields.nonCambiaSuUn")}</span>}
           </label>
         )}
         <Labeled label={t("configurazione.fields.aiuto")} hint={t("configurazione.fields.siVedeSottoIl")}>
-          <textarea className="field min-h-16" maxLength={1000} value={d.help} onChange={(e) => set("help", e.target.value)} />
+          <textarea
+            className="field min-h-16"
+            maxLength={1000}
+            value={d.help}
+            onChange={(e) => set("help", e.target.value)}
+          />
         </Labeled>
         <Labeled label={t("configurazione.fields.alias")} hint={t("configurazione.fields.altriNomiPerLe")}>
           <input className="field" value={d.aliases} onChange={(e) => set("aliases", e.target.value)} />
@@ -475,35 +643,54 @@ function FieldForm({ field, catalog, onSaved, onClose }: { field?: FieldConfig; 
           />
         )}
         {d.data_type !== "computed" && (
-        <section className="flex flex-col gap-2">
-          <SectionTitle>{t("configurazione.fields.valorePredefinito")}</SectionTitle>
-          {canDefault ? (
-            <>
-              <FieldEditor f={preview} value={d.defaultValue} onChange={(v) => set("defaultValue", v)} baseCurrency={catalog.base_currency} />
-              <span className="text-[12px] text-muted">{t("configurazione.fields.siProponeNeiForm")}</span>
-            </>
-          ) : (
-            <p className="m-0 text-[12.5px] text-muted">
-              {isNew ? t("configurazione.fields.ilPredefinitoDiUn") : t("configurazione.fields.salvaPrimaLeOpzioni")}
-            </p>
-          )}
-        </section>
+          <section className="flex flex-col gap-2">
+            <SectionTitle>{t("configurazione.fields.valorePredefinito")}</SectionTitle>
+            {canDefault ? (
+              <>
+                <FieldEditor
+                  f={preview}
+                  value={d.defaultValue}
+                  onChange={(v) => set("defaultValue", v)}
+                  baseCurrency={catalog.base_currency}
+                />
+                <span className="text-[12px] text-muted">{t("configurazione.fields.siProponeNeiForm")}</span>
+              </>
+            ) : (
+              <p className="m-0 text-[12.5px] text-muted">
+                {isNew ? t("configurazione.fields.ilPredefinitoDiUn") : t("configurazione.fields.salvaPrimaLeOpzioni")}
+              </p>
+            )}
+          </section>
         )}
         {d.data_type !== "computed" && (
-        <section className="flex flex-col gap-2">
-          <SectionTitle>{t("configurazione.common.anteprima")}</SectionTitle>
-          <div className="flex flex-col gap-1.5 border border-hair p-3">
-            <span className="label">{preview.name}</span>
-            <FieldEditor f={preview} value={d.defaultValue} onChange={() => undefined} baseCurrency={catalog.base_currency} />
-            {preview.help && <span className="text-[12px] text-muted">{preview.help}</span>}
-            <span className="text-[12px] text-muted"><Trans k="configurazione.fields.readingValue" slots={{ value: <FieldValue f={{ ...preview, labels: {} }} value={d.defaultValue} /> }} /></span>
-          </div>
-        </section>
+          <section className="flex flex-col gap-2">
+            <SectionTitle>{t("configurazione.common.anteprima")}</SectionTitle>
+            <div className="flex flex-col gap-1.5 border border-hair p-3">
+              <span className="label">{preview.name}</span>
+              <FieldEditor
+                f={preview}
+                value={d.defaultValue}
+                onChange={() => undefined}
+                baseCurrency={catalog.base_currency}
+              />
+              {preview.help && <span className="text-[12px] text-muted">{preview.help}</span>}
+              <span className="text-[12px] text-muted">
+                <Trans
+                  k="configurazione.fields.readingValue"
+                  slots={{ value: <FieldValue f={{ ...preview, labels: {} }} value={d.defaultValue} /> }}
+                />
+              </span>
+            </div>
+          </section>
         )}
         <ErrorNote error={save.error} />
         <div className="flex flex-wrap gap-2">
-          <button className="btn btn-primary" disabled={save.isPending || !d.data_type}>{isNew ? t("configurazione.fields.creaIlCampo") : t("configurazione.common.salva")}</button>
-          <button type="button" className="btn" onClick={onClose}>{t("configurazione.common.annulla")}</button>
+          <button className="btn btn-primary" disabled={save.isPending || !d.data_type}>
+            {isNew ? t("configurazione.fields.creaIlCampo") : t("configurazione.common.salva")}
+          </button>
+          <button type="button" className="btn" onClick={onClose}>
+            {t("configurazione.common.annulla")}
+          </button>
         </div>
       </form>
       {!isNew && <Associations field={field} catalog={catalog} />}
@@ -522,7 +709,9 @@ function FieldForm({ field, catalog, onSaved, onClose }: { field?: FieldConfig; 
               <button
                 className="btn btn-danger"
                 disabled={remove.isPending}
-                onClick={() => window.confirm(t("configurazione.fields.confirmDeleteField", { name: field.name })) && remove.mutate()}
+                onClick={() =>
+                  window.confirm(t("configurazione.fields.confirmDeleteField", { name: field.name })) && remove.mutate()
+                }
               >
                 {t("configurazione.common.elimina")}
               </button>
@@ -536,8 +725,12 @@ function FieldForm({ field, catalog, onSaved, onClose }: { field?: FieldConfig; 
 }
 
 function optionsChanged(field: FieldConfig, options: OptionInput[]): boolean {
-  const a = (field.options ?? []).map((o) => `${o.id}|${o.name}|${o.color ?? ""}|${!!o.archived}|${o.labels?.en?.trim() ?? ""}`).join(";");
-  const b = options.map((o) => `${o.id ?? ""}|${o.name}|${o.color ?? ""}|${!!o.archived}|${o.labels?.en?.trim() ?? ""}`).join(";");
+  const a = (field.options ?? [])
+    .map((o) => `${o.id}|${o.name}|${o.color ?? ""}|${!!o.archived}|${o.labels?.en?.trim() ?? ""}`)
+    .join(";");
+  const b = options
+    .map((o) => `${o.id ?? ""}|${o.name}|${o.color ?? ""}|${!!o.archived}|${o.labels?.en?.trim() ?? ""}`)
+    .join(";");
   return a !== b;
 }
 
@@ -552,11 +745,20 @@ function Labeled({ label, hint, children }: { label: string; hint?: string; chil
 }
 
 /** Vincoli per tipo: tipi ammessi, gruppo dei membri, gruppi ammessi, valuta, limiti; Markdown per i testi lunghi. */
-function Constraints({ d, catalog, onChange }: { d: Draft; catalog: FieldCatalog; onChange: (s: FieldSettings) => void }) {
+function Constraints({
+  d,
+  catalog,
+  onChange,
+}: {
+  d: Draft;
+  catalog: FieldCatalog;
+  onChange: (s: FieldSettings) => void;
+}) {
   const t = useT();
   const s = d.settings;
   const num = (v: string) => (v.trim() === "" ? undefined : Number(v.replace(",", ".")));
-  const toggle = (list: string[] | undefined, v: string) => ((list ?? []).includes(v) ? (list ?? []).filter((x) => x !== v) : [...(list ?? []), v]);
+  const toggle = (list: string[] | undefined, v: string) =>
+    (list ?? []).includes(v) ? (list ?? []).filter((x) => x !== v) : [...(list ?? []), v];
   const numeric = ["integer", "decimal", "money", "duration"].includes(d.data_type);
   if (d.data_type === "computed") {
     return (
@@ -573,7 +775,12 @@ function Constraints({ d, catalog, onChange }: { d: Draft; catalog: FieldCatalog
       <SectionTitle>{t("configurazione.fields.vincoli")}</SectionTitle>
       {d.data_type === "text" && (
         <label className="flex items-center gap-2">
-          <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={!!s.markdown} onChange={(e) => onChange({ ...s, markdown: e.target.checked || undefined })} />
+          <input
+            type="checkbox"
+            className="size-4 accent-[var(--accent)]"
+            checked={!!s.markdown}
+            onChange={(e) => onChange({ ...s, markdown: e.target.checked || undefined })}
+          />
           {t("configurazione.fields.markdown")}
         </label>
       )}
@@ -583,7 +790,12 @@ function Constraints({ d, catalog, onChange }: { d: Draft; catalog: FieldCatalog
           <div className="flex flex-wrap gap-x-4 gap-y-1.5">
             {catalog.types.map((t) => (
               <label key={t.key} className="flex items-center gap-2">
-                <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={(s.types ?? []).includes(t.key)} onChange={() => onChange({ ...s, types: toggle(s.types, t.key) })} />
+                <input
+                  type="checkbox"
+                  className="size-4 accent-[var(--accent)]"
+                  checked={(s.types ?? []).includes(t.key)}
+                  onChange={() => onChange({ ...s, types: toggle(s.types, t.key) })}
+                />
                 {t.name}
               </label>
             ))}
@@ -591,10 +803,21 @@ function Constraints({ d, catalog, onChange }: { d: Draft; catalog: FieldCatalog
         </fieldset>
       )}
       {d.data_type === "member" && (
-        <Labeled label={t("configurazione.fields.soloIMembriDel")} hint={t("configurazione.fields.vuotoQualunqueMembroAttivo")}>
-          <Select className="field" value={s.group ?? ""} onChange={(e) => onChange({ ...s, group: e.target.value || undefined })}>
+        <Labeled
+          label={t("configurazione.fields.soloIMembriDel")}
+          hint={t("configurazione.fields.vuotoQualunqueMembroAttivo")}
+        >
+          <Select
+            className="field"
+            value={s.group ?? ""}
+            onChange={(e) => onChange({ ...s, group: e.target.value || undefined })}
+          >
             <option value="">{t("configurazione.fields.qualunque")}</option>
-            {catalog.groups.map((g) => <option key={g} value={g}>{g}</option>)}
+            {catalog.groups.map((g) => (
+              <option key={g} value={g}>
+                {g}
+              </option>
+            ))}
           </Select>
         </Labeled>
       )}
@@ -604,7 +827,12 @@ function Constraints({ d, catalog, onChange }: { d: Draft; catalog: FieldCatalog
           <div className="flex flex-wrap gap-x-4 gap-y-1.5">
             {catalog.groups.map((g) => (
               <label key={g} className="flex items-center gap-2">
-                <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={(s.groups ?? []).includes(g)} onChange={() => onChange({ ...s, groups: toggle(s.groups, g) })} />
+                <input
+                  type="checkbox"
+                  className="size-4 accent-[var(--accent)]"
+                  checked={(s.groups ?? []).includes(g)}
+                  onChange={() => onChange({ ...s, groups: toggle(s.groups, g) })}
+                />
                 {g}
               </label>
             ))}
@@ -612,21 +840,57 @@ function Constraints({ d, catalog, onChange }: { d: Draft; catalog: FieldCatalog
         </fieldset>
       )}
       {d.data_type === "money" && (
-        <Labeled label={t("configurazione.fields.valutaProposta")} hint={t("configurazione.fields.baseCurrencyHint", { currency: catalog.base_currency })}>
-          <input className="field w-28 font-mono uppercase" maxLength={3} value={s.currency ?? ""} onChange={(e) => onChange({ ...s, currency: e.target.value.toUpperCase() || undefined })} />
+        <Labeled
+          label={t("configurazione.fields.valutaProposta")}
+          hint={t("configurazione.fields.baseCurrencyHint", { currency: catalog.base_currency })}
+        >
+          <input
+            className="field w-28 font-mono uppercase"
+            maxLength={3}
+            value={s.currency ?? ""}
+            onChange={(e) => onChange({ ...s, currency: e.target.value.toUpperCase() || undefined })}
+          />
         </Labeled>
       )}
       {numeric && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <Labeled label={d.data_type === t("configurazione.fields.duration") ? t("configurazione.fields.minimoMinuti") : t("configurazione.fields.minimo")}>
-            <input className="field tabular" inputMode="decimal" value={s.min ?? ""} onChange={(e) => onChange({ ...s, min: num(e.target.value) })} />
+          <Labeled
+            label={
+              d.data_type === t("configurazione.fields.duration")
+                ? t("configurazione.fields.minimoMinuti")
+                : t("configurazione.fields.minimo")
+            }
+          >
+            <input
+              className="field tabular"
+              inputMode="decimal"
+              value={s.min ?? ""}
+              onChange={(e) => onChange({ ...s, min: num(e.target.value) })}
+            />
           </Labeled>
-          <Labeled label={d.data_type === t("configurazione.fields.duration") ? t("configurazione.fields.massimoMinuti") : t("configurazione.fields.massimo")}>
-            <input className="field tabular" inputMode="decimal" value={s.max ?? ""} onChange={(e) => onChange({ ...s, max: num(e.target.value) })} />
+          <Labeled
+            label={
+              d.data_type === t("configurazione.fields.duration")
+                ? t("configurazione.fields.massimoMinuti")
+                : t("configurazione.fields.massimo")
+            }
+          >
+            <input
+              className="field tabular"
+              inputMode="decimal"
+              value={s.max ?? ""}
+              onChange={(e) => onChange({ ...s, max: num(e.target.value) })}
+            />
           </Labeled>
           {d.data_type === "duration" && (
             <Labeled label={t("configurazione.fields.orePerGiornata")}>
-              <input className="field tabular" inputMode="decimal" placeholder="8" value={s.hours_per_day ?? ""} onChange={(e) => onChange({ ...s, hours_per_day: num(e.target.value) })} />
+              <input
+                className="field tabular"
+                inputMode="decimal"
+                placeholder="8"
+                value={s.hours_per_day ?? ""}
+                onChange={(e) => onChange({ ...s, hours_per_day: num(e.target.value) })}
+              />
             </Labeled>
           )}
         </div>
@@ -672,17 +936,31 @@ function OptionsEditor({
   };
   return (
     <section className="flex flex-col gap-2">
-      <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{options.filter((o) => !o.archived).length || ""}</span>}>{t("configurazione.fields.valori")}</SectionTitle>
+      <SectionTitle
+        aside={
+          <span className="font-mono text-[11.5px] text-muted tabular">
+            {options.filter((o) => !o.archived).length || ""}
+          </span>
+        }
+      >
+        {t("configurazione.fields.valori")}
+      </SectionTitle>
       {sets.length > 0 && (
         <Labeled label={t("configurazione.fields.insiemeDiValori")} hint={t("configurazione.fields.siPuoCondividereL")}>
           <Select className="field" value={setId} onChange={(e) => onSet(e.target.value)}>
             <option value="">{t("configurazione.fields.nuovoInsiemeLeOpzioni")}</option>
-            {sets.map((s) => <option key={s.id} value={s.id}>{s.name} ({t("configurazione.types.fieldCount", { count: s.fields })})</option>)}
+            {sets.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name} ({t("configurazione.types.fieldCount", { count: s.fields })})
+              </option>
+            ))}
           </Select>
         </Labeled>
       )}
       {shared && shared.length > 0 && (
-        <p className="m-0 text-[12.5px] text-flag">{t("configurazione.fields.sharedSet", { names: shared.join(", ") })}</p>
+        <p className="m-0 text-[12.5px] text-flag">
+          {t("configurazione.fields.sharedSet", { names: shared.join(", ") })}
+        </p>
       )}
       {!setId && (
         <>
@@ -698,18 +976,56 @@ function OptionsEditor({
                   maxLength={100}
                   onChange={(e) => upd(i, { name: e.target.value })}
                 />
-                <Select className="field w-auto py-1 text-[12.5px]" aria-label={t("configurazione.fields.optionColor", { name: o.name || t("configurazione.fields.option") })} value={o.color ?? ""} onChange={(e) => upd(i, { color: e.target.value as OptionColor })}>
-                  {colors.map((c) => <option key={c} value={c}>{COLOR_LABELS[c] ?? c}</option>)}
+                <Select
+                  className="field w-auto py-1 text-[12.5px]"
+                  aria-label={t("configurazione.fields.optionColor", {
+                    name: o.name || t("configurazione.fields.option"),
+                  })}
+                  value={o.color ?? ""}
+                  onChange={(e) => upd(i, { color: e.target.value as OptionColor })}
+                >
+                  {colors.map((c) => (
+                    <option key={c} value={c}>
+                      {COLOR_LABELS[c] ?? c}
+                    </option>
+                  ))}
                 </Select>
                 <span className="flex gap-1">
-                  <button type="button" className="btn px-2 py-0.5" aria-label={t("configurazione.common.moveUpNamed", { name: o.name })} disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
-                  <button type="button" className="btn px-2 py-0.5" aria-label={t("configurazione.common.moveDownNamed", { name: o.name })} disabled={i === options.length - 1} onClick={() => move(i, 1)}>↓</button>
+                  <button
+                    type="button"
+                    className="btn px-2 py-0.5"
+                    aria-label={t("configurazione.common.moveUpNamed", { name: o.name })}
+                    disabled={i === 0}
+                    onClick={() => move(i, -1)}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    className="btn px-2 py-0.5"
+                    aria-label={t("configurazione.common.moveDownNamed", { name: o.name })}
+                    disabled={i === options.length - 1}
+                    onClick={() => move(i, 1)}
+                  >
+                    ↓
+                  </button>
                   {o.id ? (
-                    <button type="button" className="btn px-2 py-0.5 text-[12px]" onClick={() => upd(i, { archived: !o.archived })}>
+                    <button
+                      type="button"
+                      className="btn px-2 py-0.5 text-[12px]"
+                      onClick={() => upd(i, { archived: !o.archived })}
+                    >
                       {o.archived ? t("configurazione.fields.ripristina") : t("configurazione.common.archivia")}
                     </button>
                   ) : (
-                    <button type="button" className="btn px-2 py-0.5" aria-label={t("configurazione.common.removeNamed", { name: o.name })} onClick={() => onChange(options.filter((_, j) => j !== i))}>×</button>
+                    <button
+                      type="button"
+                      className="btn px-2 py-0.5"
+                      aria-label={t("configurazione.common.removeNamed", { name: o.name })}
+                      onClick={() => onChange(options.filter((_, j) => j !== i))}
+                    >
+                      ×
+                    </button>
                   )}
                 </span>
               </li>
@@ -725,24 +1041,37 @@ function OptionsEditor({
           >
             {t("configurazione.fields.aggiungiUnOpzione")}
           </button>
-          <p className="m-0 text-[12px] text-muted">
-            {t("configurazione.fields.archiviareUnOpzioneLa")}
-          </p>
+          <p className="m-0 text-[12px] text-muted">{t("configurazione.fields.archiviareUnOpzioneLa")}</p>
           {options.some((o) => o.name.trim()) && (
             <details className="group border border-hair px-3 py-2">
               <summary className="flex cursor-pointer select-none items-baseline gap-2 marker:content-none">
-                <span aria-hidden className="inline-block w-3 text-[11px] text-muted transition-transform group-open:rotate-90">▸</span>
+                <span
+                  aria-hidden
+                  className="inline-block w-3 text-[11px] text-muted transition-transform group-open:rotate-90"
+                >
+                  ▸
+                </span>
                 <span className="label">{t("configurazione.etichette.titolo")}</span>
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-right text-[12px] text-muted group-open:hidden">
-                  {t("configurazione.etichette.riassunto", { n: options.filter((o) => o.labels?.en?.trim()).length, total: options.filter((o) => o.name.trim()).length })}
+                  {t("configurazione.etichette.riassunto", {
+                    n: options.filter((o) => o.labels?.en?.trim()).length,
+                    total: options.filter((o) => o.name.trim()).length,
+                  })}
                 </span>
               </summary>
               <div className="mt-2 flex flex-col gap-2 pl-5">
                 <p className="m-0 text-[12.5px] text-muted">{t("configurazione.etichette.opzioniGuida")}</p>
                 {options.map((o, i) =>
                   o.name.trim() ? (
-                    <label key={o.id ?? `t${i}`} className="grid grid-cols-1 items-center gap-1 sm:grid-cols-2 sm:gap-3">
-                      <span className={`min-w-0 [overflow-wrap:anywhere] text-[13px] ${o.archived ? "text-muted line-through" : ""}`}>{o.name}</span>
+                    <label
+                      key={o.id ?? `t${i}`}
+                      className="grid grid-cols-1 items-center gap-1 sm:grid-cols-2 sm:gap-3"
+                    >
+                      <span
+                        className={`min-w-0 [overflow-wrap:anywhere] text-[13px] ${o.archived ? "text-muted line-through" : ""}`}
+                      >
+                        {o.name}
+                      </span>
                       <input
                         className="field py-1"
                         aria-label={t("configurazione.etichette.opzioneInglese", { name: o.name })}
@@ -778,9 +1107,7 @@ function Associations({ field, catalog }: { field: FieldConfig; catalog: FieldCa
   return (
     <section className="flex flex-col gap-3">
       <SectionTitle>{t("configurazione.common.tipiDiElemento")}</SectionTitle>
-      <p className="m-0 text-[12.5px] text-muted">
-        {t("configurazione.fields.doveCompareIlCampo")}
-      </p>
+      <p className="m-0 text-[12.5px] text-muted">{t("configurazione.fields.doveCompareIlCampo")}</p>
       {catalog.types.map((t) => (
         <AssocRow key={t.key} field={field} type={t} />
       ))}
@@ -818,20 +1145,34 @@ function AssocRow({ field, type }: { field: FieldConfig; type: FieldCatalog["typ
         <span className="ml-auto flex gap-2">
           {a ? (
             <>
-              <button className="btn py-1 text-[12.5px]" onClick={() => setOpen((o) => !o)}>{open ? t("configurazione.common.chiudi") : t("configurazione.common.regole")}</button>
-              <button className="btn py-1 text-[12.5px]" disabled={drop.isPending}
-                onClick={() => window.confirm(t("configurazione.fields.confirmDropField", { field: field.name, type: type.name })) && drop.mutate()}>
+              <button className="btn py-1 text-[12.5px]" onClick={() => setOpen((o) => !o)}>
+                {open ? t("configurazione.common.chiudi") : t("configurazione.common.regole")}
+              </button>
+              <button
+                className="btn py-1 text-[12.5px]"
+                disabled={drop.isPending}
+                onClick={() =>
+                  window.confirm(t("configurazione.fields.confirmDropField", { field: field.name, type: type.name })) &&
+                  drop.mutate()
+                }
+              >
                 {t("configurazione.common.togli")}
               </button>
             </>
           ) : (
-            <button className="btn py-1 text-[12.5px]" onClick={() => setOpen((o) => !o)}>{open ? t("configurazione.common.chiudi") : t("configurazione.fields.associa")}</button>
+            <button className="btn py-1 text-[12.5px]" onClick={() => setOpen((o) => !o)}>
+              {open ? t("configurazione.common.chiudi") : t("configurazione.fields.associa")}
+            </button>
           )}
         </span>
       </div>
       {a && !open && (
         <p className="m-0 text-[12.5px] text-muted">
-          {a.required ? t("configurazione.fields.obbligatorio2") : a.required_from ? t("configurazione.fields.requiredFrom", { stage: a.required_from }) : t("configurazione.fields.facoltativo")}
+          {a.required
+            ? t("configurazione.fields.obbligatorio2")
+            : a.required_from
+              ? t("configurazione.fields.requiredFrom", { stage: a.required_from })
+              : t("configurazione.fields.facoltativo")}
           {a.editable_until ? t("blocchi.assoc.suffix", { stage: a.editable_until }) : ""}
           {a.section ? t("configurazione.fields.sectionSuffix", { section: a.section }) : ""}
           {a.visible_when ? t("configurazione.fields.visibleIfSuffix", { condition: a.visible_when }) : ""}
@@ -847,22 +1188,47 @@ function AssocRow({ field, type }: { field: FieldConfig; type: FieldCatalog["typ
           }}
         >
           <label className="flex items-center gap-2">
-            <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={v.required} onChange={(e) => setV({ ...v, required: e.target.checked })} />
+            <input
+              type="checkbox"
+              className="size-4 accent-[var(--accent)]"
+              checked={v.required}
+              onChange={(e) => setV({ ...v, required: e.target.checked })}
+            />
             <span>{t("configurazione.fields.sempreObbligatorioAncheAlla")}</span>
           </label>
           {phases.length > 0 && (
-            <Labeled label={t("configurazione.fields.obbligatorioDallaFase")} hint={t("configurazione.fields.daQuestaFaseIn")}>
-              <Select className="field" value={v.required_from} disabled={v.required} onChange={(e) => setV({ ...v, required_from: e.target.value })}>
+            <Labeled
+              label={t("configurazione.fields.obbligatorioDallaFase")}
+              hint={t("configurazione.fields.daQuestaFaseIn")}
+            >
+              <Select
+                className="field"
+                value={v.required_from}
+                disabled={v.required}
+                onChange={(e) => setV({ ...v, required_from: e.target.value })}
+              >
                 <option value="">{t("configurazione.fields.nessuna")}</option>
-                {phases.map((p) => <option key={p.id} value={p.name}>{p.name}</option>)}
+                {phases.map((p) => (
+                  <option key={p.id} value={p.name}>
+                    {p.name}
+                  </option>
+                ))}
               </Select>
             </Labeled>
           )}
           {phases.length > 0 && (
             <Labeled label={t("blocchi.assoc.label")} hint={t("blocchi.config.intro")}>
-              <Select className="field" value={v.editable_until ?? ""} onChange={(e) => setV({ ...v, editable_until: e.target.value })}>
+              <Select
+                className="field"
+                value={v.editable_until ?? ""}
+                onChange={(e) => setV({ ...v, editable_until: e.target.value })}
+              >
                 <option value="">{t("blocchi.config.always")}</option>
-                {phases.map((p) => <option key={p.id} value={p.name}>{t("blocchi.config.untilPhase", { phase: p.name })}</option>)}
+                {phases.map((p) => (
+                  <option key={p.id} value={p.name}>
+                    {t("blocchi.config.untilPhase", { phase: p.name })}
+                  </option>
+                ))}
               </Select>
             </Labeled>
           )}
@@ -874,15 +1240,27 @@ function AssocRow({ field, type }: { field: FieldConfig; type: FieldCatalog["typ
             empty={t("casa.fields.alwaysVisible")}
           />
           <Labeled label={t("configurazione.fields.sezione")} hint={t("configurazione.fields.raggruppaICampiNel")}>
-            <input className="field" list={`sezioni-${type.key}`} maxLength={60} value={v.section} onChange={(e) => setV({ ...v, section: e.target.value })} />
+            <input
+              className="field"
+              list={`sezioni-${type.key}`}
+              maxLength={60}
+              value={v.section}
+              onChange={(e) => setV({ ...v, section: e.target.value })}
+            />
             <datalist id={`sezioni-${type.key}`}>
-              {sections.map((s) => <option key={s} value={s} />)}
+              {sections.map((s) => (
+                <option key={s} value={s} />
+              ))}
             </datalist>
           </Labeled>
           <ErrorNote error={save.error} />
           <div className="flex gap-2">
-            <button className="btn btn-primary" disabled={save.isPending}>{a ? t("configurazione.common.salvaLeRegole") : t("configurazione.fields.associa")}</button>
-            <button type="button" className="btn" onClick={() => setOpen(false)}>{t("configurazione.common.annulla")}</button>
+            <button className="btn btn-primary" disabled={save.isPending}>
+              {a ? t("configurazione.common.salvaLeRegole") : t("configurazione.fields.associa")}
+            </button>
+            <button type="button" className="btn" onClick={() => setOpen(false)}>
+              {t("configurazione.common.annulla")}
+            </button>
           </div>
         </form>
       )}
@@ -942,21 +1320,37 @@ function ImportButton() {
   };
   return (
     <>
-      <button className="btn" onClick={() => input.current?.click()}>{t("configurazione.common.importa")}</button>
+      <button className="btn" onClick={() => input.current?.click()}>
+        {t("configurazione.common.importa")}
+      </button>
       <input ref={input} type="file" accept="application/json,.json" className="hidden" onChange={onFile} />
       {(report || error) && (
-        <div role="dialog" aria-label={t("configurazione.fields.importDeiCampi")} className="fixed inset-x-0 top-16 z-50 mx-auto flex w-[min(560px,calc(100%-2rem))] flex-col gap-3 border border-rule bg-bg p-4">
+        <div
+          role="dialog"
+          aria-label={t("configurazione.fields.importDeiCampi")}
+          className="fixed inset-x-0 top-16 z-50 mx-auto flex w-[min(560px,calc(100%-2rem))] flex-col gap-3 border border-rule bg-bg p-4"
+        >
           <SectionTitle>{t("configurazione.fields.importDeiCampi")}</SectionTitle>
           <ErrorNote error={error} />
           {report && (
             <>
               <p className="m-0">
-                {t("configurazione.fields.importDryRun", { created: report.created.length, updated: report.updated.length, associations: report.associations })}
+                {t("configurazione.fields.importDryRun", {
+                  created: report.created.length,
+                  updated: report.updated.length,
+                  associations: report.associations,
+                })}
               </p>
-              {report.created.length > 0 && <p className="m-0 text-[12.5px] text-muted">{t("configurazione.fields.newList", { list: report.created.join(", ") })}</p>}
+              {report.created.length > 0 && (
+                <p className="m-0 text-[12.5px] text-muted">
+                  {t("configurazione.fields.newList", { list: report.created.join(", ") })}
+                </p>
+              )}
               {report.warnings.length > 0 && (
                 <ul className="m-0 pl-4 text-[12.5px] text-flag">
-                  {report.warnings.map((w) => <li key={w}>{w}</li>)}
+                  {report.warnings.map((w) => (
+                    <li key={w}>{w}</li>
+                  ))}
                 </ul>
               )}
               <p className="m-0 text-[12px] text-muted">{t("configurazione.fields.lImportNonElimina")}</p>
@@ -984,4 +1378,3 @@ function ImportButton() {
     </>
   );
 }
-

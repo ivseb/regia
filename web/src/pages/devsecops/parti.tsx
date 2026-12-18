@@ -19,17 +19,43 @@ import { Dialog } from "../work-ui";
 
 /** La cornice di un pannello: titolo, schede, e il contenuto con il testo dei pannelli. */
 /** `aiuto`: la frase che spiega il pannello, dietro il «?» del titolo (chiusa di partenza, ricordata per persona). */
-export function Pannello({ title, testid, actions, rilasci, aiuto, children }: { title: string; testid: string; actions?: ReactNode; rilasci?: boolean; aiuto?: ReactNode; children: ReactNode }) {
+export function Pannello({
+  title,
+  testid,
+  actions,
+  rilasci,
+  aiuto,
+  children,
+}: {
+  title: string;
+  testid: string;
+  actions?: ReactNode;
+  rilasci?: boolean;
+  aiuto?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <>
       <PageHeader path={crumbs(rilasci ? "delivery" : "devsecops")} title={title} actions={actions} aiuto={aiuto} />
       {rilasci ? <RilasciTabs /> : <DevsecopsTabs />}
-      <div className="pannello flex max-w-[1320px] min-w-0 flex-col gap-8 px-4 pt-5 pb-24 md:px-7" data-testid={testid}>{children}</div>
+      <div className="pannello flex max-w-[1320px] min-w-0 flex-col gap-8 px-4 pt-5 pb-24 md:px-7" data-testid={testid}>
+        {children}
+      </div>
     </>
   );
 }
 
-export function Sezione({ title, note, testid, children }: { title: ReactNode; note?: ReactNode; testid?: string; children: ReactNode }) {
+export function Sezione({
+  title,
+  note,
+  testid,
+  children,
+}: {
+  title: ReactNode;
+  note?: ReactNode;
+  testid?: string;
+  children: ReactNode;
+}) {
   return (
     <section className="flex min-w-0 flex-col" data-testid={testid}>
       <div className="flex flex-col gap-1 border-b-2 border-rule pb-2">
@@ -45,7 +71,11 @@ export function Sezione({ title, note, testid, children }: { title: ReactNode; n
 export function giorno(iso: string | null | undefined): string {
   if (!iso) return "";
   const d = new Date(iso);
-  return fmtDate(iso, { day: "numeric", month: "long", ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
+  return fmtDate(iso, {
+    day: "numeric",
+    month: "long",
+    ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }),
+  });
 }
 
 /** «oggi», «ieri» o la data: per le tabelle, dove «3 ore fa» cambia a ogni sguardo. */
@@ -61,22 +91,53 @@ export function quando(iso: string | null | undefined): string {
 
 /** «1 critica, 4 alte» a parole; vuoto se non ce ne sono. */
 export function gravi(critical: number, high: number): string {
-  return [critical > 0 ? tr("ambienti.matrice.critiche", { count: critical }) : "", high > 0 ? tr("ambienti.matrice.alte", { count: high }) : ""].filter(Boolean).join(", ");
+  return [
+    critical > 0 ? tr("ambienti.matrice.critiche", { count: critical }) : "",
+    high > 0 ? tr("ambienti.matrice.alte", { count: high }) : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
 /** Critiche e alte di una versione. `analyzed` falso: mai analizzata, che non vuol dire pulita. */
 export function Gravi({ analyzed, critical, high }: { analyzed: boolean; critical: number; high: number }) {
-  if (!analyzed) return <span className="font-semibold text-flag" title={tr("ambienti.matrice.mai_analizzata_title")} data-testid="mai-analizzata">{tr("pannelli.mai_analizzata")}</span>;
+  if (!analyzed)
+    return (
+      <span
+        className="font-semibold text-flag"
+        title={tr("ambienti.matrice.mai_analizzata_title")}
+        data-testid="mai-analizzata"
+      >
+        {tr("pannelli.mai_analizzata")}
+      </span>
+    );
   if (critical + high === 0) return <span className="text-ok">{tr("pannelli.nessuna_grave")}</span>;
   return <span className={`font-semibold ${critical > 0 ? "text-danger" : "text-flag"}`}>{gravi(critical, high)}</span>;
 }
 
 /** Il nome del servizio: apre il percorso dell'applicazione, se è associato a una. */
-export function NomeServizio({ name, app, title, origin }: { name: string; app: string | null; title?: string | null; origin?: string | null }) {
+export function NomeServizio({
+  name,
+  app,
+  title,
+  origin,
+}: {
+  name: string;
+  app: string | null;
+  title?: string | null;
+  origin?: string | null;
+}) {
   return (
     <span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-2">
       {app ? (
-        <Link to="/devsecops/applicazioni/$key" params={{ key: app }} className="touch-44 max-md:inline-flex max-md:items-center nome font-semibold [overflow-wrap:anywhere]" title={title ?? undefined}>{name}</Link>
+        <Link
+          to="/devsecops/applicazioni/$key"
+          params={{ key: app }}
+          className="touch-44 max-md:inline-flex max-md:items-center nome font-semibold [overflow-wrap:anywhere]"
+          title={title ?? undefined}
+        >
+          {name}
+        </Link>
       ) : (
         <span className="font-semibold">{name}</span>
       )}
@@ -86,15 +147,38 @@ export function NomeServizio({ name, app, title, origin }: { name: string; app: 
 }
 
 /** Versioni, rami e codici. I corti non si spezzano a metà; i lunghi vanno a capo dove serve. */
-export const Mono = ({ children }: { children: ReactNode }) => <span className={`font-mono text-[13px] tabular ${typeof children === "string" && children.length <= 16 ? "whitespace-nowrap" : "[overflow-wrap:anywhere]"}`}>{children}</span>;
+export const Mono = ({ children }: { children: ReactNode }) => (
+  <span
+    className={`font-mono text-[13px] tabular ${typeof children === "string" && children.length <= 16 ? "whitespace-nowrap" : "[overflow-wrap:anywhere]"}`}
+  >
+    {children}
+  </span>
+);
 
 /** Una scelta a pulsanti affiancati, con un solo valore acceso. */
-export function Scelta<T extends string>({ label, value, options, onChange, testid }: { label: string; value: T; options: { key: T; label: string }[]; onChange: (v: T) => void; testid?: string }) {
+export function Scelta<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  testid,
+}: {
+  label: string;
+  value: T;
+  options: { key: T; label: string }[];
+  onChange: (v: T) => void;
+  testid?: string;
+}) {
   return (
     <div role="group" aria-label={label} className="ux-switch" data-testid={testid}>
       {options.map((o, i) => (
-        <button key={o.key} type="button" aria-pressed={value === o.key} onClick={() => onChange(o.key)}
-          className={`cursor-pointer border-0 px-3 py-1.5 text-[13.5px] max-md:min-h-[44px] ${i > 0 ? "border-l border-rule" : ""} ${value === o.key ? "bg-fg font-semibold text-bg" : "bg-transparent text-fg hover:bg-sel"}`}>
+        <button
+          key={o.key}
+          type="button"
+          aria-pressed={value === o.key}
+          onClick={() => onChange(o.key)}
+          className={`cursor-pointer border-0 px-3 py-1.5 text-[13.5px] max-md:min-h-[44px] ${i > 0 ? "border-l border-rule" : ""} ${value === o.key ? "bg-fg font-semibold text-bg" : "bg-transparent text-fg hover:bg-sel"}`}
+        >
           {o.label}
         </button>
       ))}
@@ -129,7 +213,21 @@ type Richiesta = Omit<RequestInput, "kind" | "service"> & { kind: OpKind; servic
  * Il pulsante di un'azione. Se adesso non si può avviare da qui e `url` c'è, il collegamento alla
  * piattaforma; altrimenti `altrimenti` (per esempio il rimando al pannello col dettaglio).
  */
-export function Azione({ r, label, primary, url, urlLabel, altrimenti = null }: { r: Richiesta; label?: string; primary?: boolean; url?: string | null; urlLabel?: string; altrimenti?: ReactNode }) {
+export function Azione({
+  r,
+  label,
+  primary,
+  url,
+  urlLabel,
+  altrimenti = null,
+}: {
+  r: Richiesta;
+  label?: string;
+  primary?: boolean;
+  url?: string | null;
+  urlLabel?: string;
+  altrimenti?: ReactNode;
+}) {
   const pronta = usePronte();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -145,8 +243,20 @@ export function Azione({ r, label, primary, url, urlLabel, altrimenti = null }: 
   if (m.data) {
     return (
       <span role="status" className="text-[13.5px]">
-        {tr(m.data.status === "rejected" || m.data.status === "blocked" ? "pannelli.az.fermata" : m.data.deduplicated ? "pannelli.az.gia" : "pannelli.az.avviata")}{" "}
-        <Link to="/devsecops/vulnerabilita" search={{ vista: "operazioni", op: m.data.code }} className="font-mono font-semibold">{m.data.code}</Link>
+        {tr(
+          m.data.status === "rejected" || m.data.status === "blocked"
+            ? "pannelli.az.fermata"
+            : m.data.deduplicated
+              ? "pannelli.az.gia"
+              : "pannelli.az.avviata",
+        )}{" "}
+        <Link
+          to="/devsecops/vulnerabilita"
+          search={{ vista: "operazioni", op: m.data.code }}
+          className="font-mono font-semibold"
+        >
+          {m.data.code}
+        </Link>
       </span>
     );
   }
@@ -154,19 +264,42 @@ export function Azione({ r, label, primary, url, urlLabel, altrimenti = null }: 
   const nome = label ?? tr(`pannelli.az.${r.kind}`);
   return (
     <>
-      <button type="button" className={`btn py-1.5 ${primary ? "btn-primary" : ""}`} onClick={() => setOpen(true)} data-testid={`azione-${r.kind}`}>{nome}</button>
+      <button
+        type="button"
+        className={`btn py-1.5 ${primary ? "btn-primary" : ""}`}
+        onClick={() => setOpen(true)}
+        data-testid={`azione-${r.kind}`}
+      >
+        {nome}
+      </button>
       {open && (
         <Dialog title={nome} onClose={() => setOpen(false)} wide>
-          <form className="flex flex-col gap-3 text-left text-[14px] whitespace-normal" onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
+          <form
+            className="flex flex-col gap-3 text-left text-[14px] whitespace-normal"
+            onSubmit={(e) => {
+              e.preventDefault();
+              m.mutate();
+            }}
+          >
             <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5">
-              {CHE_COSA[r.kind].map((k) => <li key={k}>{tr(k)}</li>)}
+              {CHE_COSA[r.kind].map((k) => (
+                <li key={k}>{tr(k)}</li>
+              ))}
             </ul>
-            {r.branch && <p className="m-0 text-muted">{tr("pannelli.az.ramo")} <Mono>{r.branch}</Mono></p>}
+            {r.branch && (
+              <p className="m-0 text-muted">
+                {tr("pannelli.az.ramo")} <Mono>{r.branch}</Mono>
+              </p>
+            )}
             <p className="m-0 text-muted">{tr("pannelli.az.registrata")}</p>
             <ErrorNote error={m.error} />
             <div className="flex flex-wrap gap-2">
-              <button className="btn btn-primary" disabled={m.isPending} data-testid="azione-conferma">{nome}</button>
-              <button type="button" className="btn" onClick={() => setOpen(false)}>{tr("common.cancel")}</button>
+              <button className="btn btn-primary" disabled={m.isPending} data-testid="azione-conferma">
+                {nome}
+              </button>
+              <button type="button" className="btn" onClick={() => setOpen(false)}>
+                {tr("common.cancel")}
+              </button>
             </div>
           </form>
         </Dialog>
@@ -177,5 +310,9 @@ export function Azione({ r, label, primary, url, urlLabel, altrimenti = null }: 
 
 /** Il collegamento alla piattaforma: ciò che da qui non si fa, si fa lì. */
 export function Apri({ url, label }: { url: string; label?: string }) {
-  return <a href={url} target="_blank" rel="noreferrer" className="btn py-1.5 no-underline">{label ?? tr("pannelli.apri_repository")}</a>;
+  return (
+    <a href={url} target="_blank" rel="noreferrer" className="btn py-1.5 no-underline">
+      {label ?? tr("pannelli.apri_repository")}
+    </a>
+  );
 }

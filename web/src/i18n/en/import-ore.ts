@@ -5,7 +5,8 @@ export default {
   "import.ore.target.label": "What you import",
   "import.ore.target.costs": "Costs",
   "import.ore.target.hours": "Hours",
-  "import.ore.help": "Each row is a time entry: the activity or item is its key, the person is their email. Map one column to hours (decimals are fine) or one to minutes. A row identical to one already imported is skipped; to tell two equal entries apart, map a reference.",
+  "import.ore.help":
+    "Each row is a time entry: the activity or item is its key, the person is their email. Map one column to hours (decimals are fine) or one to minutes. A row identical to one already imported is skipped; to tell two equal entries apart, map a reference.",
   "import.ore.field.element": "Activity or item (key)",
   "import.ore.field.member": "Person (email)",
   "import.ore.field.work_date": "Date",

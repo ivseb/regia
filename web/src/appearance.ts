@@ -80,7 +80,10 @@ const KEY = "regia.appearance";
 export function storedAppearance(): Appearance {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "{}");
-    return { theme: isTheme(v.theme) ? v.theme : DEFAULT_APPEARANCE.theme, font: isFont(v.font) ? v.font : DEFAULT_APPEARANCE.font };
+    return {
+      theme: isTheme(v.theme) ? v.theme : DEFAULT_APPEARANCE.theme,
+      font: isFont(v.font) ? v.font : DEFAULT_APPEARANCE.font,
+    };
   } catch {
     return DEFAULT_APPEARANCE;
   }

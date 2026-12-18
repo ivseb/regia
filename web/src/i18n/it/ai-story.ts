@@ -12,7 +12,8 @@ export default {
   "ai.story.help":
     "L'AI legge l'epic, da dove nasce (impatto e richiesta o work package e progetto), le applicazioni coinvolte e le story che ha già, e propone fino a dieci story nuove con i criteri di accettazione. Niente si crea finché non scegli.",
   "ai.story.working": "Sto leggendo l'epic e preparando le story…",
-  "ai.story.result": "{n} story proposte: spunta quelle da creare; titolo, criteri, descrizione e punti si possono cambiare.",
+  "ai.story.result":
+    "{n} story proposte: spunta quelle da creare; titolo, criteri, descrizione e punti si possono cambiare.",
   "ai.story.nothing": "Nessuna story nuova da proporre.",
   "ai.story.read": "Letti: {existing} story esistenti, {applications} applicazioni, origine: {origin}.",
   "ai.story.skipped": "{n} scartate da Regia (simili a story esistenti o ad altre proposte, oppure senza criteri).",
@@ -30,7 +31,8 @@ export default {
   "ai.story.editDone": "Fatto",
   "ai.story.create": "Crea le story selezionate ({n})",
   "ai.story.discard": "Scarta",
-  "ai.story.note": "Le story nascono sotto l'epic, nel suo spazio, in fondo al backlog, con i criteri nel campo «Criteri di accettazione».",
+  "ai.story.note":
+    "Le story nascono sotto l'epic, nel suo spazio, in fondo al backlog, con i criteri nel campo «Criteri di accettazione».",
   "ai.story.noteNoField":
     "Le story nascono sotto l'epic, nel suo spazio, in fondo al backlog; la story non ha il campo dei criteri, quindi finiscono nella descrizione.",
   "ai.story.created": "Create {n} story:",

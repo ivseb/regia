@@ -8,9 +8,11 @@ export default {
   "budget.link.pick": "Scegli un nodo",
   "budget.link.optionDetail": "{amount} disponibili",
   "budget.link.thisElement": "Nodo del progetto",
-  "budget.link.noOptions": "Questo elemento non ha nodi nell'albero dei budget che tu veda, in un periodo aperto dell'esercizio.",
+  "budget.link.noOptions":
+    "Questo elemento non ha nodi nell'albero dei budget che tu veda, in un periodo aperto dell'esercizio.",
   "budget.link.needsElement": "Scrivi la chiave dell'elemento per vedere i nodi da cui può attingere.",
-  "budget.link.help": "Facoltativo. L'invio e l'approvazione controllano che il budget stia nello stanziamento del nodo; l'approvazione lo impegna.",
+  "budget.link.help":
+    "Facoltativo. L'invio e l'approvazione controllano che il budget stia nello stanziamento del nodo; l'approvazione lo impegna.",
   "budget.link.allocated": "Stanziato",
   "budget.link.others": "Già impegnato da altri",
   "budget.link.available": "Disponibile",
@@ -20,7 +22,8 @@ export default {
   "budget.link.forecastNote": "Una previsione a finire non impegna il nodo.",
   "budget.link.unlink": "Scollega",
   "budget.link.unlinkConfirm": "Sì, scollega",
-  "budget.link.unlinkHelp": "Scollegare il budget dal nodo? Non impegnerà più lo stanziamento. Se l'unità ha uno stanziamento nell'esercizio, il budget scollegato non si potrà inviare finché non si sceglie un nodo.",
+  "budget.link.unlinkHelp":
+    "Scollegare il budget dal nodo? Non impegnerà più lo stanziamento. Se l'unità ha uno stanziamento nell'esercizio, il budget scollegato non si potrà inviare finché non si sceglie un nodo.",
   "budget.link.hidden": "Nodo non visibile",
   "budget.link.hiddenHelp": "Il budget attinge da un nodo che non vedi: ne resta l'effetto, non i numeri.",
   "budget.link.readOnly": "Solo la finanza collega un budget a un nodo.",
@@ -40,5 +43,6 @@ export default {
   "budget.reqlink.title": "Budget e nodo da cui attinge",
   "budget.reqlink.budget": "Budget {year} · {version}",
   "budget.reqlink.open": "Apri in Finanza",
-  "budget.reqlink.empty": "Questa richiesta non ha ancora un budget: con «Prepara il budget» lo crei, e il nodo da cui attinge viene proposto dall'unità richiedente (si può cambiare).",
+  "budget.reqlink.empty":
+    "Questa richiesta non ha ancora un budget: con «Prepara il budget» lo crei, e il nodo da cui attinge viene proposto dall'unità richiedente (si può cambiare).",
 } satisfies Source;

@@ -17,16 +17,26 @@ async function axeSerious(page: Page, selector: string): Promise<{ id: string; t
   await page.addScriptTag({ path: axePath });
   return page.evaluate(async (sel) => {
     // @ts-expect-error axe è globale dopo addScriptTag
-    const r = await window.axe.run(sel, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
+    const r = await window.axe.run(sel, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      resultTypes: ["violations"],
+    });
     return r.violations
       .filter((v: { impact: string }) => v.impact === "serious" || v.impact === "critical")
-      .map((v: { id: string; nodes: { target: string[] }[] }) => ({ id: v.id, targets: v.nodes.slice(0, 5).map((n) => n.target) }));
+      .map((v: { id: string; nodes: { target: string[] }[] }) => ({
+        id: v.id,
+        targets: v.nodes.slice(0, 5).map((n) => n.target),
+      }));
   }, selector);
 }
 
 type Action = { id: string; name: string; kind: string; enabled: boolean; state: string; files: { sha: string }[] };
 
-test("operazioni: credenziale assente, approvazione del file, avvio, cronologia e produzione respinta", async ({ page, playwright, baseURL }) => {
+test("operazioni: credenziale assente, approvazione del file, avvio, cronologia e produzione respinta", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   test.setTimeout(120_000);
   const tag = Date.now().toString(36).toUpperCase().slice(-5) + Math.floor(Math.random() * 100);
   const digits = tag.replace(/\D/g, "").padEnd(5, "4").slice(0, 5);
@@ -40,27 +50,60 @@ test("operazioni: credenziale assente, approvazione del file, avvio, cronologia 
   await call(req, "POST", "/api/v1/architecture/applications/import", {
     csv: `codice;nome;criticita;funzione_critica;classificazione_dati;team;asset\n${code};${uniq("Magazzino")};media;no;interni;Team ${code};\n`,
   });
-  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", { name: `CI ${code}`, scopes: ["devsecops.write"] });
+  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", {
+    name: `CI ${code}`,
+    scopes: ["devsecops.write"],
+  });
   const ci = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${token}` } });
   const service = { name: svc, repository: `shop/${svc}`, application: code };
   const at = new Date(Date.now() - 2 * 86_400_000).toISOString();
-  await call(ci, "POST", "/api/v1/devsecops/releases", { format: "regia.devsecops/v1", service, version: "1.0.0", environment: "staging", at });
-  await call(ci, "POST", "/api/v1/devsecops/releases", { format: "regia.devsecops/v1", service, version: "1.0.0", environment: "prod", at });
+  await call(ci, "POST", "/api/v1/devsecops/releases", {
+    format: "regia.devsecops/v1",
+    service,
+    version: "1.0.0",
+    environment: "staging",
+    at,
+  });
+  await call(ci, "POST", "/api/v1/devsecops/releases", {
+    format: "regia.devsecops/v1",
+    service,
+    version: "1.0.0",
+    environment: "prod",
+    at,
+  });
   await call(ci, "POST", "/api/v1/devsecops/vuln-reports", {
-    format: "regia.devsecops/v1", service, version: "1.0.0", scanner: "grype", scanned_at: at,
+    format: "regia.devsecops/v1",
+    service,
+    version: "1.0.0",
+    scanner: "grype",
+    scanned_at: at,
     vulnerabilities: [{ id: cve, severity: "high", package: "lodash", version: "4.17.20", layer: "app" }],
   });
   await ci.dispose();
   await expect
-    .poll(async () => (await call<{ total: number }>(req, "GET", `/api/v1/devsecops/vuln/items?q=${cve}&stage=all`)).total, { timeout: 20_000 })
+    .poll(
+      async () => (await call<{ total: number }>(req, "GET", `/api/v1/devsecops/vuln/items?q=${cve}&stage=all`)).total,
+      { timeout: 20_000 },
+    )
     .toBe(1);
 
   // --- Catalogo: le azioni di altre prove (o della demo) si spengono; limiti larghi; una nuova
   // «Prepara la correzione» simulata, senza credenziale.
   const cat = await call<{ items: Action[] }>(req, "GET", "/api/v1/devsecops/ops/catalog");
-  for (const a of cat.items.filter((x) => x.enabled)) await call(req, "PATCH", `/api/v1/devsecops/ops/catalog/${a.id}`, { enabled: false });
-  await call(req, "PUT", "/api/v1/devsecops/ops/settings", { per_service_hour: 100, per_tenant_hour: 10000, window_minutes: 30 });
-  await call(req, "POST", "/api/v1/devsecops/ops/catalog", { kind: "prepare_fix", name: fixName, engine: "simulated", workflow: "regia-fix.yml", ref: "main" });
+  for (const a of cat.items.filter((x) => x.enabled))
+    await call(req, "PATCH", `/api/v1/devsecops/ops/catalog/${a.id}`, { enabled: false });
+  await call(req, "PUT", "/api/v1/devsecops/ops/settings", {
+    per_service_hour: 100,
+    per_tenant_hour: 10000,
+    window_minutes: 30,
+  });
+  await call(req, "POST", "/api/v1/devsecops/ops/catalog", {
+    kind: "prepare_fix",
+    name: fixName,
+    engine: "simulated",
+    workflow: "regia-fix.yml",
+    ref: "main",
+  });
 
   // --- Nel dettaglio della vulnerabilità il pulsante è spento e dice perché.
   await login(page, "admin");
@@ -87,7 +130,9 @@ test("operazioni: credenziale assente, approvazione del file, avvio, cronologia 
   const daApprovare = azione.getByTestId("da-approvare");
   await expect(daApprovare).toContainText(svc);
   await reteFerma(page);
-  expect(await axeSerious(page, '[data-testid="azioni-consentite"]'), "accessibilità delle azioni consentite").toEqual([]);
+  expect(await axeSerious(page, '[data-testid="azioni-consentite"]'), "accessibilità delle azioni consentite").toEqual(
+    [],
+  );
   await daApprovare.getByRole("button", { name: "Approva" }).first().click();
   await expect(azione).toHaveAttribute("data-stato", "ready");
 
@@ -108,8 +153,13 @@ test("operazioni: credenziale assente, approvazione del file, avvio, cronologia 
   await expect(avvia.getByRole("button", { name: "Prepara la correzione" })).toBeDisabled();
 
   // --- Verso la produzione: respinta con il motivo, e resta nel registro.
-  const finding = (await call<{ items: { id: string }[] }>(req, "GET", `/api/v1/devsecops/vuln/items?q=${cve}&stage=all`)).items[0].id;
-  const r = await req.fetch("/api/v1/devsecops/ops/requests", { method: "POST", data: { kind: "prepare_fix", finding, environment: "prod" } });
+  const finding = (
+    await call<{ items: { id: string }[] }>(req, "GET", `/api/v1/devsecops/vuln/items?q=${cve}&stage=all`)
+  ).items[0].id;
+  const r = await req.fetch("/api/v1/devsecops/ops/requests", {
+    method: "POST",
+    data: { kind: "prepare_fix", finding, environment: "prod" },
+  });
   expect(r.status()).toBe(422);
   expect((await r.json()).code).toBe("validation.devsecops.ops_production");
   await req.dispose();
@@ -127,7 +177,10 @@ test("operazioni: credenziale assente, approvazione del file, avvio, cronologia 
   await expect(tecnici).toContainText(`regia/op-${op.slice(3)}`);
   await reteFerma(page);
   expect(await axeSerious(page, '[data-testid="operazioni"]'), "accessibilità della cronologia").toEqual([]);
-  await page.getByRole("group", { name: "Stato delle operazioni" }).getByRole("button", { name: /^Fermate/ }).click();
+  await page
+    .getByRole("group", { name: "Stato delle operazioni" })
+    .getByRole("button", { name: /^Fermate/ })
+    .click();
   const fermata = page.getByTestId("riga-operazione").filter({ hasText: svc });
   await expect(fermata).toHaveCount(1);
   await expect(fermata).toContainText("Respinta");

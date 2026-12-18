@@ -48,7 +48,9 @@ export type ProcessProposal = {
 
 export const indietroApi = {
   correction: (ref: string) => call<PhaseCorrection | null>("GET", `/elements/${q(ref)}/correct-phase`),
-  correct: (ref: string, to: string, reason: string) => call<{ key: string; state: string }>("POST", `/elements/${q(ref)}/correct-phase`, { to, reason }),
+  correct: (ref: string, to: string, reason: string) =>
+    call<{ key: string; state: string }>("POST", `/elements/${q(ref)}/correct-phase`, { to, reason }),
   proposals: (ref: string) => call<ProcessProposal[]>("GET", `/elements/${q(ref)}/process-proposals`),
-  applyProposal: (ref: string, key: ProposalKey) => call<{ version: number; moved: number }>("POST", `/elements/${q(ref)}/process-proposals/${q(key)}`),
+  applyProposal: (ref: string, key: ProposalKey) =>
+    call<{ version: number; moved: number }>("POST", `/elements/${q(ref)}/process-proposals/${q(key)}`),
 };

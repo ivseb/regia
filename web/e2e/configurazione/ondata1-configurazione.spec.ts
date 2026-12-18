@@ -69,7 +69,9 @@ test("valutazioni: lo stato vuoto spiega e porta al passo successivo", async ({ 
   await expect(page).toHaveURL(/\/richieste/);
 });
 
-test("elenco dei processi: avviso e link alla migrazione delle richieste rimaste su una versione precedente", async ({ page }) => {
+test("elenco dei processi: avviso e link alla migrazione delle richieste rimaste su una versione precedente", async ({
+  page,
+}) => {
   await login(page, "admin");
   // Una versione precedente con 12 richieste: si simula nella risposta, senza toccare i dati condivisi.
   await page.route("**/api/v1/processes", async (route) => {
@@ -77,7 +79,13 @@ test("elenco dei processi: avviso e link alla migrazione delle richieste rimaste
     const body = await r.json();
     const p = body.items.find((x: { key: string }) => x.key === "demand_standard");
     const cur = p.versions.find((v: { status: string }) => v.status === "published");
-    p.versions.push({ ...cur, id: "00000000-0000-0000-0000-000000000001", number: Math.max(0, cur.number - 1) || 0, status: "superseded", elements: 12 });
+    p.versions.push({
+      ...cur,
+      id: "00000000-0000-0000-0000-000000000001",
+      number: Math.max(0, cur.number - 1) || 0,
+      status: "superseded",
+      elements: 12,
+    });
     await route.fulfill({ response: r, json: body });
   });
   await page.goto("/processi");
@@ -102,7 +110,9 @@ test("processi: priorità obbligatoria nell'applicabilità", async ({ page }) =>
   await expect(page.getByText("La priorità è obbligatoria")).toHaveCount(0);
 });
 
-test("editor dei processi: pannello fisso con sezioni comprimibili, senza barra di scorrimento propria", async ({ page }) => {
+test("editor dei processi: pannello fisso con sezioni comprimibili, senza barra di scorrimento propria", async ({
+  page,
+}) => {
   await login(page, "admin");
   await page.goto("/processi");
   await page.getByRole("button", { name: "Nuovo processo" }).click();

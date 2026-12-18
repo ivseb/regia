@@ -42,8 +42,14 @@ export function useHistorySearch(scope: string, label?: string, limit = 25) {
     controls: (total?: number, busy = false) => (
       <div className="flex flex-wrap items-center gap-2">
         {(!!value || !!search || (total ?? 0) > limit) && (
-          <input type="search" className="field max-w-xs" aria-label={label || t("scala.narrow")} placeholder={label || t("scala.narrow")}
-            value={value} onChange={(e) => set({ ...filter, value: e.target.value })} />
+          <input
+            type="search"
+            className="field max-w-xs"
+            aria-label={label || t("scala.narrow")}
+            placeholder={label || t("scala.narrow")}
+            value={value}
+            onChange={(e) => set({ ...filter, value: e.target.value })}
+          />
         )}
         {page.controls(total, busy)}
         {!!search && !busy && total === 0 && <span role="status">{t("scala.empty")}</span>}
@@ -52,24 +58,59 @@ export function useHistorySearch(scope: string, label?: string, limit = 25) {
   };
 }
 
-function HistoryNav({ offset, limit, total, busy, change }: WindowParams & { total?: number; busy: boolean; change: (next: number) => void }) {
+function HistoryNav({
+  offset,
+  limit,
+  total,
+  busy,
+  change,
+}: WindowParams & { total?: number; busy: boolean; change: (next: number) => void }) {
   const t = useT();
   const last = total == null ? offset : Math.max(0, Math.ceil(total / limit) - 1) * limit;
   useEffect(() => {
     // Una modifica può rimuovere l'ultima riga della pagina.
     if (!busy && offset > last) change(last);
   }, [busy, offset, last, change]);
-  if (busy && total == null) return <span aria-live="polite" className="text-sm text-muted">{t("presidio.loadingPage")}</span>;
+  if (busy && total == null)
+    return (
+      <span aria-live="polite" className="text-sm text-muted">
+        {t("presidio.loadingPage")}
+      </span>
+    );
   if (!total || offset > last) return null;
   const range = t("scala.range", { from: offset + 1, to: Math.min(total, offset + limit), n: total });
   if (!last) return <span className="tabular text-xs text-muted">{range}</span>;
   return (
-    <div data-testid="page-controls" data-history="true" className="flex min-w-0 flex-wrap items-center gap-2 py-1 text-[13px]" aria-busy={busy}>
-      {last > limit && <button className="btn touch-44" type="button" disabled={!offset || busy} onClick={() => change(0)}>{t("presidio.firstPage")}</button>}
-      <button className="btn touch-44" type="button" disabled={!offset || busy} onClick={() => change(offset - limit)}>{t("scala.prev")}</button>
-      <span role="status" className="tabular text-muted">{range}</span>
-      <button className="btn touch-44" type="button" disabled={offset >= last || busy} onClick={() => change(offset + limit)}>{t("scala.next")}</button>
-      {last > limit && <button className="btn touch-44" type="button" disabled={offset >= last || busy} onClick={() => change(last)}>{t("presidio.lastPage")}</button>}
+    <div
+      data-testid="page-controls"
+      data-history="true"
+      className="flex min-w-0 flex-wrap items-center gap-2 py-1 text-[13px]"
+      aria-busy={busy}
+    >
+      {last > limit && (
+        <button className="btn touch-44" type="button" disabled={!offset || busy} onClick={() => change(0)}>
+          {t("presidio.firstPage")}
+        </button>
+      )}
+      <button className="btn touch-44" type="button" disabled={!offset || busy} onClick={() => change(offset - limit)}>
+        {t("scala.prev")}
+      </button>
+      <span role="status" className="tabular text-muted">
+        {range}
+      </span>
+      <button
+        className="btn touch-44"
+        type="button"
+        disabled={offset >= last || busy}
+        onClick={() => change(offset + limit)}
+      >
+        {t("scala.next")}
+      </button>
+      {last > limit && (
+        <button className="btn touch-44" type="button" disabled={offset >= last || busy} onClick={() => change(last)}>
+          {t("presidio.lastPage")}
+        </button>
+      )}
     </div>
   );
 }

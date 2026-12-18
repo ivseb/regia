@@ -16,14 +16,17 @@ export default {
   "lavoro.reviews.applicationLabel": "Application: {name}",
   "lavoro.reviews.inboxTitle": "My reviews",
   "lavoro.reviews.toCompile": "To complete",
-  "lavoro.reviews.toCompileHint": "Questionnaires you started or have a section assigned to you, in progress or waiting for clarifications.",
+  "lavoro.reviews.toCompileHint":
+    "Questionnaires you started or have a section assigned to you, in progress or waiting for clarifications.",
   "lavoro.reviews.noneToCompile": "No questionnaires to complete",
-  "lavoro.reviews.noneToCompileText": "Reviews you start or have a section assigned to you appear here. They open from a request's process rules or by hand, from the request page.",
+  "lavoro.reviews.noneToCompileText":
+    "Reviews you start or have a section assigned to you appear here. They open from a request's process rules or by hand, from the request page.",
   "lavoro.reviews.goToRequests": "Go to requests",
   "lavoro.reviews.toExamine": "To review for my team",
   "lavoro.reviews.toExamineHint": "Reviews sent to the teams you belong to, sorted by due date.",
   "lavoro.reviews.noneToExamine": "No reviews waiting for your team",
-  "lavoro.reviews.noneToExamineText": "Reviews sent to the teams you belong to arrive here. Admins decide which review types exist, which team they go to and when they open.",
+  "lavoro.reviews.noneToExamineText":
+    "Reviews sent to the teams you belong to arrive here. Admins decide which review types exist, which team they go to and when they open.",
   "lavoro.reviews.configure": "Configure reviews",
   "lavoro.reviews.mostUrgent": "The most urgent in each list; there are more.",
   "lavoro.reviews.showMore": "Show more",
@@ -57,7 +60,8 @@ export default {
   "lavoro.reviews.answers": "answers",
   "lavoro.reviews.sections": "Sections",
   "lavoro.reviews.readOnlyReason": "Read only: {reason}.",
-  "lavoro.reviews.readOnlyWho": "Read only: the person who started the questionnaire and anyone with an assigned section can fill it in.",
+  "lavoro.reviews.readOnlyWho":
+    "Read only: the person who started the questionnaire and anyone with an assigned section can fill it in.",
   "lavoro.reviews.deadline": "Due date",
   "lavoro.reviews.teamHasUntil": "The team has until {due}",
   "lavoro.reviews.lateDays": "{n} business days late.",
@@ -147,7 +151,8 @@ export default {
   "lavoro.statusreports.freqMonthly": "Monthly",
   "lavoro.statusreports.freqOff": "None",
   "lavoro.statusreports.secSummary": "Summary",
-  "lavoro.statusreports.hintSummary": "Two or three sentences for the sponsor: where we are, what changes, what we need.",
+  "lavoro.statusreports.hintSummary":
+    "Two or three sentences for the sponsor: where we are, what changes, what we need.",
   "lavoro.statusreports.secDone": "Work done",
   "lavoro.statusreports.hintDone": "In the period.",
   "lavoro.statusreports.secNext": "Next activities",
@@ -156,7 +161,8 @@ export default {
   "lavoro.statusreports.hintRisks": "With the planned action.",
   "lavoro.statusreports.secDecisions": "Decision requests",
   "lavoro.statusreports.hintDecisions": "To whom, by when.",
-  "lavoro.statusreports.markdownHint": "In the boxes you can make lists by starting a line with “-” and bold text between **double asterisks**.",
+  "lavoro.statusreports.markdownHint":
+    "In the boxes you can make lists by starting a line with “-” and bold text between **double asterisks**.",
   "lavoro.statusreports.periodUntil": "as of {date}",
   "lavoro.statusreports.preparing": "Preparing…",
   "lavoro.statusreports.new": "New status report",
@@ -177,7 +183,8 @@ export default {
   "lavoro.statusreports.from": "From",
   "lavoro.statusreports.to": "To",
   "lavoro.statusreports.lights": "Status lights",
-  "lavoro.statusreports.lightsHint": "Suggested from the data as of {date}. Correct them if the picture is different, and explain why.",
+  "lavoro.statusreports.lightsHint":
+    "Suggested from the data as of {date}. Correct them if the picture is different, and explain why.",
   "lavoro.statusreports.noteOn": "Note on {name}",
   "lavoro.statusreports.notePlaceholder": "Note (optional)",
   "lavoro.statusreports.suggested": "Suggested: {value}",
@@ -191,7 +198,8 @@ export default {
   "lavoro.statusreports.refresh": "Refresh data",
   "lavoro.statusreports.deleteConfirm": "Delete the draft?",
   "lavoro.statusreports.deleteDraft": "Delete draft",
-  "lavoro.statusreports.afterSend": "Once sent, the report can't be edited: the sponsor, the PMO and people following the request can see it.",
+  "lavoro.statusreports.afterSend":
+    "Once sent, the report can't be edited: the sponsor, the PMO and people following the request can see it.",
   "lavoro.statusreports.conflict": "Someone else changed the draft. Reload the page.",
   "lavoro.statusreports.openPlan": "Open the plan",
   "lavoro.statusreports.progressLabel": "Work completed {done}, expected {expected}",
@@ -253,8 +261,10 @@ export default {
   "lavoro.evaluation.evaluate": "Evaluate",
   "lavoro.evaluation.outOf": "out of 100 · {name} v{version}",
   "lavoro.evaluation.missingVotes": "· votes missing",
-  "lavoro.evaluation.stale": "Score given with scorecard {old}: it stays tied to that version. The current version is {current}.",
-  "lavoro.evaluation.staleCan": "Score given with scorecard {old}: it stays tied to that version. The current version is {current}: reevaluate to update it.",
+  "lavoro.evaluation.stale":
+    "Score given with scorecard {old}: it stays tied to that version. The current version is {current}.",
+  "lavoro.evaluation.staleCan":
+    "Score given with scorecard {old}: it stays tied to that version. The current version is {current}: reevaluate to update it.",
   "lavoro.evaluation.notYet": "Not evaluated yet.",
   "lavoro.evaluation.whoScores": "The roles set in the scorecard evaluate (demand manager and PMO).",
   "lavoro.evaluation.lowerBetter": "lower is better",

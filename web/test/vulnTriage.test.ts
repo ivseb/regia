@@ -17,7 +17,13 @@ import {
   type Fasi,
 } from "../src/vulnTriage.ts";
 
-const fasi = (t: number, f: number, a: number, r: number, current = "done"): Fasi => ({ triage_hours: t, fix_hours: f, approval_hours: a, release_hours: r, current });
+const fasi = (t: number, f: number, a: number, r: number, current = "done"): Fasi => ({
+  triage_hours: t,
+  fix_hours: f,
+  approval_hours: a,
+  release_hours: r,
+  current,
+});
 const somma = (xs: { percento: number }[]) => Math.round(xs.reduce((s, x) => s + x.percento, 0) * 10) / 10;
 
 test("durate: meno di un'ora, ore fino a 48, poi giorni", () => {
@@ -39,11 +45,20 @@ test("barra: le fasi a zero non occupano spazio, la somma fa 100", () => {
   const una = segmentiFasi(fasi(10, 0, 0, 0, "triage"));
   assert.deepEqual(una, [{ fase: "triage", ore: 10, percento: 100, inCorso: true }]);
   const due = segmentiFasi(fasi(24, 0, 0, 72));
-  assert.deepEqual(due.map((s) => [s.fase, s.percento]), [["triage", 25], ["release", 75]]);
+  assert.deepEqual(
+    due.map((s) => [s.fase, s.percento]),
+    [
+      ["triage", 25],
+      ["release", 75],
+    ],
+  );
   assert.ok(due.every((s) => !s.inCorso));
   const tre = segmentiFasi(fasi(1, 1, 1, 0, "approval"));
   assert.equal(somma(tre), 100);
-  assert.deepEqual(tre.map((s) => s.inCorso), [false, false, true]);
+  assert.deepEqual(
+    tre.map((s) => s.inCorso),
+    [false, false, true],
+  );
 });
 
 test("barra: una fase breve resta visibile con la larghezza minima", () => {
@@ -53,7 +68,10 @@ test("barra: una fase breve resta visibile con la larghezza minima", () => {
   assert.equal(s[1].percento, 100 - MIN_PERCENTO);
   assert.equal(somma(segmentiFasi(fasi(0.2, 0.3, 100, 300))), 100);
   // Valori negativi o assenti contano zero.
-  assert.deepEqual(segmentiFasi(fasi(-4, 8, 0, 0)).map((x) => x.fase), ["fix"]);
+  assert.deepEqual(
+    segmentiFasi(fasi(-4, 8, 0, 0)).map((x) => x.fase),
+    ["fix"],
+  );
 });
 
 test("fase in corso e legenda: l'eccezione e la chiusura non sono fasi", () => {
@@ -72,8 +90,16 @@ test("fase in corso e legenda: l'eccezione e la chiusura non sono fasi", () => {
 test("ambito: tutte le applicazioni o una, con o senza pacchetto", () => {
   assert.deepEqual(ambito({}), { kind: "all", app: "", pkg: "" });
   assert.deepEqual(ambito({ package: "lodash" }), { kind: "allPkg", app: "", pkg: "lodash" });
-  assert.deepEqual(ambito({ application: "Sinistri", application_key: "APP-3" }), { kind: "app", app: "Sinistri", pkg: "" });
-  assert.deepEqual(ambito({ application: null, application_key: "APP-3", package: " express " }), { kind: "appPkg", app: "APP-3", pkg: "express" });
+  assert.deepEqual(ambito({ application: "Sinistri", application_key: "APP-3" }), {
+    kind: "app",
+    app: "Sinistri",
+    pkg: "",
+  });
+  assert.deepEqual(ambito({ application: null, application_key: "APP-3", package: " express " }), {
+    kind: "appPkg",
+    app: "APP-3",
+    pkg: "express",
+  });
 });
 
 test("EPSS in percentuale: intera da 10%, al decimo sotto, minimo 0,1", () => {
@@ -100,7 +126,13 @@ test("date: giorno locale e giorni alla scadenza troncati", () => {
 
 test("modulo di triage: cosa manca e il corpo della richiesta", () => {
   const now = new Date(2026, 11, 3, 10, 0);
-  const ok = { status: "not_affected" as const, scope: "app-1", justification: "component_not_present", note: "Non lo usiamo", until: piuGiorni(180, now) };
+  const ok = {
+    status: "not_affected" as const,
+    scope: "app-1",
+    justification: "component_not_present",
+    note: "Non lo usiamo",
+    until: piuGiorni(180, now),
+  };
   assert.deepEqual(mancaNelModulo(ok, 366, now), []);
   assert.deepEqual(mancaNelModulo({ ...ok, status: "", scope: "", note: "  " }, 366, now), ["status", "scope", "note"]);
   assert.deepEqual(mancaNelModulo({ ...ok, justification: "" }, 366, now), ["justification"]);
@@ -110,9 +142,18 @@ test("modulo di triage: cosa manca e il corpo della richiesta", () => {
   assert.deepEqual(mancaNelModulo({ ...ok, until: "3/12/2027" }, 366, now), ["until"]);
 
   assert.deepEqual(corpoDichiarazione("CVE-2026-1", "", { ...ok, scope: "*" }), {
-    cve: "CVE-2026-1", status: "not_affected", justification: "component_not_present", note: "Non lo usiamo", until: ok.until,
+    cve: "CVE-2026-1",
+    status: "not_affected",
+    justification: "component_not_present",
+    note: "Non lo usiamo",
+    until: ok.until,
   });
   assert.deepEqual(corpoDichiarazione("CVE-2026-1", "lodash", { ...ok, status: "affected", note: " sì " }), {
-    cve: "CVE-2026-1", package: "lodash", application: "app-1", status: "affected", note: "sì", until: ok.until,
+    cve: "CVE-2026-1",
+    package: "lodash",
+    application: "app-1",
+    status: "affected",
+    note: "sì",
+    until: ok.until,
   });
 });

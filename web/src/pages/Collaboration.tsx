@@ -57,7 +57,12 @@ export function FollowButton({ refKey }: { refKey: string }) {
     <span ref={ref} className="flex items-center gap-2">
       <button
         className="btn btn-quiet"
-        title={[t("configurazione.collab.followerCount", { count: followers }), auto ? t("configurazione.collab.loSeguiPercheSei") : ""].filter(Boolean).join(" · ")}
+        title={[
+          t("configurazione.collab.followerCount", { count: followers }),
+          auto ? t("configurazione.collab.loSeguiPercheSei") : "",
+        ]
+          .filter(Boolean)
+          .join(" · ")}
         aria-pressed={following}
         disabled={set.isPending}
         onClick={() => set.mutate(!following)}
@@ -78,7 +83,8 @@ function useUploader(refKey: string, maxBytes: number | undefined) {
   const qc = useQueryClient();
   const [jobs, setJobs] = useState<Job[]>([]);
   const seq = useRef(0);
-  const update = (id: number, patch: Partial<Job>) => setJobs((js) => js.map((j) => (j.id === id ? { ...j, ...patch } : j)));
+  const update = (id: number, patch: Partial<Job>) =>
+    setJobs((js) => js.map((j) => (j.id === id ? { ...j, ...patch } : j)));
   async function upload(files: File[], commentId?: string) {
     for (const f of files) {
       const id = ++seq.current;
@@ -114,7 +120,9 @@ function Jobs({ jobs, dismiss }: { jobs: Job[]; dismiss: (id: number) => void })
             {j.error ? (
               <>
                 <span className="text-danger">{j.error}</span>
-                <button className="text-muted underline" onClick={() => dismiss(j.id)}>{t("configurazione.common.chiudi")}</button>
+                <button className="text-muted underline" onClick={() => dismiss(j.id)}>
+                  {t("configurazione.common.chiudi")}
+                </button>
               </>
             ) : (
               <span className="font-mono text-muted tabular">{Math.round(j.progress * 100)}%</span>
@@ -134,7 +142,13 @@ function Jobs({ jobs, dismiss }: { jobs: Job[]; dismiss: (id: number) => void })
 const coarse = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
 
 /** Pulsanti di caricamento: file (anche più d'uno) e, sul telefono, la fotocamera. */
-function UploadButtons({ onFiles, label = tr("configurazione.collab.uploadFile") }: { onFiles: (f: File[]) => void; label?: string }) {
+function UploadButtons({
+  onFiles,
+  label = tr("configurazione.collab.uploadFile"),
+}: {
+  onFiles: (f: File[]) => void;
+  label?: string;
+}) {
   const t = useT();
   const pick = (e: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
@@ -162,7 +176,11 @@ function AttachmentRow({ a, onRemoved }: { a: Attachment; onRemoved: () => void 
   const remove = useMutation({ mutationFn: () => collab.removeAttachment(a.id), onSuccess: onRemoved });
   return (
     <li className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5">
-      <a href={collab.contentUrl(a.id, true)} className="min-w-0 flex-[1_1_160px] font-medium [overflow-wrap:anywhere] text-fg underline decoration-hair underline-offset-2 hover:text-accent" download={a.name}>
+      <a
+        href={collab.contentUrl(a.id, true)}
+        className="min-w-0 flex-[1_1_160px] font-medium [overflow-wrap:anywhere] text-fg underline decoration-hair underline-offset-2 hover:text-accent"
+        download={a.name}
+      >
         {a.name}
       </a>
       <span className="font-mono text-[12px] text-muted tabular">{bytes(a.size_bytes)}</span>
@@ -173,12 +191,18 @@ function AttachmentRow({ a, onRemoved }: { a: Attachment; onRemoved: () => void 
         <button
           className="text-[12px] text-muted underline hover:text-danger"
           disabled={remove.isPending}
-          onClick={() => window.confirm(t("configurazione.collab.confirmDeleteAttachment", { name: a.name })) && remove.mutate()}
+          onClick={() =>
+            window.confirm(t("configurazione.collab.confirmDeleteAttachment", { name: a.name })) && remove.mutate()
+          }
         >
           {t("configurazione.common.elimina")}
         </button>
       )}
-      {remove.error && <span className="basis-full"><ErrorNote error={remove.error} /></span>}
+      {remove.error && (
+        <span className="basis-full">
+          <ErrorNote error={remove.error} />
+        </span>
+      )}
     </li>
   );
 }
@@ -189,7 +213,14 @@ function Previews({ items }: { items: Attachment[] }) {
   return (
     <div className="flex flex-wrap gap-2">
       {imgs.map((a) => (
-        <a key={a.id} href={collab.contentUrl(a.id)} target="_blank" rel="noopener" className="block border border-hair hover:border-accent" title={a.name}>
+        <a
+          key={a.id}
+          href={collab.contentUrl(a.id)}
+          target="_blank"
+          rel="noopener"
+          className="block border border-hair hover:border-accent"
+          title={a.name}
+        >
           <img
             src={collab.contentUrl(a.id)}
             alt={a.name}
@@ -236,7 +267,9 @@ export function Attachments({ refKey }: { refKey: string }) {
       onDrop={onDrop}
       aria-label={t("configurazione.collab.allegati")}
     >
-      <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length || ""}</span>}>{t("configurazione.collab.allegati")}</SectionTitle>
+      <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length || ""}</span>}>
+        {t("configurazione.collab.allegati")}
+      </SectionTitle>
       <ErrorNote error={list.error} />
       <Previews items={items} />
       {items.length > 0 && (
@@ -246,7 +279,9 @@ export function Attachments({ refKey }: { refKey: string }) {
           ))}
         </ul>
       )}
-      {list.data && items.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t("configurazione.collab.nessunAllegato")}</p>}
+      {list.data && items.length === 0 && (
+        <p className="m-0 text-[12.5px] text-muted">{t("configurazione.collab.nessunAllegato")}</p>
+      )}
       <Jobs jobs={jobs} dismiss={dismiss} />
       {canUpload && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -368,7 +403,12 @@ export function MentionBox({
         onBlur={() => window.setTimeout(() => setQuery(null), 150)}
       />
       {suggestions.length > 0 && (
-        <ul id={listId} role="listbox" aria-label={t("configurazione.collab.personeDaMenzionare")} className="absolute inset-x-0 top-full z-30 m-0 list-none border border-rule bg-bg p-0">
+        <ul
+          id={listId}
+          role="listbox"
+          aria-label={t("configurazione.collab.personeDaMenzionare")}
+          className="absolute inset-x-0 top-full z-30 m-0 list-none border border-rule bg-bg p-0"
+        >
           {suggestions.map((m, i) => (
             <li
               key={m.id}
@@ -383,7 +423,9 @@ export function MentionBox({
             >
               <Initials name={m.display_name} />
               <span className="flex-1">{m.display_name}</span>
-              {m.member_type === "requester" && <span className="text-[11.5px] text-muted">{t("configurazione.collab.portale")}</span>}
+              {m.member_type === "requester" && (
+                <span className="text-[11.5px] text-muted">{t("configurazione.collab.portale")}</span>
+              )}
             </li>
           ))}
         </ul>
@@ -416,14 +458,24 @@ export function CommentItem({ c, members, refKey }: { c: Comment; members: Membe
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
           <span className="font-semibold text-fg">{c.author_name}</span>
-          <time dateTime={c.created_at} title={full(c.created_at)} className="text-muted">{ago(c.created_at)}</time>
+          <time dateTime={c.created_at} title={full(c.created_at)} className="text-muted">
+            {ago(c.created_at)}
+          </time>
           {c.edited_at && (
-            <span className="text-muted" title={t("configurazione.collab.editedOn", { date: full(c.edited_at) })}>{t("configurazione.collab.modificato")}</span>
+            <span className="text-muted" title={t("configurazione.collab.editedOn", { date: full(c.edited_at) })}>
+              {t("configurazione.collab.modificato")}
+            </span>
           )}
           {!editing && (c.can_edit || c.can_delete) && (
             <span className="ml-auto flex gap-3">
               {c.can_edit && (
-                <button className="text-muted underline hover:text-fg" onClick={() => { setDraft(c.body); setEditing(true); }}>
+                <button
+                  className="text-muted underline hover:text-fg"
+                  onClick={() => {
+                    setDraft(c.body);
+                    setEditing(true);
+                  }}
+                >
                   {t("configurazione.common.modifica")}
                 </button>
               )}
@@ -449,8 +501,12 @@ export function CommentItem({ c, members, refKey }: { c: Comment; members: Membe
           >
             <MentionBox value={draft} onChange={setDraft} onSubmit={() => save.mutate()} members={members} autoFocus />
             <div className="flex gap-2">
-              <button className="btn btn-primary py-1" disabled={save.isPending || !draft.trim()}>{t("configurazione.common.salva")}</button>
-              <button type="button" className="btn py-1" onClick={() => setEditing(false)}>{t("configurazione.common.annulla")}</button>
+              <button className="btn btn-primary py-1" disabled={save.isPending || !draft.trim()}>
+                {t("configurazione.common.salva")}
+              </button>
+              <button type="button" className="btn py-1" onClick={() => setEditing(false)}>
+                {t("configurazione.common.annulla")}
+              </button>
             </div>
             <ErrorNote error={save.error} />
           </form>
@@ -489,7 +545,9 @@ export function Comments({ refKey }: { refKey: string }) {
   const ref = useScrollToHash<HTMLElement>("commenti", !!list.data);
   return (
     <section ref={ref} id="commenti" className="flex flex-col gap-2" aria-label={t("configurazione.collab.commenti")}>
-      <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length || ""}</span>}>{t("configurazione.collab.commenti")}</SectionTitle>
+      <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length || ""}</span>}>
+        {t("configurazione.collab.commenti")}
+      </SectionTitle>
       <ErrorNote error={list.error} />
       {items.length > 0 && (
         <ol className="m-0 flex list-none flex-col p-0">
@@ -498,7 +556,9 @@ export function Comments({ refKey }: { refKey: string }) {
           ))}
         </ol>
       )}
-      {list.data && items.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t("configurazione.collab.nessunCommentoScriviIl")}</p>}
+      {list.data && items.length === 0 && (
+        <p className="m-0 text-[12.5px] text-muted">{t("configurazione.collab.nessunCommentoScriviIl")}</p>
+      )}
       <CommentComposer refKey={refKey} />
     </section>
   );
@@ -510,7 +570,11 @@ export function CommentComposer({ refKey, autoFocus }: { refKey: string; autoFoc
   const qc = useQueryClient();
   const { canComment } = usePerms();
   const members = useQuery({ queryKey: ["members"], queryFn: api.members, staleTime: 300_000, enabled: canComment });
-  const atts = useQuery({ queryKey: ["attachments", refKey], queryFn: () => collab.attachments(refKey), enabled: canComment });
+  const atts = useQuery({
+    queryKey: ["attachments", refKey],
+    queryFn: () => collab.attachments(refKey),
+    enabled: canComment,
+  });
   const { jobs, upload, dismiss } = useUploader(refKey, atts.data?.max_bytes);
   const [body, setBody] = useState("");
   const [files, setFiles] = useState<File[]>([]);
@@ -528,7 +592,8 @@ export function CommentComposer({ refKey, autoFocus }: { refKey: string; autoFoc
   const submit = () => {
     if (body.trim() && !send.isPending) send.mutate();
   };
-  if (!canComment) return <p className="m-0 text-[12.5px] text-muted">{t("configurazione.collab.puoiLeggereICommenti")}</p>;
+  if (!canComment)
+    return <p className="m-0 text-[12.5px] text-muted">{t("configurazione.collab.puoiLeggereICommenti")}</p>;
   return (
     <form
       className="flex flex-col gap-2 pt-1"
@@ -537,7 +602,9 @@ export function CommentComposer({ refKey, autoFocus }: { refKey: string; autoFoc
         submit();
       }}
     >
-      <label className="sr-only" htmlFor={`commento-${refKey}`}>{t("configurazione.collab.nuovoCommento")}</label>
+      <label className="sr-only" htmlFor={`commento-${refKey}`}>
+        {t("configurazione.collab.nuovoCommento")}
+      </label>
       <MentionBox
         id={`commento-${refKey}`}
         value={body}
@@ -554,7 +621,12 @@ export function CommentComposer({ refKey, autoFocus }: { refKey: string; autoFoc
             <li key={i} className="inline-flex items-center gap-1.5 border border-hair px-2 py-0.5 text-[12px]">
               <span className="min-w-0 [overflow-wrap:anywhere]">{f.name}</span>
               <span className="font-mono text-muted tabular">{bytes(f.size)}</span>
-              <button type="button" aria-label={t("configurazione.collab.removeFile", { name: f.name })} className="text-muted hover:text-danger" onClick={() => setFiles((fs) => fs.filter((_, j) => j !== i))}>
+              <button
+                type="button"
+                aria-label={t("configurazione.collab.removeFile", { name: f.name })}
+                className="text-muted hover:text-danger"
+                onClick={() => setFiles((fs) => fs.filter((_, j) => j !== i))}
+              >
                 ×
               </button>
             </li>
@@ -566,9 +638,7 @@ export function CommentComposer({ refKey, autoFocus }: { refKey: string; autoFoc
           {send.isPending ? t("configurazione.collab.invio") : t("configurazione.collab.commenta")}
         </button>
         <UploadButtons label={t("configurazione.collab.allega")} onFiles={(f) => setFiles((fs) => [...fs, ...f])} />
-        <span className="hidden text-[12px] text-muted md:inline">
-          {t("ondata2.c.comments.helpSend")}
-        </span>
+        <span className="hidden text-[12px] text-muted md:inline">{t("ondata2.c.comments.helpSend")}</span>
       </div>
       <ErrorNote error={send.error} />
       <Jobs jobs={jobs} dismiss={dismiss} />

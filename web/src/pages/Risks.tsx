@@ -11,8 +11,27 @@ import { PageHeader, useMe } from "../shell";
 import { reads, type ModuleRead } from "../letture";
 import { useNorme } from "../norme";
 import { ErrorNote, SectionTitle, date, Loading, useInvioUnico } from "../ui";
-import { riskApi, type Cell, type Contract, type Dashboard, type IncidentItem, type Notification, type Provider, type RiskFilter, type RiskItem } from "../riskApi";
-import { Countdown, Heatmap, ScoreBadge, dateTime, fromLocalInput, toLocalInput, hasPerm, type HeatArrow } from "./riskUi";
+import {
+  riskApi,
+  type Cell,
+  type Contract,
+  type Dashboard,
+  type IncidentItem,
+  type Notification,
+  type Provider,
+  type RiskFilter,
+  type RiskItem,
+} from "../riskApi";
+import {
+  Countdown,
+  Heatmap,
+  ScoreBadge,
+  dateTime,
+  fromLocalInput,
+  toLocalInput,
+  hasPerm,
+  type HeatArrow,
+} from "./riskUi";
 import { useTypeNames } from "../typesApi";
 import { tr, type Key } from "../i18n/core";
 import { Trans } from "../i18n/Trans";
@@ -80,14 +99,26 @@ export function RisksPage({ tab: asked }: { tab: RiskTab }) {
       <div className="flex min-w-0 flex-col gap-8 px-4 py-6 md:px-7">
         {denied && <p className="m-0 max-w-3xl text-muted">{tr("letture.tab.denied", { perm: tr(denied.name) })}</p>}
         {tab === "cruscotto" && <DashboardTab />}
-        {tab === "rischi" && <RisksTab canCreate={hasPerm(perms, "risk.admin") || hasPerm(perms, "element.write") || hasPerm(perms, "risk.report")} admin={hasPerm(perms, "risk.admin")} />}
+        {tab === "rischi" && (
+          <RisksTab
+            canCreate={hasPerm(perms, "risk.admin") || hasPerm(perms, "element.write") || hasPerm(perms, "risk.report")}
+            admin={hasPerm(perms, "risk.admin")}
+          />
+        )}
         {tab === "fornitori" && !denied && <ProvidersTab canEdit={hasPerm(perms, "risk.admin")} />}
         {tab === "entita" && !denied && (
           <Suspense fallback={<Loading className="text-muted" />}>
             <EntitiesTab />
           </Suspense>
         )}
-        {tab === "incidenti" && <IncidentsTab canReport={hasPerm(perms, "element.write") || hasPerm(perms, "incident.manage") || hasPerm(perms, "risk.report")} manage={hasPerm(perms, "incident.manage")} />}
+        {tab === "incidenti" && (
+          <IncidentsTab
+            canReport={
+              hasPerm(perms, "element.write") || hasPerm(perms, "incident.manage") || hasPerm(perms, "risk.report")
+            }
+            manage={hasPerm(perms, "incident.manage")}
+          />
+        )}
         {tab === "configurazione" && (
           <Suspense fallback={<Loading className="text-muted" />}>
             <RiskConfig />
@@ -106,7 +137,11 @@ function DashboardTab() {
   const [mode, setMode] = useState<"residual" | "inherent">("residual");
   const [cell, setCell] = useState<Cell | null>(null);
   const perms = useMe().data?.active_tenant?.permissions ?? [];
-  const reg = useQuery({ queryKey: ["risk", "register", { fase: "aperti" }], queryFn: () => riskApi.risks({ fase: "aperti" }), enabled: reads(perms, "risk.read") });
+  const reg = useQuery({
+    queryKey: ["risk", "register", { fase: "aperti" }],
+    queryFn: () => riskApi.risks({ fase: "aperti" }),
+    enabled: reads(perms, "risk.read"),
+  });
   const d = dash.data;
   // Ogni riquadro con la lettura del suo modulo: quelli che non si leggono non ci sono.
   const sees = d?.sees ?? { risks: true, incidents: true, providers: true };
@@ -120,8 +155,17 @@ function DashboardTab() {
       })
     : [];
   const arrows: HeatArrow[] = inCell
-    .filter((r) => r.inherent && r.residual && (r.inherent.likelihood !== r.residual.likelihood || r.inherent.impact !== r.residual.impact))
-    .map((r) => ({ key: r.key, from: { l: r.inherent!.likelihood, i: r.inherent!.impact }, to: { l: r.residual!.likelihood, i: r.residual!.impact } }));
+    .filter(
+      (r) =>
+        r.inherent &&
+        r.residual &&
+        (r.inherent.likelihood !== r.residual.likelihood || r.inherent.impact !== r.residual.impact),
+    )
+    .map((r) => ({
+      key: r.key,
+      from: { l: r.inherent!.likelihood, i: r.inherent!.impact },
+      to: { l: r.residual!.likelihood, i: r.residual!.impact },
+    }));
   return (
     <>
       {d.can.report_risk && (
@@ -131,103 +175,167 @@ function DashboardTab() {
           </Link>
         </div>
       )}
-      {sees.risks && <div className="grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)]">
-        <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.risks.heatmap")}>
-          <SectionTitle
-            aside={
-              <span role="group" aria-label={tr("governance.risks.rischio")} className="flex gap-3 text-[12.5px]">
-                {(["residual", "inherent"] as const).map((m) => (
-                  <button
-                    key={m}
-                    aria-pressed={mode === m}
-                    className={mode === m ? "font-semibold text-fg underline" : "text-muted hover:text-fg"}
-                    onClick={() => {
-                      setMode(m);
-                      setCell(null);
-                    }}
-                  >
-                    {m === "residual" ? tr("governance.risks.residuo") : tr("governance.risks.inerente")}
-                  </button>
-                ))}
-              </span>
-            }
-          >{tr("governance.risks.heatmap_rischi_aperti", { count: d.open_risks })}</SectionTitle>
-          {d.heatmap ? (
-            <Heatmap
-              matrix={d.heatmap.matrix}
-              cells={mode === "residual" ? d.heatmap.residual : d.heatmap.inherent}
-              selected={cell ? { l: cell.likelihood, i: cell.impact } : null}
-              onSelect={setCell}
-              label={mode === "residual" ? tr("governance.requirements.rischio_residuo") : tr("governance.riskdetail.rischio_inerente")}
-              arrows={arrows}
-            />
-          ) : (
-            <p className="m-0 text-muted">{tr("governance.risks.nessuna_matrice_configurata")}</p>
-          )}
-          {cell && (
-            <div className="flex flex-col gap-1" aria-label={tr("governance.risks.rischi_della_cella", { likelihood: cell.likelihood, impact: cell.impact })}>
-              <p className="m-0 text-[12.5px] text-muted">
-                <span className="label mr-2">
-                  {cell.likelihood} × {cell.impact}
+      {sees.risks && (
+        <div className="grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)]">
+          <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.risks.heatmap")}>
+            <SectionTitle
+              aside={
+                <span role="group" aria-label={tr("governance.risks.rischio")} className="flex gap-3 text-[12.5px]">
+                  {(["residual", "inherent"] as const).map((m) => (
+                    <button
+                      key={m}
+                      aria-pressed={mode === m}
+                      className={mode === m ? "font-semibold text-fg underline" : "text-muted hover:text-fg"}
+                      onClick={() => {
+                        setMode(m);
+                        setCell(null);
+                      }}
+                    >
+                      {m === "residual" ? tr("governance.risks.residuo") : tr("governance.risks.inerente")}
+                    </button>
+                  ))}
                 </span>
-                {tr("governance.risks.n_rischi", { count: cell.count })}{" "}{tr("governance.risks.nella_vista")}{" "}{mode === "residual" ? tr("governance.risks.residua") : tr("governance.risks.inerente")}
-                {arrows.length > 0 ? tr("governance.risks.le_frecce_vanno_dall_inerente") : "."}
-              </p>
-              {inCell.length > 0 ? (
-                <ul className="m-0 flex list-none flex-col p-0">
-                  {inCell.map((r) => (
-                    <li key={r.key} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5 text-[13px]">
-                      <Link to="/e/$key" params={{ key: r.key }} className="w-16 shrink-0 font-mono text-[12px] text-accent no-underline hover:underline">
-                        {r.key}
-                      </Link>
-                      <span className="min-w-[11rem] flex-1">{r.title}</span>
-                      <span className="inline-flex items-center gap-1.5 text-[12px]" aria-label={tr("governance.risks.da_inerente_a_residuo")}>
-                        <ScoreBadge score={r.inherent} compact />
-                        <span aria-hidden="true">→</span>
-                        <ScoreBadge score={r.residual} compact />
-                      </span>
-                      <span className="text-[12px] text-muted">{r.phase}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="m-0 text-[13px]">
-                  {cell.keys.map((k, i) => (
-                    <span key={k}>
-                      {i > 0 && ", "}
-                      <Link to="/e/$key" params={{ key: k }} className="font-mono text-accent no-underline hover:underline">
-                        {k}
-                      </Link>
-                    </span>
-                  ))}
+              }
+            >
+              {tr("governance.risks.heatmap_rischi_aperti", { count: d.open_risks })}
+            </SectionTitle>
+            {d.heatmap ? (
+              <Heatmap
+                matrix={d.heatmap.matrix}
+                cells={mode === "residual" ? d.heatmap.residual : d.heatmap.inherent}
+                selected={cell ? { l: cell.likelihood, i: cell.impact } : null}
+                onSelect={setCell}
+                label={
+                  mode === "residual"
+                    ? tr("governance.requirements.rischio_residuo")
+                    : tr("governance.riskdetail.rischio_inerente")
+                }
+                arrows={arrows}
+              />
+            ) : (
+              <p className="m-0 text-muted">{tr("governance.risks.nessuna_matrice_configurata")}</p>
+            )}
+            {cell && (
+              <div
+                className="flex flex-col gap-1"
+                aria-label={tr("governance.risks.rischi_della_cella", {
+                  likelihood: cell.likelihood,
+                  impact: cell.impact,
+                })}
+              >
+                <p className="m-0 text-[12.5px] text-muted">
+                  <span className="label mr-2">
+                    {cell.likelihood} × {cell.impact}
+                  </span>
+                  {tr("governance.risks.n_rischi", { count: cell.count })} {tr("governance.risks.nella_vista")}{" "}
+                  {mode === "residual" ? tr("governance.risks.residua") : tr("governance.risks.inerente")}
+                  {arrows.length > 0 ? tr("governance.risks.le_frecce_vanno_dall_inerente") : "."}
                 </p>
-              )}
-            </div>
-          )}
-        </section>
-        <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.risks.rischi_oltre_la_soglia")}>
-          <SectionTitle aside={<Link to="/rischi" search={{ tab: "rischi", oltre: true }} className="text-[12px] text-accent">{tr("governance.risks.registro")}</Link>}>{tr("governance.risks.oltre_la_soglia_di_attenzione")}</SectionTitle>
-          {d.over_threshold.length > 0 && <p className="m-0 text-muted">{tr("testing.qa.riskBases", { verified: d.over_threshold.filter(r=>r.residual).length, pending: d.over_threshold.filter(r=>!r.residual).length })}</p>}
-          <RiskRows items={d.over_threshold} empty={tr("governance.risks.nessun_rischio_aperto_oltre_la")} />
-          {d.overdue.length > 0 && (
-            <>
-              <SectionTitle>{tr("governance.risks.revisioni_e_trattamenti_scaduti")}</SectionTitle>
-              <RiskRows items={d.overdue} empty="" />
-            </>
-          )}
-        </section>
-      </div>}
+                {inCell.length > 0 ? (
+                  <ul className="m-0 flex list-none flex-col p-0">
+                    {inCell.map((r) => (
+                      <li
+                        key={r.key}
+                        className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5 text-[13px]"
+                      >
+                        <Link
+                          to="/e/$key"
+                          params={{ key: r.key }}
+                          className="w-16 shrink-0 font-mono text-[12px] text-accent no-underline hover:underline"
+                        >
+                          {r.key}
+                        </Link>
+                        <span className="min-w-[11rem] flex-1">{r.title}</span>
+                        <span
+                          className="inline-flex items-center gap-1.5 text-[12px]"
+                          aria-label={tr("governance.risks.da_inerente_a_residuo")}
+                        >
+                          <ScoreBadge score={r.inherent} compact />
+                          <span aria-hidden="true">→</span>
+                          <ScoreBadge score={r.residual} compact />
+                        </span>
+                        <span className="text-[12px] text-muted">{r.phase}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="m-0 text-[13px]">
+                    {cell.keys.map((k, i) => (
+                      <span key={k}>
+                        {i > 0 && ", "}
+                        <Link
+                          to="/e/$key"
+                          params={{ key: k }}
+                          className="font-mono text-accent no-underline hover:underline"
+                        >
+                          {k}
+                        </Link>
+                      </span>
+                    ))}
+                  </p>
+                )}
+              </div>
+            )}
+          </section>
+          <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.risks.rischi_oltre_la_soglia")}>
+            <SectionTitle
+              aside={
+                <Link to="/rischi" search={{ tab: "rischi", oltre: true }} className="text-[12px] text-accent">
+                  {tr("governance.risks.registro")}
+                </Link>
+              }
+            >
+              {tr("governance.risks.oltre_la_soglia_di_attenzione")}
+            </SectionTitle>
+            {d.over_threshold.length > 0 && (
+              <p className="m-0 text-muted">
+                {tr("testing.qa.riskBases", {
+                  verified: d.over_threshold.filter((r) => r.residual).length,
+                  pending: d.over_threshold.filter((r) => !r.residual).length,
+                })}
+              </p>
+            )}
+            <RiskRows items={d.over_threshold} empty={tr("governance.risks.nessun_rischio_aperto_oltre_la")} />
+            {d.overdue.length > 0 && (
+              <>
+                <SectionTitle>{tr("governance.risks.revisioni_e_trattamenti_scaduti")}</SectionTitle>
+                <RiskRows items={d.overdue} empty="" />
+              </>
+            )}
+          </section>
+        </div>
+      )}
       <div className="grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-2">
-        {sees.incidents && <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.risks.incidenti_aperti")}>
-          <SectionTitle aside={<Link to="/rischi" search={{ tab: "incidenti" }} className="text-[12px] text-accent">{tr("governance.risks.tutti")}</Link>}>{tr("governance.risks.incidenti_aperti_notifiche_in_scadenza")}</SectionTitle>
-          <OpenNotifications items={d.open_notifications} />
-          <IncidentRows items={d.open_incidents} empty={tr("governance.risks.nessun_incidente_aperto")} />
-        </section>}
-        {sees.providers && <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.risks.fornitori_critici")}>
-          <SectionTitle aside={<Link to="/rischi" search={{ tab: "fornitori" }} className="text-[12px] text-accent">{tr("governance.risks.fornitori", { count: d.providers })}</Link>}>{tr("governance.risks.fornitori_critici_e_contratti_in")}</SectionTitle>
-          <ProviderRows items={d.critical_providers} empty={tr("governance.risks.nessun_fornitore_critico")} />
-          <ExpiringContracts items={d.expiring_contracts} settings={d.settings} />
-        </section>}
+        {sees.incidents && (
+          <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.risks.incidenti_aperti")}>
+            <SectionTitle
+              aside={
+                <Link to="/rischi" search={{ tab: "incidenti" }} className="text-[12px] text-accent">
+                  {tr("governance.risks.tutti")}
+                </Link>
+              }
+            >
+              {tr("governance.risks.incidenti_aperti_notifiche_in_scadenza")}
+            </SectionTitle>
+            <OpenNotifications items={d.open_notifications} />
+            <IncidentRows items={d.open_incidents} empty={tr("governance.risks.nessun_incidente_aperto")} />
+          </section>
+        )}
+        {sees.providers && (
+          <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.risks.fornitori_critici")}>
+            <SectionTitle
+              aside={
+                <Link to="/rischi" search={{ tab: "fornitori" }} className="text-[12px] text-accent">
+                  {tr("governance.risks.fornitori", { count: d.providers })}
+                </Link>
+              }
+            >
+              {tr("governance.risks.fornitori_critici_e_contratti_in")}
+            </SectionTitle>
+            <ProviderRows items={d.critical_providers} empty={tr("governance.risks.nessun_fornitore_critico")} />
+            <ExpiringContracts items={d.expiring_contracts} settings={d.settings} />
+          </section>
+        )}
       </div>
     </>
   );
@@ -238,8 +346,15 @@ function RiskRows({ items, empty }: { items: RiskItem[]; empty: string }) {
   return (
     <ul className="m-0 flex list-none flex-col p-0">
       {items.map((r) => (
-        <li key={r.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5 text-[13px]">
-          <Link to="/e/$key" params={{ key: r.key }} className="w-16 shrink-0 font-mono text-[12px] text-accent no-underline hover:underline">
+        <li
+          key={r.id}
+          className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5 text-[13px]"
+        >
+          <Link
+            to="/e/$key"
+            params={{ key: r.key }}
+            className="w-16 shrink-0 font-mono text-[12px] text-accent no-underline hover:underline"
+          >
             {r.key}
           </Link>
           <span className="min-w-[11rem] flex-1">{r.title}</span>
@@ -255,10 +370,17 @@ function RiskRows({ items, empty }: { items: RiskItem[]; empty: string }) {
 function OpenNotifications({ items }: { items: Notification[] }) {
   if (items.length === 0) return null;
   return (
-    <ul className="m-0 flex list-none flex-col border-l-2 border-flag p-0 pl-3" aria-label={tr("governance.risks.notifiche_normative_da_inviare")}>
+    <ul
+      className="m-0 flex list-none flex-col border-l-2 border-flag p-0 pl-3"
+      aria-label={tr("governance.risks.notifiche_normative_da_inviare")}
+    >
       {items.slice(0, 8).map((n) => (
         <li key={n.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-1 text-[13px]">
-          <Link to="/e/$key" params={{ key: n.incident_key }} className="font-mono text-[12px] text-accent no-underline hover:underline">
+          <Link
+            to="/e/$key"
+            params={{ key: n.incident_key }}
+            className="font-mono text-[12px] text-accent no-underline hover:underline"
+          >
             {n.incident_key}
           </Link>
           <span className="min-w-[11rem] flex-1">
@@ -276,8 +398,15 @@ function IncidentRows({ items, empty }: { items: IncidentItem[]; empty: string }
   return (
     <ul className="m-0 flex list-none flex-col p-0">
       {items.map((x) => (
-        <li key={x.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5 text-[13px]">
-          <Link to="/e/$key" params={{ key: x.key }} className="w-16 shrink-0 font-mono text-[12px] text-accent no-underline hover:underline">
+        <li
+          key={x.id}
+          className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5 text-[13px]"
+        >
+          <Link
+            to="/e/$key"
+            params={{ key: x.key }}
+            className="w-16 shrink-0 font-mono text-[12px] text-accent no-underline hover:underline"
+          >
             {x.key}
           </Link>
           <span className="min-w-[11rem] flex-1">
@@ -285,13 +414,21 @@ function IncidentRows({ items, empty }: { items: IncidentItem[]; empty: string }
             {x.impacted.length > 0 && <span className="text-muted"> · {x.impacted.join(", ")}</span>}
           </span>
           {x.major && (
-            <span className="border border-flag px-1 text-[10.5px] font-semibold text-flag" title={x.outcomes.join(", ")}>
+            <span
+              className="border border-flag px-1 text-[10.5px] font-semibold text-flag"
+              title={x.outcomes.join(", ")}
+            >
               {x.outcomes.map((o) => o.split(" · ")[0]).join(" · ")}
             </span>
           )}
           <span className="text-[12px] text-muted">{x.phase}</span>
           {x.resolved_at && x.phase_category !== "done" && x.phase_category !== "cancelled" && (
-            <span className="border border-rule px-1 text-[10.5px] font-semibold" title={tr("governance.risks.risolto_il_ma_ancora_in", { date: date(x.resolved_at), phase: x.phase })}>{tr("governance.risks.risolto_da_chiudere")}</span>
+            <span
+              className="border border-rule px-1 text-[10.5px] font-semibold"
+              title={tr("governance.risks.risolto_il_ma_ancora_in", { date: date(x.resolved_at), phase: x.phase })}
+            >
+              {tr("governance.risks.risolto_da_chiudere")}
+            </span>
           )}
           <span className="text-[12px] text-muted tabular">{dateTime(x.detected_at)}</span>
         </li>
@@ -305,15 +442,26 @@ function ProviderRows({ items, empty }: { items: Provider[]; empty: string }) {
   return (
     <ul className="m-0 flex list-none flex-col p-0">
       {items.map((p) => (
-        <li key={p.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5 text-[13px]">
-          <Link to="/e/$key" params={{ key: p.key }} className="w-16 shrink-0 font-mono text-[12px] text-accent no-underline hover:underline">
+        <li
+          key={p.id}
+          className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5 text-[13px]"
+        >
+          <Link
+            to="/e/$key"
+            params={{ key: p.key }}
+            className="w-16 shrink-0 font-mono text-[12px] text-accent no-underline hover:underline"
+          >
             {p.key}
           </Link>
           <span className="min-w-[11rem] flex-1">
             <span className="font-medium">{p.name}</span>
             {p.critical && <span className="text-muted"> · {p.critical_reason}</span>}
           </span>
-          {p.next_contract_end && <span className="text-[12px] text-muted tabular">{tr("governance.risks.fine", { date: date(p.next_contract_end) })}</span>}
+          {p.next_contract_end && (
+            <span className="text-[12px] text-muted tabular">
+              {tr("governance.risks.fine", { date: date(p.next_contract_end) })}
+            </span>
+          )}
         </li>
       ))}
     </ul>
@@ -323,19 +471,32 @@ function ProviderRows({ items, empty }: { items: Provider[]; empty: string }) {
 function ExpiringContracts({ items, settings }: { items: Contract[]; settings: Dashboard["settings"] }) {
   return (
     <div className="flex flex-col gap-1">
-      <h4 className="label m-0 mt-2 text-muted">{tr("governance.risks.contratti_in_scadenza_preavviso_del", { contract_notice_days: settings.contract_notice_days })}</h4>
+      <h4 className="label m-0 mt-2 text-muted">
+        {tr("governance.risks.contratti_in_scadenza_preavviso_del", {
+          contract_notice_days: settings.contract_notice_days,
+        })}
+      </h4>
       {items.length === 0 ? (
         <p className="m-0 text-[12.5px] text-muted">{tr("governance.risks.nessun_contratto_in_scadenza")}</p>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
           {items.map((c) => (
-            <li key={c.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5 text-[13px]">
+            <li
+              key={c.id}
+              className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5 text-[13px]"
+            >
               <span className="font-mono text-[12px]">{c.reference}</span>
-              <Link to="/e/$key" params={{ key: c.provider_key }} className="min-w-0 flex-1 text-fg no-underline hover:underline">
+              <Link
+                to="/e/$key"
+                params={{ key: c.provider_key }}
+                className="min-w-0 flex-1 text-fg no-underline hover:underline"
+              >
                 {c.provider}
               </Link>
               <span className={`text-[12.5px] font-semibold tabular ${c.expired ? "text-danger" : "text-flag"}`}>
-                {c.expired ? tr("governance.risks.scaduto_il", { date: date(c.end_date) }) : tr("governance.risks.scade_il_g", { date: date(c.end_date), days_to_end: c.days_to_end ?? "" })}
+                {c.expired
+                  ? tr("governance.risks.scaduto_il", { date: date(c.end_date) })
+                  : tr("governance.risks.scade_il_g", { date: date(c.end_date), days_to_end: c.days_to_end ?? "" })}
               </span>
             </li>
           ))}
@@ -388,7 +549,15 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
           <span className="label">{tr("governance.risks.cerca")}</span>
-          <input className="field" value={q} onChange={(e) => { setQ(e.target.value); set("q", e.target.value); }} placeholder={tr("governance.risks.titolo_chiave_applicazione")} />
+          <input
+            className="field"
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              set("q", e.target.value);
+            }}
+            placeholder={tr("governance.risks.titolo_chiave_applicazione")}
+          />
         </label>
         <label className="flex w-40 flex-col gap-1">
           <span className="label">{tr("governance.risks.fase")}</span>
@@ -430,9 +599,15 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
           </Select>
         </label>
         <label className="flex items-center gap-2 pb-2 text-[13px]">
-          <input type="checkbox" checked={!!f.oltre_soglia} onChange={(e) => set("oltre_soglia", e.target.checked)} />{tr("governance.risks.oltre_la_soglia")}</label>
+          <input type="checkbox" checked={!!f.oltre_soglia} onChange={(e) => set("oltre_soglia", e.target.checked)} />
+          {tr("governance.risks.oltre_la_soglia")}
+        </label>
         <span className="ml-auto flex gap-2">
-          {!r?.partial && <a className="btn no-underline" href={riskApi.risksCSV(f)} download>{tr("governance.requirements.esporta_csv")}</a>}
+          {!r?.partial && (
+            <a className="btn no-underline" href={riskApi.risksCSV(f)} download>
+              {tr("governance.requirements.esporta_csv")}
+            </a>
+          )}
           {canCreate && (
             <button className="btn btn-primary" onClick={() => setCreating((v) => !v)}>
               {admin ? tn.create("risk", tr("governance.risks.rischio")) : tr("usabilita.b4.risk.segnala")}
@@ -442,16 +617,28 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
       </div>
       {creating && <NewRisk admin={admin} forKey={s.per} onDone={() => setCreating(false)} />}
       <ErrorNote error={reg.error} />
-      {r?.partial && <p className="m-0 max-w-3xl text-[13px] text-muted" data-testid="rischi-parziale">{tr("letture.risks.partial")}</p>}
-      {r && r.items.length === 0 && (f.q || f.livello || f.trattamento || f.categoria || f.oltre_soglia || (f.fase && f.fase !== "aperti") ? (
-        <p className="text-muted">{tr("governance.risks.nessun_rischio_con_questi_filtri")}</p>
-      ) : (
-        <EmptyState
-          title={tr("lavoro.vuoti.rischi.titolo")}
-          text={tr("lavoro.vuoti.rischi.testo")}
-          action={canCreate ? <button className="btn btn-primary" onClick={() => setCreating(true)}>{tr("lavoro.vuoti.rischi.azione")}</button> : undefined}
-        />
-      ))}
+      {r?.partial && (
+        <p className="m-0 max-w-3xl text-[13px] text-muted" data-testid="rischi-parziale">
+          {tr("letture.risks.partial")}
+        </p>
+      )}
+      {r &&
+        r.items.length === 0 &&
+        (f.q || f.livello || f.trattamento || f.categoria || f.oltre_soglia || (f.fase && f.fase !== "aperti") ? (
+          <p className="text-muted">{tr("governance.risks.nessun_rischio_con_questi_filtri")}</p>
+        ) : (
+          <EmptyState
+            title={tr("lavoro.vuoti.rischi.titolo")}
+            text={tr("lavoro.vuoti.rischi.testo")}
+            action={
+              canCreate ? (
+                <button className="btn btn-primary" onClick={() => setCreating(true)}>
+                  {tr("lavoro.vuoti.rischi.azione")}
+                </button>
+              ) : undefined
+            }
+          />
+        ))}
       {r && r.items.length > 0 && (
         <div className="min-w-0 overflow-x-auto">
           <table className="tab-schede ux-catalog w-full lg:min-w-[720px] border-collapse text-[13px]">
@@ -485,17 +672,33 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
                     <ScoreBadge score={it.inherent} matrix={r.matrix ?? undefined} compact />
                   </td>
                   <td data-l={tr("governance.riskdetail.residuo")} className="px-3 py-1.5">
-                    {it.residual ? <ScoreBadge score={it.residual} matrix={r.matrix ?? undefined} /> : <span className="text-muted">{tr("testing.qa.resPending")}</span>}
+                    {it.residual ? (
+                      <ScoreBadge score={it.residual} matrix={r.matrix ?? undefined} />
+                    ) : (
+                      <span className="text-muted">{tr("testing.qa.resPending")}</span>
+                    )}
                   </td>
                   <td data-l={tr("governance.riskdetail.trattamento")} className="px-3 py-1.5">
                     {it.treatment || "—"}
                     {it.treatment_due && it.treatment !== "accettare" && (
-                      <span className={`block text-[12px] tabular ${it.overdue ? "font-semibold text-danger" : "text-muted"}`}>{tr("governance.riskdetail.entro_2", { date: date(it.treatment_due) })}</span>
+                      <span
+                        className={`block text-[12px] tabular ${it.overdue ? "font-semibold text-danger" : "text-muted"}`}
+                      >
+                        {tr("governance.riskdetail.entro_2", { date: date(it.treatment_due) })}
+                      </span>
                     )}
-                    {it.acceptance !== "nessuna" && <span className="block text-[12px] text-muted">{tr("governance.risks.accettazione", { acceptance: it.acceptance })}</span>}
+                    {it.acceptance !== "nessuna" && (
+                      <span className="block text-[12px] text-muted">
+                        {tr("governance.risks.accettazione", { acceptance: it.acceptance })}
+                      </span>
+                    )}
                   </td>
-                  <td data-l={tr("governance.risks.fase")} className="px-3 py-1.5 text-muted">{it.phase}</td>
-                  <td data-l={tr("governance.riskdetail.titolare")} className="py-1.5 pl-3">{it.owner ?? <span className="text-muted">—</span>}</td>
+                  <td data-l={tr("governance.risks.fase")} className="px-3 py-1.5 text-muted">
+                    {it.phase}
+                  </td>
+                  <td data-l={tr("governance.riskdetail.titolare")} className="py-1.5 pl-3">
+                    {it.owner ?? <span className="text-muted">—</span>}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -512,12 +715,20 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
  */
 function RiskReported({ refKey, onAgain, onClose }: { refKey: string; onAgain: () => void; onClose: () => void }) {
   const roles = useQuery({ queryKey: roleKeys.of(refKey), queryFn: () => ruoliApi.roles(refKey), retry: false });
-  const slots = (roles.data?.roles ?? []).filter((s) => (s.key === "risk_committee" || s.key === "risk_owner") && s.holders.length > 0);
+  const slots = (roles.data?.roles ?? []).filter(
+    (s) => (s.key === "risk_committee" || s.key === "risk_owner") && s.holders.length > 0,
+  );
   const who = slots.map((s) => `${s.name} (${s.holders.map((h) => h.name).join(", ")})`).join(", ");
   return (
-    <div role="status" className="flex flex-col gap-2 border-l-2 border-ok pl-4 text-[13px]" data-testid="rischio-segnalato">
+    <div
+      role="status"
+      className="flex flex-col gap-2 border-l-2 border-ok pl-4 text-[13px]"
+      data-testid="rischio-segnalato"
+    >
       <p className="m-0 font-semibold">{tr("ondata2.a.segnala.fatto", { key: refKey })}</p>
-      {!roles.isPending && <p className="m-0">{who ? tr("ondata2.a.segnala.chi", { who }) : tr("ondata2.a.segnala.chiRiskManager")}</p>}
+      {!roles.isPending && (
+        <p className="m-0">{who ? tr("ondata2.a.segnala.chi", { who }) : tr("ondata2.a.segnala.chiRiskManager")}</p>
+      )}
       <div className="flex flex-wrap gap-2">
         <Link to="/e/$key" params={{ key: refKey }} className="btn btn-primary no-underline">
           {tr("ondata2.a.segnala.apri", { key: refKey })}
@@ -557,7 +768,9 @@ function NewRisk({ onDone, admin, forKey }: { onDone: () => void; admin: boolean
         matrix: m?.key,
         ...(l && i ? { inherent_likelihood: l, inherent_impact: i } : {}),
         owner_id: admin ? owner || undefined : undefined,
-        targets: [app, forKey].filter((x): x is string => !!x).length ? [app, forKey].filter((x): x is string => !!x) : undefined,
+        targets: [app, forKey].filter((x): x is string => !!x).length
+          ? [app, forKey].filter((x): x is string => !!x)
+          : undefined,
       }),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["risk"] });
@@ -598,16 +811,32 @@ function NewRisk({ onDone, admin, forKey }: { onDone: () => void; admin: boolean
       <div className="flex flex-wrap gap-3">
         <label className="flex min-w-0 flex-[2_1_320px] flex-col gap-1">
           <span className="label">{tr("governance.risks.rischio")}</span>
-          <input className="field" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder={tr("governance.risks.es_indisponibilita_del_fornitore_di")} />
+          <input
+            className="field"
+            required
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder={tr("governance.risks.es_indisponibilita_del_fornitore_di")}
+          />
         </label>
         <label className="flex min-w-0 flex-[1_1_180px] flex-col gap-1">
           <span className="label">{tr("governance.requirements.categoria")}</span>
-          <input className="field" value={category} onChange={(e) => setCategory(e.target.value)} placeholder={tr("governance.risks.es_terze_parti")} />
+          <input
+            className="field"
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            placeholder={tr("governance.risks.es_terze_parti")}
+          />
         </label>
       </div>
       <label className="flex flex-col gap-1">
         <span className="label">{tr("governance.risks.descrizione")}</span>
-        <textarea className="field min-h-16" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={tr("governance.risks.causa_evento_conseguenza")} />
+        <textarea
+          className="field min-h-16"
+          value={desc}
+          onChange={(e) => setDesc(e.target.value)}
+          placeholder={tr("governance.risks.causa_evento_conseguenza")}
+        />
       </label>
       <div className="flex flex-wrap gap-3">
         {(cfg.data?.matrices.length ?? 0) > 1 && (
@@ -655,11 +884,19 @@ function NewRisk({ onDone, admin, forKey }: { onDone: () => void; admin: boolean
           <EntitySelect kind="application" noneLabel="—" className="field" value={app} onChange={(v) => setApp(v)} />
         </label>
       </div>
-      {forKey && <p className="m-0 text-[13px]" data-testid="rischio-per">{tr("progetti.gestibili.risk.per", { key: forKey })}</p>}
+      {forKey && (
+        <p className="m-0 text-[13px]" data-testid="rischio-per">
+          {tr("progetti.gestibili.risk.per", { key: forKey })}
+        </p>
+      )}
       {!admin && <p className="m-0 text-[12.5px] text-muted">{tr("usabilita.b4.risk.nota")}</p>}
       <div className="flex gap-2">
-        <button className="btn btn-primary" disabled={create.isPending}>{admin ? tr("governance.risks.crea_il_rischio") : tr("usabilita.b4.risk.invia")}</button>
-        <button type="button" className="btn" onClick={onDone}>{tr("governance.compliance.annulla")}</button>
+        <button className="btn btn-primary" disabled={create.isPending}>
+          {admin ? tr("governance.risks.crea_il_rischio") : tr("usabilita.b4.risk.invia")}
+        </button>
+        <button type="button" className="btn" onClick={onDone}>
+          {tr("governance.compliance.annulla")}
+        </button>
       </div>
       <ErrorNote error={create.error} />
       {/* Con l'AI accesa: rischi simili già nel registro (ondata 5) e probabilità e impatto inerenti
@@ -669,8 +906,16 @@ function NewRisk({ onDone, admin, forKey }: { onDone: () => void; admin: boolean
         title={title}
         description={desc}
         fields={[
-          { key: "likelihood", name: tr("governance.riskdetail.probabilita_inerente"), options: (m?.likelihood ?? []).map((x) => ({ value: String(x.value), label: `${x.value} · ${x.name}` })) },
-          { key: "impact", name: tr("governance.riskdetail.impatto_inerente"), options: (m?.impact ?? []).map((x) => ({ value: String(x.value), label: `${x.value} · ${x.name}` })) },
+          {
+            key: "likelihood",
+            name: tr("governance.riskdetail.probabilita_inerente"),
+            options: (m?.likelihood ?? []).map((x) => ({ value: String(x.value), label: `${x.value} · ${x.name}` })),
+          },
+          {
+            key: "impact",
+            name: tr("governance.riskdetail.impatto_inerente"),
+            options: (m?.impact ?? []).map((x) => ({ value: String(x.value), label: `${x.value} · ${x.name}` })),
+          },
         ]}
         onAccept={(f) => {
           const n = Number(f.value);
@@ -689,23 +934,38 @@ function ProvidersTab({ canEdit }: { canEdit: boolean }) {
   const norme = useNorme();
   const [search, setSearch] = useState("");
   const [critical, setCritical] = useState(false);
-  const provs = useQuery({ queryKey: ["risk", "providers", search, critical], queryFn: () => riskApi.providers(search, critical) });
+  const provs = useQuery({
+    queryKey: ["risk", "providers", search, critical],
+    queryFn: () => riskApi.providers(search, critical),
+  });
   const contracts = useQuery({ queryKey: ["risk", "contracts", "expiring"], queryFn: () => riskApi.contracts(true) });
   const [creating, setCreating] = useState(false);
   return (
     <>
       <p className="m-0 max-w-3xl text-muted">
-        <Trans k="governance.risks.i_fornitori_di_servizi_ict_con" slots={{ critical: <span className="font-semibold">{tr("governance.risks.critico")}</span> }} />
+        <Trans
+          k="governance.risks.i_fornitori_di_servizi_ict_con"
+          slots={{ critical: <span className="font-semibold">{tr("governance.risks.critico")}</span> }}
+        />
       </p>
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
           <span className="label">{tr("governance.risks.cerca")}</span>
-          <input className="field" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr("governance.risks.nome_ragione_sociale_o_lei")} />
+          <input
+            className="field"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={tr("governance.risks.nome_ragione_sociale_o_lei")}
+          />
         </label>
         <label className="flex items-center gap-2 pb-2 text-[13px]">
-          <input type="checkbox" checked={critical} onChange={(e) => setCritical(e.target.checked)} />{tr("governance.risks.solo_critici")}</label>
+          <input type="checkbox" checked={critical} onChange={(e) => setCritical(e.target.checked)} />
+          {tr("governance.risks.solo_critici")}
+        </label>
         {canEdit && (
-          <button className="btn btn-primary ml-auto" onClick={() => setCreating((v) => !v)}>{tr("governance.risks.nuovo_fornitore")}</button>
+          <button className="btn btn-primary ml-auto" onClick={() => setCreating((v) => !v)}>
+            {tr("governance.risks.nuovo_fornitore")}
+          </button>
         )}
       </div>
       {creating && <NewProvider onDone={() => setCreating(false)} />}
@@ -726,7 +986,9 @@ function ProvidersTab({ canEdit }: { canEdit: boolean }) {
             <tbody>
               {provs.data.items.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="py-3 text-muted">{tr("governance.risks.nessun_fornitore")}</td>
+                  <td colSpan={6} className="py-3 text-muted">
+                    {tr("governance.risks.nessun_fornitore")}
+                  </td>
                 </tr>
               )}
               {provs.data.items.map((p) => (
@@ -739,18 +1001,33 @@ function ProvidersTab({ canEdit }: { canEdit: boolean }) {
                   <td className="px-3 py-1.5">
                     <span className="font-medium">{p.name}</span>
                     <span className="block text-[12px] text-muted">
-                      {[p.legal_name !== p.name ? p.legal_name : "", p.lei ? `LEI ${p.lei}` : "", p.is_intragroup ? "intragruppo" : ""].filter(Boolean).join(" · ")}
+                      {[
+                        p.legal_name !== p.name ? p.legal_name : "",
+                        p.lei ? `LEI ${p.lei}` : "",
+                        p.is_intragroup ? "intragruppo" : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </span>
                   </td>
                   <td className="px-3 py-1.5 font-mono text-[12px]">{p.country ?? "—"}</td>
                   <td className="px-3 py-1.5">{p.applications.join(", ") || <span className="text-muted">—</span>}</td>
                   <td className="px-3 py-1.5 tabular">
                     {p.contracts}
-                    {p.next_contract_end && <span className="block text-[12px] text-muted">{tr("governance.risks.fine", { date: date(p.next_contract_end) })}</span>}
+                    {p.next_contract_end && (
+                      <span className="block text-[12px] text-muted">
+                        {tr("governance.risks.fine", { date: date(p.next_contract_end) })}
+                      </span>
+                    )}
                   </td>
                   <td className="py-1.5 pl-3">
                     {p.critical ? (
-                      <span title={p.critical_reason} className="border border-flag px-1 text-[10.5px] font-semibold text-flag">{norme.dora ? tr("governance.risks.critico_dora") : tr("rischi.norme.criticoBreve")}</span>
+                      <span
+                        title={p.critical_reason}
+                        className="border border-flag px-1 text-[10.5px] font-semibold text-flag"
+                      >
+                        {norme.dora ? tr("governance.risks.critico_dora") : tr("rischi.norme.criticoBreve")}
+                      </span>
                     ) : (
                       <span className="text-muted">{tr("governance.risks.non_critico")}</span>
                     )}
@@ -763,7 +1040,9 @@ function ProvidersTab({ canEdit }: { canEdit: boolean }) {
       )}
       <section className="flex flex-col gap-2">
         <SectionTitle>{tr("governance.risks.contratti_in_scadenza")}</SectionTitle>
-        {contracts.data && contracts.data.items.length === 0 && <p className="m-0 text-[12.5px] text-muted">{tr("governance.risks.nessun_contratto_in_scadenza")}</p>}
+        {contracts.data && contracts.data.items.length === 0 && (
+          <p className="m-0 text-[12.5px] text-muted">{tr("governance.risks.nessun_contratto_in_scadenza")}</p>
+        )}
         {contracts.data?.items.map((c) => (
           <p key={c.id} className="m-0 flex flex-wrap gap-x-3 border-b border-hair py-1.5 text-[13px]">
             <span className="font-mono text-[12px]">{c.reference}</span>
@@ -771,7 +1050,9 @@ function ProvidersTab({ canEdit }: { canEdit: boolean }) {
               {c.provider}
             </Link>
             <span className={`font-semibold tabular ${c.expired ? "text-danger" : "text-flag"}`}>
-              {c.expired ? tr("governance.risks.scaduto") : tr("governance.risks.scade")}{" "}{tr("governance.risks.il", { date: date(c.end_date) })}</span>
+              {c.expired ? tr("governance.risks.scaduto") : tr("governance.risks.scade")}{" "}
+              {tr("governance.risks.il", { date: date(c.end_date) })}
+            </span>
           </p>
         ))}
       </section>
@@ -792,7 +1073,7 @@ function RegisterExport() {
     for (const c of cfg.data?.column_catalog ?? []) m.set(c.group, [...(m.get(c.group) ?? []), c]);
     return [...m.entries()];
   }, [cfg.data]);
-  const toggle = (k: string) => setPicked((cols.includes(k) ? cols.filter((x) => x !== k) : [...cols, k]));
+  const toggle = (k: string) => setPicked(cols.includes(k) ? cols.filter((x) => x !== k) : [...cols, k]);
   const same = cols.length === configured.length && cols.every((c, i) => c === configured[i]);
   return (
     <section className="flex flex-col gap-2" aria-label={tr("governance.risks.registro_delle_informazioni")}>
@@ -802,7 +1083,9 @@ function RegisterExport() {
             {open ? tr("governance.risks.chiudi_le_colonne") : tr("governance.risks.scegli_le_colonne")}
           </button>
         }
-      >{tr("governance.risks.registro_delle_informazioni")}</SectionTitle>
+      >
+        {tr("governance.risks.registro_delle_informazioni")}
+      </SectionTitle>
       <p className="m-0 max-w-3xl text-[13px] text-muted">{tr("governance.risks.export_in_csv_ispirato_alla")}</p>
       {open && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -829,7 +1112,9 @@ function RegisterExport() {
             <option value="entity_contract">{tr("entita.grain.entity_contract")}</option>
           </Select>
         </label>
-        <a className="btn btn-primary no-underline" href={riskApi.registerCSV(same ? [] : cols, grain)} download>{tr("governance.risks.esporta_il_registro_colonne", { length: cols.length })}</a>
+        <a className="btn btn-primary no-underline" href={riskApi.registerCSV(same ? [] : cols, grain)} download>
+          {tr("governance.risks.esporta_il_registro_colonne", { length: cols.length })}
+        </a>
       </div>
     </section>
   );
@@ -839,7 +1124,15 @@ function NewProvider({ onDone }: { onDone: () => void }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const apps = useQuery({ queryKey: ["applications"], queryFn: () => api.applications() });
-  const [f, setF] = useState({ name: "", legal_name: "", lei: "", country: "IT", provider_type: "", substitutability: "", app: "" });
+  const [f, setF] = useState({
+    name: "",
+    legal_name: "",
+    lei: "",
+    country: "IT",
+    provider_type: "",
+    substitutability: "",
+    app: "",
+  });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
   const create = useInvioUnico({
     mutationFn: () =>
@@ -887,7 +1180,12 @@ function NewProvider({ onDone }: { onDone: () => void }) {
       <div className="flex flex-wrap gap-3">
         <label className="flex min-w-0 flex-[1_1_200px] flex-col gap-1">
           <span className="label">{tr("governance.compliance.tipo")}</span>
-          <input className="field" value={f.provider_type} onChange={set("provider_type")} placeholder={tr("governance.risks.es_servizi_cloud")} />
+          <input
+            className="field"
+            value={f.provider_type}
+            onChange={set("provider_type")}
+            placeholder={tr("governance.risks.es_servizi_cloud")}
+          />
         </label>
         <label className="flex w-40 flex-col gap-1">
           <span className="label">{tr("governance.riskdetail.sostituibilita")}</span>
@@ -912,8 +1210,12 @@ function NewProvider({ onDone }: { onDone: () => void }) {
         </label>
       </div>
       <div className="flex gap-2">
-        <button className="btn btn-primary" disabled={create.isPending}>{tr("governance.risks.crea_il_fornitore")}</button>
-        <button type="button" className="btn" onClick={onDone}>{tr("governance.compliance.annulla")}</button>
+        <button className="btn btn-primary" disabled={create.isPending}>
+          {tr("governance.risks.crea_il_fornitore")}
+        </button>
+        <button type="button" className="btn" onClick={onDone}>
+          {tr("governance.compliance.annulla")}
+        </button>
       </div>
       <ErrorNote error={create.error} />
     </form>
@@ -932,7 +1234,10 @@ function IncidentsTab({ canReport, manage }: { canReport: boolean; manage: boole
   const setOpen = (v: boolean) => setQuery({ tutti: v ? undefined : true });
   const setMajor = (v: boolean) => setQuery({ gravi: v || undefined });
   const setSearch = (v: string) => setQuery({ cerca: v || undefined });
-  const list = useQuery({ queryKey: ["risk", "incidents", open, major, search], queryFn: () => riskApi.incidents({ aperti: open, gravi: major, q: search }) });
+  const list = useQuery({
+    queryKey: ["risk", "incidents", open, major, search],
+    queryFn: () => riskApi.incidents({ aperti: open, gravi: major, q: search }),
+  });
   const notices = useQuery({ queryKey: ["risk", "dashboard"], queryFn: riskApi.dashboard });
   const [creating, setCreating] = useState(false);
   // Una proposta da ServiceNow apre il modulo già compilato; la conferma passa da promote.
@@ -944,19 +1249,33 @@ function IncidentsTab({ canReport, manage }: { canReport: boolean; manage: boole
   return (
     <>
       <p className="m-0 max-w-3xl text-muted">
-        <Trans k="governance.risks.ogni_incidente_si_classifica_con_gli" slots={{ orange: <span className="font-semibold text-flag">{tr("governance.risks.arancione")}</span> }} />
+        <Trans
+          k="governance.risks.ogni_incidente_si_classifica_con_gli"
+          slots={{ orange: <span className="font-semibold text-flag">{tr("governance.risks.arancione")}</span> }}
+        />
       </p>
       {!manage && <ChiPuoFarlo perm="incident.manage" what={tr("chifacosa.what.incident")} />}
       {notices.data && <OpenNotifications items={notices.data.open_notifications} />}
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
           <span className="label">{tr("governance.risks.cerca")}</span>
-          <input className="field" value={text} onChange={(e) => { setText(e.target.value); setSearch(e.target.value); }} />
+          <input
+            className="field"
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              setSearch(e.target.value);
+            }}
+          />
         </label>
         <label className="flex items-center gap-2 pb-2 text-[13px]">
-          <input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} />{tr("governance.risks.solo_aperti")}</label>
+          <input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} />
+          {tr("governance.risks.solo_aperti")}
+        </label>
         <label className="flex items-center gap-2 pb-2 text-[13px]">
-          <input type="checkbox" checked={major} onChange={(e) => setMajor(e.target.checked)} />{tr("governance.risks.solo_gravi_o_significativi")}</label>
+          <input type="checkbox" checked={major} onChange={(e) => setMajor(e.target.checked)} />
+          {tr("governance.risks.solo_gravi_o_significativi")}
+        </label>
         {canReport && (
           <button
             className="btn btn-primary ml-auto"
@@ -969,7 +1288,9 @@ function IncidentsTab({ canReport, manage }: { canReport: boolean; manage: boole
           </button>
         )}
       </div>
-      {(creating || proposal) && <NewIncident key={proposal?.source.id ?? "nuovo"} proposal={proposal} onDone={close} />}
+      {(creating || proposal) && (
+        <NewIncident key={proposal?.source.id ?? "nuovo"} proposal={proposal} onDone={close} />
+      )}
       {canReport && (
         <ServiceNowProposals
           onCreate={(p) => {
@@ -980,7 +1301,11 @@ function IncidentsTab({ canReport, manage }: { canReport: boolean; manage: boole
         />
       )}
       <ErrorNote error={list.error} />
-      {list.data?.partial && <p className="m-0 max-w-3xl text-[13px] text-muted" data-testid="incidenti-parziale">{tr("letture.incidents.partial")}</p>}
+      {list.data?.partial && (
+        <p className="m-0 max-w-3xl text-[13px] text-muted" data-testid="incidenti-parziale">
+          {tr("letture.incidents.partial")}
+        </p>
+      )}
       {list.data && <IncidentRows items={list.data.items} empty={tr("governance.risks.nessun_incidente")} />}
     </>
   );
@@ -1000,7 +1325,10 @@ function NewIncident({ onDone, proposal }: { onDone: () => void; proposal?: SNPr
       const body = { title, description: desc, detected_at: fromLocalInput(detected), impacted: picked };
       // Da una proposta di ServiceNow: crea l'incidente di Regia e lo collega al record.
       return proposal
-        ? servicenowApi.promote(proposal.source.id, proposal.resolved_at ? { ...body, resolved_at: proposal.resolved_at } : body)
+        ? servicenowApi.promote(
+            proposal.source.id,
+            proposal.resolved_at ? { ...body, resolved_at: proposal.resolved_at } : body,
+          )
         : riskApi.createIncident(body);
     },
     onSuccess: (x) => {
@@ -1025,7 +1353,9 @@ function NewIncident({ onDone, proposal }: { onDone: () => void; proposal?: SNPr
               k="altro.servicenow.prop.fromSN"
               slots={{
                 number: proposal.source.url ? (
-                  <a className="font-mono" href={proposal.source.url} target="_blank" rel="noreferrer">{proposal.source.number}</a>
+                  <a className="font-mono" href={proposal.source.url} target="_blank" rel="noreferrer">
+                    {proposal.source.number}
+                  </a>
                 ) : (
                   <span className="font-mono">{proposal.source.number}</span>
                 ),
@@ -1038,11 +1368,23 @@ function NewIncident({ onDone, proposal }: { onDone: () => void; proposal?: SNPr
       <div className="flex flex-wrap gap-3">
         <label className="flex min-w-0 flex-[2_1_320px] flex-col gap-1">
           <span className="label">{tr("governance.risks.cosa_succede")}</span>
-          <input className="field" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder={tr("governance.risks.es_pagamenti_online_non_disponibili")} />
+          <input
+            className="field"
+            required
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder={tr("governance.risks.es_pagamenti_online_non_disponibili")}
+          />
         </label>
         <label className="flex w-56 flex-col gap-1">
           <span className="label">{tr("governance.riskdetail.rilevato_il")}</span>
-          <input className="field" type="datetime-local" required value={detected} onChange={(e) => setDetected(e.target.value)} />
+          <input
+            className="field"
+            type="datetime-local"
+            required
+            value={detected}
+            onChange={(e) => setDetected(e.target.value)}
+          />
         </label>
       </div>
       <label className="flex flex-col gap-1">
@@ -1060,7 +1402,9 @@ function NewIncident({ onDone, proposal }: { onDone: () => void; proposal?: SNPr
                 onChange={() => setPicked((p) => (p.includes(a.id) ? p.filter((x) => x !== a.id) : [...p, a.id]))}
               />
               {a.name}
-              {a.supports_critical_function && <span className="text-[10.5px] font-semibold text-flag">{norme.etichettaCritica()}</span>}
+              {a.supports_critical_function && (
+                <span className="text-[10.5px] font-semibold text-flag">{norme.etichettaCritica()}</span>
+              )}
             </label>
           ))}
         </div>
@@ -1069,7 +1413,9 @@ function NewIncident({ onDone, proposal }: { onDone: () => void; proposal?: SNPr
         <button className="btn btn-primary" disabled={create.isPending}>
           {proposal ? tr("altro.servicenow.prop.promote") : tr("governance.risks.registra_l_incidente")}
         </button>
-        <button type="button" className="btn" onClick={onDone}>{tr("governance.compliance.annulla")}</button>
+        <button type="button" className="btn" onClick={onDone}>
+          {tr("governance.compliance.annulla")}
+        </button>
       </div>
       <ErrorNote error={create.error} />
       {/* Con l'AI accesa: incidenti simili già aperti (ondata 5) e applicazioni impattate proposte,
@@ -1079,7 +1425,12 @@ function NewIncident({ onDone, proposal }: { onDone: () => void; proposal?: SNPr
         title={title}
         description={desc}
         fields={[
-          { key: "impacted", name: tr("governance.risks.applicazioni_impattate"), multi: true, options: (apps.data?.items ?? []).map((a) => ({ value: a.id, label: a.name })) },
+          {
+            key: "impacted",
+            name: tr("governance.risks.applicazioni_impattate"),
+            multi: true,
+            options: (apps.data?.items ?? []).map((a) => ({ value: a.id, label: a.name })),
+          },
         ]}
         onAccept={(f) => {
           const ids = Array.isArray(f.value) ? f.value.map(String) : [String(f.value)];

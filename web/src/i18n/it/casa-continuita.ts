@@ -3,5 +3,6 @@ import type { Source } from "../types";
 
 export default {
   "casa.indice.e.continuity.t": "Continuità operativa",
-  "casa.indice.e.continuity.d": "Categorie d'impatto della BIA, orizzonti, tipi di test, soglie e controlli che ricevono l'evidenza dei test.",
+  "casa.indice.e.continuity.d":
+    "Categorie d'impatto della BIA, orizzonti, tipi di test, soglie e controlli che ricevono l'evidenza dei test.",
 } satisfies Source;

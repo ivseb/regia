@@ -59,4 +59,3 @@ export function BriefSwitch({ brief, onChange }: { brief: boolean; onChange: (br
     </span>
   );
 }
-

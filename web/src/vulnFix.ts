@@ -22,7 +22,13 @@ export type Firma =
  * A che punto è la firma di una correzione: respinta, da firmare (con le firme raccolte e
  * quelle che servono), firmata (il livello firmato copre il verdetto) o non serve (verde).
  */
-export function statoFirma(f: { approval: string; verdict: string; approved_level: string; approvals: number; approvals_needed: number }): Firma {
+export function statoFirma(f: {
+  approval: string;
+  verdict: string;
+  approved_level: string;
+  approvals: number;
+  approvals_needed: number;
+}): Firma {
   if (f.approval === "rejected") return { kind: "rejected" };
   if (f.approval === "pending") {
     const needed = Math.max(1, f.approvals_needed || 1);
@@ -36,7 +42,9 @@ export function statoFirma(f: { approval: string; verdict: string; approved_leve
  * I motivi del verdetto divisi in due: quelli che pesano (rossi poi gialli, nell'ordine del
  * server) e quelli solo informativi (verdi). Un livello sconosciuto vale come informativo.
  */
-export function motiviInOrdine<T extends { level: string }>(reasons: T[] | null | undefined): { pesano: T[]; informativi: T[] } {
+export function motiviInOrdine<T extends { level: string }>(
+  reasons: T[] | null | undefined,
+): { pesano: T[]; informativi: T[] } {
   const xs = reasons ?? [];
   const pesano = [...xs.filter((r) => r.level === "red"), ...xs.filter((r) => r.level === "yellow")];
   return { pesano, informativi: xs.filter((r) => r.level !== "red" && r.level !== "yellow") };
@@ -61,7 +69,11 @@ export function controlli(raw: unknown): Controllo[] {
     if (!x || typeof x !== "object") continue;
     const o = x as Record<string, unknown>;
     if (typeof o.name !== "string" || !o.name) continue;
-    out.push({ name: o.name, before: typeof o.before === "string" ? o.before : "", after: typeof o.after === "string" ? o.after : "" });
+    out.push({
+      name: o.name,
+      before: typeof o.before === "string" ? o.before : "",
+      after: typeof o.after === "string" ? o.after : "",
+    });
   }
   return out;
 }
@@ -72,7 +84,11 @@ export function peggiorato(c: Controllo): boolean {
 }
 
 /** Le caselle vuote o non valide della tabella strada × criticità (come «strada/criticità»). */
-export function caselleMancanti(matrix: Record<string, Record<string, string>> | null | undefined, classes: string[], crits: string[]): string[] {
+export function caselleMancanti(
+  matrix: Record<string, Record<string, string>> | null | undefined,
+  classes: string[],
+  crits: string[],
+): string[] {
   const out: string[] = [];
   for (const c of classes) {
     for (const k of crits) {

@@ -19,7 +19,11 @@ export function DecisionNumbers({ d }: { d: SumDecision }) {
   return (
     <span className="flex flex-wrap gap-x-3 text-[12.5px] text-muted" data-testid="decisione-numeri">
       <span>{t("budgetCheck.num.estimate", { amount: d.estimate_cents != null ? euro(d.estimate_cents) : "—" })}</span>
-      {d.approved_cents != null && <span className={over ? "font-semibold text-flag" : ""}>{t("budgetCheck.num.approved", { amount: euro(d.approved_cents) })}</span>}
+      {d.approved_cents != null && (
+        <span className={over ? "font-semibold text-flag" : ""}>
+          {t("budgetCheck.num.approved", { amount: euro(d.approved_cents) })}
+        </span>
+      )}
       <span className={d.budget_state && d.budget_state !== "approvato" ? "font-semibold text-flag" : ""}>
         {d.budget_cents != null
           ? t("budgetCheck.num.budget", { amount: euro(d.budget_cents), state: budgetStateName(d.budget_state) })
@@ -45,13 +49,21 @@ export function BudgetCheckBlock({ check, refKey }: { check: BudgetCheck; refKey
     // È configurazione del processo, non della richiesta: chiuso, si apre per cambiarlo.
     <Piega title={t("budgetCheck.title")} testId="controllo-budget">
       <p className="m-0 text-[12.5px] text-muted">
-        {check.mode === "off" ? t("budgetCheck.offerOff", { process: check.process_name, steps }) : t("budgetCheck.offerOn", { process: check.process_name, steps })}
+        {check.mode === "off"
+          ? t("budgetCheck.offerOff", { process: check.process_name, steps })
+          : t("budgetCheck.offerOn", { process: check.process_name, steps })}
       </p>
       <fieldset className="m-0 flex flex-col gap-1 border-0 p-0" disabled={check.draft || save.isPending}>
         <legend className="sr-only">{t("budgetCheck.title")}</legend>
         {(["strict", "soft", "off"] as const).map((m) => (
           <label key={m} className="flex items-start gap-2 text-[13px]">
-            <input type="radio" name={`controllo-budget-${refKey}`} className="mt-1" checked={mode === m} onChange={() => setMode(m)} />
+            <input
+              type="radio"
+              name={`controllo-budget-${refKey}`}
+              className="mt-1"
+              checked={mode === m}
+              onChange={() => setMode(m)}
+            />
             <span>{t(`budgetCheck.mode.${m}`)}</span>
           </label>
         ))}
@@ -61,14 +73,23 @@ export function BudgetCheckBlock({ check, refKey }: { check: BudgetCheck; refKey
       ) : (
         mode !== check.mode && (
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className="btn btn-primary touch-44" disabled={save.isPending} onClick={() => save.mutate()}>
+            <button
+              type="button"
+              className="btn btn-primary touch-44"
+              disabled={save.isPending}
+              onClick={() => save.mutate()}
+            >
               {t("budgetCheck.save")}
             </button>
             <span className="text-[12.5px] text-muted">{t("budgetCheck.saveHint")}</span>
           </div>
         )
       )}
-      {save.isSuccess && mode === save.data?.mode && <p role="status" className="m-0 text-[12.5px] text-ok">{t("budgetCheck.saved")}</p>}
+      {save.isSuccess && mode === save.data?.mode && (
+        <p role="status" className="m-0 text-[12.5px] text-ok">
+          {t("budgetCheck.saved")}
+        </p>
+      )}
       <ErrorNote error={save.error} />
     </Piega>
   );

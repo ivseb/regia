@@ -12,7 +12,14 @@ export type RunStatus = "validating" | "pending" | "preview" | "running" | "done
 export type NameCount = { name: string; count: number };
 export type StateInfo = NameCount & { category?: string; types: string[] };
 export type UserInfo = { ref: string; name: string; email?: string; count: number };
-export type FieldInfo = { name: string; count: number; distinct: number; samples: string[]; data_type: string; multi: boolean };
+export type FieldInfo = {
+  name: string;
+  count: number;
+  distinct: number;
+  samples: string[];
+  data_type: string;
+  multi: boolean;
+};
 export type SprintRow = { name: string; count: number; open: number; state?: string; start?: string; end?: string };
 
 export type Analysis = {
@@ -44,7 +51,13 @@ export type Analysis = {
 
 export type SpaceTarget = { mode: "existing" | "new"; key: string; team_name?: string; keep_numbers?: boolean };
 export type UserTarget = { mode: "member" | "placeholder" | "none"; member_id?: string };
-export type FieldTarget = { mode: "existing" | "new" | "ignore"; key?: string; name?: string; data_type?: string; multi?: boolean };
+export type FieldTarget = {
+  mode: "existing" | "new" | "ignore";
+  key?: string;
+  name?: string;
+  data_type?: string;
+  multi?: boolean;
+};
 export type SprintTarget = { start?: string; end?: string; state: "planned" | "active" | "closed"; skip?: boolean };
 export type Mapping = {
   columns?: string[];
@@ -176,7 +189,15 @@ function upload(source: Source, file: File, delimiter: string, onProgress?: (p: 
         /* risposta non JSON */
       }
       if (xhr.status >= 200 && xhr.status < 300) resolve(data as unknown as Run);
-      else reject(new ApiError(xhr.status, String(data.code ?? "unknown"), String(data.detail ?? xhr.statusText), data.field as string | undefined));
+      else
+        reject(
+          new ApiError(
+            xhr.status,
+            String(data.code ?? "unknown"),
+            String(data.detail ?? xhr.statusText),
+            data.field as string | undefined,
+          ),
+        );
     };
     xhr.onerror = () => reject(new ApiError(0, "network", "Errore di rete durante il caricamento: riprova."));
     xhr.send(form);
@@ -189,11 +210,14 @@ export const importApi = {
   catalog: () => call<Catalog>("GET", "/imports/catalog"),
   upload,
   connect: (c: Connection) => call<Run>("POST", "/imports/connect", c),
-  saveMapping: (id: string, m: Mapping) => call<{ run: Run; problems: Problem[] }>("PUT", `/imports/${q(id)}/mapping`, m),
+  saveMapping: (id: string, m: Mapping) =>
+    call<{ run: Run; problems: Problem[] }>("PUT", `/imports/${q(id)}/mapping`, m),
   suggest: (id: string) => call<Mapping>("GET", `/imports/${q(id)}/suggest`),
-  applyProfile: (id: string, profile: string) => call<{ run: Run; problems: Problem[] }>("POST", `/imports/${q(id)}/profile/${q(profile)}`),
+  applyProfile: (id: string, profile: string) =>
+    call<{ run: Run; problems: Problem[] }>("POST", `/imports/${q(id)}/profile/${q(profile)}`),
   preview: (id: string) => call<Run>("POST", `/imports/${q(id)}/preview`),
-  start: (id: string, token?: { token: string; email?: string }) => call<Run>("POST", `/imports/${q(id)}/start`, token ?? {}),
+  start: (id: string, token?: { token: string; email?: string }) =>
+    call<Run>("POST", `/imports/${q(id)}/start`, token ?? {}),
   rollback: (id: string) => call<Run>("POST", `/imports/${q(id)}/rollback`),
   profiles: () => call<{ items: Profile[] }>("GET", "/import-profiles"),
   saveProfile: (p: { name: string; run_id?: string; mapping?: Mapping }, id?: string) =>

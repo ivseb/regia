@@ -12,8 +12,10 @@ export default {
   "ai.grc.linked": "Linked. The coverage stays on the link.",
   "ai.grc.discarded": "Discarded: nothing changed.",
   "ai.grc.cannotLink": "Only compliance administrators or the control owner can link.",
-  "ai.grc.map.evidenceHelp": "The assistant reads the evidence (and its Knowledge page, if any) and proposes the controls it demonstrates. Accept or discard each proposal: nothing is linked on its own.",
-  "ai.grc.map.controlHelp": "The assistant looks among existing evidence for items that demonstrate the control and says what is missing. Accept or discard each proposal.",
+  "ai.grc.map.evidenceHelp":
+    "The assistant reads the evidence (and its Knowledge page, if any) and proposes the controls it demonstrates. Accept or discard each proposal: nothing is linked on its own.",
+  "ai.grc.map.controlHelp":
+    "The assistant looks among existing evidence for items that demonstrate the control and says what is missing. Accept or discard each proposal.",
   "ai.grc.map.evidenceGo": "Propose the controls it satisfies",
   "ai.grc.map.controlGo": "Find evidence and what is missing",
   "ai.grc.map.controlsTitle": "Controls this evidence demonstrates",
@@ -43,10 +45,12 @@ export default {
     other: "{count} cited keys do not exist or you cannot see them: they stay as text.",
   },
   "ai.grc.draft.save": "Save as a Knowledge draft",
-  "ai.grc.draft.saveHelp": "It becomes a controlled document in the «Draft» phase: reviewers and approvers approve it, never the assistant.",
+  "ai.grc.draft.saveHelp":
+    "It becomes a controlled document in the «Draft» phase: reviewers and approvers approve it, never the assistant.",
   "ai.grc.draft.saved": "Saved as a controlled document, phase «{state}»:",
   "ai.grc.notice.title": "DORA draft with the assistant",
-  "ai.grc.notice.help": "Regia fills the official template with the incident data, the assistant writes the descriptive fields and anything missing stays marked with where to find it. Regia does not send the notification: it is saved here and exported.",
+  "ai.grc.notice.help":
+    "Regia fills the official template with the incident data, the assistant writes the descriptive fields and anything missing stays marked with where to find it. Regia does not send the notification: it is saved here and exported.",
   "ai.grc.notice.go": "Prepare the DORA draft",
   "ai.grc.notice.again": "Prepare again",
   "ai.grc.notice.summary": "{fields} fields: {missing} missing, {written} written by the assistant (to check).",
@@ -64,7 +68,8 @@ export default {
   },
   "ai.grc.notice.save": "Save as a draft in the incident",
   "ai.grc.notice.saved": "Saved as version {version}: it is the notification content, ready to export.",
-  "ai.grc.notice.notSent": "Regia does not send the notification: after sending it through the authority's channel, record it below.",
+  "ai.grc.notice.notSent":
+    "Regia does not send the notification: after sending it through the authority's channel, record it below.",
   "ai.grc.status.compilato": "from data",
   "ai.grc.status.da_verificare": "to check",
   "ai.grc.status.mancante": "missing",

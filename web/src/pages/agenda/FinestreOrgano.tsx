@@ -41,16 +41,30 @@ export function FinestreOrgano({ body, defaultOpen = false }: { body: GovBody; d
   // Il luogo dell'ultima serie: la prossima si propone nello stesso posto.
   const luogo = [...prossime].reverse().find((s) => s.location)?.location ?? "";
   return (
-    <section className="mt-1 flex flex-col gap-2 border-l-2 border-hair pl-3" aria-label={t("agenda.finestre.titolo", { body: body.name })} data-testid="finestre-organo">
+    <section
+      className="mt-1 flex flex-col gap-2 border-l-2 border-hair pl-3"
+      aria-label={t("agenda.finestre.titolo", { body: body.name })}
+      data-testid="finestre-organo"
+    >
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <button type="button" className="touch-44 inline-flex items-center text-[13px] font-semibold text-accent underline md:min-h-0" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <button
+          type="button"
+          className="touch-44 inline-flex items-center text-[13px] font-semibold text-accent underline md:min-h-0"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
           {t("agenda.finestre.titolo", { body: body.name })}
         </button>
         <span className="text-[12.5px] text-muted">{t("agenda.finestre.libere", { count: libere })}</span>
       </div>
       {!open && prossime.length > 0 && (
         <p className="m-0 text-[12.5px] text-muted" data-testid="finestre-prossime">
-          {t("organi.finestre.prossime", { dates: prossime.slice(0, 3).map((s) => slotWhen({ scheduled_at: s.scheduled_at, duration_minutes: null })).join(" · ") })}
+          {t("organi.finestre.prossime", {
+            dates: prossime
+              .slice(0, 3)
+              .map((s) => slotWhen({ scheduled_at: s.scheduled_at, duration_minutes: null }))
+              .join(" · "),
+          })}
           {prossime.length > 3 ? t("organi.finestre.altre", { count: prossime.length - 3 }) : ""}
         </p>
       )}
@@ -58,7 +72,9 @@ export function FinestreOrgano({ body, defaultOpen = false }: { body: GovBody; d
         <div className="flex flex-col gap-4">
           {body.can_manage && <Pubblica body={body} luogo={luogo} />}
           <ErrorNote error={slots.error} />
-          {slots.data && items.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t("agenda.finestre.nessuna")}</p>}
+          {slots.data && items.length === 0 && (
+            <p className="m-0 text-[12.5px] text-muted">{t("agenda.finestre.nessuna")}</p>
+          )}
           {body.can_manage && prossime.length > 0 && (
             <div className="flex flex-col gap-2">
               <button
@@ -70,7 +86,14 @@ export function FinestreOrgano({ body, defaultOpen = false }: { body: GovBody; d
               >
                 {t("organi.sposta.apri")}
               </button>
-              {sposta && <SpostaSerie key={sposta.only?.meeting_id ?? "serie"} slots={prossime} only={sposta.only} onDone={() => setSposta(null)} />}
+              {sposta && (
+                <SpostaSerie
+                  key={sposta.only?.meeting_id ?? "serie"}
+                  slots={prossime}
+                  only={sposta.only}
+                  onDone={() => setSposta(null)}
+                />
+              )}
             </div>
           )}
           {items.length > 0 && (
@@ -102,14 +125,24 @@ function Riga({ slot, canManage, onMove }: { slot: Slot; canManage: boolean; onM
   return (
     <li className="flex flex-col gap-1.5 border-b border-hair py-2" data-testid="finestra">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <Link to="/governance/sedute/$id" params={{ id: slot.meeting_id }} className="text-[14px] font-semibold text-fg no-underline hover:underline">
+        <Link
+          to="/governance/sedute/$id"
+          params={{ id: slot.meeting_id }}
+          className="text-[14px] font-semibold text-fg no-underline hover:underline"
+        >
           <span className="first-letter:uppercase">{slotWhen(slot)}</span>
         </Link>
         {slot.location && <span className="text-[12.5px] text-muted">{slot.location}</span>}
-        <Chip tone={slot.free === 0 ? "flag" : ""}>{t("agenda.finestre.posti", { free: slot.free, capacity: slot.capacity })}</Chip>
+        <Chip tone={slot.free === 0 ? "flag" : ""}>
+          {t("agenda.finestre.posti", { free: slot.free, capacity: slot.capacity })}
+        </Chip>
         {chiusa && <Chip>{t(`lavoro.governance.status.${slot.status as "held"}`)}</Chip>}
         {canManage && !chiusa && (
-          <button type="button" className="touch-44 ml-auto inline-flex items-center text-[12px] text-muted underline hover:text-danger md:min-h-0" onClick={() => setAnnulla(!annulla)}>
+          <button
+            type="button"
+            className="touch-44 ml-auto inline-flex items-center text-[12px] text-muted underline hover:text-danger md:min-h-0"
+            onClick={() => setAnnulla(!annulla)}
+          >
             {t("agenda.finestre.annulla")}
           </button>
         )}
@@ -145,7 +178,13 @@ function Riga({ slot, canManage, onMove }: { slot: Slot; canManage: boolean; onM
           )}
           <label className="flex flex-col gap-1 text-[12.5px]">
             <span className="text-muted">{t("agenda.finestre.perche")}</span>
-            <input className="field" required maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} />
+            <input
+              className="field"
+              required
+              maxLength={2000}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
           </label>
           <div className="flex gap-2">
             <button className="btn btn-primary touch-44" disabled={cancel.isPending || !reason.trim()}>
@@ -186,7 +225,11 @@ function SpostaSerie({ slots, only, onDone }: { slots: Slot[]; only?: Slot; onDo
   const [time, setTime] = useState(cur?.time ?? "10:00");
   const meetings = only ? [only.meeting_id] : (serie.find(([k]) => k === key)?.[1].list ?? []).map((s) => s.meeting_id);
   const changed = !!cur && (Number(weekday) !== cur.weekday || time !== cur.time);
-  const input = { meetings, weekday: Number(weekday) === cur?.weekday ? 0 : Number(weekday), time: time === cur?.time ? "" : time };
+  const input = {
+    meetings,
+    weekday: Number(weekday) === cur?.weekday ? 0 : Number(weekday),
+    time: time === cur?.time ? "" : time,
+  };
   const preview = useQuery({
     queryKey: ["agenda", "sposta", meetings.join(","), input.weekday, input.time],
     queryFn: () => agendaApi.moveSlots({ ...input, preview: true }),
@@ -206,7 +249,9 @@ function SpostaSerie({ slots, only, onDone }: { slots: Slot[]; only?: Slot; onDo
   if (done) {
     return (
       <div className="flex flex-col gap-2" role="status" data-testid="serie-spostata">
-        <p className="m-0 text-[13px] font-semibold text-ok">{t("organi.sposta.fatto", { count: done.moves, notified: done.notified })}</p>
+        <p className="m-0 text-[13px] font-semibold text-ok">
+          {t("organi.sposta.fatto", { count: done.moves, notified: done.notified })}
+        </p>
         <button type="button" className="btn touch-44 w-fit" onClick={onDone}>
           {t("organi.sposta.chiudi")}
         </button>
@@ -264,19 +309,34 @@ function SpostaSerie({ slots, only, onDone }: { slots: Slot[]; only?: Slot; onDo
       {p && changed && (
         <div className="flex flex-col gap-1 text-[12.5px]" data-testid="sposta-anteprima">
           <p className="m-0">
-            {t("organi.sposta.anteprima", { count: p.moves.length, from: dayOf(p.moves[0]?.from), to: dayOf(p.moves[0]?.to), last: dayOf(p.moves[p.moves.length - 1]?.to) })}{" "}
-            {p.bookings > 0 ? t("organi.sposta.prenotazioni", { count: p.bookings }) : t("organi.sposta.nessunaPrenotazione")}{" "}
+            {t("organi.sposta.anteprima", {
+              count: p.moves.length,
+              from: dayOf(p.moves[0]?.from),
+              to: dayOf(p.moves[0]?.to),
+              last: dayOf(p.moves[p.moves.length - 1]?.to),
+            })}{" "}
+            {p.bookings > 0
+              ? t("organi.sposta.prenotazioni", { count: p.bookings })
+              : t("organi.sposta.nessunaPrenotazione")}{" "}
             {t("organi.sposta.avvisati", { count: p.notified })}
           </p>
           {feste.length > 0 && (
             <p className="m-0 font-semibold text-flag" role="alert" data-testid="sposta-feste">
-              {t("organi.sposta.feste", { dates: feste.map((m) => dayOf(m.to, { day: "numeric", month: "short" }) + (m.holiday ? ` (${m.holiday})` : "")).join(", ") })}
+              {t("organi.sposta.feste", {
+                dates: feste
+                  .map((m) => dayOf(m.to, { day: "numeric", month: "short" }) + (m.holiday ? ` (${m.holiday})` : ""))
+                  .join(", "),
+              })}
             </p>
           )}
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-primary touch-44" disabled={run.isPending || !changed || !p} data-testid="sposta-conferma">
+        <button
+          className="btn btn-primary touch-44"
+          disabled={run.isPending || !changed || !p}
+          data-testid="sposta-conferma"
+        >
           {t("organi.sposta.conferma", { count: meetings.length })}
         </button>
         <button type="button" className="btn touch-44" onClick={onDone}>
@@ -304,7 +364,15 @@ function Pubblica({ body, luogo }: { body: GovBody; luogo: string }) {
   const location = place ?? luogo;
   const [skip, setSkip] = useState(false);
   const [done, setDone] = useState<{ created: number; existing: number; skipped: number } | null>(null);
-  const input = { from, weeks: Number(weeks), weekday: Number(weekday), time, duration: Number(duration), capacity: Number(capacity), location: location || undefined };
+  const input = {
+    from,
+    weeks: Number(weeks),
+    weekday: Number(weekday),
+    time,
+    duration: Number(duration),
+    capacity: Number(capacity),
+    location: location || undefined,
+  };
   // Le date che cadono in una festa o in una chiusura dell'organizzazione si vedono prima di pubblicare.
   const check = useQuery({
     queryKey: ["agenda", "feste", body.id, from, weeks, weekday, time],
@@ -350,15 +418,39 @@ function Pubblica({ body, luogo }: { body: GovBody; luogo: string }) {
         </label>
         <label className="flex flex-col gap-1">
           <span className="label">{t("agenda.pubblica.settimane")}</span>
-          <input className="field font-mono" type="number" min={1} max={52} required value={weeks} onChange={(e) => setWeeks(e.target.value)} />
+          <input
+            className="field font-mono"
+            type="number"
+            min={1}
+            max={52}
+            required
+            value={weeks}
+            onChange={(e) => setWeeks(e.target.value)}
+          />
         </label>
         <label className="flex flex-col gap-1">
           <span className="label">{t("agenda.pubblica.durata")}</span>
-          <input className="field font-mono" type="number" min={5} max={720} required value={duration} onChange={(e) => setDuration(e.target.value)} />
+          <input
+            className="field font-mono"
+            type="number"
+            min={5}
+            max={720}
+            required
+            value={duration}
+            onChange={(e) => setDuration(e.target.value)}
+          />
         </label>
         <label className="flex flex-col gap-1">
           <span className="label">{t("agenda.pubblica.posti")}</span>
-          <input className="field font-mono" type="number" min={1} max={50} required value={capacity} onChange={(e) => setCapacity(e.target.value)} />
+          <input
+            className="field font-mono"
+            type="number"
+            min={1}
+            max={50}
+            required
+            value={capacity}
+            onChange={(e) => setCapacity(e.target.value)}
+          />
         </label>
         <label className="flex flex-col gap-1 sm:col-span-2">
           <span className="label">{t("agenda.pubblica.luogo")}</span>
@@ -368,10 +460,24 @@ function Pubblica({ body, luogo }: { body: GovBody; luogo: string }) {
       {feste.length > 0 && (
         <div className="flex flex-col gap-1.5 text-[12.5px]" role="alert" data-testid="pubblica-feste">
           <p className="m-0 font-semibold text-flag">
-            {t("organi.pubblica.feste", { count: feste.length, dates: feste.map((h) => dayOf(h.date, { weekday: "short", day: "numeric", month: "short" }) + (h.name ? ` (${h.name})` : "")).join(", ") })}
+            {t("organi.pubblica.feste", {
+              count: feste.length,
+              dates: feste
+                .map(
+                  (h) =>
+                    dayOf(h.date, { weekday: "short", day: "numeric", month: "short" }) +
+                    (h.name ? ` (${h.name})` : ""),
+                )
+                .join(", "),
+            })}
           </p>
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={skip} onChange={(e) => setSkip(e.target.checked)} data-testid="pubblica-salta-feste" />
+            <input
+              type="checkbox"
+              checked={skip}
+              onChange={(e) => setSkip(e.target.checked)}
+              data-testid="pubblica-salta-feste"
+            />
             {t("organi.pubblica.salta")}
           </label>
         </div>

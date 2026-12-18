@@ -102,27 +102,55 @@ export type ConditionTodo = {
   decided_by: string | null;
 };
 
-export type CorrectionInput = { decision: string; note?: string; conditions?: string; condition_items?: ConditionInput[]; reason: string };
+export type CorrectionInput = {
+  decision: string;
+  note?: string;
+  conditions?: string;
+  condition_items?: ConditionInput[];
+  reason: string;
+};
 
 const mp = (id: string) => `/governance/meetings/${q(id)}`;
 
 /** Solo le condizioni con un testo; responsabile e scadenza vuoti non si mandano. */
 export function cleanConditions(items: ConditionInput[]): ConditionInput[] {
   return items
-    .map((c) => ({ text: c.text.trim(), ...(c.owner_id ? { owner_id: c.owner_id } : {}), ...(c.due ? { due: c.due } : {}) }))
+    .map((c) => ({
+      text: c.text.trim(),
+      ...(c.owner_id ? { owner_id: c.owner_id } : {}),
+      ...(c.due ? { due: c.due } : {}),
+    }))
     .filter((c) => c.text !== "");
 }
 
 export const comitatiApi = {
   meeting: (id: string) => call<MeetingMore>("GET", mp(id)),
-  update: (id: string, m: { body_id: string; title: string; scheduled_at: string; location: string; link: string }) => call<MeetingMore>("PATCH", mp(id), m),
+  update: (id: string, m: { body_id: string; title: string; scheduled_at: string; location: string; link: string }) =>
+    call<MeetingMore>("PATCH", mp(id), m),
   start: (id: string) => call<MeetingMore>("POST", `${mp(id)}/status`, { status: "held" }),
-  cancel: (id: string, reason: string) => call<MeetingMore>("POST", `${mp(id)}/status`, { status: "cancelled", reason }),
-  decide: (id: string, element: string, decision: string, note: string, conditions: ConditionInput[], conflictConfirmed = false, version?: string) =>
-    call<MeetingMore>("POST", `${mp(id)}/items/${q(element)}/decision`, { decision, note, condition_items: cleanConditions(conditions), conflict_confirmed: conflictConfirmed, evidence_version: version }),
-  correct: (id: string, element: string, input: CorrectionInput) => call<MeetingMore>("POST", `${mp(id)}/items/${q(element)}/correction`, input),
+  cancel: (id: string, reason: string) =>
+    call<MeetingMore>("POST", `${mp(id)}/status`, { status: "cancelled", reason }),
+  decide: (
+    id: string,
+    element: string,
+    decision: string,
+    note: string,
+    conditions: ConditionInput[],
+    conflictConfirmed = false,
+    version?: string,
+  ) =>
+    call<MeetingMore>("POST", `${mp(id)}/items/${q(element)}/decision`, {
+      decision,
+      note,
+      condition_items: cleanConditions(conditions),
+      conflict_confirmed: conflictConfirmed,
+      evidence_version: version,
+    }),
+  correct: (id: string, element: string, input: CorrectionInput) =>
+    call<MeetingMore>("POST", `${mp(id)}/items/${q(element)}/correction`, input),
   conditions: (ref: string) => call<{ items: Condition[] }>("GET", `/elements/${q(ref)}/approval-conditions`),
-  updateCondition: (id: string, patch: { owner_id?: string; due?: string }) => call<Condition>("PATCH", `/approval-conditions/${q(id)}`, patch),
+  updateCondition: (id: string, patch: { owner_id?: string; due?: string }) =>
+    call<Condition>("PATCH", `/approval-conditions/${q(id)}`, patch),
   meet: (id: string, note: string) => call<Condition>("POST", `/approval-conditions/${q(id)}/met`, { note }),
   reopen: (id: string) => call<Condition>("POST", `/approval-conditions/${q(id)}/reopen`),
 };

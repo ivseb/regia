@@ -38,5 +38,6 @@ export default {
   "ai.triage.discard": "Discard",
   "ai.triage.discardField": "Discard {name}: {value}",
   "ai.triage.discarded": "Discarded",
-  "ai.triage.afterSave": "After saving, Regia also proposes the impacted applications: whoever analyses the request finds them in the request's Analysis tab.",
+  "ai.triage.afterSave":
+    "After saving, Regia also proposes the impacted applications: whoever analyses the request finds them in the request's Analysis tab.",
 } satisfies Translation<typeof it>;

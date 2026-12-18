@@ -23,14 +23,27 @@ export function RequestBudget({ detail, hasBudget }: { detail: ElementDetail; ha
   const [err, setErr] = useState<unknown>(null);
   const save = useMutation({
     mutationFn: (p: { budget_period_id?: string }) => api.updateDemand(detail.element.id, p),
-    onSuccess: () => { setErr(null); refresh(); },
+    onSuccess: () => {
+      setErr(null);
+      refresh();
+    },
     onError: setErr,
   });
   const unit = d?.requesting_unit_id ?? "";
   const period = d?.budget_period_id ?? "";
   const list = (periods.data?.items ?? []).filter((p) => p.status !== "closed" || p.id === period);
-  const units = useQuery({ queryKey: ["org", "units", false], queryFn: () => orgApi.units({}), enabled: !!unit && !!period, retry: false });
-  const tree = useQuery({ queryKey: ["budget", "tree", period], queryFn: () => budgetApi.tree(period), enabled: !!unit && !!period, retry: false });
+  const units = useQuery({
+    queryKey: ["org", "units", false],
+    queryFn: () => orgApi.units({}),
+    enabled: !!unit && !!period,
+    retry: false,
+  });
+  const tree = useQuery({
+    queryKey: ["budget", "tree", period],
+    queryFn: () => budgetApi.tree(period),
+    enabled: !!unit && !!period,
+    retry: false,
+  });
   if (!d) return null;
 
   // L'unità o la prima unità sopra di lei che ha uno stanziamento nel periodo.
@@ -50,7 +63,15 @@ export function RequestBudget({ detail, hasBudget }: { detail: ElementDetail; ha
         </Field>
         <Field label={t("budget.request.period")}>
           {canEdit ? (
-            <OptionSelect value={period} onChange={(v) => save.mutate({ budget_period_id: v })} noneLabel={t("budget.request.none")} options={list.map((p) => ({ value: p.id, label: p.fiscal_year === p.name ? p.name : `${p.fiscal_year} · ${p.name}` }))} />
+            <OptionSelect
+              value={period}
+              onChange={(v) => save.mutate({ budget_period_id: v })}
+              noneLabel={t("budget.request.none")}
+              options={list.map((p) => ({
+                value: p.id,
+                label: p.fiscal_year === p.name ? p.name : `${p.fiscal_year} · ${p.name}`,
+              }))}
+            />
           ) : (
             <span>{d.budget_period ?? "—"}</span>
           )}

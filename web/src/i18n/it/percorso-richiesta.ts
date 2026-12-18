@@ -23,19 +23,33 @@ export default {
   "percorso.richiesta.todo.compile_review": "Devi compilare il parere {detail} ({key}).",
   "percorso.richiesta.todo.exam_review": "Devi esaminare il parere {detail} ({key}) del team {who}.",
   "percorso.richiesta.todo.advance": "Puoi far avanzare la richiesta alla fase «{detail}».",
-  "percorso.richiesta.todo.unblock": "Per passare a «{detail}» manca ancora qualcosa: lo trovi in cima, sotto i pulsanti dei passaggi.",
+  "percorso.richiesta.todo.unblock":
+    "Per passare a «{detail}» manca ancora qualcosa: lo trovi in cima, sotto i pulsanti dei passaggi.",
   "percorso.richiesta.todo.create_epic": "L'impatto è accettato ma il team non ha ancora un epic: puoi crearlo tu.",
   "percorso.richiesta.todo.wait_approval": "Aspetti l'approvazione «{detail}» di {who}.",
-  "percorso.richiesta.todo.nudge_approval": "L'approvazione «{detail}» aspetta {who}: se tarda puoi sollecitarla, se non serve più puoi ritirarla.",
-  "percorso.richiesta.todo.wait_review": { one: "Aspetti {count} parere: tocca a {who}.", other: "Aspetti {count} pareri: tocca a {who}." },
+  "percorso.richiesta.todo.nudge_approval":
+    "L'approvazione «{detail}» aspetta {who}: se tarda puoi sollecitarla, se non serve più puoi ritirarla.",
+  "percorso.richiesta.todo.wait_review": {
+    one: "Aspetti {count} parere: tocca a {who}.",
+    other: "Aspetti {count} pareri: tocca a {who}.",
+  },
   "percorso.richiesta.todo.wait_reviewAnon": { one: "Aspetti {count} parere.", other: "Aspetti {count} pareri." },
-  "percorso.richiesta.todo.wait_team": { one: "Aspetti {count} impatto: tocca al team {who}.", other: "Aspetti {count} impatti: tocca ai team {who}." },
+  "percorso.richiesta.todo.wait_team": {
+    one: "Aspetti {count} impatto: tocca al team {who}.",
+    other: "Aspetti {count} impatti: tocca ai team {who}.",
+  },
   "percorso.richiesta.todo.wait_teamAnon": { one: "Aspetti {count} impatto.", other: "Aspetti {count} impatti." },
-  "percorso.richiesta.todo.wait_work": { one: "Il lavoro dei team è in corso: manca {count} story.", other: "Il lavoro dei team è in corso: mancano {count} story." },
-  "percorso.richiesta.todo.wait_project": "La richiesta aspetta il progetto {key}, ora in «{detail}»: va avanti insieme a lui, da sola.",
+  "percorso.richiesta.todo.wait_work": {
+    one: "Il lavoro dei team è in corso: manca {count} story.",
+    other: "Il lavoro dei team è in corso: mancano {count} story.",
+  },
+  "percorso.richiesta.todo.wait_project":
+    "La richiesta aspetta il progetto {key}, ora in «{detail}»: va avanti insieme a lui, da sola.",
   "percorso.richiesta.todo.nothing": "Nessuna azione per te: non c'è niente in attesa.",
-  "percorso.richiesta.todo.project_cancelled": "Il progetto di questa richiesta è stato annullato: decidi tu che cosa farne, con i passaggi in cima alla pagina.",
-  "percorso.richiesta.todo.project_cancelled_wait": "Il progetto di questa richiesta è stato annullato: chi governa la domanda decide che cosa farne.",
+  "percorso.richiesta.todo.project_cancelled":
+    "Il progetto di questa richiesta è stato annullato: decidi tu che cosa farne, con i passaggi in cima alla pagina.",
+  "percorso.richiesta.todo.project_cancelled_wait":
+    "Il progetto di questa richiesta è stato annullato: chi governa la domanda decide che cosa farne.",
   "percorso.richiesta.act.decide": "Vai alla decisione",
   "percorso.richiesta.act.compile_review": "Apri il parere",
   "percorso.richiesta.act.exam_review": "Apri il parere",
@@ -70,7 +84,8 @@ export default {
   "percorso.richiesta.work.impacts": "Impatti",
   "percorso.richiesta.work.epics": "Epic dei team",
   "percorso.richiesta.work.stories": "Story chiuse",
-  "percorso.richiesta.work.none": "Quando un team accetta un impatto nasce un epic nel suo spazio, e l'avanzamento delle story risale qui.",
+  "percorso.richiesta.work.none":
+    "Quando un team accetta un impatto nasce un epic nel suo spazio, e l'avanzamento delle story risale qui.",
   "percorso.richiesta.work.progress": "{done} story chiuse su {total} ({percent}%)",
   "percorso.richiesta.work.noStories": "nessuna story ancora",
   "percorso.richiesta.work.epic": "Epic {key} · team {team}",
@@ -84,8 +99,14 @@ export default {
   "percorso.richiesta.next.notMine": "Lo fa chi ha il ruolo richiesto",
   "percorso.richiesta.next.ready": "Niente blocca il passaggio.",
   "percorso.richiesta.next.blockedBy": "Per passare serve:",
-  "percorso.richiesta.next.waitReviews": { one: "chiudere {count} parere obbligatorio ({who})", other: "chiudere {count} pareri obbligatori ({who})" },
-  "percorso.richiesta.next.waitReviewsAnon": { one: "chiudere {count} parere obbligatorio", other: "chiudere {count} pareri obbligatori" },
+  "percorso.richiesta.next.waitReviews": {
+    one: "chiudere {count} parere obbligatorio ({who})",
+    other: "chiudere {count} pareri obbligatori ({who})",
+  },
+  "percorso.richiesta.next.waitReviewsAnon": {
+    one: "chiudere {count} parere obbligatorio",
+    other: "chiudere {count} pareri obbligatori",
+  },
   "percorso.richiesta.next.waitApproval": "l'approvazione di {who}",
   "percorso.richiesta.next.others": "Altri passaggi possibili: {names}",
   "percorso.richiesta.next.rulesLabel": "Regole che scattano entrando in «{phase}»",

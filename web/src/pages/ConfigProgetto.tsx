@@ -21,7 +21,10 @@ import { approverKey, modeText, stepNames, thresholdLabel, type Fmt } from "./ch
 const say = (k: string, p?: Record<string, string | number>) => lookup(k, p) ?? k;
 
 /** Il nome di un modello d'avvio (stessi testi di «Inizia da qui»). */
-const modelName = (key: string) => lookup(key === "demand_progetto" ? "giro.modello.demand_progetto.nome" : `configurazione.avvio.modello.${key}.nome`) ?? key;
+const modelName = (key: string) =>
+  lookup(
+    key === "demand_progetto" ? "giro.modello.demand_progetto.nome" : `configurazione.avvio.modello.${key}.nome`,
+  ) ?? key;
 
 export function ConfigProgetto() {
   const t = useT();
@@ -43,14 +46,22 @@ export function ConfigProgetto() {
     <>
       <PageHeader path={t("config.progetto.path")} title={t("config.progetto.title")} />
       <div className="flex flex-col gap-8 px-4 pb-12 md:px-7" data-testid="config-progetto">
-        <p className="m-0 max-w-3xl text-muted" data-testid="config-progetto-intro">{t("config.progetto.intro")}</p>
+        <p className="m-0 max-w-3xl text-muted" data-testid="config-progetto-intro">
+          {t("config.progetto.intro")}
+        </p>
         {q.error && <ErrorNote error={q.error} />}
         {!v && !q.error && <Loading className="m-0 text-muted" />}
         {v && (
           <>
             <nav aria-label={t("config.progetto.indice")} className="flex flex-wrap gap-x-5 gap-y-1">
               {NAV.map(([id, k]) => (
-                <a key={id} href={`#progetto-${id}`} className="inline-flex min-h-11 items-center text-accent underline md:min-h-0">{t(k)}</a>
+                <a
+                  key={id}
+                  href={`#progetto-${id}`}
+                  className="inline-flex min-h-11 items-center text-accent underline md:min-h-0"
+                >
+                  {t(k)}
+                </a>
               ))}
             </nav>
             <Fasi v={v} entries={entries} />
@@ -69,26 +80,59 @@ export function ConfigProgetto() {
 type Entries = ReturnType<typeof configEntries>;
 
 /** Un blocco: titolo, «Modifica» (o a chi chiedere) e, se c'è, da quale modello d'avvio viene. */
-function Blocco({ id, title, entries, entryId, hash, fromModel, children }: {
-  id: string; title: string; entries: Entries; entryId: string; hash?: string; fromModel?: string; children: ReactNode;
+function Blocco({
+  id,
+  title,
+  entries,
+  entryId,
+  hash,
+  fromModel,
+  children,
+}: {
+  id: string;
+  title: string;
+  entries: Entries;
+  entryId: string;
+  hash?: string;
+  fromModel?: string;
+  children: ReactNode;
 }) {
   const t = useT();
   const e = entries.find((x) => x.id === entryId);
   return (
-    <section id={`progetto-${id}`} className="flex scroll-mt-4 flex-col gap-3 md:max-w-4xl" aria-labelledby={`progetto-${id}-t`} data-testid={`progetto-${id}`}>
+    <section
+      id={`progetto-${id}`}
+      className="flex scroll-mt-4 flex-col gap-3 md:max-w-4xl"
+      aria-labelledby={`progetto-${id}-t`}
+      data-testid={`progetto-${id}`}
+    >
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b-2 border-rule pb-1.5">
-        <h2 id={`progetto-${id}-t`} className="m-0 text-[20px] font-bold">{title}</h2>
+        <h2 id={`progetto-${id}-t`} className="m-0 text-[20px] font-bold">
+          {title}
+        </h2>
         <span className="ml-auto text-[13px]">
           {e ? (
-            <Link to={e.to} search={e.search as never} hash={hash} className="inline-flex min-h-11 items-center text-accent underline md:min-h-0" data-testid={`progetto-${id}-modifica`}>
+            <Link
+              to={e.to}
+              search={e.search as never}
+              hash={hash}
+              className="inline-flex min-h-11 items-center text-accent underline md:min-h-0"
+              data-testid={`progetto-${id}-modifica`}
+            >
               {e.readOnly ? t("config.progetto.apri") : t("config.progetto.modifica")}
             </Link>
           ) : (
-            <span className="text-muted" data-testid={`progetto-${id}-gestisce`}>{t("config.progetto.gestisce")}</span>
+            <span className="text-muted" data-testid={`progetto-${id}-gestisce`}>
+              {t("config.progetto.gestisce")}
+            </span>
           )}
         </span>
       </div>
-      {fromModel && <p className="m-0 text-[12.5px] text-muted" data-testid={`progetto-${id}-modello`}>{t("config.progetto.dalModello", { model: modelName(fromModel) })}</p>}
+      {fromModel && (
+        <p className="m-0 text-[12.5px] text-muted" data-testid={`progetto-${id}-modello`}>
+          {t("config.progetto.dalModello", { model: modelName(fromModel) })}
+        </p>
+      )}
       {children}
     </section>
   );
@@ -104,16 +148,28 @@ function Fasi({ v, entries }: { v: ProgettoView; entries: Entries }) {
   const others = v.templates.filter((x) => x !== def);
   const settings = entries.find((x) => x.id === "projectsCfg");
   return (
-    <Blocco id="fasi" title={t("config.progetto.fasi.title")} entries={entries} entryId="modelliPiano" fromModel={undefined}>
+    <Blocco
+      id="fasi"
+      title={t("config.progetto.fasi.title")}
+      entries={entries}
+      entryId="modelliPiano"
+      fromModel={undefined}
+    >
       {def ? (
         <>
-          <p className="m-0" data-testid="progetto-modello-predefinito">{t("config.progetto.fasi.parte", { name: def.name, count: def.phases.length })}</p>
+          <p className="m-0" data-testid="progetto-modello-predefinito">
+            {t("config.progetto.fasi.parte", { name: def.name, count: def.phases.length })}
+          </p>
           <Modello tpl={def} />
           {others.length > 0 && (
             <details className="flex flex-col gap-2" data-testid="progetto-altri-modelli">
-              <summary className="min-h-11 cursor-pointer py-2 text-accent md:min-h-0 md:py-0">{t("config.progetto.fasi.altri", { count: others.length })}</summary>
+              <summary className="min-h-11 cursor-pointer py-2 text-accent md:min-h-0 md:py-0">
+                {t("config.progetto.fasi.altri", { count: others.length })}
+              </summary>
               <div className="flex flex-col gap-3 pt-2">
-                {others.map((x) => <Modello key={x.key} tpl={x} />)}
+                {others.map((x) => (
+                  <Modello key={x.key} tpl={x} />
+                ))}
               </div>
             </details>
           )}
@@ -125,7 +181,11 @@ function Fasi({ v, entries }: { v: ProgettoView; entries: Entries }) {
       <p className="m-0 text-[13px]" data-testid="progetto-impostazioni">
         {v.auto_from_request ? t("config.progetto.fasi.daRichiesta.si") : t("config.progetto.fasi.daRichiesta.no")}{" "}
         {t("config.progetto.fasi.tolleranze", { days: v.tolerance_days, pct: v.tolerance_budget_pct })}{" "}
-        {settings && <Link to={settings.to} className="text-accent underline">{t("config.progetto.fasi.impostazioni")}</Link>}
+        {settings && (
+          <Link to={settings.to} className="text-accent underline">
+            {t("config.progetto.fasi.impostazioni")}
+          </Link>
+        )}
       </p>
     </Blocco>
   );
@@ -137,12 +197,18 @@ function Modello({ tpl }: { tpl: ProgettoView["templates"][number] }) {
     <div className="flex flex-col gap-1" data-testid={`progetto-modello-${tpl.key}`}>
       <span className="font-semibold">
         {tpl.name}
-        {tpl.system && <span className="ml-2 text-[11.5px] font-normal text-muted">{t("config.progetto.fasi.sistema")}</span>}
+        {tpl.system && (
+          <span className="ml-2 text-[11.5px] font-normal text-muted">{t("config.progetto.fasi.sistema")}</span>
+        )}
       </span>
       <ol className="m-0 flex list-none flex-wrap items-center gap-x-2 gap-y-1 p-0">
         {tpl.phases.map((p, i) => (
           <li key={`${i}-${p.name}`} className="flex items-center gap-2">
-            {i > 0 && <span aria-hidden="true" className="text-muted">→</span>}
+            {i > 0 && (
+              <span aria-hidden="true" className="text-muted">
+                →
+              </span>
+            )}
             <span>
               {p.name}
               {p.gate && (
@@ -165,12 +231,20 @@ function Approva({ v, entries }: { v: ProgettoView; entries: Entries }) {
   const t = useT();
   const gate = v.gate.find((p) => p.area === "project_gate");
   return (
-    <Blocco id="approva" title={t("config.progetto.approva.title")} entries={entries} entryId="chiApprova" hash={gate ? `chi-approva-${gate.id}` : undefined}>
+    <Blocco
+      id="approva"
+      title={t("config.progetto.approva.title")}
+      entries={entries}
+      entryId="chiApprova"
+      hash={gate ? `chi-approva-${gate.id}` : undefined}
+    >
       {v.gate.length === 0 ? (
         <Vuoto>{t("config.progetto.approva.nessuna")}</Vuoto>
       ) : (
         <div className="flex flex-col gap-4">
-          {v.gate.map((p) => <Iter key={p.id} p={p} />)}
+          {v.gate.map((p) => (
+            <Iter key={p.id} p={p} />
+          ))}
         </div>
       )}
     </Blocco>
@@ -185,19 +259,31 @@ function Iter({ p }: { p: PolicyDetail }) {
     names.fase_piano = t("progetti.governance.phase");
     names.change_autorizzato = t("progetti.governance.authorized");
   }
-  const fmt: Fmt = { say, money: (c) => moneyExact(c), kind: p.thresholds, context: p.rules.rules, ifText: (src) => phrase(src, names) };
+  const fmt: Fmt = {
+    say,
+    money: (c) => moneyExact(c),
+    kind: p.thresholds,
+    context: p.rules.rules,
+    ifText: (src) => phrase(src, names),
+  };
   const nameOf = (a: Approver) => p.names[approverKey(a)] ?? t("chi.approva.nonTrovato");
   return (
     <div className="flex flex-col gap-1.5" data-testid={`progetto-iter-${p.area}`}>
-      <h3 className="m-0 text-[15px] font-bold">{t(`chi.approva.area.${p.area}` as Key, { phase: "", process: "" })}</h3>
-      {p.area === "project_gate" && <span className="text-[12.5px] text-muted">{t("config.progetto.approva.cancelloNota")}</span>}
+      <h3 className="m-0 text-[15px] font-bold">
+        {t(`chi.approva.area.${p.area}` as Key, { phase: "", process: "" })}
+      </h3>
+      {p.area === "project_gate" && (
+        <span className="text-[12.5px] text-muted">{t("config.progetto.approva.cancelloNota")}</span>
+      )}
       {p.rules.rules.length === 0 && <span className="text-muted">{t("chi.approva.nessunaApprovazione")}</span>}
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
         {p.rules.rules.map((r, i) => {
           const names = stepNames(r.steps, nameOf);
           return (
             <li key={i} className="flex flex-col gap-0.5 border-b border-hair pb-1.5">
-              {p.rules.rules.length > 1 && <span className="text-[12.5px] font-semibold">{thresholdLabel(p.rules.rules, i, fmt)}</span>}
+              {p.rules.rules.length > 1 && (
+                <span className="text-[12.5px] font-semibold">{thresholdLabel(p.rules.rules, i, fmt)}</span>
+              )}
               {r.steps.length === 0 ? (
                 <span>{t("chi.approva.nessunaApprovazione")}</span>
               ) : (
@@ -206,8 +292,14 @@ function Iter({ p }: { p: PolicyDetail }) {
                     <li key={j} className="flex flex-wrap items-baseline gap-x-2">
                       <span className="text-muted">{t("config.progetto.approva.passo", { n: j + 1 })}</span>
                       <span className="font-semibold">{names[j].join(t("chi.approva.e"))}</span>
-                      {s.independent && <span className="text-[12.5px] font-semibold text-accent">{t("progetti.governance.review")}</span>}
-                      {modeText(s, names[j], say) && <span className="text-[12.5px] text-muted">{modeText(s, names[j], say)}</span>}
+                      {s.independent && (
+                        <span className="text-[12.5px] font-semibold text-accent">
+                          {t("progetti.governance.review")}
+                        </span>
+                      )}
+                      {modeText(s, names[j], say) && (
+                        <span className="text-[12.5px] text-muted">{modeText(s, names[j], say)}</span>
+                      )}
                     </li>
                   ))}
                 </ol>
@@ -217,9 +309,12 @@ function Iter({ p }: { p: PolicyDetail }) {
         })}
       </ul>
       <span className="text-[12.5px] text-muted">
-        {p.rules.due_days ? t("config.progetto.approva.entro", { count: p.rules.due_days }) : t("config.progetto.approva.senzaScadenza")}
+        {p.rules.due_days
+          ? t("config.progetto.approva.entro", { count: p.rules.due_days })
+          : t("config.progetto.approva.senzaScadenza")}
         {p.open_requests > 0 && ` · ${t("config.progetto.approva.inAttesa", { count: p.open_requests })}`}
-        {p.managed_by.length > 0 && ` · ${t("config.progetto.approva.loGestisce", { names: p.managed_by.map((m) => m.name).join(", ") })}`}
+        {p.managed_by.length > 0 &&
+          ` · ${t("config.progetto.approva.loGestisce", { names: p.managed_by.map((m) => m.name).join(", ") })}`}
       </span>
     </div>
   );
@@ -227,7 +322,15 @@ function Iter({ p }: { p: PolicyDetail }) {
 
 // ---------------------------------------------------------------------------------------------
 
-function Documenti({ v, entries, factNames }: { v: ProgettoView; entries: Entries; factNames: Record<string, string> }) {
+function Documenti({
+  v,
+  entries,
+  factNames,
+}: {
+  v: ProgettoView;
+  entries: Entries;
+  factNames: Record<string, string>;
+}) {
   const t = useT();
   const rows = v.documents.rows;
   const roleName = (k: string) => v.roles.find((r) => r.key === k)?.name ?? k;
@@ -239,15 +342,32 @@ function Documenti({ v, entries, factNames }: { v: ProgettoView; entries: Entrie
     return acc;
   }, []);
   return (
-    <Blocco id="documenti" title={t("config.progetto.documenti.title")} entries={entries} entryId="pianoDocumentale" fromModel={v.documents.from_model || undefined}>
+    <Blocco
+      id="documenti"
+      title={t("config.progetto.documenti.title")}
+      entries={entries}
+      entryId="pianoDocumentale"
+      fromModel={v.documents.from_model || undefined}
+    >
       {rows.length === 0 ? (
         <Vuoto>{t("config.progetto.documenti.nessuno")}</Vuoto>
       ) : (
         <>
-          <p className="m-0 text-[13px]">{v.documents.gate_mode === "warn" ? t("config.progetto.documenti.avvisa") : t("config.progetto.documenti.blocca")}</p>
+          <p className="m-0 text-[13px]">
+            {v.documents.gate_mode === "warn"
+              ? t("config.progetto.documenti.avvisa")
+              : t("config.progetto.documenti.blocca")}
+          </p>
           <div className="flex flex-col" data-testid="progetto-documenti-gruppi">
             {gruppi.map(([fase, righe], gi) => (
-              <GruppoFase key={fase} fase={fase || t("config.progetto.documenti.senzaFase")} righe={righe} apertoDa={gi < 2} roleName={roleName} factNames={factNames} />
+              <GruppoFase
+                key={fase}
+                fase={fase || t("config.progetto.documenti.senzaFase")}
+                righe={righe}
+                apertoDa={gi < 2}
+                roleName={roleName}
+                factNames={factNames}
+              />
             ))}
           </div>
         </>
@@ -257,25 +377,53 @@ function Documenti({ v, entries, factNames }: { v: ProgettoView; entries: Entrie
 }
 
 /** I documenti di una fase: a 1440 px sono aperti i primi due gruppi, a 375 tutti chiusi. Sotto i 768 px le righe diventano schede. */
-function GruppoFase({ fase, righe, apertoDa, roleName, factNames }: {
-  fase: string; righe: ProgettoView["documents"]["rows"]; apertoDa: boolean; roleName: (k: string) => string; factNames: Record<string, string>;
+function GruppoFase({
+  fase,
+  righe,
+  apertoDa,
+  roleName,
+  factNames,
+}: {
+  fase: string;
+  righe: ProgettoView["documents"]["rows"];
+  apertoDa: boolean;
+  roleName: (k: string) => string;
+  factNames: Record<string, string>;
 }) {
   const t = useT();
-  const [open, setOpen] = useState(() => apertoDa && typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches);
-  const cella = "block py-0.5 before:block before:text-[11.5px] before:text-muted before:content-[attr(data-label)] md:table-cell md:py-1.5 md:pr-3 md:before:hidden";
+  const [open, setOpen] = useState(
+    () => apertoDa && typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches,
+  );
+  const cella =
+    "block py-0.5 before:block before:text-[11.5px] before:text-muted before:content-[attr(data-label)] md:table-cell md:py-1.5 md:pr-3 md:before:hidden";
   return (
-    <details className="border-b border-hair" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)} data-testid="progetto-documenti-fase">
+    <details
+      className="border-b border-hair"
+      open={open}
+      onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}
+      data-testid="progetto-documenti-fase"
+    >
       <summary className="flex min-h-11 cursor-pointer flex-wrap items-baseline gap-x-3 py-2 md:min-h-0">
         <span className="font-semibold">{fase}</span>
-        <span className="text-[12.5px] text-muted">{t("config.progetto.documenti.nDocumenti", { count: righe.length })}</span>
+        <span className="text-[12.5px] text-muted">
+          {t("config.progetto.documenti.nDocumenti", { count: righe.length })}
+        </span>
       </summary>
       <table className="block w-full border-collapse text-left md:table" data-testid="progetto-documenti-tabella">
         <thead className="sr-only md:table-header-group md:not-sr-only">
           <tr className="border-b-2 border-rule text-[12px] text-muted">
-            <th scope="col" className="py-1 pr-3 font-semibold">{t("config.progetto.documenti.fase")}</th>
-            <th scope="col" className="py-1 pr-3 font-semibold">{t("config.progetto.documenti.documento")}</th>
-            <th scope="col" className="py-1 pr-3 font-semibold">{t("config.progetto.documenti.autore")}</th>
-            <th scope="col" className="py-1 pr-3 font-semibold">{t("config.progetto.documenti.approva")}</th>
+            <th scope="col" className="py-1 pr-3 font-semibold">
+              {t("config.progetto.documenti.fase")}
+            </th>
+            <th scope="col" className="py-1 pr-3 font-semibold">
+              {t("config.progetto.documenti.documento")}
+            </th>
+            <th scope="col" className="py-1 pr-3 font-semibold">
+              {t("config.progetto.documenti.autore")}
+            </th>
+            <th scope="col" className="py-1 pr-3 font-semibold">
+              {t("config.progetto.documenti.approva")}
+            </th>
           </tr>
         </thead>
         <tbody className="block md:table-row-group">
@@ -283,14 +431,28 @@ function GruppoFase({ fase, righe, apertoDa, roleName, factNames }: {
             const author = r.author_group || (r.author_role ? roleName(r.author_role) : "");
             const approver = r.approver_group || (r.approver_role ? roleName(r.approver_role) : "");
             return (
-              <tr key={r.key} className="block border-t border-hair py-1.5 align-top first:border-t-0 md:table-row md:border-t md:py-0" data-testid={`progetto-documento-${r.key}`}>
-                <td className={cella} data-label={t("config.progetto.documenti.fase")}>{r.phase || <span className="text-muted">{t("config.progetto.documenti.senzaFase")}</span>}</td>
+              <tr
+                key={r.key}
+                className="block border-t border-hair py-1.5 align-top first:border-t-0 md:table-row md:border-t md:py-0"
+                data-testid={`progetto-documento-${r.key}`}
+              >
+                <td className={cella} data-label={t("config.progetto.documenti.fase")}>
+                  {r.phase || <span className="text-muted">{t("config.progetto.documenti.senzaFase")}</span>}
+                </td>
                 <td className={cella} data-label={t("config.progetto.documenti.documento")}>
                   <span className="font-semibold">{r.name}</span>
-                  {r.condition.trim() && <span className="block text-[12.5px] text-muted">{t("config.progetto.documenti.quando", { condition: phrase(r.condition, factNames) })}</span>}
+                  {r.condition.trim() && (
+                    <span className="block text-[12.5px] text-muted">
+                      {t("config.progetto.documenti.quando", { condition: phrase(r.condition, factNames) })}
+                    </span>
+                  )}
                 </td>
-                <td className={cella} data-label={t("config.progetto.documenti.autore")}>{author || <span className="text-muted">{t("config.progetto.documenti.nessuno.autore")}</span>}</td>
-                <td className={cella} data-label={t("config.progetto.documenti.approva")}>{approver || <span className="text-muted">{t("config.progetto.documenti.nessuno.approvatore")}</span>}</td>
+                <td className={cella} data-label={t("config.progetto.documenti.autore")}>
+                  {author || <span className="text-muted">{t("config.progetto.documenti.nessuno.autore")}</span>}
+                </td>
+                <td className={cella} data-label={t("config.progetto.documenti.approva")}>
+                  {approver || <span className="text-muted">{t("config.progetto.documenti.nessuno.approvatore")}</span>}
+                </td>
               </tr>
             );
           })}
@@ -305,17 +467,39 @@ function GruppoFase({ fase, righe, apertoDa, roleName, factNames }: {
 function Valutazioni({ v, entries }: { v: ProgettoView; entries: Entries }) {
   const t = useT();
   return (
-    <Blocco id="valutazioni" title={t("config.progetto.valutazioni.title")} entries={entries} entryId="reviews" fromModel={v.reviews_from_model || undefined}>
+    <Blocco
+      id="valutazioni"
+      title={t("config.progetto.valutazioni.title")}
+      entries={entries}
+      entryId="reviews"
+      fromModel={v.reviews_from_model || undefined}
+    >
       {v.reviews.length === 0 ? (
         <Vuoto>{t("config.progetto.valutazioni.nessuna")}</Vuoto>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
           {v.reviews.map((r) => (
-            <li key={r.key} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5" data-testid={`progetto-valutazione-${r.key}`}>
+            <li
+              key={r.key}
+              className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5"
+              data-testid={`progetto-valutazione-${r.key}`}
+            >
               <span className="font-semibold">{r.name}</span>
-              <span>{r.scope === "project" ? t("config.progetto.valutazioni.progetto") : t("config.progetto.valutazioni.wp")}</span>
-              <span className={r.mandatory ? "font-semibold" : "text-muted"}>{r.mandatory ? t("config.progetto.valutazioni.obbligatoria") : t("config.progetto.valutazioni.facoltativa")}</span>
-              {r.team && <span className="text-[12.5px] text-muted">{t("config.progetto.valutazioni.team", { team: r.team })}</span>}
+              <span>
+                {r.scope === "project"
+                  ? t("config.progetto.valutazioni.progetto")
+                  : t("config.progetto.valutazioni.wp")}
+              </span>
+              <span className={r.mandatory ? "font-semibold" : "text-muted"}>
+                {r.mandatory
+                  ? t("config.progetto.valutazioni.obbligatoria")
+                  : t("config.progetto.valutazioni.facoltativa")}
+              </span>
+              {r.team && (
+                <span className="text-[12.5px] text-muted">
+                  {t("config.progetto.valutazioni.team", { team: r.team })}
+                </span>
+              )}
             </li>
           ))}
         </ul>
@@ -335,17 +519,27 @@ function Organi({ v, entries }: { v: ProgettoView; entries: Entries }) {
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
           {v.bodies.map((b) => (
-            <li key={b.id} className="flex flex-col gap-0.5 border-b border-hair py-1.5" data-testid={`progetto-organo-${b.id}`}>
+            <li
+              key={b.id}
+              className="flex flex-col gap-0.5 border-b border-hair py-1.5"
+              data-testid={`progetto-organo-${b.id}`}
+            >
               <span className="flex flex-wrap items-baseline gap-x-3">
                 <span className="font-semibold">{b.name}</span>
                 {b.kind_name && <span className="text-[12.5px] text-muted">{b.kind_name}</span>}
               </span>
               <span className="text-[13px]">
-                {t("config.progetto.organi.decide", { where: b.where.map((w) => t(`config.progetto.organi.dove.${w}` as Key)).join(t("chi.approva.e")) })}
+                {t("config.progetto.organi.decide", {
+                  where: b.where.map((w) => t(`config.progetto.organi.dove.${w}` as Key)).join(t("chi.approva.e")),
+                })}
                 {b.by_kind && ` · ${t("config.progetto.organi.perTipo")}`}
                 {b.bookable && ` · ${t("config.progetto.organi.prenotabile")}`}
               </span>
-              {b.from_model && <span className="text-[12.5px] text-muted">{t("config.progetto.dalModello", { model: modelName(b.from_model) })}</span>}
+              {b.from_model && (
+                <span className="text-[12.5px] text-muted">
+                  {t("config.progetto.dalModello", { model: modelName(b.from_model) })}
+                </span>
+              )}
             </li>
           ))}
         </ul>
@@ -362,7 +556,10 @@ function Report({ v, entries }: { v: ProgettoView; entries: Entries }) {
   const off = r.frequency === "off";
   return (
     <Blocco id="report" title={t("config.progetto.report.title")} entries={entries} entryId="progress">
-      <dl className="m-0 grid grid-cols-1 gap-x-6 gap-y-1.5 md:grid-cols-[14rem_1fr]" data-testid="progetto-report-dati">
+      <dl
+        className="m-0 grid grid-cols-1 gap-x-6 gap-y-1.5 md:grid-cols-[14rem_1fr]"
+        data-testid="progetto-report-dati"
+      >
         <dt className="text-muted">{t("config.progetto.report.periodicita")}</dt>
         <dd className="m-0 font-semibold">{FREQUENCIES[r.frequency]}</dd>
         {!off && (
@@ -370,7 +567,9 @@ function Report({ v, entries }: { v: ProgettoView; entries: Entries }) {
             <dt className="text-muted">{t("config.progetto.report.promemoria")}</dt>
             <dd className="m-0">{t("config.progetto.report.giorniPrima", { count: r.reminder_days })}</dd>
             <dt className="text-muted">{t("config.progetto.report.fasi")}</dt>
-            <dd className="m-0">{r.phases.length > 0 ? r.phases.join(", ") : t("config.progetto.report.tutteLeFasi")}</dd>
+            <dd className="m-0">
+              {r.phases.length > 0 ? r.phases.join(", ") : t("config.progetto.report.tutteLeFasi")}
+            </dd>
           </>
         )}
         <dt className="text-muted">{t("config.progetto.report.visione")}</dt>

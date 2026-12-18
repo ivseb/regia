@@ -8,10 +8,18 @@ async function setup(admin: APIRequestContext, dm: APIRequestContext, title: str
   const { id, key } = await newRequest(dm, uniq("Firma remota dei contratti"));
   await advance(dm, id, "Triage", "Valutazione");
   const app = (await call(dm, "GET", "/api/v1/architecture/applications?q=API-CLI")).items[0].id;
-  await call(dm, "POST", `/api/v1/demand/requests/${id}/impacts`, { application_id: app, change_kind: "change", estimate_effort_days: 5 });
+  await call(dm, "POST", `/api/v1/demand/requests/${id}/impacts`, {
+    application_id: app,
+    change_kind: "change",
+    estimate_effort_days: 5,
+  });
   await call(dm, "POST", `/api/v1/elements/${id}/requirements`, {
-    title, text: "Le sessioni scadono dopo 15 minuti di inattività.", category: "Sicurezza", scope: "project",
-    verifier_team: "sicurezza", verification_criterion: "Prova manuale della scadenza della sessione",
+    title,
+    text: "Le sessioni scadono dopo 15 minuti di inattività.",
+    category: "Sicurezza",
+    scope: "project",
+    verifier_team: "sicurezza",
+    verification_criterion: "Prova manuale della scadenza della sessione",
   });
   const m = await call(dm, "GET", `/api/v1/elements/${id}/requirements`);
   const row = m.rows.find((r: { title: string }) => r.title === title);
@@ -25,7 +33,9 @@ test("requisito: verifica con evidenza dall'inbox del verificatore", async ({ pa
   const title = uniq("Scadenza delle sessioni inattive");
   const { reqKey, reqId, impact } = await setup(admin.req, dm.req, title);
   await advance(admin.req, reqId, "Accettato", "In realizzazione");
-  await call(admin.req, "POST", `/api/v1/requirements/${reqKey}/cells/${impact}/ready`, { note: "Timeout configurato nel gateway" });
+  await call(admin.req, "POST", `/api/v1/requirements/${reqKey}/cells/${impact}/ready`, {
+    note: "Timeout configurato nel gateway",
+  });
 
   await login(page, "sicurezza");
   await page.goto("/requisiti");
@@ -73,8 +83,13 @@ test("requisito: deroga chiesta dall'interfaccia e approvata", async ({ page, pl
   // Approva chi prevede la politica (team Sicurezza), mai chi la chiede.
   const sec = await apiAs(playwright, baseURL!, "sicurezza");
   const d = await call(sec.req, "GET", `/api/v1/elements/${exKey}`);
-  const step = d.approvals.find((a: { status: string }) => a.status === "pending").steps.find((s: { decision: string }) => s.decision === "pending");
-  await call(sec.req, "POST", `/api/v1/approvals/steps/${step.id}/decision`, { decision: "approved", comment: "Ok con l'allarme sul SIEM." });
+  const step = d.approvals
+    .find((a: { status: string }) => a.status === "pending")
+    .steps.find((s: { decision: string }) => s.decision === "pending");
+  await call(sec.req, "POST", `/api/v1/approvals/steps/${step.id}/decision`, {
+    decision: "approved",
+    comment: "Ok con l'allarme sul SIEM.",
+  });
   await sec.req.dispose();
 
   await page.reload();

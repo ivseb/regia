@@ -6,14 +6,34 @@ import { test, expect, type Page } from "@playwright/test";
 import { apiAs, call, createTenant, expectNoHorizontalScroll, login } from "../fixtures";
 
 const SHOTS = "test-results/schermate/arch-area";
-const ORDINE = ["Applicazioni", "Asset logici", "Team", "Dipendenze", "Capability", "Mappa", "Diagrammi", "Razionalizzazione"];
-const PAGINE = ["/architettura", "/architettura/dipendenze", "/architettura/capability", "/architettura/mappa", "/architettura/diagrammi", "/architettura/razionalizzazione", "/architettura/impostazioni"];
+const ORDINE = [
+  "Applicazioni",
+  "Asset logici",
+  "Team",
+  "Dipendenze",
+  "Capability",
+  "Mappa",
+  "Diagrammi",
+  "Razionalizzazione",
+];
+const PAGINE = [
+  "/architettura",
+  "/architettura/dipendenze",
+  "/architettura/capability",
+  "/architettura/mappa",
+  "/architettura/diagrammi",
+  "/architettura/razionalizzazione",
+  "/architettura/impostazioni",
+];
 
 let TENANT = "";
 let APP_KEY = "";
 
 async function foto(page: Page, nome: string) {
-  for (const [w, h] of [[1400, 900], [375, 800]] as const) {
+  for (const [w, h] of [
+    [1400, 900],
+    [375, 800],
+  ] as const) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(250);
     await page.screenshot({ path: `${SHOTS}/${nome}-${w}.png` });
@@ -35,7 +55,11 @@ test.describe("Area Architettura", () => {
     await call(req, "POST", "/api/v1/architecture/applications/import", {
       csv: "codice;nome;criticita;funzione_critica;classificazione_dati;team;asset\nFE;Frontend clienti;alta;no;personali;Web;\nCRM;Anagrafica CRM;media;no;personali;Dati;\nREP;Reportistica;bassa;no;aggregati;Dati;\n",
     });
-    const apps = await call<{ items: { key: string; code: string }[] }>(req, "GET", "/api/v1/architecture/applications");
+    const apps = await call<{ items: { key: string; code: string }[] }>(
+      req,
+      "GET",
+      "/api/v1/architecture/applications",
+    );
     APP_KEY = apps.items.find((a) => a.code === "FE")!.key;
     await req.dispose();
   });
@@ -71,7 +95,9 @@ test.describe("Area Architettura", () => {
     await expect(page.getByTestId("esempio-csv")).toContainText("origine;destinazione;tipo");
     await expect(vuoto.getByRole("button", { name: "Importa da CSV" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Tipi di relazione" })).toHaveCount(0);
-    await expect(page.getByTestId("rimando-impostazioni")).toContainText("tipi di relazione si gestiscono in Impostazioni dell'architettura");
+    await expect(page.getByTestId("rimando-impostazioni")).toContainText(
+      "tipi di relazione si gestiscono in Impostazioni dell'architettura",
+    );
     await expect(page.locator("body")).not.toContainText("composed_of");
     await foto(page, "dipendenze-vuota");
     await vuoto.getByRole("button", { name: "Aggiungi la prima a mano" }).click();
@@ -94,12 +120,42 @@ test.describe("Area Architettura", () => {
   test("Capability con applicazioni critiche: nome leggibile e comandi dentro al pannello", async ({ page }) => {
     await login(page, "admin", TENANT);
     const name = "Frazionamento e incasso premi";
-    const app = { id: "a1", key: "ARC-5", code: "PAG-GW", name: "Gateway pagamenti", criticality: "critical", dora: true, time: "invest" };
+    const app = {
+      id: "a1",
+      key: "ARC-5",
+      code: "PAG-GW",
+      name: "Gateway pagamenti",
+      criticality: "critical",
+      dora: true,
+      time: "invest",
+    };
     await page.route("**/api/v1/architecture/capabilities", (route) =>
-      route.fulfill({ json: { items: [{
-        id: "c1", key: "CAP-8", code: "POL", level: 1, name, path: [name], assets: [], description: "",
-        applications: [app, { ...app, id: "a2", key: "ARC-3", code: "POL-CORE", name: "Gestione delle polizze con frazionamento del premio" }],
-      }] } }),
+      route.fulfill({
+        json: {
+          items: [
+            {
+              id: "c1",
+              key: "CAP-8",
+              code: "POL",
+              level: 1,
+              name,
+              path: [name],
+              assets: [],
+              description: "",
+              applications: [
+                app,
+                {
+                  ...app,
+                  id: "a2",
+                  key: "ARC-3",
+                  code: "POL-CORE",
+                  name: "Gestione delle polizze con frazionamento del premio",
+                },
+              ],
+            },
+          ],
+        },
+      }),
     );
     await page.goto("/architettura/capability");
     await page.getByRole("button", { name: new RegExp(name) }).click();
@@ -114,7 +170,11 @@ test.describe("Area Architettura", () => {
         const range = document.createRange();
         range.selectNodeContents(a);
         const row = a.closest("li")!;
-        return { width: a.clientWidth, lines: range.getClientRects().length, overflow: row.scrollWidth - row.clientWidth };
+        return {
+          width: a.clientWidth,
+          lines: range.getClientRects().length,
+          overflow: row.scrollWidth - row.clientWidth,
+        };
       });
       expect(bounds.width).toBeGreaterThan(160);
       expect(bounds.lines).toBe(1);
@@ -123,8 +183,9 @@ test.describe("Area Architettura", () => {
     }
   });
 
-
-  test("Razionalizzazione: dove si valuta, applicazioni cliccabili, tecnologie rimandate alle impostazioni", async ({ page }) => {
+  test("Razionalizzazione: dove si valuta, applicazioni cliccabili, tecnologie rimandate alle impostazioni", async ({
+    page,
+  }) => {
     await login(page, "admin", TENANT);
     await page.goto("/architettura/razionalizzazione");
     const non = page.getByTestId("non-valutate");
@@ -139,7 +200,11 @@ test.describe("Area Architettura", () => {
     await expect(page.getByRole("heading", { name: "Tecnologie" })).toBeVisible();
   });
 
-  test("Impostazioni: tipi di relazione con le chiavi, tecnologie, soglie; il link c'è solo per chi può configurare", async ({ page, browser, baseURL }) => {
+  test("Impostazioni: tipi di relazione con le chiavi, tecnologie, soglie; il link c'è solo per chi può configurare", async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
     await login(page, "admin", TENANT);
     await page.goto("/architettura/impostazioni");
     await expect(page.getByRole("heading", { name: "Tipi di relazione" })).toBeVisible();
@@ -160,12 +225,17 @@ test.describe("Area Architettura", () => {
     await dev.close();
   });
 
-  test("Mappa senza collegamenti: la nota porta a Dipendenze; scheda dell'applicazione senza dipendenze", async ({ page }) => {
+  test("Mappa senza collegamenti: la nota porta a Dipendenze; scheda dell'applicazione senza dipendenze", async ({
+    page,
+  }) => {
     await login(page, "admin", TENANT);
     await page.goto("/architettura/mappa");
     const nota = page.getByTestId("mappa-un-tipo");
     await expect(nota).toContainText("nessun collegamento");
-    await expect(nota.getByRole("link", { name: "Vai a Dipendenze" })).toHaveAttribute("href", "/architettura/dipendenze");
+    await expect(nota.getByRole("link", { name: "Vai a Dipendenze" })).toHaveAttribute(
+      "href",
+      "/architettura/dipendenze",
+    );
     await expect(page.getByLabel("Etichette sempre")).toBeChecked();
     await foto(page, "mappa-vuota");
     await page.goto(`/e/${APP_KEY}?scheda=dettagli`);

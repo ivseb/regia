@@ -13,9 +13,11 @@ import type { Key } from "../../i18n/core";
 
 const SOURCES: TestSource[] = ["alm", "native", "both"];
 
-export function TestConfigPage() { return <TestConfigPageForm />; }
+export function TestConfigPage() {
+  return <TestConfigPageForm />;
+}
 
-export function TestConfigPageForm({embedded=false}:{embedded?:boolean}) {
+export function TestConfigPageForm({ embedded = false }: { embedded?: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const st = useQuery({ queryKey: ["testing", "settings"], queryFn: testingApi.settings });
@@ -28,7 +30,13 @@ export function TestConfigPageForm({embedded=false}:{embedded?:boolean}) {
   const admin = !!d?.can.admin;
   return (
     <div>
-      {!embedded && <PageHeader path={t("testing.config.path")} title={t("testing.config.title")} aiuto={t("testing.config.intro")} />}
+      {!embedded && (
+        <PageHeader
+          path={t("testing.config.path")}
+          title={t("testing.config.title")}
+          aiuto={t("testing.config.intro")}
+        />
+      )}
       <div className="flex max-w-[860px] flex-col gap-6 px-4 pb-8 md:px-7">
         {st.isPending && <Loading />}
         <ErrorNote error={st.error ?? save.error} />
@@ -39,8 +47,17 @@ export function TestConfigPageForm({embedded=false}:{embedded?:boolean}) {
               <fieldset className="m-0 flex flex-col gap-2 border-0 p-0" disabled={!admin || save.isPending}>
                 <legend className="sr-only">{t("testing.config.source")}</legend>
                 {SOURCES.map((s) => (
-                  <label key={s} className={`flex items-start gap-3 border p-3 ${d.source === s ? "border-fg" : "border-hair"}`}>
-                    <input type="radio" name="source" className="mt-1" checked={d.source === s} onChange={() => save.mutate({ source: s })} />
+                  <label
+                    key={s}
+                    className={`flex items-start gap-3 border p-3 ${d.source === s ? "border-fg" : "border-hair"}`}
+                  >
+                    <input
+                      type="radio"
+                      name="source"
+                      className="mt-1"
+                      checked={d.source === s}
+                      onChange={() => save.mutate({ source: s })}
+                    />
                     <span className="flex flex-col gap-0.5">
                       <span className="font-semibold">{t(`testing.config.src.${s}`)}</span>
                       <span className="text-[12.5px] text-muted">{t(`testing.config.src.${s}.d`)}</span>
@@ -49,7 +66,12 @@ export function TestConfigPageForm({embedded=false}:{embedded?:boolean}) {
                 ))}
               </fieldset>
               <p className="m-0 text-[12.5px] text-muted">
-                {t("testing.config.now", { integrations: d.alm.integrations, sets: d.alm.test_sets, cases: d.native.cases, cycles: d.native.cycles })}{" "}
+                {t("testing.config.now", {
+                  integrations: d.alm.integrations,
+                  sets: d.alm.test_sets,
+                  cases: d.native.cases,
+                  cycles: d.native.cycles,
+                })}{" "}
                 <Link to="/configurazione/integrazioni/alm">{t("testing.config.almLink")}</Link>
               </p>
             </section>
@@ -63,7 +85,12 @@ export function TestConfigPageForm({embedded=false}:{embedded?:boolean}) {
               <p className="m-0">{t("testing.config.junitIntro")}</p>
               <label className="flex max-w-sm flex-col gap-1">
                 <span className="label">{t("testing.config.junitSpace")}</span>
-                <Select className="field" disabled={!admin || save.isPending} value={d.junit_space ?? ""} onChange={(e) => save.mutate({ junit_space: e.target.value })}>
+                <Select
+                  className="field"
+                  disabled={!admin || save.isPending}
+                  value={d.junit_space ?? ""}
+                  onChange={(e) => save.mutate({ junit_space: e.target.value })}
+                >
                   <option value="">{t("testing.config.junitSpaceAuto")}</option>
                   {(spaces.data?.items ?? []).map((s) => (
                     <option key={s.key} value={s.key}>
@@ -72,7 +99,9 @@ export function TestConfigPageForm({embedded=false}:{embedded?:boolean}) {
                   ))}
                 </Select>
               </label>
-              <pre className="m-0 overflow-x-auto border border-hair bg-sel p-3 font-mono text-[12px] leading-relaxed">{t("testing.config.curl", { origin: window.location.origin })}</pre>
+              <pre className="m-0 overflow-x-auto border border-hair bg-sel p-3 font-mono text-[12px] leading-relaxed">
+                {t("testing.config.curl", { origin: window.location.origin })}
+              </pre>
               <p className="m-0 text-[12.5px] text-muted">{t("testing.config.junitHint")}</p>
             </section>
           </>
@@ -109,7 +138,11 @@ function AppOverrides({ admin }: { admin: boolean }) {
             </Link>
             <span className="text-[13px]">{t(`testing.config.src.${a.source}`)}</span>
             {admin && (
-              <button type="button" className="text-[12px] text-muted underline hover:text-danger" onClick={() => m.mutate({ ref: a.application.id, src: "" })}>
+              <button
+                type="button"
+                className="text-[12px] text-muted underline hover:text-danger"
+                onClick={() => m.mutate({ ref: a.application.id, src: "" })}
+              >
                 {t("testing.config.appsRemove")}
               </button>
             )}
@@ -158,7 +191,12 @@ function ExitDefaults({ admin, defaults }: { admin: boolean; defaults: Record<st
       <SectionTitle>{t("test.exit.defaultsTitle")}</SectionTitle>
       <p className="m-0 text-[12.5px] text-muted">{t("test.exit.defaultsIntro")}</p>
       {CYCLE_KINDS.map((k) => (
-        <KindDefaults key={`${k}-${JSON.stringify(defaults[k] ?? {})}`} kind={k} admin={admin} value={defaults[k] ?? {}} />
+        <KindDefaults
+          key={`${k}-${JSON.stringify(defaults[k] ?? {})}`}
+          kind={k}
+          admin={admin}
+          value={defaults[k] ?? {}}
+        />
       ))}
     </section>
   );
@@ -184,7 +222,15 @@ function KindDefaults({ kind, admin, value }: { kind: CycleKind; admin: boolean;
   const f = (k: "pct" | "failed" | "blocked" | "crit" | "high" | "med", label: string) => (
     <label className="flex flex-col gap-1">
       <span className="label">{label}</span>
-      <input className="field" type="number" min={0} inputMode="numeric" disabled={!admin} value={v[k]} onChange={(e) => set(k, e.target.value)} />
+      <input
+        className="field"
+        type="number"
+        min={0}
+        inputMode="numeric"
+        disabled={!admin}
+        value={v[k]}
+        onChange={(e) => set(k, e.target.value)}
+      />
     </label>
   );
   return (
@@ -212,7 +258,12 @@ function KindDefaults({ kind, admin, value }: { kind: CycleKind; admin: boolean;
           {f("med", t("test.exit.defectsMedium"))}
         </div>
         <label className="flex items-center gap-2 text-[13px]">
-          <input type="checkbox" disabled={!admin} checked={v.req} onChange={(e) => setV((o) => ({ ...o, req: e.target.checked }))} />
+          <input
+            type="checkbox"
+            disabled={!admin}
+            checked={v.req}
+            onChange={(e) => setV((o) => ({ ...o, req: e.target.checked }))}
+          />
           {t("test.exit.requirements")}
         </label>
         <ErrorNote error={m.error} />

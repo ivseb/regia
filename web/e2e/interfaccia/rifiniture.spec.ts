@@ -9,18 +9,28 @@ import { budgetApprovato } from "../budget";
 type Step = { id: string; can_decide: boolean };
 type Detail = { element: { state: string; version: number }; approvals: { status: string; steps: Step[] }[] };
 
-test("condizioni aperte: Sintesi e Panoramica le mostrano, «Avvia l'esecuzione» chiede conferma e il perché", async ({ page, playwright, baseURL }) => {
+test("condizioni aperte: Sintesi e Panoramica le mostrano, «Avvia l'esecuzione» chiede conferma e il perché", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const title = uniq("Archivio dei contratti");
   const rq = await apiAs(playwright, baseURL!, "richiedente");
   const { id, key } = await newRequest(rq.req, title);
   await rq.req.dispose();
   const dm = await apiAs(playwright, baseURL!, "dm");
   await advance(dm.req, id, "Triage", "Valutazione");
-  await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, { estimate_low_cents: 2_000_000, estimate_high_cents: 3_000_000 });
+  await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, {
+    estimate_low_cents: 2_000_000,
+    estimate_high_cents: 3_000_000,
+  });
   await advance(dm.req, id, "Prioritizzazione");
   await budgetApprovato(playwright, baseURL!, key);
   const el = await call<Detail>(dm.req, "GET", `/api/v1/elements/${id}`);
-  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" } }); // «Data go-live richiesta» è confluita nella data desiderata (G16)
+  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
+    version: el.element.version,
+    fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
+  }); // «Data go-live richiesta» è confluita nella data desiderata (G16)
   await advance(dm.req, id, "Approvazione");
 
   // Chi decide per primo approva con una condizione; gli altri approvano.
@@ -33,7 +43,10 @@ test("condizioni aperte: Sintesi e Panoramica le mostrano, «Avvia l'esecuzione�
       for (const s of d.approvals[0]?.steps ?? []) {
         if (!s.can_decide) continue;
         const body = conditions
-          ? { decision: "approved_with_conditions", condition_items: [{ text: "Parere del DPO sul trattamento dei dati" }] }
+          ? {
+              decision: "approved_with_conditions",
+              condition_items: [{ text: "Parere del DPO sul trattamento dei dati" }],
+            }
           : { decision: "approved" };
         conditions = false;
         await call(u, "POST", `/api/v1/approvals/steps/${s.id}/decision`, body);
@@ -76,10 +89,14 @@ test("condizioni aperte: Sintesi e Panoramica le mostrano, «Avvia l'esecuzione�
   await expect(conferma).toContainText("Parere del DPO sul trattamento dei dati");
   const go = conferma.getByRole("button", { name: "Conferma «Avvia l'esecuzione»" });
   await expect(go).toBeDisabled();
-  await conferma.getByLabel("Motivazione per «Avvia l'esecuzione»").fill("Il DPO ha dato parere a voce, arriva per iscritto");
+  await conferma
+    .getByLabel("Motivazione per «Avvia l'esecuzione»")
+    .fill("Il DPO ha dato parere a voce, arriva per iscritto");
   await go.click();
   await expect(conferma).toHaveCount(0);
-  await expect.poll(async () => (await call<Detail>(admin, "GET", `/api/v1/elements/${project!.key}`)).element.state).toBe("In esecuzione");
+  await expect
+    .poll(async () => (await call<Detail>(admin, "GET", `/api/v1/elements/${project!.key}`)).element.state)
+    .toBe("In esecuzione");
 
   for (const u of deciders) await u.dispose();
   await dm.req.dispose();
@@ -93,13 +110,24 @@ test("seduta spostata: i partecipanti ricevono l'avviso e lo aprono", async ({ p
   const spId = (await call(sponsor.req, "GET", "/api/v1/me")).active_tenant.member_id as string;
   await sponsor.req.dispose();
   const body = await call<{ id: string }>(admin.req, "POST", "/api/v1/governance/bodies", {
-    name: uniq("Tavolo degli avvisi"), kind: "steering", chair_id: meId, members: [{ member_id: meId }, { member_id: spId }],
+    name: uniq("Tavolo degli avvisi"),
+    kind: "steering",
+    chair_id: meId,
+    members: [{ member_id: meId }, { member_id: spId }],
   });
   const titolo = uniq("Seduta da spostare");
   const meeting = await call<{ id: string }>(admin.req, "POST", "/api/v1/governance/meetings", {
-    body_id: body.id, title: titolo, scheduled_at: "2027-04-06T15:00:00+02:00", location: "Sala A", propose: false,
+    body_id: body.id,
+    title: titolo,
+    scheduled_at: "2027-04-06T15:00:00+02:00",
+    location: "Sala A",
+    propose: false,
   });
-  await call(admin.req, "PATCH", `/api/v1/governance/meetings/${meeting.id}`, { title: titolo, scheduled_at: "2027-04-13T10:30:00+02:00", location: "Sala A" });
+  await call(admin.req, "PATCH", `/api/v1/governance/meetings/${meeting.id}`, {
+    title: titolo,
+    scheduled_at: "2027-04-13T10:30:00+02:00",
+    location: "Sala A",
+  });
   await admin.req.dispose();
 
   await login(page, "sponsor");
@@ -116,11 +144,23 @@ test("change recenti: la richiesta si sceglie per nome, non per chiave", async (
   const admin = await apiAs(playwright, baseURL!, "admin");
   const title = uniq("Richiesta dei change recenti");
   const r = await newRequest(admin.req, title);
-  const tok = (await call<{ token: string }>(admin.req, "POST", "/api/v1/me/tokens", { name: uniq("CI"), scopes: ["devsecops.write"] })).token;
+  const tok = (
+    await call<{ token: string }>(admin.req, "POST", "/api/v1/me/tokens", {
+      name: uniq("CI"),
+      scopes: ["devsecops.write"],
+    })
+  ).token;
   const number = `CHG${Date.now()}`;
   const push = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${tok}` } });
   const res = await push.post("/api/v1/devsecops/releases", {
-    data: { format: "regia.devsecops/v1", service: { name: `svc-${Date.now()}` }, environment: "collaudo", version: "1.0.0", at: new Date().toISOString(), change_number: number },
+    data: {
+      format: "regia.devsecops/v1",
+      service: { name: `svc-${Date.now()}` },
+      environment: "collaudo",
+      version: "1.0.0",
+      at: new Date().toISOString(),
+      change_number: number,
+    },
   });
   expect(res.status()).toBe(202);
   await push.dispose();
@@ -134,7 +174,11 @@ test("change recenti: la richiesta si sceglie per nome, non per chiave", async (
   await scegli(row.getByRole("combobox", { name: "Richiesta" }), new RegExp(r.key), { cerca: title });
   await row.getByRole("button", { name: "Salva" }).click();
   await expect(row.getByRole("link", { name: r.key })).toBeVisible();
-  const cert = await call<{ change: { request: { key: string } | null } }>(admin.req, "GET", `/api/v1/devsecops/changes/${number}/certification`);
+  const cert = await call<{ change: { request: { key: string } | null } }>(
+    admin.req,
+    "GET",
+    `/api/v1/devsecops/changes/${number}/certification`,
+  );
   expect(cert.change.request?.key).toBe(r.key);
   await admin.req.dispose();
 });

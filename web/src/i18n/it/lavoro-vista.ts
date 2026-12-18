@@ -15,6 +15,7 @@ export default {
   "lavoro.vista.oreSalvate": "Ore registrate.",
   "lavoro.vista.oreTotale": "Ore registrate: {time}",
   "lavoro.vista.oreNessuna": "Nessuna ora registrata",
-  "lavoro.vista.criteriInvito": "Nessun criterio scritto. Scrivi come si capisce che la story è finita: clicca qui sotto.",
+  "lavoro.vista.criteriInvito":
+    "Nessun criterio scritto. Scrivi come si capisce che la story è finita: clicca qui sotto.",
   "lavoro.vista.criteriVuoti": "Nessun criterio scritto.",
 } satisfies Source;

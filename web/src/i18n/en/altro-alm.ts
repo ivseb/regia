@@ -35,9 +35,12 @@ export default {
   "altro.alm.helpTitle": "What ALM needs",
   "altro.alm.help1":
     "An API key created in Site Administration → API Key Management (ALM 12.60 and later), or a service user with read access to the projects.",
-  "altro.alm.help2": "Every read opens a REST session, which takes an ALM licence for a few seconds: Regia always closes it at the end.",
-  "altro.alm.help3": "The change number usually sits in a user field of the test set ({field}): the field name is shown in Customization → Project Entities.",
-  "altro.alm.help4": "The connection test reads a few entities from every collection of every project and tells you which are not readable.",
+  "altro.alm.help2":
+    "Every read opens a REST session, which takes an ALM licence for a few seconds: Regia always closes it at the end.",
+  "altro.alm.help3":
+    "The change number usually sits in a user field of the test set ({field}): the field name is shown in Customization → Project Entities.",
+  "altro.alm.help4":
+    "The connection test reads a few entities from every collection of every project and tells you which are not readable.",
 
   "altro.alm.name": "Name",
   "altro.alm.baseUrl": "ALM address",
@@ -47,14 +50,16 @@ export default {
   "altro.alm.auth": "Access",
   "altro.alm.authApiKey": "API key (ALM 12.60 and later)",
   "altro.alm.authUser": "Service user and password",
-  "altro.alm.authApiKeyHelp": "Created in Site Administration → API Key Management: Regia uses the client ID and the secret.",
+  "altro.alm.authApiKeyHelp":
+    "Created in Site Administration → API Key Management: Regia uses the client ID and the secret.",
   "altro.alm.authUserHelp": "A dedicated user, allowed only to read the projects.",
   "altro.alm.clientId": "Client ID",
   "altro.alm.clientSecret": "API key secret",
   "altro.alm.username": "Service user",
   "altro.alm.password": "Password",
   "altro.alm.savedKeep": "saved: leave empty to keep it",
-  "altro.alm.licenseNote": "A REST session takes an ALM licence while it is open: Regia closes it at the end of every read.",
+  "altro.alm.licenseNote":
+    "A REST session takes an ALM licence while it is open: Regia closes it at the end of every read.",
   "altro.alm.projects": "Projects",
   "altro.alm.domain": "Domain",
   "altro.alm.project": "Project",
@@ -84,7 +89,8 @@ export default {
   "altro.alm.defectClosed": "Closed defect statuses",
   "altro.alm.defectClosedHelp": "Comma separated. Defects in any other status count as open.",
   "altro.alm.keepTester": "Keep the name of who ran the tests",
-  "altro.alm.keepTesterHelp": "The tester's name is personal data: by default Regia does not keep it. Turn it on only if reviewers need it.",
+  "altro.alm.keepTesterHelp":
+    "The tester's name is personal data: by default Regia does not keep it. Turn it on only if reviewers need it.",
   "altro.alm.timezone": "ALM server time zone",
   "altro.alm.timezoneHelp": "ALM writes dates without a time zone: this reads them correctly.",
   "altro.alm.lookback": "First read (days back)",

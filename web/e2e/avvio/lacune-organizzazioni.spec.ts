@@ -70,14 +70,29 @@ async function orgConPersona(playwright: Parameters<typeof apiAs>[0], baseURL: s
   const org = await call<{ tenant_id: string }>(req, "POST", "/api/v1/platform/tenants", { name: nome, slug });
   await call(req, "POST", "/api/v1/me/tenant", { tenant_id: org.tenant_id });
   const email = `${slug}@demo.test`;
-  const added = await call(req, "POST", "/api/v1/admin/members", { email, display_name: "Persona sospesa", member_type: "standard", mode: "invite", role_ids: [], group_ids: [] });
+  const added = await call(req, "POST", "/api/v1/admin/members", {
+    email,
+    display_name: "Persona sospesa",
+    member_type: "standard",
+    mode: "invite",
+    role_ids: [],
+    group_ids: [],
+  });
   const token = added.link.path.split("/").pop();
-  await call(req, "POST", `/api/v1/auth/invitations/${token}/accept`, { display_name: "Persona sospesa", password: PASSWORD });
+  await call(req, "POST", `/api/v1/auth/invitations/${token}/accept`, {
+    display_name: "Persona sospesa",
+    password: PASSWORD,
+  });
   await req.dispose();
   return { nome, slug, email };
 }
 
-test("rinomina, sospensione con conferma e riattivazione di un'organizzazione", async ({ page, browser, playwright, baseURL }) => {
+test("rinomina, sospensione con conferma e riattivazione di un'organizzazione", async ({
+  page,
+  browser,
+  playwright,
+  baseURL,
+}) => {
   const { nome, slug, email } = await orgConPersona(playwright, baseURL!);
   await login(page, "admin");
   await page.goto("/piattaforma/organizzazioni");

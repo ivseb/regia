@@ -35,7 +35,8 @@ export default {
   "pannelli.amb.come.1": "Whoever installs: Argo CD, Flux, the last step of the pipeline, a script.",
   "pannelli.amb.come.2": "An analysis that states which environment the version runs in.",
   "pannelli.amb.come.3": "A person, by hand.",
-  "pannelli.amb.come.fine": "If a version is approved but not installed, the vulnerabilities counted are those of the running one.",
+  "pannelli.amb.come.fine":
+    "If a version is approved but not installed, the vulnerabilities counted are those of the running one.",
   "pannelli.amb.indirizzi": "Addresses and installations",
   "pannelli.amb.indirizzi.nota": "Each installation with its address, who can reach it and its version.",
   "pannelli.amb.torna": "Back to environments",

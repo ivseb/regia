@@ -13,16 +13,26 @@ async function seriousA11y(page: Page): Promise<unknown[]> {
   await page.addScriptTag({ path: axePath });
   return page.evaluate(async () => {
     // @ts-expect-error axe è globale dopo addScriptTag
-    const r = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
+    const r = await window.axe.run(document, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      resultTypes: ["violations"],
+    });
     return r.violations
       .filter((v: { impact: string }) => v.impact === "serious" || v.impact === "critical")
-      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({ id: v.id, help: v.help, targets: v.nodes.slice(0, 5).map((n) => n.target) }));
+      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({
+        id: v.id,
+        help: v.help,
+        targets: v.nodes.slice(0, 5).map((n) => n.target),
+      }));
   });
 }
 
 /** Un LEI di prova con le cifre di controllo giuste (ISO 17442, modulo 97). */
 function lei(): string {
-  const base = ("E2E" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36)).toUpperCase().padEnd(18, "0").slice(0, 18);
+  const base = ("E2E" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36))
+    .toUpperCase()
+    .padEnd(18, "0")
+    .slice(0, 18);
   const num = (s: string) => BigInt([...s].map((c) => parseInt(c, 36).toString()).join(""));
   const check = 98n - (num(base + "00") % 97n);
   return base + check.toString().padStart(2, "0");
@@ -59,7 +69,11 @@ test("entità del gruppo: elenco demo, nuova entità dal modulo e nel contratto 
   await expect(riga).toContainText("IVASS");
 
   // Il contratto demo del cloud è usato dalle due entità demo.
-  const contracts = await call<{ items: { reference: string; provider_key: string; entities: { lei: string }[] }[] }>(page.request, "GET", "/api/v1/ict/contracts");
+  const contracts = await call<{ items: { reference: string; provider_key: string; entities: { lei: string }[] }[] }>(
+    page.request,
+    "GET",
+    "/api/v1/ict/contracts",
+  );
   const cloud = contracts.items.find((c) => c.reference === "NA-2024-031")!;
   expect(cloud.entities.map((e) => e.lei)).toContain(HOLDER);
   await page.goto(`/e/${cloud.provider_key}?scheda=dettagli`);
@@ -70,7 +84,11 @@ test("entità del gruppo: elenco demo, nuova entità dal modulo e nel contratto 
   await call(page.request, "DELETE", `/api/v1/ict/entities/${code}`);
 });
 
-test("notifiche: preallarme NIS2 e minaccia DORA volontaria precompilati dal modello", async ({ page, playwright, baseURL }) => {
+test("notifiche: preallarme NIS2 e minaccia DORA volontaria precompilati dal modello", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "incidenti");
   // Fermo di 5 ore senza funzioni critiche: significativo per NIS2, non grave per DORA.
   const inc = await call<{ key: string; element: { id: string } }>(req, "POST", "/api/v1/incidents", {
@@ -108,7 +126,11 @@ test("notifiche: preallarme NIS2 e minaccia DORA volontaria precompilati dal mod
   await expect(minaccia).toContainText("Bozza");
 });
 
-test("a 375 px: entità del gruppo e notifiche volontarie senza scorrimento orizzontale e con axe pulito", async ({ page, playwright, baseURL }) => {
+test("a 375 px: entità del gruppo e notifiche volontarie senza scorrimento orizzontale e con axe pulito", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "incidenti");
   const inc = await call<{ key: string }>(req, "POST", "/api/v1/incidents", {
     title: uniq("Phishing mirato"),

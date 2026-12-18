@@ -66,7 +66,17 @@ export type CampaignInput = {
   scope?: Partial<Scope>;
 };
 export type ItemKind = "role" | "group" | "group_role" | "membership" | "app_role";
-export type Outcome = "none" | "applied" | "to_apply" | "idp_todo" | "idp_done" | "app_requested" | "app_verified" | "manual_done" | "gone" | "failed";
+export type Outcome =
+  | "none"
+  | "applied"
+  | "to_apply"
+  | "idp_todo"
+  | "idp_done"
+  | "app_requested"
+  | "app_verified"
+  | "manual_done"
+  | "gone"
+  | "failed";
 export type Decision = "pending" | "keep" | "revoke";
 export type Item = {
   id: string;
@@ -130,10 +140,41 @@ export type Account = {
   dormant: boolean;
   revocations_requested: number;
 };
-export type AccountImport = { id: string; source: "csv" | "api"; mode: "full" | "delta"; actor: Person | null; counts: Record<string, number>; created_at: string };
-export type AccountsView = { application: { id: string; key: string; title: string; code: string }; owner: Person | null; accounts: Account[]; imports: AccountImport[]; can_import: boolean };
-export type AccountEvent = { id: string; account: string; event: string; roles: string[]; actor: Person | null; note: string; campaign_number: number | null; created_at: string };
-export type ImportResult = { import_id: string; added: number; removed: number; changed: number; unchanged: number; unmatched: number; verified: number; errors: { row: number; code: string }[] };
+export type AccountImport = {
+  id: string;
+  source: "csv" | "api";
+  mode: "full" | "delta";
+  actor: Person | null;
+  counts: Record<string, number>;
+  created_at: string;
+};
+export type AccountsView = {
+  application: { id: string; key: string; title: string; code: string };
+  owner: Person | null;
+  accounts: Account[];
+  imports: AccountImport[];
+  can_import: boolean;
+};
+export type AccountEvent = {
+  id: string;
+  account: string;
+  event: string;
+  roles: string[];
+  actor: Person | null;
+  note: string;
+  campaign_number: number | null;
+  created_at: string;
+};
+export type ImportResult = {
+  import_id: string;
+  added: number;
+  removed: number;
+  changed: number;
+  unchanged: number;
+  unmatched: number;
+  verified: number;
+  errors: { row: number; code: string }[];
+};
 
 export type Expiring = {
   kind: "member" | "role" | "group";
@@ -159,9 +200,22 @@ async function uploadAccounts(app: string, file: File, mode: "full" | "delta"): 
   const form = new FormData();
   form.append("file", file, file.name);
   form.append("mode", mode);
-  const res = await fetch(`/api/v1/access/applications/${q(app)}/accounts`, { method: "POST", credentials: "same-origin", body: form });
+  const res = await fetch(`/api/v1/access/applications/${q(app)}/accounts`, {
+    method: "POST",
+    credentials: "same-origin",
+    body: form,
+  });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, data.code ?? "unknown", data.detail ?? res.statusText, data.field, data.problems, undefined, data.params);
+  if (!res.ok)
+    throw new ApiError(
+      res.status,
+      data.code ?? "unknown",
+      data.detail ?? res.statusText,
+      data.field,
+      data.problems,
+      undefined,
+      data.params,
+    );
   return data as ImportResult;
 }
 
@@ -176,13 +230,16 @@ export const accessApi = {
   remove: (ref: string | number) => call<void>("DELETE", `${B}/${q(String(ref))}`),
   launch: (ref: string | number) => call<Campaign>("POST", `${B}/${q(String(ref))}/launch`),
   close: (ref: string | number) => call<Campaign>("POST", `${B}/${q(String(ref))}/close`),
-  items: (ref: string | number, f: ItemFilter = {}) => call<{ items: Item[] }>("GET", `${B}/${q(String(ref))}/items${qs(f)}`),
+  items: (ref: string | number, f: ItemFilter = {}) =>
+    call<{ items: Item[] }>("GET", `${B}/${q(String(ref))}/items${qs(f)}`),
   mine: () => call<{ items: Item[] }>("GET", `${B}/mine`),
   decide: (ref: string | number, ids: string[], decision: "keep" | "revoke", note: string) =>
     call<Result>("POST", `${B}/${q(String(ref))}/decide`, { ids, decision, note }),
-  reassign: (ref: string | number, ids: string[], reviewer_id: string) => call<Result>("POST", `${B}/${q(String(ref))}/reassign`, { ids, reviewer_id }),
+  reassign: (ref: string | number, ids: string[], reviewer_id: string) =>
+    call<Result>("POST", `${B}/${q(String(ref))}/reassign`, { ids, reviewer_id }),
   apply: (ref: string | number, ids: string[]) => call<Result>("POST", `${B}/${q(String(ref))}/apply`, { ids }),
-  resolve: (ref: string | number, ids: string[], note: string) => call<Result>("POST", `${B}/${q(String(ref))}/resolve`, { ids, note }),
+  resolve: (ref: string | number, ids: string[], note: string) =>
+    call<Result>("POST", `${B}/${q(String(ref))}/resolve`, { ids, note }),
   exportURL: (ref: string | number) => `/api/v1${B}/${q(String(ref))}/export.csv`,
 
   groups: () => call<{ items: { id: string; name: string }[] }>("GET", "/groups"),
@@ -193,8 +250,10 @@ export const accessApi = {
   importCSV: uploadAccounts,
 
   expiring: (days = 60) => call<{ items: Expiring[] }>("GET", `/admin/expiring?days=${days}`),
-  setMemberExpiry: (id: string, access_until: string | null) => call<void>("PUT", `/admin/members/${q(id)}/expiry`, { access_until }),
-  setAssignmentExpiry: (id: string, expires_at: string | null) => call<void>("PUT", `/admin/role-assignments/${q(id)}/expiry`, { expires_at }),
+  setMemberExpiry: (id: string, access_until: string | null) =>
+    call<void>("PUT", `/admin/members/${q(id)}/expiry`, { access_until }),
+  setAssignmentExpiry: (id: string, expires_at: string | null) =>
+    call<void>("PUT", `/admin/role-assignments/${q(id)}/expiry`, { expires_at }),
   setGroupMemberExpiry: (group: string, member: string, expires_at: string | null) =>
     call<void>("PUT", `/admin/groups/${q(group)}/members/${q(member)}/expiry`, { expires_at }),
 };

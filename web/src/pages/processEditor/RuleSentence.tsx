@@ -43,7 +43,12 @@ export { SENTENCE_ACTIONS, actionPhrase, eventPhrase, ruleSentence, type RuleRef
 /** Nomi dei tipi di valutazione e dei cataloghi di requisiti a cui le azioni rimandano per chiave. */
 export function useRuleRefs(): RuleRefs {
   const rev = useQuery({ queryKey: ["review-config"], queryFn: reviewsApi.config, retry: false, staleTime: 60_000 });
-  const cat = useQuery({ queryKey: ["requirement-config"], queryFn: requirementsApi.config, retry: false, staleTime: 60_000 });
+  const cat = useQuery({
+    queryKey: ["requirement-config"],
+    queryFn: requirementsApi.config,
+    retry: false,
+    staleTime: 60_000,
+  });
   return {
     reviewTypes: (rev.data?.types ?? []).map((x) => ({ key: x.key, name: x.name, scope: x.scope })),
     catalogs: (cat.data?.catalogs ?? []).map((x) => ({ key: x.key, name: x.name })),
@@ -104,8 +109,28 @@ export function RuleSentence({
   const hasLinked = (LINKED_TYPES as readonly string[]).includes(meta.type?.key ?? "");
   const ev = parseEvent(rule.on);
   // Il menu dell'evento sceglie il genere; i dettagli (campo, giorni, data, giorno della settimana) stanno accanto.
-  const choice = ev.kind === "change" ? "change" : ev.kind === "review" ? "review" : ev.kind === "at" ? "at" : ev.kind === "every" ? (ev.weekday ? "every:week" : "every:day") : ev.kind === "linked" ? "linked" : rule.on;
-  const known = ev.kind === "create" || ev.kind === "linked" || ev.kind === "change" || ev.kind === "review" || ev.kind === "at" || ev.kind === "every" || def.phases.some((p) => rule.on === `enter:${p.name}` || rule.on === `exit:${p.name}`);
+  const choice =
+    ev.kind === "change"
+      ? "change"
+      : ev.kind === "review"
+        ? "review"
+        : ev.kind === "at"
+          ? "at"
+          : ev.kind === "every"
+            ? ev.weekday
+              ? "every:week"
+              : "every:day"
+            : ev.kind === "linked"
+              ? "linked"
+              : rule.on;
+  const known =
+    ev.kind === "create" ||
+    ev.kind === "linked" ||
+    ev.kind === "change" ||
+    ev.kind === "review" ||
+    ev.kind === "at" ||
+    ev.kind === "every" ||
+    def.phases.some((p) => rule.on === `enter:${p.name}` || rule.on === `exit:${p.name}`);
   const setOn = (on: string) => setRule((x) => (x.on = on), "on");
   const choose = (v: string) => {
     if (v === choice) return;
@@ -120,7 +145,13 @@ export function RuleSentence({
   return (
     <div className="flex flex-col gap-4" data-testid="regola-frase">
       <Part word={t("configurazione.regole.quando")}>
-        <Select id={eventId} aria-label={t("configurazione.regole.evento.label")} className="field" value={choice} onChange={(e) => choose(e.target.value)}>
+        <Select
+          id={eventId}
+          aria-label={t("configurazione.regole.evento.label")}
+          className="field"
+          value={choice}
+          onChange={(e) => choose(e.target.value)}
+        >
           <option value="create">{t("configurazione.regole.evento.create")}</option>
           <option value="change">{t("configurazione.regole.evento.sceltaChange")}</option>
           <option value="review">{t("configurazione.regole.evento.sceltaValutazione")}</option>
@@ -151,7 +182,9 @@ export function RuleSentence({
           </optgroup>
         </Select>
         <EventDetails ev={ev} meta={meta} refs={refs} setOn={setOn} />
-        {(ev.kind === "at" || ev.kind === "every") && <p className="m-0 text-[12px] text-muted">{t("configurazione.regole.evento.tempoHint")}</p>}
+        {(ev.kind === "at" || ev.kind === "every") && (
+          <p className="m-0 text-[12px] text-muted">{t("configurazione.regole.evento.tempoHint")}</p>
+        )}
       </Part>
 
       <ConditionBuilder
@@ -165,7 +198,9 @@ export function RuleSentence({
         extraValues={extraValues}
       />
       <Preview on={rule.on} when={rule.when ?? ""} type={meta.type.key} />
-      {processKey && rule.key && isTimed(rule.on) && <RuleRuns key={`${processKey}/${rule.key}`} processKey={processKey} ruleKey={rule.key} />}
+      {processKey && rule.key && isTimed(rule.on) && (
+        <RuleRuns key={`${processKey}/${rule.key}`} processKey={processKey} ruleKey={rule.key} />
+      )}
 
       <Part word={t("configurazione.regole.allora")}>
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
@@ -207,12 +242,27 @@ export function RuleSentence({
 }
 
 /** I dettagli dell'evento: il campo che cambia, i giorni prima o dopo una data, il giorno della settimana. */
-function EventDetails({ ev, meta, refs, setOn }: { ev: RuleEvent; meta: ProcessMeta; refs: RuleRefs; setOn: (on: string) => void }) {
+function EventDetails({
+  ev,
+  meta,
+  refs,
+  setOn,
+}: {
+  ev: RuleEvent;
+  meta: ProcessMeta;
+  refs: RuleRefs;
+  setOn: (on: string) => void;
+}) {
   const t = useT();
   if (ev.kind === "review") {
     const unknown = ev.review !== "*" && !refs.reviewTypes.some((x) => x.key === ev.review);
     return (
-      <Select aria-label={t("configurazione.regole.evento.tipoValutazione")} className="field" value={ev.review} onChange={(e) => setOn(formatEvent({ kind: "review", review: e.target.value }))}>
+      <Select
+        aria-label={t("configurazione.regole.evento.tipoValutazione")}
+        className="field"
+        value={ev.review}
+        onChange={(e) => setOn(formatEvent({ kind: "review", review: e.target.value }))}
+      >
         <option value="*">{t("configurazione.regole.evento.valutazioneOgni")}</option>
         {unknown && <option value={ev.review}>{ev.review}</option>}
         {refs.reviewTypes.map((x) => (
@@ -227,7 +277,12 @@ function EventDetails({ ev, meta, refs, setOn }: { ev: RuleEvent; meta: ProcessM
     const fields = meta.fields ?? [];
     const unknown = ev.field !== "titolo" && !fields.some((f) => f.key === ev.field);
     return (
-      <Select aria-label={t("configurazione.regole.evento.campo")} className="field" value={ev.field} onChange={(e) => setOn(formatEvent({ kind: "change", field: e.target.value }))}>
+      <Select
+        aria-label={t("configurazione.regole.evento.campo")}
+        className="field"
+        value={ev.field}
+        onChange={(e) => setOn(formatEvent({ kind: "change", field: e.target.value }))}
+      >
         <option value="titolo">{t("configurazione.regole.campoTitolo")}</option>
         {unknown && <option value={ev.field}>{ev.field}</option>}
         {fields.map((f) => (
@@ -264,17 +319,28 @@ function EventDetails({ ev, meta, refs, setOn }: { ev: RuleEvent; meta: ProcessM
 /** «Un elemento collegato entra in [una fase con un significato | una fase per nome | una fase di una categoria]». */
 function LinkedDetails({ ev, setOn }: { ev: Extract<RuleEvent, { kind: "linked" }>; setOn: (on: string) => void }) {
   const t = useT();
-  const set = (mode: "phase" | "meaning" | "category", value: string) => setOn(formatEvent({ kind: "linked", mode, value }));
+  const set = (mode: "phase" | "meaning" | "category", value: string) =>
+    setOn(formatEvent({ kind: "linked", mode, value }));
   const first = { meaning: "esecuzione", category: "done", phase: "" } as const;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Select aria-label={t("regole.evento.modo")} className="field w-auto" value={ev.mode} onChange={(e) => set(e.target.value as typeof ev.mode, first[e.target.value as typeof ev.mode])}>
+      <Select
+        aria-label={t("regole.evento.modo")}
+        className="field w-auto"
+        value={ev.mode}
+        onChange={(e) => set(e.target.value as typeof ev.mode, first[e.target.value as typeof ev.mode])}
+      >
         <option value="meaning">{t("regole.modo.significato")}</option>
         <option value="phase">{t("regole.modo.nome")}</option>
         <option value="category">{t("regole.modo.categoria")}</option>
       </Select>
       {ev.mode === "meaning" && (
-        <Select aria-label={t("regole.modo.significato")} className="field w-auto min-w-0" value={ev.value} onChange={(e) => set("meaning", e.target.value)}>
+        <Select
+          aria-label={t("regole.modo.significato")}
+          className="field w-auto min-w-0"
+          value={ev.value}
+          onChange={(e) => set("meaning", e.target.value)}
+        >
           {!MEANING_NAME[ev.value] && <option value={ev.value}>{ev.value}</option>}
           {Object.entries(MEANING_NAME).map(([k, name]) => (
             <option key={k} value={k}>
@@ -284,7 +350,12 @@ function LinkedDetails({ ev, setOn }: { ev: Extract<RuleEvent, { kind: "linked" 
         </Select>
       )}
       {ev.mode === "category" && (
-        <Select aria-label={t("regole.modo.categoria")} className="field w-auto min-w-0" value={ev.value} onChange={(e) => set("category", e.target.value)}>
+        <Select
+          aria-label={t("regole.modo.categoria")}
+          className="field w-auto min-w-0"
+          value={ev.value}
+          onChange={(e) => set("category", e.target.value)}
+        >
           {CATEGORIES.map((c) => (
             <option key={c.key} value={c.key}>
               {c.name}
@@ -292,14 +363,30 @@ function LinkedDetails({ ev, setOn }: { ev: Extract<RuleEvent, { kind: "linked" 
           ))}
         </Select>
       )}
-      {ev.mode === "phase" && <input aria-label={t("regole.evento.nomeFase")} className="field w-48 min-w-0" placeholder={t("regole.evento.nomeFaseEsempio")} value={ev.value} onChange={(e) => set("phase", e.target.value)} />}
+      {ev.mode === "phase" && (
+        <input
+          aria-label={t("regole.evento.nomeFase")}
+          className="field w-48 min-w-0"
+          placeholder={t("regole.evento.nomeFaseEsempio")}
+          value={ev.value}
+          onChange={(e) => set("phase", e.target.value)}
+        />
+      )}
       <Spiega>{t("regole.evento.aiuto")}</Spiega>
     </div>
   );
 }
 
 /** «[N] [giorni prima di | giorni dopo | il giorno stesso di] [data]». */
-function AtDetails({ ev, meta, setOn }: { ev: Extract<RuleEvent, { kind: "at" }>; meta: ProcessMeta; setOn: (on: string) => void }) {
+function AtDetails({
+  ev,
+  meta,
+  setOn,
+}: {
+  ev: Extract<RuleEvent, { kind: "at" }>;
+  meta: ProcessMeta;
+  setOn: (on: string) => void;
+}) {
   const t = useT();
   const dir = ev.offset < 0 ? "prima" : ev.offset > 0 ? "dopo" : "giorno";
   const abs = Math.abs(ev.offset);
@@ -309,7 +396,8 @@ function AtDetails({ ev, meta, setOn }: { ev: Extract<RuleEvent, { kind: "at" }>
     if (abs && Number(text) !== abs) setText(String(abs));
   }, [abs]); // eslint-disable-line react-hooks/exhaustive-deps
   const n = abs || Number.parseInt(text, 10) || 1;
-  const set = (d: string, days: number, date: string) => setOn(formatEvent({ kind: "at", date, offset: d === "giorno" ? 0 : d === "prima" ? -days : days }));
+  const set = (d: string, days: number, date: string) =>
+    setOn(formatEvent({ kind: "at", date, offset: d === "giorno" ? 0 : d === "prima" ? -days : days }));
   const dates = meta.dates ?? [];
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -330,12 +418,22 @@ function AtDetails({ ev, meta, setOn }: { ev: Extract<RuleEvent, { kind: "at" }>
           }}
         />
       )}
-      <Select aria-label={t("configurazione.regole.evento.verso")} className="field w-auto" value={dir} onChange={(e) => set(e.target.value, n, ev.date)}>
+      <Select
+        aria-label={t("configurazione.regole.evento.verso")}
+        className="field w-auto"
+        value={dir}
+        onChange={(e) => set(e.target.value, n, ev.date)}
+      >
         <option value="prima">{t("configurazione.regole.evento.versoPrima")}</option>
         <option value="dopo">{t("configurazione.regole.evento.versoDopo")}</option>
         <option value="giorno">{t("configurazione.regole.evento.versoGiorno")}</option>
       </Select>
-      <Select aria-label={t("configurazione.regole.evento.data")} className="field w-auto min-w-0" value={ev.date} onChange={(e) => set(dir, n, e.target.value)}>
+      <Select
+        aria-label={t("configurazione.regole.evento.data")}
+        className="field w-auto min-w-0"
+        value={ev.date}
+        onChange={(e) => set(dir, n, e.target.value)}
+      >
         {!dates.some((d) => d.key === ev.date) && <option value={ev.date}>{ev.date}</option>}
         {dates.map((d) => (
           <option key={d.key} value={d.key}>
@@ -356,14 +454,22 @@ function Preview({ on, when, type }: { on: string; when: string; type: string })
 function CountPreview({ when, type }: { when: string; type: string }) {
   const t = useT();
   const debounced = useDebounced(when.trim());
-  const q = useQuery({ queryKey: ["regola-conto", type, debounced], queryFn: () => casaApi.count(debounced, type), enabled: !!debounced, retry: false });
+  const q = useQuery({
+    queryKey: ["regola-conto", type, debounced],
+    queryFn: () => casaApi.count(debounced, type),
+    enabled: !!debounced,
+    retry: false,
+  });
   if (!debounced) return null;
-  if (when.trim() !== debounced || q.isFetching) return <p className="m-0 text-[12.5px] text-muted">{t("configurazione.regole.anteprimaConto")}</p>;
+  if (when.trim() !== debounced || q.isFetching)
+    return <p className="m-0 text-[12.5px] text-muted">{t("configurazione.regole.anteprimaConto")}</p>;
   if (q.isError || (q.data && !q.data.ok)) return null;
   if (!q.data) return null;
   return (
     <p className="m-0 text-[12.5px]" data-testid="regola-anteprima">
-      {t(q.data.truncated ? "configurazione.regole.anteprimaAlmeno" : "configurazione.regole.anteprima", { count: q.data.matched })}
+      {t(q.data.truncated ? "configurazione.regole.anteprimaAlmeno" : "configurazione.regole.anteprima", {
+        count: q.data.matched,
+      })}
     </p>
   );
 }
@@ -374,7 +480,9 @@ const PREVIEW_DAYS = 30;
 /** Giorno e mese di una data AAAA-MM-GG (nel fuso del tenant: si legge come data locale). */
 function dayMonth(d: string | undefined): string {
   const m = d ? /^(\d{4})-(\d{2})-(\d{2})/.exec(d) : null;
-  return m ? fmtDate(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])), { day: "2-digit", month: "2-digit" }) : fmtDate(d);
+  return m
+    ? fmtDate(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])), { day: "2-digit", month: "2-digit" })
+    : fmtDate(d);
 }
 
 /** «Nei prossimi 30 giorni scatterebbe su n elementi» (at:), «Al prossimo giro (gg/mm) scatterebbe su n elementi» (every:). */
@@ -388,13 +496,20 @@ function TimedPreview({ on, when, type }: { on: string; when: string; type: stri
     queryFn: () => processEditorApi.rulePreview({ type, on: dOn, condition: dWhen, days: PREVIEW_DAYS }),
     retry: false,
   });
-  if (input !== debounced || q.isFetching) return <p className="m-0 text-[12.5px] text-muted">{t("configurazione.regole.anteprimaConto")}</p>;
+  if (input !== debounced || q.isFetching)
+    return <p className="m-0 text-[12.5px] text-muted">{t("configurazione.regole.anteprimaConto")}</p>;
   if (q.isError || !q.data || !q.data.ok) return null;
   const d = q.data;
   const text =
     parseEvent(dOn).kind === "every"
-      ? t(d.truncated ? "configurazione.regole.anteprimaEveryAlmeno" : "configurazione.regole.anteprimaEvery", { count: d.matched, date: dayMonth(d.from) })
-      : t(d.truncated ? "configurazione.regole.anteprimaAtAlmeno" : "configurazione.regole.anteprimaAt", { count: d.matched, days: PREVIEW_DAYS });
+      ? t(d.truncated ? "configurazione.regole.anteprimaEveryAlmeno" : "configurazione.regole.anteprimaEvery", {
+          count: d.matched,
+          date: dayMonth(d.from),
+        })
+      : t(d.truncated ? "configurazione.regole.anteprimaAtAlmeno" : "configurazione.regole.anteprimaAt", {
+          count: d.matched,
+          days: PREVIEW_DAYS,
+        });
   return (
     <p className="m-0 text-[12.5px]" data-testid="regola-anteprima">
       {text}
@@ -402,13 +517,22 @@ function TimedPreview({ on, when, type }: { on: string; when: string; type: stri
   );
 }
 
-const OUTCOMES = { ok: "configurazione.regole.esito.ok", error: "configurazione.regole.esito.error", skipped: "configurazione.regole.esito.skipped" } as const;
+const OUTCOMES = {
+  ok: "configurazione.regole.esito.ok",
+  error: "configurazione.regole.esito.error",
+  skipped: "configurazione.regole.esito.skipped",
+} as const;
 
 /** «Ultime esecuzioni» di una regola a tempo pubblicata: si caricano quando si apre il riquadro. */
 function RuleRuns({ processKey, ruleKey }: { processKey: string; ruleKey: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const q = useQuery({ queryKey: ["regola-esecuzioni", processKey, ruleKey], queryFn: () => processEditorApi.ruleRuns(processKey, ruleKey, 20), enabled: open, retry: false });
+  const q = useQuery({
+    queryKey: ["regola-esecuzioni", processKey, ruleKey],
+    queryFn: () => processEditorApi.ruleRuns(processKey, ruleKey, 20),
+    enabled: open,
+    retry: false,
+  });
   const items = q.data?.items ?? [];
   return (
     <details className="text-[13px]" data-testid="regola-esecuzioni" onToggle={(e) => setOpen(e.currentTarget.open)}>
@@ -449,7 +573,11 @@ function RuleRuns({ processKey, ruleKey }: { processKey: string; ruleKey: string
           ))}
         </ul>
       )}
-      <Link to="/configurazione/automazioni" search={{ processo: processKey }} className="inline-flex min-h-11 items-center text-[12.5px] text-accent">
+      <Link
+        to="/configurazione/automazioni"
+        search={{ processo: processKey }}
+        className="inline-flex min-h-11 items-center text-[12.5px] text-accent"
+      >
         {t("configurazione.regole.esecuzioniTutte")}
       </Link>
     </details>
@@ -468,7 +596,21 @@ const TEMPLATE_LABELS: Record<string, Key> = {
 };
 
 /** Un testo da modello con accanto «Inserisci un dato», che aggiunge un segnaposto {{…}} dove sta il cursore. */
-function TemplateField({ label, value, onChange, meta, on, multiline }: { label: string; value: string; onChange: (v: string) => void; meta: ProcessMeta; on: string; multiline?: boolean }) {
+function TemplateField({
+  label,
+  value,
+  onChange,
+  meta,
+  on,
+  multiline,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  meta: ProcessMeta;
+  on: string;
+  multiline?: boolean;
+}) {
   const t = useT();
   const id = useId();
   const ref = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
@@ -486,14 +628,28 @@ function TemplateField({ label, value, onChange, meta, on, multiline }: { label:
   const ev = parseEvent(on);
   const fields = meta.fields ?? [];
   const changed = ev.kind === "change" ? ev.field : "";
-  const props = { id, ref, className: "field", value, onChange: (e: { target: { value: string } }) => onChange(e.target.value), onSelect: keep, onKeyUp: keep, onClick: keep };
+  const props = {
+    id,
+    ref,
+    className: "field",
+    value,
+    onChange: (e: { target: { value: string } }) => onChange(e.target.value),
+    onSelect: keep,
+    onKeyUp: keep,
+    onClick: keep,
+  };
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={id} className="label">
         {label}
       </label>
       {multiline ? <textarea rows={3} {...props} /> : <input {...props} />}
-      <Select aria-label={t("configurazione.regole.inserisciDato")} className="field w-auto self-start" value="" onChange={(e) => e.target.value && insert(e.target.value)}>
+      <Select
+        aria-label={t("configurazione.regole.inserisciDato")}
+        className="field w-auto self-start"
+        value=""
+        onChange={(e) => e.target.value && insert(e.target.value)}
+      >
         <option value="">{t("configurazione.regole.inserisciDato")}</option>
         {(meta.templates ?? []).map((n) => (
           <option key={n} value={n}>
@@ -511,7 +667,9 @@ function TemplateField({ label, value, onChange, meta, on, multiline }: { label:
         )}
         {changed && (
           <optgroup label={t("configurazione.regole.valoriPrima")}>
-            <option value={`prima.${changed}`}>{t("configurazione.regole.evento.prima", { name: fieldName(t, changed, { fields }) })}</option>
+            <option value={`prima.${changed}`}>
+              {t("configurazione.regole.evento.prima", { name: fieldName(t, changed, { fields }) })}
+            </option>
           </optgroup>
         )}
       </Select>
@@ -543,7 +701,9 @@ function SentenceActionRow({
   const t = useT();
   const kind = action.kind as SentenceAction;
   // «Cambia fase agli elementi collegati»: la fase si indica per significato o per nome; la scelta resta anche col nome ancora vuoto.
-  const [linkedByName, setLinkedByName] = useState(() => !!action.params?.phase && !action.params.phase.startsWith("significato:"));
+  const [linkedByName, setLinkedByName] = useState(
+    () => !!action.params?.phase && !action.params.phase.startsWith("significato:"),
+  );
   const withKey = (k: string, v: unknown) => {
     const n: Record<string, unknown> = { ...action };
     if (v === "" || v === undefined || v === false) delete n[k];
@@ -568,7 +728,8 @@ function SentenceActionRow({
   // Solo i tipi che si aprono dagli elementi di questo processo (valutazioni-progetto.md).
   const reviewTypes = refs.reviewTypes.filter((x) => reviewScopeFits(meta.type?.key, x.scope));
   const unknownRef = (list: { key: string }[]) => !!action.ref && !list.some((x) => x.key === action.ref);
-  const unknownIn = (list: { key: string }[] | undefined, v: string | undefined) => !!v && !(list ?? []).some((x) => x.key === v);
+  const unknownIn = (list: { key: string }[] | undefined, v: string | undefined) =>
+    !!v && !(list ?? []).some((x) => x.key === v);
   const fields = meta.fields ?? [];
   const field = fields.find((f) => f.key === p.field);
   const mode = p.mode === "today" || p.mode === "clear" ? p.mode : "value";
@@ -589,14 +750,25 @@ function SentenceActionRow({
             </option>
           ))}
         </Select>
-        <button type="button" className="btn min-h-11 shrink-0 px-3" aria-label={t("configurazione.regole.togliAzione")} title={t("configurazione.regole.togliAzione")} onClick={onRemove}>
+        <button
+          type="button"
+          className="btn min-h-11 shrink-0 px-3"
+          aria-label={t("configurazione.regole.togliAzione")}
+          title={t("configurazione.regole.togliAzione")}
+          onClick={onRemove}
+        >
           ×
         </button>
       </div>
 
       {kind === "open_review" && (
         <>
-          <Select aria-label={t("configurazione.regole.tipoValutazione")} className="field" value={action.ref ?? ""} onChange={(e) => withKey("ref", e.target.value)}>
+          <Select
+            aria-label={t("configurazione.regole.tipoValutazione")}
+            className="field"
+            value={action.ref ?? ""}
+            onChange={(e) => withKey("ref", e.target.value)}
+          >
             <option value="">{t("configurazione.regole.scegli")}</option>
             {unknownRef(reviewTypes) && <option value={action.ref}>{action.ref}</option>}
             {reviewTypes.map((x) => (
@@ -606,13 +778,25 @@ function SentenceActionRow({
             ))}
           </Select>
           {impactScope && <ImpactCondition value={action.when ?? ""} onChange={(v) => withKey("when", v)} />}
-          {wpScope && <ConditionBuilder label={t("valutazioni.progetto.regole.soloWp")} value={action.when ?? ""} onChange={(v) => withKey("when", v)} type="work_package" />}
+          {wpScope && (
+            <ConditionBuilder
+              label={t("valutazioni.progetto.regole.soloWp")}
+              value={action.when ?? ""}
+              onChange={(v) => withKey("when", v)}
+              type="work_package"
+            />
+          )}
         </>
       )}
 
       {kind === "apply_baseline" && (
         <>
-          <Select aria-label={t("configurazione.regole.catalogo")} className="field" value={action.ref ?? ""} onChange={(e) => withKey("ref", e.target.value)}>
+          <Select
+            aria-label={t("configurazione.regole.catalogo")}
+            className="field"
+            value={action.ref ?? ""}
+            onChange={(e) => withKey("ref", e.target.value)}
+          >
             <option value="">{t("configurazione.regole.scegli")}</option>
             {unknownRef(refs.catalogs) && <option value={action.ref}>{action.ref}</option>}
             {refs.catalogs.map((x) => (
@@ -627,7 +811,12 @@ function SentenceActionRow({
 
       {kind === "assign_role" && (
         <>
-          <Select aria-label={t("configurazione.regole.ruolo")} className="field" value={action.role ?? ""} onChange={(e) => withKey("role", e.target.value)}>
+          <Select
+            aria-label={t("configurazione.regole.ruolo")}
+            className="field"
+            value={action.role ?? ""}
+            onChange={(e) => withKey("role", e.target.value)}
+          >
             <option value="">{t("configurazione.regole.scegli")}</option>
             {meta.roles.map((r) => (
               <option key={r.key} value={r.key}>
@@ -650,12 +839,29 @@ function SentenceActionRow({
             <option value="member">{t("configurazione.regole.aUnMembro")}</option>
           </Select>
           {action.member !== undefined ? (
-            <EntitySelect kind="member" noneLabel={t("configurazione.regole.scegli")} aria-label={t("configurazione.regole.membro")} className="field" value={action.member} onChange={(v) => withKey("member", v)} />
+            <EntitySelect
+              kind="member"
+              noneLabel={t("configurazione.regole.scegli")}
+              aria-label={t("configurazione.regole.membro")}
+              className="field"
+              value={action.member}
+              onChange={(v) => withKey("member", v)}
+            />
           ) : (
-            <GroupSelect meta={meta} value={action.group} none={t("configurazione.regole.scegli")} onChange={(v) => withKey("group", v)} />
+            <GroupSelect
+              meta={meta}
+              value={action.group}
+              none={t("configurazione.regole.scegli")}
+              onChange={(v) => withKey("group", v)}
+            />
           )}
           <label className="inline-flex min-h-11 items-center gap-2 text-[13px]">
-            <input type="checkbox" className="size-5" checked={!!action.replace} onChange={(e) => withKey("replace", e.target.checked)} />
+            <input
+              type="checkbox"
+              className="size-5"
+              checked={!!action.replace}
+              onChange={(e) => withKey("replace", e.target.checked)}
+            />
             {t("configurazione.regole.sostituisce")}
           </label>
         </>
@@ -663,7 +869,12 @@ function SentenceActionRow({
 
       {kind === "set_field" && (
         <>
-          <Select aria-label={t("configurazione.regole.campo")} className="field" value={p.field ?? ""} onChange={(e) => setParams({ field: e.target.value })}>
+          <Select
+            aria-label={t("configurazione.regole.campo")}
+            className="field"
+            value={p.field ?? ""}
+            onChange={(e) => setParams({ field: e.target.value })}
+          >
             <option value="">{t("configurazione.regole.scegli")}</option>
             <option value="titolo">{t("configurazione.regole.campoTitolo")}</option>
             {p.field !== "titolo" && unknownIn(fields, p.field) && <option value={p.field}>{p.field}</option>}
@@ -679,14 +890,25 @@ function SentenceActionRow({
             value={mode}
             onChange={(e) => {
               const m = e.target.value;
-              setParams({ mode: m === "value" ? undefined : m, value: m === "value" ? p.value : undefined, days: m === "today" ? p.days : undefined });
+              setParams({
+                mode: m === "value" ? undefined : m,
+                value: m === "value" ? p.value : undefined,
+                days: m === "today" ? p.days : undefined,
+              });
             }}
           >
             <option value="value">{t("configurazione.regole.modoValore")}</option>
             {(datelike || mode === "today") && <option value="today">{t("configurazione.regole.modoOggi")}</option>}
             <option value="clear">{t("configurazione.regole.modoSvuota")}</option>
           </Select>
-          {mode === "value" && <TemplateField label={t("configurazione.regole.valore")} value={p.value ?? ""} onChange={(v) => setParams({ value: v })} {...templ} />}
+          {mode === "value" && (
+            <TemplateField
+              label={t("configurazione.regole.valore")}
+              value={p.value ?? ""}
+              onChange={(v) => setParams({ value: v })}
+              {...templ}
+            />
+          )}
           {mode === "today" && (
             <label className="flex flex-col gap-1">
               <span className="label">{t("configurazione.regole.giorniDaOggi")}</span>
@@ -708,12 +930,35 @@ function SentenceActionRow({
 
       {kind === "notify" && (
         <>
-          <TemplateField label={t("configurazione.regole.testoNotifica")} multiline value={p.message ?? ""} onChange={(v) => setParams({ message: v })} {...templ} />
+          <TemplateField
+            label={t("configurazione.regole.testoNotifica")}
+            multiline
+            value={p.message ?? ""}
+            onChange={(v) => setParams({ message: v })}
+            {...templ}
+          />
           <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
             <legend className="label mb-1.5">{t("configurazione.regole.destinatari")}</legend>
-            <EntitySelect kind="member" noneLabel={t("configurazione.regole.nessuno")} aria-label={t("configurazione.regole.membro")} className="field" value={action.member ?? ""} onChange={(v) => withKey("member", v)} />
-            <GroupSelect meta={meta} value={action.group} none={t("configurazione.regole.nessuno")} onChange={(v) => withKey("group", v)} />
-            <Select aria-label={t("configurazione.regole.ruoloElemento")} className="field" value={action.role ?? ""} onChange={(e) => withKey("role", e.target.value)}>
+            <EntitySelect
+              kind="member"
+              noneLabel={t("configurazione.regole.nessuno")}
+              aria-label={t("configurazione.regole.membro")}
+              className="field"
+              value={action.member ?? ""}
+              onChange={(v) => withKey("member", v)}
+            />
+            <GroupSelect
+              meta={meta}
+              value={action.group}
+              none={t("configurazione.regole.nessuno")}
+              onChange={(v) => withKey("group", v)}
+            />
+            <Select
+              aria-label={t("configurazione.regole.ruoloElemento")}
+              className="field"
+              value={action.role ?? ""}
+              onChange={(e) => withKey("role", e.target.value)}
+            >
               <option value="">{t("configurazione.regole.nessuno")}</option>
               {unknownIn(meta.roles, action.role) && <option value={action.role}>{action.role}</option>}
               {meta.roles.map((r) => (
@@ -723,7 +968,12 @@ function SentenceActionRow({
               ))}
             </Select>
             <label className="inline-flex min-h-11 items-center gap-2 text-[13px]">
-              <input type="checkbox" className="size-5" checked={p.followers === "true"} onChange={(e) => setParams({ followers: e.target.checked ? "true" : undefined })} />
+              <input
+                type="checkbox"
+                className="size-5"
+                checked={p.followers === "true"}
+                onChange={(e) => setParams({ followers: e.target.checked ? "true" : undefined })}
+              />
               {t("configurazione.regole.seguaci")}
             </label>
           </fieldset>
@@ -732,7 +982,12 @@ function SentenceActionRow({
 
       {kind === "set_phase" && (
         <>
-          <Select aria-label={t("configurazione.regole.faseArrivo")} className="field" value={p.phase ?? ""} onChange={(e) => setParams({ phase: e.target.value })}>
+          <Select
+            aria-label={t("configurazione.regole.faseArrivo")}
+            className="field"
+            value={p.phase ?? ""}
+            onChange={(e) => setParams({ phase: e.target.value })}
+          >
             <option value="">{t("configurazione.regole.scegli")}</option>
             {!!p.phase && !phases.includes(p.phase) && <option value={p.phase}>{p.phase}</option>}
             {phases.map((ph) => (
@@ -742,7 +997,12 @@ function SentenceActionRow({
             ))}
           </Select>
           <p className="m-0 text-[12px] text-muted">{t("configurazione.regole.faseArrivoHint")}</p>
-          <TemplateField label={t("configurazione.regole.motivazione")} value={p.comment ?? ""} onChange={(v) => setParams({ comment: v })} {...templ} />
+          <TemplateField
+            label={t("configurazione.regole.motivazione")}
+            value={p.comment ?? ""}
+            onChange={(v) => setParams({ comment: v })}
+            {...templ}
+          />
         </>
       )}
 
@@ -776,7 +1036,12 @@ function SentenceActionRow({
               <option value="phase">{t("regole.modo.nome")}</option>
             </Select>
             {!linkedByName ? (
-              <Select aria-label={t("regole.modo.significato")} className="field w-auto min-w-0" value={p.phase?.slice(12) ?? ""} onChange={(e) => setParams({ phase: `significato:${e.target.value}` })}>
+              <Select
+                aria-label={t("regole.modo.significato")}
+                className="field w-auto min-w-0"
+                value={p.phase?.slice(12) ?? ""}
+                onChange={(e) => setParams({ phase: `significato:${e.target.value}` })}
+              >
                 {!p.phase && <option value="">{t("configurazione.regole.scegli")}</option>}
                 {Object.entries(MEANING_NAME).map(([k, name]) => (
                   <option key={k} value={k}>
@@ -785,19 +1050,43 @@ function SentenceActionRow({
                 ))}
               </Select>
             ) : (
-              <input aria-label={t("regole.azione.faseCollegatiNome")} className="field w-48 min-w-0" placeholder={t("regole.evento.nomeFaseEsempio")} value={p.phase ?? ""} onChange={(e) => setParams({ phase: e.target.value })} />
+              <input
+                aria-label={t("regole.azione.faseCollegatiNome")}
+                className="field w-48 min-w-0"
+                placeholder={t("regole.evento.nomeFaseEsempio")}
+                value={p.phase ?? ""}
+                onChange={(e) => setParams({ phase: e.target.value })}
+              />
             )}
             <Spiega>{t("regole.azione.set_linked_phaseAiuto")}</Spiega>
           </div>
-          <TemplateField label={t("configurazione.regole.motivazione")} value={p.comment ?? ""} onChange={(v) => setParams({ comment: v })} {...templ} />
+          <TemplateField
+            label={t("configurazione.regole.motivazione")}
+            value={p.comment ?? ""}
+            onChange={(v) => setParams({ comment: v })}
+            {...templ}
+          />
         </>
       )}
 
-      {kind === "add_comment" && <TemplateField label={t("configurazione.regole.testoCommento")} multiline value={p.text ?? ""} onChange={(v) => setParams({ text: v })} {...templ} />}
+      {kind === "add_comment" && (
+        <TemplateField
+          label={t("configurazione.regole.testoCommento")}
+          multiline
+          value={p.text ?? ""}
+          onChange={(v) => setParams({ text: v })}
+          {...templ}
+        />
+      )}
 
       {kind === "create_linked" && (
         <>
-          <Select aria-label={t("configurazione.regole.tipoElemento")} className="field" value={p.type ?? ""} onChange={(e) => setParams({ type: e.target.value })}>
+          <Select
+            aria-label={t("configurazione.regole.tipoElemento")}
+            className="field"
+            value={p.type ?? ""}
+            onChange={(e) => setParams({ type: e.target.value })}
+          >
             <option value="">{t("configurazione.regole.scegli")}</option>
             {unknownIn(meta.types, p.type) && <option value={p.type}>{p.type}</option>}
             {(meta.types ?? []).map((x) => (
@@ -806,8 +1095,18 @@ function SentenceActionRow({
               </option>
             ))}
           </Select>
-          <TemplateField label={t("configurazione.regole.titoloNuovo")} value={p.title ?? ""} onChange={(v) => setParams({ title: v })} {...templ} />
-          <Select aria-label={t("configurazione.regole.relazione")} className="field" value={p.relation ?? ""} onChange={(e) => setParams({ relation: e.target.value })}>
+          <TemplateField
+            label={t("configurazione.regole.titoloNuovo")}
+            value={p.title ?? ""}
+            onChange={(v) => setParams({ title: v })}
+            {...templ}
+          />
+          <Select
+            aria-label={t("configurazione.regole.relazione")}
+            className="field"
+            value={p.relation ?? ""}
+            onChange={(e) => setParams({ relation: e.target.value })}
+          >
             <option value="">{t("configurazione.regole.scegli")}</option>
             {unknownIn(meta.relations, p.relation) && <option value={p.relation}>{p.relation}</option>}
             {(meta.relations ?? []).map((x) => (
@@ -816,11 +1115,21 @@ function SentenceActionRow({
               </option>
             ))}
           </Select>
-          <Select aria-label={t("configurazione.regole.verso")} className="field" value={p.direction === "in" ? "in" : "out"} onChange={(e) => setParams({ direction: e.target.value === "in" ? "in" : undefined })}>
+          <Select
+            aria-label={t("configurazione.regole.verso")}
+            className="field"
+            value={p.direction === "in" ? "in" : "out"}
+            onChange={(e) => setParams({ direction: e.target.value === "in" ? "in" : undefined })}
+          >
             <option value="out">{t("configurazione.regole.versoOut")}</option>
             <option value="in">{t("configurazione.regole.versoIn")}</option>
           </Select>
-          <Select aria-label={t("configurazione.regole.spazio")} className="field" value={p.space ?? ""} onChange={(e) => setParams({ space: e.target.value })}>
+          <Select
+            aria-label={t("configurazione.regole.spazio")}
+            className="field"
+            value={p.space ?? ""}
+            onChange={(e) => setParams({ space: e.target.value })}
+          >
             <option value="">{t("configurazione.regole.spazioStesso")}</option>
             {unknownIn(meta.spaces, p.space) && <option value={p.space}>{p.space}</option>}
             {(meta.spaces ?? []).map((x) => (
@@ -834,16 +1143,25 @@ function SentenceActionRow({
 
       {kind === "webhook" && (
         <>
-          <Select aria-label={t("configurazione.regole.webhook")} className="field" value={p.webhook ?? ""} onChange={(e) => setParams({ webhook: e.target.value })}>
+          <Select
+            aria-label={t("configurazione.regole.webhook")}
+            className="field"
+            value={p.webhook ?? ""}
+            onChange={(e) => setParams({ webhook: e.target.value })}
+          >
             <option value="">{t("configurazione.regole.scegli")}</option>
-            {!!p.webhook && !(meta.webhooks ?? []).includes(p.webhook) && <option value={p.webhook}>{p.webhook}</option>}
+            {!!p.webhook && !(meta.webhooks ?? []).includes(p.webhook) && (
+              <option value={p.webhook}>{p.webhook}</option>
+            )}
             {(meta.webhooks ?? []).map((w) => (
               <option key={w} value={w}>
                 {w}
               </option>
             ))}
           </Select>
-          {!(meta.webhooks ?? []).length && <p className="m-0 text-[12px] text-muted">{t("configurazione.regole.nessunWebhook")}</p>}
+          {!(meta.webhooks ?? []).length && (
+            <p className="m-0 text-[12px] text-muted">{t("configurazione.regole.nessunWebhook")}</p>
+          )}
         </>
       )}
     </div>
@@ -851,10 +1169,25 @@ function SentenceActionRow({
 }
 
 /** Un gruppo per nome (le regole lo salvano così). */
-function GroupSelect({ meta, value, none, onChange }: { meta: ProcessMeta; value: string | undefined; none: string; onChange: (v: string) => void }) {
+function GroupSelect({
+  meta,
+  value,
+  none,
+  onChange,
+}: {
+  meta: ProcessMeta;
+  value: string | undefined;
+  none: string;
+  onChange: (v: string) => void;
+}) {
   const t = useT();
   return (
-    <Select aria-label={t("configurazione.regole.gruppo")} className="field" value={value ?? ""} onChange={(e) => onChange(e.target.value)}>
+    <Select
+      aria-label={t("configurazione.regole.gruppo")}
+      className="field"
+      value={value ?? ""}
+      onChange={(e) => onChange(e.target.value)}
+    >
       <option value="">{none}</option>
       {!!value && !meta.groups.some((g) => g.name === value) && <option value={value}>{value}</option>}
       {meta.groups.map((g) => (
@@ -871,11 +1204,14 @@ function GroupSelect({ meta, value, none, onChange }: { meta: ProcessMeta; value
 export function reviewScopeFits(processType: string | undefined, scope: string): boolean {
   if (!processType) return true;
   if (processType === "business_request" || processType === "impact") return scope === "request" || scope === "impact";
-  if (processType === "project" || processType === "work_package") return scope === "project" || scope === "work_package";
+  if (processType === "project" || processType === "work_package")
+    return scope === "project" || scope === "work_package";
   return true;
 }
 
 function ImpactCondition({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const t = useT();
-  return <ConditionBuilder label={t("configurazione.regole.soloImpatti")} value={value} onChange={onChange} type="impact" />;
+  return (
+    <ConditionBuilder label={t("configurazione.regole.soloImpatti")} value={value} onChange={onChange} type="impact" />
+  );
 }

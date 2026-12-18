@@ -43,7 +43,16 @@ export const ISSUE_CODES: IssueCode[] = [
 ];
 
 export type Severity = "high" | "medium";
-export type ActionKind = "set_rto" | "set_rpo" | "set_critical" | "set_provider_rto" | "write_plan" | "plan_test" | "start_bia" | "review_bia" | "open_test";
+export type ActionKind =
+  | "set_rto"
+  | "set_rpo"
+  | "set_critical"
+  | "set_provider_rto"
+  | "write_plan"
+  | "plan_test"
+  | "start_bia"
+  | "review_bia"
+  | "open_test";
 export type Issue = {
   code: string;
   ref: string;
@@ -61,10 +70,25 @@ export type Issue = {
 };
 export type Can = { write: boolean; approve: boolean; admin: boolean };
 
-export type Settings = { ready: boolean; version: number; config: Config; updated_by: string | null; updated_at: string | null; can: Can };
+export type Settings = {
+  ready: boolean;
+  version: number;
+  config: Config;
+  updated_by: string | null;
+  updated_at: string | null;
+  can: Can;
+};
 export type SettingsVersion = { version: number; by: string | null; at: string; config: Config };
 
-export type Summary = { issues: number; high: number; critical_functions: number; bia_approved: number; bia_missing: number; tests_due: number; plans_missing: number };
+export type Summary = {
+  issues: number;
+  high: number;
+  critical_functions: number;
+  bia_approved: number;
+  bia_missing: number;
+  tests_due: number;
+  plans_missing: number;
+};
 export type Overview = { ready: boolean; summary: Summary; issues: Issue[]; can: Can };
 export type OverviewFilter = { capability?: string; team?: string; code?: string };
 
@@ -90,8 +114,23 @@ export type BiaListItem = {
 
 /** Impatti: categoria → orizzonte → livello. */
 export type Impacts = Record<string, Record<string, number>>;
-export type Proposal = { mtpd_minutes: number | null; rto_minutes: number | null; critical: boolean; category: string | null; horizon: string | null };
-export type BiaVersion = { version: number; at: string; by: string | null; mtpd_minutes: number | null; rto_minutes: number | null; rpo_minutes: number | null; critical: boolean; settings_version: number };
+export type Proposal = {
+  mtpd_minutes: number | null;
+  rto_minutes: number | null;
+  critical: boolean;
+  category: string | null;
+  horizon: string | null;
+};
+export type BiaVersion = {
+  version: number;
+  at: string;
+  by: string | null;
+  mtpd_minutes: number | null;
+  rto_minutes: number | null;
+  rpo_minutes: number | null;
+  critical: boolean;
+  settings_version: number;
+};
 export type BiaView = {
   id: string;
   key: string;
@@ -112,9 +151,22 @@ export type BiaView = {
   settings_version: number;
   config: Config;
   config_changed: boolean;
-  approved: { version: number; at: string; by: string | null; mtpd_minutes: number | null; rto_minutes: number | null; rpo_minutes: number | null; critical: boolean } | null;
+  approved: {
+    version: number;
+    at: string;
+    by: string | null;
+    mtpd_minutes: number | null;
+    rto_minutes: number | null;
+    rpo_minutes: number | null;
+    critical: boolean;
+  } | null;
   versions: BiaVersion[];
-  applications: (Ref & { rto_minutes: number | null; rpo_minutes: number | null; rto_ok: boolean | null; rpo_ok: boolean | null })[];
+  applications: (Ref & {
+    rto_minutes: number | null;
+    rpo_minutes: number | null;
+    rto_ok: boolean | null;
+    rpo_ok: boolean | null;
+  })[];
   can: { edit: boolean; approve: boolean; conflict?: boolean };
 };
 export type BiaInput = Partial<{
@@ -142,7 +194,14 @@ export type TestBrief = {
   outcome: Outcome | null;
 };
 export type Subject = Ref & { kind: "application" | "capability" };
-export type TestPlanRow = { subject: Subject; critical: boolean; required_rto: number | null; tests: TestBrief[]; last_done: TestBrief | null; planned_in_year: boolean };
+export type TestPlanRow = {
+  subject: Subject;
+  critical: boolean;
+  required_rto: number | null;
+  tests: TestBrief[];
+  last_done: TestBrief | null;
+  planned_in_year: boolean;
+};
 export type TestPlan = { year: number; rows: TestPlanRow[]; types: TestType[]; can: Can };
 export type Finding = { text: string; ref: string; work: { key: string; title: string; state: string } | null };
 export type TestView = TestBrief & {
@@ -242,7 +301,10 @@ export function toMinutes(value: string, unit: DurationUnit): number | null {
 }
 
 /** Proposta della BIA (stessa regola del backend) dagli impatti compilati. */
-export function proposeBia(config: Pick<Config, "categories" | "horizons" | "critical_mtpd_minutes">, impacts: Impacts): Proposal {
+export function proposeBia(
+  config: Pick<Config, "categories" | "horizons" | "critical_mtpd_minutes">,
+  impacts: Impacts,
+): Proposal {
   const hs = [...config.horizons].sort((a, b) => a.minutes - b.minutes);
   if (hs.length === 0) return { mtpd_minutes: null, rto_minutes: null, critical: false, category: null, horizon: null };
   for (let i = 0; i < hs.length; i++) {
@@ -251,7 +313,13 @@ export function proposeBia(config: Pick<Config, "categories" | "horizons" | "cri
       const lvl = impacts[c.key]?.[h.key];
       if (lvl != null && lvl >= c.intolerable) {
         const rto = i > 0 ? hs[i - 1].minutes : Math.floor(h.minutes / 2);
-        return { mtpd_minutes: h.minutes, rto_minutes: rto, critical: h.minutes <= config.critical_mtpd_minutes, category: c.key, horizon: h.key };
+        return {
+          mtpd_minutes: h.minutes,
+          rto_minutes: rto,
+          critical: h.minutes <= config.critical_mtpd_minutes,
+          category: c.key,
+          horizon: h.key,
+        };
       }
     }
   }
@@ -290,7 +358,8 @@ export function issueText(i: Issue): string {
   };
   let key = `continuita.issue.${i.code}`;
   if (i.code === "test_missing" && i.days != null) key = "continuita.issue.test_missing_days";
-  if ((i.code === "rto_over_required" || i.code === "rpo_over_required" || i.code === "rto_missing") && !p.source) key += "_nosource";
+  if ((i.code === "rto_over_required" || i.code === "rpo_over_required" || i.code === "rto_missing") && !p.source)
+    key += "_nosource";
   return lookup(key, p) ?? i.code;
 }
 
@@ -316,7 +385,12 @@ export function actionLink(a: Issue["action"], year = new Date().getFullYear()):
     case "set_rpo":
       return { to: "/e/$key", params: { key: a.target }, search: { scheda: "dettagli" }, hash: "modifica-rpo" };
     case "set_critical":
-      return { to: "/e/$key", params: { key: a.target }, search: { scheda: "dettagli" }, hash: "modifica-funzione-critica" };
+      return {
+        to: "/e/$key",
+        params: { key: a.target },
+        search: { scheda: "dettagli" },
+        hash: "modifica-funzione-critica",
+      };
     default:
       // set_provider_rto (fornitore), review_bia, open_test.
       return { to: "/e/$key", params: { key: a.target } };
@@ -340,5 +414,9 @@ export function testMonth(t: Pick<TestBrief, "planned_on" | "executed_on">, year
 /** Permessi della continuità dall'elenco dei permessi della persona. */
 export function continuityCan(perms: string[]): Can {
   const has = (p: string) => perms.includes("*") || perms.includes(p);
-  return { write: has("continuity.write"), approve: has("continuity.approve"), admin: has("continuity.admin") || has("tenant.admin") };
+  return {
+    write: has("continuity.write"),
+    approve: has("continuity.approve"),
+    admin: has("continuity.admin") || has("tenant.admin"),
+  };
 }

@@ -55,7 +55,9 @@ export async function decideDiscovery(api: APIRequestContext, member: string, ap
     const decide = async (subject: string, v: string) => {
       const data = await read();
       const step = data.approvals
-        .find((a: { subject: string; status: string }) => (a.subject || "stage_gate") === subject && a.status === "pending")
+        .find(
+          (a: { subject: string; status: string }) => (a.subject || "stage_gate") === subject && a.status === "pending",
+        )
         ?.steps.find((s: { can_decide: boolean }) => s.can_decide);
       expect(step, subject).toBeTruthy();
       await call(api, "POST", "/api/v1/approvals/steps/" + step.id + "/decision", {

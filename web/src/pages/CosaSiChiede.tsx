@@ -18,7 +18,9 @@ import { REMEDY_EVENT, type RemedyEvent } from "./Rimedio";
 
 /** I campi che la scheda mostra qui, in forma di documento: testo con resa Markdown, a valore singolo, non archiviati. */
 export function fieldsInBox(detail: ElementDetail): FieldView[] {
-  return (detail.custom_fields ?? []).filter((f) => f.visible && f.data_type === "text" && !!f.settings.markdown && !f.multi && !f.archived);
+  return (detail.custom_fields ?? []).filter(
+    (f) => f.visible && f.data_type === "text" && !!f.settings.markdown && !f.multi && !f.archived,
+  );
 }
 
 /** Il dettaglio senza i campi che stanno già in «Cosa si chiede»: il pannello «Campi» non li ripete. */
@@ -45,10 +47,18 @@ function useModel(detail: ElementDetail, editable: boolean, skipBody = "") {
     ...fieldsInBox(detail).map((f) => {
       const v = typeof f.value === "string" ? f.value : "";
       // Bloccato dalla fase: si legge soltanto (chi amministra lo cambia dal pannello, d'ufficio).
-      return { id: `campo-${f.key}`, title: f.name, text: v.trim() ? v : "", can: can && (!f.locked || !!f.locked.by_admin), missing: f.required_now && isEmpty(f.value), field: f };
+      return {
+        id: `campo-${f.key}`,
+        title: f.name,
+        text: v.trim() ? v : "",
+        can: can && (!f.locked || !!f.locked.by_admin),
+        missing: f.required_now && isEmpty(f.value),
+        field: f,
+      };
     }),
   ].filter((s) => s.text || s.can);
-  const names = (...roles: string[]) => [...new Set(detail.stakeholders.filter((s) => roles.includes(s.role) && s.name).map((s) => s.name))].join(", ");
+  const names = (...roles: string[]) =>
+    [...new Set(detail.stakeholders.filter((s) => roles.includes(s.role) && s.name).map((s) => s.name))].join(", ");
   const d = detail.demand;
   const raw: [string, string, string][] = [
     ["requester", t("cosa.f.requester"), names("requester", "business_owner")],
@@ -58,13 +68,29 @@ function useModel(detail: ElementDetail, editable: boolean, skipBody = "") {
     ["desired", t("cosa.f.desired"), d?.desired_date ? date(d.desired_date) : ""],
     ["period", t("cosa.f.period"), periodLabel(d?.period_from, d?.period_to, t)],
     ["deadline", t("cosa.f.deadline"), d?.regulatory_deadline ? date(d.regulatory_deadline) : ""],
-    ["estimate", t("cosa.f.estimate"), d && (d.estimate_low_cents != null || d.estimate_high_cents != null) ? euroRange(d.estimate_low_cents, d.estimate_high_cents) : ""],
+    [
+      "estimate",
+      t("cosa.f.estimate"),
+      d && (d.estimate_low_cents != null || d.estimate_high_cents != null)
+        ? euroRange(d.estimate_low_cents, d.estimate_high_cents)
+        : "",
+    ],
   ];
   const facts: Fact[] = raw.filter(([, , v]) => v).map(([id, label, value]) => ({ id, label, value }));
   return { sections, facts, can };
 }
 
-function Documento({ detail, model, clamp, heading }: { detail: ElementDetail; model: ReturnType<typeof useModel>; clamp: boolean; heading: Heading }) {
+function Documento({
+  detail,
+  model,
+  clamp,
+  heading,
+}: {
+  detail: ElementDetail;
+  model: ReturnType<typeof useModel>;
+  clamp: boolean;
+  heading: Heading;
+}) {
   const t = useT();
   const { sections, facts, can } = model;
   const save = useSaveField(detail);
@@ -103,16 +129,33 @@ function Documento({ detail, model, clamp, heading }: { detail: ElementDetail; m
     <div className="flex min-w-0 flex-col gap-3">
       {sections.length > 0 && (
         <>
-          <div id={ctl} className={`flex min-w-0 flex-col gap-4 ${chiuso ? "max-h-72 overflow-hidden" : ""}`} data-testid="cosa-testo">
+          <div
+            id={ctl}
+            className={`flex min-w-0 flex-col gap-4 ${chiuso ? "max-h-72 overflow-hidden" : ""}`}
+            data-testid="cosa-testo"
+          >
             {sections.map((s) => (
-              <section key={s.id} id={s.id === "descrizione" ? "descrizione-scheda" : undefined} className="flex scroll-mt-24 flex-col gap-1.5" aria-labelledby={`${ctl}-${s.id}`} data-rimedio={s.field ? `field:${s.field.key}` : undefined}>
+              <section
+                key={s.id}
+                id={s.id === "descrizione" ? "descrizione-scheda" : undefined}
+                className="flex scroll-mt-24 flex-col gap-1.5"
+                aria-labelledby={`${ctl}-${s.id}`}
+                data-rimedio={s.field ? `field:${s.field.key}` : undefined}
+              >
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                   <H id={`${ctl}-${s.id}`} className="m-0 text-[15px] font-bold">
                     {s.title}
-                    {s.missing && <span className="ml-2 text-[11.5px] font-normal text-muted">{t("altro.fields.toFill")}</span>}
+                    {s.missing && (
+                      <span className="ml-2 text-[11.5px] font-normal text-muted">{t("altro.fields.toFill")}</span>
+                    )}
                   </H>
                   {s.can && s.text && editing !== s.id && (
-                    <button type="button" className="min-h-6 text-[12px] text-accent underline" aria-label={t("cosa.editName", { name: s.title })} onClick={() => open(s)}>
+                    <button
+                      type="button"
+                      className="min-h-6 text-[12px] text-accent underline"
+                      aria-label={t("cosa.editName", { name: s.title })}
+                      onClick={() => open(s)}
+                    >
                       {t("cosa.edit")}
                     </button>
                   )}
@@ -125,20 +168,40 @@ function Documento({ detail, model, clamp, heading }: { detail: ElementDetail; m
                       submit(s);
                     }}
                   >
-                    <label className="sr-only" htmlFor={`${ctl}-t-${s.id}`}>{s.title}</label>
-                    <textarea id={`${ctl}-t-${s.id}`} className="field min-h-40 leading-relaxed" autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setEditing(null)} />
+                    <label className="sr-only" htmlFor={`${ctl}-t-${s.id}`}>
+                      {s.title}
+                    </label>
+                    <textarea
+                      id={`${ctl}-t-${s.id}`}
+                      className="field min-h-40 leading-relaxed"
+                      autoFocus
+                      value={draft}
+                      onChange={(e) => setDraft(e.target.value)}
+                      onKeyDown={(e) => e.key === "Escape" && setEditing(null)}
+                    />
                     <span className="flex flex-wrap items-center gap-2">
-                      <button className="btn btn-primary" disabled={save.isPending}>{t("lavoro.elementpage.save")}</button>
-                      <button type="button" className="btn" onClick={() => setEditing(null)}>{t("lavoro.elementpage.cancel")}</button>
+                      <button className="btn btn-primary" disabled={save.isPending}>
+                        {t("lavoro.elementpage.save")}
+                      </button>
+                      <button type="button" className="btn" onClick={() => setEditing(null)}>
+                        {t("lavoro.elementpage.cancel")}
+                      </button>
                     </span>
                     <ErrorNote error={save.error} />
                   </form>
                 ) : s.text ? (
-                  <div className="min-w-0 max-w-full overflow-x-auto break-words leading-relaxed" data-testid="cosa-sezione-testo">
+                  <div
+                    className="min-w-0 max-w-full overflow-x-auto break-words leading-relaxed"
+                    data-testid="cosa-sezione-testo"
+                  >
                     <PageMarkdown text={s.text} compact />
                   </div>
                 ) : (
-                  <button type="button" className="min-h-6 self-start text-left text-accent underline" onClick={() => open(s)}>
+                  <button
+                    type="button"
+                    className="min-h-6 self-start text-left text-accent underline"
+                    onClick={() => open(s)}
+                  >
                     {s.field ? t("cosa.addField", { name: s.title }) : t("cosa.addDescription")}
                   </button>
                 )}
@@ -146,14 +209,25 @@ function Documento({ detail, model, clamp, heading }: { detail: ElementDetail; m
             ))}
           </div>
           {clamp && lungo && editing === null && (
-            <button type="button" className="min-h-6 self-start text-[12.5px] text-accent underline" aria-expanded={expanded} aria-controls={ctl} onClick={() => setExpanded((v) => !v)} data-testid="cosa-mostra-tutto">
+            <button
+              type="button"
+              className="min-h-6 self-start text-[12.5px] text-accent underline"
+              aria-expanded={expanded}
+              aria-controls={ctl}
+              onClick={() => setExpanded((v) => !v)}
+              data-testid="cosa-mostra-tutto"
+            >
               {expanded ? t("cosa.less") : t("cosa.more")}
             </button>
           )}
         </>
       )}
       {facts.length > 0 && (
-        <dl className={`m-0 flex flex-wrap gap-x-6 gap-y-2 text-[13px] ${sections.length > 0 ? "border-t border-hair pt-3" : ""}`} aria-label={t("cosa.facts")} data-testid="cosa-fatti">
+        <dl
+          className={`m-0 flex flex-wrap gap-x-6 gap-y-2 text-[13px] ${sections.length > 0 ? "border-t border-hair pt-3" : ""}`}
+          aria-label={t("cosa.facts")}
+          data-testid="cosa-fatti"
+        >
           {facts.map((f) => (
             <div key={f.id} className="flex min-w-0 flex-col" data-fact={f.id}>
               <dt className="label text-muted">{f.label}</dt>
@@ -188,21 +262,36 @@ function RichiestaLetta({ r, skipBody }: { r: Req; skipBody: string }) {
   const t = useT();
   // Stessa chiave della scheda della richiesta: se è già stata aperta non si rilegge. Senza diritto di lettura (403, 404)
   // restano il titolo e la fase, senza errore.
-  const q = useQuery({ queryKey: ["element", r.key], queryFn: () => api.element(r.key), enabled: !r.restricted, retry: false });
+  const q = useQuery({
+    queryKey: ["element", r.key],
+    queryFn: () => api.element(r.key),
+    enabled: !r.restricted,
+    retry: false,
+  });
   return (
-    <li className="flex min-w-0 flex-col gap-3 border-b border-hair pb-4" data-testid="richiesta-del-business" data-request={r.key}>
+    <li
+      className="flex min-w-0 flex-col gap-3 border-b border-hair pb-4"
+      data-testid="richiesta-del-business"
+      data-request={r.key}
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         {r.restricted ? (
           <h4 className="m-0 text-[15px] font-bold text-muted">{t("progetti.restricted")}</h4>
         ) : (
           <h4 className="m-0 min-w-0 text-[15px] font-bold">
-            <Link to="/e/$key" params={{ key: r.key }} className="inline-flex min-h-[44px] flex-wrap items-center gap-x-2 text-accent no-underline hover:underline md:min-h-0">
+            <Link
+              to="/e/$key"
+              params={{ key: r.key }}
+              className="inline-flex min-h-[44px] flex-wrap items-center gap-x-2 text-accent no-underline hover:underline md:min-h-0"
+            >
               <span className="font-mono text-[12px] font-medium">{r.key}</span>
               <span className="text-fg">{r.title}</span>
             </Link>
           </h4>
         )}
-        {!r.restricted && <span className="text-[12.5px] text-muted">{t("cosa.project.phase", { phase: r.state })}</span>}
+        {!r.restricted && (
+          <span className="text-[12.5px] text-muted">{t("cosa.project.phase", { phase: r.state })}</span>
+        )}
       </div>
       {q.data && <LettaCorpo detail={q.data} skipBody={skipBody} />}
     </li>
@@ -218,16 +307,32 @@ function LettaCorpo({ detail, skipBody }: { detail: ElementDetail; skipBody: str
 /** Il documento dei requisiti di business (BR) del progetto, se il piano documentale lo prevede: stato e link alla pagina. */
 function RigaBR({ projectKey }: { projectKey: string }) {
   const t = useT();
-  const q = useQuery({ queryKey: ["pianodoc", "project", projectKey], queryFn: () => pianodocApi.forProject(projectKey), retry: false });
+  const q = useQuery({
+    queryKey: ["pianodoc", "project", projectKey],
+    queryFn: () => pianodocApi.forProject(projectKey),
+    retry: false,
+  });
   // Il documento si riconosce dalla chiave della riga del piano, non dal nome.
   const br = q.data?.items.find((x) => x.row_key === "requisiti_business" && x.status !== "cancelled" && !!x.page_key);
   if (!br) return null;
-  const stato = br.status === "accepted" ? t("giro.br.approvato") : br.status === "delivered" ? t("giro.br.revisione") : t("giro.br.bozza");
+  const stato =
+    br.status === "accepted"
+      ? t("giro.br.approvato")
+      : br.status === "delivered"
+        ? t("giro.br.revisione")
+        : t("giro.br.bozza");
   return (
-    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair pb-3 text-[13px]" data-testid="riga-br">
+    <div
+      className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair pb-3 text-[13px]"
+      data-testid="riga-br"
+    >
       <h4 className="m-0 text-[15px] font-bold">{t("giro.br.titolo")}</h4>
-      <span className="font-mono text-[12px]" data-testid="riga-br-stato">{stato}</span>
-      <Link to="/documenti/$key" params={{ key: br.page_key! }} className="text-accent underline">{t("giro.br.apri")}</Link>
+      <span className="font-mono text-[12px]" data-testid="riga-br-stato">
+        {stato}
+      </span>
+      <Link to="/documenti/$key" params={{ key: br.page_key! }} className="text-accent underline">
+        {t("giro.br.apri")}
+      </Link>
     </div>
   );
 }
@@ -236,11 +341,20 @@ function RigaBR({ projectKey }: { projectKey: string }) {
 export function RichiestaDelBusiness({ requests, projectKey }: { requests: Req[]; projectKey?: string }) {
   const t = useT();
   // La descrizione del progetto nato dalla richiesta è la stessa della richiesta: sta già in testa alla scheda.
-  const prj = useQuery({ queryKey: ["element", projectKey], queryFn: () => api.element(projectKey ?? ""), enabled: !!projectKey && requests.length > 0, retry: false });
+  const prj = useQuery({
+    queryKey: ["element", projectKey],
+    queryFn: () => api.element(projectKey ?? ""),
+    enabled: !!projectKey && requests.length > 0,
+    retry: false,
+  });
   if (requests.length === 0) return null;
   const skipBody = prj.data?.element.body_text ?? "";
   return (
-    <section className="flex max-w-3xl flex-col gap-2" aria-label={t("cosa.project.title")} data-testid="richiesta-del-business-riquadro">
+    <section
+      className="flex max-w-3xl flex-col gap-2"
+      aria-label={t("cosa.project.title")}
+      data-testid="richiesta-del-business-riquadro"
+    >
       <SectionTitle>{t("cosa.project.title")}</SectionTitle>
       {projectKey && <RigaBR projectKey={projectKey} />}
       <ul className="m-0 flex list-none flex-col gap-4 p-0">

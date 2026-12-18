@@ -30,7 +30,8 @@ export default {
   "ai.impatti.kind": "Tipo di intervento su {app}",
   "ai.impatti.create": "Crea gli impatti selezionati ({n})",
   "ai.impatti.discard": "Scarta",
-  "ai.impatti.note": "Gli impatti nascono come quelli aperti a mano: team owner dell'applicazione, fase iniziale, stima da fare.",
+  "ai.impatti.note":
+    "Gli impatti nascono come quelli aperti a mano: team owner dell'applicazione, fase iniziale, stima da fare.",
   "ai.impatti.created": "Creati {n} impatti:",
   "ai.impatti.discarded": "{n} proposte scartate.",
   "ai.impatti.failed": "Impatto su {app} non creato: {error}",

@@ -11,26 +11,49 @@ type Conf = { path: string; parse: (x: Record<string, unknown>) => Opt };
 const s = (v: unknown) => (typeof v === "string" ? v : "");
 
 const CONF: Record<Exclude<EntityKind, "element">, Conf> = {
-  member: { path: "/members", parse: (x) => ({ value: s(x.id), label: s(x.display_name), detail: x.member_type === "requester" ? tr("common.role.requester") : s(x.email) || undefined, requester: x.member_type === "requester" || undefined }) },
+  member: {
+    path: "/members",
+    parse: (x) => ({
+      value: s(x.id),
+      label: s(x.display_name),
+      detail: x.member_type === "requester" ? tr("common.role.requester") : s(x.email) || undefined,
+      requester: x.member_type === "requester" || undefined,
+    }),
+  },
   group: { path: "/groups", parse: (x) => ({ value: s(x.id), label: s(x.name) }) },
   team: { path: "/teams", parse: (x) => ({ value: s(x.id), label: s(x.name) }) },
   unit: { path: "/org-units", parse: (x) => ({ value: s(x.id), label: s(x.name), detail: s(x.code) || undefined }) },
-  application: { path: "/architecture/applications", parse: (x) => ({ value: s(x.id), label: s(x.name), detail: s(x.code) || s(x.key) || undefined }) },
-  supplier: { path: "/ict/providers", parse: (x) => ({ value: s(x.id), label: s(x.name), detail: s(x.key) || undefined }) },
+  application: {
+    path: "/architecture/applications",
+    parse: (x) => ({ value: s(x.id), label: s(x.name), detail: s(x.code) || s(x.key) || undefined }),
+  },
+  supplier: {
+    path: "/ict/providers",
+    parse: (x) => ({ value: s(x.id), label: s(x.name), detail: s(x.key) || undefined }),
+  },
   // I rischi da collegare a un progetto: chiave e titolo, anche per il project manager che non legge il registro.
   risk: { path: "/risks/linkable", parse: (x) => ({ value: s(x.id), label: `${s(x.key)} ${s(x.title)}` }) },
 };
 
 const qs = (v: string) => encodeURIComponent(v);
 
-const elementOpt = (e: { id: string; key: string; title: string; type_name?: string }): Opt => ({ value: e.id, label: `${e.key} ${e.title}`, detail: e.type_name });
+const elementOpt = (e: { id: string; key: string; title: string; type_name?: string }): Opt => ({
+  value: e.id,
+  label: `${e.key} ${e.title}`,
+  detail: e.type_name,
+});
 
 /** Cerca sul server: massimo `limit` voci che contengono il testo. Per gli elementi, `types` limita ai tipi indicati. */
-export async function searchEntities(kind: EntityKind, q: string, opts: { limit?: number; types?: string[]; space?: string } = {}): Promise<Opt[]> {
+export async function searchEntities(
+  kind: EntityKind,
+  q: string,
+  opts: { limit?: number; types?: string[]; space?: string } = {},
+): Promise<Opt[]> {
   const limit = opts.limit ?? SERVER_LIMIT;
   if (kind === "element") {
     const text = q.trim();
-    const typed = (opts.types?.length ? `tipo: ${opts.types.join(", ")} ` : "") + (opts.space ? `spazio: ${opts.space} ` : "");
+    const typed =
+      (opts.types?.length ? `tipo: ${opts.types.join(", ")} ` : "") + (opts.space ? `spazio: ${opts.space} ` : "");
     const body = /^[A-Za-z][A-Za-z0-9_]*-\d+$/.test(text) ? `chiave: ${text.toUpperCase()}` : text;
     const { api } = await import("./api");
     const r = await api.search(typed + body, undefined, limit);
@@ -87,13 +110,26 @@ async function flush() {
       try {
         if (kind === "element") {
           const { api } = await import("./api");
-          const found = await Promise.all(list.map((id) => api.element(id).then((d) => elementOpt({ ...d.element, type_name: d.element.type_name })).catch(() => undefined)));
-          remember(kind, found.filter((o): o is Opt => !!o));
+          const found = await Promise.all(
+            list.map((id) =>
+              api
+                .element(id)
+                .then((d) => elementOpt({ ...d.element, type_name: d.element.type_name }))
+                .catch(() => undefined),
+            ),
+          );
+          remember(
+            kind,
+            found.filter((o): o is Opt => !!o),
+          );
         } else {
           const c = CONF[kind];
           for (let i = 0; i < list.length; i += 100) {
             const part = list.slice(i, i + 100);
-            const r = await call<{ items: Record<string, unknown>[] }>("GET", `${c.path}?ids=${qs(part.join(","))}&limit=${part.length}`);
+            const r = await call<{ items: Record<string, unknown>[] }>(
+              "GET",
+              `${c.path}?ids=${qs(part.join(","))}&limit=${part.length}`,
+            );
             remember(kind, r.items.map(c.parse));
           }
         }
@@ -120,7 +156,11 @@ function subscribe(l: () => void) {
 }
 
 /** Nome di una voce scelta: dalla memoria, dai suggerimenti o con una richiesta in blocco. */
-export function useEntityLabels(kind: EntityKind, ids: string[], hints?: Record<string, string>): Record<string, string> {
+export function useEntityLabels(
+  kind: EntityKind,
+  ids: string[],
+  hints?: Record<string, string>,
+): Record<string, string> {
   useSyncExternalStore(subscribe, () => version);
   const missing = ids.filter((id) => id && !hints?.[id]);
   const key = missing.join(",");

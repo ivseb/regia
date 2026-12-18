@@ -24,7 +24,12 @@ export function AiCaseProposals({ story }: { story: string }) {
   const status = useQuery({ queryKey: ["ai-status"], queryFn: aiApi.status, staleTime: 60_000, retry: false });
   const featureReady = status.data?.features?.casi_test === true;
   const ready = featureReady || status.data?.mcp === true;
-  const open = useQuery({ queryKey: ["testing", "ai-proposals", story], queryFn: () => testingApi.aiOpen(story), enabled: ready, retry: false });
+  const open = useQuery({
+    queryKey: ["testing", "ai-proposals", story],
+    queryFn: () => testingApi.aiOpen(story),
+    enabled: ready,
+    retry: false,
+  });
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [done, setDone] = useState<AICaseDecided | null>(null);
@@ -60,7 +65,11 @@ export function AiCaseProposals({ story }: { story: string }) {
   const n = props.filter((p) => picked[p.id]).length;
   const busy = propose.isPending || decide.isPending;
   return (
-    <section className="flex flex-col gap-2 border border-hair p-3" aria-label={t("ai.casiTest.title")} data-testid="proposte-casi">
+    <section
+      className="flex flex-col gap-2 border border-hair p-3"
+      aria-label={t("ai.casiTest.title")}
+      data-testid="proposte-casi"
+    >
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="label m-0 flex-1">{t("ai.casiTest.title")}</h3>
         {featureReady && (
@@ -70,7 +79,9 @@ export function AiCaseProposals({ story }: { story: string }) {
         )}
       </div>
       {!featureReady && <p className="m-0 text-[12.5px] text-muted">{t("ai.origin.mcpOnly")}</p>}
-      {featureReady && props.length === 0 && !propose.isPending && <p className="m-0 text-[12.5px] text-muted">{t("ai.casiTest.help")}</p>}
+      {featureReady && props.length === 0 && !propose.isPending && (
+        <p className="m-0 text-[12.5px] text-muted">{t("ai.casiTest.help")}</p>
+      )}
       {propose.isPending && (
         <p className="m-0 text-muted" role="status">
           {t("ai.casiTest.working")}
@@ -121,7 +132,12 @@ export function AiCaseProposals({ story }: { story: string }) {
             ))}
           </ul>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn btn-primary py-1.5" disabled={busy || n === 0} onClick={() => decide.mutate(false)}>
+            <button
+              type="button"
+              className="btn btn-primary py-1.5"
+              disabled={busy || n === 0}
+              onClick={() => decide.mutate(false)}
+            >
               {t("ai.casiTest.create", { n })}
             </button>
             <button type="button" className="btn py-1.5" disabled={busy || n === 0} onClick={() => decide.mutate(true)}>
@@ -138,28 +154,62 @@ export function AiCaseProposals({ story }: { story: string }) {
 // Draft: solo ciò che la persona ha cambiato (il server confronta con la proposta per «modificata»).
 type Draft = Omit<AICaseAccept, "id">;
 
-function ProposalItem({ p, picked, onPick, draft, onDraft }: { p: AICaseProposal; picked: boolean; onPick: (v: boolean) => void; draft: Draft; onDraft: (d: Draft) => void }) {
+function ProposalItem({
+  p,
+  picked,
+  onPick,
+  draft,
+  onDraft,
+}: {
+  p: AICaseProposal;
+  picked: boolean;
+  onPick: (v: boolean) => void;
+  draft: Draft;
+  onDraft: (d: Draft) => void;
+}) {
   const t = useT();
   const id = `proposta-${p.id}`;
   const [editing, setEditing] = useState(false);
   const title = draft.title ?? p.title;
   const pre = draft.preconditions ?? p.preconditions;
   const steps = draft.steps ?? p.steps;
-  const setStep = (i: number, v: Partial<Step>) => onDraft({ steps: steps.map((s, j) => (j === i ? { ...s, ...v } : s)) });
+  const setStep = (i: number, v: Partial<Step>) =>
+    onDraft({ steps: steps.map((s, j) => (j === i ? { ...s, ...v } : s)) });
   return (
     <li className="flex flex-col gap-1.5 border-b border-hair pb-3" data-testid="proposta-caso">
       <div className="flex items-start gap-2">
-        <input id={`${id}-scelta`} type="checkbox" className="mt-2.5" checked={picked} onChange={(e) => onPick(e.target.checked)} aria-label={t("ai.casiTest.pick", { title })} />
+        <input
+          id={`${id}-scelta`}
+          type="checkbox"
+          className="mt-2.5"
+          checked={picked}
+          onChange={(e) => onPick(e.target.checked)}
+          aria-label={t("ai.casiTest.pick", { title })}
+        />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <label htmlFor={`${id}-titolo`} className="sr-only">
             {t("ai.casiTest.titleLabel")}
           </label>
-          <input id={`${id}-titolo`} className="field" value={title} maxLength={500} onChange={(e) => onDraft({ title: e.target.value })} />
+          <input
+            id={`${id}-titolo`}
+            className="field"
+            value={title}
+            maxLength={500}
+            onChange={(e) => onDraft({ title: e.target.value })}
+          />
           <span className="flex flex-wrap items-center gap-x-2 text-[12px]">
-            <span className={confCls[p.confidence] ?? "text-muted"}>{t(`ai.casiTest.confidence.${p.confidence}` as Key)}</span>
+            <span className={confCls[p.confidence] ?? "text-muted"}>
+              {t(`ai.casiTest.confidence.${p.confidence}` as Key)}
+            </span>
             <OriginBadge origin={p.origin} />
             {p.reason && <span className="min-w-0 break-words text-muted">{p.reason}</span>}
-            <button type="button" className="btn ml-auto px-2 py-0.5 text-[12px]" aria-expanded={editing} aria-controls={`${id}-modifica`} onClick={() => setEditing((v) => !v)}>
+            <button
+              type="button"
+              className="btn ml-auto px-2 py-0.5 text-[12px]"
+              aria-expanded={editing}
+              aria-controls={`${id}-modifica`}
+              onClick={() => setEditing((v) => !v)}
+            >
               {editing ? t("ai.casiTest.editDone") : t("ai.casiTest.edit")}
             </button>
           </span>
@@ -169,7 +219,12 @@ function ProposalItem({ p, picked, onPick, draft, onDraft }: { p: AICaseProposal
         <div id={`${id}-modifica`} className="flex flex-col gap-2 pl-6">
           <label className="flex flex-col gap-1">
             <span className="label">{t("testing.steps.preconditions")}</span>
-            <textarea className="field min-h-[3rem]" maxLength={4000} value={pre} onChange={(e) => onDraft({ preconditions: e.target.value })} />
+            <textarea
+              className="field min-h-[3rem]"
+              maxLength={4000}
+              value={pre}
+              onChange={(e) => onDraft({ preconditions: e.target.value })}
+            />
           </label>
           <ol className="m-0 flex list-none flex-col gap-2 p-0">
             {steps.map((s, i) => (
@@ -189,22 +244,42 @@ function ProposalItem({ p, picked, onPick, draft, onDraft }: { p: AICaseProposal
                 <div className="grid gap-1.5 md:grid-cols-3">
                   <label className="flex flex-col gap-0.5">
                     <span className="label">{t("testing.steps.action")}</span>
-                    <textarea className="field min-h-[2.5rem]" maxLength={1000} value={s.action} onChange={(e) => setStep(i, { action: e.target.value })} />
+                    <textarea
+                      className="field min-h-[2.5rem]"
+                      maxLength={1000}
+                      value={s.action}
+                      onChange={(e) => setStep(i, { action: e.target.value })}
+                    />
                   </label>
                   <label className="flex flex-col gap-0.5">
                     <span className="label">{t("testing.steps.expected")}</span>
-                    <textarea className="field min-h-[2.5rem]" maxLength={1000} value={s.expected} onChange={(e) => setStep(i, { expected: e.target.value })} />
+                    <textarea
+                      className="field min-h-[2.5rem]"
+                      maxLength={1000}
+                      value={s.expected}
+                      onChange={(e) => setStep(i, { expected: e.target.value })}
+                    />
                   </label>
                   <label className="flex flex-col gap-0.5">
                     <span className="label">{t("testing.steps.data")}</span>
-                    <textarea className="field min-h-[2.5rem]" maxLength={1000} value={s.data} onChange={(e) => setStep(i, { data: e.target.value })} />
+                    <textarea
+                      className="field min-h-[2.5rem]"
+                      maxLength={1000}
+                      value={s.data}
+                      onChange={(e) => setStep(i, { data: e.target.value })}
+                    />
                   </label>
                 </div>
               </li>
             ))}
           </ol>
           <div>
-            <button type="button" className="btn px-2 py-0.5 text-[12px]" disabled={steps.length >= 20} onClick={() => onDraft({ steps: [...steps, { action: "", expected: "", data: "" }] })}>
+            <button
+              type="button"
+              className="btn px-2 py-0.5 text-[12px]"
+              disabled={steps.length >= 20}
+              onClick={() => onDraft({ steps: [...steps, { action: "", expected: "", data: "" }] })}
+            >
               {t("testing.steps.add")}
             </button>
           </div>

@@ -24,7 +24,12 @@ export function chiaveDa(name: string): string {
   return /^[a-z]/.test(k) ? k : `campo_${k}`.replace(/_$/, "");
 }
 
-export function CampoNuovo({ entryType, typeName, onCreated, onCancel }: {
+export function CampoNuovo({
+  entryType,
+  typeName,
+  onCreated,
+  onCancel,
+}: {
   entryType: string;
   typeName: string;
   /** Il campo è creato e collegato al tipo: il modulo lo aggiunge al passo. */
@@ -42,18 +47,28 @@ export function CampoNuovo({ entryType, typeName, onCreated, onCancel }: {
       let field = null;
       for (let i = 1; i <= 8 && !field; i++) {
         try {
-          field = await fieldsApi.create({ key: i === 1 ? base : `${base}_${i}`, name: name.trim(), data_type: dataType });
+          field = await fieldsApi.create({
+            key: i === 1 ? base : `${base}_${i}`,
+            name: name.trim(),
+            data_type: dataType,
+          });
         } catch (e) {
           // Chiave già usata da un altro campo: si riprova con un numero in fondo.
           if (!(e instanceof ApiError && (e.status === 409 || e.field === "key")) || i === 8) throw e;
         }
       }
       // Il «obbligatorio» è del modulo, non del tipo: altrove (richieste dall'elenco, importazioni) non cambia nulla.
-      await fieldsApi.associate(field!.key, entryType, { required: false, required_from: "", visible_when: "", section: "" });
+      await fieldsApi.associate(field!.key, entryType, {
+        required: false,
+        required_from: "",
+        visible_when: "",
+        section: "",
+      });
       return field!;
     },
     onSuccess: (f) => {
-      for (const k of ["portal-catalog", "fields-admin", "query-fields", "type-fields", "portal-preview"]) qc.invalidateQueries({ queryKey: [k] });
+      for (const k of ["portal-catalog", "fields-admin", "query-fields", "type-fields", "portal-preview"])
+        qc.invalidateQueries({ queryKey: [k] });
       onCreated({ key: f.key, name: f.name, required });
     },
   });
@@ -70,13 +85,27 @@ export function CampoNuovo({ entryType, typeName, onCreated, onCancel }: {
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex min-w-0 flex-1 basis-56 flex-col gap-1.5">
           <span className="label">{t("configurazione.portale.newFieldName")}</span>
-          <input className="field" required maxLength={200} value={name} onChange={(e) => setName(e.target.value)} data-testid="campo-nuovo-nome" />
+          <input
+            className="field"
+            required
+            maxLength={200}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            data-testid="campo-nuovo-nome"
+          />
         </label>
         <label className="flex flex-col gap-1.5">
           <span className="label">{t("configurazione.portale.newFieldType")}</span>
-          <Select className="field" value={dataType} onChange={(e) => setDataType(e.target.value as DataType)} data-testid="campo-nuovo-tipo">
+          <Select
+            className="field"
+            value={dataType}
+            onChange={(e) => setDataType(e.target.value as DataType)}
+            data-testid="campo-nuovo-tipo"
+          >
             {TYPES.map((k) => (
-              <option key={k} value={k}>{DATA_TYPE_LABELS[k]}</option>
+              <option key={k} value={k}>
+                {DATA_TYPE_LABELS[k]}
+              </option>
             ))}
           </Select>
         </label>
@@ -87,10 +116,17 @@ export function CampoNuovo({ entryType, typeName, onCreated, onCancel }: {
       </label>
       <ErrorNote error={create.error} />
       <span className="flex gap-2">
-        <button type="submit" className="btn btn-primary touch-44" disabled={!name.trim() || create.isPending} data-testid="campo-nuovo-crea">
+        <button
+          type="submit"
+          className="btn btn-primary touch-44"
+          disabled={!name.trim() || create.isPending}
+          data-testid="campo-nuovo-crea"
+        >
           {t("configurazione.portale.newFieldCreate")}
         </button>
-        <button type="button" className="btn touch-44" onClick={onCancel}>{t("configurazione.common.annulla")}</button>
+        <button type="button" className="btn touch-44" onClick={onCancel}>
+          {t("configurazione.common.annulla")}
+        </button>
       </span>
     </form>
   );

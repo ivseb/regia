@@ -14,11 +14,13 @@ export default {
   "chi.approva.cambia.modoUno": "Passo {n} ({names}): ora ne basta uno.",
   "chi.approva.cambia.passoVuoto.group": {
     one: "Il passo {n} ({name}) non ha nessuno su {count} elemento aperto: aggiungi persone al gruppo o scegli un altro approvatore.",
-    other: "Il passo {n} ({name}) non ha nessuno su {count} elementi aperti: aggiungi persone al gruppo o scegli un altro approvatore.",
+    other:
+      "Il passo {n} ({name}) non ha nessuno su {count} elementi aperti: aggiungi persone al gruppo o scegli un altro approvatore.",
   },
   "chi.approva.cambia.passoVuoto.body": {
     one: "Il passo {n} ({name}) non ha nessuno su {count} elemento aperto: l'organo non ha membri con diritto di voto.",
-    other: "Il passo {n} ({name}) non ha nessuno su {count} elementi aperti: l'organo non ha membri con diritto di voto.",
+    other:
+      "Il passo {n} ({name}) non ha nessuno su {count} elementi aperti: l'organo non ha membri con diritto di voto.",
   },
   "chi.approva.cambia.passoVuoto.member": {
     one: "Il passo {n} ({name}) non ha nessuno su {count} elemento aperto: la persona non è più attiva.",

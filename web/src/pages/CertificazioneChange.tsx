@@ -51,7 +51,11 @@ function viaText(t: ReturnType<typeof useT>, a: NonNullable<ChangeFile["authoriz
 export function ChangeFascicolo({ f }: { f: ChangeFile }) {
   const t = useT();
   const dec = (d: string) => (DECISION[d] ? t(DECISION[d]) : d);
-  const risk = [f.risk, f.impact && t("rilasci.certificazione.fascicolo.impatto", { v: f.impact }), f.exposure && t("rilasci.certificazione.fascicolo.esposizione", { v: f.exposure })].filter(Boolean);
+  const risk = [
+    f.risk,
+    f.impact && t("rilasci.certificazione.fascicolo.impatto", { v: f.impact }),
+    f.exposure && t("rilasci.certificazione.fascicolo.esposizione", { v: f.exposure }),
+  ].filter(Boolean);
   const people = [
     f.change_manager && t("rilasci.certificazione.fascicolo.changeManager", { who: f.change_manager }),
     f.application_owner && t("rilasci.certificazione.fascicolo.appOwner", { who: f.application_owner }),
@@ -60,16 +64,30 @@ export function ChangeFascicolo({ f }: { f: ChangeFile }) {
   return (
     <>
       <Line label={t("rilasci.certificazione.fascicolo.elemento")}>
-        <Link to="/e/$key" params={{ key: f.key }} className="font-mono">{f.key}</Link> <span className="text-muted">· {f.state}</span>
+        <Link to="/e/$key" params={{ key: f.key }} className="font-mono">
+          {f.key}
+        </Link>{" "}
+        <span className="text-muted">· {f.state}</span>
       </Line>
       {f.class && <Line label={t("rilasci.certificazione.fascicolo.classe")}>{f.class}</Line>}
       {risk.length > 0 && <Line label={t("rilasci.certificazione.fascicolo.rischio")}>{risk.join(" · ")}</Line>}
-      {f.model && <Line label={t("rilasci.certificazione.fascicolo.modello")}><span className="font-mono">{f.model}</span></Line>}
+      {f.model && (
+        <Line label={t("rilasci.certificazione.fascicolo.modello")}>
+          <span className="font-mono">{f.model}</span>
+        </Line>
+      )}
       {(f.window_start || f.window_end) && (
-        <Line label={t("rilasci.certificazione.fascicolo.finestra")}>{t("rilasci.certificazione.sn.finestra", { from: fmtDateTime(f.window_start), to: fmtDateTime(f.window_end) })}</Line>
+        <Line label={t("rilasci.certificazione.fascicolo.finestra")}>
+          {t("rilasci.certificazione.sn.finestra", {
+            from: fmtDateTime(f.window_start),
+            to: fmtDateTime(f.window_end),
+          })}
+        </Line>
       )}
       {f.rollback && <Line label={t("rilasci.certificazione.fascicolo.rollback")}>{f.rollback}</Line>}
-      {people.length > 0 && <Line label={t("rilasci.certificazione.fascicolo.responsabili")}>{people.join(" · ")}</Line>}
+      {people.length > 0 && (
+        <Line label={t("rilasci.certificazione.fascicolo.responsabili")}>{people.join(" · ")}</Line>
+      )}
       <Line label={t("rilasci.certificazione.fascicolo.autorizzazione")}>
         {f.authorization ? (
           <>
@@ -86,13 +104,18 @@ export function ChangeFascicolo({ f }: { f: ChangeFile }) {
           <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
             {f.decisions.map((r, i) => (
               <li key={i}>
-                <span className="font-semibold">{r.stage}</span> <span className="text-muted">· {dec(r.status)}{r.closed_at ? ` · ${fmtDate(r.closed_at)}` : ""}</span>
+                <span className="font-semibold">{r.stage}</span>{" "}
+                <span className="text-muted">
+                  · {dec(r.status)}
+                  {r.closed_at ? ` · ${fmtDate(r.closed_at)}` : ""}
+                </span>
                 <ul className="m-0 list-none p-0 pl-3">
                   {r.steps.map((st, j) => (
                     <li key={j}>
                       {st.approver}: {dec(st.decision)}
                       {st.decided_by && ` · ${st.decided_by}`}
-                      {st.meeting_at && ` · ${t("rilasci.certificazione.fascicolo.inSeduta", { when: fmtDate(st.meeting_at) })}`}
+                      {st.meeting_at &&
+                        ` · ${t("rilasci.certificazione.fascicolo.inSeduta", { when: fmtDate(st.meeting_at) })}`}
                       {st.comment && <span className="text-muted"> · {st.comment}</span>}
                     </li>
                   ))}
@@ -121,11 +144,18 @@ export function ChangeFascicolo({ f }: { f: ChangeFile }) {
             {f.conditions.map((c, i) => (
               <li key={i}>
                 <span className={c.status === "open" ? "font-semibold text-danger" : "text-ok"}>
-                  {c.status === "open" ? t("rilasci.certificazione.fascicolo.condAperta") : t("rilasci.certificazione.fascicolo.condSoddisfatta")}
+                  {c.status === "open"
+                    ? t("rilasci.certificazione.fascicolo.condAperta")
+                    : t("rilasci.certificazione.fascicolo.condSoddisfatta")}
                 </span>{" "}
                 {c.text}
                 {c.owner && <span className="text-muted"> · {c.owner}</span>}
-                {c.due && <span className="text-muted"> · {t("rilasci.certificazione.fascicolo.entro", { when: fmtDate(c.due) })}</span>}
+                {c.due && (
+                  <span className="text-muted">
+                    {" "}
+                    · {t("rilasci.certificazione.fascicolo.entro", { when: fmtDate(c.due) })}
+                  </span>
+                )}
               </li>
             ))}
           </ul>
@@ -136,7 +166,10 @@ export function ChangeFascicolo({ f }: { f: ChangeFile }) {
           <ul className="m-0 list-none p-0">
             {f.verifications.map((v, i) => (
               <li key={i}>
-                {v.item} · <span className={v.outcome === "ko" ? "font-semibold text-danger" : ""}>{CHECK[v.outcome] ? t(CHECK[v.outcome]) : v.outcome}</span>
+                {v.item} ·{" "}
+                <span className={v.outcome === "ko" ? "font-semibold text-danger" : ""}>
+                  {CHECK[v.outcome] ? t(CHECK[v.outcome]) : v.outcome}
+                </span>
                 {v.note && <span className="text-muted"> · {v.note}</span>}
               </li>
             ))}
@@ -144,7 +177,11 @@ export function ChangeFascicolo({ f }: { f: ChangeFile }) {
         </Line>
       )}
       {f.outcome && <Line label={t("rilasci.certificazione.fascicolo.esito")}>{f.outcome}</Line>}
-      {f.rolled_back && <Line label={t("rilasci.certificazione.fascicolo.rollbackEseguito")}>{t("rilasci.certificazione.fascicolo.si")}</Line>}
+      {f.rolled_back && (
+        <Line label={t("rilasci.certificazione.fascicolo.rollbackEseguito")}>
+          {t("rilasci.certificazione.fascicolo.si")}
+        </Line>
+      )}
       {f.handover && (
         <Line label={t("rilasci.certificazione.fascicolo.consegna")}>
           {fmtDate(f.handover.at)}

@@ -4,7 +4,14 @@
 // server come prima; i problemi compaiono accanto al criterio a cui si riferiscono.
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ApiError, portfolioApi, type Criterion, type Problem, type Scorecard, type ScorecardDefinition } from "../../api";
+import {
+  ApiError,
+  portfolioApi,
+  type Criterion,
+  type Problem,
+  type Scorecard,
+  type ScorecardDefinition,
+} from "../../api";
 import { OptionSelect, Select } from "../../select";
 import { ErrorNote, ROLE_NAMES, SectionTitle } from "../../ui";
 import { useT } from "../../i18n/react";
@@ -24,7 +31,13 @@ const AUTO_KEY = /^criterio_\d+$/;
 const ROW_PATH = /^criteria\[\d+\]/;
 const round = (n: number) => Math.round(n * 100) / 100;
 
-const emptyDef = (): ScorecardDefinition => ({ name: "", description: "", method: "weighted", scorer_roles: [], criteria: [] });
+const emptyDef = (): ScorecardDefinition => ({
+  name: "",
+  description: "",
+  method: "weighted",
+  scorer_roles: [],
+  criteria: [],
+});
 
 /** Toglie i campi vuoti prima di mandare la definizione al server. */
 function clean(def: ScorecardDefinition): ScorecardDefinition {
@@ -40,7 +53,15 @@ function clean(def: ScorecardDefinition): ScorecardDefinition {
   };
 }
 
-export function ScorecardEditor({ sc, scorecardKey, onSaved }: { sc: Scorecard; scorecardKey: string; onSaved: (data: Scorecard) => void }) {
+export function ScorecardEditor({
+  sc,
+  scorecardKey,
+  onSaved,
+}: {
+  sc: Scorecard;
+  scorecardKey: string;
+  onSaved: (data: Scorecard) => void;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const source = sc.draft ?? sc.current;
@@ -55,7 +76,8 @@ export function ScorecardEditor({ sc, scorecardKey, onSaved }: { sc: Scorecard; 
     setDef(next);
     setDirty(true);
   };
-  const setCrit = (i: number, patch: Partial<Criterion>) => edit({ ...def, criteria: replaceAt(def.criteria, i, patch) });
+  const setCrit = (i: number, patch: Partial<Criterion>) =>
+    edit({ ...def, criteria: replaceAt(def.criteria, i, patch) });
 
   const save = useMutation({
     mutationFn: () => portfolioApi.saveScorecardDraft(scorecardKey, clean(def), notes),
@@ -64,7 +86,10 @@ export function ScorecardEditor({ sc, scorecardKey, onSaved }: { sc: Scorecard; 
       onSaved(data);
     },
   });
-  const publish = useMutation({ mutationFn: () => portfolioApi.publishScorecard(scorecardKey, notes), onSuccess: onSaved });
+  const publish = useMutation({
+    mutationFn: () => portfolioApi.publishScorecard(scorecardKey, notes),
+    onSuccess: onSaved,
+  });
   const discard = useMutation({
     mutationFn: () => portfolioApi.discardScorecardDraft(scorecardKey),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["scorecard", scorecardKey] }),
@@ -110,7 +135,15 @@ export function ScorecardEditor({ sc, scorecardKey, onSaved }: { sc: Scorecard; 
 
   return (
     <section className="flex flex-col gap-4" aria-label={t("configurazione.scorecardEditor.editor")}>
-      <SectionTitle aside={sc.draft && <span className="font-mono text-[12px] text-flag">{t("configurazione.scorecard.draftVersion", { version: sc.draft.version })}</span>}>
+      <SectionTitle
+        aside={
+          sc.draft && (
+            <span className="font-mono text-[12px] text-flag">
+              {t("configurazione.scorecard.draftVersion", { version: sc.draft.version })}
+            </span>
+          )
+        }
+      >
         {t("configurazione.scorecard.modificaNuovaVersione")}
       </SectionTitle>
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("configurazione.scorecardEditor.help")}</p>
@@ -124,11 +157,22 @@ export function ScorecardEditor({ sc, scorecardKey, onSaved }: { sc: Scorecard; 
           <span className="label" id="sc-roles">
             {t("configurazione.scorecardEditor.scorerRoles")}
           </span>
-          <OptionSelect multiple aria-labelledby="sc-roles" options={roleOptions} value={def.scorer_roles} onChange={(v) => edit({ ...def, scorer_roles: v })} placeholder={t("configurazione.scorecardEditor.addRole")} />
+          <OptionSelect
+            multiple
+            aria-labelledby="sc-roles"
+            options={roleOptions}
+            value={def.scorer_roles}
+            onChange={(v) => edit({ ...def, scorer_roles: v })}
+            placeholder={t("configurazione.scorecardEditor.addRole")}
+          />
         </div>
         <label className="flex flex-col gap-1 md:col-span-2">
           <span className="label">{t("configurazione.scorecardEditor.description")}</span>
-          <input className="field" value={def.description ?? ""} onChange={(e) => edit({ ...def, description: e.target.value })} />
+          <input
+            className="field"
+            value={def.description ?? ""}
+            onChange={(e) => edit({ ...def, description: e.target.value })}
+          />
         </label>
       </div>
       {outside.length > 0 && (
@@ -141,10 +185,12 @@ export function ScorecardEditor({ sc, scorecardKey, onSaved }: { sc: Scorecard; 
         </ul>
       )}
 
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-hair pb-2" role="status" data-testid="pesi-totale">
-        <span className="text-[13px]">
-          {t("configurazione.scorecardEditor.totalWeight", { total })}
-        </span>
+      <div
+        className="flex flex-wrap items-baseline justify-between gap-2 border-b border-hair pb-2"
+        role="status"
+        data-testid="pesi-totale"
+      >
+        <span className="text-[13px]">{t("configurazione.scorecardEditor.totalWeight", { total })}</span>
         {total !== 100 && def.criteria.length > 0 && (
           <span className="flex flex-wrap items-baseline gap-2 text-[12.5px] text-flag">
             {t("configurazione.scorecardEditor.notHundred")}
@@ -194,8 +240,14 @@ export function ScorecardEditor({ sc, scorecardKey, onSaved }: { sc: Scorecard; 
         <button className="btn" disabled={save.isPending} onClick={() => save.mutate()}>
           {t("configurazione.common.salvaLaBozza")}
         </button>
-        <button className="btn btn-primary" disabled={!sc.draft || dirty || publish.isPending} onClick={() => publish.mutate()}>
-          {t("configurazione.scorecard.publishVersion", { version: sc.draft?.version ?? (sc.current ? sc.current.version + 1 : 1) })}
+        <button
+          className="btn btn-primary"
+          disabled={!sc.draft || dirty || publish.isPending}
+          onClick={() => publish.mutate()}
+        >
+          {t("configurazione.scorecard.publishVersion", {
+            version: sc.draft?.version ?? (sc.current ? sc.current.version + 1 : 1),
+          })}
         </button>
         {sc.draft && (
           <button className="btn" disabled={discard.isPending} onClick={() => discard.mutate()}>
@@ -257,14 +309,23 @@ function CriterionCard({
           <span className="label" id={`sc-dir-${i}`}>
             {t("configurazione.scorecardEditor.direction")}
           </span>
-          <Select aria-labelledby={`sc-dir-${i}`} className="field" value={c.direction} onChange={(e) => onChange({ direction: e.target.value as Criterion["direction"] })}>
+          <Select
+            aria-labelledby={`sc-dir-${i}`}
+            className="field"
+            value={c.direction}
+            onChange={(e) => onChange({ direction: e.target.value as Criterion["direction"] })}
+          >
             <option value="higher_better">{t("configurazione.scorecardEditor.higherBetter")}</option>
             <option value="lower_better">{t("configurazione.scorecardEditor.lowerBetter")}</option>
           </Select>
         </div>
         <label className="flex flex-col gap-1 md:col-span-3">
           <span className="label">{t("configurazione.scorecardEditor.description")}</span>
-          <input className="field" value={c.description ?? ""} onChange={(e) => onChange({ description: e.target.value })} />
+          <input
+            className="field"
+            value={c.description ?? ""}
+            onChange={(e) => onChange({ description: e.target.value })}
+          />
         </label>
       </div>
 
@@ -308,7 +369,12 @@ function CriterionCard({
                 aria-label={t("configurazione.scorecardEditor.levelValue", { name })}
                 onChange={(e) => onChange({ scale: replaceAt(c.scale, j, { value: e.target.valueAsNumber || 0 }) })}
               />
-              <input className="field min-w-0 flex-1" value={l.label} aria-label={t("configurazione.scorecardEditor.levelLabel", { name })} onChange={(e) => onChange({ scale: replaceAt(c.scale, j, { label: e.target.value }) })} />
+              <input
+                className="field min-w-0 flex-1"
+                value={l.label}
+                aria-label={t("configurazione.scorecardEditor.levelLabel", { name })}
+                onChange={(e) => onChange({ scale: replaceAt(c.scale, j, { label: e.target.value }) })}
+              />
               <button
                 type="button"
                 className="btn px-2 py-0.5"
@@ -322,7 +388,13 @@ function CriterionCard({
           ))}
         </ul>
         <div>
-          <button type="button" className="text-[12.5px] font-semibold text-accent hover:underline" onClick={() => onChange({ scale: [...c.scale, { value: (c.scale[c.scale.length - 1]?.value ?? 0) + 1, label: "" }] })}>
+          <button
+            type="button"
+            className="text-[12.5px] font-semibold text-accent hover:underline"
+            onClick={() =>
+              onChange({ scale: [...c.scale, { value: (c.scale[c.scale.length - 1]?.value ?? 0) + 1, label: "" }] })
+            }
+          >
             {t("configurazione.scorecardEditor.addLevel")}
           </button>
         </div>
@@ -330,7 +402,9 @@ function CriterionCard({
 
       <div className="flex flex-col gap-2">
         <span className="label">{t("configurazione.scorecard.valoreProposto")}</span>
-        {suggest.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t("configurazione.scorecardEditor.noRules")}</p>}
+        {suggest.length === 0 && (
+          <p className="m-0 text-[12.5px] text-muted">{t("configurazione.scorecardEditor.noRules")}</p>
+        )}
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {suggest.map((s, j) => (
             <li key={j} className="flex flex-col gap-2 border-l-2 border-accent pl-3">
@@ -356,7 +430,11 @@ function CriterionCard({
                     </option>
                   ))}
                 </Select>
-                <button type="button" className="text-[12px] text-muted underline hover:text-danger" onClick={() => onChange({ suggest: suggest.filter((_, a) => a !== j) })}>
+                <button
+                  type="button"
+                  className="text-[12px] text-muted underline hover:text-danger"
+                  onClick={() => onChange({ suggest: suggest.filter((_, a) => a !== j) })}
+                >
                   {t("configurazione.scorecardEditor.removeRule")}
                 </button>
               </div>
@@ -364,13 +442,21 @@ function CriterionCard({
           ))}
         </ul>
         <div>
-          <button type="button" className="text-[12.5px] font-semibold text-accent hover:underline" onClick={() => onChange({ suggest: [...suggest, { when: "", value: c.scale[0]?.value ?? 0 }] })}>
+          <button
+            type="button"
+            className="text-[12.5px] font-semibold text-accent hover:underline"
+            onClick={() => onChange({ suggest: [...suggest, { when: "", value: c.scale[0]?.value ?? 0 }] })}
+          >
             {t("configurazione.scorecardEditor.addRule")}
           </button>
         </div>
         <label className="flex flex-col gap-1">
           <span className="label">{t("configurazione.scorecardEditor.suggestFact")}</span>
-          <input className="field font-mono md:max-w-sm" value={c.suggest_fact ?? ""} onChange={(e) => onChange({ suggest_fact: e.target.value })} />
+          <input
+            className="field font-mono md:max-w-sm"
+            value={c.suggest_fact ?? ""}
+            onChange={(e) => onChange({ suggest_fact: e.target.value })}
+          />
         </label>
       </div>
       <RowProblems problems={problems} prefix={`criteria[${i}]`} />

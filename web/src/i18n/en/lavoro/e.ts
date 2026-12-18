@@ -4,7 +4,8 @@ import type it from "../../it/lavoro/e";
 export default {
   "lavoro.backlog.title": "Backlog and sprints",
   "lavoro.backlog.noSpace": "No delivery space",
-  "lavoro.backlog.noSpaceText": "A space holds a team's work: backlog, sprints, and board. Create one from the Team page (Timesheet → Team).",
+  "lavoro.backlog.noSpaceText":
+    "A space holds a team's work: backlog, sprints, and board. Create one from the Team page (Timesheet → Team).",
   "lavoro.backlog.goTeams": "Go to teams",
   "lavoro.backlog.name": "Backlog",
   "lavoro.backlog.newItem": "New item",
@@ -19,12 +20,14 @@ export default {
   "lavoro.backlog.closedSprints": "Recently closed sprints",
   "lavoro.backlog.reopenSprint": "Reopen",
   "lavoro.backlog.reopenTitle": "Reopen {sprint}",
-  "lavoro.backlog.reopenIntro": "The sprint becomes active again with its items; the commitment captured at start stays the same. It can be reopened only if no other sprint is active.",
+  "lavoro.backlog.reopenIntro":
+    "The sprint becomes active again with its items; the commitment captured at start stays the same. It can be reopened only if no other sprint is active.",
   "lavoro.backlog.reopenReason": "Why are you reopening it",
   "lavoro.backlog.cancelSprint": "Cancel the sprint",
   "lavoro.backlog.cancelTitle": "Cancel {sprint}",
   "lavoro.backlog.cancelIntro": "The sprint will not happen: planned items go back to the backlog.",
-  "lavoro.backlog.cancelIntroActive": "For a sprint started by mistake: it is cancelled and unfinished items go back to the backlog. If the sprint is over, close it instead.",
+  "lavoro.backlog.cancelIntroActive":
+    "For a sprint started by mistake: it is cancelled and unfinished items go back to the backlog. If the sprint is over, close it instead.",
   "lavoro.backlog.cancelReason": "Why are you cancelling it",
   "lavoro.backlog.sprintTip": "Points committed to the sprint, points done, items closed out of the total",
   "lavoro.backlog.sprintStats": "{points} pts committed · {done} done · {closed} of {total} closed",
@@ -57,12 +60,16 @@ export default {
   "lavoro.backlog.createSprint": "Create sprint",
   "lavoro.backlog.closeTitle": "Close {title}",
   "lavoro.backlog.allClosed": "All items are closed.",
-  "lavoro.backlog.openWhere": { one: "{count} item isn't closed. Where should it go?", other: "{count} items aren't closed. Where should they go?" },
+  "lavoro.backlog.openWhere": {
+    one: "{count} item isn't closed. Where should it go?",
+    other: "{count} items aren't closed. Where should they go?",
+  },
   "lavoro.backlog.destination": "Destination of unfinished items",
   "lavoro.backlog.backToBacklog": "Back to the backlog",
   "lavoro.backlog.unitPoints": "points",
   "lavoro.backlog.unitItems": "items",
-  "lavoro.backlog.summary": "Burndown of {title}: {remaining} {unit} left out of {scope}; {committed} committed at start.",
+  "lavoro.backlog.summary":
+    "Burndown of {title}: {remaining} {unit} left out of {scope}; {committed} committed at start.",
   "lavoro.backlog.burndownSprint": "Sprint burndown",
   "lavoro.backlog.burndownOf": "Burndown · {title}",
   "lavoro.backlog.remaining": "{n} left",
@@ -175,7 +182,8 @@ export default {
   "lavoro.board.forbidden": "you don't have permission for this transition",
   "lavoro.board.teamsTitle": "Team boards",
   "lavoro.board.noSpace": "No delivery space",
-  "lavoro.board.noSpaceText": "A space holds a team's work: board, backlog, and sprints. Create one from the Team page (Timesheet → Team); it's also created with the team, or appears on its own when a team accepts a request's impact.",
+  "lavoro.board.noSpaceText":
+    "A space holds a team's work: board, backlog, and sprints. Create one from the Team page (Timesheet → Team); it's also created with the team, or appears on its own when a team accepts a request's impact.",
   "lavoro.board.goTeams": "Go to teams",
   "lavoro.board.overWip": "over the WIP limit",
   "lavoro.board.columns": "Columns",
@@ -201,7 +209,8 @@ export default {
   "lavoro.board.needsReason": "Moving to “{phase}” requires a reason",
   "lavoro.board.confirmMove": "Confirm the move",
   "lavoro.board.settingsOf": "Board settings {key}",
-  "lavoro.board.settingsHelp": "Columns are the phases of the story, task, and bug processes: change them in the process editor. Here you set each column's WIP limit (0 = none): the column is highlighted when it's exceeded.",
+  "lavoro.board.settingsHelp":
+    "Columns are the phases of the story, task, and bug processes: change them in the process editor. Here you set each column's WIP limit (0 = none): the column is highlighted when it's exceeded.",
   "lavoro.board.column": "Column",
   "lavoro.board.phases": "Phases",
   "lavoro.board.wipOf": "WIP limit for {name}",

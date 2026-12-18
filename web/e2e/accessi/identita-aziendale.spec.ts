@@ -7,7 +7,10 @@ test("identità aziendale: mappatura, SCIM e gruppo governato", async ({ page })
   await login(page, "admin");
   const tag = Date.now().toString(36);
   const groupName = `Editori IdP ${tag}`;
-  const group = await call<{ id: string }>(page.request, "POST", "/api/v1/admin/groups", { name: groupName, parent_id: null });
+  const group = await call<{ id: string }>(page.request, "POST", "/api/v1/admin/groups", {
+    name: groupName,
+    parent_id: null,
+  });
 
   await page.goto("/configurazione/persone?tab=identita");
   await expect(page.getByRole("tab", { name: "Identità aziendale" })).toHaveAttribute("aria-selected", "true");
@@ -16,7 +19,10 @@ test("identità aziendale: mappatura, SCIM e gruppo governato", async ({ page })
   await page.getByLabel("Identificativo nell'IdP (nome o object ID)").fill(`grp-${tag}`);
   await page.getByLabel("Nome da mostrare").fill(`Editori ${tag}`);
   await page.getByRole("button", { name: "Aggiungi gruppo" }).click();
-  const row = page.getByRole("listitem").filter({ hasText: `Editori ${tag}` }).first();
+  const row = page
+    .getByRole("listitem")
+    .filter({ hasText: `Editori ${tag}` })
+    .first();
   await expect(row.getByText("Non mappato: non dà nulla.")).toBeVisible();
   await scegli(row.getByLabel(`Mappa Editori ${tag} su un gruppo di Regia`), groupName);
   await expect(row.getByText(groupName)).toBeVisible();
@@ -32,10 +38,16 @@ test("identità aziendale: mappatura, SCIM e gruppo governato", async ({ page })
   // L'IdP crea una persona e la mette nel gruppo: entra senza ruoli diretti.
   const auth = { Authorization: `Bearer ${token}`, "Content-Type": "application/scim+json" };
   const email = `scim-${tag}@demo.test`;
-  const u = await page.request.post("/scim/v2/Users", { headers: auth, data: { userName: email, displayName: `Persona SCIM ${tag}`, active: true } });
+  const u = await page.request.post("/scim/v2/Users", {
+    headers: auth,
+    data: { userName: email, displayName: `Persona SCIM ${tag}`, active: true },
+  });
   expect(u.status()).toBe(201);
   const user = await u.json();
-  const g = await page.request.post("/scim/v2/Groups", { headers: auth, data: { displayName: `Editori ${tag}`, externalId: `grp-${tag}`, members: [{ value: user.id }] } });
+  const g = await page.request.post("/scim/v2/Groups", {
+    headers: auth,
+    data: { displayName: `Editori ${tag}`, externalId: `grp-${tag}`, members: [{ value: user.id }] },
+  });
   expect(g.status()).toBe(201);
 
   await page.goto(`/configurazione/persone?tab=membri&sel=${user.id}`);

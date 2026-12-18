@@ -5,7 +5,11 @@
 import { test, expect } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, scegli, uniq } from "../fixtures";
 
-test("il responsabile di un processo scrive, modifica e cancella una regola di avviso", async ({ page, playwright, baseURL }) => {
+test("il responsabile di un processo scrive, modifica e cancella una regola di avviso", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const adm = await apiAs(playwright, baseURL!, "admin");
   const proc = await call<{ type: string }>(adm.req, "GET", "/api/v1/processes/demand_standard");
   const nome = uniq("Processo avvisi");
@@ -16,7 +20,10 @@ test("il responsabile di un processo scrive, modifica e cancella una regola di a
   const lead = await apiAs(playwright, baseURL!, "lead");
   const leadMe = await call<{ active_tenant: { member_id: string } }>(lead.req, "GET", "/api/v1/me");
   const owner = await call<{ id: string }>(adm.req, "POST", "/api/v1/config-owners", {
-    area: "processes", kind: "process", key, member_id: leadMe.active_tenant.member_id,
+    area: "processes",
+    kind: "process",
+    key,
+    member_id: leadMe.active_tenant.member_id,
   });
   try {
     // Chi non è responsabile non vede né scrive le regole.
@@ -43,7 +50,9 @@ test("il responsabile di un processo scrive, modifica e cancella una regola di a
 
     const regola = scheda.getByTestId("avvisi-regola");
     await expect(regola).toHaveCount(1);
-    await expect(regola).toContainText(`Quando un elemento di ${nome} entra in Approvazione, avvisa il gruppo ${gruppo} in app.`);
+    await expect(regola).toContainText(
+      `Quando un elemento di ${nome} entra in Approvazione, avvisa il gruppo ${gruppo} in app.`,
+    );
     // «Ultime modifiche qui» del processo la mostra.
     await expect(page.getByTestId("ultime-modifiche")).toContainText("Regola di avviso creata");
 
@@ -80,7 +89,11 @@ test("il responsabile di un processo scrive, modifica e cancella una regola di a
     await page.goto("/configurazione/avvisi");
     await expect(page.getByTestId("avvisi-regola").filter({ hasText: nome })).toBeVisible();
     await expectNoHorizontalScroll(page);
-    await page.getByTestId("avvisi-regola").filter({ hasText: nome }).getByRole("button", { name: /^Modifica la regola/ }).click();
+    await page
+      .getByTestId("avvisi-regola")
+      .filter({ hasText: nome })
+      .getByRole("button", { name: /^Modifica la regola/ })
+      .click();
     await expect(page.getByTestId("avvisi-modulo")).toBeVisible();
     await expectNoHorizontalScroll(page);
     await page.goto(`/processi/${key}`);
@@ -91,7 +104,9 @@ test("il responsabile di un processo scrive, modifica e cancella una regola di a
 
     // Le preferenze: in app l'avviso dell'organizzazione è sempre, l'email si sceglie.
     await page.goto("/notifiche");
-    await expect(page.getByTestId("preferenze-obbligatorio")).toContainText("In app: sempre (lo decide l'organizzazione)");
+    await expect(page.getByTestId("preferenze-obbligatorio")).toContainText(
+      "In app: sempre (lo decide l'organizzazione)",
+    );
 
     // Cancellare chiede conferma.
     await page.goto(`/processi/${key}`);

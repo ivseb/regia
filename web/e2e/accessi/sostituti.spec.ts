@@ -12,11 +12,16 @@ function day(n: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-test("profilo: nomina un sostituto, il sostituto è avvisato, la sovrapposizione si rifiuta, la revoca", async ({ page, playwright, baseURL }) => {
+test("profilo: nomina un sostituto, il sostituto è avvisato, la sovrapposizione si rifiuta, la revoca", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   // Un nuovo tentativo riparte pulito: niente sostituzioni ancora aperte di Marco.
   const marco = await apiAs(playwright, baseURL!, "dev2");
   const prima = await call<{ absences: { id: string; status: string }[] }>(marco.req, "GET", "/api/v1/me/delegations");
-  for (const d of prima.absences.filter((x) => x.status !== "past")) await call(marco.req, "DELETE", `/api/v1/me/delegations/${d.id}`);
+  for (const d of prima.absences.filter((x) => x.status !== "past"))
+    await call(marco.req, "DELETE", `/api/v1/me/delegations/${d.id}`);
 
   await login(page, "dev2");
   await page.goto("/profilo");
@@ -42,8 +47,16 @@ test("profilo: nomina un sostituto, il sostituto è avvisato, la sovrapposizione
 
   // Il sostituto ha l'avviso e vede chi sostituisce.
   const anna = await apiAs(playwright, baseURL!, "dev");
-  const notes = await call<{ items: { kind: string; payload: Record<string, string> }[] }>(anna.req, "GET", "/api/v1/notifications");
-  expect(notes.items.some((n) => n.kind === "delegation" && n.payload.event === "named" && n.payload.member === "Marco Ricci")).toBeTruthy();
+  const notes = await call<{ items: { kind: string; payload: Record<string, string> }[] }>(
+    anna.req,
+    "GET",
+    "/api/v1/notifications",
+  );
+  expect(
+    notes.items.some(
+      (n) => n.kind === "delegation" && n.payload.event === "named" && n.payload.member === "Marco Ricci",
+    ),
+  ).toBeTruthy();
   const mine = await call<{ substituting: { from_name: string }[] }>(anna.req, "GET", "/api/v1/me/delegations");
   expect(mine.substituting.map((d) => d.from_name)).toContain("Marco Ricci");
 

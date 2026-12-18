@@ -7,14 +7,32 @@ import { call, expectNoHorizontalScroll, login } from "../fixtures";
 
 type Mappa = { processes: { key: string; type_name: string; phases: { name: string; items: { kind: string }[] }[] }[] };
 
-test("guida unica «Inizia da qui»: i passi dell'ex percorso ci sono, il vecchio indirizzo rimanda lì", async ({ page }) => {
+test("guida unica «Inizia da qui»: i passi dell'ex percorso ci sono, il vecchio indirizzo rimanda lì", async ({
+  page,
+}) => {
   await login(page, "avvio", "avvio");
   // Il vecchio indirizzo del percorso guidato porta alla guida unica.
   await page.goto("/configurazione/percorso");
   await expect(page).toHaveURL(/\/configurazione\/avvio/);
   await expect(page.getByRole("heading", { name: "Inizia da qui", level: 1 })).toBeVisible();
-  const api = await call<{ steps: { key: string }[]; done: number; total: number }>(page.request, "GET", "/api/v1/avvio");
-  expect(api.steps.map((t) => t.key)).toEqual(["organizzazione", "moduli", "persone", "team", "spazi", "processo", "valutazioni", "organi", "norme", "codice", "richiesta"]);
+  const api = await call<{ steps: { key: string }[]; done: number; total: number }>(
+    page.request,
+    "GET",
+    "/api/v1/avvio",
+  );
+  expect(api.steps.map((t) => t.key)).toEqual([
+    "organizzazione",
+    "moduli",
+    "persone",
+    "team",
+    "spazi",
+    "processo",
+    "valutazioni",
+    "organi",
+    "norme",
+    "codice",
+    "richiesta",
+  ]);
   for (const t of api.steps) await expect(page.getByTestId(`passo-${t.key}`)).toBeVisible();
   // Un solo conteggio: lo stesso della striscia.
   await expect(page.getByTestId("avvio-progress")).toContainText(`${api.done} di ${api.total}`);
@@ -29,9 +47,15 @@ test("guida unica «Inizia da qui»: i passi dell'ex percorso ci sono, il vecchi
   await expect(page).toHaveURL(/\/tempo\/team/); // i team si gestiscono in un posto solo: Timesheet → Team
 });
 
-test("guida unica su organizzazione attiva: le incoerenze stanno in «Ora fai questo», in ordine, con il collegamento per sistemarle", async ({ page }) => {
+test("guida unica su organizzazione attiva: le incoerenze stanno in «Ora fai questo», in ordine, con il collegamento per sistemarle", async ({
+  page,
+}) => {
   await login(page, "admin");
-  const api = await call<{ tappe: { key: string; issues: { code: string; count: number }[] }[] }>(page.request, "GET", "/api/v1/avvio/percorso");
+  const api = await call<{ tappe: { key: string; issues: { code: string; count: number }[] }[] }>(
+    page.request,
+    "GET",
+    "/api/v1/avvio/percorso",
+  );
   await page.goto("/configurazione/avvio");
   for (const t of api.tappe) {
     for (const is of t.issues) await expect(page.getByTestId(`percorso-incoerenza-${is.code}`)).toBeVisible();
@@ -44,7 +68,9 @@ test("guida unica su organizzazione attiva: le incoerenze stanno in «Ora fai qu
   await expect(page).toHaveURL(/\/configurazione\/avvio/);
 });
 
-test("mappa dei processi: fasi in fila con valutazioni e approvazioni agganciate; l'amministratore apre la configurazione", async ({ page }) => {
+test("mappa dei processi: fasi in fila con valutazioni e approvazioni agganciate; l'amministratore apre la configurazione", async ({
+  page,
+}) => {
   await login(page, "admin");
   const mappa = await call<Mappa>(page.request, "GET", "/api/v1/mappa-processi");
   expect(mappa.processes.length).toBeGreaterThan(0);
@@ -82,6 +108,8 @@ test("telefono a 375 px: guida e mappa senza scorrimento orizzontale, fasi in el
   const fasi = page.locator("[data-testid^='mappa-fasi-']").first();
   await expect(fasi).toBeVisible();
   await expectNoHorizontalScroll(page);
-  const tops = await fasi.locator("> li").evaluateAll((els) => els.slice(0, 2).map((e) => e.getBoundingClientRect().top));
+  const tops = await fasi
+    .locator("> li")
+    .evaluateAll((els) => els.slice(0, 2).map((e) => e.getBoundingClientRect().top));
   expect(tops[1], "le fasi sono una sotto l'altra").toBeGreaterThan(tops[0]);
 });

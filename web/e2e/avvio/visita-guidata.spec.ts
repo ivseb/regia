@@ -15,8 +15,16 @@ async function axeSerious(page: Page): Promise<Violation[]> {
   await page.addScriptTag({ path: axePath });
   const all = await page.evaluate(async () => {
     // @ts-expect-error axe è globale dopo addScriptTag
-    const r = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
-    return r.violations.map((v: Violation) => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.slice(0, 5).map((n) => ({ target: n.target })) }));
+    const r = await window.axe.run(document, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      resultTypes: ["violations"],
+    });
+    return r.violations.map((v: Violation) => ({
+      id: v.id,
+      impact: v.impact,
+      help: v.help,
+      nodes: v.nodes.slice(0, 5).map((n) => ({ target: n.target })),
+    }));
   });
   return (all as Violation[]).filter((v) => v.impact === "serious" || v.impact === "critical");
 }
@@ -97,7 +105,10 @@ test("la visita segue DEM-3 dalla richiesta alla certificazione", async ({ page 
   await next();
   await next();
   await expectStep(page, 11, /Ricapitolando/);
-  await expect(tour(page).getByRole("link", { name: /Come si collegano le cose/ })).toHaveAttribute("href", /come-funziona/);
+  await expect(tour(page).getByRole("link", { name: /Come si collegano le cose/ })).toHaveAttribute(
+    "href",
+    /come-funziona/,
+  );
   await tour(page).getByRole("button", { name: "Fine" }).click();
   await expect(tour(page)).toHaveCount(0);
 });
@@ -185,7 +196,10 @@ test("il «?» accanto al tipo spiega il termine e porta alla documentazione", a
   await expect(hint).toHaveAttribute("aria-expanded", "true");
   const box = page.locator('[data-term-box="richiesta"]');
   await expect(box).toContainText("Una richiesta è ciò che qualcuno chiede");
-  await expect(box.getByRole("link", { name: /Come si collegano le cose/ })).toHaveAttribute("href", /come-funziona\/#glossario/);
+  await expect(box.getByRole("link", { name: /Come si collegano le cose/ })).toHaveAttribute(
+    "href",
+    /come-funziona\/#glossario/,
+  );
   // Con Tab si arriva al link, con Esc si chiude e il fuoco torna al «?».
   await page.keyboard.press("Tab");
   await expect(box.getByRole("link")).toBeFocused();

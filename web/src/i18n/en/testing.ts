@@ -4,24 +4,29 @@ import type it from "../it/testing";
 export default {
   "testing.qa.unknownState": "State unavailable",
   "testing.qa.revisions": "Current case states",
-  "testing.qa.revisionsNote": "Review drafts and revisions before requesting a signature. The request keeps the tested revision and the case state at that time.",
+  "testing.qa.revisionsNote":
+    "Review drafts and revisions before requesting a signature. The request keeps the tested revision and the case state at that time.",
   "testing.qa.tested": "tested revision {n}",
   "testing.qa.toCheck": "Revisions to review · {n}",
   "testing.qa.changed": "Different revision in the library · {n}",
   "testing.qa.reuse": "Plan source",
   "testing.qa.library": "From the case library",
-  "testing.qa.reuseNote": "Reuse visible active cases and variants. Each test starts as not run. Results and signatures stay in the original cycle.",
-  "testing.qa.meaning": "Weighted coverage measures valid documentation per requirement and scope. A control can have evidence while awaiting assessment.",
+  "testing.qa.reuseNote":
+    "Reuse visible active cases and variants. Each test starts as not run. Results and signatures stay in the original cycle.",
+  "testing.qa.meaning":
+    "Weighted coverage measures valid documentation per requirement and scope. A control can have evidence while awaiting assessment.",
   "testing.qa.eff": "{ok} effective out of {n} operational · {pending} pending assessment",
   "testing.qa.gap": "At least one uncovered scope",
-  "testing.qa.mapping": "Mapping lists requirements with no links. This list also includes requirements linked but uncovered in some scopes.",
+  "testing.qa.mapping":
+    "Mapping lists requirements with no links. This list also includes requirements linked but uncovered in some scopes.",
   "testing.qa.allGaps": "Show all gaps",
   "testing.qa.deadline": "Open deadlines and renewals",
   "testing.qa.short": "Show less",
   "testing.qa.resPending": "Residual assessment pending",
 
   "testing.qa.context": "Tests for {version} · {change}",
-  "testing.qa.scope": "Closed cycles are included. Check version and change before creating a cycle. Signatures for other versions require another review.",
+  "testing.qa.scope":
+    "Closed cycles are included. Check version and change before creating a cycle. Signatures for other versions require another review.",
   "testing.qa.exact": "Same delivery",
   "testing.qa.previous": "Other version",
   "testing.qa.check": "Check the change",
@@ -40,25 +45,29 @@ export default {
   "testing.qa.uat": "Review UAT · {version}",
   "testing.qa.historic": "Evidence collected for the change",
   "testing.qa.time": "This record summarises delivery decisions. Check Environments for versions running now.",
-  "testing.qa.versionGap": "Check scope. Change tests cover versions other than those released: {versions}. Earlier approval does not carry over.",
+  "testing.qa.versionGap":
+    "Check scope. Change tests cover versions other than those released: {versions}. Earlier approval does not carry over.",
   "testing.qa.pastGate": "Includes decisions on versions other than those delivered.",
   "testing.qa.checkEnv": "Environments and versions",
   "testing.qa.coverage": "{services} services · {n} installations · {env} environments",
   "testing.qa.fresh": "Recent data for {n} of {total} installations",
   "testing.qa.unknown": "{old} to refresh · {absent} without data",
-  "testing.qa.decisions": "Severity counts below cover pending decisions per installation. A decision can leave residual risk.",
+  "testing.qa.decisions":
+    "Severity counts below cover pending decisions per installation. A decision can leave residual risk.",
   "testing.qa.queue": "Actions and decisions · all environments",
   "testing.qa.installations": "Versions and sources",
 
   "testing.qa.variants": "Variants and parameters",
-  "testing.qa.variantHint": "One combination per line. Enter ruolo=customer, canale=app and use {param1} or {param2} in steps. Values are saved in the run.",
+  "testing.qa.variantHint":
+    "One combination per line. Enter ruolo=customer, canale=app and use {param1} or {param2} in steps. Values are saved in the run.",
   "testing.qa.variantN": "{n} combinations per case, up to 2,000 tests per cycle",
 
   "testing.qa.noCases": "No applicable cases",
   "testing.qa.riskBases": "{verified} above residual threshold · {pending} awaiting assessment based on inherent risk",
 
   "testing.context.missing": "Check links · {list}",
-  "testing.context.standalone": "This cycle has no change reference. If it supports a release, check which change to link.",
+  "testing.context.standalone":
+    "This cycle has no change reference. If it supports a release, check which change to link.",
   "testing.context.project": "For project acceptance, check the cycle type and linked project.",
   "testing.context.edit": "Review cycle",
   "testing.context.mismatch": "Cycle environment · {env}. Check steps {steps} for references to another environment.",
@@ -87,7 +96,8 @@ export default {
   "testing.setup.ask": "Ask an organization administrator to set it up.",
 
   "testing.plan.title": "Test plan",
-  "testing.plan.intro": "Test cases with their steps, in folders for each space. Every case is an item: you can search it, comment on it and link it to the stories, epics and requirements it verifies.",
+  "testing.plan.intro":
+    "Test cases with their steps, in folders for each space. Every case is an item: you can search it, comment on it and link it to the stories, epics and requirements it verifies.",
   "testing.plan.noSpaces": "There is no work space with stories yet: test cases live next to what they verify.",
   "testing.plan.space": "Space",
   "testing.plan.cases": "Test cases",
@@ -155,7 +165,8 @@ export default {
   "testing.steps.none": "No steps.",
 
   "testing.verifies.title": "What it verifies",
-  "testing.verifies.none": "The case is not linked to anything: link it to the story, epic or requirement it verifies, so it counts in the coverage.",
+  "testing.verifies.none":
+    "The case is not linked to anything: link it to the story, epic or requirement it verifies, so it counts in the coverage.",
   "testing.verifies.add": "Link an item",
   "testing.verifies.link": "Link",
   "testing.verifies.remove": "Remove",
@@ -183,7 +194,8 @@ export default {
   "testing.stepStatus.na": "N/A",
 
   "testing.cycles.title": "Test cycles",
-  "testing.cycles.intro": "A cycle gathers the cases to run on a version of an application, in an environment. With the change number, its results and the bugs found go into the release certification and the gate.",
+  "testing.cycles.intro":
+    "A cycle gathers the cases to run on a version of an application, in an environment. With the change number, its results and the bugs found go into the release certification and the gate.",
   "testing.cycles.status": "Cycles",
   "testing.cycles.open": "Open",
   "testing.cycles.closed": "Closed and imported",
@@ -214,7 +226,8 @@ export default {
   "testing.cycle.description": "Notes",
   "testing.cycle.facts": "Cycle details",
   "testing.cycle.progress": "Completed cases",
-  "testing.cycle.executedHint": "Passed and failed out of applicable cases. Blocked and incomplete tests are still pending.",
+  "testing.cycle.executedHint":
+    "Passed and failed out of applicable cases. Blocked and incomplete tests are still pending.",
   "testing.cycle.close": "Close the cycle",
   "testing.cycle.reopen": "Reopen the cycle",
   // Chi apre il ciclo senza poterlo eseguire o modificare: quale ruolo serve e chi lo concede.
@@ -274,7 +287,8 @@ export default {
   "testing.run.imported": "Run imported from ALM: read-only.",
 
   "testing.bugDialog.title": "Bug from step {n}",
-  "testing.bugDialog.intro": "The description writes itself: case, cycle, version, environment, change, step, data, expected and actual result.",
+  "testing.bugDialog.intro":
+    "The description writes itself: case, cycle, version, environment, change, step, data, expected and actual result.",
   "testing.bugDialog.noSpace": "There is no space where you can open bugs.",
   "testing.bugDialog.titleField": "Title",
   "testing.bugDialog.titleHint": "{case}: step {n} failed",
@@ -287,34 +301,43 @@ export default {
   "testing.config.nav": "Test management",
   "testing.config.path": "settings / tests",
   "testing.config.title": "Test management",
-  "testing.config.intro": "Regia can read tests from ALM/Quality Center or manage them itself. Here you choose which results count for the release certification, the gate and the evidence, for the whole organization and for single applications.",
+  "testing.config.intro":
+    "Regia can read tests from ALM/Quality Center or manage them itself. Here you choose which results count for the release certification, the gate and the evidence, for the whole organization and for single applications.",
   "testing.config.source": "Test tool",
   "testing.config.src.alm": "ALM/Quality Center",
   "testing.config.src.alm.d": "Tests are done in ALM and Regia reads them: only ALM test sets count.",
   "testing.config.src.native": "Regia",
-  "testing.config.src.native.d": "Tests are done in Regia: Regia cycles, automated tests from JUnit and the history imported from ALM count. Test sets read from ALM stay visible but do not count.",
+  "testing.config.src.native.d":
+    "Tests are done in Regia: Regia cycles, automated tests from JUnit and the history imported from ALM count. Test sets read from ALM stay visible but do not count.",
   "testing.config.src.both": "Both",
-  "testing.config.src.both.d": "All results count, from ALM and from Regia. It is the starting choice and the one for the transition period.",
-  "testing.config.now": "Today: {integrations} ALM integrations with {sets} test sets read; {cases} cases and {cycles} cycles in Regia.",
+  "testing.config.src.both.d":
+    "All results count, from ALM and from Regia. It is the starting choice and the one for the transition period.",
+  "testing.config.now":
+    "Today: {integrations} ALM integrations with {sets} test sets read; {cases} cases and {cycles} cycles in Regia.",
   "testing.config.almLink": "ALM connector",
   "testing.config.apps": "Applications with a different tool",
-  "testing.config.appsIntro": "To move from ALM to Regia one application at a time: the migrated application uses Regia, the others stay on ALM.",
+  "testing.config.appsIntro":
+    "To move from ALM to Regia one application at a time: the migrated application uses Regia, the others stay on ALM.",
   "testing.config.appsNone": "All applications follow the organization.",
   "testing.config.appsRemove": "Same as the organization",
   "testing.config.appsAdd": "Add",
   "testing.config.junit": "Automated tests from JUnit",
-  "testing.config.junitIntro": "The pipeline sends the JUnit XML file of the tests (Java, JavaScript, Python, .NET…) with a token that has the «Send pipeline data» permission. Every test becomes an automated case, created the first time, and a run in the automated cycle of the application, version, environment and change.",
+  "testing.config.junitIntro":
+    "The pipeline sends the JUnit XML file of the tests (Java, JavaScript, Python, .NET…) with a token that has the «Send pipeline data» permission. Every test becomes an automated case, created the first time, and a run in the automated cycle of the application, version, environment and change.",
   "testing.config.junitSpace": "Space for new automated cases",
   "testing.config.junitSpaceAuto": "Automatic: the one of the application's existing cases",
-  "testing.config.junitHint": "Sending the same file again creates no duplicates. The file can be compressed with Content-Encoding: gzip, up to 32 MB; at most 5000 tests per file. Parameters: application (code, key or id), version, environment, change, cycle (cycle name), space.",
-  "testing.config.curl": "curl -X POST \"{origin}/api/v1/testing/junit?application=ORD&version=$VERSION&environment=ci&change=$CHANGE\" \\\n  -H \"Authorization: Bearer $REGIA_TOKEN\" \\\n  -H \"Content-Type: application/xml\" \\\n  --data-binary @target/surefire-reports/TEST-results.xml",
+  "testing.config.junitHint":
+    "Sending the same file again creates no duplicates. The file can be compressed with Content-Encoding: gzip, up to 32 MB; at most 5000 tests per file. Parameters: application (code, key or id), version, environment, change, cycle (cycle name), space.",
+  "testing.config.curl":
+    'curl -X POST "{origin}/api/v1/testing/junit?application=ORD&version=$VERSION&environment=ci&change=$CHANGE" \\\n  -H "Authorization: Bearer $REGIA_TOKEN" \\\n  -H "Content-Type: application/xml" \\\n  --data-binary @target/surefire-reports/TEST-results.xml',
   "testing.origin.importCert": "ALM history",
   "testing.nav.migration": "Migration from ALM",
   "testing.links.title": "Attachments in ALM",
   "testing.links.size": "{kb} KB",
   "testing.links.hint": "Attachments stay in ALM: the link opens with ALM access.",
   "testing.migration.title": "Migration from ALM",
-  "testing.migration.intro": "Bring an ALM/Quality Center project into Regia with its history: Test Plan folders and cases with their steps, test sets and runs with step results, defects (open ones become bugs), attachments as links. Regia only reads, through the connector integration. It can be run again without duplicates and rolled back.",
+  "testing.migration.intro":
+    "Bring an ALM/Quality Center project into Regia with its history: Test Plan folders and cases with their steps, test sets and runs with step results, defects (open ones become bugs), attachments as links. Regia only reads, through the connector integration. It can be run again without duplicates and rolled back.",
   "testing.migration.new": "New migration",
   "testing.migration.noSource": "A read-only ALM integration is needed first.",
   "testing.migration.integration": "ALM integration",
@@ -332,9 +355,11 @@ export default {
   "testing.migration.start": "Start the migration",
   "testing.migration.previewTitle": "What the project contains",
   "testing.migration.unreadable": "not readable",
-  "testing.migration.existing": "Already migrated from this project: {cases} cases and {runs} runs. Running again only adds what is missing.",
+  "testing.migration.existing":
+    "Already migrated from this project: {cases} cases and {runs} runs. Running again only adds what is missing.",
   "testing.migration.people": "Who ran the tests",
-  "testing.migration.peopleHint": "Match ALM users to Regia people: imported runs carry their name. Without a match the ALM user name stays.",
+  "testing.migration.peopleHint":
+    "Match ALM users to Regia people: imported runs carry their name. Without a match the ALM user name stays.",
   "testing.migration.peopleRuns": { one: "{count} run", other: "{count} runs" },
   "testing.migration.peopleFor": "Regia person for {login}",
   "testing.migration.peopleNone": "None",
@@ -344,7 +369,8 @@ export default {
   "testing.migration.retry": "Run again",
   "testing.migration.rollback": "Roll back the migration",
   "testing.migration.rollbackConfirm": "Confirm: remove everything migrated",
-  "testing.migration.rollbackHint": "Folders, cases, test sets, runs and defects migrated from this project are removed; bugs created by the migration are deleted. ALM does not change.",
+  "testing.migration.rollbackHint":
+    "Folders, cases, test sets, runs and defects migrated from this project are removed; bugs created by the migration are deleted. ALM does not change.",
   "testing.migration.switch": "Switch «{app}» to Regia as test tool",
   "testing.migration.switched": "The application now uses Regia",
   "testing.migration.status.queued": "Queued",

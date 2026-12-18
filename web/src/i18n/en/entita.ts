@@ -50,12 +50,14 @@ export default {
   "entita.export.title": "Register export by entity",
   "entita.export.list": "List of entities",
   "entita.export.uses": "Entities and contracts used",
-  "entita.export.hint": "Columns are chosen in the register of information, on the ICT providers tab: rows by entity are there too.",
+  "entita.export.hint":
+    "Columns are chosen in the register of information, on the ICT providers tab: rows by entity are there too.",
   "entita.grain.entity": "entity",
   "entita.grain.entity_contract": "entity and contract",
 
   // Contract
   "entita.contract.legend": "Entities using the contract",
-  "entita.contract.none_defined": "No entities in the register: add them on the \"Group entities\" tab of Risks and incidents.",
+  "entita.contract.none_defined":
+    'No entities in the register: add them on the "Group entities" tab of Risks and incidents.',
   "entita.contract.fact": "Used by",
 } satisfies Translation<typeof it>;

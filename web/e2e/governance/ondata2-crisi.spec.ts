@@ -16,7 +16,12 @@ async function firstApplication(req: APIRequestContext): Promise<{ key: string; 
 }
 
 /** Incidente grave già classificato (con le notifiche normative), sull'applicazione indicata. */
-async function crisisIncident(req: APIRequestContext, title: string, impacted: string[], opts: { sparse?: boolean } = {}) {
+async function crisisIncident(
+  req: APIRequestContext,
+  title: string,
+  impacted: string[],
+  opts: { sparse?: boolean } = {},
+) {
   const inc = await call<{ key: string; element: { id: string } }>(req, "POST", "/api/v1/incidents", {
     title,
     description: "Creato dai test end-to-end.",
@@ -33,7 +38,11 @@ async function crisisIncident(req: APIRequestContext, title: string, impacted: s
   return { key: inc.key, id: inc.element.id };
 }
 
-test("vista di crisi a 375 px: orologio, azioni in barra fissa da 44 px, decisione e bozza della notifica", async ({ page, playwright, baseURL }) => {
+test("vista di crisi a 375 px: orologio, azioni in barra fissa da 44 px, decisione e bozza della notifica", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "incidenti");
   const app = await firstApplication(req);
   const inc = await crisisIncident(req, uniq("Crisi telefono"), [app.key], { sparse: true });
@@ -64,7 +73,10 @@ test("vista di crisi a 375 px: orologio, azioni in barra fissa da 44 px, decisio
 
   // Una decisione si registra dalla barra e compare sotto «Decisioni e comunicazioni».
   await bar.getByRole("button", { name: "Registra" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: /^Decisione/ }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^Decisione/ })
+    .click();
   const text = uniq("Passiamo al sito di ripristino");
   await page.getByRole("dialog").getByLabel("Testo").fill(text);
   await page.getByRole("dialog").getByRole("button", { name: "Registra", exact: true }).click();
@@ -85,17 +97,27 @@ test("vista di crisi a 375 px: orologio, azioni in barra fissa da 44 px, decisio
   await expect(body).toHaveValue(/Incidente: INC-\d+/);
   await expect(body).toHaveValue(/Fermo: /);
   await draft.getByRole("button", { name: "Salva la bozza" }).click();
-  await expect.poll(async () => {
-    const v = await call<{ notifications: { status: string; content: string }[] }>(req, "GET", `/api/v1/incidents/${inc.key}`);
-    return v.notifications.some((n) => n.status === "draft" && n.content.includes("Fermo: "));
-  }).toBe(true);
+  await expect
+    .poll(async () => {
+      const v = await call<{ notifications: { status: string; content: string }[] }>(
+        req,
+        "GET",
+        `/api/v1/incidents/${inc.key}`,
+      );
+      return v.notifications.some((n) => n.status === "draft" && n.content.includes("Fermo: "));
+    })
+    .toBe(true);
 
   // La cronologia ha le scadenze future come segnaposto.
   await expect(page.locator('[data-future="true"]').first()).toBeVisible();
   await expectNoHorizontalScroll(page);
 });
 
-test("vista di crisi sul desktop: due colonne, barra in riga, applicazioni colpite", async ({ page, playwright, baseURL }) => {
+test("vista di crisi sul desktop: due colonne, barra in riga, applicazioni colpite", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "incidenti");
   const app = await firstApplication(req);
   const inc = await crisisIncident(req, uniq("Crisi desktop"), [app.key]);
@@ -124,13 +146,17 @@ test("la banda dell'incidente porta alla vista di crisi", async ({ page, playwri
   await expect(page).toHaveURL(new RegExp(`/crisi/${inc.key}$`));
   await expect(page.getByRole("region", { name: "Orologio delle notifiche" })).toBeVisible();
   // Senza applicazioni collegate la vista lo dice, e lo dice anche la bozza.
-  await expect(page.getByRole("region", { name: "Impatto su applicazioni e servizi" })).toContainText("Nessuna applicazione collegata");
+  await expect(page.getByRole("region", { name: "Impatto su applicazioni e servizi" })).toContainText(
+    "Nessuna applicazione collegata",
+  );
 });
 
 test("incidente chiuso: la prossima azione è il postmortem", async ({ page, playwright, baseURL }) => {
   const { req } = await apiAs(playwright, baseURL!, "incidenti");
   const inc = await crisisIncident(req, uniq("Crisi chiusa"), []);
-  await call(req, "PATCH", `/api/v1/incidents/${inc.key}`, { resolved_at: new Date(Date.now() - 3_600_000).toISOString() });
+  await call(req, "PATCH", `/api/v1/incidents/${inc.key}`, {
+    resolved_at: new Date(Date.now() - 3_600_000).toISOString(),
+  });
   const v = await call<{ next: { kind: string } }>(req, "GET", `/api/v1/incidents/${inc.key}/crisis`);
   expect(["close", "notify", "postmortem"]).toContain(v.next.kind);
   await login(page, "incidenti");
@@ -148,15 +174,31 @@ async function pickTeam(page: Page, dialog: ReturnType<Page["getByRole"]>) {
   await expect(create).toBeEnabled();
 }
 
-test("vulnerabilità: crea l'elemento di lavoro e chiedi l'eccezione, con il collegamento da entrambe le parti", async ({ page, playwright, baseURL }) => {
+test("vulnerabilità: crea l'elemento di lavoro e chiedi l'eccezione, con il collegamento da entrambe le parti", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const { items } = await call<{ items: { id: string; cve: string; application: string | null; application_key: string | null; exception: string | null; stage: string }[] }>(
-    req, "GET", "/api/v1/devsecops/vuln/items?stage=open&limit=100");
+  const { items } = await call<{
+    items: {
+      id: string;
+      cve: string;
+      application: string | null;
+      application_key: string | null;
+      exception: string | null;
+      stage: string;
+    }[];
+  }>(req, "GET", "/api/v1/devsecops/vuln/items?stage=open&limit=100");
   const it = items.find((x) => x.stage === "open" && !x.exception && x.application_key && x.application);
   test.skip(!it, "nessuna vulnerabilità aperta con un'applicazione nei dati demo");
   await login(page, "admin");
   await page.goto(`/devsecops/vulnerabilita?q=${encodeURIComponent(it!.cve)}`);
-  const row = page.locator("li").filter({ has: page.getByRole("button", { name: new RegExp(it!.cve) }) }).filter({ hasText: it!.application! }).first();
+  const row = page
+    .locator("li")
+    .filter({ has: page.getByRole("button", { name: new RegExp(it!.cve) }) })
+    .filter({ hasText: it!.application! })
+    .first();
   await row.getByRole("button", { name: new RegExp(it!.cve) }).click();
   const region = row.getByRole("region", { name: "Lavoro e azioni collegate" });
   await expect(region).toContainText("Nessuna azione ancora");
@@ -191,25 +233,46 @@ test("vulnerabilità: crea l'elemento di lavoro e chiedi l'eccezione, con il col
   // Dall'altra parte: l'elemento di lavoro è collegato all'applicazione e dice da quale problema nasce.
   await page.goto(`/e/${taskKey}`);
   await expect(page.getByText(it!.application!).first()).toBeVisible();
-  const origins = await call<{ items: { kind: string; ref: string; application: { key: string } | null }[] }>(req, "GET", `/api/v1/elements/${taskKey}/problems`);
+  const origins = await call<{ items: { kind: string; ref: string; application: { key: string } | null }[] }>(
+    req,
+    "GET",
+    `/api/v1/elements/${taskKey}/problems`,
+  );
   expect(origins.items).toHaveLength(1);
   expect(origins.items[0].kind).toBe("finding");
   expect(origins.items[0].application?.key).toBe(it!.application_key);
-  const links = await call<{ relations: { key: string; relation: string }[] }>(req, "GET", `/api/v1/elements/${taskKey}/links`);
+  const links = await call<{ relations: { key: string; relation: string }[] }>(
+    req,
+    "GET",
+    `/api/v1/elements/${taskKey}/links`,
+  );
   expect(links.relations.some((r) => r.key === it!.application_key)).toBe(true);
 });
 
 test("gate: lavoro dal blocco e override tracciato accanto al motivo", async ({ page, playwright, baseURL }) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const { items } = await call<{ items: { id: string; result: string; can_override: boolean; override?: unknown; application: { key: string } }[] }>(
-    req, "GET", "/api/v1/devsecops/gate/decisions?result=fail&limit=50");
+  const { items } = await call<{
+    items: { id: string; result: string; can_override: boolean; override?: unknown; application: { key: string } }[];
+  }>(req, "GET", "/api/v1/devsecops/gate/decisions?result=fail&limit=50");
   const d = items.find((x) => x.result === "fail" && x.can_override && !x.override);
   test.skip(!d, "nessun blocco del gate nei dati demo");
   // L'override chiesto dal modulo del gate compare tra i collegamenti del problema, senza altri passaggi.
-  const ctxBefore = await call<{ links: { action: string }[]; reason: string; can: { work_item: boolean } }>(req, "GET", `/api/v1/problems/context?kind=gate_decision&ref=${d!.id}`);
+  const ctxBefore = await call<{ links: { action: string }[]; reason: string; can: { work_item: boolean } }>(
+    req,
+    "GET",
+    `/api/v1/problems/context?kind=gate_decision&ref=${d!.id}`,
+  );
   expect(ctxBefore.reason).toContain("Si rilascia lo stesso nonostante");
-  await call(req, "POST", "/api/v1/devsecops/gate/overrides", { decision: d!.id, reason: "Urgenza dei test end-to-end: rilascio concordato.", hours: 2 });
-  const ctxAfter = await call<{ links: { action: string; status: string }[] }>(req, "GET", `/api/v1/problems/context?kind=gate_decision&ref=${d!.id}`);
+  await call(req, "POST", "/api/v1/devsecops/gate/overrides", {
+    decision: d!.id,
+    reason: "Urgenza dei test end-to-end: rilascio concordato.",
+    hours: 2,
+  });
+  const ctxAfter = await call<{ links: { action: string; status: string }[] }>(
+    req,
+    "GET",
+    `/api/v1/problems/context?kind=gate_decision&ref=${d!.id}`,
+  );
   expect(ctxAfter.links.some((l) => l.action === "override" && l.status === "pending")).toBe(true);
 
   // Dalla pagina dell'applicazione: «Motivi» mostra le azioni sul blocco e il lavoro si crea da lì.
@@ -231,7 +294,11 @@ test("gate: lavoro dal blocco e override tracciato accanto al motivo", async ({ 
 
 test("requisito: crea l'elemento di lavoro dal requisito non soddisfatto", async ({ page, playwright, baseURL }) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const found = await call<{ items: { key: string }[] }>(req, "GET", `/api/v1/elements?q=${encodeURIComponent("tipo: requirement")}&limit=60`);
+  const found = await call<{ items: { key: string }[] }>(
+    req,
+    "GET",
+    `/api/v1/elements?q=${encodeURIComponent("tipo: requirement")}&limit=60`,
+  );
   let key = "";
   for (const e of found.items) {
     const v = await call<{ cells: { status: string }[] }>(req, "GET", `/api/v1/requirements/${e.key}`);
@@ -256,24 +323,47 @@ test("requisito: crea l'elemento di lavoro dal requisito non soddisfatto", async
   await expect(link).toBeVisible();
   const taskKey = ((await link.innerText()).match(/[A-Z]+-\d+/) ?? [""])[0];
   // Dall'altra parte: il lavoro è collegato al requisito nel grafo.
-  const links = await call<{ relations: { key: string; relation: string }[] }>(req, "GET", `/api/v1/elements/${taskKey}/links`);
+  const links = await call<{ relations: { key: string; relation: string }[] }>(
+    req,
+    "GET",
+    `/api/v1/elements/${taskKey}/links`,
+  );
   expect(links.relations.some((r) => r.key === key)).toBe(true);
   // E il requisito vede il lavoro tra i suoi collegamenti.
   const back = await call<{ relations: { key: string }[] }>(req, "GET", `/api/v1/elements/${key}/links`);
   expect(back.relations.some((r) => r.key === taskKey)).toBe(true);
 });
 
-test("aderenza mancante: lavoro e pull request di adozione collegati alla stessa applicazione", async ({ page, playwright, baseURL }) => {
+test("aderenza mancante: lavoro e pull request di adozione collegati alla stessa applicazione", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const ad = await call<{ configured: boolean; applications: { id: string; key: string; name: string; status: string; missing: string[] }[] }>(req, "GET", "/api/v1/devsecops/adherence");
+  const ad = await call<{
+    configured: boolean;
+    applications: { id: string; key: string; name: string; status: string; missing: string[] }[];
+  }>(req, "GET", "/api/v1/devsecops/adherence");
   const app = ad.applications.find((a) => a.status !== "aderente");
   test.skip(!ad.configured || !app, "nessuna aderenza mancante nei dati demo");
   const pr = `https://git.example.test/org/${uniq("repo").replace(/\s+/g, "-")}/pull/7`;
-  await call(req, "POST", "/api/v1/problems/links", { kind: "adherence", ref: app!.key, action: "adoption_pr", target_ref: pr, target_label: "Adozione della pipeline" });
+  await call(req, "POST", "/api/v1/problems/links", {
+    kind: "adherence",
+    ref: app!.key,
+    action: "adoption_pr",
+    target_ref: pr,
+    target_label: "Adozione della pipeline",
+  });
   await login(page, "admin");
   await page.goto("/configurazione/devsecops/politica?tab=aderenza");
-  const row = page.locator("li").filter({ has: page.getByRole("button", { name: new RegExp(app!.name) }) }).first();
-  await row.getByRole("button", { name: new RegExp(app!.name) }).first().click();
+  const row = page
+    .locator("li")
+    .filter({ has: page.getByRole("button", { name: new RegExp(app!.name) }) })
+    .first();
+  await row
+    .getByRole("button", { name: new RegExp(app!.name) })
+    .first()
+    .click();
   const region = row.getByRole("region", { name: "Lavoro e azioni collegate" });
   await expect(region.getByRole("link", { name: "Adozione della pipeline" })).toHaveAttribute("href", pr);
   await region.getByRole("button", { name: "Crea elemento di lavoro" }).click();
@@ -309,11 +399,15 @@ test.describe("in inglese", () => {
     await expect(draft).toContainText(/required fields? (is|are) missing/);
     await expect(page.getByRole("region", { name: "Timeline" })).toBeVisible();
     const main = (await page.locator("main").innerText()).replace(/\s+/g, " ");
-    for (const w of ["Prossima", "Decisioni", "Bozza", "Cronologia", "Fornitori", "Impatto", "Registra", "Manca"]) expect(main, `parola italiana «${w}»`).not.toContain(w);
+    for (const w of ["Prossima", "Decisioni", "Bozza", "Cronologia", "Fornitori", "Impatto", "Registra", "Manca"])
+      expect(main, `parola italiana «${w}»`).not.toContain(w);
     await expectNoHorizontalScroll(page);
     await bar.getByRole("button", { name: "Record" }).click();
     await expect(page.getByRole("dialog", { name: "What do you want to record?" })).toBeVisible();
-    await page.getByRole("dialog").getByRole("button", { name: /^Decision/ }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /^Decision/ })
+      .click();
     await expect(page.getByRole("dialog", { name: "Decision" })).toBeVisible();
   });
 });

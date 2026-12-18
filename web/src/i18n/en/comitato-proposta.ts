@@ -7,8 +7,10 @@ export default {
   "comitato.propose.open": "Propose to the committee…",
   "comitato.propose.menuHint": "Ask the secretary to put the item on the agenda.",
   "comitato.propose.title": "Propose to the committee",
-  "comitato.propose.hint": "The committee secretary puts items on the agenda. Here you tell them what you ask the committee to decide: the proposal reaches them as a to-do, with a notice.",
-  "comitato.propose.noBodies": "No committee has meetings scheduled. The secretary must first set one in the bodies calendar.",
+  "comitato.propose.hint":
+    "The committee secretary puts items on the agenda. Here you tell them what you ask the committee to decide: the proposal reaches them as a to-do, with a notice.",
+  "comitato.propose.noBodies":
+    "No committee has meetings scheduled. The secretary must first set one in the bodies calendar.",
   "comitato.propose.body": "Committee",
   "comitato.propose.bodyOption": "{name} — next meeting on {date}",
   "comitato.propose.ask": "What do you ask them to decide?",
@@ -27,7 +29,8 @@ export default {
   "comitato.status.declinedNoBy": "It was not put on the agenda of “{body}”: “{note}”",
   "comitato.status.withdrawn": "Withdrawn: it is no longer proposed to “{body}”.",
   "comitato.withdraw.open": "Withdraw the proposal",
-  "comitato.withdraw.confirm": "Withdraw the proposal to “{body}”? {who} will no longer see it among the things to do and will be notified. The request does not change phase and you can propose it again.",
+  "comitato.withdraw.confirm":
+    "Withdraw the proposal to “{body}”? {who} will no longer see it among the things to do and will be notified. The request does not change phase and you can propose it again.",
   "comitato.withdraw.yes": "Yes, withdraw",
   "comitato.withdraw.no": "Cancel",
   "comitato.status.ask": "Asked: “{ask}”",
@@ -50,6 +53,8 @@ export default {
   "comitato.notif.proposal": "{actor} proposes <b>{key}</b> for “{body}”: {ask}. The secretary puts it on the agenda.",
   "comitato.notif.proposalAdded": "<b>{key}</b> is on the agenda of the meeting “{title}” ({body}) of {date}",
   "comitato.notif.proposalDeclined": "The proposal of <b>{key}</b> for “{body}” was not accepted: {reason}",
-  "comitato.notif.proposalWithdrawn": "{actor} withdrew the proposal of <b>{key}</b> for “{body}”: there is nothing left to put on the agenda",
-  "comitato.notif.agendaAdded": "{actor} added “{item}” to the agenda of the meeting “{title}” ({body}) of {date} at {time}",
+  "comitato.notif.proposalWithdrawn":
+    "{actor} withdrew the proposal of <b>{key}</b> for “{body}”: there is nothing left to put on the agenda",
+  "comitato.notif.agendaAdded":
+    "{actor} added “{item}” to the agenda of the meeting “{title}” ({body}) of {date} at {time}",
 } satisfies Translation<typeof it>;

@@ -34,7 +34,13 @@ const def = () =>
     initial: "Bozza",
     transitions: [
       { from: ["Bozza"], to: "Valutazione", label: "Invia", roles: ["requester"] },
-      { from: ["Valutazione"], to: "Approvazione", label: "Chiedi l'approvazione", gates: ["stima"], approval: "stage_gate" },
+      {
+        from: ["Valutazione"],
+        to: "Approvazione",
+        label: "Chiedi l'approvazione",
+        gates: ["stima"],
+        approval: "stage_gate",
+      },
       { from: ["Approvazione"], to: "Chiusa", system: true },
       { from: ["Approvazione"], to: "Respinta", system: true },
       { from: ["Valutazione", "Approvazione"], to: "Bozza", label: "Rimanda" },
@@ -42,7 +48,14 @@ const def = () =>
       { from: ["Sospesa"], to: "Valutazione", label: "Riprendi" },
     ],
     gates: [{ key: "stima", name: "Stima", condition: "stima_max: presente" }],
-    rules: [{ key: "comp", name: "Compliance", on: "enter:Valutazione", actions: [{ kind: "assign_role", role: "compliance", group: "Compliance" }] }],
+    rules: [
+      {
+        key: "comp",
+        name: "Compliance",
+        on: "enter:Valutazione",
+        actions: [{ kind: "assign_role", role: "compliance", group: "Compliance" }],
+      },
+    ],
   });
 
 test("le condizioni semplici diventano righe e tornano uguali", () => {
@@ -70,15 +83,42 @@ test("le condizioni semplici diventano righe e tornano uguali", () => {
 });
 
 test("il testo generato mette tra virgolette i valori con spazi o parole riservate", () => {
-  assert.equal(fromModel({ join: "all", rows: [{ fact: "unita", op: "is", values: ["Area Clienti", "IT"] }] }), 'unita: "Area Clienti", IT');
-  assert.equal(fromModel({ join: "all", rows: [{ fact: "nota", op: "is", values: ["presente"] }] }), 'nota: "presente"');
-  assert.equal(fromModel({ join: "any", rows: [{ fact: "x", op: "is", values: [] }, { fact: "y", op: "absent", values: [] }] }), "y: assente");
-  assert.equal(fromModel({ join: "all", rows: [{ fact: "stima_max", op: "le", values: ["50 000"] }] }), "stima_max: <=50000");
+  assert.equal(
+    fromModel({ join: "all", rows: [{ fact: "unita", op: "is", values: ["Area Clienti", "IT"] }] }),
+    'unita: "Area Clienti", IT',
+  );
+  assert.equal(
+    fromModel({ join: "all", rows: [{ fact: "nota", op: "is", values: ["presente"] }] }),
+    'nota: "presente"',
+  );
+  assert.equal(
+    fromModel({
+      join: "any",
+      rows: [
+        { fact: "x", op: "is", values: [] },
+        { fact: "y", op: "absent", values: [] },
+      ],
+    }),
+    "y: assente",
+  );
+  assert.equal(
+    fromModel({ join: "all", rows: [{ fact: "stima_max", op: "le", values: ["50 000"] }] }),
+    "stima_max: <=50000",
+  );
 });
 
 test("gli errori di sintassi sono quelli del motore", () => {
   assert.equal(conditionError("stima_max: >50000 driver: normativo"), null);
-  for (const bad of ["stima_max", "stima_max:", "oppure stato: X", "stato: X oppure", 'stato: "aperta', "stima_max: >abc", "non", "stato: X Y"]) {
+  for (const bad of [
+    "stima_max",
+    "stima_max:",
+    "oppure stato: X",
+    "stato: X oppure",
+    'stato: "aperta',
+    "stima_max: >abc",
+    "non",
+    "stato: X Y",
+  ]) {
     assert.ok(conditionError(bad), bad);
   }
 });
@@ -126,8 +166,16 @@ test("differenze leggibili", () => {
   renamePhase(after, "Sospesa", "In attesa");
   const diff = describeDiff(before, after, { role: (k) => (k === "sponsor" ? "Sponsor" : k) });
   assert.ok(diff.includes("Aggiunta la fase «Pianificazione»."), diff.join("\n"));
-  assert.ok(diff.includes("Il passaggio «Chiedi l'approvazione» verso Approvazione ora richiede il controllo «Sponsor indicato»."), diff.join("\n"));
-  assert.ok(diff.includes("Il passaggio «Invia» verso Valutazione ora può eseguirlo anche «Sponsor»."), diff.join("\n"));
+  assert.ok(
+    diff.includes(
+      "Il passaggio «Chiedi l'approvazione» verso Approvazione ora richiede il controllo «Sponsor indicato».",
+    ),
+    diff.join("\n"),
+  );
+  assert.ok(
+    diff.includes("Il passaggio «Invia» verso Valutazione ora può eseguirlo anche «Sponsor»."),
+    diff.join("\n"),
+  );
   assert.ok(diff.includes("Rinominata la fase «Sospesa» in «In attesa»."), diff.join("\n"));
   assert.ok(diff.includes("Nuovo controllo «Sponsor indicato»."), diff.join("\n"));
   assert.deepEqual(describeDiff(before, def()), []);
@@ -144,10 +192,16 @@ test("disposizione del diagramma", () => {
   const l = layout(def());
   const main = l.nodes.filter((n) => !n.offPath);
   assert.equal(main.length, 4);
-  assert.ok(main.every((n, i) => i === 0 || n.x > main[i - 1].x), "fasi principali in fila");
+  assert.ok(
+    main.every((n, i) => i === 0 || n.x > main[i - 1].x),
+    "fasi principali in fila",
+  );
   const off = l.nodes.filter((n) => n.offPath);
   assert.deepEqual(off.map((n) => n.name).sort(), ["*", "Respinta", "Sospesa"]);
-  assert.ok(off.every((n) => n.y > main[0].y), "fuori percorso sotto");
+  assert.ok(
+    off.every((n) => n.y > main[0].y),
+    "fuori percorso sotto",
+  );
   // Nessuna sovrapposizione tra blocchi della stessa riga.
   for (const row of [main, off]) {
     const xs = row.map((n) => n.x).sort((a, b) => a - b);
@@ -162,13 +216,24 @@ test("disposizione del diagramma", () => {
 });
 
 test("la condizione si legge in parole, senza chiavi nude", () => {
-  assert.equal(describeCondition("valutazioni_obbligatorie_aperte: >0"), "Valutazioni obbligatorie aperte maggiore di 0");
   assert.equal(
-    describeCondition("classificazione_dati: personali, particolari", { classificazione_dati: "Classificazione dei dati" }),
+    describeCondition("valutazioni_obbligatorie_aperte: >0"),
+    "Valutazioni obbligatorie aperte maggiore di 0",
+  );
+  assert.equal(
+    describeCondition("classificazione_dati: personali, particolari", {
+      classificazione_dati: "Classificazione dei dati",
+    }),
     "Classificazione dei dati è personali, particolari",
   );
-  assert.equal(describeCondition("-figli_aperti: presente stima_max: <10000"), "Figli aperti è assente e Stima max minore di 10000");
-  assert.equal(describeCondition("driver: normativo oppure driver: rischio"), "Driver è normativo oppure Driver è rischio");
+  assert.equal(
+    describeCondition("-figli_aperti: presente stima_max: <10000"),
+    "Figli aperti è assente e Stima max minore di 10000",
+  );
+  assert.equal(
+    describeCondition("driver: normativo oppure driver: rischio"),
+    "Driver è normativo oppure Driver è rischio",
+  );
   assert.equal(
     describeCondition("-valutazioni_obbligatorie_aperte: >0 -valutazioni_non_favorevoli: >0"),
     "Valutazioni obbligatorie aperte non maggiore di 0 e Valutazioni non favorevoli non maggiore di 0",
@@ -179,15 +244,24 @@ test("la condizione si legge in parole, senza chiavi nude", () => {
 test("la condizione si legge in parole anche in inglese", async () => {
   await setLang("en", false);
   try {
-    assert.equal(describeCondition("valutazioni_obbligatorie_aperte: >0"), "Valutazioni obbligatorie aperte is greater than 0");
-    assert.equal(describeCondition("-figli_aperti: presente stima_max: <10000"), "Figli aperti is absent and Stima max is less than 10000");
-    assert.equal(describeCondition("driver: normativo oppure driver: rischio"), "Driver is normativo or Driver is rischio");
+    assert.equal(
+      describeCondition("valutazioni_obbligatorie_aperte: >0"),
+      "Valutazioni obbligatorie aperte is greater than 0",
+    );
+    assert.equal(
+      describeCondition("-figli_aperti: presente stima_max: <10000"),
+      "Figli aperti is absent and Stima max is less than 10000",
+    );
+    assert.equal(
+      describeCondition("driver: normativo oppure driver: rischio"),
+      "Driver is normativo or Driver is rischio",
+    );
     assert.equal(
       describeCondition("-valutazioni_obbligatorie_aperte: >0 -valutazioni_non_favorevoli: >0"),
       "Valutazioni obbligatorie aperte is not greater than 0 and Valutazioni non favorevoli is not greater than 0",
     );
     assert.equal(describeCondition("mfa: sì"), "Mfa is yes");
-    assert.equal(conditionError("stima_max: >"), "stima_max: missing value after \">\"");
+    assert.equal(conditionError("stima_max: >"), 'stima_max: missing value after ">"');
   } finally {
     await setLang("it", false);
   }

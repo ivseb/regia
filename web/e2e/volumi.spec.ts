@@ -111,39 +111,44 @@ test("la sintesi applicativa mantiene i conteggi del cruscotto", async ({ page }
   }
 });
 
-test("lo spazio grande carica un ramo e trova anche l’ultimo documento", async ({page},info)=>{
+test("lo spazio grande carica un ramo e trova anche l’ultimo documento", async ({ page }, info) => {
   test.setTimeout(90000);
-  const hits:string[]=[];
-  page.on("request",r=>{if(r.url().includes("/api/v1/kb/spaces/DOC")) hits.push(r.url())});
-  const pending=page.waitForResponse(r=>r.url().includes("/kb/spaces/DOC?browse=auto"));
+  const hits: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/api/v1/kb/spaces/DOC")) hits.push(r.url());
+  });
+  const pending = page.waitForResponse((r) => r.url().includes("/kb/spaces/DOC?browse=auto"));
   await page.goto("/documenti/spazi/DOC");
-  const res=await pending;
-  const bytes=(await res.body()).length;
-  const data=await res.json();
+  const res = await pending;
+  const bytes = (await res.body()).length;
+  const data = await res.json();
   expect(data.pages.length).toBe(40);
   expect(data.more).toBe(true);
   expect(data.recent.length).toBe(12);
   expect(bytes).toBeLessThan(80000);
-  const tree=page.getByTestId("space-branches").first();
-  await tree.getByRole("button",{name:"Avanti",exact:true}).click();
+  const tree = page.getByTestId("space-branches").first();
+  await tree.getByRole("button", { name: "Avanti", exact: true }).click();
   await expect(tree.getByTestId("page-controls").getByRole("status")).toContainText("Pagina 2");
   await tree.getByRole("searchbox").fill("DOC-150000");
-  const last=tree.locator('a[href*="DOC-150000"]');
+  const last = tree.locator('a[href*="DOC-150000"]');
   await expect(last).toBeVisible();
-  expect(hits.some(u=>u.endsWith("/kb/spaces/DOC"))).toBe(false);
-  await page.screenshot({path:info.outputPath("ultimo-documento.png")});
-  console.log("KB",bytes,"byte",data.space.pages,"pagine");
+  expect(hits.some((u) => u.endsWith("/kb/spaces/DOC"))).toBe(false);
+  await page.screenshot({ path: info.outputPath("ultimo-documento.png") });
+  console.log("KB", bytes, "byte", data.space.pages, "pagine");
   await last.click();
   await expect(page).toHaveURL(/DOC-150000/);
 });
 
-test("l’anteprima delle condizioni usa lo stesso campione per codice e criticità",async({page})=>{
-  for (const condition of ["","criticita: alta, critica","codice: SC-500"]){
-    const t=Date.now();
-    const r=await call(page.request,"POST","/api/v1/requirement-config/preview",{condition,scope:"application"});
+test("l’anteprima delle condizioni usa lo stesso campione per codice e criticità", async ({ page }) => {
+  for (const condition of ["", "criticita: alta, critica", "codice: SC-500"]) {
+    const t = Date.now();
+    const r = await call(page.request, "POST", "/api/v1/requirement-config/preview", {
+      condition,
+      scope: "application",
+    });
     expect(r.items.length).toBe(200);
-    if(condition.startsWith("codice"))expect(r.items[0].code).toBe("SC-500");
-    console.log("ANTEPRIMA",condition,Date.now()-t,"ms");
+    if (condition.startsWith("codice")) expect(r.items[0].code).toBe("SC-500");
+    console.log("ANTEPRIMA", condition, Date.now() - t, "ms");
   }
 });
 
@@ -157,7 +162,10 @@ test("le decisioni precedenti si leggono all’apertura e arrivano fino all’ul
   const groups = await (await response).json();
   expect(groups.items.length).toBeLessThanOrEqual(20);
   expect(groups.items.find((x: { service: string }) => x.service === "premi-rete-1").history.older).toBe(253);
-  const history = page.locator("main details").filter({ has: page.locator("summary").filter({ hasText: /253 altre decisioni/ }) }).first();
+  const history = page
+    .locator("main details")
+    .filter({ has: page.locator("summary").filter({ hasText: /253 altre decisioni/ }) })
+    .first();
   await expect(history.locator("summary").first()).toBeVisible();
   expect(calls.some((url) => url.includes("view=history"))).toBe(false);
   await history.locator("summary").first().click();

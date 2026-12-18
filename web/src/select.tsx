@@ -63,7 +63,12 @@ export function parseOptions(children: ReactNode, group?: string, out: Opt[] = [
     else if (el.type === "optgroup") parseOptions(el.props.children, el.props.label, out);
     else if (el.type === "option") {
       const label = textOf(el.props.children);
-      out.push({ value: el.props.value == null ? label : String(el.props.value), label, disabled: el.props.disabled, group });
+      out.push({
+        value: el.props.value == null ? label : String(el.props.value),
+        label,
+        disabled: el.props.disabled,
+        group,
+      });
     }
   });
   return out;
@@ -88,7 +93,16 @@ const isPhone = () => typeof window !== "undefined" && window.matchMedia?.(PHONE
 
 function Chevron() {
   return (
-    <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" className="shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="1.5">
+    <svg
+      width="10"
+      height="10"
+      viewBox="0 0 10 10"
+      aria-hidden="true"
+      className="shrink-0 text-muted"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+    >
       <path d="M1.5 3.5 5 7l3.5-3.5" />
     </svg>
   );
@@ -97,7 +111,9 @@ function Chevron() {
 // ---------------------------------------------------------------------
 // Nucleo
 
-type Source = { mode: "static"; opts: Opt[] } | { mode: "server"; kind: EntityKind; types?: string[]; space?: string; filter?: (o: Opt) => boolean };
+type Source =
+  | { mode: "static"; opts: Opt[] }
+  | { mode: "server"; kind: EntityKind; types?: string[]; space?: string; filter?: (o: Opt) => boolean };
 
 type CoreProps = {
   source: Source;
@@ -150,10 +166,22 @@ function Core(p: CoreProps) {
   const single = p.values[0] ?? "";
   let shown: ReactNode;
   const wrap = p.ellipsis ? "truncate" : "[overflow-wrap:anywhere]";
-  if (p.multiple) shown = <span className="text-muted">{ids.length ? tr("altro.select.addAnother") : (p.placeholder ?? tr("altro.select.add"))}</span>;
-  else if (single !== "") shown = <span className={`min-w-0 flex-1 text-left ${wrap}`}>{labelOf(single) || (staticOpts ? "—" : "…")}</span>;
-  else if (staticOpts?.find((o) => o.value === "")) shown = <span className={`min-w-0 flex-1 text-left ${wrap}`}>{staticOpts.find((o) => o.value === "")!.label}</span>;
-  else shown = <span className="min-w-0 flex-1 text-left [overflow-wrap:anywhere] text-muted">{none ?? p.placeholder ?? tr("altro.select.choose")}</span>;
+  if (p.multiple)
+    shown = (
+      <span className="text-muted">
+        {ids.length ? tr("altro.select.addAnother") : (p.placeholder ?? tr("altro.select.add"))}
+      </span>
+    );
+  else if (single !== "")
+    shown = <span className={`min-w-0 flex-1 text-left ${wrap}`}>{labelOf(single) || (staticOpts ? "—" : "…")}</span>;
+  else if (staticOpts?.find((o) => o.value === ""))
+    shown = <span className={`min-w-0 flex-1 text-left ${wrap}`}>{staticOpts.find((o) => o.value === "")!.label}</span>;
+  else
+    shown = (
+      <span className="min-w-0 flex-1 text-left [overflow-wrap:anywhere] text-muted">
+        {none ?? p.placeholder ?? tr("altro.select.choose")}
+      </span>
+    );
 
   const close = useCallback((restore: boolean) => {
     setOpen(false);
@@ -180,7 +208,10 @@ function Core(p: CoreProps) {
       {p.multiple && ids.length > 0 && (
         <span className="mb-1.5 flex flex-wrap gap-1">
           {ids.map((id) => (
-            <span key={id} className="inline-flex max-w-full items-center gap-1 border border-hair px-1.5 py-px text-[12.5px] leading-[18px]">
+            <span
+              key={id}
+              className="inline-flex max-w-full items-center gap-1 border border-hair px-1.5 py-px text-[12.5px] leading-[18px]"
+            >
               <span className="min-w-0 [overflow-wrap:anywhere]">{labelOf(id) || "…"}</span>
               {!p.disabled && (
                 <button
@@ -224,11 +255,16 @@ function Core(p: CoreProps) {
       </button>
       {/* Convalida nativa dei campi obbligatori: il pulsante non partecipa ai form. */}
       {p.required && !p.multiple && (
-        <input tabIndex={-1} aria-hidden="true" required value={single} onChange={() => undefined} style={{ position: "absolute", width: 1, height: 1, opacity: 0, pointerEvents: "none" }} />
+        <input
+          tabIndex={-1}
+          aria-hidden="true"
+          required
+          value={single}
+          onChange={() => undefined}
+          style={{ position: "absolute", width: 1, height: 1, opacity: 0, pointerEvents: "none" }}
+        />
       )}
-      {open && (
-        <Panel core={p} listId={listId} anchor={triggerRef} seed={seed} onClose={close} />
-      )}
+      {open && <Panel core={p} listId={listId} anchor={triggerRef} seed={seed} onClose={close} />}
     </>
   );
 }
@@ -246,7 +282,19 @@ function sectionTitle(title: string | undefined): string | undefined {
   return title;
 }
 
-function Panel({ core: p, listId, anchor, seed, onClose }: { core: CoreProps; listId: string; anchor: React.RefObject<HTMLButtonElement | null>; seed: string; onClose: (restore: boolean) => void }) {
+function Panel({
+  core: p,
+  listId,
+  anchor,
+  seed,
+  onClose,
+}: {
+  core: CoreProps;
+  listId: string;
+  anchor: React.RefObject<HTMLButtonElement | null>;
+  seed: string;
+  onClose: (restore: boolean) => void;
+}) {
   const phone = useMemo(isPhone, []);
   const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -285,28 +333,50 @@ function Panel({ core: p, listId, anchor, seed, onClose }: { core: CoreProps; li
   };
   const srvFilter = p.source.mode === "server" ? p.source.filter : undefined;
   const fetchedOpts = res.data ?? NO_OPTS;
-  const opts = useMemo(() => staticOpts ?? (srvFilter ? fetchedOpts.filter(srvFilter) : fetchedOpts), [staticOpts, srvFilter, fetchedOpts]);
+  const opts = useMemo(
+    () => staticOpts ?? (srvFilter ? fetchedOpts.filter(srvFilter) : fetchedOpts),
+    [staticOpts, srvFilter, fetchedOpts],
+  );
   const noneOpt: Opt | undefined = p.noneLabel != null && !p.multiple ? { value: "", label: p.noneLabel } : undefined;
-  const meOpt: Opt | undefined = meId ? { value: meId, label: tr("altro.select.meSuffix", { name: meLabels[meId] || me.data?.display_name || tr("altro.select.me") }) } : undefined;
+  const meOpt: Opt | undefined = meId
+    ? {
+        value: meId,
+        label: tr("altro.select.meSuffix", { name: meLabels[meId] || me.data?.display_name || tr("altro.select.me") }),
+      }
+    : undefined;
   // Mentre cambia la ricerca non si mostrano né si possono scegliere
   // i risultati della parola precedente, neppure con Invio.
   const stale = server && (res.isPlaceholderData || dq.trim() !== query.trim());
   const sections = useMemo(
     () =>
-      stale ? [] : buildSections({
-        opts: staticOpts ? staticOpts.filter((o) => o.value !== "" || !noneOpt) : opts,
-        query: dq,
-        serverFiltered: server,
-        none: noneOpt,
-        me: meOpt,
-        recents: recentIds.map(resolve).filter((o): o is Opt => !!o),
-        current: p.values.map(resolve).filter((o): o is Opt => !!o && o.value !== ""),
-        multiple: p.multiple,
-        selected: p.values,
-      }),
+      stale
+        ? []
+        : buildSections({
+            opts: staticOpts ? staticOpts.filter((o) => o.value !== "" || !noneOpt) : opts,
+            query: dq,
+            serverFiltered: server,
+            none: noneOpt,
+            me: meOpt,
+            recents: recentIds.map(resolve).filter((o): o is Opt => !!o),
+            current: p.values.map(resolve).filter((o): o is Opt => !!o && o.value !== ""),
+            multiple: p.multiple,
+            selected: p.values,
+          }),
     // resolve dipende solo dai dati qui sotto
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [stale,staticOpts, opts, dq, server, p.noneLabel, p.multiple, p.values.join("|"), meOpt?.label, recentIds.join("|"), res.data],
+    [
+      stale,
+      staticOpts,
+      opts,
+      dq,
+      server,
+      p.noneLabel,
+      p.multiple,
+      p.values.join("|"),
+      meOpt?.label,
+      recentIds.join("|"),
+      res.data,
+    ],
   );
   const flat = useMemo(() => flatten(sections), [sections]);
   // Voce "nessuno" statica già presente come <option value="">: con noneOpt la si riconosce dal valore vuoto.
@@ -317,9 +387,9 @@ function Panel({ core: p, listId, anchor, seed, onClose }: { core: CoreProps; li
     return cur >= 0 ? cur : flat.findIndex((o) => !o.disabled);
   };
   const [active, setActive] = useState(initialActive);
-  const [visibleCount,showCount]=useState(80);
-  const rendered=Math.max(visibleCount,active+1);
-  useEffect(()=>showCount(80),[query]);
+  const [visibleCount, showCount] = useState(80);
+  const rendered = Math.max(visibleCount, active + 1);
+  useEffect(() => showCount(80), [query]);
   useEffect(() => {
     // Nuovo elenco (ricerca o risposta del server): la voce attiva riparte dalla prima corrispondenza.
     setActive(query.trim() ? flat.findIndex((o) => !o.disabled) : initialActive());
@@ -340,7 +410,13 @@ function Panel({ core: p, listId, anchor, seed, onClose }: { core: CoreProps; li
       const below = vh - r.bottom - 10;
       const above = r.top - 10;
       const down = below >= 240 || below >= above;
-      setPos({ left, width, top: down ? r.bottom + 2 : undefined, bottom: down ? undefined : vh - r.top + 2, maxHeight: Math.max(160, Math.min(380, down ? below : above)) });
+      setPos({
+        left,
+        width,
+        top: down ? r.bottom + 2 : undefined,
+        bottom: down ? undefined : vh - r.top + 2,
+        maxHeight: Math.max(160, Math.min(380, down ? below : above)),
+      });
     };
     place();
     window.addEventListener("resize", place);
@@ -405,7 +481,13 @@ function Panel({ core: p, listId, anchor, seed, onClose }: { core: CoreProps; li
 
   const onKey = (e: KeyboardEvent<HTMLElement>) => {
     const k = e.key;
-    if (k === "ArrowDown" || k === "ArrowUp" || k === "PageDown" || k === "PageUp" || ((k === "Home" || k === "End") && (!searchable || !query))) {
+    if (
+      k === "ArrowDown" ||
+      k === "ArrowUp" ||
+      k === "PageDown" ||
+      k === "PageUp" ||
+      ((k === "Home" || k === "End") && (!searchable || !query))
+    ) {
       e.preventDefault();
       setActive((a) => moveActive(flat, a, k));
     } else if (k === "Enter") {
@@ -446,7 +528,13 @@ function Panel({ core: p, listId, anchor, seed, onClose }: { core: CoreProps; li
           ? "fixed inset-0 z-[70] flex flex-col bg-bg text-fg"
           : "fixed z-[70] flex flex-col border border-rule bg-bg text-fg"
       }
-      style={phone ? undefined : pos ? { left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom, maxHeight: pos.maxHeight } : { visibility: "hidden", left: 0, top: 0 }}
+      style={
+        phone
+          ? undefined
+          : pos
+            ? { left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom, maxHeight: pos.maxHeight }
+            : { visibility: "hidden", left: 0, top: 0 }
+      }
     >
       {(searchable || phone) && (
         <div className={`flex items-center gap-2 border-b border-rule ${phone ? "p-2" : ""}`}>
@@ -458,7 +546,9 @@ function Panel({ core: p, listId, anchor, seed, onClose }: { core: CoreProps; li
               aria-controls={listId}
               aria-autocomplete="list"
               aria-activedescendant={active >= 0 ? optId(active) : undefined}
-              aria-label={p["aria-label"] ? tr("altro.select.searchOf", { label: p["aria-label"] }) : tr("altro.select.search")}
+              aria-label={
+                p["aria-label"] ? tr("altro.select.searchOf", { label: p["aria-label"] }) : tr("altro.select.search")
+              }
               autoComplete="off"
               spellCheck={false}
               placeholder={p.placeholder ?? tr("altro.select.searchPlaceholder")}
@@ -467,7 +557,9 @@ function Panel({ core: p, listId, anchor, seed, onClose }: { core: CoreProps; li
               className="min-h-9 w-full min-w-0 flex-1 border-0 bg-field px-2.5 py-2 text-fg placeholder:text-muted focus-visible:outline-offset-[-2px] max-sm:min-h-11"
             />
           ) : (
-            <span className="min-w-0 flex-1 px-2 font-semibold [overflow-wrap:anywhere]">{p["aria-label"] ?? p.placeholder ?? tr("altro.select.chooseTitle")}</span>
+            <span className="min-w-0 flex-1 px-2 font-semibold [overflow-wrap:anywhere]">
+              {p["aria-label"] ?? p.placeholder ?? tr("altro.select.chooseTitle")}
+            </span>
           )}
           {phone && (
             <button type="button" className="btn min-h-11" onClick={() => onClose(true)}>
@@ -491,7 +583,7 @@ function Panel({ core: p, listId, anchor, seed, onClose }: { core: CoreProps; li
           let n = -1;
           return sections.map((s, si) => (
             <div key={si} role="group" aria-label={sectionTitle(s.title)}>
-              {s.title && n+1<rendered && (
+              {s.title && n + 1 < rendered && (
                 <div aria-hidden="true" className="label px-2.5 pb-1 pt-2 text-muted">
                   {sectionTitle(s.title)}
                 </div>
@@ -499,7 +591,7 @@ function Panel({ core: p, listId, anchor, seed, onClose }: { core: CoreProps; li
               {s.opts.map((o) => {
                 n++;
                 const i = n;
-                if(i>=rendered) return null;
+                if (i >= rendered) return null;
                 const selected = o.value === "" ? !p.multiple && !p.values.some(Boolean) : p.values.includes(o.value);
                 return (
                   <div
@@ -519,15 +611,33 @@ function Panel({ core: p, listId, anchor, seed, onClose }: { core: CoreProps; li
                   >
                     <span className="inline-flex w-3 shrink-0 justify-center" aria-hidden="true">
                       {selected && (
-                        <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" strokeWidth="1.6">
+                        <svg
+                          width="11"
+                          height="11"
+                          viewBox="0 0 11 11"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.6"
+                        >
                           <path d="m1.5 5.8 2.6 2.6 5.4-5.8" />
                         </svg>
                       )}
                     </span>
                     {/* Il nome non si schiaccia mai: un dettaglio lungo (la descrizione di un ruolo) va a capo sotto il nome. */}
                     <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
-                      <span className={`min-w-[min(100%,12ch)] flex-1 [overflow-wrap:anywhere] ${selected ? "font-semibold" : ""} ${o.value === "" ? "text-muted" : ""}`}>{o.label}</span>
-                      {o.detail && <span id={`${optId(i)}-d`} className="max-w-full min-w-0 text-[12px] text-muted [overflow-wrap:anywhere]">{o.detail}</span>}
+                      <span
+                        className={`min-w-[min(100%,12ch)] flex-1 [overflow-wrap:anywhere] ${selected ? "font-semibold" : ""} ${o.value === "" ? "text-muted" : ""}`}
+                      >
+                        {o.label}
+                      </span>
+                      {o.detail && (
+                        <span
+                          id={`${optId(i)}-d`}
+                          className="max-w-full min-w-0 text-[12px] text-muted [overflow-wrap:anywhere]"
+                        >
+                          {o.detail}
+                        </span>
+                      )}
                     </span>
                   </div>
                 );
@@ -535,14 +645,33 @@ function Panel({ core: p, listId, anchor, seed, onClose }: { core: CoreProps; li
             </div>
           ));
         })()}
-        {loading && flat.length === 0 && <div className="px-2.5 py-2 text-[12.5px] text-muted">{tr("altro.select.searching")}</div>}
-        {noResults && !failed && <div className="px-2.5 py-2 text-[12.5px] text-muted">{tr("altro.select.noResults")}</div>}
+        {loading && flat.length === 0 && (
+          <div className="px-2.5 py-2 text-[12.5px] text-muted">{tr("altro.select.searching")}</div>
+        )}
+        {noResults && !failed && (
+          <div className="px-2.5 py-2 text-[12.5px] text-muted">{tr("altro.select.noResults")}</div>
+        )}
         {failed && <div className="px-2.5 py-2 text-[12.5px] text-danger">{tr("altro.select.failed")}</div>}
-        {server && !loading && flat.length >= 20 && !query.trim() && <div className="px-2.5 py-1.5 text-[12px] text-muted">{tr("altro.select.typeToNarrow")}</div>}
+        {server && !loading && flat.length >= 20 && !query.trim() && (
+          <div className="px-2.5 py-1.5 text-[12px] text-muted">{tr("altro.select.typeToNarrow")}</div>
+        )}
       </div>
-      {flat.length>rendered&&<button type="button" className="touch-44 px-2 py-1 text-left text-xs text-accent underline" onMouseDown={e=>e.preventDefault()} onClick={()=>showCount(rendered+80)}>{tr("scala.more",{n:flat.length-rendered})}</button>}
+      {flat.length > rendered && (
+        <button
+          type="button"
+          className="touch-44 px-2 py-1 text-left text-xs text-accent underline"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => showCount(rendered + 80)}
+        >
+          {tr("scala.more", { n: flat.length - rendered })}
+        </button>
+      )}
       <div role="status" aria-live="polite" className="sr-only">
-        {loading ? tr("altro.select.searchingSr") : noResults ? tr("altro.select.noResults") : tr("altro.select.results", { count: flat.length })}
+        {loading
+          ? tr("altro.select.searchingSr")
+          : noResults
+            ? tr("altro.select.noResults")
+            : tr("altro.select.results", { count: flat.length })}
       </div>
     </div>
   );
@@ -560,7 +689,10 @@ function safeStorage(): Storage | undefined {
 // ---------------------------------------------------------------------
 // Interfacce pubbliche
 
-type Passthrough = Omit<ComponentPropsWithoutRef<"select">, "value" | "defaultValue" | "onChange" | "multiple" | "size" | "children">;
+type Passthrough = Omit<
+  ComponentPropsWithoutRef<"select">,
+  "value" | "defaultValue" | "onChange" | "multiple" | "size" | "children"
+>;
 
 type SelectProps = Passthrough & {
   value?: string | number | readonly string[] | null;
@@ -574,7 +706,13 @@ type SelectProps = Passthrough & {
 
 function fakeChange(value: string, name?: string): ChangeEvent<HTMLSelectElement> {
   const t = { value, name: name ?? "" };
-  return { target: t, currentTarget: t, type: "change", preventDefault() {}, stopPropagation() {} } as unknown as ChangeEvent<HTMLSelectElement>;
+  return {
+    target: t,
+    currentTarget: t,
+    type: "change",
+    preventDefault() {},
+    stopPropagation() {},
+  } as unknown as ChangeEvent<HTMLSelectElement>;
 }
 
 /** Al posto di <select>: stesse proprietà e stesse <option>/<optgroup>. Con 8 voci o più compare la ricerca. */
@@ -610,13 +748,14 @@ function emit(c: Choice, vals: string[]) {
   else c.onChange(vals[0] ?? "");
 }
 
-type OptionSelectProps = Omit<Passthrough, "name"> & Choice & {
-  options: Opt[];
-  /** Voce «nessuno» per un campo facoltativo. */
-  noneLabel?: string;
-  placeholder?: string;
-  memory?: string;
-};
+type OptionSelectProps = Omit<Passthrough, "name"> &
+  Choice & {
+    options: Opt[];
+    /** Voce «nessuno» per un campo facoltativo. */
+    noneLabel?: string;
+    placeholder?: string;
+    memory?: string;
+  };
 
 /** Lista statica data come vettore di voci; con `multiple` i valori diventano chip. */
 export function OptionSelect(props: OptionSelectProps) {
@@ -642,22 +781,23 @@ export function OptionSelect(props: OptionSelectProps) {
 const WITH_ME: EntityKind[] = ["member"];
 const entityPlaceholder = (kind: EntityKind): string => tr(`altro.select.entity.${kind}` as Key);
 
-type EntitySelectProps = Omit<Passthrough, "name"> & Choice & {
-  kind: EntityKind;
-  /** Voce «nessuno» per un campo facoltativo (es. «Nessuno», «Non assegnato»). */
-  noneLabel?: string;
-  placeholder?: string;
-  /** Solo per gli elementi: tipi ammessi. */
-  types?: string[];
-  /** Solo per gli elementi: chiave dello spazio a cui restringere la ricerca. */
-  space?: string;
-  /** Nomi già noti (id → nome) per non chiederli al server. */
-  hints?: Record<string, string>;
-  /** Nome del campo per i recenti (predefinito: il tipo di entità). */
-  memory?: string;
-  /** Voci da non proporre (es. persone già nel gruppo, richiedenti): si applica ai risultati del server. */
-  filter?: (o: Opt) => boolean;
-};
+type EntitySelectProps = Omit<Passthrough, "name"> &
+  Choice & {
+    kind: EntityKind;
+    /** Voce «nessuno» per un campo facoltativo (es. «Nessuno», «Non assegnato»). */
+    noneLabel?: string;
+    placeholder?: string;
+    /** Solo per gli elementi: tipi ammessi. */
+    types?: string[];
+    /** Solo per gli elementi: chiave dello spazio a cui restringere la ricerca. */
+    space?: string;
+    /** Nomi già noti (id → nome) per non chiederli al server. */
+    hints?: Record<string, string>;
+    /** Nome del campo per i recenti (predefinito: il tipo di entità). */
+    memory?: string;
+    /** Voci da non proporre (es. persone già nel gruppo, richiedenti): si applica ai risultati del server. */
+    filter?: (o: Opt) => boolean;
+  };
 
 /** Scelta di una persona, un gruppo, un team, un'unità, un'applicazione, un fornitore o un elemento, con ricerca sul server. */
 export function EntitySelect(props: EntitySelectProps) {

@@ -24,7 +24,9 @@ import { TeamReferente } from "./TeamReferente";
 
 const fmtH = (h: number) => h.toLocaleString(loc(), { maximumFractionDigits: 1 });
 
-export function TeamsPage() { return <TeamSetup />; }
+export function TeamsPage() {
+  return <TeamSetup />;
+}
 
 export function TeamSetup({ embedded = false }: { embedded?: boolean }) {
   const t = useT();
@@ -38,7 +40,8 @@ export function TeamSetup({ embedded = false }: { embedded?: boolean }) {
     qc.invalidateQueries({ queryKey: ["work", "spaces"] });
   };
   const save = useMutation({
-    mutationFn: (v: { team: string; m: Parameters<typeof tempoApi.saveTeamMember>[1] }) => tempoApi.saveTeamMember(v.team, v.m),
+    mutationFn: (v: { team: string; m: Parameters<typeof tempoApi.saveTeamMember>[1] }) =>
+      tempoApi.saveTeamMember(v.team, v.m),
     onSuccess: (r) => (setError(null), refresh(r)),
     onError: setError,
   });
@@ -49,7 +52,11 @@ export function TeamSetup({ embedded = false }: { embedded?: boolean }) {
   });
   const createSpace = useInvioUnico({
     mutationFn: (v: { team: string; model: string }) => workApi.createSpace(v.team, undefined, v.model),
-    onSuccess: () => (setError(null), qc.invalidateQueries({ queryKey: ["tempo", "teams"] }), qc.invalidateQueries({ queryKey: ["work", "spaces"] })),
+    onSuccess: () => (
+      setError(null),
+      qc.invalidateQueries({ queryKey: ["tempo", "teams"] }),
+      qc.invalidateQueries({ queryKey: ["work", "spaces"] })
+    ),
     onError: setError,
   });
   const people = (members.data?.items ?? []).filter((m) => m.member_type === "standard" || m.member_type === "guest");
@@ -57,16 +64,20 @@ export function TeamSetup({ embedded = false }: { embedded?: boolean }) {
   const canCreate = perms.includes("*") || perms.includes("architecture.write") || perms.includes("tenant.admin");
   return (
     <>
-      {!embedded && <><PageHeader
-        path={t("lavoro.teamspage.path")}
-        title={t("lavoro.teamspage.title")}
-        actions={
-          <Link to="/configurazione/coinvolgi" className="btn no-underline">
-            {t("configurazione.coinvolgi.button")}
-          </Link>
-        }
-      />
-      <TempoTabs active="team" /></>}
+      {!embedded && (
+        <>
+          <PageHeader
+            path={t("lavoro.teamspage.path")}
+            title={t("lavoro.teamspage.title")}
+            actions={
+              <Link to="/configurazione/coinvolgi" className="btn no-underline">
+                {t("configurazione.coinvolgi.button")}
+              </Link>
+            }
+          />
+          <TempoTabs active="team" />
+        </>
+      )}
       <div className="@container/team flex max-w-[1080px] flex-col gap-8 px-4 pt-4 pb-12 md:px-7">
         <p className="m-0 max-w-[68ch] text-muted">
           <Trans
@@ -115,7 +126,11 @@ function NewTeamForm() {
   const [boardKey, setBoardKey] = useState("");
   const [boardModel, setBoardModel] = useState("");
   const create = useMutation({
-    mutationFn: () => api.createTeam(name.trim(), lead || undefined, { board_key: boardKey.trim().toUpperCase(), board_model: boardModel }),
+    mutationFn: () =>
+      api.createTeam(name.trim(), lead || undefined, {
+        board_key: boardKey.trim().toUpperCase(),
+        board_model: boardModel,
+      }),
     onSuccess: () => {
       setName("");
       setLead("");
@@ -145,8 +160,15 @@ function NewTeamForm() {
       </label>
       <label className="flex w-40 flex-col gap-1">
         <span className="label text-muted">{t("governance.team.chiave")}</span>
-        <input className="field font-mono uppercase" maxLength={20} value={boardKey} placeholder={name.trim() ? proposeKey(name) : ""}
-          pattern="[A-Za-z][A-Za-z0-9_]{0,19}" onChange={(e) => setBoardKey(e.target.value)} aria-describedby="nuovo-team-chiave" />
+        <input
+          className="field font-mono uppercase"
+          maxLength={20}
+          value={boardKey}
+          placeholder={name.trim() ? proposeKey(name) : ""}
+          pattern="[A-Za-z][A-Za-z0-9_]{0,19}"
+          onChange={(e) => setBoardKey(e.target.value)}
+          aria-describedby="nuovo-team-chiave"
+        />
       </label>
       <label className="flex w-56 flex-col gap-1">
         <span className="label text-muted">{t("governance.team.modello")}</span>
@@ -160,7 +182,9 @@ function NewTeamForm() {
       <button className="btn btn-primary" disabled={create.isPending || !name.trim()}>
         {t("lavoro.teamspage.createTeam")}
       </button>
-      <p id="nuovo-team-chiave" className="m-0 basis-full text-[12.5px] text-muted">{t("governance.team.chiaveAiuto")}</p>
+      <p id="nuovo-team-chiave" className="m-0 basis-full text-[12.5px] text-muted">
+        {t("governance.team.chiaveAiuto")}
+      </p>
       <div className="basis-full">
         <ErrorNote error={create.error} />
       </div>
@@ -168,7 +192,23 @@ function NewTeamForm() {
   );
 }
 
-function TeamSection({ t, people, busy, onSave, onRemove, onCreateSpace, creating }: { t: TeamView; people: { id: string; display_name: string }[]; busy: boolean; onSave: (m: Parameters<typeof tempoApi.saveTeamMember>[1]) => void; onRemove: (member: string) => void; onCreateSpace: (model: string) => void; creating: boolean }) {
+function TeamSection({
+  t,
+  people,
+  busy,
+  onSave,
+  onRemove,
+  onCreateSpace,
+  creating,
+}: {
+  t: TeamView;
+  people: { id: string; display_name: string }[];
+  busy: boolean;
+  onSave: (m: Parameters<typeof tempoApi.saveTeamMember>[1]) => void;
+  onRemove: (member: string) => void;
+  onCreateSpace: (model: string) => void;
+  creating: boolean;
+}) {
   const tr = useT();
   const inTeam = new Set(t.members.map((m) => m.member_id));
   const free = people.filter((p) => !inTeam.has(p.id));
@@ -179,7 +219,11 @@ function TeamSection({ t, people, busy, onSave, onRemove, onCreateSpace, creatin
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b-2 border-rule pb-1.5">
         <h2 className="m-0 text-[17px] font-bold">{t.name}</h2>
         {t.space_key && (
-          <Link to="/delivery/board" search={{ spazio: t.space_key }} className="font-mono text-[12px] text-accent no-underline hover:underline">
+          <Link
+            to="/delivery/board"
+            search={{ spazio: t.space_key }}
+            className="font-mono text-[12px] text-accent no-underline hover:underline"
+          >
             {t.space_key}
           </Link>
         )}
@@ -190,14 +234,19 @@ function TeamSection({ t, people, busy, onSave, onRemove, onCreateSpace, creatin
               <span className="text-muted">{tr("lavoro.teamspage.days", { days: fmtH(t.capacity_days) })}</span>
             </>
           ) : (
-            <span className="text-muted">{t.lead_id || t.lead ? tr("shell.ritocchi.team.soloReferente") : tr("lavoro.teamspage.noPeople")}</span>
+            <span className="text-muted">
+              {t.lead_id || t.lead ? tr("shell.ritocchi.team.soloReferente") : tr("lavoro.teamspage.noPeople")}
+            </span>
           )}
         </span>
       </div>
       <TeamReferente team={t} />
       {t.members.length > 0 && (
         <div role="table" aria-label={tr("lavoro.teamspage.peopleOf", { team: t.name })} className="flex flex-col">
-          <div role="row" className="label hidden grid-cols-[minmax(0,1.6fr)_150px_minmax(0,1fr)_96px_110px_80px_44px] gap-3 py-1 text-muted @min-[55rem]/team:grid">
+          <div
+            role="row"
+            className="label hidden grid-cols-[minmax(0,1.6fr)_150px_minmax(0,1fr)_96px_110px_80px_44px] gap-3 py-1 text-muted @min-[55rem]/team:grid"
+          >
             <span role="columnheader">{tr("lavoro.teamspage.person")}</span>
             <span role="columnheader">{tr("lavoro.teamspage.role")}</span>
             <span role="columnheader">{tr("lavoro.teamspage.function")}</span>
@@ -209,7 +258,22 @@ function TeamSection({ t, people, busy, onSave, onRemove, onCreateSpace, creatin
             <span />
           </div>
           {t.members.map((m) => (
-            <MemberRow key={m.member_id} m={m} editable={t.can_manage} busy={busy} onSave={(patch) => onSave({ member_id: m.member_id, lead: m.lead, role: m.role ?? "", allocation_pct: m.allocation_pct, ...patch })} onRemove={() => onRemove(m.member_id)} />
+            <MemberRow
+              key={m.member_id}
+              m={m}
+              editable={t.can_manage}
+              busy={busy}
+              onSave={(patch) =>
+                onSave({
+                  member_id: m.member_id,
+                  lead: m.lead,
+                  role: m.role ?? "",
+                  allocation_pct: m.allocation_pct,
+                  ...patch,
+                })
+              }
+              onRemove={() => onRemove(m.member_id)}
+            />
           ))}
         </div>
       )}
@@ -239,7 +303,12 @@ function TeamSection({ t, people, busy, onSave, onRemove, onCreateSpace, creatin
           </label>
           <label className="flex w-[100px] flex-col gap-1">
             <span className="label text-muted">{tr("lavoro.teamspage.allocationPct")}</span>
-            <input className="field py-1.5 font-mono" inputMode="numeric" value={pct} onChange={(e) => setPct(e.target.value)} />
+            <input
+              className="field py-1.5 font-mono"
+              inputMode="numeric"
+              value={pct}
+              onChange={(e) => setPct(e.target.value)}
+            />
           </label>
           <button className="btn btn-primary" disabled={!add || busy}>
             {tr("lavoro.teamspage.add")}
@@ -250,13 +319,34 @@ function TeamSection({ t, people, busy, onSave, onRemove, onCreateSpace, creatin
   );
 }
 
-function MemberRow({ m, editable, busy, onSave, onRemove }: { m: TeamMember; editable: boolean; busy: boolean; onSave: (patch: { lead?: boolean; role?: string; allocation_pct?: number; weekly_hours?: number; clear_hours?: boolean }) => void; onRemove: () => void }) {
+function MemberRow({
+  m,
+  editable,
+  busy,
+  onSave,
+  onRemove,
+}: {
+  m: TeamMember;
+  editable: boolean;
+  busy: boolean;
+  onSave: (patch: {
+    lead?: boolean;
+    role?: string;
+    allocation_pct?: number;
+    weekly_hours?: number;
+    clear_hours?: boolean;
+  }) => void;
+  onRemove: () => void;
+}) {
   const t = useT();
   const [role, setRole] = useState(m.role ?? "");
   const [pct, setPct] = useState(String(m.allocation_pct));
   const [hours, setHours] = useState(m.weekly_hours != null ? String(m.weekly_hours) : "");
   return (
-    <div role="row" className="grid grid-cols-2 items-center gap-x-3 gap-y-1.5 border-b border-hair py-2 @min-[55rem]/team:grid-cols-[minmax(0,1.6fr)_150px_minmax(0,1fr)_96px_110px_80px_44px] @min-[55rem]/team:gap-y-0 @min-[55rem]/team:py-1.5">
+    <div
+      role="row"
+      className="grid grid-cols-2 items-center gap-x-3 gap-y-1.5 border-b border-hair py-2 @min-[55rem]/team:grid-cols-[minmax(0,1.6fr)_150px_minmax(0,1fr)_96px_110px_80px_44px] @min-[55rem]/team:gap-y-0 @min-[55rem]/team:py-1.5"
+    >
       <span role="cell" className="col-span-2 flex min-w-0 items-center gap-2 @min-[55rem]/team:col-span-1">
         <Person name={m.name} />
         <span className="min-w-0">
@@ -321,7 +411,8 @@ function MemberRow({ m, editable, busy, onSave, onRemove }: { m: TeamMember; edi
             const v = hours.trim();
             if (v === "") return m.weekly_hours != null ? onSave({ clear_hours: true }) : undefined;
             const n = Number(v.replace(",", "."));
-            if (Number.isNaN(n) || n < 0 || n > 80) return setHours(m.weekly_hours != null ? String(m.weekly_hours) : "");
+            if (Number.isNaN(n) || n < 0 || n > 80)
+              return setHours(m.weekly_hours != null ? String(m.weekly_hours) : "");
             if (n !== m.weekly_hours) onSave({ weekly_hours: n });
           }}
         />
@@ -332,7 +423,12 @@ function MemberRow({ m, editable, busy, onSave, onRemove }: { m: TeamMember; edi
       </span>
       <span role="cell" className="col-span-2 text-right @min-[55rem]/team:col-span-1">
         {editable && (
-          <button className="min-h-[36px] px-2 text-[12.5px] text-danger underline disabled:opacity-50" disabled={busy} aria-label={t("lavoro.teamspage.removeFrom", { name: m.name })} onClick={onRemove}>
+          <button
+            className="min-h-[36px] px-2 text-[12.5px] text-danger underline disabled:opacity-50"
+            disabled={busy}
+            aria-label={t("lavoro.teamspage.removeFrom", { name: m.name })}
+            onClick={onRemove}
+          >
             {t("lavoro.teamspage.remove")}
           </button>
         )}
@@ -348,7 +444,10 @@ function Absences({ canPickOthers }: { canPickOthers: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const today = isoDay(new Date());
-  const abs = useQuery({ queryKey: ["tempo", "absences"], queryFn: () => tempoApi.absences({ from: addDays(today, -7), to: addDays(today, 120) }) });
+  const abs = useQuery({
+    queryKey: ["tempo", "absences"],
+    queryFn: () => tempoApi.absences({ from: addDays(today, -7), to: addDays(today, 120) }),
+  });
   const [who, setWho] = useState("");
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState("");
@@ -357,7 +456,14 @@ function Absences({ canPickOthers }: { canPickOthers: boolean }) {
   const [note, setNote] = useState("");
   const add = useInvioUnico({
     mutationFn: () =>
-      tempoApi.createAbsence({ member_id: who || undefined, from, to: to || from, kind, hours_per_day: hours.trim() ? Number(hours.replace(",", ".")) : null, note }),
+      tempoApi.createAbsence({
+        member_id: who || undefined,
+        from,
+        to: to || from,
+        kind,
+        hours_per_day: hours.trim() ? Number(hours.replace(",", ".")) : null,
+        note,
+      }),
     onSuccess: () => {
       setNote("");
       setHours("");
@@ -366,14 +472,15 @@ function Absences({ canPickOthers }: { canPickOthers: boolean }) {
       qc.invalidateQueries({ queryKey: ["teams"] });
     },
   });
-  const del = useMutation({ mutationFn: (a: Absence) => tempoApi.deleteAbsence(a.id), onSuccess: () => qc.invalidateQueries({ queryKey: ["tempo"] }) });
+  const del = useMutation({
+    mutationFn: (a: Absence) => tempoApi.deleteAbsence(a.id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["tempo"] }),
+  });
   const byMember = useMemo(() => abs.data?.items ?? [], [abs.data]);
   return (
     <section aria-label={t("lavoro.teamspage.absences")} className="flex flex-col gap-3">
       <h2 className="m-0 border-b-2 border-rule pb-1.5 text-[17px] font-bold">{t("lavoro.teamspage.absences")}</h2>
-      <p className="m-0 max-w-[68ch] text-[12.5px] text-muted">
-        {t("lavoro.teamspage.absencesHelp")}
-      </p>
+      <p className="m-0 max-w-[68ch] text-[12.5px] text-muted">{t("lavoro.teamspage.absencesHelp")}</p>
       <form
         className="grid grid-cols-2 items-end gap-2 @min-[55rem]/team:grid-cols-[minmax(0,1.4fr)_150px_150px_130px_90px_minmax(0,1.2fr)_auto]"
         onSubmit={(e) => {
@@ -383,7 +490,15 @@ function Absences({ canPickOthers }: { canPickOthers: boolean }) {
       >
         <label className="col-span-2 flex flex-col gap-1 @min-[55rem]/team:col-span-1">
           <span className="label text-muted">{t("lavoro.teamspage.absPerson")}</span>
-          <EntitySelect kind="member" className="field py-1.5" noneLabel={t("lavoro.teamspage.absMe")} filter={(o) => !o.requester} disabled={!canPickOthers} value={who} onChange={setWho} />
+          <EntitySelect
+            kind="member"
+            className="field py-1.5"
+            noneLabel={t("lavoro.teamspage.absMe")}
+            filter={(o) => !o.requester}
+            disabled={!canPickOthers}
+            value={who}
+            onChange={setWho}
+          />
         </label>
         <label className="flex flex-col gap-1">
           <span className="label text-muted">{t("lavoro.teamspage.absFrom")}</span>
@@ -405,7 +520,13 @@ function Absences({ canPickOthers }: { canPickOthers: boolean }) {
         </label>
         <label className="flex flex-col gap-1">
           <span className="label text-muted">{t("lavoro.teamspage.absHours")}</span>
-          <input className="field py-1.5 font-mono" inputMode="decimal" placeholder={t("lavoro.teamspage.absAll")} value={hours} onChange={(e) => setHours(e.target.value)} />
+          <input
+            className="field py-1.5 font-mono"
+            inputMode="decimal"
+            placeholder={t("lavoro.teamspage.absAll")}
+            value={hours}
+            onChange={(e) => setHours(e.target.value)}
+          />
         </label>
         <label className="col-span-2 flex flex-col gap-1 @min-[55rem]/team:col-span-1">
           <span className="label text-muted">{t("lavoro.teamspage.absNote")}</span>
@@ -417,7 +538,9 @@ function Absences({ canPickOthers }: { canPickOthers: boolean }) {
       </form>
       <ErrorNote error={add.error ?? del.error ?? abs.error} />
       <ul className="m-0 flex list-none flex-col p-0">
-        {byMember.length === 0 && !abs.isPending && <li className="py-2 text-muted">{t("lavoro.teamspage.absNone")}</li>}
+        {byMember.length === 0 && !abs.isPending && (
+          <li className="py-2 text-muted">{t("lavoro.teamspage.absNone")}</li>
+        )}
         {byMember.map((a) => (
           <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-0.5 border-b border-hair py-2">
             <span className="min-w-[140px] font-semibold">{a.member}</span>
@@ -430,7 +553,10 @@ function Absences({ canPickOthers }: { canPickOthers: boolean }) {
               {a.hours_per_day ? t("lavoro.teamspage.absHoursPerDay", { hours: fmtH(a.hours_per_day) }) : ""}
             </span>
             {a.note && <span className="min-w-0 flex-[1_1_10rem] break-words text-[12.5px] text-muted">{a.note}</span>}
-            <button className="ml-auto min-h-[36px] px-2 text-[12.5px] text-danger underline" onClick={() => del.mutate(a)}>
+            <button
+              className="ml-auto min-h-[36px] px-2 text-[12.5px] text-danger underline"
+              onClick={() => del.mutate(a)}
+            >
               {t("lavoro.teamspage.absDelete")}
             </button>
           </li>

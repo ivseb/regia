@@ -20,7 +20,10 @@ test("valutazione: compila il questionario, poi il team decide", async ({ page, 
   const send = page.getByRole("button", { name: "Invia al team" });
   await expect(send).toBeDisabled();
   await expect(page.getByText("mancano risposte obbligatorie nel questionario")).toBeVisible();
-  await page.getByRole("radiogroup", { name: /Coinvolge un fornitore ICT nuovo/ }).getByRole("radio", { name: "Sì" }).click();
+  await page
+    .getByRole("radiogroup", { name: /Coinvolge un fornitore ICT nuovo/ })
+    .getByRole("radio", { name: "Sì" })
+    .click();
   const supplier = page.getByRole("textbox", { name: /fornitore/i });
   if (await supplier.count()) await supplier.first().fill("Centro elaborazione paghe esterno");
   await expect(send).toBeEnabled();
@@ -60,20 +63,38 @@ test("valutazione: compila il questionario, poi il team decide", async ({ page, 
 
 // L'esito diventa un dato dell'elemento: il tipo dice quale campo scrivere (configurazione, anche a 375 px),
 // il punteggio propone un esito e sceglierne un altro chiede la motivazione.
-test("valutazione a punteggio: cosa scrive sull'elemento e forzatura motivata", async ({ page, playwright, baseURL }) => {
+test("valutazione a punteggio: cosa scrive sull'elemento e forzatura motivata", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req: admin } = await apiAs(playwright, baseURL!, "admin");
   const cfg = await call(admin, "GET", "/api/v1/review-config");
   const team = cfg.types.find((x: { key: string }) => x.key === "parere_compliance").team as string;
   const fields = await call(admin, "GET", "/api/v1/types/business_request/fields");
   const urgenza = fields.items.find((f: { key: string }) => f.key === "urgenza");
   const options = urgenza.options.map((o: { name: string }) => o.name) as string[];
-  const id = uniq("dim").toLowerCase().replace(/[^a-z0-9]/g, "_").slice(0, 40);
+  const id = uniq("dim")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "_")
+    .slice(0, 40);
   const tpl = `quest_${id}`;
   await call(admin, "PUT", `/api/v1/review-config/templates/${tpl}/draft`, {
     definition: {
       name: `Dimensione ${id}`,
-      sections: [{ key: "g", title: "Generale", questions: [{ key: "utenti", label: "Quanti utenti?", type: "scale", min: 1, max: 5, required: true }] }],
-      scoring: { thresholds: [{ min: 0, outcome: "piccolo" }, { min: 75, outcome: "grande" }] },
+      sections: [
+        {
+          key: "g",
+          title: "Generale",
+          questions: [{ key: "utenti", label: "Quanti utenti?", type: "scale", min: 1, max: 5, required: true }],
+        },
+      ],
+      scoring: {
+        thresholds: [
+          { min: 0, outcome: "piccolo" },
+          { min: 75, outcome: "grande" },
+        ],
+      },
     },
   });
   await call(admin, "POST", `/api/v1/review-config/templates/${tpl}/publish`, {});
@@ -82,15 +103,26 @@ test("valutazione a punteggio: cosa scrive sull'elemento e forzatura motivata", 
     { key: "grande", label: "Grande", polarity: "positive" },
   ];
   await call(admin, "POST", "/api/v1/review-config/types", {
-    key: id, name: `Dimensione ${id}`, team, scope: "request", template_key: tpl, outcomes,
-    output_fields: [{ source: "outcome", field: "urgenza", map: { piccolo: options[0], grande: options[options.length - 1] } }],
+    key: id,
+    name: `Dimensione ${id}`,
+    team,
+    scope: "request",
+    template_key: tpl,
+    outcomes,
+    output_fields: [
+      { source: "outcome", field: "urgenza", map: { piccolo: options[0], grande: options[options.length - 1] } },
+    ],
   });
 
   // Configurazione: la sezione «Cosa scrive sull'elemento» c'è, con la frase e senza scorrimento orizzontale a 375 px.
   await login(page, "admin");
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/configurazione/valutazioni?tab=tipi");
-  const tipo = page.getByRole("listitem").filter({ hasText: `Dimensione ${id}` }).filter({ has: page.getByTestId("scrive-sull-elemento") }).last();
+  const tipo = page
+    .getByRole("listitem")
+    .filter({ hasText: `Dimensione ${id}` })
+    .filter({ has: page.getByTestId("scrive-sull-elemento") })
+    .last();
   const filtro = page.getByRole("checkbox", { name: /Solo tipi attivi senza apertura automatica/ });
   await filtro.check();
   await expect(tipo.getByTestId("scrive-sull-elemento")).toContainText("Urgenza");
@@ -119,7 +151,11 @@ test("valutazione a punteggio: cosa scrive sull'elemento e forzatura motivata", 
   const outcomesBox = page.getByRole("radiogroup", { name: "Esito" });
   const record = page.getByRole("button", { name: "Registra l'esito" });
   await outcomesBox.getByRole("radio", { name: "Piccolo" }).click();
-  await expect(page.getByText("Il punteggio propone «Grande» e tu scegli «Piccolo»: la motivazione è obbligatoria e resta nella storia.")).toBeVisible();
+  await expect(
+    page.getByText(
+      "Il punteggio propone «Grande» e tu scegli «Piccolo»: la motivazione è obbligatoria e resta nella storia.",
+    ),
+  ).toBeVisible();
   await expect(record).toBeDisabled();
   await page.getByTestId("esito-nota").fill("Parte con un solo reparto.");
   await expect(record).toBeEnabled();

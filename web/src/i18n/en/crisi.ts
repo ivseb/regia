@@ -113,7 +113,10 @@ export default {
   // Notification draft
   "crisi.draft.title": "Notification draft",
   "crisi.draft.noNotification": "No notification due: the draft is built from the classified data.",
-  "crisi.draft.missingCount": { one: "{count} required field is missing", other: "{count} required fields are missing" },
+  "crisi.draft.missingCount": {
+    one: "{count} required field is missing",
+    other: "{count} required fields are missing",
+  },
   "crisi.draft.complete": "All required fields are filled in.",
   "crisi.draft.missing": "Missing",
   "crisi.draft.optional": "not given",
@@ -172,7 +175,8 @@ export default {
   "crisi.problem.status.merged": "merged",
   "crisi.problem.status.closed": "closed",
   "crisi.problem.status.draft": "draft",
-  "crisi.problem.workHint": "The work item is created in the team’s space and stays linked to {app}: you can see it from both sides.",
+  "crisi.problem.workHint":
+    "The work item is created in the team’s space and stays linked to {app}: you can see it from both sides.",
   "crisi.problem.fieldTitle": "Title",
   "crisi.problem.fieldBody": "Description",
   "crisi.problem.fieldTeam": "Team",
@@ -180,7 +184,8 @@ export default {
   "crisi.problem.noTeam": "The application has no owning team: pick one.",
   "crisi.problem.create": "Create",
   "crisi.problem.cancel": "Cancel",
-  "crisi.problem.exceptionHint": "The reason starts from what is already known: complete it. The exception goes through approval and the vulnerability data doesn’t change.",
+  "crisi.problem.exceptionHint":
+    "The reason starts from what is already known: complete it. The exception goes through approval and the vulnerability data doesn’t change.",
   "crisi.problem.reason": "Reason",
   "crisi.problem.until": "Valid until",
   "crisi.problem.send": "Request approval",

@@ -2,8 +2,10 @@
 import type { Source } from "../types";
 
 export default {
-  "pannelli.ril.intro": "Un rilascio raccoglie ciò che esce insieme, anche un solo componente. Approvato e installato sono due momenti diversi.",
-  "pannelli.ril.vuoto": "Nessun rilascio in preparazione. Compaiono da soli quando una pipeline racconta una versione nuova.",
+  "pannelli.ril.intro":
+    "Un rilascio raccoglie ciò che esce insieme, anche un solo componente. Approvato e installato sono due momenti diversi.",
+  "pannelli.ril.vuoto":
+    "Nessun rilascio in preparazione. Compaiono da soli quando una pipeline racconta una versione nuova.",
   "pannelli.ril.componenti": { one: "un componente", other: "{count} componenti" },
   "pannelli.ril.change": "Change",
   "pannelli.ril.provvisorio": "provvisorio",
@@ -51,8 +53,14 @@ export default {
   "pannelli.ril.stato.approvare.breve": "da approvare",
   "pannelli.ril.stato.installare": "Approvato, da installare in produzione.",
   "pannelli.ril.stato.installare.breve": "da installare",
-  "pannelli.ril.att.indietro": { one: "Torna a una versione più vecchia di quella in produzione: {names}.", other: "Tornano a versioni più vecchie di quelle in produzione: {names}." },
-  "pannelli.ril.att.gravi": { one: "Porta più vulnerabilità gravi di prima: {names}.", other: "Portano più vulnerabilità gravi di prima: {names}." },
+  "pannelli.ril.att.indietro": {
+    one: "Torna a una versione più vecchia di quella in produzione: {names}.",
+    other: "Tornano a versioni più vecchie di quelle in produzione: {names}.",
+  },
+  "pannelli.ril.att.gravi": {
+    one: "Porta più vulnerabilità gravi di prima: {names}.",
+    other: "Portano più vulnerabilità gravi di prima: {names}.",
+  },
   "pannelli.ril.indietro": "Torna indietro: in produzione c'è la {from}",
   "pannelli.ril.piu_gravi": { one: "una grave in più", other: "{count} gravi in più" },
   "pannelli.ril.certificato_per": "Certificato il {day}{by} per {versions}",
@@ -73,10 +81,12 @@ export default {
   "pannelli.ril.asset.che_cosa": "Che cosa esce",
   "pannelli.ril.asset.una": "Una sola applicazione",
   "pannelli.ril.asset.piu": "Più applicazioni insieme (un asset)",
-  "pannelli.ril.asset.aiuto": "Un solo numero di change e una sola data per tutte. Ognuna ha la sua versione; quelle che non escono restano scritte. Regia spunta quelle che hanno già una versione pronta.",
+  "pannelli.ril.asset.aiuto":
+    "Un solo numero di change e una sola data per tutte. Ognuna ha la sua versione; quelle che non escono restano scritte. Regia spunta quelle che hanno già una versione pronta.",
   "pannelli.ril.asset.asset": "Asset: il gruppo di applicazioni che escono insieme",
   "pannelli.ril.asset.cerca": "Cerca l'asset per nome…",
-  "pannelli.ril.asset.change_o": "Servono il numero di change o la richiesta. Con la sola richiesta, il numero è la sua chiave.",
+  "pannelli.ril.asset.change_o":
+    "Servono il numero di change o la richiesta. Con la sola richiesta, il numero è la sua chiave.",
   "pannelli.ril.asset.vuoto": "Questo asset non ha ancora applicazioni. Si aggiungono dalla sua scheda.",
   "pannelli.ril.asset.col.esce": "Esce",
   "pannelli.ril.asset.col.gira": "Gira adesso",
@@ -87,7 +97,11 @@ export default {
   "pannelli.ril.asset.condivisa": "Condivisa con altri asset",
   "pannelli.ril.asset.resta_fuori": "Resta fuori",
   "pannelli.ril.asset.arrivata": "Già arrivata dalla pipeline",
-  "pannelli.ril.asset.escono": { zero: "Non esce niente", one: "Esce un componente", other: "Escono {count} componenti" },
+  "pannelli.ril.asset.escono": {
+    zero: "Non esce niente",
+    one: "Esce un componente",
+    other: "Escono {count} componenti",
+  },
   "pannelli.ril.asset.fuori": { zero: "nessuno resta fuori", one: "uno resta fuori", other: "{count} restano fuori" },
   "pannelli.ril.asset.manca_versione": "Manca la versione di {names}. Se non esce, togli la spunta.",
   "pannelli.ril.asset.salva": "Salva le modifiche",
@@ -97,7 +111,8 @@ export default {
   "pannelli.ril.certificato": "Certificato il {day}{by}",
   "pannelli.ril.certificato_da": " da {by}",
   "pannelli.ril.prove_accettate": "Si è andati avanti lo stesso: certificato il {day}{by}.",
-  "pannelli.ril.prove_non_accettate": "Installato senza queste prove: nessuna certificazione né accettazione registrata.",
+  "pannelli.ril.prove_non_accettate":
+    "Installato senza queste prove: nessuna certificazione né accettazione registrata.",
   "pannelli.ril.vedi_prove": "Vedi le prove",
   "pannelli.ril.prepara_certificazione": "Prepara la certificazione",
   "pannelli.ril.certifica": "Certifica {service} {version}",

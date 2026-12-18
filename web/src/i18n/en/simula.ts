@@ -6,7 +6,8 @@ import type it from "../it/simula";
 export default {
   "simula.open": "View as a user",
   "simula.title": "View as a user",
-  "simula.intro": "Choose a person to preview Regia in read-only mode or act with their permissions. The audit log records who started the session. Use the bottom bar to exit.",
+  "simula.intro":
+    "Choose a person to preview Regia in read-only mode or act with their permissions. The audit log records who started the session. Use the bottom bar to exit.",
   "simula.preview": "View as · read only",
   "simula.operational": "Live simulation · real changes",
   "simula.warning": "In live mode, changes take effect and the audit log also records your identity.",

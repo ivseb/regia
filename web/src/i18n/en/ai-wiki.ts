@@ -6,17 +6,21 @@ export default {
   "ai.tool.wiki_scrivi": "wiki writing",
 
   // Seguito dell'ondata 3: analisi alla creazione nei form del lavoro e dell'architettura.
-  "ai.triage.helpDuplicates": "Looks for similar items of the same type that may be the same, only among those you can see.",
-  "ai.triage.helpOther": "Looks for similar items of the same type and proposes field values: you accept them one by one.",
+  "ai.triage.helpDuplicates":
+    "Looks for similar items of the same type that may be the same, only among those you can see.",
+  "ai.triage.helpOther":
+    "Looks for similar items of the same type and proposes field values: you accept them one by one.",
   "ai.triage.runDuplicates": "Look for duplicates",
 
   "ai.wiki.title": "My wiki",
   "ai.wiki.path": "profile / wiki",
-  "ai.wiki.intro": "Your notes on projects, boards, priorities and decisions. They are private: only you see them, until you share a page.",
+  "ai.wiki.intro":
+    "Your notes on projects, boards, priorities and decisions. They are private: only you see them, until you share a page.",
   "ai.wiki.introAI": "Relevant pages become the assistant's context (up to about {tokens} tokens per question).",
   "ai.wiki.manualOnly": "Without AI turned on, you write the wiki by hand.",
   "ai.wiki.profileLink": "Open my wiki",
-  "ai.wiki.profileText": "Personal notes in Markdown, with links to items. With AI turned on, the assistant keeps them up to date.",
+  "ai.wiki.profileText":
+    "Personal notes in Markdown, with links to items. With AI turned on, the assistant keeps them up to date.",
 
   "ai.wiki.ai.title": "Updates by the assistant",
   "ai.wiki.ai.auto": "Let the assistant keep the wiki up to date",
@@ -59,7 +63,8 @@ export default {
   "ai.wiki.scope.organization": "with the whole organization",
   "ai.wiki.scope.chosen": "with you",
   "ai.wiki.exportAll": "Export the whole wiki",
-  "ai.wiki.exportAllHelp": "A .zip archive with one Markdown file per page; links between your pages become links to the files.",
+  "ai.wiki.exportAllHelp":
+    "A .zip archive with one Markdown file per page; links between your pages become links to the files.",
   "ai.wiki.exportPage": "Export as Markdown",
 
   "ai.wiki.log.title": "Change log",

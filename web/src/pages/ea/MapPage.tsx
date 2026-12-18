@@ -13,7 +13,19 @@ import { CatalogId } from "../../catalogId";
 import { CRITICALITY, ErrorNote, SectionTitle, useInvioUnico } from "../../ui";
 import { TIME, canWriteEA, eaApi, type EdgeType, type Graph, type GraphEdge, type GraphNode } from "../../eaApi";
 import { adjacency, forceLayout, layeredLayout, reach, short, type Pos } from "./graphModel";
-import { COLOR_MODES, LEGENDS, NODE_R, edgeDash, exportPNG, exportSVG, nodeFill, shapeAt, shapePath, useViewport, type ColorMode } from "./canvas";
+import {
+  COLOR_MODES,
+  LEGENDS,
+  NODE_R,
+  edgeDash,
+  exportPNG,
+  exportSVG,
+  nodeFill,
+  shapeAt,
+  shapePath,
+  useViewport,
+  type ColorMode,
+} from "./canvas";
 import { EaPage } from "./tabs";
 import { useT } from "../../i18n/react";
 import { loc } from "../../i18n/format";
@@ -47,7 +59,12 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
   // Livello «Continuità» (docs/sviluppo/continuita.md): RTO sui nodi e archi incoerenti.
   const continuityOn = moduleOn(me, "continuity");
   const [showContinuity, setShowContinuity] = useState(false);
-  const cont = useQuery({ queryKey: ["continuity", "graph"], queryFn: continuityApi.graph, enabled: continuityOn && showContinuity, staleTime: 30_000 });
+  const cont = useQuery({
+    queryKey: ["continuity", "graph"],
+    queryFn: continuityApi.graph,
+    enabled: continuityOn && showContinuity,
+    staleTime: 30_000,
+  });
   const [types, setTypes] = useState<Set<string>>(() => new Set(graph.node_types.map((nt) => nt.key)));
   const [team, setTeam] = useState("");
   const [minCrit, setMinCrit] = useState(0);
@@ -83,7 +100,10 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
     return s;
   }, [graph.nodes, types, team, minCrit, doraOnly]);
   const nodes = useMemo(() => graph.nodes.filter((n) => visible.has(n.id)), [graph.nodes, visible]);
-  const edges = useMemo(() => graph.edges.filter((e) => visible.has(e.source) && visible.has(e.target)), [graph.edges, visible]);
+  const edges = useMemo(
+    () => graph.edges.filter((e) => visible.has(e.source) && visible.has(e.target)),
+    [graph.edges, visible],
+  );
   const alwaysLabels = labelsChoice ?? nodes.length <= LABELS_AUTO_MAX;
   const edgeKinds = useMemo(() => [...new Set(edges.map((e) => e.type))], [edges]);
 
@@ -169,16 +189,25 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
     if (p) vp.center(p);
   };
 
-  const ids = highlight ? [...new Set([...highlight.dependents.keys(), ...highlight.dependencies.keys()])] : nodes.map((n) => n.id);
-      const bottom=Array.from(positions.values()).reduce((bottom,p)=>Math.max(bottom,p.y),0);
- const hidden=ids.filter(id=>!visible.has(id)).length;
- const saveDiagram = useInvioUnico({
+  const ids = highlight
+    ? [...new Set([...highlight.dependents.keys(), ...highlight.dependencies.keys()])]
+    : nodes.map((n) => n.id);
+  const bottom = Array.from(positions.values()).reduce((bottom, p) => Math.max(bottom, p.y), 0);
+  const hidden = ids.filter((id) => !visible.has(id)).length;
+  const saveDiagram = useInvioUnico({
     mutationFn: () => {
       const name = sel ? t("altro.ea.map.around", { name: sel.name }) : t("altro.ea.map.mapView");
       return eaApi.createDiagram({
         name,
         kind: "dependency",
-        layout: { nodes: ids.map((id,i) => ({ id, x: positions.get(id)?.x ?? 175*(i%6), y: positions.get(id)?.y ?? 150+bottom+110*Math.floor(i/6) })), notes: [] },
+        layout: {
+          nodes: ids.map((id, i) => ({
+            id,
+            x: positions.get(id)?.x ?? 175 * (i % 6),
+            y: positions.get(id)?.y ?? 150 + bottom + 110 * Math.floor(i / 6),
+          })),
+          notes: [],
+        },
       });
     },
     onSuccess: (d) => nav({ to: "/architettura/diagrammi/$id", params: { id: d.id } }),
@@ -188,10 +217,16 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
     <div className="flex min-w-0 flex-col lg:flex-row">
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Filtri */}
-        <button className="btn mx-4 mt-3 self-start md:hidden" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
+        <button
+          className="btn mx-4 mt-3 self-start md:hidden"
+          aria-expanded={showFilters}
+          onClick={() => setShowFilters(!showFilters)}
+        >
           {showFilters ? t("altro.ea.map.hideFilters") : t("altro.ea.map.filters")}
         </button>
-        <div className={`${showFilters ? "flex" : "hidden"} flex-wrap items-end gap-x-4 gap-y-2 border-b border-hair px-4 py-3 md:flex md:px-7`}>
+        <div
+          className={`${showFilters ? "flex" : "hidden"} flex-wrap items-end gap-x-4 gap-y-2 border-b border-hair px-4 py-3 md:flex md:px-7`}
+        >
           <fieldset className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 border-0 p-0">
             <legend className="label mb-1">{t("altro.ea.map.types")}</legend>
             {graph.node_types.map((nt) => (
@@ -247,7 +282,14 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
             <label className="label" htmlFor="ea-cerca">
               {t("altro.ea.map.find")}
             </label>
-            <input id="ea-cerca" className="field py-1" list="ea-nodi" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("altro.ea.map.findPlaceholder")} />
+            <input
+              id="ea-cerca"
+              className="field py-1"
+              list="ea-nodi"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t("altro.ea.map.findPlaceholder")}
+            />
             <datalist id="ea-nodi">
               {graph.nodes.slice(0, 3000).map((n) => (
                 <option key={n.id} value={n.name}>
@@ -261,14 +303,22 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
         <div className="flex flex-wrap items-center gap-2 px-4 py-2 md:px-7">
           <label className="flex items-center gap-1.5 text-[12.5px]">
             <span className="text-muted">{t("altro.ea.map.layout")}</span>
-            <Select className="field w-auto py-0.5" value={layoutKind} onChange={(e) => setLayoutKind(e.target.value as LayoutKind)}>
+            <Select
+              className="field w-auto py-0.5"
+              value={layoutKind}
+              onChange={(e) => setLayoutKind(e.target.value as LayoutKind)}
+            >
               <option value="forze">{t("altro.ea.map.layoutForce")}</option>
               <option value="strati">{t("altro.ea.map.layoutLayers")}</option>
             </Select>
           </label>
           <label className="flex items-center gap-1.5 text-[12.5px]">
             <span className="text-muted">{t("altro.ea.map.color")}</span>
-            <Select className="field w-auto py-0.5" value={colorMode} onChange={(e) => setColorMode(e.target.value as ColorMode)}>
+            <Select
+              className="field w-auto py-0.5"
+              value={colorMode}
+              onChange={(e) => setColorMode(e.target.value as ColorMode)}
+            >
               {Object.entries(COLOR_MODES).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
@@ -290,19 +340,41 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
             <button className="btn px-2.5 py-1" aria-label={t("altro.ea.map.zoomIn")} onClick={() => vp.zoomAt(1.3)}>
               +
             </button>
-            <button className="btn px-2.5 py-1" aria-label={t("altro.ea.map.zoomOut")} onClick={() => vp.zoomAt(1 / 1.3)}>
+            <button
+              className="btn px-2.5 py-1"
+              aria-label={t("altro.ea.map.zoomOut")}
+              onClick={() => vp.zoomAt(1 / 1.3)}
+            >
               −
             </button>
             <button className="btn px-2.5 py-1" onClick={() => vp.fit(positions.values())}>
               {t("altro.ea.map.fit")}
             </button>
-            <button className="btn px-2.5 py-1" onClick={() => setRelayout((n) => n + 1)} title={t("altro.ea.map.relayoutTitle")}>
+            <button
+              className="btn px-2.5 py-1"
+              onClick={() => setRelayout((n) => n + 1)}
+              title={t("altro.ea.map.relayoutTitle")}
+            >
               {t("altro.ea.map.relayout")}
             </button>
-            <button className="btn px-2.5 py-1" onClick={() => vp.svgRef.current && vp.gRef.current && exportSVG(vp.svgRef.current, vp.gRef.current, "mappa-architettura")}>
+            <button
+              className="btn px-2.5 py-1"
+              onClick={() =>
+                vp.svgRef.current &&
+                vp.gRef.current &&
+                exportSVG(vp.svgRef.current, vp.gRef.current, "mappa-architettura")
+              }
+            >
               SVG
             </button>
-            <button className="btn px-2.5 py-1" onClick={() => vp.svgRef.current && vp.gRef.current && exportPNG(vp.svgRef.current, vp.gRef.current, "mappa-architettura")}>
+            <button
+              className="btn px-2.5 py-1"
+              onClick={() =>
+                vp.svgRef.current &&
+                vp.gRef.current &&
+                exportPNG(vp.svgRef.current, vp.gRef.current, "mappa-architettura")
+              }
+            >
               PNG
             </button>
           </span>
@@ -317,8 +389,24 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
           >
             <g ref={vp.gRef}>
               <EdgeLayer edges={edges} positions={positions} typeOf={typeOf} highlight={highlight} />
-              <NodeLayer nodes={nodes} positions={positions} colorMode={colorMode} highlight={highlight} selected={selected} labels={alwaysLabels || vp.labels} />
-              {showContinuity && cont.data && <ContinuityLayer data={cont.data} edges={edges} positions={positions} visible={visible} labels={alwaysLabels || vp.labels} nodeR={NODE_R} />}
+              <NodeLayer
+                nodes={nodes}
+                positions={positions}
+                colorMode={colorMode}
+                highlight={highlight}
+                selected={selected}
+                labels={alwaysLabels || vp.labels}
+              />
+              {showContinuity && cont.data && (
+                <ContinuityLayer
+                  data={cont.data}
+                  edges={edges}
+                  positions={positions}
+                  visible={visible}
+                  labels={alwaysLabels || vp.labels}
+                  nodeR={NODE_R}
+                />
+              )}
             </g>
           </svg>
           <Legend colorMode={colorMode} />
@@ -342,7 +430,10 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
         </p>
         {showContinuity && <ErrorNote error={cont.error} />}
       </div>
-      <aside className="flex w-full shrink-0 flex-col gap-4 border-hair px-4 py-4 md:px-7 lg:w-[380px] lg:border-l lg:px-5" aria-label={t("altro.ea.map.selectedLabel")}>
+      <aside
+        className="flex w-full shrink-0 flex-col gap-4 border-hair px-4 py-4 md:px-7 lg:w-[380px] lg:border-l lg:px-5"
+        aria-label={t("altro.ea.map.selectedLabel")}
+      >
         {!sel && (
           <>
             <SectionTitle>{t("altro.ea.map.impactAnalysis")}</SectionTitle>
@@ -366,11 +457,19 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
             onClose={() => setSelected(null)}
           />
         )}
-        {hidden>0&&<p role="status" className="m-0 text-[13px] text-flag">{t("altro.regia.scopeNote")} · {hidden}</p>}
+        {hidden > 0 && (
+          <p role="status" className="m-0 text-[13px] text-flag">
+            {t("altro.regia.scopeNote")} · {hidden}
+          </p>
+        )}
         {canWrite && (
           <div className="flex flex-col gap-1">
-            {ids.length>2000&&<p className="text-flag">{t("altro.regia.tooMany")}</p>}
-            <button className="btn self-start" disabled={saveDiagram.isPending || ids.length === 0 || ids.length>2000} onClick={() => saveDiagram.mutate()}>
+            {ids.length > 2000 && <p className="text-flag">{t("altro.regia.tooMany")}</p>}
+            <button
+              className="btn self-start"
+              disabled={saveDiagram.isPending || ids.length === 0 || ids.length > 2000}
+              onClick={() => saveDiagram.mutate()}
+            >
               {sel ? t("altro.ea.map.saveAround") : t("altro.ea.map.saveView")}
             </button>
             <ErrorNote error={saveDiagram.error} />
@@ -415,7 +514,8 @@ const NodeLayer = memo(function NodeLayer({
     const dim = on ? "" : " opacity-15";
     add(`${nodeFill(n, colorMode)} stroke-bg${dim}`, shapeAt(n.type, p.x, p.y));
     if (n.dora) add(`fill-none stroke-flag${dim}`, shapeAt(n.type, p.x, p.y, NODE_R + 4));
-    if (labels || n.id === selected || (highlight !== null && on)) texts.push({ id: n.id, p, name: n.code ? `${n.code} · ${n.name}` : n.name, sel: n.id === selected, dim: !on });
+    if (labels || n.id === selected || (highlight !== null && on))
+      texts.push({ id: n.id, p, name: n.code ? `${n.code} · ${n.name}` : n.name, sel: n.id === selected, dim: !on });
   }
   const sel = selected ? nodes.find((n) => n.id === selected) : undefined;
   const sp = sel ? positions.get(sel.id) : undefined;
@@ -424,9 +524,23 @@ const NodeLayer = memo(function NodeLayer({
       {[...groups.entries()].map(([cls, ds]) => (
         <path key={cls} d={ds.join("")} className={cls} strokeWidth={cls.includes("stroke-flag") ? 2 : 1.5} />
       ))}
-      {sel && sp && <path d={shapeAt(sel.type, sp.x, sp.y)} className={`${nodeFill(sel, colorMode)} stroke-accent`} strokeWidth={4} />}
+      {sel && sp && (
+        <path
+          d={shapeAt(sel.type, sp.x, sp.y)}
+          className={`${nodeFill(sel, colorMode)} stroke-accent`}
+          strokeWidth={4}
+        />
+      )}
       {texts.map((t) => (
-        <text key={t.id} x={t.p.x} y={t.p.y + NODE_R + 3} dy="1em" textAnchor="middle" style={{ fontSize: "clamp(11px, calc(12.5px / var(--k, 1)), 36px)" }} className={`pointer-events-none fill-fg [paint-order:stroke] stroke-bg stroke-[3px] ${t.sel ? "font-bold" : ""} ${t.dim ? "opacity-20" : ""}`}>
+        <text
+          key={t.id}
+          x={t.p.x}
+          y={t.p.y + NODE_R + 3}
+          dy="1em"
+          textAnchor="middle"
+          style={{ fontSize: "clamp(11px, calc(12.5px / var(--k, 1)), 36px)" }}
+          className={`pointer-events-none fill-fg [paint-order:stroke] stroke-bg stroke-[3px] ${t.sel ? "font-bold" : ""} ${t.dim ? "opacity-20" : ""}`}
+        >
           {short(t.name, 32)}
         </text>
       ))}
@@ -473,13 +587,21 @@ const EdgeLayer = memo(function EdgeLayer({
       const ux = dx / len;
       const uy = dy / len;
       const h = heads.get(cls) ?? heads.set(cls, []).get(cls)!;
-      h.push(`M${ex.toFixed(1)},${ey.toFixed(1)}L${(ex - ux * 9 - uy * 4.5).toFixed(1)},${(ey - uy * 9 + ux * 4.5).toFixed(1)}L${(ex - ux * 9 + uy * 4.5).toFixed(1)},${(ey - uy * 9 - ux * 4.5).toFixed(1)}z`);
+      h.push(
+        `M${ex.toFixed(1)},${ey.toFixed(1)}L${(ex - ux * 9 - uy * 4.5).toFixed(1)},${(ey - uy * 9 + ux * 4.5).toFixed(1)}L${(ex - ux * 9 + uy * 4.5).toFixed(1)},${(ey - uy * 9 - ux * 4.5).toFixed(1)}z`,
+      );
     }
   }
   return (
     <g className="pointer-events-none">
       {[...lines.entries()].map(([k, g]) => (
-        <path key={k} d={g.d.join("")} className={`fill-none ${g.cls}`} strokeWidth={g.hot ? 2 : 1.2} strokeDasharray={g.dash} />
+        <path
+          key={k}
+          d={g.d.join("")}
+          className={`fill-none ${g.cls}`}
+          strokeWidth={g.hot ? 2 : 1.2}
+          strokeDasharray={g.dash}
+        />
       ))}
       {[...heads.entries()].map(([cls, d]) => (
         <path key={cls} d={d.join("")} className={cls.replace("stroke-", "fill-")} />
@@ -543,7 +665,10 @@ function SelectionPanel({
   ];
   if (node.type === "application") {
     facts.push([t("altro.ea.map.team"), node.team ?? "—"]);
-    facts.push([t("altro.ea.map.criticality"), `${node.criticality ? CRITICALITY[node.criticality] : "—"}${node.dora ? ` · ${norme.etichettaCritica()}` : ""}`]);
+    facts.push([
+      t("altro.ea.map.criticality"),
+      `${node.criticality ? CRITICALITY[node.criticality] : "—"}${node.dora ? ` · ${norme.etichettaCritica()}` : ""}`,
+    ]);
     facts.push(["TIME", node.time ? TIME[node.time] : t("altro.ea.map.notRated")]); // i18n-ok: sigla
     if (node.end_of_support) facts.push([t("altro.ea.map.factEndOfSupport"), node.end_of_support]);
   }
@@ -551,7 +676,11 @@ function SelectionPanel({
     <>
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <Link to="/e/$key" params={{ key: node.key }} className="text-[12px] text-accent no-underline hover:underline">
+          <Link
+            to="/e/$key"
+            params={{ key: node.key }}
+            className="text-[12px] text-accent no-underline hover:underline"
+          >
             <CatalogId code={node.code} itemKey={node.key} />
           </Link>
           <h2 className="m-0 text-[20px] leading-tight font-bold">{node.name}</h2>
@@ -597,7 +726,8 @@ function SelectionPanel({
       <ImpactList
         title={t("altro.ea.map.listDependentsTitle")}
         hint={t("altro.regia.impactHint")}
-        levels={dependents} next={adj.dependencies}
+        levels={dependents}
+        next={adj.dependencies}
         byID={byID}
         onPick={onPick}
         csv={eaApi.impactCsvUrl(node.key || node.id, "dependents", depth)}
@@ -605,7 +735,8 @@ function SelectionPanel({
       <ImpactList
         title={t("altro.ea.map.listDependenciesTitle")}
         hint={t("altro.ea.map.listDependenciesHint")}
-        levels={dependencies} next={adj.dependents}
+        levels={dependencies}
+        next={adj.dependents}
         byID={byID}
         onPick={onPick}
         csv={eaApi.impactCsvUrl(node.key || node.id, "dependencies", depth)}
@@ -626,15 +757,17 @@ function ImpactList({
   title: string;
   hint: string;
   levels: Map<string, number>;
-  next:Map<string,string[]>;
+  next: Map<string, string[]>;
   byID: Map<string, GraphNode>;
   onPick: (id: string) => void;
   csv: string;
 }) {
   const t = useT();
   const norme = useNorme();
-  const [limit,setLimit]=useState(100);
- const rows = [...levels.entries()].filter(([, l]) => l > 0).sort((a, b) => a[1] - b[1] || (byID.get(a[0])?.name ?? "").localeCompare(byID.get(b[0])?.name ?? "", loc()));
+  const [limit, setLimit] = useState(100);
+  const rows = [...levels.entries()]
+    .filter(([, l]) => l > 0)
+    .sort((a, b) => a[1] - b[1] || (byID.get(a[0])?.name ?? "").localeCompare(byID.get(b[0])?.name ?? "", loc()));
   const apps = rows.filter(([id]) => byID.get(id)?.type === "application").length;
   return (
     <section className="flex flex-col gap-1.5">
@@ -650,29 +783,45 @@ function ImpactList({
         {title}
       </SectionTitle>
       <p className="m-0 text-[12px] text-muted">
-        {hint} {rows.length === 0 ? t("altro.regia.noneFound") : t("altro.ea.map.itemsSummary", { count: rows.length, apps })}
+        {hint}{" "}
+        {rows.length === 0 ? t("altro.regia.noneFound") : t("altro.ea.map.itemsSummary", { count: rows.length, apps })}
       </p>
       {rows.length > 0 && (
         <ol className="m-0 flex max-h-72 list-none flex-col overflow-y-auto p-0">
-          {rows.slice(0,limit).map(([id, l]) => {
+          {rows.slice(0, limit).map(([id, l]) => {
             const n = byID.get(id)!;
             return (
               <li key={id} className="flex items-baseline gap-2 border-b border-hair py-1 text-[12.5px]">
-                <span className="w-5 shrink-0 text-right font-mono text-[11px] text-muted" title={t("altro.ea.map.level")}>
+                <span
+                  className="w-5 shrink-0 text-right font-mono text-[11px] text-muted"
+                  title={t("altro.ea.map.level")}
+                >
                   {l}
                 </span>
                 <button className="min-w-0 flex-1 break-words text-left hover:text-accent" onClick={() => onPick(id)}>
                   {n.name}
-                  {l>1&&<span className="block text-[11px] text-muted">{t("altro.regia.via")} {byID.get(next.get(id)?.find(p=>levels.get(p)===l-1)??"")?.name}</span>}
+                  {l > 1 && (
+                    <span className="block text-[11px] text-muted">
+                      {t("altro.regia.via")} {byID.get(next.get(id)?.find((p) => levels.get(p) === l - 1) ?? "")?.name}
+                    </span>
+                  )}
                 </button>
                 <span className="shrink-0 text-[11px] text-muted">{n.type_name}</span>
-                {n.dora && <span className="shrink-0 border border-flag px-1 text-[10px] font-semibold text-flag">{norme.etichettaCritica()}</span>}
+                {n.dora && (
+                  <span className="shrink-0 border border-flag px-1 text-[10px] font-semibold text-flag">
+                    {norme.etichettaCritica()}
+                  </span>
+                )}
               </li>
             );
           })}
         </ol>
       )}
-      {rows.length>limit&&<button className="text-accent underline" onClick={()=>setLimit(n=>n+100)}>{t("altro.regia.further")} · {limit}/{rows.length}</button>}
+      {rows.length > limit && (
+        <button className="text-accent underline" onClick={() => setLimit((n) => n + 100)}>
+          {t("altro.regia.further")} · {limit}/{rows.length}
+        </button>
+      )}
     </section>
   );
 }

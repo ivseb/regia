@@ -5,10 +5,12 @@ import type it from "../it/configurazione-valutazione-uscite";
 export default {
   "configurazione.reviewUscite.riepilogo": "When concluded it writes in the fields: {fields}.",
   "configurazione.reviewUscite.titolo": "What it writes on the item",
-  "configurazione.reviewUscite.aiuto": "When the review is concluded it can fill in a field of the request, project or work package by itself. Nobody has to copy the outcome by hand, and process rules can react to the conclusion.",
+  "configurazione.reviewUscite.aiuto":
+    "When the review is concluded it can fill in a field of the request, project or work package by itself. Nobody has to copy the outcome by hand, and process rules can react to the conclusion.",
   "configurazione.reviewUscite.nulla": "For now the review writes nothing.",
   "configurazione.reviewUscite.aggiungi": "Add a field to write",
-  "configurazione.reviewUscite.nessunCampo": "No suitable fields: add them under Configuration, Fields, on the item type of the review.",
+  "configurazione.reviewUscite.nessunCampo":
+    "No suitable fields: add them under Configuration, Fields, on the item type of the review.",
   "configurazione.reviewUscite.quandoConclude": "When the review is concluded, write in the field",
   "configurazione.reviewUscite.valore": "the value:",
   "configurazione.reviewUscite.campo": "Field to write (entry {n})",

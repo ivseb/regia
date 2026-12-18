@@ -45,7 +45,10 @@ test("due responsabili, due titoli, stesso BR e revisioni concorrenti", async ({
   const changes = { ...edited, target: key, revision: 1 };
   const newer = {
     ...changes,
-    document: { ...edited.document, sources: [{ id: 1, text: "Importo aggiornato per la seconda volta" }, ...sources.slice(1)] },
+    document: {
+      ...edited.document,
+      sources: [{ id: 1, text: "Importo aggiornato per la seconda volta" }, ...sources.slice(1)],
+    },
   };
   const results = await Promise.all([submit(owner.req, changes), submit(owner.req, newer)]);
   expect(results.map((x) => x.status).sort()).toEqual(["review", "saved"]);
@@ -76,7 +79,9 @@ test("importazione T0 e prova annullata nella pagina di progetto", async ({ page
   const file = {
     name: "BR - " + name + ".txt",
     mimeType: "text/plain",
-    buffer: Buffer.from(name + "\nLa polizza deve includere la copertura per eventi atmosferici sul canale agenti. " + name),
+    buffer: Buffer.from(
+      name + "\nLa polizza deve includere la copertura per eventi atmosferici sul canale agenti. " + name,
+    ),
   };
   await box.locator('input[accept*="docx"]').setInputFiles(file);
   await expect(box.getByText("Progetto esistente, se noto")).toHaveCount(0);

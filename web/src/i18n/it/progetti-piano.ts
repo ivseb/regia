@@ -22,9 +22,11 @@ export default {
   "progetti.piano.modeLabel": "Modo di consegna",
   "progetti.piano.markerRegulatory": "scadenza normativa",
   "progetti.piano.markerDesired": "data desiderata",
-  "progetti.piano.helpEdit": "Trascina una barra per spostarla, tira i bordi per allungarla: chi dipende da lei slitta a cascata. Il rombo è una milestone.",
+  "progetti.piano.helpEdit":
+    "Trascina una barra per spostarla, tira i bordi per allungarla: chi dipende da lei slitta a cascata. Il rombo è una milestone.",
   "progetti.piano.helpReadOnly": "Puoi guardare il piano, non modificarlo. Il rombo è una milestone.",
-  "progetti.piano.helpCritical": "Il percorso critico è in nero; le frecce rosse tratteggiate sono dipendenze non rispettate.",
+  "progetti.piano.helpCritical":
+    "Il percorso critico è in nero; le frecce rosse tratteggiate sono dipendenze non rispettate.",
   "progetti.piano.addWp": "Aggiungi work package",
   "progetti.piano.addMilestone": "Aggiungi milestone",
   "progetti.piano.addActivity": "Aggiungi attività",

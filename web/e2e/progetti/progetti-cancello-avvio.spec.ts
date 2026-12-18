@@ -8,11 +8,17 @@ type Phase = { id: string; name: string };
 
 test("«Avvia» dietro un cancello da chiedere è bloccato e porta al piano", async ({ page, playwright, baseURL }) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const project = await call<{ key: string }>(req, "POST", "/api/v1/projects", { title: uniq("Cancello all'avvio"), template: "mixed" });
+  const project = await call<{ key: string }>(req, "POST", "/api/v1/projects", {
+    title: uniq("Cancello all'avvio"),
+    template: "mixed",
+  });
   const phases = (await call<{ phases: Phase[] }>(req, "GET", `/api/v1/projects/${project.key}/plan`)).phases;
   await call(req, "PATCH", `/api/v1/plan-phases/${phases[0].id}`, { gate_enabled: true });
   const wp = await call<{ key: string }>(req, "POST", `/api/v1/projects/${project.key}/items`, {
-    kind: "work_package", title: "Realizzazione portale", delivery_mode: "waterfall", phase_id: phases[1].id,
+    kind: "work_package",
+    title: "Realizzazione portale",
+    delivery_mode: "waterfall",
+    phase_id: phases[1].id,
   });
   await req.dispose();
 
@@ -25,8 +31,13 @@ test("«Avvia» dietro un cancello da chiedere è bloccato e porta al piano", as
   await expect(page.getByTestId("passaggio-scavalca").first()).toContainText("d'ufficio");
   await avvia.click();
   await expect(page.getByTestId("ufficio-scavalca")).toContainText("Stai agendo d'ufficio");
-  await page.locator("form", { has: page.getByTestId("ufficio-scavalca") }).getByRole("button", { name: "Annulla" }).click();
-  const motivo = page.getByText(`La fase «${phases[0].name}» ha un cancello da approvare prima di andare avanti: l'approvazione non è ancora stata chiesta.`);
+  await page
+    .locator("form", { has: page.getByTestId("ufficio-scavalca") })
+    .getByRole("button", { name: "Annulla" })
+    .click();
+  const motivo = page.getByText(
+    `La fase «${phases[0].name}» ha un cancello da approvare prima di andare avanti: l'approvazione non è ancora stata chiesta.`,
+  );
   await expect(motivo.first()).toBeVisible();
   await page.getByRole("button", { name: "Chiedi l'approvazione del cancello" }).first().click();
   await expect(page).toHaveURL(new RegExp(`/progetti/${project.key}/piano`));

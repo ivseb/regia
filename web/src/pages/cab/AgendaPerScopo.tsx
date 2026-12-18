@@ -7,7 +7,8 @@ import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
 
 /** Lo scopo noto di un punto; un punto senza scopo (server vecchio) è una decisione. */
-export const purposeOf = (p: string | undefined): Purpose => (PURPOSES as readonly string[]).includes(p ?? "") ? (p as Purpose) : "decisione";
+export const purposeOf = (p: string | undefined): Purpose =>
+  (PURPOSES as readonly string[]).includes(p ?? "") ? (p as Purpose) : "decisione";
 
 export type Gruppo<T> = { purpose: Purpose; items: T[]; first: number };
 
@@ -49,14 +50,36 @@ export function esitoScopo(purpose: string | undefined, outcome: string): Key | 
 
 /** Gli esiti che il punto ammette senza passare dal modulo delle condizioni: approvata, respinta e rinviata. */
 const SCELTE: Partial<Record<Purpose, { outcome: string; primary?: boolean; danger?: boolean; reason?: boolean }[]>> = {
-  revisione_a_posteriori: [{ outcome: "approved", primary: true }, { outcome: "rejected", danger: true, reason: true }, { outcome: "deferred", reason: true }],
-  campione: [{ outcome: "approved", primary: true }, { outcome: "rejected", danger: true, reason: true }, { outcome: "deferred", reason: true }],
-  ratifica: [{ outcome: "approved", primary: true }, { outcome: "rejected", danger: true, reason: true }, { outcome: "deferred", reason: true }],
-  revoca: [{ outcome: "approved", danger: true }, { outcome: "rejected", primary: true, reason: true }, { outcome: "deferred", reason: true }],
+  revisione_a_posteriori: [
+    { outcome: "approved", primary: true },
+    { outcome: "rejected", danger: true, reason: true },
+    { outcome: "deferred", reason: true },
+  ],
+  campione: [
+    { outcome: "approved", primary: true },
+    { outcome: "rejected", danger: true, reason: true },
+    { outcome: "deferred", reason: true },
+  ],
+  ratifica: [
+    { outcome: "approved", primary: true },
+    { outcome: "rejected", danger: true, reason: true },
+    { outcome: "deferred", reason: true },
+  ],
+  revoca: [
+    { outcome: "approved", danger: true },
+    { outcome: "rejected", primary: true, reason: true },
+    { outcome: "deferred", reason: true },
+  ],
 };
 
 /** I pulsanti di decisione di un punto che non è una decisione di approvazione. */
-export function EsitiScopo({ purpose, quorumReached, pending, attempt, setMode }: {
+export function EsitiScopo({
+  purpose,
+  quorumReached,
+  pending,
+  attempt,
+  setMode,
+}: {
   purpose: Purpose;
   quorumReached: boolean;
   pending: boolean;

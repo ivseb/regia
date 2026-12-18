@@ -3,7 +3,8 @@ import type it from "../it/identita";
 
 export default {
   "identita.sim.title": "Simulate a group change",
-  "identita.sim.intro": "Select an active person. Pick the group to leave, the group to join, or both for a transfer. You can model a hypothetical mapping to a local group. The company directory is never contacted.",
+  "identita.sim.intro":
+    "Select an active person. Pick the group to leave, the group to join, or both for a transfer. You can model a hypothetical mapping to a local group. The company directory is never contacted.",
   "identita.sim.filter": "Search by name or email",
   "identita.sim.member": "Person to check",
   "identita.sim.choose": "Choose a person",
@@ -22,24 +23,35 @@ export default {
   "identita.sim.beforeRoles": "Item assignments before the change",
   "identita.sim.afterRoles": "Item assignments after the change",
   "identita.tab": "Company identity",
-  "identita.intro": "The company IdP (Entra ID, Okta, Kanidm) governs who gets in and which groups they belong to. People who come in this way get no roles, only those of the mapped groups, and see only what they have a role on.",
-  "identita.oidcOff": "OIDC single sign-on is not configured on this instance: creation at first sign-in and the groups claim have no effect until the REGIA_OIDC_* variables are set. SCIM works anyway.",
-  "identita.allMembersWarning": "Warning: the “All members” group has these roles: {roles}. Everyone who comes in from the IdP gets them too, external people included.",
-  "identita.onlyViewer": { one: "{count} person has “Reader” assigned directly as their only role, the old default for invitations: check whether they really need it.", other: "{count} people have “Reader” assigned directly as their only role, the old default for invitations: check whether they really need it." },
+  "identita.intro":
+    "The company IdP (Entra ID, Okta, Kanidm) governs who gets in and which groups they belong to. People who come in this way get no roles, only those of the mapped groups, and see only what they have a role on.",
+  "identita.oidcOff":
+    "OIDC single sign-on is not configured on this instance: creation at first sign-in and the groups claim have no effect until the REGIA_OIDC_* variables are set. SCIM works anyway.",
+  "identita.allMembersWarning":
+    "Warning: the “All members” group has these roles: {roles}. Everyone who comes in from the IdP gets them too, external people included.",
+  "identita.onlyViewer": {
+    one: "{count} person has “Reader” assigned directly as their only role, the old default for invitations: check whether they really need it.",
+    other:
+      "{count} people have “Reader” assigned directly as their only role, the old default for invitations: check whether they really need it.",
+  },
   "identita.onlyViewerLink": "Go to members",
   "identita.firstLogin": "First sign-in",
   "identita.provisioning": "Create the member at first sign-in with the IdP",
-  "identita.provisioningHelp": "It needs an email verified by the IdP with an allowed domain, or at least one IdP group mapped here. The member starts with no roles.",
+  "identita.provisioningHelp":
+    "It needs an email verified by the IdP with an allowed domain, or at least one IdP group mapped here. The member starts with no roles.",
   "identita.domains": "Allowed email domains",
   "identita.domainsPlaceholder": "example.com",
   "identita.domainsHelp": "One per line. People with another domain get in only if they are in a mapped group.",
   "identita.claim": "Groups claim",
-  "identita.claimHelp": "The name of the ID token claim with the groups (usually groups). If the IdP sends it only with a dedicated scope, add it to REGIA_OIDC_SCOPES.",
+  "identita.claimHelp":
+    "The name of the ID token claim with the groups (usually groups). If the IdP sends it only with a dedicated scope, add it to REGIA_OIDC_SCOPES.",
   "identita.saved": "Settings saved.",
   "identita.groups": "IdP groups",
-  "identita.groupsHelp": "An IdP group counts only if it is mapped to a Regia group. The mapped Regia group becomes governed by the IdP: membership can no longer be changed by hand, roles can.",
+  "identita.groupsHelp":
+    "An IdP group counts only if it is mapped to a Regia group. The mapped Regia group becomes governed by the IdP: membership can no longer be changed by hand, roles can.",
   "identita.sourceScim": "Source of groups: SCIM (there is an active token). The claim at sign-in is not used.",
-  "identita.sourceClaim": "Source of groups: the “{claim}” claim at every sign-in. If the claim is missing, groups are left as they are.",
+  "identita.sourceClaim":
+    "Source of groups: the “{claim}” claim at every sign-in. If the claim is missing, groups are left as they are.",
   "identita.source.scim": "SCIM",
   "identita.source.oidc": "seen at sign-in",
   "identita.source.manual": "added by hand",
@@ -49,12 +61,14 @@ export default {
   "identita.mapToPlaceholder": "Map to a Regia group…",
   "identita.forget": "Forget",
   "identita.forgetConfirm": "Confirm: its mappings are removed",
-  "identita.noGroups": "No groups yet: they appear at the first sign-in or the first SCIM sync, or you can add them here.",
+  "identita.noGroups":
+    "No groups yet: they appear at the first sign-in or the first SCIM sync, or you can add them here.",
   "identita.externalId": "Identifier in the IdP (name or object ID)",
   "identita.displayName": "Display name",
   "identita.addGroup": "Add group",
   "identita.scim": "SCIM provisioning",
-  "identita.scimHelp": "With SCIM the IdP creates people, suspends them when they leave and keeps groups up to date, without waiting for them to sign in. Deactivation in the IdP suspends the member and closes sessions and tokens at once.",
+  "identita.scimHelp":
+    "With SCIM the IdP creates people, suspends them when they leave and keeps groups up to date, without waiting for them to sign in. Deactivation in the IdP suspends the member and closes sessions and tokens at once.",
   "identita.scimURL": "Base URL to give the IdP",
   "identita.tokens": "SCIM tokens",
   "identita.tokenOnce": "SCIM token: copy it now, it won't be shown again",

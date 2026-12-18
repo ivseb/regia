@@ -5,8 +5,10 @@ import type { Source } from "../types";
 export default {
   "sostituti.title": "Quando sei assente",
   "sostituti.titleOther": "Quando {name} è assente",
-  "sostituti.intro": "Se vai in ferie o sei via per qualche giorno, scegli chi decide al posto tuo. In quel periodo le tue approvazioni arrivano anche al sostituto, che le trova nella sua casella con il tuo nome. Tu puoi sempre decidere lo stesso.",
-  "sostituti.introOther": "Scegli chi decide al posto di {name} quando è assente. In quel periodo le sue approvazioni arrivano anche al sostituto, che le trova nella sua casella con il nome di {name}.",
+  "sostituti.intro":
+    "Se vai in ferie o sei via per qualche giorno, scegli chi decide al posto tuo. In quel periodo le tue approvazioni arrivano anche al sostituto, che le trova nella sua casella con il tuo nome. Tu puoi sempre decidere lo stesso.",
+  "sostituti.introOther":
+    "Scegli chi decide al posto di {name} quando è assente. In quel periodo le sue approvazioni arrivano anche al sostituto, che le trova nella sua casella con il nome di {name}.",
 
   "sostituti.form.title": "Nomina un sostituto",
   "sostituti.form.who": "Chi ti sostituisce",
@@ -20,14 +22,17 @@ export default {
   "sostituti.form.saving": "Salvataggio…",
   "sostituti.form.missing": "Scegli il sostituto e le date.",
   "sostituti.scope.approvals.label": "Solo approvazioni",
-  "sostituti.scope.approvals.hint": "Decide al posto tuo i passi di approvazione che aspettano te: richieste, budget, timesheet e gli altri. Non presiede le sedute e non vota al posto tuo negli organi: per quelli cambia il ruolo in «Organi e sedute».",
+  "sostituti.scope.approvals.hint":
+    "Decide al posto tuo i passi di approvazione che aspettano te: richieste, budget, timesheet e gli altri. Non presiede le sedute e non vota al posto tuo negli organi: per quelli cambia il ruolo in «Organi e sedute».",
   "sostituti.scope.short.approvals": "solo approvazioni",
   "sostituti.scope.short.all": "tutto",
 
   "sostituti.saved": "Fatto: {name} sostituisce dal {from} al {to}. Gli abbiamo mandato un avviso.",
-  "sostituti.warning.absent_is_substitute": "Attenzione: in questi giorni chi si assenta sostituisce {name} (dal {from} al {to}). Le approvazioni di {name} non passano a {substitute}: se serve, nomina un altro sostituto per {name}.",
+  "sostituti.warning.absent_is_substitute":
+    "Attenzione: in questi giorni chi si assenta sostituisce {name} (dal {from} al {to}). Le approvazioni di {name} non passano a {substitute}: se serve, nomina un altro sostituto per {name}.",
   // Separazione dei passi (engine/approval/sostituti_iter.go).
-  "sostituti.warning.shared_iter": "Attenzione: {substitute} e {absent} decidono passi diversi della stessa approvazione ({keys}). Da sostituto {substitute} potrà decidere un solo passo: l'altro resterà agli altri del passo o al loro sostituto.",
+  "sostituti.warning.shared_iter":
+    "Attenzione: {substitute} e {absent} decidono passi diversi della stessa approvazione ({keys}). Da sostituto {substitute} potrà decidere un solo passo: l'altro resterà agli altri del passo o al loro sostituto.",
 
   "sostituti.absences.title": "Le tue assenze",
   "sostituti.absences.titleOther": "Assenze di {name}",

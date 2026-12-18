@@ -8,7 +8,8 @@ export default {
   "progetti.programmi.title": "Programmi",
   "progetti.programmi.new": "Nuovo programma",
   "progetti.programmi.emptyTitle": "Nessun programma",
-  "progetti.programmi.emptyText": "Un programma raggruppa più progetti con un obiettivo comune e ne mostra i numeri insieme.",
+  "progetti.programmi.emptyText":
+    "Un programma raggruppa più progetti con un obiettivo comune e ne mostra i numeri insieme.",
   "progetti.programmi.form": "Nuovo programma",
   "progetti.programmi.name": "Nome del programma",
   "progetti.programmi.description": "Descrizione (facoltativa)",
@@ -26,7 +27,10 @@ export default {
   "progetti.programmi.lateCount": { one: "{count} in ritardo", other: "{count} in ritardo" },
   "progetti.programmi.onTime": "Nessuno",
   "progetti.programmi.loadError": "L'elenco dei programmi non si è caricato.",
-  "progetti.programmi.overview.progressSub": { one: "{count} progetto nel programma", other: "{count} progetti nel programma" },
+  "progetti.programmi.overview.progressSub": {
+    one: "{count} progetto nel programma",
+    other: "{count} progetti nel programma",
+  },
   "progetti.programmi.overview.dates": "Date previste",
   "progetti.programmi.overview.baselineEnd": "Fine in baseline: {date}",
   "progetti.programmi.overview.claims": "SAL da accettare",
@@ -35,7 +39,8 @@ export default {
   "progetti.programmi.overview.conflictsNone": "Nessuno",
   "progetti.programmi.overview.lateWp": "Work package in ritardo",
   "progetti.programmi.overview.blocked": "Dipendenze bloccate",
-  "progetti.programmi.empty": "Il programma non ha ancora progetti. Si collegano dalle impostazioni di ciascun progetto.",
+  "progetti.programmi.empty":
+    "Il programma non ha ancora progetti. Si collegano dalle impostazioni di ciascun progetto.",
   "progetti.programmi.table.title": "Progetti del programma",
   "progetti.programmi.table.project": "Progetto",
   "progetti.programmi.table.pm": "PM",
@@ -48,7 +53,8 @@ export default {
   "progetti.programmi.table.noPm": "Senza PM",
   "progetti.programmi.table.onBaseline": "in linea",
   "progetti.programmi.roadmap.title": "Roadmap dei progetti",
-  "progetti.programmi.roadmap.aria": "Roadmap: una riga per progetto, con la barra dall'inizio alla fine prevista e le milestone",
+  "progetti.programmi.roadmap.aria":
+    "Roadmap: una riga per progetto, con la barra dall'inizio alla fine prevista e le milestone",
   "progetti.programmi.roadmap.axis": "Mesi",
   "progetti.programmi.roadmap.today": "Oggi",
   "progetti.programmi.roadmap.noDates": "senza date",

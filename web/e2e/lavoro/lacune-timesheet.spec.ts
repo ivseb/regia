@@ -20,7 +20,10 @@ async function prepara(playwright: Parameters<typeof apiAs>[0], baseURL: string)
   await call(admin.req, "POST", "/api/v1/teams", { name: team });
   const spaces = await call(admin.req, "GET", "/api/v1/work/spaces");
   const space = spaces.items.find((s: { team: string }) => s.team === team).key as string;
-  const item = await call(admin.req, "POST", `/api/v1/work/spaces/${space}/items`, { type: "story", title: "Lavoro del timesheet" });
+  const item = await call(admin.req, "POST", `/api/v1/work/spaces/${space}/items`, {
+    type: "story",
+    title: "Lavoro del timesheet",
+  });
   const dev = await apiAs(playwright, baseURL, "dev");
   // Un altro test può aver già inviato la stessa settimana di Anna: se è bloccata se ne sceglie un'altra.
   let week = pastWeek();
@@ -34,13 +37,20 @@ async function prepara(playwright: Parameters<typeof apiAs>[0], baseURL: string)
   return { admin, dev, week };
 }
 
-test("la settimana inviata è tra le approvazioni e le notifiche di chi approva, e si approva dal timesheet", async ({ page, playwright, baseURL }) => {
+test("la settimana inviata è tra le approvazioni e le notifiche di chi approva, e si approva dal timesheet", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { admin, dev, week } = await prepara(playwright, baseURL!);
 
   await login(page, "admin");
   // Notifiche: l'invio compare, senza un elemento a cui legarsi.
   await page.goto("/notifiche");
-  const avviso = page.getByRole("link").filter({ hasText: /Anna Moretti ha inviato/ }).first();
+  const avviso = page
+    .getByRole("link")
+    .filter({ hasText: /Anna Moretti ha inviato/ })
+    .first();
   await expect(avviso).toBeVisible();
   await expect(avviso).toContainText(/timesheet/i);
 
@@ -63,9 +73,18 @@ test("la settimana inviata è tra le approvazioni e le notifiche di chi approva,
 
   // La richiesta è uscita dall'inbox e la persona ha l'avviso dell'esito.
   const inbox = await call(admin.req, "GET", "/api/v1/approvals/inbox");
-  expect(inbox.items.some((i: { timesheet_week: string | null; title: string }) => i.timesheet_week === week && i.title === "Anna Moretti")).toBe(false);
+  expect(
+    inbox.items.some(
+      (i: { timesheet_week: string | null; title: string }) => i.timesheet_week === week && i.title === "Anna Moretti",
+    ),
+  ).toBe(false);
   const avvisi = await call(dev.req, "GET", "/api/v1/notifications");
-  expect(avvisi.items.some((n: { kind: string; payload: { event?: string; week?: string } }) => n.kind === "timesheet" && n.payload.event === "approved" && n.payload.week === week)).toBe(true);
+  expect(
+    avvisi.items.some(
+      (n: { kind: string; payload: { event?: string; week?: string } }) =>
+        n.kind === "timesheet" && n.payload.event === "approved" && n.payload.week === week,
+    ),
+  ).toBe(true);
   await admin.req.dispose();
   await dev.req.dispose();
 });
@@ -73,14 +92,30 @@ test("la settimana inviata è tra le approvazioni e le notifiche di chi approva,
 test("respingere chiede il motivo e la persona lo legge", async ({ playwright, baseURL }) => {
   const { admin, dev, week } = await prepara(playwright, baseURL!);
   const member = dev.me.active_tenant!.member_id;
-  const senzaMotivo = await admin.req.fetch("/api/v1/work/timesheet/decide", { method: "POST", data: { member, week, approve: false } });
+  const senzaMotivo = await admin.req.fetch("/api/v1/work/timesheet/decide", {
+    method: "POST",
+    data: { member, week, approve: false },
+  });
   expect(senzaMotivo.status()).toBe(422);
-  const risposta = await call(admin.req, "POST", "/api/v1/work/timesheet/decide", { member, week, approve: false, comment: "Manca il giovedì" });
+  const risposta = await call(admin.req, "POST", "/api/v1/work/timesheet/decide", {
+    member,
+    week,
+    approve: false,
+    comment: "Manca il giovedì",
+  });
   expect(risposta.status).toBe("rejected");
   const avvisi = await call(dev.req, "GET", "/api/v1/notifications");
-  expect(avvisi.items.some((n: { kind: string; payload: { event?: string; comment?: string } }) => n.kind === "timesheet" && n.payload.event === "rejected" && n.payload.comment === "Manca il giovedì")).toBe(true);
+  expect(
+    avvisi.items.some(
+      (n: { kind: string; payload: { event?: string; comment?: string } }) =>
+        n.kind === "timesheet" && n.payload.event === "rejected" && n.payload.comment === "Manca il giovedì",
+    ),
+  ).toBe(true);
   // Chi ha inviato non decide la propria settimana, nemmeno dal passo del motore.
-  const propria = await dev.req.fetch("/api/v1/work/timesheet/decide", { method: "POST", data: { member, week, approve: true } });
+  const propria = await dev.req.fetch("/api/v1/work/timesheet/decide", {
+    method: "POST",
+    data: { member, week, approve: true },
+  });
   expect(propria.status()).toBe(422);
   await admin.req.dispose();
   await dev.req.dispose();
@@ -96,6 +131,11 @@ test("a 375 px approvazioni e notifiche non scorrono in orizzontale", async ({ p
   await expect(page.getByRole("link", { name: /Timesheet di Anna Moretti/ }).first()).toBeVisible();
   await expectNoHorizontalScroll(page);
   await page.goto("/notifiche");
-  await expect(page.getByRole("link").filter({ hasText: /Anna Moretti ha inviato/ }).first()).toBeVisible();
+  await expect(
+    page
+      .getByRole("link")
+      .filter({ hasText: /Anna Moretti ha inviato/ })
+      .first(),
+  ).toBeVisible();
   await expectNoHorizontalScroll(page);
 });

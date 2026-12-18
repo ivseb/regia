@@ -20,7 +20,8 @@ export default {
   "chifacosa.offModules": "Modules that are off do not count: {names}.",
   "chifacosa.modulesLink": "Modules",
   "chifacosa.moduleTitle": "Who will work in “{name}”?",
-  "chifacosa.moduleHint": "The module is on. Nobody has the role for these actions yet: assign it now or later from People → Who does what.",
+  "chifacosa.moduleHint":
+    "The module is on. Nobody has the role for these actions yet: assign it now or later from People → Who does what.",
   "chifacosa.nobodyBlocking": "Nobody: the work stops",
   "chifacosa.nobodyAdvised": "Nobody: left to the administrators",
   "chifacosa.people": { one: "{count} person", other: "{count} people" },
@@ -28,7 +29,8 @@ export default {
   "chifacosa.pm.some": { one: "{count} person leads open projects", other: "{count} people lead open projects" },
   "chifacosa.pm.person": { one: "{name} (1 project)", other: "{name} ({count} projects)" },
   "chifacosa.pm.none": "Nobody leads an open project",
-  "chifacosa.pm.how": "The project manager is not an organization role: you choose it in each project. To work on one, a person needs the \"Editor\" role (or another that lets them edit items).",
+  "chifacosa.pm.how":
+    'The project manager is not an organization role: you choose it in each project. To work on one, a person needs the "Editor" role (or another that lets them edit items).',
   "chifacosa.pm.link": "Go to projects",
   "chifacosa.roles": "With the role {roles}.",
   "chifacosa.noRoles": "No role grants this permission.",

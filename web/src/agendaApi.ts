@@ -36,7 +36,14 @@ export type SlotsResult = {
   holidays: { date: string; name: string }[];
   skipped: number;
 };
-export type SlotMove = { meeting_id: string; from: string; to: string; bookings: number; is_holiday: boolean; holiday?: string };
+export type SlotMove = {
+  meeting_id: string;
+  from: string;
+  to: string;
+  bookings: number;
+  is_holiday: boolean;
+  holiday?: string;
+};
 export type SlotsMoveResult = { moves: SlotMove[]; bookings: number; notified: number };
 
 /** Finestre ricorrenti: weekday da 1 (lunedì) a 7 (domenica), time «HH:MM» nel fuso dell'organizzazione. */
@@ -136,12 +143,23 @@ export const agendaApi = {
   cancelSlot: (meeting: string, reason: string) => call<Slot>("POST", `${mp(meeting)}/slot/cancel`, { reason }),
   elementBookings: (ref: string) => call<{ items: Booking[] }>("GET", `/governance/bookings?element=${q(ref)}`),
   meetingBookings: (meeting: string) => call<MeetingBookings>("GET", `${mp(meeting)}/bookings`),
-  book: (meeting: string, input: { element: string; note?: string; attachment_ids?: string[] }) => call<Booking>("POST", `${mp(meeting)}/bookings`, input),
-  cancel: (meeting: string, booking: string, reason = "") => call<Booking>("POST", `${mp(meeting)}/bookings/${q(booking)}/cancel`, { reason }),
+  book: (meeting: string, input: { element: string; note?: string; attachment_ids?: string[] }) =>
+    call<Booking>("POST", `${mp(meeting)}/bookings`, input),
+  cancel: (meeting: string, booking: string, reason = "") =>
+    call<Booking>("POST", `${mp(meeting)}/bookings/${q(booking)}/cancel`, { reason }),
   promise: (meeting: string, booking: string, input: { promised_at: string; note?: string }) =>
     call<Booking>("POST", `${mp(meeting)}/bookings/${q(booking)}/promise`, input),
-  deliver: (meeting: string, booking: string, input: { note?: string; page?: string }) => call<Booking>("POST", `${mp(meeting)}/bookings/${q(booking)}/deliver`, input),
+  deliver: (meeting: string, booking: string, input: { note?: string; page?: string }) =>
+    call<Booking>("POST", `${mp(meeting)}/bookings/${q(booking)}/deliver`, input),
 };
 
 /** Dopo un'azione sull'agenda si ricaricano finestre, prenotazioni, «Da fare» e le sedute. */
-export const AGENDA_KEYS = [["agenda"], ["meeting"], ["meetings"], ["bodies"], ["todo"], ["element"], ["activity"]] as const;
+export const AGENDA_KEYS = [
+  ["agenda"],
+  ["meeting"],
+  ["meetings"],
+  ["bodies"],
+  ["todo"],
+  ["element"],
+  ["activity"],
+] as const;

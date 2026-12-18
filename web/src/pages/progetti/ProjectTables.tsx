@@ -31,7 +31,11 @@ function BaselineCell({ i, hasBaseline }: { i: PlanItem; hasBaseline: boolean })
   return (
     <span className="tabular whitespace-nowrap">
       {range({ start: i.baseline_start, end: i.baseline_end }, none)}
-      {v != null && v !== 0 && <span className={`ml-2 font-semibold ${v > 0 ? "text-danger" : "text-muted"}`}>{t("progetti.baseline.shift", { sign: v > 0 ? "+" : "−", count: Math.abs(v) })}</span>}
+      {v != null && v !== 0 && (
+        <span className={`ml-2 font-semibold ${v > 0 ? "text-danger" : "text-muted"}`}>
+          {t("progetti.baseline.shift", { sign: v > 0 ? "+" : "−", count: Math.abs(v) })}
+        </span>
+      )}
     </span>
   );
 }
@@ -51,11 +55,15 @@ function NextStep({ i, activities }: { i: PlanItem; activities: number }) {
       {text}
     </Link>
   );
-  if (i.state_category === "done" || i.state_category === "cancelled") return <span className="text-muted">{t("progetti.common.none")}</span>;
+  if (i.state_category === "done" || i.state_category === "cancelled")
+    return <span className="text-muted">{t("progetti.common.none")}</span>;
   if (!i.delivery_mode) return link(t("progetti.tables.next.chooseMode"));
-  if (i.delivery_mode === "supplier") return i.supplier_id ? link(t("progetti.tables.next.claims")) : link(t("progetti.tables.next.chooseSupplier"));
+  if (i.delivery_mode === "supplier")
+    return i.supplier_id ? link(t("progetti.tables.next.claims")) : link(t("progetti.tables.next.chooseSupplier"));
   if (i.delivery_mode === "waterfall")
-    return activities > 0 ? link(t("progetti.tables.next.activities", { count: activities })) : link(t("progetti.tables.next.addActivities"));
+    return activities > 0
+      ? link(t("progetti.tables.next.activities", { count: activities }))
+      : link(t("progetti.tables.next.addActivities"));
   // Agile: il lavoro si fa sull'epic della board del team, dopo che il team ha accettato.
   if (i.epics.length > 0) return link(t("progetti.tables.next.board", { key: i.epics[0].key }), i.epics[0].key);
   if (!i.team_id && !i.assignee_id) return link(t("progetti.tables.next.chooseTeam"));
@@ -76,7 +84,8 @@ function AddWorkPackage({ refKey }: { refKey: string }) {
   const [title, setTitle] = useState("");
   const [mode, setMode] = useState<DeliveryMode>("agile");
   const add = useInvioUnico({
-    mutationFn: () => projectsApi.createItem(refKey, { kind: "work_package", title: title.trim(), delivery_mode: mode }),
+    mutationFn: () =>
+      projectsApi.createItem(refKey, { kind: "work_package", title: title.trim(), delivery_mode: mode }),
     onSuccess: () => {
       setTitle("");
       qc.invalidateQueries({ queryKey: projectKeys.plan(refKey) });
@@ -143,7 +152,8 @@ export function WorkPackagesTab({ refKey }: { refKey: string }) {
       </div>
     );
   const acts = new Map<string, number>();
-  for (const x of plan.items) if (x.kind === "plan_activity" && x.parent_id) acts.set(x.parent_id, (acts.get(x.parent_id) ?? 0) + 1);
+  for (const x of plan.items)
+    if (x.kind === "plan_activity" && x.parent_id) acts.set(x.parent_id, (acts.get(x.parent_id) ?? 0) + 1);
   const phase = new Map(plan.phases.map((p) => [p.id, p.name]));
   const items = all.filter((i) => !mode || i.delivery_mode === mode);
   const none = t("progetti.common.none");
@@ -170,52 +180,54 @@ export function WorkPackagesTab({ refKey }: { refKey: string }) {
         <>
           {/* La colonna centrale è stretta accanto al pannello laterale: la tabella scorre qui dentro invece di finirci sotto. */}
           <div className="hidden min-w-0 overflow-x-auto md:block">
-          <table className="w-full border-collapse text-[13px]" aria-label={t("progetti.tables.wpList")}>
-            <thead>
-              <tr>
-                <th className={th}>{t("progetti.tables.title")}</th>
-                <th className={th}>{t("progetti.tables.phase")}</th>
-                <th className={th}>{t("progetti.tables.mode")}</th>
-                <th className={th}>{t("progetti.tables.owner")}</th>
-                <th className={th}>{t("progetti.tables.progress")}</th>
-                <th className={th}>{t("progetti.tables.planned")}</th>
-                <th className={th}>{t("progetti.tables.baseline")}</th>
-                <th className={th}>{t("progetti.tables.state")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((i) => (
-                <tr key={i.id}>
-                  <td className={`${td} min-w-[200px]`}>
-                    <ItemLink itemKey={i.key} title={i.title} className="font-semibold" />
-                    <span className="block text-[12.5px]">
-                      <span className="text-muted">{t("progetti.tables.next.column")}: </span>
-                      <NextStep i={i} activities={acts.get(i.id) ?? 0} />
-                    </span>
-                    {/* SAL da accettare e conflitti sull'applicazione: sotto il titolo, così la tabella sta nella colonna. */}
-                    {(i.claims_pending > 0 || (i.conflicts?.length ?? 0) > 0) && (
-                      <span className="mt-1 flex flex-wrap gap-1.5">
-                        <PendingChip count={i.claims_pending} />
-                        <ConflictChip conflicts={i.conflicts ?? []} />
-                      </span>
-                    )}
-                  </td>
-                  <td className={td}>{(i.phase_id && phase.get(i.phase_id)) || t("progetti.common.noPhase")}</td>
-                  <td className={td}>{modeOf(i)}</td>
-                  <td className={td}>{owner(i)}</td>
-                  <td className={`${td} min-w-[110px]`}>
-                    <div className="flex items-center gap-2">
-                      <ProgressBar percent={i.progress} />
-                      <span className="tabular w-9 shrink-0 text-right">{Math.round(i.progress)}%</span>
-                    </div>
-                  </td>
-                  <td className={`${td} tabular whitespace-nowrap`}>{range(i, none)}</td>
-                  <td className={td}><BaselineCell i={i} hasBaseline={plan.baseline != null} /></td>
-                  <td className={td}>{i.state}</td>
+            <table className="w-full border-collapse text-[13px]" aria-label={t("progetti.tables.wpList")}>
+              <thead>
+                <tr>
+                  <th className={th}>{t("progetti.tables.title")}</th>
+                  <th className={th}>{t("progetti.tables.phase")}</th>
+                  <th className={th}>{t("progetti.tables.mode")}</th>
+                  <th className={th}>{t("progetti.tables.owner")}</th>
+                  <th className={th}>{t("progetti.tables.progress")}</th>
+                  <th className={th}>{t("progetti.tables.planned")}</th>
+                  <th className={th}>{t("progetti.tables.baseline")}</th>
+                  <th className={th}>{t("progetti.tables.state")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {items.map((i) => (
+                  <tr key={i.id}>
+                    <td className={`${td} min-w-[200px]`}>
+                      <ItemLink itemKey={i.key} title={i.title} className="font-semibold" />
+                      <span className="block text-[12.5px]">
+                        <span className="text-muted">{t("progetti.tables.next.column")}: </span>
+                        <NextStep i={i} activities={acts.get(i.id) ?? 0} />
+                      </span>
+                      {/* SAL da accettare e conflitti sull'applicazione: sotto il titolo, così la tabella sta nella colonna. */}
+                      {(i.claims_pending > 0 || (i.conflicts?.length ?? 0) > 0) && (
+                        <span className="mt-1 flex flex-wrap gap-1.5">
+                          <PendingChip count={i.claims_pending} />
+                          <ConflictChip conflicts={i.conflicts ?? []} />
+                        </span>
+                      )}
+                    </td>
+                    <td className={td}>{(i.phase_id && phase.get(i.phase_id)) || t("progetti.common.noPhase")}</td>
+                    <td className={td}>{modeOf(i)}</td>
+                    <td className={td}>{owner(i)}</td>
+                    <td className={`${td} min-w-[110px]`}>
+                      <div className="flex items-center gap-2">
+                        <ProgressBar percent={i.progress} />
+                        <span className="tabular w-9 shrink-0 text-right">{Math.round(i.progress)}%</span>
+                      </div>
+                    </td>
+                    <td className={`${td} tabular whitespace-nowrap`}>{range(i, none)}</td>
+                    <td className={td}>
+                      <BaselineCell i={i} hasBaseline={plan.baseline != null} />
+                    </td>
+                    <td className={td}>{i.state}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
           <ul className="m-0 flex list-none flex-col p-0 md:hidden" aria-label={t("progetti.tables.wpList")}>
             {items.map((i) => (
@@ -236,7 +248,8 @@ export function WorkPackagesTab({ refKey }: { refKey: string }) {
                   <span className="tabular w-9 shrink-0 text-right text-[12.5px]">{Math.round(i.progress)}%</span>
                 </div>
                 <span className="tabular text-[12.5px]">
-                  {t("progetti.tables.planned")}: {range(i, none)} · {t("progetti.tables.baseline")}: <BaselineCell i={i} hasBaseline={plan.baseline != null} />
+                  {t("progetti.tables.planned")}: {range(i, none)} · {t("progetti.tables.baseline")}:{" "}
+                  <BaselineCell i={i} hasBaseline={plan.baseline != null} />
                 </span>
                 {(i.claims_pending > 0 || (i.conflicts?.length ?? 0) > 0) && (
                   <span className="flex flex-wrap items-center gap-1.5">
@@ -244,7 +257,11 @@ export function WorkPackagesTab({ refKey }: { refKey: string }) {
                     <ConflictChip conflicts={i.conflicts ?? []} />
                   </span>
                 )}
-                {i.conflicts?.map((c) => <span key={c.item_id + c.application_id} className="text-[12px] text-flag">{conflictText(c)}</span>)}
+                {i.conflicts?.map((c) => (
+                  <span key={c.item_id + c.application_id} className="text-[12px] text-flag">
+                    {conflictText(c)}
+                  </span>
+                ))}
               </li>
             ))}
           </ul>
@@ -268,7 +285,13 @@ export function MilestonesTab({ refKey }: { refKey: string }) {
         title={t("progetti.tables.msEmptyTitle")}
         text={t("progetti.tables.msEmptyText")}
         action={
-          <Link to="/e/$key" params={{ key: refKey }} search={{ scheda: "piano" }} className="btn btn-primary touch-44 no-underline" data-testid="ms-apri-piano">
+          <Link
+            to="/e/$key"
+            params={{ key: refKey }}
+            search={{ scheda: "piano" }}
+            className="btn btn-primary touch-44 no-underline"
+            data-testid="ms-apri-piano"
+          >
             {t("accordatura.b.ms.openPlan")}
           </Link>
         }
@@ -280,7 +303,11 @@ export function MilestonesTab({ refKey }: { refKey: string }) {
   const late = new Map((ov.data?.numbers.late ?? []).map((l) => [l.id, l.days_late]));
   const delay = (i: PlanItem) => {
     const d = late.get(i.id);
-    return d && d > 0 ? <span className="font-semibold text-danger">{t("progetti.common.daysLate", { count: d })}</span> : <span className="text-muted">{i.state_category === "done" ? none : t("progetti.tables.onTime")}</span>;
+    return d && d > 0 ? (
+      <span className="font-semibold text-danger">{t("progetti.common.daysLate", { count: d })}</span>
+    ) : (
+      <span className="text-muted">{i.state_category === "done" ? none : t("progetti.tables.onTime")}</span>
+    );
   };
   const ph = (i: PlanItem) => (i.phase_id && phase.get(i.phase_id)) || t("progetti.common.noPhase");
   return (
@@ -306,7 +333,9 @@ export function MilestonesTab({ refKey }: { refKey: string }) {
               <td className={`${td} font-semibold`}>{i.title}</td>
               <td className={td}>{ph(i)}</td>
               <td className={`${td} tabular whitespace-nowrap`}>{i.end || i.start ? date(i.end ?? i.start) : none}</td>
-              <td className={td}><BaselineCell i={i} hasBaseline={q.data.baseline != null} /></td>
+              <td className={td}>
+                <BaselineCell i={i} hasBaseline={q.data.baseline != null} />
+              </td>
               <td className={td}>{i.state}</td>
               <td className={td}>{delay(i)}</td>
             </tr>

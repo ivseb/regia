@@ -19,7 +19,8 @@ export default {
   "tracciabilita.tipi": "{req} requisiti · {work} elementi di lavoro",
   "tracciabilita.tab": "Tracciabilità",
   "tracciabilita.title": "Matrice di tracciabilità",
-  "tracciabilita.intro": "Include le richieste collegate e il lavoro delle aree. L’assenza di un caso di test non indica da sola una verifica mancante. Controlla il metodo previsto per ogni requisito.",
+  "tracciabilita.intro":
+    "Include le richieste collegate e il lavoro delle aree. L’assenza di un caso di test non indica da sola una verifica mancante. Controlla il metodo previsto per ogni requisito.",
   "tracciabilita.soloNonCoperti": "Solo senza casi di test",
   "tracciabilita.soloDifetti": "Solo con difetti aperti",
   "tracciabilita.scarica": "Scarica CSV",

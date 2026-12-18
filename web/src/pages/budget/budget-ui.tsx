@@ -12,7 +12,12 @@ export function useCurrency(): string {
   const me = useMe().data;
   const perms = me?.active_tenant?.permissions ?? [];
   const finance = perms.includes("*") || perms.includes("finance.read");
-  const ov = useQuery({ queryKey: ["finance", "overview"], queryFn: financeApi.overview, enabled: finance, retry: false });
+  const ov = useQuery({
+    queryKey: ["finance", "overview"],
+    queryFn: financeApi.overview,
+    enabled: finance,
+    retry: false,
+  });
   return ov.data?.settings.base_currency ?? "EUR";
 }
 
@@ -60,14 +65,21 @@ export function fromInput(s: string): number | null {
 export const pctText = (v: number) => `${fmtNumber(v, { maximumFractionDigits: 1 })}%`;
 
 /** Barra di un nodo: speso in --fg, impegnato non ancora speso in --muted, il resto dello stanziato libero; oltre lo stanziato in --danger. */
-export function NodeBar({ n, className = "" }: { n: Pick<AllocationNode, "allocated_cents" | "committed_cents" | "spent_cents">; className?: string }) {
+export function NodeBar({
+  n,
+  className = "",
+}: {
+  n: Pick<AllocationNode, "allocated_cents" | "committed_cents" | "spent_cents">;
+  className?: string;
+}) {
   const t = useT();
   const scale = Math.max(n.allocated_cents, n.committed_cents, 1);
   const w = (c: number) => `${(100 * Math.max(c, 0)) / scale}%`;
   const spent = Math.min(n.spent_cents, n.committed_cents);
   const committed = Math.max(n.committed_cents - spent, 0);
   const over = n.committed_cents > n.allocated_cents;
-  const usedPct = n.allocated_cents > 0 ? Math.round((100 * n.committed_cents) / n.allocated_cents) : n.committed_cents > 0 ? 100 : 0;
+  const usedPct =
+    n.allocated_cents > 0 ? Math.round((100 * n.committed_cents) / n.allocated_cents) : n.committed_cents > 0 ? 100 : 0;
   return (
     <span
       role="img"
@@ -90,7 +102,10 @@ export function PeriodStatusLabel({ status }: { status: PeriodStatus }) {
 
 /** Periodi raggruppati per esercizio (per la scelta in testa alle pagine). */
 export function periodOptions(periods: BudgetPeriod[]) {
-  return periods.map((p) => ({ value: p.id, label: p.fiscal_year === p.name ? p.name : `${p.fiscal_year} · ${p.name}` }));
+  return periods.map((p) => ({
+    value: p.id,
+    label: p.fiscal_year === p.name ? p.name : `${p.fiscal_year} · ${p.name}`,
+  }));
 }
 
 /** Periodo da proporre per primo: quello aperto che contiene oggi, poi il primo aperto, poi l'ultimo. */
@@ -104,7 +119,17 @@ export function defaultPeriod(periods: BudgetPeriod[]): BudgetPeriod | undefined
 }
 
 /** Campo con etichetta sopra (l'etichetta avvolge il controllo: il nome accessibile viene da lei). */
-export function Field({ label, children, wide, className = "" }: { label: string; children: ReactNode; wide?: boolean; className?: string }) {
+export function Field({
+  label,
+  children,
+  wide,
+  className = "",
+}: {
+  label: string;
+  children: ReactNode;
+  wide?: boolean;
+  className?: string;
+}) {
   return (
     <label className={`flex min-w-0 flex-col gap-1 ${wide ? "sm:col-span-2" : ""} ${className}`}>
       <span className="label text-muted">{label}</span>

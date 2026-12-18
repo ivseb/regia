@@ -15,7 +15,10 @@ test("si marca riservata con l'elenco, gli altri non la trovano, si toglie", asy
   await login(page, "admin");
   await page.goto(`/e/${key}`);
   await apriSezione(page, "Accesso ristretto");
-  const box = page.getByRole("group", { name: "Accesso ristretto" }).or(page.locator("details", { hasText: "Accesso ristretto" })).first();
+  const box = page
+    .getByRole("group", { name: "Accesso ristretto" })
+    .or(page.locator("details", { hasText: "Accesso ristretto" }))
+    .first();
   await expect(box).toBeVisible();
   await box.getByRole("checkbox", { name: "Limita l'accesso a questa richiesta" }).check();
   // Scelta multipla: la lista resta aperta dopo ogni voce, si chiude con Esc.
@@ -34,9 +37,17 @@ test("si marca riservata con l'elenco, gli altri non la trovano, si toglie", asy
   await call(sponsor, "GET", `/api/v1/elements/${key}`);
   const r = await dev.fetch(`/api/v1/elements/${key}`);
   expect(r.status()).toBe(404);
-  const found = await call<{ items: { key: string }[] }>(dev, "GET", `/api/v1/elements?q=${encodeURIComponent(titolo)}`);
+  const found = await call<{ items: { key: string }[] }>(
+    dev,
+    "GET",
+    `/api/v1/elements?q=${encodeURIComponent(titolo)}`,
+  );
   expect(found.items.map((i) => i.key)).not.toContain(key);
-  const mine = await call<{ items: { key: string }[] }>(lead, "GET", `/api/v1/elements?q=${encodeURIComponent(titolo)}`);
+  const mine = await call<{ items: { key: string }[] }>(
+    lead,
+    "GET",
+    `/api/v1/elements?q=${encodeURIComponent(titolo)}`,
+  );
   expect(mine.items.map((i) => i.key)).toContain(key);
 
   // Negli elenchi un segno «Accesso ristretto» accanto al titolo (non «Riservata»: è un valore della Classificazione).

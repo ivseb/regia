@@ -68,7 +68,13 @@ export const ContinuityLayer = memo(function ContinuityLayer({
     <g className="pointer-events-none" data-testid="livello-continuita">
       {lines.length > 0 && <path d={lines.join("")} className="fill-none stroke-danger" strokeWidth={2.6} />}
       {texts.map((x) => (
-        <text key={x.id} x={x.x} y={x.y} textAnchor="middle" className={`font-mono text-[10px] ${x.warn ? "fill-danger font-bold" : "fill-muted"}`}>
+        <text
+          key={x.id}
+          x={x.x}
+          y={x.y}
+          textAnchor="middle"
+          className={`font-mono text-[10px] ${x.warn ? "fill-danger font-bold" : "fill-muted"}`}
+        >
           {x.text}
         </text>
       ))}

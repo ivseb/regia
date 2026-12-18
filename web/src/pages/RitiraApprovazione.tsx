@@ -10,7 +10,17 @@ import { useT } from "../i18n/react";
 export type WithdrawKind = "stage" | "budget" | "transfer";
 
 /** «Ritira la richiesta di approvazione»: chiede la motivazione, poi chiude l'approvazione come ritirata. */
-export function WithdrawApproval({ requestId, kind, onDone, short }: { requestId: string; kind: WithdrawKind; onDone: () => void; short?: boolean }) {
+export function WithdrawApproval({
+  requestId,
+  kind,
+  onDone,
+  short,
+}: {
+  requestId: string;
+  kind: WithdrawKind;
+  onDone: () => void;
+  short?: boolean;
+}) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
@@ -22,7 +32,8 @@ export function WithdrawApproval({ requestId, kind, onDone, short }: { requestId
       onDone();
     },
   });
-  const hint = kind === "stage" ? t("ritiro.hintStage") : kind === "budget" ? t("ritiro.hintBudget") : t("ritiro.hintTransfer");
+  const hint =
+    kind === "stage" ? t("ritiro.hintStage") : kind === "budget" ? t("ritiro.hintBudget") : t("ritiro.hintTransfer");
   if (!open)
     return (
       <button type="button" className="btn btn-quiet touch-44" onClick={() => setOpen(true)}>
@@ -43,8 +54,12 @@ export function WithdrawApproval({ requestId, kind, onDone, short }: { requestId
         <textarea className="field min-h-16" required value={reason} onChange={(e) => setReason(e.target.value)} />
       </label>
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-danger touch-44" disabled={run.isPending || !reason.trim()}>{t("ritiro.confirm")}</button>
-        <button type="button" className="btn touch-44" onClick={() => setOpen(false)}>{t("ritiro.cancel")}</button>
+        <button className="btn btn-danger touch-44" disabled={run.isPending || !reason.trim()}>
+          {t("ritiro.confirm")}
+        </button>
+        <button type="button" className="btn touch-44" onClick={() => setOpen(false)}>
+          {t("ritiro.cancel")}
+        </button>
       </div>
       <ErrorNote error={run.error} />
     </form>
@@ -52,7 +67,15 @@ export function WithdrawApproval({ requestId, kind, onDone, short }: { requestId
 }
 
 /** Scadenza della decisione e pulsante «Sollecita» per chi può sollecitare. */
-export function RemindApproval({ request, onDone, noDueText }: { request: ApprovalRequestMore; onDone: () => void; noDueText?: string }) {
+export function RemindApproval({
+  request,
+  onDone,
+  noDueText,
+}: {
+  request: ApprovalRequestMore;
+  onDone: () => void;
+  noDueText?: string;
+}) {
   const t = useT();
   // Chi ha ricevuto il sollecito (L8): «mandato a Anna, Bruno» invece di «mandato a chi deve decidere».
   const [sent, setSent] = useState<string[] | null>(null);
@@ -72,8 +95,14 @@ export function RemindApproval({ request, onDone, noDueText }: { request: Approv
           {request.overdue ? t("sollecito.overdue", { date: date(due) }) : t("sollecito.due", { date: date(due) })}
         </span>
       )}
-      {!due && noDueText && <span className="text-muted" data-testid="firma-senza-scadenza">{noDueText}</span>}
-      {request.reminded_at && <span className="text-muted">{t("sollecito.last", { when: ago(request.reminded_at) })}</span>}
+      {!due && noDueText && (
+        <span className="text-muted" data-testid="firma-senza-scadenza">
+          {noDueText}
+        </span>
+      )}
+      {request.reminded_at && (
+        <span className="text-muted">{t("sollecito.last", { when: ago(request.reminded_at) })}</span>
+      )}
       {request.can_remind && !sent && (
         <button type="button" className="btn touch-44" disabled={run.isPending} onClick={() => run.mutate()}>
           {t("sollecito.button")}

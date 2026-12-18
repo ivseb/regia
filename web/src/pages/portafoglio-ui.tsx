@@ -24,7 +24,17 @@ export const subTabClass = (on: boolean) =>
  * `sub`: le schede di sezione della pagina aperta (un role="tablist" con classi subTabClass). Stanno nella stessa riga,
  * subito dopo il nome della pagina: una sola riga di schede invece di due.
  */
-function PageTabs({ paths, label, labels = {}, sub }: { paths: string[]; label: string; labels?: Record<string, string>; sub?: ReactNode }) {
+function PageTabs({
+  paths,
+  label,
+  labels = {},
+  sub,
+}: {
+  paths: string[];
+  label: string;
+  labels?: Record<string, string>;
+  sub?: ReactNode;
+}) {
   const me = useMe();
   const tn = useTypeNames();
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -60,8 +70,16 @@ function PageTabs({ paths, label, labels = {}, sub }: { paths: string[]; label: 
   useEffect(() => setVia(0), [path]);
   const nascoste = new Set(sub ? sorelle.slice(0, via).map((it) => it.to) : []);
   // Su telefono e tablet la riga scorre con le frecce. Su desktop può andare a capo.
-  const row = "flex items-end gap-x-5 overflow-x-auto border-b border-hair px-4 md:px-7 xl:flex-wrap xl:overflow-visible";
-  if (tabs.length < 2) return sub ? <TabRail><nav aria-label={label} ref={nav} className={row}>{sub}</nav></TabRail> : null;
+  const row =
+    "flex items-end gap-x-5 overflow-x-auto border-b border-hair px-4 md:px-7 xl:flex-wrap xl:overflow-visible";
+  if (tabs.length < 2)
+    return sub ? (
+      <TabRail>
+        <nav aria-label={label} ref={nav} className={row}>
+          {sub}
+        </nav>
+      </TabRail>
+    ) : null;
   // La scheda attiva è quella col percorso più lungo che contiene la pagina (/devsecops contiene /devsecops/metriche).
   const current = tabs.filter((it) => under(path, it.to!)).sort((a, b) => b.to!.length - a.to!.length)[0];
   return (
@@ -79,7 +97,11 @@ function PageTabs({ paths, label, labels = {}, sub }: { paths: string[]; label: 
                 // Il Link marcherebbe da solo /devsecops attiva anche su /devsecops/metriche: decide `current`.
                 activeOptions={{ exact: true, includeSearch: false }}
                 className={`touch-44 inline-flex shrink-0 items-center whitespace-nowrap pb-2 no-underline ${
-                  open ? "text-[12.5px] font-semibold text-muted hover:text-fg" : active ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"
+                  open
+                    ? "text-[12.5px] font-semibold text-muted hover:text-fg"
+                    : active
+                      ? "border-b-2 border-fg font-semibold text-fg"
+                      : "text-muted hover:text-fg"
                 } ${sub && i > 0 ? "border-l border-hair pl-5" : ""}`}
               >
                 {labels[it.to!] ?? it.label}
@@ -110,7 +132,13 @@ function PageTabs({ paths, label, labels = {}, sub }: { paths: string[]; label: 
 /** Schede del portafoglio: Portafoglio, Campagne (la campagna annuale di demand) e Comitati. */
 export function PortfolioTabs() {
   const t = useT();
-  return <PageTabs paths={["/cabina", "/campagne", "/governance"]} label={t("shell.menu.portfolio")} labels={{ "/cabina": t("shell.menu.portfolio"), "/governance": t("accordatura.b.tab.committees") }} />;
+  return (
+    <PageTabs
+      paths={["/cabina", "/campagne", "/governance"]}
+      label={t("shell.menu.portfolio")}
+      labels={{ "/cabina": t("shell.menu.portfolio"), "/governance": t("accordatura.b.tab.committees") }}
+    />
+  );
 }
 
 /** Schede del cruscotto: Cruscotto, Monitoraggio per eccezione e Indicatori. */
@@ -122,19 +150,34 @@ export function DashboardTabs() {
 /** Schede di finanza e budget: Finanza (con finance.read) e l'albero dei budget. */
 export function FinanceTabs({ sub }: { sub?: ReactNode } = {}) {
   const t = useT();
-  return <PageTabs sub={sub} paths={["/finanza", "/budget"]} label={t("shell.nav.finance")} labels={{ "/finanza": t("accordatura.b.tab.requests"), "/budget": t("accordatura.b.tab.areas") }} />;
+  return (
+    <PageTabs
+      sub={sub}
+      paths={["/finanza", "/budget"]}
+      label={t("shell.nav.finance")}
+      labels={{ "/finanza": t("accordatura.b.tab.requests"), "/budget": t("accordatura.b.tab.areas") }}
+    />
+  );
 }
 
 /** Schede di DevSecOps: Vista d'insieme, Sviluppo, Ambienti, Vulnerabilità. */
 export function DevsecopsTabs() {
   const t = useT();
-  return <PageTabs paths={DEVSECOPS_TABS} label={t("shell.nav.devsecops")} labels={{ "/devsecops": t("pannelli.decidere") }} />;
+  return (
+    <PageTabs
+      paths={DEVSECOPS_TABS}
+      label={t("shell.nav.devsecops")}
+      labels={{ "/devsecops": t("pannelli.decidere") }}
+    />
+  );
 }
 
 /** Schede dei rilasci: l'elenco con i pannelli e il calendario. */
 export function RilasciTabs() {
   const t = useT();
-  return <PageTabs paths={RILASCI_TABS} label={t("shell.nav.rilasci")} labels={{ "/rilasci": t("pannelli.rilasci") }} />;
+  return (
+    <PageTabs paths={RILASCI_TABS} label={t("shell.nav.rilasci")} labels={{ "/rilasci": t("pannelli.rilasci") }} />
+  );
 }
 
 /** Schede di Rischi e conformità, secondo i permessi: Rischi e incidenti, Conformità, Privacy, Spazio dell'auditor. */

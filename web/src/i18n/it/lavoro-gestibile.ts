@@ -25,8 +25,10 @@ export default {
     one: "Non si può eliminare: ha {count} elemento figlio. Eliminalo o spostalo prima.",
     other: "Non si può eliminare: ha {count} elementi figli. Eliminali o spostali prima.",
   },
-  "lavoro.gestibile.deleteLogged": "Non si può eliminare: ha {hours} ore registrate, e i costi non si perdono. Annullalo invece di eliminarlo.",
-  "lavoro.gestibile.deleteBody": "«{title}» sparisce dalla board, dal backlog e dagli elenchi. Il registro delle modifiche conserva chi l'ha eliminato e quando.",
+  "lavoro.gestibile.deleteLogged":
+    "Non si può eliminare: ha {hours} ore registrate, e i costi non si perdono. Annullalo invece di eliminarlo.",
+  "lavoro.gestibile.deleteBody":
+    "«{title}» sparisce dalla board, dal backlog e dagli elenchi. Il registro delle modifiche conserva chi l'ha eliminato e quando.",
   "lavoro.gestibile.deleteSprint": "Esce anche dallo sprint {sprint}.",
   "lavoro.gestibile.deleteLinks": {
     one: "Ha {count} collegamento con altri elementi: l'altro elemento resta com'è.",
@@ -43,12 +45,14 @@ export default {
   },
   "lavoro.gestibile.moveParent": "Esce da {parent}, che resta nel team di prima.",
   "lavoro.gestibile.moveSprint": "Esce dallo sprint {sprint} e va in fondo al backlog del nuovo team.",
-  "lavoro.gestibile.movePhase": "La fase «{phase}» resta; se il nuovo processo non ce l'ha, prende la fase della stessa categoria.",
+  "lavoro.gestibile.movePhase":
+    "La fase «{phase}» resta; se il nuovo processo non ce l'ha, prende la fase della stessa categoria.",
   "lavoro.gestibile.moveGo": "Sposta",
   "lavoro.gestibile.typeTitle": "Cambiare il tipo di {key}?",
   "lavoro.gestibile.typeNone": "Non c'è un altro tipo di lavoro in cui trasformarlo.",
   "lavoro.gestibile.typeNew": "Nuovo tipo",
-  "lavoro.gestibile.typeProcess": "Segue il processo del nuovo tipo. La fase resta; se il nuovo processo non ce l'ha, prende quella della stessa categoria. La chiave non cambia.",
+  "lavoro.gestibile.typeProcess":
+    "Segue il processo del nuovo tipo. La fase resta; se il nuovo processo non ce l'ha, prende quella della stessa categoria. La chiave non cambia.",
   "lavoro.gestibile.typeLost": "Il nuovo tipo non ha questi campi: restano nel dato ma non si vedono più. {fields}",
   "lavoro.gestibile.typeGo": "Cambia tipo",
   "lavoro.gestibile.addChildType": "Tipo da aggiungere",

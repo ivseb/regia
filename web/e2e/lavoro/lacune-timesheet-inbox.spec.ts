@@ -19,7 +19,10 @@ async function prepara(playwright: Parameters<typeof apiAs>[0], baseURL: string)
   await call(admin.req, "POST", "/api/v1/teams", { name: team });
   const spaces = await call(admin.req, "GET", "/api/v1/work/spaces");
   const space = spaces.items.find((s: { team: string }) => s.team === team).key as string;
-  const item = await call(admin.req, "POST", `/api/v1/work/spaces/${space}/items`, { type: "story", title: "Lavoro del timesheet in linea" });
+  const item = await call(admin.req, "POST", `/api/v1/work/spaces/${space}/items`, {
+    type: "story",
+    title: "Lavoro del timesheet in linea",
+  });
   const dev = await apiAs(playwright, baseURL, "dev");
   const week = pastWeek();
   await call(dev.req, "POST", `/api/v1/work/elements/${item.key}/time`, { duration: "2h", date: week });
@@ -29,7 +32,10 @@ async function prepara(playwright: Parameters<typeof apiAs>[0], baseURL: string)
 
 /** La riga della settimana in «Da fare»: la distingue il link «Apri il timesheet» con la settimana scelta. */
 function riga(page: import("@playwright/test").Page, week: string) {
-  return page.getByRole("listitem").filter({ has: page.locator(`a[href*="settimana=${week}"]`) }).filter({ hasText: /Anna Moretti/ });
+  return page
+    .getByRole("listitem")
+    .filter({ has: page.locator(`a[href*="settimana=${week}"]`) })
+    .filter({ hasText: /Anna Moretti/ });
 }
 
 test("l'approvatore approva da «Da fare» senza aprire il tempo", async ({ page, playwright, baseURL }) => {
@@ -50,7 +56,11 @@ test("l'approvatore approva da «Da fare» senza aprire il tempo", async ({ page
   await dev.req.dispose();
 });
 
-test("respingere da «Da fare» vuole il motivo, e la settimana torna modificabile", async ({ page, playwright, baseURL }) => {
+test("respingere da «Da fare» vuole il motivo, e la settimana torna modificabile", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { admin, dev, week } = await prepara(playwright, baseURL!);
   await login(page, "admin");
   await page.goto("/da-fare");
@@ -73,7 +83,12 @@ test("respingere da «Da fare» vuole il motivo, e la settimana torna modificabi
   expect(dopo.status).toBe("rejected");
   expect(dopo.editable).toBe(true);
   const avvisi = await call(dev.req, "GET", "/api/v1/notifications");
-  expect(avvisi.items.some((n: { kind: string; payload: { event?: string; comment?: string } }) => n.kind === "timesheet" && n.payload.event === "rejected" && n.payload.comment === "Manca il giovedì")).toBe(true);
+  expect(
+    avvisi.items.some(
+      (n: { kind: string; payload: { event?: string; comment?: string } }) =>
+        n.kind === "timesheet" && n.payload.event === "rejected" && n.payload.comment === "Manca il giovedì",
+    ),
+  ).toBe(true);
   await admin.req.dispose();
   await dev.req.dispose();
 });
@@ -97,7 +112,11 @@ test("a 375 px i pulsanti sono alti 44 px e la pagina non scorre di lato", async
   await expectNoHorizontalScroll(page);
 });
 
-test("chi ha inviato la settimana non vede i pulsanti di decisione sulla propria", async ({ page, playwright, baseURL }) => {
+test("chi ha inviato la settimana non vede i pulsanti di decisione sulla propria", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { admin, dev, week } = await prepara(playwright, baseURL!);
   await admin.req.dispose();
   await dev.req.dispose();

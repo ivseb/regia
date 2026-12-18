@@ -52,29 +52,18 @@ export function DerivedAccess({ permissions: p }: { permissions: string[] }) {
   const t = useT(),
     { state } = useStateOfDuties();
   const additional = [
-    p.includes("architecture.write") &&
-      !p.includes("devsecops.admin") &&
-      t("progetti.mandati.dev"),
-    p.includes("portfolio.admin") &&
-      !p.includes("projects.plan") &&
-      t("progetti.mandati.plan"),
-    p.includes("process.admin") &&
-      !p.includes("requirements.admin") &&
-      t("progetti.mandati.req"),
+    p.includes("architecture.write") && !p.includes("devsecops.admin") && t("progetti.mandati.dev"),
+    p.includes("portfolio.admin") && !p.includes("projects.plan") && t("progetti.mandati.plan"),
+    p.includes("process.admin") && !p.includes("requirements.admin") && t("progetti.mandati.req"),
   ].filter(Boolean);
-  const overlap =
-    p.includes("continuity.write") && p.includes("continuity.approve");
+  const overlap = p.includes("continuity.write") && p.includes("continuity.approve");
   if (!state.data || (!additional.length && !overlap)) return null;
   return (
     <span className="block text-xs text-flag">
       {additional.length > 0 && (
         <span>
-          {t(
-            state.data.rules.mandates
-              ? "progetti.mandati.separate"
-              : "progetti.mandati.implicit",
-          )}{" "}
-          · {additional.join(", ")}
+          {t(state.data.rules.mandates ? "progetti.mandati.separate" : "progetti.mandati.implicit")} ·{" "}
+          {additional.join(", ")}
         </span>
       )}
       {overlap && <span>{t("progetti.mandati.biaCombined")}</span>}
@@ -86,19 +75,9 @@ export function Responsibilities({ groups }: { groups: boolean }) {
   const { key, state } = useStateOfDuties();
   if (state.error) return <ErrorNote error={state.error} />;
   if (!state.data) return null;
-  return (
-    <Panel key={key.join("-")} data={state.data} cache={key} groups={groups} />
-  );
+  return <Panel key={key.join("-")} data={state.data} cache={key} groups={groups} />;
 }
-function Panel({
-  data: d,
-  cache,
-  groups,
-}: {
-  data: State;
-  cache: (string | undefined)[];
-  groups: boolean;
-}) {
+function Panel({ data: d, cache, groups }: { data: State; cache: (string | undefined)[]; groups: boolean }) {
   const t = useT(),
     qc = useQueryClient();
   const [chosen, select] = useState<string>(groups ? "teams" : "");
@@ -106,15 +85,7 @@ function Panel({
   const [draft, setDraft] = useState<{ rules: Rules; revision: number }>();
   const rules = draft?.rules ?? d.rules;
   const action = useMutation({
-    mutationFn: ({
-      action,
-      id,
-      text,
-    }: {
-      action: string;
-      id?: string;
-      text?: string;
-    }) =>
+    mutationFn: ({ action, id, text }: { action: string; id?: string; text?: string }) =>
       call<State>("POST", path, {
         action,
         id,
@@ -126,14 +97,7 @@ function Panel({
       qc.setQueryData(cache, value);
       setNote("");
       setDraft(undefined);
-      for (const k of [
-        "admin-roles",
-        "admin-member",
-        "admin-access",
-        "admin-stakeholder",
-        "admin-groups",
-        "me",
-      ])
+      for (const k of ["admin-roles", "admin-member", "admin-access", "admin-stakeholder", "admin-groups", "me"])
         void qc.invalidateQueries({ queryKey: [k] });
     },
   });
@@ -153,9 +117,7 @@ function Panel({
     <button
       type="button"
       className="btn btn-primary"
-      disabled={
-        action.isPending || !note.trim() || (kind === "rules" && !draft)
-      }
+      disabled={action.isPending || !note.trim() || (kind === "rules" && !draft)}
       onClick={() => action.mutate({ action: kind, id })}
     >
       {kind === "tom"
@@ -184,18 +146,10 @@ function Panel({
       data-testid="responsibilities"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="m-0 text-base font-semibold">
-          {t("progetti.mandati.title")}
-        </h2>
+        <h2 className="m-0 text-base font-semibold">{t("progetti.mandati.title")}</h2>
         <div className="flex flex-wrap gap-2">
           {(["rules", "tom"] as const).map((k) => (
-            <button
-              type="button"
-              key={k}
-              className="btn"
-              aria-expanded={chosen === k}
-              onClick={() => toggle(k)}
-            >
+            <button type="button" key={k} className="btn" aria-expanded={chosen === k} onClick={() => toggle(k)}>
               {t(`progetti.mandati.${k}`)}
             </button>
           ))}
@@ -210,11 +164,7 @@ function Panel({
             aria-expanded={chosen === k}
             onClick={() => toggle(k)}
           >
-            <span
-              className={`text-xl font-semibold tabular-nums ${n ? "text-flag" : "text-fg"}`}
-            >
-              {n}
-            </span>
+            <span className={`text-xl font-semibold tabular-nums ${n ? "text-flag" : "text-fg"}`}>{n}</span>
             <span className="text-[13px]">{t(`progetti.mandati.${k}`)}</span>
           </button>
         ))}
@@ -226,10 +176,7 @@ function Panel({
               <p className="m-0 text-muted">{t("progetti.mandati.teamHelp")}</p>
               {!empty.length && blank}
               {empty.map((g) => (
-                <div
-                  key={g.id}
-                  className="flex flex-wrap justify-between gap-1"
-                >
+                <div key={g.id} className="flex flex-wrap justify-between gap-1">
                   <Link
                     className="font-semibold text-accent underline"
                     to="/configurazione/persone"
@@ -249,18 +196,13 @@ function Panel({
               <p className="m-0 text-muted">{t("progetti.mandati.bodyHelp")}</p>
               {!d.bodies.length && blank}
               {d.bodies.map((b, i) => (
-                <div
-                  key={i}
-                  className="grid gap-x-2 gap-y-1 border-b border-hair py-2 md:grid-cols-3"
-                >
+                <div key={i} className="grid gap-x-2 gap-y-1 border-b border-hair py-2 md:grid-cols-3">
                   <strong>{b.name}</strong>
                   <span className={b.size <= b.quorum ? "text-flag" : ""}>
-                    {t("progetti.mandati.voters")} {b.size} ·{" "}
-                    {t("progetti.governance.quorum", { n: b.quorum })}
+                    {t("progetti.mandati.voters")} {b.size} · {t("progetti.governance.quorum", { n: b.quorum })}
                   </span>
                   <span className="text-muted">
-                    {b.shared.length > 0 &&
-                      t("progetti.mandati.other") + " " + b.shared.join(", ")}
+                    {b.shared.length > 0 && t("progetti.mandati.other") + " " + b.shared.join(", ")}
                   </span>
                 </div>
               ))}
@@ -268,21 +210,16 @@ function Panel({
           )}
           {chosen === "signers" && (
             <>
-              <p className="m-0 text-muted">
-                {t("progetti.mandati.namedHelp")}
-              </p>
+              <p className="m-0 text-muted">{t("progetti.mandati.namedHelp")}</p>
               {!d.named.length && blank}
               {d.named.map((x, i) => (
                 <div key={i} className="grid gap-1 md:grid-cols-3">
                   <strong>{x.name}</strong>
                   <span>{x.person}</span>
-                  <span
-                    className={x.active && x.backups.length ? "" : "text-flag"}
-                  >
+                  <span className={x.active && x.backups.length ? "" : "text-flag"}>
                     {!x.active
                       ? t("progetti.governance.unset")
-                      : x.backups.join(", ") ||
-                        t("progetti.governance.noBackup")}
+                      : x.backups.join(", ") || t("progetti.governance.noBackup")}
                   </span>
                 </div>
               ))}
@@ -292,8 +229,7 @@ function Panel({
                 </summary>
                 {d.offices.map((o, i) => (
                   <p key={i}>
-                    {[o.area, o.kind, o.key].filter(Boolean).join(" · ")} ·{" "}
-                    {t("progetti.mandati.active")} {o.size}
+                    {[o.area, o.kind, o.key].filter(Boolean).join(" · ")} · {t("progetti.mandati.active")} {o.size}
                   </p>
                 ))}
               </details>
@@ -367,44 +303,24 @@ function Panel({
             </>
           )}
           <ErrorNote error={action.error} />
-          {action.isSuccess && (
-            <span role="status">{t("progetti.mandati.done")}</span>
-          )}
-          <button
-            type="button"
-            className="justify-self-start text-accent underline"
-            onClick={() => toggle(chosen)}
-          >
+          {action.isSuccess && <span role="status">{t("progetti.mandati.done")}</span>}
+          <button type="button" className="justify-self-start text-accent underline" onClick={() => toggle(chosen)}>
             {t("progetti.mandati.close")}
           </button>
         </div>
       )}
-      <p className="m-0 text-xs text-muted">
-        {t("progetti.mandati.description")}
-      </p>
+      <p className="m-0 text-xs text-muted">{t("progetti.mandati.description")}</p>
     </section>
   );
 }
-function ReviewNote({
-  submit,
-  pending,
-}: {
-  id: string;
-  pending: boolean;
-  submit: (v: string) => void;
-}) {
+function ReviewNote({ submit, pending }: { id: string; pending: boolean; submit: (v: string) => void }) {
   const [v, set] = useState("");
   const t = useT();
   return (
     <div className="grid gap-2">
       <label>
         {t("progetti.mandati.note")}
-        <textarea
-          maxLength={1000}
-          className="field w-full"
-          value={v}
-          onChange={(e) => set(e.target.value)}
-        />
+        <textarea maxLength={1000} className="field w-full" value={v} onChange={(e) => set(e.target.value)} />
       </label>
       <button
         type="button"

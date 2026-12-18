@@ -12,8 +12,10 @@ export default {
   "ai.grc.linked": "Collegata. Il grado di copertura resta nel collegamento.",
   "ai.grc.discarded": "Scartata: non è cambiato niente.",
   "ai.grc.cannotLink": "Collega solo chi amministra la conformità o il responsabile del controllo.",
-  "ai.grc.map.evidenceHelp": "L'assistente legge l'evidenza (e la pagina Knowledge, se c'è) e propone i controlli che dimostra. Ogni proposta si accetta o si scarta: nulla si collega da sé.",
-  "ai.grc.map.controlHelp": "L'assistente cerca fra le evidenze esistenti quelle che dimostrano il controllo e dice cosa manca. Ogni proposta si accetta o si scarta.",
+  "ai.grc.map.evidenceHelp":
+    "L'assistente legge l'evidenza (e la pagina Knowledge, se c'è) e propone i controlli che dimostra. Ogni proposta si accetta o si scarta: nulla si collega da sé.",
+  "ai.grc.map.controlHelp":
+    "L'assistente cerca fra le evidenze esistenti quelle che dimostrano il controllo e dice cosa manca. Ogni proposta si accetta o si scarta.",
   "ai.grc.map.evidenceGo": "Proponi i controlli che soddisfa",
   "ai.grc.map.controlGo": "Cerca le evidenze e cosa manca",
   "ai.grc.map.controlsTitle": "Controlli che questa evidenza dimostra",
@@ -43,10 +45,12 @@ export default {
     other: "{count} chiavi citate non esistono o non le vedi: restano testo.",
   },
   "ai.grc.draft.save": "Salva come bozza in Knowledge",
-  "ai.grc.draft.saveHelp": "Diventa un documento controllato in fase «Bozza»: lo approvano revisori e approvatori, mai l'assistente.",
+  "ai.grc.draft.saveHelp":
+    "Diventa un documento controllato in fase «Bozza»: lo approvano revisori e approvatori, mai l'assistente.",
   "ai.grc.draft.saved": "Salvata come documento controllato, fase «{state}»:",
   "ai.grc.notice.title": "Bozza DORA con l'assistente",
-  "ai.grc.notice.help": "Regia compila il modello ufficiale con i dati dell'incidente, l'assistente scrive i campi descrittivi e ciò che manca resta segnato con da dove si ricava. La notifica non parte da Regia: si salva qui e si esporta.",
+  "ai.grc.notice.help":
+    "Regia compila il modello ufficiale con i dati dell'incidente, l'assistente scrive i campi descrittivi e ciò che manca resta segnato con da dove si ricava. La notifica non parte da Regia: si salva qui e si esporta.",
   "ai.grc.notice.go": "Prepara la bozza DORA",
   "ai.grc.notice.again": "Prepara di nuovo",
   "ai.grc.notice.summary": "{fields} campi: {missing} mancanti, {written} scritti dall'assistente (da verificare).",

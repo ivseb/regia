@@ -115,13 +115,18 @@ export const indicatoriApi = {
   list: () => call<{ items: Indicator[]; can_configure: boolean; starter_missing: number }>("GET", "/indicators"),
   get: (id: string) => call<Indicator>("GET", `/indicators/${q(id)}`),
   catalog: () => call<Catalog>("GET", "/indicators/catalog"),
-  summary: () => call<{ alert: number; warn: number; ok: number; nodata: number; total: number; off_threshold: number }>("GET", "/indicators/summary"),
+  summary: () =>
+    call<{ alert: number; warn: number; ok: number; nodata: number; total: number; off_threshold: number }>(
+      "GET",
+      "/indicators/summary",
+    ),
   create: (b: IndicatorInput & { key: string; name: string }) => call<Indicator>("POST", "/indicators", b),
   update: (id: string, b: IndicatorInput) => call<Indicator>("PATCH", `/indicators/${q(id)}`, b),
   remove: (id: string) => call<void>("DELETE", `/indicators/${q(id)}`),
   compute: (id: string) => call<Indicator>("POST", `/indicators/${q(id)}/compute`),
   starter: () => call<{ added: string[]; skipped: number }>("POST", "/indicators/starter"),
   quality: () => call<{ quality_blockers_max: number; can_configure: boolean }>("GET", "/indicators/quality-settings"),
-  saveQuality: (n: number) => call<{ quality_blockers_max: number }>("PUT", "/indicators/quality-settings", { quality_blockers_max: n }),
+  saveQuality: (n: number) =>
+    call<{ quality_blockers_max: number }>("PUT", "/indicators/quality-settings", { quality_blockers_max: n }),
   monitoring: () => call<Monitoring>("GET", "/monitoring"),
 };

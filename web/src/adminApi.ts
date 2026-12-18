@@ -10,11 +10,30 @@ type ObjectAccess = {
   title: string;
   more: boolean;
   page_size: number;
-  items: ({ member_id: string; name: string; sources: string[]; channels: Record<string, AccessDecision>; fields: { key: string; name: string; visible: boolean; write: AccessDecision }[] } & Record<"read" | "write" | "sign" | "export", AccessDecision>)[];
+  items: ({
+    member_id: string;
+    name: string;
+    sources: string[];
+    channels: Record<string, AccessDecision>;
+    fields: { key: string; name: string; visible: boolean; write: AccessDecision }[];
+  } & Record<"read" | "write" | "sign" | "export", AccessDecision>)[];
 };
 
-export type Ref = { id: string; name: string; system?: boolean; /** Scadenza dell'appartenenza al gruppo. */ expires_at?: string | null };
-export type RoleGrant = { id: string; name: string; key: string | null; assignment_id: string; via_group: string | null; admin: boolean; /** Scadenza dell'assegnazione diretta. */ expires_at?: string | null };
+export type Ref = {
+  id: string;
+  name: string;
+  system?: boolean;
+  /** Scadenza dell'appartenenza al gruppo. */ expires_at?: string | null;
+};
+export type RoleGrant = {
+  id: string;
+  name: string;
+  key: string | null;
+  assignment_id: string;
+  via_group: string | null;
+  admin: boolean;
+  /** Scadenza dell'assegnazione diretta. */ expires_at?: string | null;
+};
 export type MemberStatus = "invited" | "active" | "suspended" | "anonymized";
 export type AdminMember = {
   id: string;
@@ -65,7 +84,13 @@ export type AdminRole = {
 };
 export type Permission = { key: string; name: string; description: string; area: string; sensitive?: boolean };
 
-export type GroupUsage = { processes: string[]; review_teams: string[]; bodies: string[]; elements: number; approvals: number };
+export type GroupUsage = {
+  processes: string[];
+  review_teams: string[];
+  bodies: string[];
+  elements: number;
+  approvals: number;
+};
 export type AdminGroup = {
   id: string;
   name: string;
@@ -90,8 +115,20 @@ export type RoleCapabilities = {
   appointed_by?: string[];
   appoint_by?: string;
 };
-export type StakeholderRole = { id: string; key: string; name: string; elements: number; processes: string[]; capabilities: RoleCapabilities };
-export type Security = { mfa_policy: "off" | "admins" | "all"; group_inheritance: boolean; updated_at: string | null; pending_mfa: number };
+export type StakeholderRole = {
+  id: string;
+  key: string;
+  name: string;
+  elements: number;
+  processes: string[];
+  capabilities: RoleCapabilities;
+};
+export type Security = {
+  mfa_policy: "off" | "admins" | "all";
+  group_inheritance: boolean;
+  updated_at: string | null;
+  pending_mfa: number;
+};
 export type AccessGrant = {
   role_id: string;
   role: string;
@@ -127,50 +164,95 @@ export type AuditPage = {
   /** Chiave e nome degli oggetti citati (oggetto della voce e identificativi dei dettagli). */
   entities?: Record<string, { key?: string; name: string }>;
 };
-export type AuditFilter = { action?: string; entity_type?: string; entity_id?: string; actor?: string; from?: string; to?: string; area?: string };
+export type AuditFilter = {
+  action?: string;
+  entity_type?: string;
+  entity_id?: string;
+  actor?: string;
+  from?: string;
+  to?: string;
+  area?: string;
+};
 /** Un evento del riquadro «Ultime modifiche qui» (GET /config-audit): con il nome di chi e l'area. */
 export type ConfigAuditItem = AuditItem & { area: string; actor_name: string | null; restorable: boolean };
 /** Un valore che cambia nel ripristino: il campo (percorso con i punti), com'è ora e com'è dopo. */
 export type RestoreChange = { field: string; from: string; to: string };
 /** Anteprima e esito di «Ripristina questi valori» (POST /config-audit/{seq}/restore). */
-export type RestoreResult = { seq: number; action: string; at: string; area: string; changes: RestoreChange[]; newer: number; restored: boolean };
+export type RestoreResult = {
+  seq: number;
+  action: string;
+  at: string;
+  area: string;
+  changes: RestoreChange[];
+  newer: number;
+  restored: boolean;
+};
 export type ConfigAuditPage = { items: ConfigAuditItem[]; can_audit: boolean };
-export type ChainStatus = { entries: number; broken_seq: number | null; last_seq: number | null; last_hash: string | null; intact: boolean };
+export type ChainStatus = {
+  entries: number;
+  broken_seq: number | null;
+  last_seq: number | null;
+  last_hash: string | null;
+  intact: boolean;
+};
 
 export const adminApi = {
   members: (search = "") => call<MemberList>("GET", `/admin/members${search ? `?q=${q(search)}` : ""}`),
   member: (id: string) => call<AdminMember>("GET", `/admin/members/${q(id)}`),
-  addMember: (m: { email: string; display_name: string; member_type: string; mode: "invite" | "create"; role_ids: string[]; group_ids: string[]; access_until?: string }) =>
-    call<{ member_id: string; new_account: boolean; link: OneTimeLink | null; emailed: boolean }>("POST", "/admin/members", m),
-  updateMember: (id: string, m: { display_name?: string; member_type?: string }) => call<void>("PATCH", `/admin/members/${q(id)}`, m),
+  addMember: (m: {
+    email: string;
+    display_name: string;
+    member_type: string;
+    mode: "invite" | "create";
+    role_ids: string[];
+    group_ids: string[];
+    access_until?: string;
+  }) =>
+    call<{ member_id: string; new_account: boolean; link: OneTimeLink | null; emailed: boolean }>(
+      "POST",
+      "/admin/members",
+      m,
+    ),
+  updateMember: (id: string, m: { display_name?: string; member_type?: string }) =>
+    call<void>("PATCH", `/admin/members/${q(id)}`, m),
   suspend: (id: string) => call<void>("POST", `/admin/members/${q(id)}/suspend`),
   reactivate: (id: string) => call<void>("POST", `/admin/members/${q(id)}/reactivate`),
-  resendInvite: (id: string) => call<{ link: OneTimeLink; emailed: boolean }>("POST", `/admin/members/${q(id)}/invitation`),
-  passwordLink: (id: string) => call<{ link: OneTimeLink; emailed: boolean }>("POST", `/admin/members/${q(id)}/password-link`),
+  resendInvite: (id: string) =>
+    call<{ link: OneTimeLink; emailed: boolean }>("POST", `/admin/members/${q(id)}/invitation`),
+  passwordLink: (id: string) =>
+    call<{ link: OneTimeLink; emailed: boolean }>("POST", `/admin/members/${q(id)}/password-link`),
   resetMfa: (id: string) => call<void>("POST", `/admin/members/${q(id)}/mfa-reset`),
 
   roles: () => call<{ items: AdminRole[]; permissions: Permission[] }>("GET", "/admin/roles"),
-  createRole: (r: { name: string; description: string; permissions: string[]; copy_of?: string }) => call<{ id: string }>("POST", "/admin/roles", r),
-  updateRole: (id: string, r: { name: string; description: string; permissions: string[] }) => call<void>("PATCH", `/admin/roles/${q(id)}`, r),
+  createRole: (r: { name: string; description: string; permissions: string[]; copy_of?: string }) =>
+    call<{ id: string }>("POST", "/admin/roles", r),
+  updateRole: (id: string, r: { name: string; description: string; permissions: string[] }) =>
+    call<void>("PATCH", `/admin/roles/${q(id)}`, r),
   deleteRole: (id: string) => call<void>("DELETE", `/admin/roles/${q(id)}`),
   roleNoticeSeen: (id: string, kind: string) => call<void>("POST", `/admin/roles/${q(id)}/notices/${q(kind)}/seen`),
-  assign: (roleID: string, to: { member_id?: string; group_id?: string }) => call<{ id: string }>("POST", `/admin/roles/${q(roleID)}/assignments`, to),
+  assign: (roleID: string, to: { member_id?: string; group_id?: string }) =>
+    call<{ id: string }>("POST", `/admin/roles/${q(roleID)}/assignments`, to),
   unassign: (assignmentID: string) => call<void>("DELETE", `/admin/role-assignments/${q(assignmentID)}`),
 
   groups: () => call<{ items: AdminGroup[] }>("GET", "/admin/groups"),
   createGroup: (g: { name: string; parent_id: string | null }) => call<{ id: string }>("POST", "/admin/groups", g),
-  updateGroup: (id: string, g: { name: string; parent_id: string | null }) => call<void>("PATCH", `/admin/groups/${q(id)}`, g),
+  updateGroup: (id: string, g: { name: string; parent_id: string | null }) =>
+    call<void>("PATCH", `/admin/groups/${q(id)}`, g),
   deleteGroup: (id: string) => call<void>("DELETE", `/admin/groups/${q(id)}`),
   addToGroup: (id: string, member_id: string) => call<void>("POST", `/admin/groups/${q(id)}/members`, { member_id }),
   removeFromGroup: (id: string, member: string) => call<void>("DELETE", `/admin/groups/${q(id)}/members/${q(member)}`),
 
   stakeholderRoles: () => call<{ items: StakeholderRole[]; body_kinds: string[] }>("GET", "/admin/stakeholder-roles"),
-  setStakeholderRoleCapabilities: (id: string, c: RoleCapabilities) => call<void>("PUT", `/admin/stakeholder-roles/${q(id)}/capabilities`, c),
-  createStakeholderRole: (r: { key: string; name: string }) => call<{ id: string }>("POST", "/admin/stakeholder-roles", r),
-  renameStakeholderRole: (id: string, name: string) => call<void>("PATCH", `/admin/stakeholder-roles/${q(id)}`, { name }),
+  setStakeholderRoleCapabilities: (id: string, c: RoleCapabilities) =>
+    call<void>("PUT", `/admin/stakeholder-roles/${q(id)}/capabilities`, c),
+  createStakeholderRole: (r: { key: string; name: string }) =>
+    call<{ id: string }>("POST", "/admin/stakeholder-roles", r),
+  renameStakeholderRole: (id: string, name: string) =>
+    call<void>("PATCH", `/admin/stakeholder-roles/${q(id)}`, { name }),
 
   security: () => call<Security>("GET", "/admin/security"),
-  setGroupInheritance: (group_inheritance: boolean) => call<{ security: Security }>("PUT", "/admin/security", { group_inheritance }),
+  setGroupInheritance: (group_inheritance: boolean) =>
+    call<{ security: Security }>("PUT", "/admin/security", { group_inheritance }),
   objectAccess: (ref: string, member: string | undefined, filter: string, offset: number) => {
     const params = new URLSearchParams({ offset: String(offset) });
     if (member) params.set("member_id", member);
@@ -178,7 +260,8 @@ export const adminApi = {
     return call<ObjectAccess>("GET", `/admin/object-access/${q(ref)}?${params}`);
   },
   memberAccess: (id: string) => call<AccessExplain>("GET", `/admin/members/${q(id)}/access`),
-  setSecurity: (mfa_policy: Security["mfa_policy"]) => call<{ security: Security; sessions_closed: number }>("PUT", "/admin/security", { mfa_policy }),
+  setSecurity: (mfa_policy: Security["mfa_policy"]) =>
+    call<{ security: Security; sessions_closed: number }>("PUT", "/admin/security", { mfa_policy }),
 
   /** Indirizzo del CSV dei risultati filtrati (GET /audit/export, stessi filtri e permessi della lista). */
   auditExportUrl: (f: AuditFilter) => {
@@ -214,7 +297,15 @@ export const adminApi = {
 // MFA (profilo e login) e link monouso
 // ---------------------------------------------------------------------------
 
-export { linksApi, type InviteInfo, needsMfa, mfaApi, type MfaStatus, type MfaSetup, type LoginResult } from "./authApi";
+export {
+  linksApi,
+  type InviteInfo,
+  needsMfa,
+  mfaApi,
+  type MfaStatus,
+  type MfaSetup,
+  type LoginResult,
+} from "./authApi";
 
 // ---------------------------------------------------------------------------
 // Webhook
@@ -254,14 +345,19 @@ export type Delivery = {
 };
 
 export const webhookApi = {
-  list: () => call<{ items: Webhook[]; events: WebhookEvent[]; version: number; allow_private: boolean }>("GET", "/admin/webhooks"),
+  list: () =>
+    call<{ items: Webhook[]; events: WebhookEvent[]; version: number; allow_private: boolean }>(
+      "GET",
+      "/admin/webhooks",
+    ),
   create: (w: WebhookInput) => call<{ id: string; secret: string }>("POST", "/admin/webhooks", w),
   update: (id: string, w: WebhookInput) => call<void>("PATCH", `/admin/webhooks/${q(id)}`, w),
   remove: (id: string) => call<void>("DELETE", `/admin/webhooks/${q(id)}`),
   rotate: (id: string) => call<{ secret: string }>("POST", `/admin/webhooks/${q(id)}/secret`),
   ping: (id: string) => call<{ delivery_id: string }>("POST", `/admin/webhooks/${q(id)}/ping`),
   deliveries: (id: string) => call<{ items: Delivery[] }>("GET", `/admin/webhooks/${q(id)}/deliveries`),
-  redeliver: (deliveryID: string) => call<{ delivery_id: string }>("POST", `/admin/webhook-deliveries/${q(deliveryID)}/redeliver`),
+  redeliver: (deliveryID: string) =>
+    call<{ delivery_id: string }>("POST", `/admin/webhook-deliveries/${q(deliveryID)}/redeliver`),
 };
 
 /** Indirizzo completo di un link monouso (con REGIA_BASE_URL arriva già dal server). */
@@ -273,7 +369,12 @@ export function absoluteLink(l: OneTimeLink): string {
 // Identità aziendale: creazione al primo accesso, gruppi dell'IdP, SCIM (internal/api/idp.go)
 // ---------------------------------------------------------------------------
 
-export type IdPSettings = { provisioning: boolean; allowed_domains: string[]; groups_claim: string; updated_at?: string | null };
+export type IdPSettings = {
+  provisioning: boolean;
+  allowed_domains: string[];
+  groups_claim: string;
+  updated_at?: string | null;
+};
 export type IdPMapping = { id: string; group_id: string; group_name: string };
 export type IdPGroup = {
   id: string;
@@ -298,12 +399,19 @@ export type IdPOverview = {
 
 type GroupState = { memberships: string[]; permissions: string[]; sources: string[]; object_roles: string[] };
 export const idpApi = {
-  preview: (member_id: string, from: string, to: string) => call<{ before: GroupState; after: GroupState; no_admin: boolean }>("POST", "/admin/idp/preview", { member_id, from, to }),
+  preview: (member_id: string, from: string, to: string) =>
+    call<{ before: GroupState; after: GroupState; no_admin: boolean }>("POST", "/admin/idp/preview", {
+      member_id,
+      from,
+      to,
+    }),
   overview: () => call<IdPOverview>("GET", "/admin/idp"),
   setSettings: (s: IdPSettings) => call<void>("PUT", "/admin/idp/settings", s),
-  createGroup: (external_id: string, display_name: string) => call<{ id: string }>("POST", "/admin/idp/groups", { external_id, display_name }),
+  createGroup: (external_id: string, display_name: string) =>
+    call<{ id: string }>("POST", "/admin/idp/groups", { external_id, display_name }),
   deleteGroup: (id: string) => call<void>("DELETE", `/admin/idp/groups/${q(id)}`),
-  map: (idp_group_id: string, group_id: string) => call<{ id: string }>("POST", "/admin/idp/mappings", { idp_group_id, group_id }),
+  map: (idp_group_id: string, group_id: string) =>
+    call<{ id: string }>("POST", "/admin/idp/mappings", { idp_group_id, group_id }),
   unmap: (id: string) => call<void>("DELETE", `/admin/idp/mappings/${q(id)}`),
   createToken: (name: string) => call<{ token: string; item: SCIMToken }>("POST", "/admin/idp/scim-tokens", { name }),
   revokeToken: (id: string) => call<void>("DELETE", `/admin/idp/scim-tokens/${q(id)}`),

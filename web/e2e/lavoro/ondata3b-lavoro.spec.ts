@@ -20,14 +20,21 @@ function isoDay(offset: number) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-test("ore approvate: la persona chiede la correzione e chi ha approvato riapre la settimana", async ({ page, playwright, baseURL }) => {
+test("ore approvate: la persona chiede la correzione e chi ha approvato riapre la settimana", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   await call(admin.req, "PUT", "/api/v1/work/time/settings", { require_approval: true, approver_mode: "admin" });
   const team = uniq("Team correzione");
   await call(admin.req, "POST", "/api/v1/teams", { name: team });
   const spaces = await call(admin.req, "GET", "/api/v1/work/spaces");
   const space = spaces.items.find((s: { team: string }) => s.team === team).key as string;
-  const item = await call(admin.req, "POST", `/api/v1/work/spaces/${space}/items`, { type: "story", title: "Lavoro da correggere" });
+  const item = await call(admin.req, "POST", `/api/v1/work/spaces/${space}/items`, {
+    type: "story",
+    title: "Lavoro da correggere",
+  });
   const dev = await apiAs(playwright, baseURL!, "dev");
   const member = dev.me.active_tenant!.member_id;
   const week = pastWeek();
@@ -62,12 +69,21 @@ test("ore approvate: la persona chiede la correzione e chi ha approvato riapre l
   const dopo = await call(dev.req, "GET", `/api/v1/work/timesheet?week=${week}`);
   expect(dopo.status).toBe("draft");
   const avvisi = await call(dev.req, "GET", "/api/v1/notifications");
-  expect(avvisi.items.some((n: { kind: string; payload: { event?: string; week?: string } }) => n.kind === "timesheet" && n.payload.event === "reopened" && n.payload.week === week)).toBe(true);
+  expect(
+    avvisi.items.some(
+      (n: { kind: string; payload: { event?: string; week?: string } }) =>
+        n.kind === "timesheet" && n.payload.event === "reopened" && n.payload.week === week,
+    ),
+  ).toBe(true);
   await admin.req.dispose();
   await dev.req.dispose();
 });
 
-test("il referente del team in sola lettura gestisce gli sprint e riapre quello chiuso", async ({ page, playwright, baseURL }) => {
+test("il referente del team in sola lettura gestisce gli sprint e riapre quello chiuso", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   const paolo = await memberId(admin.req, "Paolo Riva");
   const team = uniq("Team del referente");
@@ -75,7 +91,11 @@ test("il referente del team in sola lettura gestisce gli sprint e riapre quello 
   const spaces = await call(admin.req, "GET", "/api/v1/work/spaces");
   const space = spaces.items.find((s: { team: string }) => s.team === team).key as string;
   const lead = await apiAs(playwright, baseURL!, "lead");
-  const sprint = await call(lead.req, "POST", `/api/v1/work/spaces/${space}/sprints`, { title: "Sprint uno", start: isoDay(-14), end: isoDay(-1) });
+  const sprint = await call(lead.req, "POST", `/api/v1/work/spaces/${space}/sprints`, {
+    title: "Sprint uno",
+    start: isoDay(-14),
+    end: isoDay(-1),
+  });
   await call(lead.req, "POST", `/api/v1/work/sprints/${sprint.key}/start`);
   await call(lead.req, "POST", `/api/v1/work/sprints/${sprint.key}/close`, { move_to: "backlog" });
 
@@ -112,15 +132,26 @@ test("vulnerabilità: chi fa sicurezza riapre una chiusa con il motivo", async (
   expect(dash.can_act).toBe(true);
   expect(dash.can_secure).toBe(true);
   const list = await call(sec.req, "GET", "/api/v1/devsecops/vuln/items?stage=open&limit=200");
-  const scelta = list.items.find((i: { severity: string; exception: string | null }) => (i.severity === "low" || i.severity === "medium") && !i.exception) ?? list.items[0];
+  const scelta =
+    list.items.find(
+      (i: { severity: string; exception: string | null }) =>
+        (i.severity === "low" || i.severity === "medium") && !i.exception,
+    ) ?? list.items[0];
   expect(scelta, "una vulnerabilità aperta nella demo").toBeTruthy();
   // Un falso positivo è una decisione che vale in ogni ambiente: sta tra le chiuse anche con «Tutti gli ambienti».
-  await call(sec.req, "POST", "/api/v1/devsecops/vuln/bulk", { ids: [scelta.id], action: "false_positive", note: "Prova e2e" });
+  await call(sec.req, "POST", "/api/v1/devsecops/vuln/bulk", {
+    ids: [scelta.id],
+    action: "false_positive",
+    note: "Prova e2e",
+  });
 
   await login(page, "sicurezza");
   await page.goto("/devsecops/vulnerabilita?vista=elenco");
   await page.getByRole("button", { name: "Chiuse e risolte" }).click();
-  await page.getByRole("checkbox", { name: new RegExp(scelta.cve) }).first().check();
+  await page
+    .getByRole("checkbox", { name: new RegExp(scelta.cve) })
+    .first()
+    .check();
   const barra = page.getByRole("region", { name: "Azioni sulle vulnerabilità selezionate" });
   await expect(barra.getByRole("button", { name: "Prendi in carico" })).toHaveCount(0);
   await barra.getByRole("button", { name: "Riapri…" }).click();

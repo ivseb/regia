@@ -24,19 +24,22 @@ export default {
   "guidaAvvio.cancel": "Withdraw task",
   "guidaAvvio.checks": "Review outstanding steps",
   "guidaAvvio.choose": "Choose sample request details",
-  "guidaAvvio.chooseHint": "Use two different colleagues. The test checks initial submission and previews approval routes for three amounts in the base currency using published rules.",
+  "guidaAvvio.chooseHint":
+    "Use two different colleagues. The test checks initial submission and previews approval routes for three amounts in the base currency using published rules.",
   "guidaAvvio.colleagues": "At least one active colleague",
   "guidaAvvio.company": "Enterprise",
   "guidaAvvio.configure": "Configure",
   "guidaAvvio.connect": "Connections",
   "guidaAvvio.connector": "Active source code connection",
   "guidaAvvio.continuity": "Plan for business continuity",
-  "guidaAvvio.continuityHint": "Select critical capabilities, complete impact assessments and schedule a recovery test.",
+  "guidaAvvio.continuityHint":
+    "Select critical capabilities, complete impact assessments and schedule a recovery test.",
   "guidaAvvio.create": "Request creation",
   "guidaAvvio.delegates": "Configuration owners",
   "guidaAvvio.delegation": "Delegated checks completed",
   "guidaAvvio.demand": "Collect requests and manage budgets",
-  "guidaAvvio.demandHint": "Review intake, assessments, committee members and quorum. Set up the financial year and available amounts before committing funds.",
+  "guidaAvvio.demandHint":
+    "Review intake, assessments, committee members and quorum. Set up the financial year and available amounts before committing funds.",
   "guidaAvvio.depends": "Business continuity uses the application map. Architecture is included.",
   "guidaAvvio.devsecops": "Manage code, releases and vulnerabilities",
   "guidaAvvio.devsecopsHint": "Connect a development system, then decide which checks block a release.",
@@ -75,7 +78,8 @@ export default {
   "guidaAvvio.knowledgeHint": "Create a space, review read and publish access, and set up shared templates.",
   "guidaAvvio.large": "Over 500 people",
   "guidaAvvio.level": "Configuration",
-  "guidaAvvio.limits": "Results cover this test only. Mail and connectors are checked from settings without external calls. Test real access before expanding the pilot.",
+  "guidaAvvio.limits":
+    "Results cover this test only. Mail and connectors are checked from settings without external calls. Test real access before expanding the pilot.",
   "guidaAvvio.local": "Local invitations",
   "guidaAvvio.manage": "Manage all modules",
   "guidaAvvio.manageOwners": "Manage delegation",
@@ -86,7 +90,8 @@ export default {
   "guidaAvvio.missing": "Disabled",
   "guidaAvvio.mixed": "Mixed sign-in",
   "guidaAvvio.module": "Module enabled",
-  "guidaAvvio.modulesHint": "Enabling modules affects the whole organisation. Other active modules stay unchanged. You can explicitly turn them off in Modules.",
+  "guidaAvvio.modulesHint":
+    "Enabling modules affects the whole organisation. Other active modules stay unchanged. You can explicitly turn them off in Modules.",
   "guidaAvvio.modulesTitle": "Review pilot modules",
   "guidaAvvio.myTasks": "My setup tasks",
   "guidaAvvio.next": "Continue",
@@ -98,12 +103,15 @@ export default {
   "guidaAvvio.ok": "Passed",
   "guidaAvvio.open": "To configure",
   "guidaAvvio.openGuide": "Set up the pilot group",
-  "guidaAvvio.optional": "Optional. Review the preview before applying this template. It may enable extra modules and publish process versions.",
+  "guidaAvvio.optional":
+    "Optional. Review the preview before applying this template. It may enable extra modules and publish process versions.",
   "guidaAvvio.password": "Password sign-in enabled",
   "guidaAvvio.people": "People and access",
-  "guidaAvvio.peopleIntro": "Start with the pilot group. You can import the rest of the organisation later. Each confirmation in the tools below changes live data.",
+  "guidaAvvio.peopleIntro":
+    "Start with the pilot group. You can import the rest of the organisation later. Each confirmation in the tools below changes live data.",
   "guidaAvvio.prepare": "Vulnerabilities",
-  "guidaAvvio.processHint": "Open the selected areas and confirm the rules with their owners. Changes saved here have the same effect as on the settings pages.",
+  "guidaAvvio.processHint":
+    "Open the selected areas and confirm the rules with their owners. Changes saved here have the same effect as on the settings pages.",
   "guidaAvvio.progress": "Step {n} of 6",
   "guidaAvvio.project": "Project workflow published",
   "guidaAvvio.projects": "Plan projects",
@@ -120,7 +128,8 @@ export default {
   "guidaAvvio.resolve": "Resolve",
   "guidaAvvio.return": "Resume setup",
   "guidaAvvio.review": "Awaiting sign-off",
-  "guidaAvvio.reviewHelp": "Open the area, save the settings and verify any proposals have been published. Then submit for administrator sign-off.",
+  "guidaAvvio.reviewHelp":
+    "Open the area, save the settings and verify any proposals have been published. Then submit for administrator sign-off.",
   "guidaAvvio.reviews": "Assessments",
   "guidaAvvio.risks": "Risks",
   "guidaAvvio.route": "Check signers and quorum",
@@ -137,7 +146,8 @@ export default {
   "guidaAvvio.send": "First request transition",
   "guidaAvvio.serverHelp": "Check the public URL and review backups on the server with regia doctor.",
   "guidaAvvio.sign": "Who signs and at which amounts?",
-  "guidaAvvio.signHint": "Expand the workflow, review thresholds, order and recipients. Check the preview before publishing.",
+  "guidaAvvio.signHint":
+    "Expand the workflow, review thresholds, order and recipients. Check the preview before publishing.",
   "guidaAvvio.simulate": "Check access",
   "guidaAvvio.size": "Organisation size",
   "guidaAvvio.small": "Up to 50 people",
@@ -147,7 +157,8 @@ export default {
   "guidaAvvio.stage": "Approval stage available",
   "guidaAvvio.standard": "You can use the existing default configuration.",
   "guidaAvvio.start": "What do you want to start with?",
-  "guidaAvvio.startHint": "Choose the scope for the first group. You can revise these answers later. Choices stay in draft until you confirm each change.",
+  "guidaAvvio.startHint":
+    "Choose the scope for the first group. You can revise these answers later. Choices stay in draft until you confirm each change.",
   "guidaAvvio.step0": "Goals",
   "guidaAvvio.step1": "Modules",
   "guidaAvvio.step2": "People",
@@ -158,7 +169,8 @@ export default {
   "guidaAvvio.sync": "Active SCIM token",
   "guidaAvvio.tasksEmpty": "You can manage these areas yourself or add an owner.",
   "guidaAvvio.tasksHelp": "The task follows the delegation. Closing it does not publish changes or revoke access.",
-  "guidaAvvio.tasksIntro": "Pick a person or group under Manage delegation. Then request a review of an existing assignment. The owner sees the task in Settings and can submit it for final review.",
+  "guidaAvvio.tasksIntro":
+    "Pick a person or group under Manage delegation. Then request a review of an existing assignment. The owner sees the task in Settings and can submit it for final review.",
   "guidaAvvio.team": "Create a team and board",
   "guidaAvvio.teamHint": "Choose a lead, add members and configure the workspace.",
   "guidaAvvio.teamReady": "Team with members, lead and workspace",
@@ -166,7 +178,8 @@ export default {
   "guidaAvvio.template": "Suggested template",
   "guidaAvvio.templates": "Shared templates",
   "guidaAvvio.test": "Pilot checks",
-  "guidaAvvio.testHint": "Check the selected scope using active colleagues, excluding administrators. Trial changes are rolled back. Only the aggregate outcome is recorded.",
+  "guidaAvvio.testHint":
+    "Check the selected scope using active colleagues, excluding administrators. Trial changes are rolled back. Only the aggregate outcome is recorded.",
   "guidaAvvio.testing": "Manage testing and acceptance",
   "guidaAvvio.testingHint": "Choose the source of tests, the destination workspace and exit criteria.",
   "guidaAvvio.unit": "Requesting unit",
@@ -174,5 +187,5 @@ export default {
   "guidaAvvio.unitsHint": "Add units, managers and cost centres, or preview a CSV import.",
   "guidaAvvio.warning": "Review",
   "guidaAvvio.work": "Organise tasks and teams",
-  "guidaAvvio.workHint": "Review capacity, leads and board columns with your team."
+  "guidaAvvio.workHint": "Review capacity, leads and board columns with your team.",
 } satisfies Translation<typeof it>;

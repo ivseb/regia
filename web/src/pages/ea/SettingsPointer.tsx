@@ -7,18 +7,12 @@ import { useT } from "../../i18n/react";
 export function SettingsPointer({ k }: { k: Key }) {
   const t = useT();
   return (
-    <p
-      className="m-0 text-[12.5px] text-muted"
-      data-testid="rimando-impostazioni"
-    >
+    <p className="m-0 text-[12.5px] text-muted" data-testid="rimando-impostazioni">
       <Trans
         k={k}
         slots={{
           link: (
-            <Link
-              to="/architettura/impostazioni"
-              className="text-accent underline"
-            >
+            <Link to="/architettura/impostazioni" className="text-accent underline">
               {t("altro.eaordine.impostazioni")}
             </Link>
           ),

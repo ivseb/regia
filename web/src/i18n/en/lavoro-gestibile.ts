@@ -26,8 +26,10 @@ export default {
     one: "It can't be deleted: it has {count} child item. Delete or move it first.",
     other: "It can't be deleted: it has {count} child items. Delete or move them first.",
   },
-  "lavoro.gestibile.deleteLogged": "It can't be deleted: it has {hours} hours logged, and costs are never lost. Cancel it instead of deleting it.",
-  "lavoro.gestibile.deleteBody": "«{title}» disappears from the board, the backlog and the lists. The change log keeps who deleted it and when.",
+  "lavoro.gestibile.deleteLogged":
+    "It can't be deleted: it has {hours} hours logged, and costs are never lost. Cancel it instead of deleting it.",
+  "lavoro.gestibile.deleteBody":
+    "«{title}» disappears from the board, the backlog and the lists. The change log keeps who deleted it and when.",
   "lavoro.gestibile.deleteSprint": "It also leaves sprint {sprint}.",
   "lavoro.gestibile.deleteLinks": {
     one: "It has {count} link to other items: the other item stays as it is.",
@@ -44,13 +46,16 @@ export default {
   },
   "lavoro.gestibile.moveParent": "It leaves {parent}, which stays in the previous team.",
   "lavoro.gestibile.moveSprint": "It leaves sprint {sprint} and goes to the bottom of the new team's backlog.",
-  "lavoro.gestibile.movePhase": "The phase «{phase}» stays; if the new process doesn't have it, it takes the phase of the same category.",
+  "lavoro.gestibile.movePhase":
+    "The phase «{phase}» stays; if the new process doesn't have it, it takes the phase of the same category.",
   "lavoro.gestibile.moveGo": "Move",
   "lavoro.gestibile.typeTitle": "Change the type of {key}?",
   "lavoro.gestibile.typeNone": "There is no other work type to turn it into.",
   "lavoro.gestibile.typeNew": "New type",
-  "lavoro.gestibile.typeProcess": "It follows the new type's process. The phase stays; if the new process doesn't have it, it takes the one of the same category. The key doesn't change.",
-  "lavoro.gestibile.typeLost": "The new type doesn't have these fields: they stay in the data but are no longer shown. {fields}",
+  "lavoro.gestibile.typeProcess":
+    "It follows the new type's process. The phase stays; if the new process doesn't have it, it takes the one of the same category. The key doesn't change.",
+  "lavoro.gestibile.typeLost":
+    "The new type doesn't have these fields: they stay in the data but are no longer shown. {fields}",
   "lavoro.gestibile.typeGo": "Change type",
   "lavoro.gestibile.addChildType": "Type to add",
   "lavoro.gestibile.addChild": "Add {type}",

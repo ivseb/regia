@@ -7,7 +7,14 @@ export type ManualKind = "pentest" | "audit" | "other";
 export const MANUAL_KINDS: ManualKind[] = ["pentest", "audit", "other"];
 
 /** La parte che solo un rilievo a mano ha (campo `manual` del dettaglio). */
-export type ManualInfo = { kind: string; description: string; reporter: string; created_by: string; from_test?: boolean; test_applications?: string[] };
+export type ManualInfo = {
+  kind: string;
+  description: string;
+  reporter: string;
+  created_by: string;
+  from_test?: boolean;
+  test_applications?: string[];
+};
 
 /** I campi corretti di un rilievo a mano: quelli non indicati restano (PATCH /devsecops/vuln/manual/{id}). */
 export type ManualFindingUpdate = { title?: string; severity?: Sev; description?: string; application?: string };
@@ -26,5 +33,6 @@ export type ManualFindingInput = {
 
 export const rilieviApi = {
   create: (b: ManualFindingInput) => call<Detail>("POST", "/devsecops/vuln/manual", b),
-  update: (id: string, b: ManualFindingUpdate) => call<Detail>("PATCH", `/devsecops/vuln/manual/${encodeURIComponent(id)}`, b),
+  update: (id: string, b: ManualFindingUpdate) =>
+    call<Detail>("PATCH", `/devsecops/vuln/manual/${encodeURIComponent(id)}`, b),
 };

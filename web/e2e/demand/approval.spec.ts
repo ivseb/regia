@@ -12,7 +12,10 @@ test("approvazione dello sponsor dall'inbox", async ({ page, playwright, baseURL
   // Sotto i 50 k€ basta lo sponsor (politica di default).
   const dm = await apiAs(playwright, baseURL!, "dm");
   await advance(dm.req, id, "Triage", "Valutazione");
-  await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, { estimate_low_cents: 2_000_000, estimate_high_cents: 3_000_000 });
+  await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, {
+    estimate_low_cents: 2_000_000,
+    estimate_high_cents: 3_000_000,
+  });
   await advance(dm.req, id, "Prioritizzazione");
   await budgetApprovato(playwright, baseURL!, key); // la richiesta si approva dopo il budget (N2)
 
@@ -22,9 +25,14 @@ test("approvazione dello sponsor dall'inbox", async ({ page, playwright, baseURL
   await page.goto(`/e/${key}`);
   const ask = page.getByRole("button", { name: "Chiedi l'approvazione" });
   await expect(ask).toBeDisabled();
-  await expect(ask).toHaveAccessibleDescription(/l'approvazione porta a «Pianificazione»: prima compila Piano di rilascio/);
+  await expect(ask).toHaveAccessibleDescription(
+    /l'approvazione porta a «Pianificazione»: prima compila Piano di rilascio/,
+  );
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
-  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" } });
+  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
+    version: el.element.version,
+    fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
+  });
   await dm.req.dispose();
   await page.reload();
   await expect(ask).toBeEnabled();

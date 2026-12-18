@@ -12,7 +12,8 @@ export default {
   "cveOps.critical": "Open critical findings · {n}",
   "cveOps.overview": "48 h comparison · {soon} due soon · {late} overdue",
   "cveOps.scope": "Data as of {at}. Origin and application filters apply. The work views below have separate counts.",
-  "cveOps.origin": "Each row shows the last successful deployment by service and environment. Each scanner shows the latest scan of the same version, raw findings and delivery delay. The operational threshold is {days} days.",
+  "cveOps.origin":
+    "Each row shows the last successful deployment by service and environment. Each scanner shows the latest scan of the same version, raw findings and delivery delay. The operational threshold is {days} days.",
   "cveOps.onlyGaps": "Only installations to verify",
   "cveOps.prod": "Production",
   "cveOps.installed": "Since {at}",
@@ -26,8 +27,10 @@ export default {
   "cveOps.delay": "Delay · {n} min",
   "cveOps.clock": "Check source clocks",
   "cveOps.old48": "Scan older than 48 hours",
-  "cveOps.explain": "Example using 48 continuous hours from first detection. The last 12 hours count as due soon. The configured SLA is separate. Of the findings closed or resolved over the last {days} days, {met} of {total} met the 48 h target.",
-  "cveOps.proof": "Open findings without recent evidence are also counted in the time bands. Either production is unknown or at least one production version lacks a scan from the original scanner in the last {days} days. Exceptions are separate. Current coverage may differ from coverage at closure.",
+  "cveOps.explain":
+    "Example using 48 continuous hours from first detection. The last 12 hours count as due soon. The configured SLA is separate. Of the findings closed or resolved over the last {days} days, {met} of {total} met the 48 h target.",
+  "cveOps.proof":
+    "Open findings without recent evidence are also counted in the time bands. Either production is unknown or at least one production version lacks a scan from the original scanner in the last {days} days. Exceptions are separate. Current coverage may differ from coverage at closure.",
   "cveOps.time.open": "Open",
   "cveOps.time.inTime": "On track",
   "cveOps.time.soon": "Due soon",
@@ -55,12 +58,16 @@ export default {
   "cveOps.waiting": "Awaiting release · {n}.",
   "cveOps.ready": "Fix available, release pending",
   "cveOps.readyShort": "awaiting release",
-  "cveOps.readyNote": "The target version report omits the finding. Check installation and verification in each production environment.",
+  "cveOps.readyNote":
+    "The target version report omits the finding. Check installation and verification in each production environment.",
   "cveOps.groups": "Groups in this view · {n} of {total}.",
-  "cveOps.counts": "Work counts each CVE once per service, even across multiple packages. Code findings are counted individually.",
-  "cveOps.priority": "Alongside high and critical findings, we always show available fixes, exploited vulnerabilities and code findings, including medium and low severity.",
+  "cveOps.counts":
+    "Work counts each CVE once per service, even across multiple packages. Code findings are counted individually.",
+  "cveOps.priority":
+    "Alongside high and critical findings, we always show available fixes, exploited vulnerabilities and code findings, including medium and low severity.",
   "cveOps.navigation": "Other views have separate filters. Opening a CVE shows all affected services and environments.",
-  "cveOps.cveScope": "CVE details across all services. Environments show versions where the finding still appears, even after a decision.",
+  "cveOps.cveScope":
+    "CVE details across all services. Environments show versions where the finding still appears, even after a decision.",
   "cveOps.present": "Present in {env} · {version}",
   "cveOps.rule.sla": "First detection of the case with the earliest SLA · {at}. SLA deadline · {day}.",
   "cveOps.rule.sample48": "Suggested 48 hours from the first critical detection on {at}. Deadline · {day}.",
@@ -70,5 +77,6 @@ export default {
   "cveOps.initial": "Initial campaign deadline · {day}",
   "cveOps.overBy": "Overdue by {hours} h {minutes} min.",
   "cveOps.timeLeft": "{hours} h {minutes} min remaining.",
-  "cveOps.fullScope": "The campaign covers all services affected by the selected CVE and package. Time is local. You can change the campaign deadline while preserving individual finding SLAs."
+  "cveOps.fullScope":
+    "The campaign covers all services affected by the selected CVE and package. Time is local. You can change the campaign deadline while preserving individual finding SLAs.",
 } satisfies Source;

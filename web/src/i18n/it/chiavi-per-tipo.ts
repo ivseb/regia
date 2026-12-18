@@ -4,5 +4,6 @@ import type { Source } from "../types";
 
 export default {
   "chiavi.precedenti.etichetta": "prima {keys}",
-  "chiavi.precedenti.spiega": "Chiavi che l'elemento aveva prima della numerazione per tipo: link, ricerche e messaggi di commit che le usano portano ancora qui.",
+  "chiavi.precedenti.spiega":
+    "Chiavi che l'elemento aveva prima della numerazione per tipo: link, ricerche e messaggi di commit che le usano portano ancora qui.",
 } satisfies Source;

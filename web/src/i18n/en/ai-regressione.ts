@@ -3,7 +3,8 @@ import type it from "../it/ai-regressione";
 
 export default {
   "ai.feature.regressione": "Risk-based regression",
-  "ai.feature.regressione.d": "Orders and explains in one line the cases Regia proposes for the regression of a test cycle. Without AI the proposal is still there.",
+  "ai.feature.regressione.d":
+    "Orders and explains in one line the cases Regia proposes for the regression of a test cycle. Without AI the proposal is still there.",
   "ai.regressione.title": "Risk-based regression",
   "ai.regressione.propose": "Propose the regression",
   "ai.regressione.again": "Recalculate",
@@ -23,13 +24,13 @@ export default {
   "ai.regressione.byAI": "Order and first line from the AI; below, the reasons Regia calculated.",
   "ai.regressione.pickAll": "Select all",
   "ai.regressione.pickNone": "Deselect all",
-  "ai.regressione.pick": "Choose {key} \"{title}\"",
+  "ai.regressione.pick": 'Choose {key} "{title}"',
   "ai.regressione.score": "risk {n}",
   "ai.regressione.more": "(and {n} more)",
-  "ai.regressione.reason.changed": "Verifies {ref} \"{title}\", changed in this version",
+  "ai.regressione.reason.changed": 'Verifies {ref} "{title}", changed in this version',
   "ai.regressione.reason.files": "Verifies work that touched files changed now: {path}",
   "ai.regressione.reason.failed": "Failed or blocked in the last run ({date})",
-  "ai.regressione.reason.bugs": "Verifies the open bug {ref} \"{title}\"",
+  "ai.regressione.reason.bugs": 'Verifies the open bug {ref} "{title}"',
   "ai.regressione.reason.dependent": "Dependent application: {title} ({via})",
   "ai.regressione.reason.application": "Case of the application {title}",
   "ai.regressione.add": "Add to the cycle ({n})",

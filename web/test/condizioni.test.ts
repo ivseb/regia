@@ -52,9 +52,20 @@ test("una condizione che le righe non esprimono resta testo (null) e non si perd
 });
 
 test("righe incomplete e gruppi vuoti non finiscono nel testo", () => {
-  assert.equal(fromGroups([[{ fact: "x", op: "is", values: [] }], [{ fact: "y", op: "absent", values: [] }]]), "y: assente");
+  assert.equal(
+    fromGroups([[{ fact: "x", op: "is", values: [] }], [{ fact: "y", op: "absent", values: [] }]]),
+    "y: assente",
+  );
   assert.equal(fromGroups([[], [{ fact: "y", op: "yes", values: [] }]]), "y: sì");
-  assert.equal(completeRows([[{ fact: "x", op: "is", values: [] }, { fact: "y", op: "no", values: [] }]]), 1);
+  assert.equal(
+    completeRows([
+      [
+        { fact: "x", op: "is", values: [] },
+        { fact: "y", op: "no", values: [] },
+      ],
+    ]),
+    1,
+  );
 });
 
 test("valori con spazi o parole riservate si virgolettano e tornano uguali", () => {
@@ -66,7 +77,13 @@ test("valori con spazi o parole riservate si virgolettano e tornano uguali", () 
 
 test("la frase in parole usa i nomi dei dati e «e» / «oppure»", () => {
   const names = { funzione_critica: "Funzione critica", criticita: "Criticità" };
-  assert.equal(phrase("funzione_critica: sì criticita: alta, critica", names), "Funzione critica è sì e Criticità è alta, critica");
-  assert.equal(phrase("funzione_critica: sì oppure criticita: alta", names), "Funzione critica è sì oppure Criticità è alta");
+  assert.equal(
+    phrase("funzione_critica: sì criticita: alta, critica", names),
+    "Funzione critica è sì e Criticità è alta, critica",
+  );
+  assert.equal(
+    phrase("funzione_critica: sì oppure criticita: alta", names),
+    "Funzione critica è sì oppure Criticità è alta",
+  );
   assert.equal(phrase("", names), "");
 });

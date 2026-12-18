@@ -13,15 +13,37 @@ import { PageHeader } from "../../shell";
 import { testingApi, type ImportInput, type ImportPreview, type ImportView } from "../../testingApi";
 import { TestNav } from "./ui";
 
-const COUNT_KEYS = ["test-folders", "tests", "design-steps", "test-sets", "test-instances", "runs", "defects", "attachments"] as const;
-const RESULT_KEYS = ["folders", "cases", "cases_existing", "steps", "sets", "items", "runs", "run_steps", "defects", "bugs", "attachments"] as const;
+const COUNT_KEYS = [
+  "test-folders",
+  "tests",
+  "design-steps",
+  "test-sets",
+  "test-instances",
+  "runs",
+  "defects",
+  "attachments",
+] as const;
+const RESULT_KEYS = [
+  "folders",
+  "cases",
+  "cases_existing",
+  "steps",
+  "sets",
+  "items",
+  "runs",
+  "run_steps",
+  "defects",
+  "bugs",
+  "attachments",
+] as const;
 
 export function MigrationPage() {
   const t = useT();
   const list = useQuery({
     queryKey: ["testing", "imports"],
     queryFn: testingApi.imports,
-    refetchInterval: (q) => (q.state.data?.items.some((i) => i.status === "queued" || i.status === "running") ? 2000 : false),
+    refetchInterval: (q) =>
+      q.state.data?.items.some((i) => i.status === "queued" || i.status === "running") ? 2000 : false,
   });
   return (
     <div>
@@ -92,7 +114,8 @@ function NewImport() {
   if (src.length === 0)
     return (
       <p className="m-0 border border-rule p-3">
-        {t("testing.migration.noSource")} <Link to="/configurazione/integrazioni/alm">{t("testing.config.almLink")}</Link>
+        {t("testing.migration.noSource")}{" "}
+        <Link to="/configurazione/integrazioni/alm">{t("testing.config.almLink")}</Link>
       </p>
     );
   return (
@@ -101,7 +124,11 @@ function NewImport() {
       <div className="grid gap-3 md:grid-cols-2">
         <label className="flex flex-col gap-1">
           <span className="label">{t("testing.migration.integration")}</span>
-          <Select className="field" value={integ} onChange={(e) => (setIntegration(e.target.value), setProject(""), setPreview(null))}>
+          <Select
+            className="field"
+            value={integ}
+            onChange={(e) => (setIntegration(e.target.value), setProject(""), setPreview(null))}
+          >
             {src.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
@@ -131,11 +158,22 @@ function NewImport() {
         </label>
         <label className="flex flex-col gap-1">
           <span className="label">{t("testing.case.application")}</span>
-          <EntitySelect kind="application" className="field" noneLabel={t("testing.case.noApplication")} value={app} onChange={(v) => setApp(v)} />
+          <EntitySelect
+            kind="application"
+            className="field"
+            noneLabel={t("testing.case.noApplication")}
+            value={app}
+            onChange={(v) => setApp(v)}
+          />
         </label>
         <label className="flex flex-col gap-1">
           <span className="label">{t("testing.migration.from")}</span>
-          <input className="field" type="date" value={from} onChange={(e) => (setFrom(e.target.value), setPreview(null))} />
+          <input
+            className="field"
+            type="date"
+            value={from}
+            onChange={(e) => (setFrom(e.target.value), setPreview(null))}
+          />
           <span className="text-[12px] text-muted">{t("testing.migration.fromHint")}</span>
         </label>
         <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
@@ -144,13 +182,21 @@ function NewImport() {
             <input type="checkbox" checked disabled /> {t("testing.migration.plan")}
           </label>
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={runs} onChange={(e) => setRuns(e.target.checked)} /> {t("testing.migration.runs")}
+            <input type="checkbox" checked={runs} onChange={(e) => setRuns(e.target.checked)} />{" "}
+            {t("testing.migration.runs")}
           </label>
           <label className="flex items-center gap-2 pl-5">
-            <input type="checkbox" checked={runs && runSteps} disabled={!runs} onChange={(e) => setRunSteps(e.target.checked)} /> {t("testing.migration.runSteps")}
+            <input
+              type="checkbox"
+              checked={runs && runSteps}
+              disabled={!runs}
+              onChange={(e) => setRunSteps(e.target.checked)}
+            />{" "}
+            {t("testing.migration.runSteps")}
           </label>
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={defects} onChange={(e) => setDefects(e.target.checked)} /> {t("testing.migration.defects")}
+            <input type="checkbox" checked={defects} onChange={(e) => setDefects(e.target.checked)} />{" "}
+            {t("testing.migration.defects")}
           </label>
         </fieldset>
       </div>
@@ -160,7 +206,12 @@ function NewImport() {
           {pv.isPending ? t("testing.migration.reading") : t("testing.migration.preview")}
         </button>
         {preview && (
-          <button type="button" className="btn btn-primary" disabled={!sp || start.isPending} onClick={() => start.mutate()}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={!sp || start.isPending}
+            onClick={() => start.mutate()}
+          >
             {t("testing.migration.start")}
           </button>
         )}
@@ -170,7 +221,15 @@ function NewImport() {
   );
 }
 
-function PreviewBox({ p, users, setUsers }: { p: ImportPreview; users: Record<string, string>; setUsers: (u: Record<string, string>) => void }) {
+function PreviewBox({
+  p,
+  users,
+  setUsers,
+}: {
+  p: ImportPreview;
+  users: Record<string, string>;
+  setUsers: (u: Record<string, string>) => void;
+}) {
   const t = useT();
   return (
     <div className="flex flex-col gap-3" role="region" aria-label={t("testing.migration.previewTitle")}>
@@ -179,12 +238,16 @@ function PreviewBox({ p, users, setUsers }: { p: ImportPreview; users: Record<st
         {COUNT_KEYS.map((k) => (
           <div key={k} className="flex flex-col">
             <dt className="text-muted">{t(`testing.migration.coll.${k}`)}</dt>
-            <dd className="m-0 font-mono tabular">{p.counts[k] == null ? "—" : p.counts[k] < 0 ? t("testing.migration.unreadable") : p.counts[k]}</dd>
+            <dd className="m-0 font-mono tabular">
+              {p.counts[k] == null ? "—" : p.counts[k] < 0 ? t("testing.migration.unreadable") : p.counts[k]}
+            </dd>
           </div>
         ))}
       </dl>
       {(p.existing.cases > 0 || p.existing.runs > 0) && (
-        <p className="m-0 text-[12.5px] text-flag">{t("testing.migration.existing", { cases: p.existing.cases, runs: p.existing.runs })}</p>
+        <p className="m-0 text-[12.5px] text-flag">
+          {t("testing.migration.existing", { cases: p.existing.cases, runs: p.existing.runs })}
+        </p>
       )}
       {p.users.length > 0 && (
         <div className="flex flex-col gap-2">
@@ -192,9 +255,13 @@ function PreviewBox({ p, users, setUsers }: { p: ImportPreview; users: Record<st
           <span className="text-[12px] text-muted">{t("testing.migration.peopleHint")}</span>
           <ul className="m-0 flex list-none flex-col p-0">
             {p.users.map((u) => (
-              <li key={u.login} className="grid items-center gap-2 border-b border-hair py-1.5 md:grid-cols-[minmax(0,1fr)_16rem]">
+              <li
+                key={u.login}
+                className="grid items-center gap-2 border-b border-hair py-1.5 md:grid-cols-[minmax(0,1fr)_16rem]"
+              >
                 <span className="min-w-0 break-words">
-                  <span className="font-mono text-[12.5px]">{u.login}</span> <span className="text-[12px] text-muted">{t("testing.migration.peopleRuns", { count: u.runs })}</span>
+                  <span className="font-mono text-[12.5px]">{u.login}</span>{" "}
+                  <span className="text-[12px] text-muted">{t("testing.migration.peopleRuns", { count: u.runs })}</span>
                 </span>
                 <EntitySelect
                   kind="member"
@@ -227,7 +294,8 @@ function ImportRow({ v }: { v: ImportView }) {
   });
   const [confirm, setConfirm] = useState(false);
   const running = v.status === "queued" || v.status === "running";
-  const tone = v.status === "done" ? "text-ok" : v.status === "failed" ? "text-danger" : running ? "text-accent" : "text-muted";
+  const tone =
+    v.status === "done" ? "text-ok" : v.status === "failed" ? "text-danger" : running ? "text-accent" : "text-muted";
   return (
     <li className="flex flex-col gap-2 border border-hair p-3">
       <span className="flex flex-wrap items-baseline gap-2">
@@ -259,17 +327,32 @@ function ImportRow({ v }: { v: ImportView }) {
       <ErrorNote error={act.error ?? toNative.error} />
       <div className="flex flex-wrap gap-2">
         {running && (
-          <button type="button" className="btn py-1 text-[12.5px]" disabled={act.isPending} onClick={() => act.mutate("cancel")}>
+          <button
+            type="button"
+            className="btn py-1 text-[12.5px]"
+            disabled={act.isPending}
+            onClick={() => act.mutate("cancel")}
+          >
             {t("testing.migration.cancel")}
           </button>
         )}
         {!running && v.status !== "rolled_back" && (
           <>
-            <button type="button" className="btn py-1 text-[12.5px]" disabled={act.isPending} onClick={() => act.mutate("retry")}>
+            <button
+              type="button"
+              className="btn py-1 text-[12.5px]"
+              disabled={act.isPending}
+              onClick={() => act.mutate("retry")}
+            >
               {t("testing.migration.retry")}
             </button>
             {confirm ? (
-              <button type="button" className="btn py-1 text-[12.5px] text-danger" disabled={act.isPending} onClick={() => act.mutate("rollback")}>
+              <button
+                type="button"
+                className="btn py-1 text-[12.5px] text-danger"
+                disabled={act.isPending}
+                onClick={() => act.mutate("rollback")}
+              >
                 {t("testing.migration.rollbackConfirm")}
               </button>
             ) : (
@@ -280,12 +363,21 @@ function ImportRow({ v }: { v: ImportView }) {
           </>
         )}
         {v.status === "done" && v.application && (
-          <button type="button" className="btn py-1 text-[12.5px]" disabled={toNative.isPending || toNative.isSuccess} onClick={() => toNative.mutate()}>
-            {toNative.isSuccess ? t("testing.migration.switched") : t("testing.migration.switch", { app: v.application.title })}
+          <button
+            type="button"
+            className="btn py-1 text-[12.5px]"
+            disabled={toNative.isPending || toNative.isSuccess}
+            onClick={() => toNative.mutate()}
+          >
+            {toNative.isSuccess
+              ? t("testing.migration.switched")
+              : t("testing.migration.switch", { app: v.application.title })}
           </button>
         )}
       </div>
-      {confirm && !running && v.status !== "rolled_back" && <p className="m-0 text-[12px] text-muted">{t("testing.migration.rollbackHint")}</p>}
+      {confirm && !running && v.status !== "rolled_back" && (
+        <p className="m-0 text-[12px] text-muted">{t("testing.migration.rollbackHint")}</p>
+      )}
     </li>
   );
 }

@@ -6,15 +6,28 @@ import { advance, apiAs, call, expectNoHorizontalScroll, login, scegli, uniq } f
 
 type Item = { id: string; key: string };
 
-test("la parte del progetto: il referente la accetta, nomina chi la segue, la stima e ne fissa le milestone; chi coordina assegna la quota", async ({ page, playwright, baseURL }) => {
+test("la parte del progetto: il referente la accetta, nomina chi la segue, la stima e ne fissa le milestone; chi coordina assegna la quota", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   const lead = await apiAs(playwright, baseURL!, "lead");
   const teamName = uniq("Area clienti");
   await call(admin.req, "POST", "/api/v1/teams", { name: teamName, lead_id: lead.me.active_tenant!.member_id });
   const teams = await call<{ items: { id: string; name: string }[] }>(admin.req, "GET", "/api/v1/work/teams");
   const team = teams.items.find((x) => x.name === teamName)!;
-  const p = await call<{ key: string }>(admin.req, "POST", "/api/v1/projects", { title: uniq("Progetto a parti"), template: "agile", no_phases: true });
-  const wp = await call<Item>(admin.req, "POST", `/api/v1/projects/${p.key}/items`, { kind: "work_package", title: "Area clienti", delivery_mode: "waterfall", team_id: team.id });
+  const p = await call<{ key: string }>(admin.req, "POST", "/api/v1/projects", {
+    title: uniq("Progetto a parti"),
+    template: "agile",
+    no_phases: true,
+  });
+  const wp = await call<Item>(admin.req, "POST", `/api/v1/projects/${p.key}/items`, {
+    kind: "work_package",
+    title: "Area clienti",
+    delivery_mode: "waterfall",
+    team_id: team.id,
+  });
 
   // Prima dell'accettazione il progetto dice che la parte è da accettare.
   await login(page, "admin");
@@ -42,7 +55,10 @@ test("la parte del progetto: il referente la accetta, nomina chi la segue, la st
   const stima = conti.getByRole("spinbutton", { name: "Stima di costo" });
   await stima.fill("12000");
   // Il salvataggio parte all'uscita dal campo: si aspetta la risposta prima di cambiare scheda.
-  await Promise.all([page.waitForResponse((r) => r.url().includes("/plan-items/") && r.request().method() !== "GET" && r.ok()), stima.blur()]);
+  await Promise.all([
+    page.waitForResponse((r) => r.url().includes("/plan-items/") && r.request().method() !== "GET" && r.ok()),
+    stima.blur(),
+  ]);
   await expect(conti.getByText("Non ancora assegnata")).toBeVisible();
   await expect(conti.getByRole("spinbutton", { name: "Quota di budget" })).toHaveCount(0);
   await expect(page.getByTestId("parte-conti-vuoti")).toBeVisible();
@@ -76,7 +92,9 @@ test("la parte del progetto: il referente la accetta, nomina chi la segue, la st
   await login(page, "admin");
   await page.goto(`/e/${wp.key}?scheda=conti`);
   const quota = page.getByTestId("parte-conti").getByRole("spinbutton", { name: "Quota di budget" });
-  await expect(page.getByTestId("parte-conti").getByRole("spinbutton", { name: "Stima di costo" })).toHaveValue("12000");
+  await expect(page.getByTestId("parte-conti").getByRole("spinbutton", { name: "Stima di costo" })).toHaveValue(
+    "12000",
+  );
   await quota.fill("15000");
   await quota.blur();
   await expect(page.getByTestId("parte-conti").getByText("Resta")).toBeVisible();

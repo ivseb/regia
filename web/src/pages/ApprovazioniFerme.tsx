@@ -20,16 +20,30 @@ function Row({ it }: { it: OpenApproval }) {
   const timesheet = it.subject === "timesheet";
   return (
     <tr className="border-b border-hair align-top hover:bg-sel/50" data-testid={`ferma-${it.why}`}>
-      <td className="py-2.5 pr-3 font-mono text-[12px] font-medium whitespace-nowrap text-accent">{timesheet ? t("lavoro.inbox.timesheetStage") : it.element_key || t("separazione.trasferimento.riga")}</td>
+      <td className="py-2.5 pr-3 font-mono text-[12px] font-medium whitespace-nowrap text-accent">
+        {timesheet ? t("lavoro.inbox.timesheetStage") : it.element_key || t("separazione.trasferimento.riga")}
+      </td>
       <td className="px-3 py-2.5">
         {timesheet ? (
-          <Link to="/tempo" search={{ settimana: it.timesheet_week ?? undefined, persona: it.timesheet_member ?? undefined }}
-            className="touch-44 inline-flex flex-wrap items-center gap-x-1.5 font-medium text-fg no-underline hover:underline">
+          <Link
+            to="/tempo"
+            search={{ settimana: it.timesheet_week ?? undefined, persona: it.timesheet_member ?? undefined }}
+            className="touch-44 inline-flex flex-wrap items-center gap-x-1.5 font-medium text-fg no-underline hover:underline"
+          >
             {t("lavoro.inbox.timesheetOpen", { name: it.title })}
-            {it.timesheet_week && <span className="font-normal text-muted">· {t("lavoro.inbox.timesheetWeek", { week: weekLabel(it.timesheet_week) })}</span>}
+            {it.timesheet_week && (
+              <span className="font-normal text-muted">
+                · {t("lavoro.inbox.timesheetWeek", { week: weekLabel(it.timesheet_week) })}
+              </span>
+            )}
           </Link>
         ) : (
-          <Link {...(it.element_key ? { to: "/e/$key", params: { key: it.element_key }, search: { scheda: "approvazioni" } } as const : { to: "/budget" } as const)} className="touch-44 inline-flex items-center font-medium text-fg no-underline hover:underline">
+          <Link
+            {...(it.element_key
+              ? ({ to: "/e/$key", params: { key: it.element_key }, search: { scheda: "approvazioni" } } as const)
+              : ({ to: "/budget" } as const))}
+            className="touch-44 inline-flex items-center font-medium text-fg no-underline hover:underline"
+          >
             {it.title}
           </Link>
         )}
@@ -42,13 +56,22 @@ function Row({ it }: { it: OpenApproval }) {
       <td className="px-3 py-2.5">
         <span className="approval-caption">{t("ferme.col.waiting")}</span>
         {it.waiting || t("ferme.noOne")}
-        {it.why === "nobody" && <span className="block max-w-sm text-[12.5px] text-muted">{t("ferme.nobody.hint")}</span>}
+        {it.why === "nobody" && (
+          <span className="block max-w-sm text-[12.5px] text-muted">{t("ferme.nobody.hint")}</span>
+        )}
       </td>
       <td className="px-3 py-2.5 whitespace-nowrap">
         <Chip tone={TONE[it.why]}>{t(`ferme.why.${it.why}`)}</Chip>
-        {it.due_at && <span className="block text-[12.5px] text-muted">{t("ferme.due", { date: new Date(it.due_at).toLocaleDateString() })}</span>}
+        {it.due_at && (
+          <span className="block text-[12.5px] text-muted">
+            {t("ferme.due", { date: new Date(it.due_at).toLocaleDateString() })}
+          </span>
+        )}
       </td>
-      <td className="py-2.5 pl-3 text-right text-[12px] whitespace-nowrap text-muted"><span className="approval-caption">{t("ferme.col.since")}</span>{ago(it.requested_at)}</td>
+      <td className="py-2.5 pl-3 text-right text-[12px] whitespace-nowrap text-muted">
+        <span className="approval-caption">{t("ferme.col.since")}</span>
+        {ago(it.requested_at)}
+      </td>
     </tr>
   );
 }
@@ -68,7 +91,9 @@ export function ApprovazioniFermeNote() {
   if (stuck === 0) return null;
   return (
     <p className="m-0 text-[13px]" data-testid="ferme-richiamo">
-      <Link to="/approvazioni/ferme" className="font-semibold text-fg">{t("ferme.note", { count: stuck })}</Link>
+      <Link to="/approvazioni/ferme" className="font-semibold text-fg">
+        {t("ferme.note", { count: stuck })}
+      </Link>
       <span className="text-muted"> · {t("ferme.note.hint", { count: stuck })}</span>
     </p>
   );
@@ -81,7 +106,10 @@ export function ApprovazioniFerme() {
   const [why, setWhy] = useState<OpenApproval["why"] | "all">("all");
   const [term, setTerm] = useState("");
   const needle = term.trim().toLowerCase();
-  const matches = items.filter((x) => !needle || [x.element_key, x.title, x.stage, x.waiting, x.requested_by].join(" ").toLowerCase().includes(needle));
+  const matches = items.filter(
+    (x) =>
+      !needle || [x.element_key, x.title, x.stage, x.waiting, x.requested_by].join(" ").toLowerCase().includes(needle),
+  );
   const shown = matches.filter((it) => why === "all" || it.why === why);
   const stuck = items.filter((x) => x.why !== "waiting").length;
   return (
@@ -89,37 +117,85 @@ export function ApprovazioniFerme() {
       <PageHeader path={t("ferme.path")} title={t("ferme.title")} aiuto={t("ferme.intro")} />
       <div className="flex flex-col gap-3 px-4 pb-8 md:px-7">
         <ErrorNote error={open.error} />
-        {items.length > 0 && <p className="m-0 text-[13px] font-semibold" data-testid="ferme-conteggio">{t("ferme.count", { count: stuck, all: items.length })}</p>}
         {items.length > 0 && (
-          <div className="approval-filter flex flex-wrap items-center gap-2" role="group" aria-label={t("ferme.filters")}>
-            <input type="search" value={term} onChange={(e) => setTerm(e.target.value)}
-              placeholder={t("ferme.search")} aria-label={t("ferme.search")} className="field min-w-0 w-full sm:w-80" />
+          <p className="m-0 text-[13px] font-semibold" data-testid="ferme-conteggio">
+            {t("ferme.count", { count: stuck, all: items.length })}
+          </p>
+        )}
+        {items.length > 0 && (
+          <div
+            className="approval-filter flex flex-wrap items-center gap-2"
+            role="group"
+            aria-label={t("ferme.filters")}
+          >
+            <input
+              type="search"
+              value={term}
+              onChange={(e) => setTerm(e.target.value)}
+              placeholder={t("ferme.search")}
+              aria-label={t("ferme.search")}
+              className="field min-w-0 w-full sm:w-80"
+            />
             {(["all", "nobody", "overdue", "waiting"] as const).map((code) => (
-              <button key={code} type="button" className={why === code ? "btn btn-primary" : "btn"}
-                aria-pressed={why === code} onClick={() => setWhy(code)}>
-                {code === "all" ? t("ferme.all") : t(`ferme.why.${code}`)} · {code === "all" ? matches.length : matches.filter((it) => it.why === code).length}
+              <button
+                key={code}
+                type="button"
+                className={why === code ? "btn btn-primary" : "btn"}
+                aria-pressed={why === code}
+                onClick={() => setWhy(code)}
+              >
+                {code === "all" ? t("ferme.all") : t(`ferme.why.${code}`)} ·{" "}
+                {code === "all" ? matches.length : matches.filter((it) => it.why === code).length}
               </button>
             ))}
-            {(term || why !== "all") && <button className="btn btn-quiet" onClick={() => {setTerm(""); setWhy("all");}}>{t("ferme.clear")}</button>}
+            {(term || why !== "all") && (
+              <button
+                className="btn btn-quiet"
+                onClick={() => {
+                  setTerm("");
+                  setWhy("all");
+                }}
+              >
+                {t("ferme.clear")}
+              </button>
+            )}
           </div>
         )}
-        {(term || why !== "all") && <span role="status" className="text-[13px] text-muted">{t("ux.results", { n: shown.length })}</span>}
+        {(term || why !== "all") && (
+          <span role="status" className="text-[13px] text-muted">
+            {t("ux.results", { n: shown.length })}
+          </span>
+        )}
         <div className="overflow-x-auto">
           <table className="ux-approvals w-full border-collapse tabular">
             <thead>
               <tr className="label h-9 text-left">
-                <th scope="col" className="border-b-2 border-rule pr-3">ID</th>
-                <th scope="col" className="border-b-2 border-rule px-3">{t("ferme.col.request")}</th>
-                <th scope="col" className="border-b-2 border-rule px-3">{t("ferme.col.waiting")}</th>
-                <th scope="col" className="border-b-2 border-rule px-3">{t("ferme.col.why")}</th>
-                <th scope="col" className="border-b-2 border-rule pl-3 text-right">{t("ferme.col.since")}</th>
+                <th scope="col" className="border-b-2 border-rule pr-3">
+                  ID
+                </th>
+                <th scope="col" className="border-b-2 border-rule px-3">
+                  {t("ferme.col.request")}
+                </th>
+                <th scope="col" className="border-b-2 border-rule px-3">
+                  {t("ferme.col.waiting")}
+                </th>
+                <th scope="col" className="border-b-2 border-rule px-3">
+                  {t("ferme.col.why")}
+                </th>
+                <th scope="col" className="border-b-2 border-rule pl-3 text-right">
+                  {t("ferme.col.since")}
+                </th>
               </tr>
             </thead>
             <tbody>
-              {shown.map((it) => <Row key={it.request_id} it={it} />)}
+              {shown.map((it) => (
+                <Row key={it.request_id} it={it} />
+              ))}
               {!open.isPending && !open.error && shown.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="py-8 text-muted">{t(items.length ? "ferme.noMatch" : "ferme.empty")}</td>
+                  <td colSpan={5} className="py-8 text-muted">
+                    {t(items.length ? "ferme.noMatch" : "ferme.empty")}
+                  </td>
                 </tr>
               )}
             </tbody>

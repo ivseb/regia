@@ -7,17 +7,22 @@ export default {
 
   "vulnerabilita.cmp.titolo": "Campaigns",
   "vulnerabilita.cmp.elenco": "Campaign list",
-  "vulnerabilita.cmp.spiega": "A campaign groups the same vulnerability across many services: one deadline, one owner and a recipe that says how to fix it. Each service's state updates by itself as fixes and releases arrive.",
+  "vulnerabilita.cmp.spiega":
+    "A campaign groups the same vulnerability across many services: one deadline, one owner and a recipe that says how to fix it. Each service's state updates by itself as fixes and releases arrive.",
   "vulnerabilita.cmp.filtro.titolo": "Campaign state",
   "vulnerabilita.cmp.filtro.open": "Open",
   "vulnerabilita.cmp.filtro.closed": "Closed",
   "vulnerabilita.cmp.filtro.all": "All",
   "vulnerabilita.cmp.n_campagne": { one: "{count} campaign", other: "{count} campaigns" },
   "vulnerabilita.cmp.nessuna": "No campaigns with this filter.",
-  "vulnerabilita.cmp.nessuna_aperta_elenco": "No open campaigns. Open one from the by-CVE view when the same vulnerability affects several services.",
+  "vulnerabilita.cmp.nessuna_aperta_elenco":
+    "No open campaigns. Open one from the by-CVE view when the same vulnerability affects several services.",
   "vulnerabilita.cmp.avanzamento": "Campaign progress",
   "vulnerabilita.cmp.chiusi_su": "{done} of {total} closed ({p}%)",
-  "vulnerabilita.cmp.peggiori": { one: "{count} with a worse path than the recipe", other: "{count} with a worse path than the recipe" },
+  "vulnerabilita.cmp.peggiori": {
+    one: "{count} with a worse path than the recipe",
+    other: "{count} with a worse path than the recipe",
+  },
   "vulnerabilita.cmp.responsabile": "Owner",
   "vulnerabilita.cmp.ricetta_breve": "Recipe {code}: {strada}",
   "vulnerabilita.cmp.scadenza": "Deadline",
@@ -58,7 +63,11 @@ export default {
   "vulnerabilita.cmp.ricetta.padre_hint": "Needed for «update the library that uses it» and for overrides.",
   "vulnerabilita.cmp.ricetta.note": "Notes for the teams",
   "vulnerabilita.cmp.monte.titolo": "Upstream internal library",
-  "vulnerabilita.cmp.monte.spiega": { one: "{service} is the internal library that carries the vulnerability: {count} service uses it and waits for its fixed version.", other: "{service} is the internal library that carries the vulnerability: {count} services use it and wait for its fixed version." },
+  "vulnerabilita.cmp.monte.spiega": {
+    one: "{service} is the internal library that carries the vulnerability: {count} service uses it and waits for its fixed version.",
+    other:
+      "{service} is the internal library that carries the vulnerability: {count} services use it and wait for its fixed version.",
+  },
   "vulnerabilita.cmp.monte.rilasciato": "Version {version} released on {day}: its users can update.",
   "vulnerabilita.cmp.monte.aspetta": "The fixed version is not released yet.",
   "vulnerabilita.cmp.monte.aspetta_versione": "Version {version} is not released yet.",
@@ -77,12 +86,16 @@ export default {
   "vulnerabilita.cmp.tecnici.ricetta": "Recipe",
   "vulnerabilita.cmp.tecnici.monte": "Upstream package",
   "vulnerabilita.cmp.tecnici.calcolo": "How it is computed",
-  "vulnerabilita.cmp.tecnici.calcolo_spiega": "The services involved are those with the vulnerability open when the campaign started, without «not affected» or exceptions. The state comes from fixes and releases; a fix's path is compared with the recipe's, but the verdict does not change.",
+  "vulnerabilita.cmp.tecnici.calcolo_spiega":
+    "The services involved are those with the vulnerability open when the campaign started, without «not affected» or exceptions. The state comes from fixes and releases; a fix's path is compared with the recipe's, but the verdict does not change.",
 
   "vulnerabilita.cmp.chiudi.azione": "Close the campaign",
   "vulnerabilita.cmp.chiudi.titolo": "Close {code}",
   "vulnerabilita.cmp.chiudi.completa": "All services are closed or excluded.",
-  "vulnerabilita.cmp.chiudi.aperti": { one: "{count} service is not closed yet: write why you are closing anyway.", other: "{count} services are not closed yet: write why you are closing anyway." },
+  "vulnerabilita.cmp.chiudi.aperti": {
+    one: "{count} service is not closed yet: write why you are closing anyway.",
+    other: "{count} services are not closed yet: write why you are closing anyway.",
+  },
   "vulnerabilita.cmp.chiudi.perche": "Why it is being closed",
   "vulnerabilita.cmp.chiudi.nota": "Note (optional)",
   "vulnerabilita.cmp.chiudi.conferma": "Close the campaign",
@@ -90,18 +103,23 @@ export default {
 
   "vulnerabilita.cmp.apri.azione": "Open a campaign",
   "vulnerabilita.cmp.apri.titolo": "New campaign for {cve}",
-  "vulnerabilita.cmp.apri.spiega": { one: "{count} open vulnerability joins the campaign; «not affected» ones and those with an exception stay out.", other: "{count} open vulnerabilities join the campaign; «not affected» ones and those with an exception stay out." },
+  "vulnerabilita.cmp.apri.spiega": {
+    one: "{count} open vulnerability joins the campaign; «not affected» ones and those with an exception stay out.",
+    other: "{count} open vulnerabilities join the campaign; «not affected» ones and those with an exception stay out.",
+  },
   "vulnerabilita.cmp.apri.nome": "Campaign name",
   "vulnerabilita.cmp.apri.titolo_predefinito": "{cve} in {pkg}",
   "vulnerabilita.cmp.apri.tutti_i_pacchetti": "All packages",
   "vulnerabilita.cmp.apri.scadenza_48": "Critical: 48 hours, unless you pick a date.",
   "vulnerabilita.cmp.apri.scadenza_sla": "Unless you pick a date, the nearest vulnerability deadline applies.",
   "vulnerabilita.cmp.apri.io": "Me",
-  "vulnerabilita.cmp.apri.ricetta_spiega": "The path recommended to every team. A recipe is reused for campaigns on the same package.",
+  "vulnerabilita.cmp.apri.ricetta_spiega":
+    "The path recommended to every team. A recipe is reused for campaigns on the same package.",
   "vulnerabilita.cmp.apri.ricetta_nuova": "New recipe",
   "vulnerabilita.cmp.apri.senza_ricetta": "No recipe",
   "vulnerabilita.cmp.apri.monte": "The vulnerability comes from an internal library",
-  "vulnerabilita.cmp.apri.monte_hint": "Its users wait until the library releases the fixed version, then move to «to do».",
+  "vulnerabilita.cmp.apri.monte_hint":
+    "Its users wait until the library releases the fixed version, then move to «to do».",
   "vulnerabilita.cmp.apri.monte_servizio": "Library service",
   "vulnerabilita.cmp.apri.monte_pacchetto": "Package name",
   "vulnerabilita.cmp.apri.monte_versione": "Expected fixed version",
@@ -109,7 +127,8 @@ export default {
 
   "vulnerabilita.rnv.politica.titolo": "Renovate",
   "vulnerabilita.rnv.politica.predefinita": "default values",
-  "vulnerabilita.rnv.politica.spiega": "Renovate proposes dependency updates. From these rules Regia writes its configuration file for every service: the more critical the application, the longer a version must be stable before it arrives, and the fewer things merge by themselves.",
+  "vulnerabilita.rnv.politica.spiega":
+    "Renovate proposes dependency updates. From these rules Regia writes its configuration file for every service: the more critical the application, the longer a version must be stable before it arrives, and the fewer things merge by themselves.",
   "vulnerabilita.rnv.politica.tabella": "Renovate rules by application criticality",
   "vulnerabilita.rnv.politica.regola_criticita": "Rule / criticality",
   "vulnerabilita.rnv.politica.giorni": "Days of stability",
@@ -118,15 +137,18 @@ export default {
   "vulnerabilita.rnv.politica.unione": "Merges by itself",
   "vulnerabilita.rnv.politica.unione_hint": "What gets in without review, only within the ranges already declared.",
   "vulnerabilita.rnv.politica.unione_cella": "Automerge, {criticita} criticality",
-  "vulnerabilita.rnv.politica.legenda": "Nothing merges by itself on critical applications. 0.x versions never merge by themselves.",
+  "vulnerabilita.rnv.politica.legenda":
+    "Nothing merges by itself on critical applications. 0.x versions never merge by themselves.",
   "vulnerabilita.rnv.politica.orario": "When it proposes",
   "vulnerabilita.rnv.politica.fuso": "Time zone",
   "vulnerabilita.rnv.politica.limite": "Proposals open at once",
   "vulnerabilita.rnv.politica.limite_hint": "0 means no limit.",
   "vulnerabilita.rnv.politica.blocca": "Hold packages under a fix",
-  "vulnerabilita.rnv.politica.blocca_hint": "While a fix is in progress on a package, Renovate does not touch it in that service.",
+  "vulnerabilita.rnv.politica.blocca_hint":
+    "While a fix is in progress on a package, Renovate does not touch it in that service.",
   "vulnerabilita.rnv.politica.override": "No overrides proposed by Renovate",
-  "vulnerabilita.rnv.politica.override_hint": "Renovate does not touch overrides and resolutions: forced versions go through judged fixes.",
+  "vulnerabilita.rnv.politica.override_hint":
+    "Renovate does not touch overrides and resolutions: forced versions go through judged fixes.",
   "vulnerabilita.rnv.politica.gruppo": "Group non-major updates",
   "vulnerabilita.rnv.politica.gruppo_hint": "A single proposal for minor versions and patches, instead of many.",
   "vulnerabilita.rnv.politica.major": "Major versions wait for a yes",
@@ -144,7 +166,8 @@ export default {
   "vulnerabilita.rnv.orario.monday_morning": "Monday morning",
 
   "vulnerabilita.rnv.servizio.titolo": "Renovate",
-  "vulnerabilita.rnv.servizio.spiega": "Pending dependency updates and the configuration Regia generates for this service.",
+  "vulnerabilita.rnv.servizio.spiega":
+    "Pending dependency updates and the configuration Regia generates for this service.",
   "vulnerabilita.rnv.in_attesa": "Pending updates",
   "vulnerabilita.rnv.n_aggiornamenti": { one: "{count} update", other: "{count} updates" },
   "vulnerabilita.rnv.da_guardare": { one: "{count} to look at", other: "{count} to look at" },
@@ -164,14 +187,20 @@ export default {
 
   "vulnerabilita.agg.stato.da_approvare": "To approve",
   "vulnerabilita.agg.stato.aperta": "Proposal open",
-  "vulnerabilita.agg.stato.spiega": "To approve: Renovate found it but only opens the proposal when you ask for it from its dashboard in the repository.",
+  "vulnerabilita.agg.stato.spiega":
+    "To approve: Renovate found it but only opens the proposal when you ask for it from its dashboard in the repository.",
   "vulnerabilita.rnv.configurazione": "Configuration",
-  "vulnerabilita.rnv.regola": { one: "{criticita} criticality: versions stable for at least {count} day; merges by itself: {unione}.", other: "{criticita} criticality: versions stable for at least {count} days; merges by itself: {unione}." },
+  "vulnerabilita.rnv.regola": {
+    one: "{criticita} criticality: versions stable for at least {count} day; merges by itself: {unione}.",
+    other: "{criticita} criticality: versions stable for at least {count} days; merges by itself: {unione}.",
+  },
   "vulnerabilita.rnv.bloccati": "Held for a fix in progress: {pkg}.",
-  "vulnerabilita.rnv.confronto.unknown": "The repository has not been read yet: we do not know which Renovate file it has.",
+  "vulnerabilita.rnv.confronto.unknown":
+    "The repository has not been read yet: we do not know which Renovate file it has.",
   "vulnerabilita.rnv.confronto.missing": "The repository has no Renovate file.",
   "vulnerabilita.rnv.letto_senza_file": "read from the repository {when}",
-  "vulnerabilita.rnv.usa_dependabot": "Dependabot pull requests come from the repository: it uses Dependabot, not Renovate. The configuration below is for Renovate.",
+  "vulnerabilita.rnv.usa_dependabot":
+    "Dependabot pull requests come from the repository: it uses Dependabot, not Renovate. The configuration below is for Renovate.",
   "vulnerabilita.rnv.confronto.aligned": "The repository uses Regia's configuration.",
   "vulnerabilita.rnv.confronto.different": "The repository has a different configuration.",
   "vulnerabilita.rnv.confronto.invalid": "The file in the repository cannot be read.",
@@ -183,7 +212,8 @@ export default {
   "vulnerabilita.rnv.proponi": "Propose the configuration",
   "vulnerabilita.rnv.rileggi": "Read again from the repository",
   "vulnerabilita.rnv.diverso_in": "Different in: {keys}.",
-  "vulnerabilita.rnv.mai_letto": "Regia has not read the file yet: it reads it by itself when the main branch changes, or now with «Read from the repository».",
+  "vulnerabilita.rnv.mai_letto":
+    "Regia has not read the file yet: it reads it by itself when the main branch changes, or now with «Read from the repository».",
   "vulnerabilita.rnv.leggi": "Read from the repository",
   "vulnerabilita.rnv.proposta_aperta": "still open",
   "vulnerabilita.rnv.proposta_unita": "merged: the repository uses Regia's configuration",
@@ -196,5 +226,6 @@ export default {
   "vulnerabilita.rnv.diff.chiave": "Key",
   "vulnerabilita.rnv.diff.atteso": "Expected",
   "vulnerabilita.rnv.diff.attuale": "In the repository",
-  "vulnerabilita.rnv.ci_spiega": "CI can download the file with GET /api/v1/devsecops/renovate-config?service=…&format=file and send open updates with POST /api/v1/devsecops/dependency-updates. A proposal always opens a branch and a pull request, never a write to the main branch.",
+  "vulnerabilita.rnv.ci_spiega":
+    "CI can download the file with GET /api/v1/devsecops/renovate-config?service=…&format=file and send open updates with POST /api/v1/devsecops/dependency-updates. A proposal always opens a branch and a pull request, never a write to the main branch.",
 } satisfies Source;

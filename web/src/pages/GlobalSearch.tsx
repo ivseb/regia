@@ -59,7 +59,8 @@ export function GlobalSearch({ q = "", tipo = "" }: { q?: string; tipo?: string 
   const teams = units.isEnabled ? (units.data?.items ?? []) : [];
   const [text, setText] = useState(q);
   useEffect(() => setText(q), [q]);
-  const run = (term: string, scope: string) => navigate({ to: "/cerca", search: { q: term.trim(), tipo: scope || undefined } });
+  const run = (term: string, scope: string) =>
+    navigate({ to: "/cerca", search: { q: term.trim(), tipo: scope || undefined } });
   const query = paletteQuery(q, tipo ? types.filter((k) => k === tipo) : types);
   const search = useInfiniteQuery({
     queryKey: ["search", "global", me?.active_tenant?.member_id, query],
@@ -72,7 +73,11 @@ export function GlobalSearch({ q = "", tipo = "" }: { q?: string; tipo?: string 
   const busy = related.loading || search.isFetching || people.isFetching || units.isFetching;
   const results = search.data?.pages ?? [];
   const empty =
-    !results.some((p) => p.items.length) && !related.groups.length && !related.cycles.length && !members.length && !teams.length;
+    !results.some((p) => p.items.length) &&
+    !related.groups.length &&
+    !related.cycles.length &&
+    !members.length &&
+    !teams.length;
   const row = "flex flex-col gap-1 border-b border-hair py-4 [overflow-wrap:anywhere]";
   const title = "text-base font-semibold no-underline hover:underline";
   return (
@@ -88,9 +93,18 @@ export function GlobalSearch({ q = "", tipo = "" }: { q?: string; tipo?: string 
         >
           <label className="flex min-w-0 flex-[2_1_18rem] flex-col gap-1">
             <span className="label">
-              {t("palette.context", { name: me?.tenants.find((o) => o.tenant_id === me.active_tenant?.tenant_id)?.name ?? "" })}
+              {t("palette.context", {
+                name: me?.tenants.find((o) => o.tenant_id === me.active_tenant?.tenant_id)?.name ?? "",
+              })}
             </span>
-            <input type="search" className="field" minLength={2} required value={text} onChange={(e) => setText(e.target.value)} />
+            <input
+              type="search"
+              className="field"
+              minLength={2}
+              required
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
           </label>
           <label className="flex min-w-0 flex-[1_1_12rem] flex-col gap-1">
             <span className="label">{t("palette.scope")}</span>
@@ -131,7 +145,8 @@ export function GlobalSearch({ q = "", tipo = "" }: { q?: string; tipo?: string 
               doc &&
               [
                 doc.approved && t("palette.approved", { n: doc.approved }),
-                doc.current !== doc.approved && t(doc.controlled ? "palette.working" : "palette.shared", { n: doc.current }),
+                doc.current !== doc.approved &&
+                  t(doc.controlled ? "palette.working" : "palette.shared", { n: doc.current }),
               ]
                 .filter(Boolean)
                 .join(" · ");
@@ -148,7 +163,11 @@ export function GlobalSearch({ q = "", tipo = "" }: { q?: string; tipo?: string 
                     </Link>
                   )}
                 </div>
-                <Link className={title} to={el.type === "page" ? "/documenti/$key" : "/e/$key"} params={{ key: el.key }}>
+                <Link
+                  className={title}
+                  to={el.type === "page" ? "/documenti/$key" : "/e/$key"}
+                  params={{ key: el.key }}
+                >
                   {el.title}
                 </Link>
                 {el.body_text && <Excerpt text={el.body_text} term={q} />}
@@ -183,7 +202,9 @@ export function GlobalSearch({ q = "", tipo = "" }: { q?: string; tipo?: string 
         ))}
         {members.map((m) => (
           <article key={m.value} className={row}>
-            <span className="text-xs text-muted">{[t("tastiera.group.people"), m.detail].filter(Boolean).join(" · ")}</span>
+            <span className="text-xs text-muted">
+              {[t("tastiera.group.people"), m.detail].filter(Boolean).join(" · ")}
+            </span>
             <Link className={title} to="/richieste" search={{ q: `assegnatario: "${m.label.replace(/"/g, "")}"` }}>
               {m.label} · {t("palette.assigned")}
             </Link>
@@ -192,7 +213,11 @@ export function GlobalSearch({ q = "", tipo = "" }: { q?: string; tipo?: string 
         {teams.map((u) => (
           <article key={u.id} className={row}>
             <span className="text-xs text-muted">{t("tastiera.group.units")}</span>
-            <Link className={title} to="/richieste" search={{ q: `tipo: business_request unita: "${u.name.replace(/"/g, "")}"` }}>
+            <Link
+              className={title}
+              to="/richieste"
+              search={{ q: `tipo: business_request unita: "${u.name.replace(/"/g, "")}"` }}
+            >
               {u.name} · {t("palette.requests")}
             </Link>
           </article>

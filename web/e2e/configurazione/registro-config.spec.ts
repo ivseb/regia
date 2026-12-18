@@ -46,14 +46,20 @@ test("registro con frasi, filtro per area e riquadro «Ultime modifiche qui»", 
 
     // Il responsabile del processo (senza audit.read) vede il riquadro, senza il link al registro.
     const r = await call<{ id: string }>(adm.req, "POST", "/api/v1/config-owners", {
-      area: "processes", kind: "process", key,
-      member_id: (await call<{ items: { id: string; display_name: string }[] }>(adm.req, "GET", "/api/v1/admin/members?q=lead")).items[0].id,
+      area: "processes",
+      kind: "process",
+      key,
+      member_id: (
+        await call<{ items: { id: string; display_name: string }[] }>(adm.req, "GET", "/api/v1/admin/members?q=lead")
+      ).items[0].id,
     });
     owners.push(r.id);
     await login(page, "lead");
     await page.goto(`/processi/${key}`);
     await expect(page.getByTestId("ultime-modifiche")).toContainText("Processo modificato");
-    await expect(page.getByTestId("ultime-modifiche").getByRole("link", { name: "Vedi tutto nel registro" })).toHaveCount(0);
+    await expect(
+      page.getByTestId("ultime-modifiche").getByRole("link", { name: "Vedi tutto nel registro" }),
+    ).toHaveCount(0);
 
     // Sul telefono niente scorrimento orizzontale.
     await page.setViewportSize({ width: 375, height: 800 });

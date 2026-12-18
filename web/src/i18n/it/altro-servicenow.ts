@@ -32,7 +32,8 @@ export default {
   "altro.servicenow.intro":
     "Regia legge da ServiceNow gli incidenti più gravi e le change request dei servizi CMDB associati alle applicazioni. Li usa per le metriche DORA, per il gate di rilascio e per proporre gli incidenti di Regia. Non scrive mai su ServiceNow.",
   "altro.servicenow.secretTitle": "Segreto del webhook",
-  "altro.servicenow.secretNote": "Copialo adesso: non si vedrà più. Serve a ServiceNow per firmare le chiamate al webhook.",
+  "altro.servicenow.secretNote":
+    "Copialo adesso: non si vedrà più. Serve a ServiceNow per firmare le chiamate al webhook.",
   "altro.servicenow.inactive": "disattivata",
   "altro.servicenow.toLink": { one: "{count} da associare", other: "{count} da associare" },
   "altro.servicenow.toDecide": { one: "{count} incidente da decidere", other: "{count} incidenti da decidere" },
@@ -46,9 +47,12 @@ export default {
   "altro.servicenow.helpTitle": "Cosa serve in ServiceNow",
   "altro.servicenow.help1":
     "Un utente di servizio che può usare la Table API (accesso Basic), oppure un client OAuth registrato nell'Application Registry con le credenziali client.",
-  "altro.servicenow.help2": "Il permesso di lettura sulle tabelle {incident} e {change} e sulla classe CMDB dei servizi (di solito {cmdb}).",
-  "altro.servicenow.help3": "Nient'altro: Regia legge soltanto e non crea, non modifica e non chiude record in ServiceNow.",
-  "altro.servicenow.help4": "La prova di connessione legge qualche record da ogni tabella e dice quali non sono leggibili.",
+  "altro.servicenow.help2":
+    "Il permesso di lettura sulle tabelle {incident} e {change} e sulla classe CMDB dei servizi (di solito {cmdb}).",
+  "altro.servicenow.help3":
+    "Nient'altro: Regia legge soltanto e non crea, non modifica e non chiude record in ServiceNow.",
+  "altro.servicenow.help4":
+    "La prova di connessione legge qualche record da ogni tabella e dice quali non sono leggibili.",
 
   // Modulo
   "altro.servicenow.name": "Nome",
@@ -69,7 +73,8 @@ export default {
   "altro.servicenow.filter": "Filtro (facoltativo)",
   "altro.servicenow.filterHelp": "Una encoded query di ServiceNow sulla classe, su una riga.",
   "altro.servicenow.codeField": "Campo del codice (facoltativo)",
-  "altro.servicenow.codeFieldHelp": "Il campo del servizio con il codice dell'applicazione: rende più sicure le proposte di associazione.",
+  "altro.servicenow.codeFieldHelp":
+    "Il campo del servizio con il codice dell'applicazione: rende più sicure le proposte di associazione.",
   "altro.servicenow.priorities": "Priorità degli incidenti da leggere",
   "altro.servicenow.prioritiesHelp": "Di solito 1 e 2: sono gli incidenti che contano per le metriche DORA.",
   "altro.servicenow.dora": "Gli incidenti nelle metriche DORA",
@@ -190,7 +195,8 @@ export default {
   "altro.servicenow.pendingLink": "Rischi e incidenti",
   "altro.servicenow.heldNote": {
     one: "L'integrazione è disattivata: {count} incidente letto non viene proposto in {link} finché non la riattivi.",
-    other: "L'integrazione è disattivata: {count} incidenti letti non vengono proposti in {link} finché non la riattivi.",
+    other:
+      "L'integrazione è disattivata: {count} incidenti letti non vengono proposti in {link} finché non la riattivi.",
   },
   "altro.servicenow.incidents": "Incidenti",
   "altro.servicenow.noIncidents": "Nessun incidente letto.",
@@ -215,7 +221,10 @@ export default {
   "altro.servicenow.noRuns": "Nessuna sincronizzazione.",
   "altro.servicenow.statsLine":
     "{services} servizi · {incidents} incidenti ({newIncidents} nuovi) · {changes} change ({newChanges} nuove) · {requests} richieste · {seconds} s",
-  "altro.servicenow.statsDiscovered": { one: "{count} servizio scoperto ({new} nuovi)", other: "{count} servizi scoperti ({new} nuovi)" },
+  "altro.servicenow.statsDiscovered": {
+    one: "{count} servizio scoperto ({new} nuovi)",
+    other: "{count} servizi scoperti ({new} nuovi)",
+  },
   "altro.servicenow.notes": { one: "{count} nota", other: "{count} note" },
   "altro.servicenow.hideDetails": "nascondi i dettagli",
 
@@ -238,7 +247,8 @@ export default {
 
   // Scheda dell'applicazione
   "altro.servicenow.app.title": "ServiceNow",
-  "altro.servicenow.app.note": "Gli ultimi incidenti e le change dei servizi CMDB associati a questa applicazione, letti da ServiceNow.",
+  "altro.servicenow.app.note":
+    "Gli ultimi incidenti e le change dei servizi CMDB associati a questa applicazione, letti da ServiceNow.",
   "altro.servicenow.app.incidents": "Incidenti",
   "altro.servicenow.app.changes": "Change request",
 
@@ -252,7 +262,8 @@ export default {
   "altro.servicenow.prop.count": "Conta nelle DORA",
   "altro.servicenow.prop.undo": "Rimetti da decidere",
   "altro.servicenow.prop.exclude": "Non rilevante",
-  "altro.servicenow.prop.fromSN": "Dall'incidente {number} di ServiceNow: alla conferma Regia crea l'incidente e lo collega al record.",
+  "altro.servicenow.prop.fromSN":
+    "Dall'incidente {number} di ServiceNow: alla conferma Regia crea l'incidente e lo collega al record.",
   "altro.servicenow.prop.classifyAfter": "Dopo la creazione, classificalo per DORA e NIS2 nella scheda dell'incidente.",
   "altro.servicenow.prop.promote": "Crea l'incidente di Regia",
 

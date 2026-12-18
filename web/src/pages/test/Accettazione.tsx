@@ -8,7 +8,15 @@ import { ErrorNote, Loading, SectionTitle, date, useInvioUnico } from "../../ui"
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
 import { Dialog } from "../work-ui";
-import { CYCLE_KINDS, testingApi, type CycleInput, type CycleView, type ExitCriteria, type ExitResult, type TraceRow } from "../../testingApi";
+import {
+  CYCLE_KINDS,
+  testingApi,
+  type CycleInput,
+  type CycleView,
+  type ExitCriteria,
+  type ExitResult,
+  type TraceRow,
+} from "../../testingApi";
 
 /** Nome del tipo di ciclo; «senza tipo» per i cicli importati o di prima. */
 export function kindName(t: (k: Key) => string, kind: string | null | undefined): string {
@@ -21,10 +29,18 @@ export function ExitLines({ exit }: { exit: ExitResult }) {
   return (
     <ul className="m-0 flex list-none flex-col p-0" data-testid="criteri-uscita">
       {exit.lines.map((l) => (
-        <li key={l.key} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5" data-testid={`criterio-${l.key}`}>
-          <span className={`w-24 shrink-0 text-[12px] font-semibold ${l.ok ? "text-ok" : "text-danger"}`}>{l.ok ? t("test.exit.ok") : t("test.exit.no")}</span>
+        <li
+          key={l.key}
+          className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5"
+          data-testid={`criterio-${l.key}`}
+        >
+          <span className={`w-24 shrink-0 text-[12px] font-semibold ${l.ok ? "text-ok" : "text-danger"}`}>
+            {l.ok ? t("test.exit.ok") : t("test.exit.no")}
+          </span>
           <span className="min-w-0 flex-1 break-words text-[13.5px]">{l.text}</span>
-          {!l.ok && l.items.length > 0 && <span className="basis-full pl-[6.75rem] font-mono text-[11.5px] text-muted">{l.items.join(", ")}</span>}
+          {!l.ok && l.items.length > 0 && (
+            <span className="basis-full pl-[6.75rem] font-mono text-[11.5px] text-muted">{l.items.join(", ")}</span>
+          )}
         </li>
       ))}
     </ul>
@@ -47,7 +63,8 @@ function ExitSummary({ d }: { d: CycleView }) {
   const notRun = c.no_run + c.not_completed;
   if (notRun > 0) left.push(t("test.exit.left.notRun", { count: notRun }));
   const rejected = d.kind === "accettazione" && d.acceptance?.status === "rejected";
-  if (left.length === 0 && !rejected) return <p className="m-0 text-[13px] font-semibold text-ok">{t("test.exit.met")}</p>;
+  if (left.length === 0 && !rejected)
+    return <p className="m-0 text-[13px] font-semibold text-ok">{t("test.exit.met")}</p>;
   return (
     <p className="m-0 text-[13px]" data-testid="criteri-sintesi">
       <span className="font-semibold">{t("test.exit.metWithin")}</span>{" "}
@@ -74,10 +91,14 @@ export function AcceptanceBlock({ d }: { d: CycleView }) {
   if (d.origin !== "native") return null;
   const a = d.acceptance;
   const isAcc = d.kind === "accettazione";
-  const changed = d.items.filter(it => it.tested_revision && it.revision && it.tested_revision !== it.revision);
-  const states = [...new Set(d.items.map(it => it.case_state).filter(Boolean))];
+  const changed = d.items.filter((it) => it.tested_revision && it.revision && it.tested_revision !== it.revision);
+  const states = [...new Set(d.items.map((it) => it.case_state).filter(Boolean))];
   return (
-    <section className="flex flex-col gap-3 border border-rule p-3" aria-label={t("test.exit.title")} data-testid="accettazione">
+    <section
+      className="flex flex-col gap-3 border border-rule p-3"
+      aria-label={t("test.exit.title")}
+      data-testid="accettazione"
+    >
       <SectionTitle
         aside={
           d.can.edit && d.status === "open" ? (
@@ -102,7 +123,9 @@ export function AcceptanceBlock({ d }: { d: CycleView }) {
           <span className="text-[14px] font-semibold" data-testid="accettazione-esito">
             {t(`test.acc.status.${a.status}` as Key)}
           </span>
-          {a.status === "signed" && a.signed_by && <span className="text-[13px]">{t("test.acc.signedBy", { who: a.signed_by, day: date(a.signed_at) })}</span>}
+          {a.status === "signed" && a.signed_by && (
+            <span className="text-[13px]">{t("test.acc.signedBy", { who: a.signed_by, day: date(a.signed_at) })}</span>
+          )}
           {a.note && <span className="text-[13px]">{t("test.acc.note", { note: a.note })}</span>}
           {a.status === "rejected" && <span className="text-[12.5px] text-muted">{t("test.acc.rejectedHint")}</span>}
           {a.status === "signed" && <span className="text-[12.5px] text-muted">{t("test.acc.lapseHint")}</span>}
@@ -115,23 +138,34 @@ export function AcceptanceBlock({ d }: { d: CycleView }) {
             <details className="max-w-3xl break-words text-[14px]" data-testid="revisioni-collaudo">
               <summary className="cursor-pointer py-2 font-semibold">
                 {t("testing.qa.revisions")} · {states.join(", ") || t("testing.qa.unknownState")}
-                {changed.length > 0 && <span className="text-flag"> · {t("testing.qa.toCheck", { n: changed.length })}</span>}
+                {changed.length > 0 && (
+                  <span className="text-flag"> · {t("testing.qa.toCheck", { n: changed.length })}</span>
+                )}
               </summary>
               <p className="my-1">{t("testing.qa.revisionsNote")}</p>
               <ul className="max-h-64 list-none overflow-y-auto p-0">
-                {d.items.map(it => (
+                {d.items.map((it) => (
                   <li key={it.id} className="border-t border-hair py-2">
-                    <b>{it.case_key} · {it.case_title}</b> {it.variant} · {it.case_state || t("testing.qa.unknownState")}
+                    <b>
+                      {it.case_key} · {it.case_title}
+                    </b>{" "}
+                    {it.variant} · {it.case_state || t("testing.qa.unknownState")}
                     {it.tested_revision ? <> · {t("testing.qa.tested", { n: it.tested_revision })}</> : null}
-                    {it.tested_revision && it.revision && it.tested_revision !== it.revision ?
-                      <strong className="block text-flag">{t("testing.qa.changed", { n: it.revision })}</strong> : null}
+                    {it.tested_revision && it.revision && it.tested_revision !== it.revision ? (
+                      <strong className="block text-flag">{t("testing.qa.changed", { n: it.revision })}</strong>
+                    ) : null}
                   </li>
                 ))}
               </ul>
             </details>
           )}
           {a.can_request && (
-            <button type="button" className="btn btn-primary min-h-[44px] self-start" disabled={request.isPending} onClick={() => request.mutate()}>
+            <button
+              type="button"
+              className="btn btn-primary min-h-[44px] self-start"
+              disabled={request.isPending}
+              onClick={() => request.mutate()}
+            >
               {t("test.acc.request")}
             </button>
           )}
@@ -189,7 +223,15 @@ function ExitDialog({ d, onClose }: { d: CycleView; onClose: () => void }) {
   const f = (k: keyof typeof v, label: string) => (
     <label className="flex flex-col gap-1">
       <span className="label">{label}</span>
-      <input className="field" type="number" min={0} inputMode="numeric" value={v[k]} placeholder={t("test.exit.default")} onChange={(e) => set(k, e.target.value)} />
+      <input
+        className="field"
+        type="number"
+        min={0}
+        inputMode="numeric"
+        value={v[k]}
+        placeholder={t("test.exit.default")}
+        onChange={(e) => set(k, e.target.value)}
+      />
     </label>
   );
   return (
@@ -236,7 +278,15 @@ function ExitDialog({ d, onClose }: { d: CycleView; onClose: () => void }) {
 }
 
 /** Tipo e progetto del ciclo, nel dialogo del ciclo. */
-export function KindProjectFields({ f, set, cycle }: { f: CycleInput; set: (k: "kind" | "project", v: string) => void; cycle?: CycleView }) {
+export function KindProjectFields({
+  f,
+  set,
+  cycle,
+}: {
+  f: CycleInput;
+  set: (k: "kind" | "project", v: string) => void;
+  cycle?: CycleView;
+}) {
   const t = useT();
   const locked = cycle?.acceptance?.status === "requested" || cycle?.acceptance?.status === "signed";
   const sug = cycle?.suggested_project;
@@ -287,7 +337,11 @@ export function TraceTable({ rows, kinds, links = true }: { rows: TraceRow[]; ki
   const t = useT();
   const key = (r: { key: string; title: string }) =>
     links ? (
-      <Link to="/e/$key" params={{ key: r.key }} className="font-mono text-[12px] text-accent no-underline hover:underline">
+      <Link
+        to="/e/$key"
+        params={{ key: r.key }}
+        className="font-mono text-[12px] text-accent no-underline hover:underline"
+      >
         {r.key}
       </Link>
     ) : (
@@ -300,55 +354,68 @@ export function TraceTable({ rows, kinds, links = true }: { rows: TraceRow[]; ki
   const shown = all || rows.length <= TRACE_ROWS + 5 ? rows : rows.slice(0, TRACE_ROWS);
   return (
     <>
-    <ul className="m-0 flex list-none flex-col p-0" data-testid="matrice">
-      {shown.map((r) => (
-        <li
-          key={r.element.key}
-          className={`grid gap-x-4 gap-y-1 border-b border-hair py-2 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] ${r.covered || r.verification_method ? "" : "border-l-[3px] border-l-flag pl-2"}`}
-          data-testid={`matrice-${r.element.key}`}
-          data-covered={r.covered}
-        >
-          <span className="flex min-w-0 flex-col">
-            <span className="flex flex-wrap items-baseline gap-2">
-              {key(r.element)}
-              <span className="min-w-0 break-words">{r.element.title}</span>
-            </span>
-            <span className="text-[12px] text-muted">
-              {r.type_name}
-              {r.source_key && ` · ${r.source_key}`}
-              {r.verification_method && ` · ${t(`tracciabilita.metodo.${r.verification_method}`)}`}
-              {r.business && r.business.key !== r.element.key && ` · ${r.business.key} ${r.business.title}`}
-            </span>
-          </span>
-          <span className="flex min-w-0 flex-col text-[12.5px]">
-            {(r.cases ?? []).length === 0 ? (
-              r.verification_method ? <span className="text-muted">{t("tracciabilita.senza")}</span> :
-              <span className="font-semibold text-flag">{t("tracciabilita.nonCoperto")}</span>
-            ) : (
-              (r.cases ?? []).map((c) => (
-                <span key={c.key} className="break-words">
-                  <span className="font-mono text-[11.5px] text-muted">{c.key}</span> {c.title}
-                </span>
-              ))
-            )}
-            {(r.open_defects ?? []).length > 0 && (
-              <span className="text-danger">{t("tracciabilita.difetti", { list: r.open_defects.map((x) => x.key).join(", ") })}</span>
-            )}
-          </span>
-          <span className="flex flex-wrap gap-x-4 gap-y-0.5 text-[12px]">
-            {kinds.map((k) => (
-              <span key={k} className="flex flex-col">
-                <span className="text-muted">{t(`test.kind.${k}` as Key)}</span>
-                <span className={r.outcomes?.[k] === "failed" || r.outcomes?.[k] === "blocked" ? "font-semibold text-danger" : ""}>{outcome(r.outcomes?.[k])}</span>
+      <ul className="m-0 flex list-none flex-col p-0" data-testid="matrice">
+        {shown.map((r) => (
+          <li
+            key={r.element.key}
+            className={`grid gap-x-4 gap-y-1 border-b border-hair py-2 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] ${r.covered || r.verification_method ? "" : "border-l-[3px] border-l-flag pl-2"}`}
+            data-testid={`matrice-${r.element.key}`}
+            data-covered={r.covered}
+          >
+            <span className="flex min-w-0 flex-col">
+              <span className="flex flex-wrap items-baseline gap-2">
+                {key(r.element)}
+                <span className="min-w-0 break-words">{r.element.title}</span>
               </span>
-            ))}
-          </span>
-        </li>
-      ))}
-    </ul>
-    {shown.length < rows.length && (
-      <button type="button" className="btn self-start" onClick={() => setAll(true)} data-testid="matrice-tutte">{t("tracciabilita.mostraTutte", { count: rows.length })}</button>
-    )}
+              <span className="text-[12px] text-muted">
+                {r.type_name}
+                {r.source_key && ` · ${r.source_key}`}
+                {r.verification_method && ` · ${t(`tracciabilita.metodo.${r.verification_method}`)}`}
+                {r.business && r.business.key !== r.element.key && ` · ${r.business.key} ${r.business.title}`}
+              </span>
+            </span>
+            <span className="flex min-w-0 flex-col text-[12.5px]">
+              {(r.cases ?? []).length === 0 ? (
+                r.verification_method ? (
+                  <span className="text-muted">{t("tracciabilita.senza")}</span>
+                ) : (
+                  <span className="font-semibold text-flag">{t("tracciabilita.nonCoperto")}</span>
+                )
+              ) : (
+                (r.cases ?? []).map((c) => (
+                  <span key={c.key} className="break-words">
+                    <span className="font-mono text-[11.5px] text-muted">{c.key}</span> {c.title}
+                  </span>
+                ))
+              )}
+              {(r.open_defects ?? []).length > 0 && (
+                <span className="text-danger">
+                  {t("tracciabilita.difetti", { list: r.open_defects.map((x) => x.key).join(", ") })}
+                </span>
+              )}
+            </span>
+            <span className="flex flex-wrap gap-x-4 gap-y-0.5 text-[12px]">
+              {kinds.map((k) => (
+                <span key={k} className="flex flex-col">
+                  <span className="text-muted">{t(`test.kind.${k}` as Key)}</span>
+                  <span
+                    className={
+                      r.outcomes?.[k] === "failed" || r.outcomes?.[k] === "blocked" ? "font-semibold text-danger" : ""
+                    }
+                  >
+                    {outcome(r.outcomes?.[k])}
+                  </span>
+                </span>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {shown.length < rows.length && (
+        <button type="button" className="btn self-start" onClick={() => setAll(true)} data-testid="matrice-tutte">
+          {t("tracciabilita.mostraTutte", { count: rows.length })}
+        </button>
+      )}
     </>
   );
 }
@@ -359,19 +426,34 @@ export function TraceabilityTab({ refKey }: { refKey: string }) {
   const [term, setTerm] = useState("");
   const [uncovered, setUncovered] = useState(false);
   const [defects, setDefects] = useState(false);
-  const q = useQuery({ queryKey: ["testing", "traceability", refKey, uncovered, defects], queryFn: () => testingApi.traceability(refKey, { uncovered, defects }) });
+  const q = useQuery({
+    queryKey: ["testing", "traceability", refKey, uncovered, defects],
+    queryFn: () => testingApi.traceability(refKey, { uncovered, defects }),
+  });
   const m = q.data;
   const needle = term.trim().toLowerCase();
-  const shown = (m?.rows ?? []).filter((r) => !needle ||
-    [r.element.key, r.element.title, r.source_key, r.type_name, r.verification_method, ...r.cases.map((c) => c.key)].join(" ").toLowerCase().includes(needle));
+  const shown = (m?.rows ?? []).filter(
+    (r) =>
+      !needle ||
+      [r.element.key, r.element.title, r.source_key, r.type_name, r.verification_method, ...r.cases.map((c) => c.key)]
+        .join(" ")
+        .toLowerCase()
+        .includes(needle),
+  );
   const req = shown.filter((r) => r.type === "requirement").length;
   return (
     <section className="flex flex-col gap-3" aria-label={t("tracciabilita.title")} data-testid="tracciabilita">
       <p className="m-0 max-w-3xl text-[13.5px] text-muted">{t("tracciabilita.intro")}</p>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <label className="flex items-center gap-2 text-[13px]">
-          <input className="field min-w-0 max-w-full sm:w-72" type="search" value={term} onChange={(e) => setTerm(e.target.value)}
-            aria-label={t("tracciabilita.cerca")} placeholder={t("tracciabilita.cerca")} />
+          <input
+            className="field min-w-0 max-w-full sm:w-72"
+            type="search"
+            value={term}
+            onChange={(e) => setTerm(e.target.value)}
+            aria-label={t("tracciabilita.cerca")}
+            placeholder={t("tracciabilita.cerca")}
+          />
         </label>
         <label className="flex items-center gap-2 text-[13px]">
           <input type="checkbox" checked={uncovered} onChange={(e) => setUncovered(e.target.checked)} />
@@ -389,12 +471,26 @@ export function TraceabilityTab({ refKey }: { refKey: string }) {
       <ErrorNote error={q.error} />
       {m && (
         <>
-          {m.truncated && <p className="m-0 text-flag" role="status">{t("tracciabilita.parziale")}</p>}
+          {m.truncated && (
+            <p className="m-0 text-flag" role="status">
+              {t("tracciabilita.parziale")}
+            </p>
+          )}
           <p className="m-0 text-[13px] tabular" data-testid="matrice-totali">
-            {t("tracciabilita.totali", { total: m.summary.total, uncovered: m.summary.uncovered, defects: m.summary.with_defects })}
+            {t("tracciabilita.totali", {
+              total: m.summary.total,
+              uncovered: m.summary.uncovered,
+              defects: m.summary.with_defects,
+            })}
           </p>
-          <strong aria-live="polite" className="text-[13px] tabular">{t("tracciabilita.tipi", { req, work: shown.length - req })}</strong>
-          {m.rows.length === 0 ? <p className="m-0 text-muted">{t("tracciabilita.vuota")}</p> : <TraceTable key={refKey} rows={shown} kinds={m.kinds} />}
+          <strong aria-live="polite" className="text-[13px] tabular">
+            {t("tracciabilita.tipi", { req, work: shown.length - req })}
+          </strong>
+          {m.rows.length === 0 ? (
+            <p className="m-0 text-muted">{t("tracciabilita.vuota")}</p>
+          ) : (
+            <TraceTable key={refKey} rows={shown} kinds={m.kinds} />
+          )}
         </>
       )}
     </section>

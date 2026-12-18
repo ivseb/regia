@@ -23,7 +23,8 @@ export default {
   "ruoli.pickPerson": "Scegli la persona per {role}",
   "ruoli.pickGroup": "Scegli il gruppo per {role}",
   "ruoli.replaceHint": "Prende il posto di {name}.",
-  "ruoli.confidential": "La richiesta ha l'accesso ristretto: scegli qualcuno che la vede già. Gli altri aggiungili prima in «Chi la vede».",
+  "ruoli.confidential":
+    "La richiesta ha l'accesso ristretto: scegli qualcuno che la vede già. Gli altri aggiungili prima in «Chi la vede».",
   "ruoli.save": "Salva",
   "ruoli.cancel": "Annulla",
   "ruoli.saved": "{role}: fatto.",

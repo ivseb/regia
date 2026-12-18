@@ -15,15 +15,18 @@ export default {
   "governance.sedute.conflict.title": "Possibile conflitto d'interesse",
   "governance.sedute.conflict.line": "{name} è {role} di questa richiesta",
   "governance.sedute.conflict.chair": "{name} è {role} di questa richiesta e presiede il comitato",
-  "governance.sedute.conflict.summary": "Possibile conflitto d'interesse su {count} punti: sotto ogni punto c'è chi è coinvolto.",
+  "governance.sedute.conflict.summary":
+    "Possibile conflitto d'interesse su {count} punti: sotto ogni punto c'è chi è coinvolto.",
   "governance.sedute.conflict.compact": "{name} ({role})",
   "governance.sedute.conflict.compactChair": "{name} ({role}, presiede il comitato)",
-  "governance.sedute.conflict.advice": "Chi ha questo ruolo farebbe bene ad astenersi dalla decisione. Nessun blocco: decide il comitato.",
+  "governance.sedute.conflict.advice":
+    "Chi ha questo ruolo farebbe bene ad astenersi dalla decisione. Nessun blocco: decide il comitato.",
   "governance.sedute.conflict.confirmText": "{names}: ruolo sulla richiesta. Vuoi registrare comunque la decisione?",
   "governance.sedute.conflict.confirm": "Registra comunque",
   "governance.sedute.conflict.back": "Torna indietro",
   "governance.sedute.minutes.confirmTitle": "Approvare il verbale?",
-  "governance.sedute.minutes.confirmText": "Dopo l'approvazione il verbale non si modifica più: resta com'è, con la sua impronta SHA-256 per verificarlo. Se qualcosa non torna, correggilo prima.",
+  "governance.sedute.minutes.confirmText":
+    "Dopo l'approvazione il verbale non si modifica più: resta com'è, con la sua impronta SHA-256 per verificarlo. Se qualcosa non torna, correggilo prima.",
   "governance.sedute.minutes.confirm": "Sì, approva il verbale",
   "governance.sedute.minutes.back": "Torna al verbale",
 } satisfies Source;

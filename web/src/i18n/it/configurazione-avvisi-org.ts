@@ -6,9 +6,12 @@ export default {
   "configurazione.avvisi.title": "Avvisi dell'organizzazione",
   "configurazione.avvisi.path": "Configurazione · Avvisi",
   "configurazione.avvisi.tab": "Avvisi",
-  "configurazione.avvisi.intro": "Scegli chi avvisare quando una richiesta arriva a un punto che interessa a qualcuno: per esempio una fase, o l'apertura di un'approvazione. L'avviso arriva in app a chi hai scelto. Chi non può leggere la richiesta non riceve niente, e chi fa l'azione non avvisa sé stesso.",
-  "configurazione.avvisi.intro2": "Le persone non possono spegnere questi avvisi: possono solo togliere l'email, dal loro Profilo. Se una persona rientra in più regole per lo stesso evento, riceve un solo avviso.",
-  "configurazione.avvisi.empty": "Nessuna regola di avviso. Aggiungine una: per esempio «quando una richiesta entra in Approvazione, avvisa il gruppo PMO».",
+  "configurazione.avvisi.intro":
+    "Scegli chi avvisare quando una richiesta arriva a un punto che interessa a qualcuno: per esempio una fase, o l'apertura di un'approvazione. L'avviso arriva in app a chi hai scelto. Chi non può leggere la richiesta non riceve niente, e chi fa l'azione non avvisa sé stesso.",
+  "configurazione.avvisi.intro2":
+    "Le persone non possono spegnere questi avvisi: possono solo togliere l'email, dal loro Profilo. Se una persona rientra in più regole per lo stesso evento, riceve un solo avviso.",
+  "configurazione.avvisi.empty":
+    "Nessuna regola di avviso. Aggiungine una: per esempio «quando una richiesta entra in Approvazione, avvisa il gruppo PMO».",
   "configurazione.avvisi.emptyAll": "Nessuna regola di avviso nei processi che vedi.",
   "configurazione.avvisi.noProcess": "Non gestisci nessun processo: non puoi creare regole.",
   "configurazione.avvisi.new": "Nuova regola",
@@ -31,8 +34,10 @@ export default {
 
   "configurazione.avvisi.s.phase_enter": "Quando un elemento di {process} entra in {stage}, avvisa {who} {channel}.",
   "configurazione.avvisi.s.created": "Quando nasce un elemento di {process}, avvisa {who} {channel}.",
-  "configurazione.avvisi.s.approval_opened": "Quando si apre un'approvazione per un elemento di {process}, avvisa {who} {channel}.",
-  "configurazione.avvisi.s.approval_opened_stage": "Quando si apre un'approvazione in {stage} per un elemento di {process}, avvisa {who} {channel}.",
+  "configurazione.avvisi.s.approval_opened":
+    "Quando si apre un'approvazione per un elemento di {process}, avvisa {who} {channel}.",
+  "configurazione.avvisi.s.approval_opened_stage":
+    "Quando si apre un'approvazione in {stage} per un elemento di {process}, avvisa {who} {channel}.",
   "configurazione.avvisi.s.channelApp": "in app",
   "configurazione.avvisi.s.channelEmail": "in app e per email",
   "configurazione.avvisi.s.when": "Solo se {when}.",
@@ -79,7 +84,8 @@ export default {
   "configurazione.avvisi.f.missing": "Mancano dei dati: scegli la fase e almeno un destinatario.",
 
   "configurazione.avvisi.notif.label": "Avvisi dell'organizzazione",
-  "configurazione.avvisi.notif.hint": "Li decide l'organizzazione (per esempio «avvisa il PMO quando entra in Approvazione»).",
+  "configurazione.avvisi.notif.hint":
+    "Li decide l'organizzazione (per esempio «avvisa il PMO quando entra in Approvazione»).",
   "configurazione.avvisi.notif.always": "Sempre",
   "configurazione.avvisi.notif.mandatory": "In app: sempre (lo decide l'organizzazione). Scegli tu solo l'email.",
   "configurazione.avvisi.notif.phase_enter": "{key} è entrata nella fase «{stage}» ({process}){message_suffix}",

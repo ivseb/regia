@@ -17,7 +17,11 @@ export type DutyCoverage = {
   holders: { id: string; name: string }[];
 };
 export type ProjectManager = { id: string; name: string; projects: number };
-export type Coverage = { items: DutyCoverage[]; blocking_gaps: number; /** Chi guida progetti aperti (ruolo sull'oggetto); manca col modulo Progetti spento. */ project_managers?: ProjectManager[] };
+export type Coverage = {
+  items: DutyCoverage[];
+  blocking_gaps: number;
+  /** Chi guida progetti aperti (ruolo sull'oggetto); manca col modulo Progetti spento. */ project_managers?: ProjectManager[];
+};
 
 /** Chi può fare un'azione (GET /chi-puo): al massimo cinque nomi, i ruoli che la danno, chi concede il ruolo. */
 export type WhoCan = { perm: string; roles: string[]; holders: string[]; more: number; grantors: string[] };
@@ -32,7 +36,12 @@ export function useCoverage(enabled = true) {
 }
 
 export function useWhoCan(perm: string, enabled = true) {
-  return useQuery({ queryKey: ["chi-puo", perm], queryFn: () => chiFaCosaApi.whoCan(perm), enabled, staleTime: 300_000 });
+  return useQuery({
+    queryKey: ["chi-puo", perm],
+    queryFn: () => chiFaCosaApi.whoCan(perm),
+    enabled,
+    staleTime: 300_000,
+  });
 }
 
 /** Il nome dell'azione («Approvare le BIA»); la chiave se manca la traduzione. */
@@ -53,4 +62,13 @@ export function namesText(names: string[], more = 0): string {
 }
 
 /** I moduli di «Chi fa cosa», nell'ordine della pagina: «» è il lavoro comune, sempre acceso. */
-export const COVERAGE_MODULES = ["", "demand", "projects", "architecture", "testing", "continuity", "devsecops", "grc"] as const;
+export const COVERAGE_MODULES = [
+  "",
+  "demand",
+  "projects",
+  "architecture",
+  "testing",
+  "continuity",
+  "devsecops",
+  "grc",
+] as const;

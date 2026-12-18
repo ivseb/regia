@@ -7,7 +7,18 @@ import { PlanBar, usePlanFilter } from "./Scope";
 import { useStateName } from "../stateLabels";
 import { Select } from "../select";
 import { EmptyState } from "../emptyState";
-import { lazy, Suspense, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import {
+  lazy,
+  Suspense,
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+} from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../api";
@@ -24,7 +35,15 @@ import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { loc } from "../i18n/format";
 import { useTypeNames } from "../typesApi";
-import { fmtPoints, workApi, type Backlog as BacklogData, type BacklogItem, type Burndown, type CreateType, type SprintView } from "../workApi";
+import {
+  fmtPoints,
+  workApi,
+  type Backlog as BacklogData,
+  type BacklogItem,
+  type Burndown,
+  type CreateType,
+  type SprintView,
+} from "../workApi";
 import { crumbs } from "../crumbs";
 
 // «In arrivo dai progetti» (progetti.md, passo 5): caricato solo se il modulo dei progetti è acceso.
@@ -52,7 +71,12 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
   const [limit, setLimit] = useState(BACKLOG_PAGE);
   useEffect(() => setLimit(BACKLOG_PAGE), [current, search.q]);
   const key = ["work", "backlog", current, search.q ?? "", limit] as const;
-  const data = useQuery({ queryKey: key, queryFn: () => workApi.backlog(current!, search.q, limit), enabled: !!current, placeholderData: (p) => p });
+  const data = useQuery({
+    queryKey: key,
+    queryFn: () => workApi.backlog(current!, search.q, limit),
+    enabled: !!current,
+    placeholderData: (p) => p,
+  });
   const [error, setError] = useState<unknown>(null);
   const [creating, setCreating] = useState(false);
   const [newSprint, setNewSprint] = useState(false);
@@ -64,20 +88,33 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
   const [drop, setDrop] = useState<Drop>(null);
   const d = data.data;
 
-  const planView=usePlanFilter();
+  const planView = usePlanFilter();
   const lists = useMemo(() => {
     const m = new Map<string, BacklogItem[]>([[BACKLOG, []]]);
     for (const s of d?.sprints ?? []) m.set(s.id, []);
-    for (const it of d?.items ?? []) if(planView.accepts(it.key))m.get(it.sprint || BACKLOG)?.push(it);
+    for (const it of d?.items ?? []) if (planView.accepts(it.key)) m.get(it.sprint || BACKLOG)?.push(it);
     return m;
-  }, [d,planView.accepts]);
+  }, [d, planView.accepts]);
 
   // Selezione multipla per i comandi in blocco, nell'ordine in cui le liste sono a schermo.
-  const order = useMemo(() => [...(d?.sprints ?? []).flatMap((s) => lists.get(s.id) ?? []), ...(lists.get(BACKLOG) ?? [])].map((i) => i.id), [d?.sprints, lists]);
+  const order = useMemo(
+    () => [...(d?.sprints ?? []).flatMap((s) => lists.get(s.id) ?? []), ...(lists.get(BACKLOG) ?? [])].map((i) => i.id),
+    [d?.sprints, lists],
+  );
   const selection = useSelection(order);
   const refresh = () => qc.invalidateQueries({ queryKey: ["work"] });
   const place = useMutation({
-    mutationFn: async ({ item, list, after, before }: { item: BacklogItem; list: string; after?: string; before?: string }): Promise<unknown> => {
+    mutationFn: async ({
+      item,
+      list,
+      after,
+      before,
+    }: {
+      item: BacklogItem;
+      list: string;
+      after?: string;
+      before?: string;
+    }): Promise<unknown> => {
       const sprintKey = list === BACKLOG ? "" : (d?.sprints.find((s) => s.id === list)?.key ?? "");
       if ((item.sprint || BACKLOG) === list) return workApi.rank(item.key, after, before);
       return workApi.plan(item.key, sprintKey, after, before);
@@ -124,7 +161,12 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
   });
 
   if (spaces.isPending) return <Loading className="px-4 py-6 text-muted md:px-7" />;
-  if (spaces.error) return <div className="px-4 py-6 md:px-7"><ErrorNote error={spaces.error} /></div>;
+  if (spaces.error)
+    return (
+      <div className="px-4 py-6 md:px-7">
+        <ErrorNote error={spaces.error} />
+      </div>
+    );
   if (!current)
     return (
       <>
@@ -133,7 +175,11 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
           <EmptyState
             title={t("lavoro.backlog.noSpace")}
             text={t("lavoro.backlog.noSpaceText")}
-            action={<Link to="/tempo/team" className="btn no-underline">{t("lavoro.backlog.goTeams")}</Link>}
+            action={
+              <Link to="/tempo/team" className="btn no-underline">
+                {t("lavoro.backlog.goTeams")}
+              </Link>
+            }
           />
         </div>
       </>
@@ -156,7 +202,8 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
       dragged.current = null;
       setDrop(null);
     },
-    onOver: (list: string, index: number) => setDrop((x) => (x && x.list === list && x.index === index ? x : { list, index })),
+    onOver: (list: string, index: number) =>
+      setDrop((x) => (x && x.list === list && x.index === index ? x : { list, index })),
     onDrop: (list: string, index: number) => {
       const it = dragged.current;
       dragged.current = null;
@@ -164,7 +211,10 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
       if (it) moveTo(it, list, index);
     },
   };
-  const destinations = [{ id: BACKLOG, label: t("lavoro.backlog.name") }, ...(d?.sprints ?? []).map((s) => ({ id: s.id, label: s.title }))];
+  const destinations = [
+    { id: BACKLOG, label: t("lavoro.backlog.name") },
+    ...(d?.sprints ?? []).map((s) => ({ id: s.id, label: s.title })),
+  ];
 
   return (
     <>
@@ -200,7 +250,14 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
           </span>
         )}
       </div>
-      {d&&<PlanBar view={planView} selected={d.items.filter(i=>selection.sel.has(i.id)&&planView.accepts(i.key)).map(i=>i.key)} clear={selection.clear} editable={d.can_work}/>}
+      {d && (
+        <PlanBar
+          view={planView}
+          selected={d.items.filter((i) => selection.sel.has(i.id) && planView.accepts(i.key)).map((i) => i.key)}
+          clear={selection.clear}
+          editable={d.can_work}
+        />
+      )}
       <QueryBar
         value={draft}
         onChange={setDraft}
@@ -211,7 +268,11 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
       />
       {d && !d.can_work && (
         <div className="pt-2">
-          <ReadOnlyBanner what={d.can_manage ? t("lavoro.backlog.readOnlyLead") : t("lavoro.backlog.readOnly")} from={d.access_from} lead={d.can_manage} />
+          <ReadOnlyBanner
+            what={d.can_manage ? t("lavoro.backlog.readOnlyLead") : t("lavoro.backlog.readOnly")}
+            from={d.access_from}
+            lead={d.can_manage}
+          />
         </div>
       )}
       <div className="px-4 pt-3 md:px-7">
@@ -228,12 +289,21 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
                       {s.title}
                     </Link>
                   </h2>
-                  <span className={`text-[12px] font-semibold ${s.category === "in_progress" ? "text-accent" : "text-muted"}`}>{s.state}</span>
+                  <span
+                    className={`text-[12px] font-semibold ${s.category === "in_progress" ? "text-accent" : "text-muted"}`}
+                  >
+                    {s.state}
+                  </span>
                   <span className="font-mono text-[11.5px] text-muted tabular">
                     {s.start ? fmtDay(s.start) : "—"} → {s.end ? fmtDay(s.end) : "—"}
                   </span>
                   <span className="font-mono text-[11.5px] text-muted tabular" title={t("lavoro.backlog.sprintTip")}>
-                    {t("lavoro.backlog.sprintStats", { points: fmtPoints(s.points), done: fmtPoints(s.points_done), closed: s.items_done, total: s.items })}
+                    {t("lavoro.backlog.sprintStats", {
+                      points: fmtPoints(s.points),
+                      done: fmtPoints(s.points_done),
+                      closed: s.items_done,
+                      total: s.items,
+                    })}
                   </span>
                   {d.can_manage && (
                     <span className="ml-auto flex gap-2">
@@ -243,8 +313,17 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
                       {s.category === "todo" && (
                         <span className="flex flex-wrap items-baseline gap-x-2">
                           {/* Con uno sprint già attivo nello spazio l'avvio non è possibile: il motivo sta accanto al pulsante. */}
-                          {active && <span className="text-[12px] text-muted" id={`avvio-${s.id}`}>{t("accordatura.c.backlog.avvioBloccato", { sprint: active.title })}</span>}
-                          <button className="btn py-0.5 text-[12.5px]" disabled={start.isPending || !!active} aria-describedby={active ? `avvio-${s.id}` : undefined} onClick={() => start.mutate(s)}>
+                          {active && (
+                            <span className="text-[12px] text-muted" id={`avvio-${s.id}`}>
+                              {t("accordatura.c.backlog.avvioBloccato", { sprint: active.title })}
+                            </span>
+                          )}
+                          <button
+                            className="btn py-0.5 text-[12.5px]"
+                            disabled={start.isPending || !!active}
+                            aria-describedby={active ? `avvio-${s.id}` : undefined}
+                            onClick={() => start.mutate(s)}
+                          >
                             {t("lavoro.backlog.startSprint")}
                           </button>
                         </span>
@@ -255,7 +334,10 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
                         </button>
                       )}
                       {(s.category === "todo" || s.category === "in_progress") && (
-                        <button className="ml-4 border-l border-hair pl-4 text-[12px] text-danger underline" onClick={() => setCancelling(s)}>
+                        <button
+                          className="ml-4 border-l border-hair pl-4 text-[12px] text-danger underline"
+                          onClick={() => setCancelling(s)}
+                        >
                           {t("lavoro.backlog.cancelSprint")}
                         </button>
                       )}
@@ -264,12 +346,26 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
                 </div>
                 {startError?.key === s.key && <ErrorNote error={startError.error} />}
                 {s.goal && <p className="m-0 text-[12.5px] text-muted">{t("lavoro.backlog.goal", { goal: s.goal })}</p>}
-                <ItemList list={s.id} items={lists.get(s.id) ?? []} d={d} drop={drop} dnd={dnd} narrow={narrow} destinations={destinations} onMove={moveTo} />
-                {d.can_work && s.category !== "done" && <QuickAdd spaceKey={current} sprint={s.key} target={s.title} footer types={d.create_types} />}
+                <ItemList
+                  list={s.id}
+                  items={lists.get(s.id) ?? []}
+                  d={d}
+                  drop={drop}
+                  dnd={dnd}
+                  narrow={narrow}
+                  destinations={destinations}
+                  onMove={moveTo}
+                />
+                {d.can_work && s.category !== "done" && (
+                  <QuickAdd spaceKey={current} sprint={s.key} target={s.title} footer types={d.create_types} />
+                )}
               </section>
             ))}
             {d.can_manage && (d.closed?.length ?? 0) > 0 && (
-              <section aria-label={t("lavoro.backlog.closedSprints")} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[12.5px]">
+              <section
+                aria-label={t("lavoro.backlog.closedSprints")}
+                className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[12.5px]"
+              >
                 <h2 className="label m-0 text-muted">{t("lavoro.backlog.closedSprints")}</h2>
                 {d.closed!.map((s) => (
                   <span key={s.id} className="flex items-baseline gap-2">
@@ -290,11 +386,27 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
                   {lists.get(BACKLOG)?.length ?? 0}
                   {d.more && d.backlog_total ? ` / ${d.backlog_total}` : ""}
                 </span>
-                {d.can_work && <QuickAdd spaceKey={current} target={t("dafare.backlog.quickTop")} types={d.create_types} />}
+                {d.can_work && (
+                  <QuickAdd spaceKey={current} target={t("dafare.backlog.quickTop")} types={d.create_types} />
+                )}
               </div>
-              <ItemList list={BACKLOG} items={lists.get(BACKLOG) ?? []} d={d} drop={drop} dnd={dnd} narrow={narrow} destinations={destinations} onMove={moveTo} virtual />
+              <ItemList
+                list={BACKLOG}
+                items={lists.get(BACKLOG) ?? []}
+                d={d}
+                drop={drop}
+                dnd={dnd}
+                narrow={narrow}
+                destinations={destinations}
+                onMove={moveTo}
+                virtual
+              />
               {d.more && (
-                <button className="btn self-start py-1 text-[12.5px]" disabled={data.isFetching} onClick={() => setLimit(limit + BACKLOG_PAGE)}>
+                <button
+                  className="btn self-start py-1 text-[12.5px]"
+                  disabled={data.isFetching}
+                  onClick={() => setLimit(limit + BACKLOG_PAGE)}
+                >
                   {t("lavoro.backlog.loadMore", { n: (d.backlog_total ?? 0) - (lists.get(BACKLOG)?.length ?? 0) })}
                 </button>
               )}
@@ -302,22 +414,44 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
             {/* Gli epic non stanno negli sprint: quelli ancora senza story (per esempio appena nati da un work
                 package accettato) si vedono qui, con il passo successivo (verifica per compiti). */}
             {(d.empty_epics?.length ?? 0) > 0 && (
-              <section aria-labelledby="epic-senza-story" className="flex flex-col gap-1.5" data-testid="epic-senza-story">
+              <section
+                aria-labelledby="epic-senza-story"
+                className="flex flex-col gap-1.5"
+                data-testid="epic-senza-story"
+              >
                 <div className="flex items-baseline gap-3 border-b-2 border-rule pb-1.5">
-                  <h2 id="epic-senza-story" className="m-0 text-[15px] font-bold">{t("ondata.compiti.backlog.emptyEpics")}</h2>
+                  <h2 id="epic-senza-story" className="m-0 text-[15px] font-bold">
+                    {t("ondata.compiti.backlog.emptyEpics")}
+                  </h2>
                   <span className="font-mono text-[11.5px] text-muted tabular">{d.empty_epics!.length}</span>
                 </div>
                 <p className="m-0 text-[12.5px] text-muted">{t("ondata.compiti.backlog.emptyEpicsHint")}</p>
                 <ul className="m-0 flex list-none flex-col p-0">
                   {d.empty_epics!.map((e) => (
-                    <li key={e.key} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-b border-hair py-1.5">
-                      <Link to="/e/$key" params={{ key: e.key }} className="shrink-0 font-mono text-[12px] text-accent no-underline hover:underline">
+                    <li
+                      key={e.key}
+                      className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-b border-hair py-1.5"
+                    >
+                      <Link
+                        to="/e/$key"
+                        params={{ key: e.key }}
+                        className="shrink-0 font-mono text-[12px] text-accent no-underline hover:underline"
+                      >
                         {e.key}
                       </Link>
-                      <Link to="/e/$key" params={{ key: e.key }} className="min-w-0 flex-[1_1_200px] break-words text-fg no-underline hover:underline">
+                      <Link
+                        to="/e/$key"
+                        params={{ key: e.key }}
+                        className="min-w-0 flex-[1_1_200px] break-words text-fg no-underline hover:underline"
+                      >
                         {e.title}
                       </Link>
-                      <Link to="/e/$key" params={{ key: e.key }} className="text-[12.5px] text-accent underline" aria-label={t("ondata.compiti.backlog.addStoriesTo", { key: e.key })}>
+                      <Link
+                        to="/e/$key"
+                        params={{ key: e.key }}
+                        className="text-[12.5px] text-accent underline"
+                        aria-label={t("ondata.compiti.backlog.addStoriesTo", { key: e.key })}
+                      >
                         {t("ondata.compiti.done.addStories")}
                       </Link>
                     </li>
@@ -326,8 +460,15 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
               </section>
             )}
           </div>
-          <aside className="flex min-w-0 flex-col gap-3 xl:sticky xl:top-4 xl:self-start" aria-label={t("lavoro.backlog.burndown")}>
-            {active ? <BurndownPanel sprintKey={active.key} /> : <p className="m-0 text-[12.5px] text-muted">{t("lavoro.backlog.noActive")}</p>}
+          <aside
+            className="flex min-w-0 flex-col gap-3 xl:sticky xl:top-4 xl:self-start"
+            aria-label={t("lavoro.backlog.burndown")}
+          >
+            {active ? (
+              <BurndownPanel sprintKey={active.key} />
+            ) : (
+              <p className="m-0 text-[12.5px] text-muted">{t("lavoro.backlog.noActive")}</p>
+            )}
             {projectsOn && (
               <Suspense fallback={null}>
                 <IncomingWork spaceKey={current} />
@@ -338,13 +479,38 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
       )}
       {d?.can_work && <BulkBar ids={[...selection.sel]} space={current} onClear={selection.clear} />}
       {creating && d && (
-        <NewCard spaceKey={current} b={{ epics: d.epics, sprint: null, create_types: d.create_types }} sprint={undefined} sprints={d.sprints.filter((s) => s.category !== "done")} onClose={() => setCreating(false)} onCreated={() => refresh()} />
+        <NewCard
+          spaceKey={current}
+          b={{ epics: d.epics, sprint: null, create_types: d.create_types }}
+          sprint={undefined}
+          sprints={d.sprints.filter((s) => s.category !== "done")}
+          onClose={() => setCreating(false)}
+          onCreated={() => refresh()}
+        />
       )}
       {newSprint && <SprintDialog spaceKey={current} onClose={() => setNewSprint(false)} />}
       {editing && <SprintDialog spaceKey={current} sprint={editing} onClose={() => setEditing(null)} />}
-      {reopening && <ReopenDialog sprint={reopening} onClose={() => setReopening(null)} onDone={() => (setReopening(null), refresh())} />}
-      {cancelling && <CancelDialog sprint={cancelling} onClose={() => setCancelling(null)} onDone={() => (setCancelling(null), refresh())} />}
-      {closing && d && <CloseDialog sprint={closing} others={d.sprints.filter((s) => s.id !== closing.id)} onClose={() => setClosing(null)} />}
+      {reopening && (
+        <ReopenDialog
+          sprint={reopening}
+          onClose={() => setReopening(null)}
+          onDone={() => (setReopening(null), refresh())}
+        />
+      )}
+      {cancelling && (
+        <CancelDialog
+          sprint={cancelling}
+          onClose={() => setCancelling(null)}
+          onDone={() => (setCancelling(null), refresh())}
+        />
+      )}
+      {closing && d && (
+        <CloseDialog
+          sprint={closing}
+          others={d.sprints.filter((s) => s.id !== closing.id)}
+          onClose={() => setClosing(null)}
+        />
+      )}
     </>
   );
 }
@@ -433,7 +599,11 @@ function ItemList({
       <ul className="relative m-0 list-none p-0" style={{ height: Math.max(items.length * row, row) }}>
         {items.length === 0 && (
           <li className="flex h-[44px] items-center border border-dashed border-hair px-3 text-[12.5px] text-muted">
-            {list === BACKLOG ? t("lavoro.backlog.emptyBacklog") : dnd.canDrag ? t("lavoro.backlog.emptySprint") : t("lavoro.backlog.emptySprintNoDrag")}
+            {list === BACKLOG
+              ? t("lavoro.backlog.emptyBacklog")
+              : dnd.canDrag
+                ? t("lavoro.backlog.emptySprint")
+                : t("lavoro.backlog.emptySprintNoDrag")}
           </li>
         )}
         {items.slice(start, end).map((it, i) => (
@@ -451,7 +621,13 @@ function ItemList({
             />
           </li>
         ))}
-        {dropIndex >= 0 && <li aria-hidden="true" className="pointer-events-none absolute inset-x-0 h-[3px] bg-accent" style={{ top: Math.max(0, dropIndex * row - 1) }} />}
+        {dropIndex >= 0 && (
+          <li
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 h-[3px] bg-accent"
+            style={{ top: Math.max(0, dropIndex * row - 1) }}
+          />
+        )}
       </ul>
     </div>
   );
@@ -490,27 +666,60 @@ const Row = memo(function Row({
       onDragEnd={dnd.onEnd}
       aria-selected={dnd.sel.has(it.id) || undefined}
       onClick={(e) => {
-        if (dnd.canSelect && (e.ctrlKey || e.metaKey || e.shiftKey) && !(e.target as HTMLElement).closest("a,button,select,input")) dnd.onSelect(it.id, e);
+        if (
+          dnd.canSelect &&
+          (e.ctrlKey || e.metaKey || e.shiftKey) &&
+          !(e.target as HTMLElement).closest("a,button,select,input")
+        )
+          dnd.onSelect(it.id, e);
       }}
       className={`flex h-full items-center gap-2.5 border-b border-hair px-1 ${narrow ? "flex-wrap content-center gap-x-1.5 gap-y-1" : ""} ${dnd.canDrag ? "cursor-grab" : ""} ${dnd.sel.has(it.id) ? "bg-sel" : "hover:bg-sel/50"}`}
     >
-      {dnd.canSelect && <SelectBox id={it.id} checked={dnd.sel.has(it.id)} label={t("lavoro.backlog.select", { key: it.key })} onToggle={dnd.onSelect} />}
+      {dnd.canSelect && (
+        <SelectBox
+          id={it.id}
+          checked={dnd.sel.has(it.id)}
+          label={t("lavoro.backlog.select", { key: it.key })}
+          onToggle={dnd.onSelect}
+        />
+      )}
       <TypeMark type={it.type} />
-      <Link to="/e/$key" params={{ key: it.key }} className={`inline-flex min-h-11 shrink-0 items-center font-mono text-[12px] no-underline hover:underline ${done ? "text-muted line-through" : "text-accent"}`}>
+      <Link
+        to="/e/$key"
+        params={{ key: it.key }}
+        className={`inline-flex min-h-11 shrink-0 items-center font-mono text-[12px] no-underline hover:underline ${done ? "text-muted line-through" : "text-accent"}`}
+      >
         {it.key}
       </Link>
-      <span className={`line-clamp-2 min-w-0 leading-[1.25] break-words ${narrow ? "order-last basis-full" : "flex-1"} ${done ? "text-muted" : ""}`} title={it.title}>
+      <span
+        className={`line-clamp-2 min-w-0 leading-[1.25] break-words ${narrow ? "order-last basis-full" : "flex-1"} ${done ? "text-muted" : ""}`}
+        title={it.title}
+      >
         {it.title}
       </span>
-      {it.tags && it.tags.length > 0 && <TagChips tags={it.tags} max={narrow ? 1 : 2} onPick={dnd.onTag} className="max-h-[18px] min-w-0 shrink overflow-hidden" />}
+      {it.tags && it.tags.length > 0 && (
+        <TagChips
+          tags={it.tags}
+          max={narrow ? 1 : 2}
+          onPick={dnd.onTag}
+          className="max-h-[18px] min-w-0 shrink overflow-hidden"
+        />
+      )}
       {!narrow && epic && (
-        <span className="hidden max-w-[160px] truncate font-mono text-[11px] text-muted lg:inline" title={`${epic.key} ${epic.title}`}>
+        <span
+          className="hidden max-w-[160px] truncate font-mono text-[11px] text-muted lg:inline"
+          title={`${epic.key} ${epic.title}`}
+        >
           {epic.key}
         </span>
       )}
       {!narrow && <span className="w-[86px] shrink-0 truncate text-[12px] text-muted">{stateName(it.state)}</span>}
       <PriorityDot opt={prio} />
-      <span className={`w-8 shrink-0 text-center font-mono text-[11.5px] tabular ${it.points != null ? "tinta m-work text-fg" : "text-muted"}`}>{it.points != null ? fmtPoints(it.points) : ""}</span>
+      <span
+        className={`w-8 shrink-0 text-center font-mono text-[11.5px] tabular ${it.points != null ? "tinta m-work text-fg" : "text-muted"}`}
+      >
+        {it.points != null ? fmtPoints(it.points) : ""}
+      </span>
       <Person name={it.assignee ? d.members[it.assignee] : undefined} />
       {d.can_work && (
         <Select
@@ -544,7 +753,19 @@ const Row = memo(function Row({
  * Creazione rapida in linea (ondata 2): tipo, titolo e Invio. In testa al backlog crea nel backlog; in fondo a
  * ogni sprint (`sprint`) crea già dentro lo sprint, senza trascinare l'elemento dopo.
  */
-function QuickAdd({ spaceKey, sprint, target, footer, types }: { spaceKey: string; sprint?: string; target: string; footer?: boolean; types: CreateType[] }) {
+function QuickAdd({
+  spaceKey,
+  sprint,
+  target,
+  footer,
+  types,
+}: {
+  spaceKey: string;
+  sprint?: string;
+  target: string;
+  footer?: boolean;
+  types: CreateType[];
+}) {
   const t = useT();
   const tn = useTypeNames();
   const qc = useQueryClient();
@@ -564,13 +785,22 @@ function QuickAdd({ spaceKey, sprint, target, footer, types }: { spaceKey: strin
   });
   return (
     <form
-      className={footer ? "flex min-w-0 flex-wrap items-center gap-1.5 pt-1.5" : "ml-auto flex min-w-0 flex-[0_1_420px] items-center gap-1.5"}
+      className={
+        footer
+          ? "flex min-w-0 flex-wrap items-center gap-1.5 pt-1.5"
+          : "ml-auto flex min-w-0 flex-[0_1_420px] items-center gap-1.5"
+      }
       onSubmit={(e) => {
         e.preventDefault();
         if (title.trim()) add.mutate();
       }}
     >
-      <Select aria-label={t("lavoro.backlog.type")} className="field w-auto py-1 text-[12.5px]" value={type} onChange={(e) => setType(e.target.value)}>
+      <Select
+        aria-label={t("lavoro.backlog.type")}
+        className="field w-auto py-1 text-[12.5px]"
+        value={type}
+        onChange={(e) => setType(e.target.value)}
+      >
         {quick.map((c) => (
           <option key={c.key} value={c.key}>
             {tn.name(c.key, c.name)}
@@ -592,8 +822,16 @@ function QuickAdd({ spaceKey, sprint, target, footer, types }: { spaceKey: strin
           {t("dafare.backlog.quickAdd")}
         </button>
       )}
-      {done && <span role="status" className="text-[12px] text-ok">{done}</span>}
-      {add.error && <span className="text-[12px] text-danger">{add.error instanceof ApiError ? add.error.message : t("lavoro.backlog.error")}</span>}
+      {done && (
+        <span role="status" className="text-[12px] text-ok">
+          {done}
+        </span>
+      )}
+      {add.error && (
+        <span className="text-[12px] text-danger">
+          {add.error instanceof ApiError ? add.error.message : t("lavoro.backlog.error")}
+        </span>
+      )}
     </form>
   );
 }
@@ -610,14 +848,19 @@ function SprintDialog({ spaceKey, sprint, onClose }: { spaceKey: string; sprint?
   const busy = useRef(false);
   const save = useMutation({
     mutationFn: () =>
-      sprint ? workApi.updateSprint(sprint.key, { title, goal, start, end }) : workApi.createSprint(spaceKey, { title, goal, start, end }),
+      sprint
+        ? workApi.updateSprint(sprint.key, { title, goal, start, end })
+        : workApi.createSprint(spaceKey, { title, goal, start, end }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["work"] });
       onClose();
     },
   });
   return (
-    <Dialog title={sprint ? t("lavoro.backlog.editTitle", { title: sprint.title }) : t("lavoro.backlog.newSprint")} onClose={onClose}>
+    <Dialog
+      title={sprint ? t("lavoro.backlog.editTitle", { title: sprint.title }) : t("lavoro.backlog.newSprint")}
+      onClose={onClose}
+    >
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
@@ -629,7 +872,14 @@ function SprintDialog({ spaceKey, sprint, onClose }: { spaceKey: string; sprint?
       >
         <label className="flex flex-col gap-1">
           <span className="label">{t("lavoro.backlog.sprintName")}</span>
-          <input className="field" placeholder={t("lavoro.backlog.sprintExample")} required={!!sprint} maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
+          <input
+            className="field"
+            placeholder={t("lavoro.backlog.sprintExample")}
+            required={!!sprint}
+            maxLength={200}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
         </label>
         <label className="flex flex-col gap-1">
           <span className="label text-muted">{t("lavoro.backlog.goalLabel")}</span>
@@ -642,7 +892,13 @@ function SprintDialog({ spaceKey, sprint, onClose }: { spaceKey: string; sprint?
           </label>
           <label className="flex flex-col gap-1">
             <span className="label text-muted">{t("lavoro.backlog.end")}</span>
-            <input className="field" type="date" min={start || undefined} value={end} onChange={(e) => setEnd(e.target.value)} />
+            <input
+              className="field"
+              type="date"
+              min={start || undefined}
+              value={end}
+              onChange={(e) => setEnd(e.target.value)}
+            />
           </label>
         </div>
         <ErrorNote error={save.error} />
@@ -712,7 +968,14 @@ function ReopenDialog({ sprint, onClose, onDone }: { sprint: SprintView; onClose
         <p className="m-0 text-[13px] text-muted">{t("lavoro.backlog.reopenIntro")}</p>
         <label className="flex flex-col gap-1">
           <span className="label text-muted">{t("lavoro.backlog.reopenReason")}</span>
-          <textarea className="field" rows={3} required maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <textarea
+            className="field"
+            rows={3}
+            required
+            maxLength={2000}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
         </label>
         <ErrorNote error={reopen.error} />
         <button className="btn btn-primary self-start" disabled={reopen.isPending || !reason.trim()}>
@@ -737,10 +1000,20 @@ function CancelDialog({ sprint, onClose, onDone }: { sprint: SprintView; onClose
           if (reason.trim() && !cancel.isPending) cancel.mutate();
         }}
       >
-        <p className="m-0 text-[13px] text-muted">{sprint.category === "in_progress" ? t("lavoro.backlog.cancelIntroActive") : t("lavoro.backlog.cancelIntro")}</p>
+        <p className="m-0 text-[13px] text-muted">
+          {sprint.category === "in_progress" ? t("lavoro.backlog.cancelIntroActive") : t("lavoro.backlog.cancelIntro")}
+        </p>
         <label className="flex flex-col gap-1">
           <span className="label text-muted">{t("lavoro.backlog.cancelReason")}</span>
-          <textarea className="field" rows={3} required maxLength={2000} autoFocus value={reason} onChange={(e) => setReason(e.target.value)} />
+          <textarea
+            className="field"
+            rows={3}
+            required
+            maxLength={2000}
+            autoFocus
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
         </label>
         <ErrorNote error={cancel.error} />
         <button className="btn btn-primary self-start" disabled={cancel.isPending || !reason.trim()}>
@@ -788,7 +1061,13 @@ export function BurndownChart({ b }: { b: Burndown }) {
     steps.push(`${sx(Math.min(dayNum(last.day) + 1, x1))},${sy(last.value)}`);
   }
   const todayX = sx(Math.floor(Date.now() / DAY));
-  const summary = t("lavoro.backlog.summary", { title: b.sprint.title, remaining: fmtPoints(b.remaining), unit, scope: fmtPoints(b.scope), committed: fmtPoints(b.committed) });
+  const summary = t("lavoro.backlog.summary", {
+    title: b.sprint.title,
+    remaining: fmtPoints(b.remaining),
+    unit,
+    scope: fmtPoints(b.scope),
+    committed: fmtPoints(b.committed),
+  });
   return (
     <section className="flex flex-col gap-2" aria-label={t("lavoro.backlog.burndownSprint")}>
       <div className="flex items-baseline justify-between border-b-2 border-rule pb-1.5">
@@ -800,16 +1079,39 @@ export function BurndownChart({ b }: { b: Burndown }) {
         {[0, 0.5, 1].map((f) => (
           <g key={f}>
             <line x1={pad.l} x2={W - pad.r} y1={sy(ymax * f)} y2={sy(ymax * f)} stroke="var(--hair)" strokeWidth="1" />
-            <text x={pad.l - 6} y={sy(ymax * f) + 4} textAnchor="end" fontSize="10" fill="var(--muted)" className="font-mono">
+            <text
+              x={pad.l - 6}
+              y={sy(ymax * f) + 4}
+              textAnchor="end"
+              fontSize="10"
+              fill="var(--muted)"
+              className="font-mono"
+            >
               {fmtPoints(Math.round(ymax * f * 10) / 10)}
             </text>
           </g>
         ))}
         {todayX > pad.l && todayX < W - pad.r && !b.closed && (
-          <line x1={todayX} x2={todayX} y1={pad.t} y2={H - pad.b} stroke="var(--flag)" strokeWidth="1" strokeDasharray="2 3" />
+          <line
+            x1={todayX}
+            x2={todayX}
+            y1={pad.t}
+            y2={H - pad.b}
+            stroke="var(--flag)"
+            strokeWidth="1"
+            strokeDasharray="2 3"
+          />
         )}
         <polyline points={ideal} fill="none" stroke="var(--muted)" strokeWidth="1.5" strokeDasharray="5 4" />
-        {steps.length > 0 && <polyline points={steps.join(" ")} fill="none" stroke="var(--accent)" strokeWidth="2.25" strokeLinejoin="round" />}
+        {steps.length > 0 && (
+          <polyline
+            points={steps.join(" ")}
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth="2.25"
+            strokeLinejoin="round"
+          />
+        )}
         <text x={pad.l} y={H - 8} fontSize="10" fill="var(--muted)" className="font-mono">
           {fmtDay(b.start)}
         </text>
@@ -819,17 +1121,29 @@ export function BurndownChart({ b }: { b: Burndown }) {
       </svg>
       <p className="m-0 flex flex-wrap gap-x-4 text-[12.5px]">
         <span>
-          <Trans k="lavoro.backlog.remaining" slots={{ n: <span className="font-mono font-semibold tabular">{fmtPoints(b.remaining)}</span> }} />
+          <Trans
+            k="lavoro.backlog.remaining"
+            slots={{ n: <span className="font-mono font-semibold tabular">{fmtPoints(b.remaining)}</span> }}
+          />
         </span>
         <span className="text-muted">
-          <Trans k="lavoro.backlog.completed" slots={{ n: <span className="font-mono tabular">{fmtPoints(b.completed)}</span> }} />
+          <Trans
+            k="lavoro.backlog.completed"
+            slots={{ n: <span className="font-mono tabular">{fmtPoints(b.completed)}</span> }}
+          />
         </span>
         <span className="text-muted">
-          <Trans k="lavoro.backlog.committed" slots={{ n: <span className="font-mono tabular">{fmtPoints(b.committed)}</span> }} />
+          <Trans
+            k="lavoro.backlog.committed"
+            slots={{ n: <span className="font-mono tabular">{fmtPoints(b.committed)}</span> }}
+          />
         </span>
         {b.scope > b.committed && (
           <span className="text-flag">
-            <Trans k="lavoro.backlog.added" slots={{ n: <span className="font-mono tabular">{fmtPoints(b.scope - b.committed)}</span> }} />
+            <Trans
+              k="lavoro.backlog.added"
+              slots={{ n: <span className="font-mono tabular">{fmtPoints(b.scope - b.committed)}</span> }}
+            />
           </span>
         )}
       </p>

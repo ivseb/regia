@@ -13,7 +13,12 @@ async function spazioConElementi(playwright: Parameters<typeof apiAs>[0], baseUR
   const keys: string[] = [];
   for (let i = 0; i < n; i += 10) {
     const chunk = await Promise.all(
-      Array.from({ length: Math.min(10, n - i) }, (_, j) => call(req, "POST", `/api/v1/work/spaces/${space}/items`, { type: "task", title: `Compito ${String(i + j).padStart(3, "0")}` })),
+      Array.from({ length: Math.min(10, n - i) }, (_, j) =>
+        call(req, "POST", `/api/v1/work/spaces/${space}/items`, {
+          type: "task",
+          title: `Compito ${String(i + j).padStart(3, "0")}`,
+        }),
+      ),
     );
     for (const c of chunk) {
       ids.push(c.id);
@@ -26,7 +31,10 @@ async function spazioConElementi(playwright: Parameters<typeof apiAs>[0], baseUR
 test("etichette sulle card e board paginata con «Mostra altre»", async ({ page, playwright, baseURL }) => {
   const { req, space, ids } = await spazioConElementi(playwright, baseURL!, 60);
   const tag = uniq("urgente").replace(/\s+/g, "-");
-  await call(req, "POST", "/api/v1/work/bulk", { ids: ids.slice(0, 2), commands: [{ kind: "labels", add: [tag, "beta"] }] });
+  await call(req, "POST", "/api/v1/work/bulk", {
+    ids: ids.slice(0, 2),
+    commands: [{ kind: "labels", add: [tag, "beta"] }],
+  });
   await req.dispose();
 
   await login(page, "admin");
@@ -50,14 +58,19 @@ test("etichette sulle card e board paginata con «Mostra altre»", async ({ page
   await todo.evaluate((el) => (el.scrollTop = 0));
   await first.getByRole("button", { name: `Filtra per l'etichetta ${tag}` }).click();
   await expect(page).toHaveURL(new RegExp(`q=.*etichetta`));
-  await expect(page.getByRole("group", { name: /^Da fare: \d+ element[io]$/ })).toHaveAccessibleName("Da fare: 2 elementi");
+  await expect(page.getByRole("group", { name: /^Da fare: \d+ element[io]$/ })).toHaveAccessibleName(
+    "Da fare: 2 elementi",
+  );
   await expect(page.getByTestId("mostra-altre")).toHaveCount(0);
 });
 
 test("etichette nel backlog, nelle richieste e in «Il mio lavoro» a 375 px", async ({ page, playwright, baseURL }) => {
   const { req, space, ids } = await spazioConElementi(playwright, baseURL!, 3);
   const a = uniq("alfa").replace(/\s+/g, "-");
-  await call(req, "POST", "/api/v1/work/bulk", { ids, commands: [{ kind: "labels", add: [a, "uno", "due", "tre", "quattro"] }] });
+  await call(req, "POST", "/api/v1/work/bulk", {
+    ids,
+    commands: [{ kind: "labels", add: [a, "uno", "due", "tre", "quattro"] }],
+  });
   const richiesta = await newRequest(req, uniq("Richiesta con etichette"));
   await call(req, "POST", "/api/v1/work/bulk", { ids: [richiesta.id], commands: [{ kind: "labels", add: [a] }] });
   await req.dispose();
@@ -69,7 +82,10 @@ test("etichette nel backlog, nelle richieste e in «Il mio lavoro» a 375 px", a
   await page.goto(`/delivery/backlog?spazio=${space}`);
   await expect(page.getByRole("button", { name: `Filtra per l'etichetta ${a}` }).first()).toBeVisible();
   await expectNoHorizontalScroll(page);
-  await page.getByRole("button", { name: `Filtra per l'etichetta ${a}` }).first().click();
+  await page
+    .getByRole("button", { name: `Filtra per l'etichetta ${a}` })
+    .first()
+    .click();
   await expect(page).toHaveURL(/q=.*etichetta/);
 
   // Richieste: i chip sotto il titolo, «+N» oltre il limite, il clic filtra.
@@ -78,7 +94,10 @@ test("etichette nel backlog, nelle richieste e in «Il mio lavoro» a 375 px", a
   await expectNoHorizontalScroll(page);
   await page.goto("/richieste?vista=tabella");
   await expect(page.getByRole("button", { name: `Filtra per l'etichetta ${a}` }).first()).toBeVisible();
-  await page.getByRole("button", { name: `Filtra per l'etichetta ${a}` }).first().click();
+  await page
+    .getByRole("button", { name: `Filtra per l'etichetta ${a}` })
+    .first()
+    .click();
   await expect(page).toHaveURL(/q=.*etichetta/);
   await expect(page.getByRole("link", { name: richiesta.key }).first()).toBeVisible();
 
@@ -88,12 +107,19 @@ test("etichette nel backlog, nelle richieste e in «Il mio lavoro» a 375 px", a
   await expectNoHorizontalScroll(page);
 });
 
-test("etichette: colonna selezionabile e «+N» nella tabella, intestazione di fase tradotta", async ({ page, playwright, baseURL }) => {
+test("etichette: colonna selezionabile e «+N» nella tabella, intestazione di fase tradotta", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req, ids } = await spazioConElementi(playwright, baseURL!, 1);
   const a = uniq("beta").replace(/\s+/g, "-");
   await call(req, "POST", "/api/v1/work/bulk", { ids, commands: [{ kind: "labels", add: [a, "u", "d", "t", "q"] }] });
   const r = await newRequest(req, uniq("Richiesta etichettata"));
-  await call(req, "POST", "/api/v1/work/bulk", { ids: [r.id], commands: [{ kind: "labels", add: [a, "u", "d", "t", "q"] }] });
+  await call(req, "POST", "/api/v1/work/bulk", {
+    ids: [r.id],
+    commands: [{ kind: "labels", add: [a, "u", "d", "t", "q"] }],
+  });
   await req.dispose();
 
   await login(page, "admin");

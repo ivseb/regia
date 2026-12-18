@@ -4,7 +4,15 @@
 import { test, expect, type APIRequestContext, type Playwright } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, memberId, newRequest, scegli, uniq } from "../fixtures";
 
-type Setup = { fyName: string; periodId: string; rootId: string; area: { id: string; name: string }; rep: { id: string; name: string }; repNodeId?: string; areaNodeId: string };
+type Setup = {
+  fyName: string;
+  periodId: string;
+  rootId: string;
+  area: { id: string; name: string };
+  rep: { id: string; name: string };
+  repNodeId?: string;
+  areaNodeId: string;
+};
 
 // Gli esercizi non possono sovrapporsi e i processi dei test condividono il server: ogni processo (parallelIndex)
 // pesca da una fascia di mille anni tutta sua, lontana dall'anno corrente, e non ripete mai un anno.
@@ -21,23 +29,56 @@ function freshYear(late = false) {
 }
 
 /** Esercizio nuovo (con plafond di 1.000.000 €), un'area e un reparto, con Paolo Riva responsabile del reparto. */
-async function setup(req: APIRequestContext, opts: { repAmount?: number; manager?: string; late?: boolean } = {}): Promise<Setup> {
+async function setup(
+  req: APIRequestContext,
+  opts: { repAmount?: number; manager?: string; late?: boolean } = {},
+): Promise<Setup> {
   const areaName = uniq("Area");
   const repName = uniq("Reparto");
   const area = await call<{ id: string }>(req, "POST", "/api/v1/org/units", { name: areaName, kind: "business_unit" });
-  const rep = await call<{ id: string }>(req, "POST", "/api/v1/org/units", { name: repName, kind: "department", parent_id: area.id });
+  const rep = await call<{ id: string }>(req, "POST", "/api/v1/org/units", {
+    name: repName,
+    kind: "department",
+    parent_id: area.id,
+  });
   const lead = await memberId(req, opts.manager ?? "Paolo Riva");
   await call(req, "PUT", `/api/v1/org/units/${rep.id}/members/${lead}`, { role: "manager" });
   const fyName = uniq("ES");
   const YEAR = freshYear(opts.late);
-  const fy = await call<{ id: string }>(req, "POST", "/api/v1/finance/fiscal-years", { name: fyName, start_date: `${YEAR}-01-01`, end_date: `${YEAR}-12-31`, envelope_cents: 100_000_000 });
-  const { items } = await call<{ items: { id: string; root_id: string | null; status: string }[] }>(req, "GET", `/api/v1/budget/periods?fiscal_year_id=${fy.id}`);
+  const fy = await call<{ id: string }>(req, "POST", "/api/v1/finance/fiscal-years", {
+    name: fyName,
+    start_date: `${YEAR}-01-01`,
+    end_date: `${YEAR}-12-31`,
+    envelope_cents: 100_000_000,
+  });
+  const { items } = await call<{ items: { id: string; root_id: string | null; status: string }[] }>(
+    req,
+    "GET",
+    `/api/v1/budget/periods?fiscal_year_id=${fy.id}`,
+  );
   const period = items[0];
   if (period.status === "planning") await call(req, "POST", `/api/v1/budget/periods/${period.id}/open`);
-  const areaNode = await call<{ id: string }>(req, "POST", "/api/v1/budget/allocations", { period_id: period.id, parent_id: period.root_id, org_unit_id: area.id, amount_cents: 40_000_000 });
-  const out: Setup = { fyName, periodId: period.id, rootId: period.root_id!, area: { id: area.id, name: areaName }, rep: { id: rep.id, name: repName }, areaNodeId: areaNode.id };
+  const areaNode = await call<{ id: string }>(req, "POST", "/api/v1/budget/allocations", {
+    period_id: period.id,
+    parent_id: period.root_id,
+    org_unit_id: area.id,
+    amount_cents: 40_000_000,
+  });
+  const out: Setup = {
+    fyName,
+    periodId: period.id,
+    rootId: period.root_id!,
+    area: { id: area.id, name: areaName },
+    rep: { id: rep.id, name: repName },
+    areaNodeId: areaNode.id,
+  };
   if (opts.repAmount) {
-    const n = await call<{ id: string }>(req, "POST", "/api/v1/budget/allocations", { period_id: period.id, parent_id: areaNode.id, org_unit_id: rep.id, amount_cents: opts.repAmount });
+    const n = await call<{ id: string }>(req, "POST", "/api/v1/budget/allocations", {
+      period_id: period.id,
+      parent_id: areaNode.id,
+      org_unit_id: rep.id,
+      amount_cents: opts.repAmount,
+    });
     out.repNodeId = n.id;
   }
   return out;
@@ -80,13 +121,17 @@ test("organizzazione: crea un'area e un reparto, sposta, e nomina una persona re
 
   // La ricerca di una persona mostra le sue unità.
   await page.getByLabel("Nome o email").fill("Paolo Riva");
-  await expect(page.getByRole("region", { name: "Cerca una persona" }).getByText(new RegExp(`${area}.*${rep}`))).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Cerca una persona" }).getByText(new RegExp(`${area}.*${rep}`)),
+  ).toBeVisible();
 
   // «Sposta in…»: il reparto passa alla seconda area.
   await page.getByRole("button", { name: `Sposta ${rep} in un'altra unità` }).click();
   await scegli(page.getByLabel("Nuova unità madre"), new RegExp(area2), { cerca: area2 });
   await page.getByRole("button", { name: "Sposta", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Cerca una persona" }).getByText(new RegExp(`${area2}.*${rep}`))).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Cerca una persona" }).getByText(new RegExp(`${area2}.*${rep}`)),
+  ).toBeVisible();
 });
 
 test("organizzazione: l'import CSV mostra l'anteprima e si conferma", async ({ page }) => {
@@ -118,7 +163,9 @@ test("stanziamento in linea e ripartizione con anteprima", async ({ page, playwr
   await expect(page.getByText(/Riserva di «.*»: 500\.000/)).toBeVisible();
   // Il «500.000» è già nella riga per via della riserva mostrata accanto al campo: prima di andare
   // avanti si aspetta che il salvataggio sia arrivato davvero (campo chiuso, risposta del server).
-  const salvato = page.waitForResponse((r) => r.request().method() !== "GET" && r.url().includes("/api/v1/budget/allocations/") && r.ok());
+  const salvato = page.waitForResponse(
+    (r) => r.request().method() !== "GET" && r.url().includes("/api/v1/budget/allocations/") && r.ok(),
+  );
   await page.getByRole("button", { name: "Salva", exact: true }).click();
   await salvato;
   await expect(input).toHaveCount(0);
@@ -149,12 +196,20 @@ test("stanziamento in linea e ripartizione con anteprima", async ({ page, playwr
   await expect(dist.getByRole("button", { name: "Anteprima" })).toBeDisabled();
 });
 
-test("un responsabile di reparto vede solo il suo sottoalbero, anche nel cruscotto", async ({ page, playwright, baseURL }) => {
+test("un responsabile di reparto vede solo il suo sottoalbero, anche nel cruscotto", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const setupReq = await admin(playwright, baseURL!);
   const s = await setup(setupReq, { repAmount: 10_000_000 });
   // Il tree via API: solo il nodo del reparto.
   await login(page, "lead");
-  const tree = await call<{ items: { label: string; kind: string }[] }>(page.request, "GET", `/api/v1/budget/tree?period_id=${s.periodId}`);
+  const tree = await call<{ items: { label: string; kind: string }[] }>(
+    page.request,
+    "GET",
+    `/api/v1/budget/tree?period_id=${s.periodId}`,
+  );
   expect(tree.items.map((n) => n.label)).toEqual([s.rep.name]);
 
   await page.goto(`/budget?periodo=${s.periodId}`);
@@ -188,14 +243,26 @@ test("chiusura guidata del periodo: anteprima, conferma e annullamento", async (
   await expect(page.getByRole("button", { name: /Chiusura guidata|Chiudi il periodo/ })).toBeVisible();
 });
 
-test("graduatoria per area e periodo: «cosa entra» usa il residuo dello stanziamento dell'area", async ({ page, playwright, baseURL }) => {
+test("graduatoria per area e periodo: «cosa entra» usa il residuo dello stanziamento dell'area", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const setupReq = await admin(playwright, baseURL!);
   const s = await setup(setupReq);
   const { req: dm } = await apiAs(playwright, baseURL!, "dm");
   const inArea = await newRequest(dm, uniq("Richiesta d'area"));
   const outside = await newRequest(dm, uniq("Richiesta altrove"));
-  await call(dm, "PATCH", `/api/v1/demand/requests/${inArea.id}`, { requesting_unit_id: s.rep.id, budget_period_id: s.periodId, estimate_low_cents: 50_000_000, estimate_high_cents: 60_000_000 });
-  await call(dm, "PATCH", `/api/v1/demand/requests/${outside.id}`, { estimate_low_cents: 10_000_000, estimate_high_cents: 10_000_000 });
+  await call(dm, "PATCH", `/api/v1/demand/requests/${inArea.id}`, {
+    requesting_unit_id: s.rep.id,
+    budget_period_id: s.periodId,
+    estimate_low_cents: 50_000_000,
+    estimate_high_cents: 60_000_000,
+  });
+  await call(dm, "PATCH", `/api/v1/demand/requests/${outside.id}`, {
+    estimate_low_cents: 10_000_000,
+    estimate_high_cents: 10_000_000,
+  });
 
   await login(page, "finanza");
   await page.goto("/cabina");
@@ -203,9 +270,13 @@ test("graduatoria per area e periodo: «cosa entra» usa il residuo dello stanzi
   // Sotto la linea di taglio si vedono le prime cinque richieste: le altre dietro «Mostra tutte».
   const tutte = page.getByTestId("graduatoria-tutte");
   if (await tutte.isVisible()) await tutte.click();
-  await expect(page.getByRole("link", { name: new RegExp(`^${outside.key}$|Richiesta altrove`) }).first()).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: new RegExp(`^${outside.key}$|Richiesta altrove`) }).first(),
+  ).toBeVisible();
   // Con l'area scelta compaiono solo le sue richieste e il budget è il residuo dello stanziamento.
-  await scegli(page.getByRole("combobox", { name: "Area", exact: true }), new RegExp(s.area.name), { cerca: s.area.name });
+  await scegli(page.getByRole("combobox", { name: "Area", exact: true }), new RegExp(s.area.name), {
+    cerca: s.area.name,
+  });
   await scegli(page.getByRole("combobox", { name: "Periodo", exact: true }), new RegExp(s.fyName));
   const src = page.locator("#cabina-origine");
   await expect(src).toContainText(s.area.name);
@@ -219,7 +290,11 @@ test("graduatoria per area e periodo: «cosa entra» usa il residuo dello stanzi
   await expect(page.getByText(new RegExp(`Attinge da «${s.area.name}»`))).toBeVisible();
 });
 
-test("a 375 px l'albero è a carte, con discesa nei figli, senza scorrimento orizzontale", async ({ page, playwright, baseURL }) => {
+test("a 375 px l'albero è a carte, con discesa nei figli, senza scorrimento orizzontale", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const setupReq = await admin(playwright, baseURL!);
   const s = await setup(setupReq, { repAmount: 10_000_000 });
   await page.setViewportSize({ width: 375, height: 812 });
@@ -227,7 +302,10 @@ test("a 375 px l'albero è a carte, con discesa nei figli, senza scorrimento ori
   await page.goto(`/budget?periodo=${s.periodId}`);
   const areaCard = page.locator(`[data-node="${s.area.name}"]`);
   await expect(page.getByRole("table")).toHaveCount(0);
-  await page.locator("[data-node^='Plafond']").getByRole("button", { name: /^Scendi/ }).click();
+  await page
+    .locator("[data-node^='Plafond']")
+    .getByRole("button", { name: /^Scendi/ })
+    .click();
   await expect(areaCard).toBeVisible();
   await expectNoHorizontalScroll(page);
   await areaCard.getByRole("button", { name: /^Scendi/ }).click();
@@ -251,7 +329,10 @@ test.describe("in inglese", () => {
     await expect(page.getByRole("columnheader", { name: "Committed", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: `Distribute ${s.area.name}` })).toBeVisible();
     await page.getByRole("button", { name: `Distribute ${s.area.name}` }).click();
-    await page.getByRole("form", { name: `Distribute ${s.area.name}` }).getByRole("button", { name: "Preview" }).click();
+    await page
+      .getByRole("form", { name: `Distribute ${s.area.name}` })
+      .getByRole("button", { name: "Preview" })
+      .click();
     await expect(page.getByText("The preview is valid")).toBeVisible();
 
     await login(page, "admin");

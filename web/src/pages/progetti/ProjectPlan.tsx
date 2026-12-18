@@ -11,7 +11,14 @@ import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
 import * as cal from "../../calendar";
-import { projectKeys, projectsApi, type DeliveryMode, type Phase, type PlanItem, type ProjectPlan } from "../../projectsApi";
+import {
+  projectKeys,
+  projectsApi,
+  type DeliveryMode,
+  type Phase,
+  type PlanItem,
+  type ProjectPlan,
+} from "../../projectsApi";
 import { PageHeader } from "../../shell";
 import { EntitySelect } from "../../select";
 import { ErrorNote, Loading } from "../../ui";
@@ -22,13 +29,26 @@ import { ConfirmStep } from "./ConfirmStep";
 import { CrossDepsPanel, XDepChip } from "./CrossDeps";
 import { ConflictChip, PendingChip, useConflictText } from "./shared";
 import { PhaseMenu, PhasesPanel } from "./PhaseControls";
-import { H, cascadeFrom, criticalPath, envelope, itemsByPhase, modeLock, proposedDuration, rowHeight, violated, type Row, type Span } from "./plan-logic";
+import {
+  H,
+  cascadeFrom,
+  criticalPath,
+  envelope,
+  itemsByPhase,
+  modeLock,
+  proposedDuration,
+  rowHeight,
+  violated,
+  type Row,
+  type Span,
+} from "./plan-logic";
 
 const LABEL = 320;
 const MODES: DeliveryMode[] = ["agile", "waterfall", "supplier"];
 
 type Drag = { id: string; mode: "move" | "start" | "end"; x0: number; orig: Span; moved: boolean };
-type Adding = { kind: "wp"; phaseId: string | null } | { kind: "ms"; phaseId: string | null } | { kind: "act"; wp: PlanItem };
+type Adding =
+  { kind: "wp"; phaseId: string | null } | { kind: "ms"; phaseId: string | null } | { kind: "act"; wp: PlanItem };
 
 export function ProjectPlanTab({ refKey }: { refKey: string }) {
   const plan = useQuery({ queryKey: projectKeys.plan(refKey), queryFn: () => projectsApi.plan(refKey) });
@@ -119,13 +139,26 @@ function PlanView({ plan, refKey }: { plan: ProjectPlan; refKey: string }) {
   return (
     <div className="flex flex-col gap-4">
       <PlanScenario key={refKey} plan={plan} refKey={refKey} invalidate={invalidate} />
-      <PhasesPanel phases={plan.phases} refKey={refKey} canEdit={plan.can_edit} run={run} busy={busy} always={narrow && plan.phases.length > 0} extra={narrow ? (ph) => <PhoneItems plan={plan} phaseId={ph.id} /> : undefined} />
+      <PhasesPanel
+        phases={plan.phases}
+        refKey={refKey}
+        canEdit={plan.can_edit}
+        run={run}
+        busy={busy}
+        always={narrow && plan.phases.length > 0}
+        extra={narrow ? (ph) => <PhoneItems plan={plan} phaseId={ph.id} /> : undefined}
+      />
       {narrow && plan.phases.length > 0 && phone}
       <div className="flex flex-wrap items-center gap-2">
         {!narrow && <ZoomSwitch value={zoom} options={["giorni", "settimane", "mesi"]} onChange={setZoom} />}
         {!narrow && plan.baseline && (
           <label className="flex items-center gap-1.5 text-[13px]">
-            <input type="checkbox" className="size-5 accent-[var(--accent)]" checked={showBaseline} onChange={(e) => setShowBaseline(e.target.checked)} />
+            <input
+              type="checkbox"
+              className="size-5 accent-[var(--accent)]"
+              checked={showBaseline}
+              onChange={(e) => setShowBaseline(e.target.checked)}
+            />
             {t("progetti.baseline.show", { number: plan.baseline.number })}
           </label>
         )}
@@ -145,7 +178,15 @@ function PlanView({ plan, refKey }: { plan: ProjectPlan; refKey: string }) {
       {narrow ? (
         plan.phases.length === 0 && <PhoneItems plan={plan} phaseId={null} />
       ) : (
-        <Gantt plan={plan} refKey={refKey} zoom={zoom} canEdit={canEdit} busy={busy} run={run} showBaseline={showBaseline && plan.baseline != null} />
+        <Gantt
+          plan={plan}
+          refKey={refKey}
+          zoom={zoom}
+          canEdit={canEdit}
+          busy={busy}
+          run={run}
+          showBaseline={showBaseline && plan.baseline != null}
+        />
       )}
       <CrossDepsPanel plan={plan} refKey={refKey} run={run} busy={busy} />
       <BaselinePanel plan={plan} refKey={refKey} />
@@ -186,43 +227,73 @@ function PhoneItems({ plan, phaseId }: { plan: ProjectPlan; phaseId: string | nu
     if (r.k === "phase") on = (r.phase?.id ?? null) === phaseId;
     else if (r.k === "item" && on) group.push({ it: r.it, depth: r.depth });
   }
-  if (plan.items.length === 0) return phaseId === null ? <p className="m-0 text-muted">{t("progetti.piano.empty")}</p> : null;
-  if (group.length === 0) return phaseId === null ? null : <p className="m-0 py-1 text-[13px] text-muted">{t("progetti.piano.phaseEmpty")}</p>;
+  if (plan.items.length === 0)
+    return phaseId === null ? <p className="m-0 text-muted">{t("progetti.piano.empty")}</p> : null;
+  if (group.length === 0)
+    return phaseId === null ? null : (
+      <p className="m-0 py-1 text-[13px] text-muted">{t("progetti.piano.phaseEmpty")}</p>
+    );
   return (
     <ul className="m-0 list-none p-0">
       {group.map(({ it, depth }) => (
-          <li key={it.id} className="border-b border-hair/60" style={{ paddingLeft: depth * 16 }}>
-            <Link to="/e/$key" params={{ key: it.key }} className="touch-44 flex flex-col gap-1 py-2 text-fg no-underline">
-              <span className={`flex items-baseline gap-2 text-[14px] font-medium ${it.state_category === "cancelled" ? "text-muted line-through" : ""}`}>
-                {it.kind === "milestone" && <span aria-hidden="true" className="inline-block h-2.5 w-2.5 shrink-0 rotate-45 bg-fg" />}
-                <span className="min-w-0 flex-1 truncate">{it.title}</span>
-                <span className="tabular font-mono text-[12px] text-muted">{Math.round(it.progress)}%</span>
+        <li key={it.id} className="border-b border-hair/60" style={{ paddingLeft: depth * 16 }}>
+          <Link
+            to="/e/$key"
+            params={{ key: it.key }}
+            className="touch-44 flex flex-col gap-1 py-2 text-fg no-underline"
+          >
+            <span
+              className={`flex items-baseline gap-2 text-[14px] font-medium ${it.state_category === "cancelled" ? "text-muted line-through" : ""}`}
+            >
+              {it.kind === "milestone" && (
+                <span aria-hidden="true" className="inline-block h-2.5 w-2.5 shrink-0 rotate-45 bg-fg" />
+              )}
+              <span className="min-w-0 flex-1 truncate">{it.title}</span>
+              <span className="tabular font-mono text-[12px] text-muted">{Math.round(it.progress)}%</span>
+            </span>
+            {it.kind !== "milestone" && (
+              <span
+                className="block h-1.5 bg-hair"
+                role="progressbar"
+                aria-valuenow={Math.round(it.progress)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label={it.title}
+              >
+                <span
+                  className="block h-full bg-accent"
+                  style={{ width: `${Math.min(100, Math.max(0, it.progress))}%` }}
+                />
               </span>
-              {it.kind !== "milestone" && (
-                <span className="block h-1.5 bg-hair" role="progressbar" aria-valuenow={Math.round(it.progress)} aria-valuemin={0} aria-valuemax={100} aria-label={it.title}>
-                  <span className="block h-full bg-accent" style={{ width: `${Math.min(100, Math.max(0, it.progress))}%` }} />
+            )}
+            {(it.conflicts?.length || it.claims_pending > 0) && (
+              <span className="flex flex-wrap items-center gap-1.5">
+                <ConflictChip conflicts={it.conflicts ?? []} />
+                <PendingChip count={it.claims_pending} />
+              </span>
+            )}
+            {it.conflicts?.map((c) => (
+              <span key={c.item_id + c.application_id} className="text-[12px] text-flag">
+                {conflictText(c)}
+              </span>
+            ))}
+            <span className="flex flex-wrap gap-x-3 font-mono text-[11px] text-muted">
+              <span>{it.key}</span>
+              {it.delivery_mode && <span>{t(`progetti.piano.mode.${it.delivery_mode}`)}</span>}
+              <span>{dateRange(it, t)}</span>
+              {plan.baseline && it.in_baseline && (
+                <span>
+                  {t("progetti.baseline.phone", {
+                    dates: dateRange({ start: it.baseline_start, end: it.baseline_end }, t),
+                  })}
+                  {it.variance_days
+                    ? ` ${t("progetti.baseline.shift", { sign: it.variance_days > 0 ? "+" : "−", count: Math.abs(it.variance_days) })}`
+                    : ""}
                 </span>
               )}
-              {(it.conflicts?.length || it.claims_pending > 0) && (
-                <span className="flex flex-wrap items-center gap-1.5">
-                  <ConflictChip conflicts={it.conflicts ?? []} />
-                  <PendingChip count={it.claims_pending} />
-                </span>
-              )}
-              {it.conflicts?.map((c) => <span key={c.item_id + c.application_id} className="text-[12px] text-flag">{conflictText(c)}</span>)}
-              <span className="flex flex-wrap gap-x-3 font-mono text-[11px] text-muted">
-                <span>{it.key}</span>
-                {it.delivery_mode && <span>{t(`progetti.piano.mode.${it.delivery_mode}`)}</span>}
-                <span>{dateRange(it, t)}</span>
-                {plan.baseline && it.in_baseline && (
-                  <span>
-                    {t("progetti.baseline.phone", { dates: dateRange({ start: it.baseline_start, end: it.baseline_end }, t) })}
-                    {it.variance_days ? ` ${t("progetti.baseline.shift", { sign: it.variance_days > 0 ? "+" : "−", count: Math.abs(it.variance_days) })}` : ""}
-                  </span>
-                )}
-              </span>
-            </Link>
-          </li>
+            </span>
+          </Link>
+        </li>
       ))}
     </ul>
   );
@@ -281,7 +352,8 @@ function Gantt({
   const ghost = useMemo(() => {
     const m = new Map<string, Span>();
     const s = cal.nextWorkday(cal.today());
-    for (const i of items) if (!i.start && i.state_category !== "cancelled") m.set(i.id, { s, e: cal.endAfter(s, proposedDuration(i)) });
+    for (const i of items)
+      if (!i.start && i.state_category !== "cancelled") m.set(i.id, { s, e: cal.endAfter(s, proposedDuration(i)) });
     return m;
   }, [items]);
 
@@ -310,7 +382,10 @@ function Gantt({
   const crit = useMemo(() => criticalPath(items, spans), [items, spans]);
 
   // Righe e posizioni verticali.
-  const rows = useMemo(() => itemsByPhase(plan.phases, items, spans, ghost, canEdit), [plan.phases, items, spans, ghost, canEdit]);
+  const rows = useMemo(
+    () => itemsByPhase(plan.phases, items, spans, ghost, canEdit),
+    [plan.phases, items, spans, ghost, canEdit],
+  );
   const { tops, yOf, height, phaseItems } = useMemo(() => {
     const tops: number[] = [];
     const yOf = new Map<string, number>();
@@ -335,7 +410,8 @@ function Gantt({
     const pts = [cal.today()];
     for (const s of base.values()) pts.push(s.s, s.e);
     for (const s of ghost.values()) pts.push(s.e);
-    if (showBaseline) for (const i of items) for (const d of [i.baseline_start, i.baseline_end]) if (d) pts.push(cal.parse(d));
+    if (showBaseline)
+      for (const i of items) for (const d of [i.baseline_start, i.baseline_end]) if (d) pts.push(cal.parse(d));
     if (plan.project.target) pts.push(cal.parse(plan.project.target));
     const f = cal.monday(cal.addDays(Math.min(...pts), -7));
     const to = cal.addDays(Math.max(...pts), zoom === "mesi" ? 60 : 28);
@@ -356,7 +432,12 @@ function Gantt({
     ? [
         {
           at: plan.project.target,
-          label: plan.project.target_kind === "project" ? t("progetti.scadenza.marker") : plan.project.target_kind === "regulatory" ? t("progetti.piano.markerRegulatory") : t("progetti.piano.markerDesired"),
+          label:
+            plan.project.target_kind === "project"
+              ? t("progetti.scadenza.marker")
+              : plan.project.target_kind === "regulatory"
+                ? t("progetti.piano.markerRegulatory")
+                : t("progetti.piano.markerDesired"),
           tone: plan.project.target_kind === "desired" ? ("muted" as const) : ("flag" as const),
         },
       ]
@@ -367,7 +448,8 @@ function Gantt({
     const r = e.currentTarget.getBoundingClientRect();
     const off = e.clientX - r.left;
     const edge = Math.min(10, r.width / 3);
-    const mode: Drag["mode"] = isGhost || it.kind === "milestone" ? "move" : off < edge ? "start" : off > r.width - edge ? "end" : "move";
+    const mode: Drag["mode"] =
+      isGhost || it.kind === "milestone" ? "move" : off < edge ? "start" : off > r.width - edge ? "end" : "move";
     e.currentTarget.setPointerCapture(e.pointerId);
     const d = { id: it.id, mode, x0: e.clientX, orig: span, moved: false };
     dragRef.current = d;
@@ -398,11 +480,13 @@ function Gantt({
   }
 
   function involve(it: PlanItem) {
-    if (it.team_id || it.assignee_id || it.supplier_id) run(() => api.transition(it.id, "Proposto")); // i18n-ok: nome di stato del processo
+    if (it.team_id || it.assignee_id || it.supplier_id)
+      run(() => api.transition(it.id, "Proposto")); // i18n-ok: nome di stato del processo
     else setInvolving(it.id);
   }
 
-  if (items.length === 0 && plan.phases.length === 0 && !canEdit) return <p className="m-0 text-muted">{t("progetti.piano.empty")}</p>;
+  if (items.length === 0 && plan.phases.length === 0 && !canEdit)
+    return <p className="m-0 text-muted">{t("progetti.piano.empty")}</p>;
 
   return (
     <>
@@ -436,14 +520,48 @@ function Gantt({
             <div className="relative" style={{ width, height }}>
               <NonWorkdays from={from} days={days} px={px} height={height} />
               {rows.map((r, i) => (
-                <div key={rowKey(r, i)} className={`absolute left-0 border-b border-hair/60 ${r.k === "phase" ? "bg-hair/25" : ""}`} style={{ top: tops[i], height: rowHeight(r), width }} />
+                <div
+                  key={rowKey(r, i)}
+                  className={`absolute left-0 border-b border-hair/60 ${r.k === "phase" ? "bg-hair/25" : ""}`}
+                  style={{ top: tops[i], height: rowHeight(r), width }}
+                />
               ))}
               <Markers from={from} px={px} height={height} markers={markers} />
               {showBaseline &&
-                rows.map((r) => (r.k === "item" && r.it.in_baseline ? <BaselineMark key={"b" + r.it.id} it={r.it} y={yOf.get(r.it.id)!} depth={r.depth} xOf={xOf} px={px} /> : null))}
-              <Arrows items={items} spans={spans} yOf={yOf} xOf={xOf} px={px} width={width} height={height} crit={crit} />
+                rows.map((r) =>
+                  r.k === "item" && r.it.in_baseline ? (
+                    <BaselineMark
+                      key={"b" + r.it.id}
+                      it={r.it}
+                      y={yOf.get(r.it.id)!}
+                      depth={r.depth}
+                      xOf={xOf}
+                      px={px}
+                    />
+                  ) : null,
+                )}
+              <Arrows
+                items={items}
+                spans={spans}
+                yOf={yOf}
+                xOf={xOf}
+                px={px}
+                width={width}
+                height={height}
+                crit={crit}
+              />
               {rows.map((r, i) => {
-                if (r.k === "phase") return <PhaseBar key={rowKey(r, i)} phase={r.phase} y={tops[i] + H.phase / 2} span={envelope(phaseItems.get(r.id) ?? [], spans)} xOf={xOf} px={px} />;
+                if (r.k === "phase")
+                  return (
+                    <PhaseBar
+                      key={rowKey(r, i)}
+                      phase={r.phase}
+                      y={tops[i] + H.phase / 2}
+                      span={envelope(phaseItems.get(r.id) ?? [], spans)}
+                      xOf={xOf}
+                      px={px}
+                    />
+                  );
                 if (r.k !== "item") return null;
                 const it = r.it;
                 const real = spans.get(it.id);
@@ -512,14 +630,25 @@ function LabelCell(p: LabelProps) {
     const ph = r.phase;
     return (
       // Il nome della fase si legge intero (K30): sta in cima, a capo se serve; il cancello va sotto, non gli toglie posto.
-      <div className="relative flex flex-col justify-end gap-1 border-b border-hair bg-hair/25 px-3 pb-1" style={{ height: H.phase }}>
+      <div
+        className="relative flex flex-col justify-end gap-1 border-b border-hair bg-hair/25 px-3 pb-1"
+        style={{ height: H.phase }}
+      >
         <div className="flex items-end gap-2">
-          <span className="label min-w-0 flex-1 break-words leading-tight" title={ph?.name ?? t("progetti.piano.noPhase")}>{ph?.name ?? t("progetti.piano.noPhase")}</span>
+          <span
+            className="label min-w-0 flex-1 break-words leading-tight"
+            title={ph?.name ?? t("progetti.piano.noPhase")}
+          >
+            {ph?.name ?? t("progetti.piano.noPhase")}
+          </span>
           {ph && p.canEdit && <PhaseMenu phase={ph} phases={p.plan.phases} run={p.run} busy={p.busy} compact />}
           {ph && <span className="tabular shrink-0 font-mono text-[11px] text-muted">{Math.round(ph.progress)}%</span>}
         </div>
         {ph?.gate_enabled && (
-          <span className="self-start border border-rule px-1 font-mono text-[10.5px] text-muted" title={t("progetti.piano.gate", { status: t(`progetti.piano.gateStatus.${ph.gate_status}`) })}>
+          <span
+            className="self-start border border-rule px-1 font-mono text-[10.5px] text-muted"
+            title={t("progetti.piano.gate", { status: t(`progetti.piano.gateStatus.${ph.gate_status}`) })}
+          >
             {t("progetti.piano.gate", { status: t(`progetti.piano.gateStatus.${ph.gate_status}`) })}
           </span>
         )}
@@ -530,10 +659,18 @@ function LabelCell(p: LabelProps) {
     const open = p.adding && p.adding.kind !== "act" && p.adding.phaseId === r.phaseId ? p.adding : null;
     return (
       <div className="relative flex items-center gap-1 border-b border-hair/60 px-2" style={{ height: H.add }}>
-        <button className="btn btn-quiet px-1.5 text-[12px]" disabled={p.busy} onClick={() => p.setAdding({ kind: "wp", phaseId: r.phaseId })}>
+        <button
+          className="btn btn-quiet px-1.5 text-[12px]"
+          disabled={p.busy}
+          onClick={() => p.setAdding({ kind: "wp", phaseId: r.phaseId })}
+        >
           + {t("progetti.piano.addWp")}
         </button>
-        <button className="btn btn-quiet px-1.5 text-[12px]" disabled={p.busy} onClick={() => p.setAdding({ kind: "ms", phaseId: r.phaseId })}>
+        <button
+          className="btn btn-quiet px-1.5 text-[12px]"
+          disabled={p.busy}
+          onClick={() => p.setAdding({ kind: "ms", phaseId: r.phaseId })}
+        >
           + {t("progetti.piano.addMilestone")}
         </button>
         {open && <AddForm {...p} adding={open} />}
@@ -544,7 +681,11 @@ function LabelCell(p: LabelProps) {
     const open = p.adding?.kind === "act" && p.adding.wp.id === r.wp.id ? p.adding : null;
     return (
       <div className="relative flex items-center border-b border-hair/60 pl-8 pr-2" style={{ height: H.addact }}>
-        <button className="btn btn-quiet px-1.5 text-[12px]" disabled={p.busy} onClick={() => p.setAdding({ kind: "act", wp: r.wp })}>
+        <button
+          className="btn btn-quiet px-1.5 text-[12px]"
+          disabled={p.busy}
+          onClick={() => p.setAdding({ kind: "act", wp: r.wp })}
+        >
           + {t("progetti.piano.addActivity")}
         </button>
         {open && <AddForm {...p} adding={open} />}
@@ -554,15 +695,26 @@ function LabelCell(p: LabelProps) {
   const it = r.it;
   const cancelled = it.state_category === "cancelled";
   const title = (
-    <Link to="/e/$key" params={{ key: it.key }} className={`flex min-w-0 items-baseline gap-1.5 text-fg no-underline hover:underline ${cancelled ? "text-muted line-through" : ""}`}>
+    <Link
+      to="/e/$key"
+      params={{ key: it.key }}
+      className={`flex min-w-0 items-baseline gap-1.5 text-fg no-underline hover:underline ${cancelled ? "text-muted line-through" : ""}`}
+    >
       <span className="shrink-0 font-mono text-[10.5px] text-muted">{it.key}</span>
-      <span className={`truncate text-[12.5px] ${it.kind === "work_package" ? "font-semibold" : "font-medium"}`}>{it.title}</span>
+      <span className={`truncate text-[12.5px] ${it.kind === "work_package" ? "font-semibold" : "font-medium"}`}>
+        {it.title}
+      </span>
     </Link>
   );
   if (it.kind !== "work_package") {
     return (
-      <div className="flex items-center border-b border-hair/60 pr-3" style={{ height: rowHeight(r), paddingLeft: r.depth === 1 ? 32 : 12 }}>
-        {it.kind === "milestone" && <span aria-hidden="true" className="mr-2 inline-block h-2 w-2 shrink-0 rotate-45 bg-fg" />}
+      <div
+        className="flex items-center border-b border-hair/60 pr-3"
+        style={{ height: rowHeight(r), paddingLeft: r.depth === 1 ? 32 : 12 }}
+      >
+        {it.kind === "milestone" && (
+          <span aria-hidden="true" className="mr-2 inline-block h-2 w-2 shrink-0 rotate-45 bg-fg" />
+        )}
         {title}
         <XDepChip deps={(p.plan.external ?? []).filter((d) => d.item_id === it.id)} />
       </div>
@@ -570,14 +722,20 @@ function LabelCell(p: LabelProps) {
   }
   const mode = it.delivery_mode;
   const lock = modeLock(it, p.plan.items);
-  const lockText = lock ? t(lock === "epic" ? "accordatura.b.mode.lockedEpic" : "accordatura.b.mode.lockedActivities") : "";
+  const lockText = lock
+    ? t(lock === "epic" ? "accordatura.b.mode.lockedEpic" : "accordatura.b.mode.lockedActivities")
+    : "";
   const planned = it.state === "Da pianificare"; // i18n-ok: nome di stato del processo
   return (
     <div className="relative flex flex-col justify-center gap-1 border-b border-hair/60 px-3" style={{ height: H.wp }}>
       {title}
       <div className="flex items-center gap-2">
         {p.canEdit ? (
-          <div role="radiogroup" aria-label={t("progetti.piano.modeLabel")} className="flex shrink-0 border border-rule text-[11px]">
+          <div
+            role="radiogroup"
+            aria-label={t("progetti.piano.modeLabel")}
+            className="flex shrink-0 border border-rule text-[11px]"
+          >
             {MODES.map((m) => (
               <button
                 key={m}
@@ -593,11 +751,23 @@ function LabelCell(p: LabelProps) {
             ))}
           </div>
         ) : (
-          mode && <span className="border border-rule px-1.5 py-0.5 text-[11px] text-muted">{t(`progetti.piano.mode.${mode}`)}</span>
+          mode && (
+            <span className="border border-rule px-1.5 py-0.5 text-[11px] text-muted">
+              {t(`progetti.piano.mode.${mode}`)}
+            </span>
+          )
         )}
-        {p.canEdit && lock && <span className="min-w-0 truncate text-[10.5px] text-muted" title={lockText} data-testid="modo-bloccato">{lockText}</span>}
+        {p.canEdit && lock && (
+          <span className="min-w-0 truncate text-[10.5px] text-muted" title={lockText} data-testid="modo-bloccato">
+            {lockText}
+          </span>
+        )}
         {p.canEdit && planned && (
-          <button className="btn btn-quiet shrink-0 whitespace-nowrap px-1.5 text-[11.5px]" disabled={p.busy} onClick={() => p.involve(it)}>
+          <button
+            className="btn btn-quiet shrink-0 whitespace-nowrap px-1.5 text-[11.5px]"
+            disabled={p.busy}
+            onClick={() => p.involve(it)}
+          >
             {t("progetti.piano.involve")}
           </button>
         )}
@@ -605,7 +775,11 @@ function LabelCell(p: LabelProps) {
         <XDepChip deps={(p.plan.external ?? []).filter((d) => d.item_id === it.id)} />
         <PendingChip count={it.claims_pending} />
         {mode === "agile" && it.epics.length > 0 && (
-          <Link to="/e/$key" params={{ key: it.epics[0].key }} className="shrink-0 whitespace-nowrap font-mono text-[11px] text-accent">
+          <Link
+            to="/e/$key"
+            params={{ key: it.epics[0].key }}
+            className="shrink-0 whitespace-nowrap font-mono text-[11px] text-accent"
+          >
             {t("progetti.piano.epic", { key: it.epics[0].key })}
           </Link>
         )}
@@ -618,7 +792,12 @@ function LabelCell(p: LabelProps) {
 /** Contenitore di un modulo in linea: si estende sopra il Gantt per tutta la larghezza visibile. */
 function Overlay({ vw, children, label }: { vw: number; children: React.ReactNode; label: string }) {
   return (
-    <div role="group" aria-label={label} className="absolute top-0 left-0 z-40 flex flex-wrap items-center gap-2 border border-rule bg-bg p-2" style={{ width: Math.max(280, vw - 2), minHeight: H.add }}>
+    <div
+      role="group"
+      aria-label={label}
+      className="absolute top-0 left-0 z-40 flex flex-wrap items-center gap-2 border border-rule bg-bg p-2"
+      style={{ width: Math.max(280, vw - 2), minHeight: H.add }}
+    >
       {children}
     </div>
   );
@@ -630,17 +809,28 @@ function AddForm(p: LabelProps & { adding: Adding }) {
   const template = p.plan.project.template;
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(cal.fmt(cal.nextWorkday(cal.today())));
-  const [mode, setMode] = useState<DeliveryMode>(template === "waterfall" ? "waterfall" : template === "contract" ? "supplier" : "agile");
+  const [mode, setMode] = useState<DeliveryMode>(
+    template === "waterfall" ? "waterfall" : template === "contract" ? "supplier" : "agile",
+  );
   const ok = title.trim() !== "" && (a.kind !== "ms" || date !== "");
-  const label = a.kind === "wp" ? t("progetti.piano.addWp") : a.kind === "ms" ? t("progetti.piano.addMilestone") : t("progetti.piano.addActivity");
+  const label =
+    a.kind === "wp"
+      ? t("progetti.piano.addWp")
+      : a.kind === "ms"
+        ? t("progetti.piano.addMilestone")
+        : t("progetti.piano.addActivity");
 
   function submit() {
     if (!ok || p.busy) return;
     const name = title.trim();
     const phase = a.kind !== "act" && a.phaseId ? { phase_id: a.phaseId } : {};
     p.setAdding(null);
-    if (a.kind === "wp") p.run(() => projectsApi.createItem(p.refKey, { kind: "work_package", title: name, delivery_mode: mode, ...phase }));
-    else if (a.kind === "ms") p.run(() => projectsApi.createItem(p.refKey, { kind: "milestone", title: name, date, ...phase }));
+    if (a.kind === "wp")
+      p.run(() =>
+        projectsApi.createItem(p.refKey, { kind: "work_package", title: name, delivery_mode: mode, ...phase }),
+      );
+    else if (a.kind === "ms")
+      p.run(() => projectsApi.createItem(p.refKey, { kind: "milestone", title: name, date, ...phase }));
     else p.run(() => projectsApi.createItem(p.refKey, { kind: "plan_activity", title: name, parent_id: a.wp.id }));
   }
 
@@ -659,15 +849,33 @@ function AddForm(p: LabelProps & { adding: Adding }) {
         }}
       />
       {a.kind === "wp" && (
-        <div role="radiogroup" aria-label={t("progetti.piano.modeLabel")} className="flex border border-rule text-[12px]">
+        <div
+          role="radiogroup"
+          aria-label={t("progetti.piano.modeLabel")}
+          className="flex border border-rule text-[12px]"
+        >
           {MODES.map((m) => (
-            <button key={m} role="radio" aria-checked={mode === m} className={`touch-44 px-2.5 py-1.5 ${mode === m ? "bg-fg text-bg" : "text-muted hover:text-fg"}`} onClick={() => setMode(m)}>
+            <button
+              key={m}
+              role="radio"
+              aria-checked={mode === m}
+              className={`touch-44 px-2.5 py-1.5 ${mode === m ? "bg-fg text-bg" : "text-muted hover:text-fg"}`}
+              onClick={() => setMode(m)}
+            >
               {t(`progetti.piano.mode.${m}`)}
             </button>
           ))}
         </div>
       )}
-      {a.kind === "ms" && <input type="date" className="field" aria-label={t("progetti.piano.dateLabel")} value={date} onChange={(e) => setDate(e.target.value)} />}
+      {a.kind === "ms" && (
+        <input
+          type="date"
+          className="field"
+          aria-label={t("progetti.piano.dateLabel")}
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+        />
+      )}
       <button className="btn btn-primary" disabled={!ok || p.busy} onClick={submit}>
         {t("progetti.piano.add")}
       </button>
@@ -685,7 +893,13 @@ function InvolveForm(p: LabelProps & { it: PlanItem }) {
   return (
     <Overlay vw={p.vw} label={t("progetti.piano.involve")}>
       <div className="min-w-0 flex-1 basis-48">
-        <EntitySelect kind="team" value={team} onChange={setTeam} aria-label={t("progetti.piano.teamLabel")} placeholder={t("progetti.piano.teamLabel")} />
+        <EntitySelect
+          kind="team"
+          value={team}
+          onChange={setTeam}
+          aria-label={t("progetti.piano.teamLabel")}
+          placeholder={t("progetti.piano.teamLabel")}
+        />
       </div>
       <button
         className="btn btn-primary"
@@ -710,7 +924,19 @@ function InvolveForm(p: LabelProps & { it: PlanItem }) {
 // ---------------------------------------------------------------------------------------------
 // Barre, rombi, frecce.
 
-function PhaseBar({ phase, y, span, xOf, px }: { phase: Phase | null; y: number; span: Span | null; xOf: (d: number) => number; px: number }) {
+function PhaseBar({
+  phase,
+  y,
+  span,
+  xOf,
+  px,
+}: {
+  phase: Phase | null;
+  y: number;
+  span: Span | null;
+  xOf: (d: number) => number;
+  px: number;
+}) {
   const t = useT();
   if (!span) return null;
   const x = xOf(span.s);
@@ -720,7 +946,11 @@ function PhaseBar({ phase, y, span, xOf, px }: { phase: Phase | null; y: number;
     <div
       className="pointer-events-none absolute z-10"
       style={{ left: x, width: Math.max(w, 6), top: y - 5, height: 10 }}
-      title={t("progetti.piano.phaseTitle", { name: phase?.name ?? t("progetti.piano.noPhase"), from: cal.shortYear(span.s), to: cal.shortYear(span.e) })}
+      title={t("progetti.piano.phaseTitle", {
+        name: phase?.name ?? t("progetti.piano.noPhase"),
+        from: cal.shortYear(span.s),
+        to: cal.shortYear(span.e),
+      })}
     >
       <div className="h-full border border-fg bg-bg">
         <div className="h-full bg-fg" style={{ width: `${pct}%` }} />
@@ -769,7 +999,11 @@ function Bar({
   const conflicts = it.conflicts ?? [];
   const ms = it.kind === "milestone";
   const wd = cal.workdays(span.s, span.e);
-  const dur = ms ? cal.short(span.s) : isGhost ? t("progetti.piano.toPlan") : t("progetti.piano.daysShort", { count: wd });
+  const dur = ms
+    ? cal.short(span.s)
+    : isGhost
+      ? t("progetti.piano.toPlan")
+      : t("progetti.piano.daysShort", { count: wd });
   const w = (cal.diffDays(span.s, span.e) + 1) * px;
   const tone =
     it.state_category === "cancelled"
@@ -782,8 +1016,21 @@ function Bar({
   const common = {
     role: "button" as const,
     tabIndex: 0,
-    "aria-label": t("progetti.piano.barAria", { title: it.title, from: cal.short(span.s), to: cal.short(span.e), what: dur }),
-    title: t("progetti.piano.barTitle", { key: it.key, title: it.title, from: cal.shortYear(span.s), to: cal.shortYear(span.e), state: it.state, pct: Math.round(it.progress) }) + (conflicts.length ? `\n▲ ${conflicts.map(conflictText).join("\n▲ ")}` : ""),
+    "aria-label": t("progetti.piano.barAria", {
+      title: it.title,
+      from: cal.short(span.s),
+      to: cal.short(span.e),
+      what: dur,
+    }),
+    title:
+      t("progetti.piano.barTitle", {
+        key: it.key,
+        title: it.title,
+        from: cal.shortYear(span.s),
+        to: cal.shortYear(span.e),
+        state: it.state,
+        pct: Math.round(it.progress),
+      }) + (conflicts.length ? `\n▲ ${conflicts.map(conflictText).join("\n▲ ")}` : ""),
     onPointerDown: (e: RPointerEvent<HTMLDivElement>) => onDown(e, it, span, isGhost),
     onPointerMove: onMove,
     onPointerUp: () => onUp(it),
@@ -821,12 +1068,30 @@ function Bar({
       className={`group absolute z-10 flex items-center overflow-visible select-none ${isGhost ? "border border-dashed border-accent bg-sel text-accent" : tone} ${cursor} ${ring}`}
       style={{ left: x, width: Math.max(w, 6), top: y - h / 2, height: h, ...motion }}
     >
-      {!isGhost && it.progress > 0 && <span aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 h-[3px] bg-bg/70" style={{ width: `${Math.min(100, it.progress)}%` }} />}
-      {canEdit && !isGhost && <span className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize opacity-0 group-hover:bg-bg/40 group-hover:opacity-100" />}
-      {conflicts.length > 0 && !isGhost && <span aria-hidden="true" className="shrink-0 pl-1 text-[10px] font-bold">▲</span>}
+      {!isGhost && it.progress > 0 && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-0 left-0 h-[3px] bg-bg/70"
+          style={{ width: `${Math.min(100, it.progress)}%` }}
+        />
+      )}
+      {canEdit && !isGhost && (
+        <span className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize opacity-0 group-hover:bg-bg/40 group-hover:opacity-100" />
+      )}
+      {conflicts.length > 0 && !isGhost && (
+        <span aria-hidden="true" className="shrink-0 pl-1 text-[10px] font-bold">
+          ▲
+        </span>
+      )}
       <span className="truncate px-1.5 text-[11px] font-semibold whitespace-nowrap">{w > 70 ? dur : ""}</span>
-      {canEdit && !isGhost && <span className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize opacity-0 group-hover:bg-bg/40 group-hover:opacity-100" />}
-      {w <= 70 && <span className="pointer-events-none absolute left-full ml-1.5 font-mono text-[10.5px] whitespace-nowrap text-muted">{dur}</span>}
+      {canEdit && !isGhost && (
+        <span className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize opacity-0 group-hover:bg-bg/40 group-hover:opacity-100" />
+      )}
+      {w <= 70 && (
+        <span className="pointer-events-none absolute left-full ml-1.5 font-mono text-[10.5px] whitespace-nowrap text-muted">
+          {dur}
+        </span>
+      )}
       {dragging && (
         <span className="pointer-events-none absolute -top-6 left-0 z-30 bg-fg px-1.5 py-0.5 font-mono text-[10.5px] whitespace-nowrap text-bg">
           {t("progetti.piano.dragLabel", { from: cal.short(span.s), to: cal.short(span.e), days: wd })}
@@ -837,7 +1102,19 @@ function Bar({
 }
 
 /** La voce nella baseline in vigore, in trasparenza: una striscia sotto la barra, un rombo vuoto per la milestone. */
-function BaselineMark({ it, y, depth, xOf, px }: { it: PlanItem; y: number; depth: 0 | 1; xOf: (d: number) => number; px: number }) {
+function BaselineMark({
+  it,
+  y,
+  depth,
+  xOf,
+  px,
+}: {
+  it: PlanItem;
+  y: number;
+  depth: 0 | 1;
+  xOf: (d: number) => number;
+  px: number;
+}) {
   const t = useT();
   if (!it.baseline_start && !it.baseline_end) return null;
   const s = cal.parse(it.baseline_start ?? it.baseline_end!);
@@ -846,7 +1123,10 @@ function BaselineMark({ it, y, depth, xOf, px }: { it: PlanItem; y: number; dept
   const title = t("progetti.baseline.markTitle", {
     from: cal.shortYear(s),
     to: cal.shortYear(e),
-    shift: v === 0 ? t("progetti.baseline.onBaseline") : t("progetti.baseline.shift", { sign: v > 0 ? "+" : "−", count: Math.abs(v) }),
+    shift:
+      v === 0
+        ? t("progetti.baseline.onBaseline")
+        : t("progetti.baseline.shift", { sign: v > 0 ? "+" : "−", count: Math.abs(v) }),
   });
   if (it.kind === "milestone") {
     return (
@@ -919,16 +1199,33 @@ function Arrows({
         const x1 = endX(ps, pms);
         const x2 = startX(ts, dms);
         const bend = Math.max(x1 + 8, Math.min(x2 - 8, x1 + 16));
-        d = x2 - 8 >= x1 + 8 ? `M${x1},${y1} H${bend} V${y2} H${x2 - 2}` : `M${x1},${y1} h8 V${(y1 + y2) / 2} H${x2 - 10} V${y2} H${x2 - 2}`;
+        d =
+          x2 - 8 >= x1 + 8
+            ? `M${x1},${y1} H${bend} V${y2} H${x2 - 2}`
+            : `M${x1},${y1} h8 V${(y1 + y2) / 2} H${x2 - 10} V${y2} H${x2 - 2}`;
       }
-      paths.push({ d, bad: violated(ps, ts, dms, dep.kind, dep.lag), hot: crit.has(it.id) && crit.has(dep.id), k: dep.id + it.id + dep.kind });
+      paths.push({
+        d,
+        bad: violated(ps, ts, dms, dep.kind, dep.lag),
+        hot: crit.has(it.id) && crit.has(dep.id),
+        k: dep.id + it.id + dep.kind,
+      });
     }
   }
   return (
     <svg className="pointer-events-none absolute top-0 left-0 z-[5]" width={width} height={height} aria-hidden="true">
       <defs>
         {["muted", "fg", "danger"].map((c) => (
-          <marker key={c} id={`parrow-${c}`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+          <marker
+            key={c}
+            id={`parrow-${c}`}
+            viewBox="0 0 8 8"
+            refX="7"
+            refY="4"
+            markerWidth="7"
+            markerHeight="7"
+            orient="auto"
+          >
             <path d="M0,0 L8,4 L0,8 z" fill={`var(--${c})`} />
           </marker>
         ))}

@@ -31,7 +31,12 @@ export function adjacency(edges: GraphEdge[], types: EdgeType[]): Adjacency {
  * Nodi raggiungibili da start entro depth livelli (0 = tutti), con il livello più vicino.
  * Visita in ampiezza: i cicli non fanno girare a vuoto. Il nodo di partenza ha livello 0.
  */
-export function reach(adj: Map<string, string[]>, start: string, depth: number, visible?: Set<string>): Map<string, number> {
+export function reach(
+  adj: Map<string, string[]>,
+  start: string,
+  depth: number,
+  visible?: Set<string>,
+): Map<string, number> {
   const seen = new Map<string, number>([[start, 0]]);
   let frontier = [start];
   for (let level = 1; frontier.length > 0 && (depth <= 0 || level <= depth); level++) {
@@ -177,7 +182,13 @@ const TYPE_ORDER = ["capability", "logical_asset", "application"];
  * seguono il baricentro dei vicini della riga sopra (due passate), così gli archi si
  * incrociano meno.
  */
-export function layeredLayout(nodes: GraphNode[], edges: GraphEdge[], perRow = 24, gapX = 150, gapY = 110): Map<string, Pos> {
+export function layeredLayout(
+  nodes: GraphNode[],
+  edges: GraphEdge[],
+  perRow = 24,
+  gapX = 150,
+  gapY = 110,
+): Map<string, Pos> {
   const out = new Map<string, Pos>();
   const ids = new Set(nodes.map((n) => n.id));
   const capLevel = new Map<string, number>();

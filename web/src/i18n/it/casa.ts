@@ -41,7 +41,7 @@ export default {
   "casa.bozza.absent": "non c'era",
   "casa.bozza.removed": "tolto",
   "casa.bozza.region": "Bozza e pubblicazione",
-  "casa.bozza.unsaved": {"one": "{count} modifica non salvata", "other": "{count} modifiche non salvate"},
+  "casa.bozza.unsaved": { one: "{count} modifica non salvata", other: "{count} modifiche non salvate" },
   "casa.bozza.clean": "Nessuna modifica: quello che vedi è già pubblicato.",
   "casa.bozza.published": "Pubblicato.",
   "casa.bozza.discard": "Scarta le modifiche",
@@ -49,10 +49,13 @@ export default {
   "casa.bozza.publish": "Pubblica",
   "casa.bozza.whatChanges": "Cosa cambia",
   "casa.bozza.impact": "Impatto previsto:",
-  "casa.processes.impact": "I nuovi elementi di tipo «{type}» che soddisfano la condizione useranno questo processo; quelli già avviati restano sulla loro versione.",
-  "casa.types.impact": "Il nome nuovo compare in menu, elenchi e ricerca; i dati e le chiavi non cambiano. Elementi di questo tipo: {count}.",
+  "casa.processes.impact":
+    "I nuovi elementi di tipo «{type}» che soddisfano la condizione useranno questo processo; quelli già avviati restano sulla loro versione.",
+  "casa.types.impact":
+    "Il nome nuovo compare in menu, elenchi e ricerca; i dati e le chiavi non cambiano. Elementi di questo tipo: {count}.",
   "casa.gate.impactMode": "Modalità «{mode}»: {help}",
-  "casa.gate.impact": "Le regole valgono dal prossimo controllo di rilascio; l'anteprima a fianco mostra cosa succederebbe ora.",
+  "casa.gate.impact":
+    "Le regole valgono dal prossimo controllo di rilascio; l'anteprima a fianco mostra cosa succederebbe ora.",
   "casa.gate.ruleOff": "spenta",
   "casa.gate.newEnvironment": "Nuovo ambiente",
   "casa.indice.goal.people": "Persone e accessi",
@@ -86,15 +89,19 @@ export default {
   "casa.indice.e.spaces.t": "Spazi e template dei documenti",
   "casa.indice.e.spaces.d": "Spazi di conoscenza, chi legge e chi modifica, template di pagina.",
   "casa.indice.e.types.t": "Tipi di elemento",
-  "casa.indice.e.types.d": "Nome, plurale, icona e colore di ogni tipo; tipi nuovi da un modello. Anche nomi in inglese.",
+  "casa.indice.e.types.d":
+    "Nome, plurale, icona e colore di ogni tipo; tipi nuovi da un modello. Anche nomi in inglese.",
   "casa.indice.e.fields.t": "Campi personalizzati",
   "casa.indice.e.fields.d": "Quali dati raccoglie ogni tipo, da quale fase sono obbligatori e quando si vedono.",
   "casa.indice.e.processes.t": "Processi, fasi e controlli",
-  "casa.indice.e.processes.d": "Fasi, passaggi, controlli e regole di ogni processo; quando si applica e con che priorità.",
+  "casa.indice.e.processes.d":
+    "Fasi, passaggi, controlli e regole di ogni processo; quando si applica e con che priorità.",
   "casa.indice.e.automations.t": "Automazioni",
-  "casa.indice.e.automations.d": "Le esecuzioni delle regole dei processi con il loro esito; giri a tempo accesi o sospesi e ora del giro giornaliero.",
+  "casa.indice.e.automations.d":
+    "Le esecuzioni delle regole dei processi con il loro esito; giri a tempo accesi o sospesi e ora del giro giornaliero.",
   "casa.indice.e.reviews.t": "Valutazioni",
-  "casa.indice.e.reviews.d": "Team valutatori, tipi di valutazione, questionari, sollecito ed escalation; quando si apre una valutazione.",
+  "casa.indice.e.reviews.d":
+    "Team valutatori, tipi di valutazione, questionari, sollecito ed escalation; quando si apre una valutazione.",
   "casa.indice.e.progress.t": "Status report e portale",
   "casa.indice.e.progress.d": "Avanzamento da mostrare e che cosa vedono i richiedenti dal portale.",
   "casa.indice.e.bodies.t": "Organi e sedute",
@@ -108,11 +115,13 @@ export default {
   "casa.indice.e.budget.t": "Budget",
   "casa.indice.e.budget.d": "Albero dei budget, esercizi, stanziamenti e chiusura.",
   "casa.indice.e.dsoSettings.t": "DevSecOps: ambienti e servizi",
-  "casa.indice.e.dsoSettings.d": "Ambienti di produzione, servizi collegati alle applicazioni, fine supporto dei runtime.",
+  "casa.indice.e.dsoSettings.d":
+    "Ambienti di produzione, servizi collegati alle applicazioni, fine supporto dei runtime.",
   "casa.indice.e.gate.t": "Gate di rilascio",
   "casa.indice.e.gate.d": "Che cosa deve valere per rilasciare in ogni ambiente, e chi approva le deroghe.",
   "casa.indice.e.vulns.t": "Regole delle vulnerabilità",
-  "casa.indice.e.vulns.d": "Giorni per correggere, escalation, eccezioni, correzioni, azioni consentite nel CI e Renovate.",
+  "casa.indice.e.vulns.d":
+    "Giorni per correggere, escalation, eccezioni, correzioni, azioni consentite nel CI e Renovate.",
   "casa.indice.e.policy.t": "Politica della pipeline",
   "casa.indice.e.policy.d": "Quali controlli bloccano, avvisano o restano spenti per ogni classe di applicazione.",
   "casa.indice.e.dora.t": "Soglie DORA",
@@ -132,7 +141,8 @@ export default {
   "casa.indice.e.gitlab.t": "GitLab",
   "casa.indice.e.gitlab.d": "Collegamento a GitLab: progetti, pipeline, rilasci.",
   "casa.indice.e.import.t": "Import",
-  "casa.indice.e.import.d": "Da Jira, YouTrack e CSV: lavoro, applicazioni, costi e organizzazione, con i modelli CSV da scaricare.",
+  "casa.indice.e.import.d":
+    "Da Jira, YouTrack e CSV: lavoro, applicazioni, costi e organizzazione, con i modelli CSV da scaricare.",
   "casa.indice.e.tokens.t": "Token API",
   "casa.indice.e.tokens.d": "Token personali per pipeline e script (dal profilo).",
   "casa.indice.e.look.t": "Aspetto",
@@ -140,10 +150,11 @@ export default {
   "casa.indice.e.lang.t": "Lingua",
   "casa.indice.e.lang.d": "Lingua dell'interfaccia e dell'organizzazione.",
   "casa.indice.title": "Configurazione",
-  "casa.indice.intro": "Tutte le impostazioni in un posto, per obiettivo. Cerca per nome o per quello che vuoi ottenere.",
+  "casa.indice.intro":
+    "Tutte le impostazioni in un posto, per obiettivo. Cerca per nome o per quello che vuoi ottenere.",
   "casa.indice.search": "Cerca una impostazione",
   "casa.indice.searchPlaceholder": "es. soglie, SLA, webhook, lingua",
-  "casa.indice.count": {"one": "{count} impostazione", "other": "{count} impostazioni"},
+  "casa.indice.count": { one: "{count} impostazione", other: "{count} impostazioni" },
   "casa.indice.none": "Nessuna impostazione corrisponde alla ricerca.",
   "casa.indice.open": "Apri {name}",
   "casa.indice.path": "configurazione",
@@ -159,7 +170,8 @@ export default {
   "casa.review.roleDown": "Sposta giù il ruolo {n}",
   "casa.review.addRole": "+ Aggiungi un ruolo",
   "casa.review.whenOpens": "Quando si apre",
-  "casa.review.noRules": "Nessuna regola la apre: si apre a mano dalla richiesta. Per aprirla in automatico aggiungi una regola nei {link}.",
+  "casa.review.noRules":
+    "Nessuna regola la apre: si apre a mano dalla richiesta. Per aprirla in automatico aggiungi una regola nei {link}.",
   "casa.review.onCreate": "alla creazione dell'elemento",
   "casa.review.onEnter": "quando entra in «{phase}»",
   "casa.review.onExit": "quando esce da «{phase}»",
@@ -171,11 +183,16 @@ export default {
   "casa.import.kind.organizzazione": "Organizzazione",
   "casa.import.modelTitle": "Modello CSV",
   "casa.import.download": "Scarica {file}",
-  "casa.import.help.lavoro": "Un foglio con una riga per elemento. Nella mappatura assegni un ruolo a ogni colonna; queste sono le intestazioni di un esempio. Per Jira e YouTrack esporta il CSV dallo strumento d'origine.",
-  "casa.import.help.applicazioni": "Una riga per applicazione. Serve almeno «nome»; con «codice» le righe già presenti si aggiornano. Team e asset mancanti si creano.",
-  "casa.import.help.costi": "Una riga per voce di costo. Le intestazioni si collegano ai campi con un profilo di mappatura: il modello usa quelle consigliate.",
-  "casa.import.help.organizzazione": "Una riga per unità. Il padre si indica con il codice o il nome di un'unità già presente o del file. Prima si vede l'anteprima, poi si conferma.",
-  "casa.import.costsNote": "I costi si importano con un profilo di mappatura salvato; le voci importate si vedono in {link}.",
+  "casa.import.help.lavoro":
+    "Un foglio con una riga per elemento. Nella mappatura assegni un ruolo a ogni colonna; queste sono le intestazioni di un esempio. Per Jira e YouTrack esporta il CSV dallo strumento d'origine.",
+  "casa.import.help.applicazioni":
+    "Una riga per applicazione. Serve almeno «nome»; con «codice» le righe già presenti si aggiornano. Team e asset mancanti si creano.",
+  "casa.import.help.costi":
+    "Una riga per voce di costo. Le intestazioni si collegano ai campi con un profilo di mappatura: il modello usa quelle consigliate.",
+  "casa.import.help.organizzazione":
+    "Una riga per unità. Il padre si indica con il codice o il nome di un'unità già presente o del file. Prima si vede l'anteprima, poi si conferma.",
+  "casa.import.costsNote":
+    "I costi si importano con un profilo di mappatura salvato; le voci importate si vedono in {link}.",
   "casa.import.costsLink": "Finanza, costi",
   "casa.import.apps.title": "Applicazioni da CSV",
   "casa.import.apps.help": "Scegli il file: prima si fa una prova senza scrivere nulla, poi confermi.",

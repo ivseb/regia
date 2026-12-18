@@ -35,10 +35,14 @@ export default {
   "altro.sonar.panelLabel": "Integrazione Sonar",
   "altro.sonar.notFound": "Integrazione non trovata.",
   "altro.sonar.helpTitle": "Come si collega",
-  "altro.sonar.help1": "In Sonar crea un utente tecnico con il solo permesso «Browse» sui progetti da leggere (su SonarQube Cloud, membro dell'organizzazione).",
-  "altro.sonar.help2": "Con quell'utente crea un token utente in My Account → Security e incollalo qui: Regia lo cifra e non lo mostra più.",
-  "altro.sonar.help3": "Prova la connessione, poi in «Progetti» conferma le applicazioni proposte: Regia le riconosce dalla chiave del progetto (stesso nome di un servizio o di un repository) o dal nome.",
-  "altro.sonar.help4": "La sincronizzazione legge solo i progetti associati. Lo stato compare nella scheda «Produzione» dell'applicazione e nel gate con la regola «Qualità del codice».",
+  "altro.sonar.help1":
+    "In Sonar crea un utente tecnico con il solo permesso «Browse» sui progetti da leggere (su SonarQube Cloud, membro dell'organizzazione).",
+  "altro.sonar.help2":
+    "Con quell'utente crea un token utente in My Account → Security e incollalo qui: Regia lo cifra e non lo mostra più.",
+  "altro.sonar.help3":
+    "Prova la connessione, poi in «Progetti» conferma le applicazioni proposte: Regia le riconosce dalla chiave del progetto (stesso nome di un servizio o di un repository) o dal nome.",
+  "altro.sonar.help4":
+    "La sincronizzazione legge solo i progetti associati. Lo stato compare nella scheda «Produzione» dell'applicazione e nel gate con la regola «Qualità del codice».",
 
   // Modulo
   "altro.sonar.name": "Nome",
@@ -46,12 +50,15 @@ export default {
   "altro.sonar.baseUrlPh": "https://sonar.azienda.it oppure https://sonarcloud.io",
   "altro.sonar.baseUrlHelp": "L'indirizzo che apri nel browser, senza /api.",
   "altro.sonar.organization": "Organizzazione Sonar",
-  "altro.sonar.organizationHelp": "Solo per SonarQube Cloud: la chiave dell'organizzazione. Con SonarQube Server lascialo vuoto.",
+  "altro.sonar.organizationHelp":
+    "Solo per SonarQube Cloud: la chiave dell'organizzazione. Con SonarQube Server lascialo vuoto.",
   "altro.sonar.token": "Token",
   "altro.sonar.savedKeep": "salvato: lascia vuoto per non cambiarlo",
-  "altro.sonar.tokenHelp": "Un token utente con il solo permesso «Browse». Regia lo manda come Authorization: Bearer e fa solo letture.",
+  "altro.sonar.tokenHelp":
+    "Un token utente con il solo permesso «Browse». Regia lo manda come Authorization: Bearer e fa solo letture.",
   "altro.sonar.projectKeys": "Progetti",
-  "altro.sonar.projectKeysHelp": "Le chiavi dei progetti da leggere, una per riga. Vuoto = tutti quelli visibili al token.",
+  "altro.sonar.projectKeysHelp":
+    "Le chiavi dei progetti da leggere, una per riga. Vuoto = tutti quelli visibili al token.",
   "altro.sonar.branch": "Ramo",
   "altro.sonar.branchPh": "principale",
   "altro.sonar.interval": "Ogni quanti minuti",
@@ -164,7 +171,8 @@ export default {
 
   // Scheda dell'applicazione
   "altro.sonar.app.title": "Qualità del codice",
-  "altro.sonar.app.note": "Dall'ultima lettura di Sonar, ramo principale salvo diversa configurazione. Le vulnerabilità di Sonar non entrano nel registro delle vulnerabilità.",
+  "altro.sonar.app.note":
+    "Dall'ultima lettura di Sonar, ramo principale salvo diversa configurazione. Le vulnerabilità di Sonar non entrano nel registro delle vulnerabilità.",
   "altro.sonar.app.projects": { one: "{count} progetto", other: "{count} progetti" },
   "altro.sonar.app.failingCount": { one: "{count} gate non superato", other: "{count} gate non superati" },
   "altro.sonar.app.analyzed": "analisi {when}",

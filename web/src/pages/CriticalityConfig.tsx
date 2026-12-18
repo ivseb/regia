@@ -19,7 +19,8 @@ export function CriticalityConfig() {
     if (list.data) setDraft(Object.fromEntries(list.data.items.map((i) => [i.value, i.label])));
   }, [list.data]);
   const save = useInvioUnico({
-    mutationFn: () => criticalityApi.save(CRITICALITY_VALUES.map((v) => ({ value: v, label: (draft[v] ?? "").trim() }))),
+    mutationFn: () =>
+      criticalityApi.save(CRITICALITY_VALUES.map((v) => ({ value: v, label: (draft[v] ?? "").trim() }))),
     onSuccess: (r) => {
       setCriticalityLabels(r.items);
       qc.setQueryData(["criticality-labels"], r);
@@ -32,10 +33,16 @@ export function CriticalityConfig() {
   const changed = list.data ? list.data.items.some((i) => (draft[i.value] ?? "").trim() !== i.label) : false;
   return (
     <>
-      <PageHeader path={t("configurazione.criticita.path")} title={t("configurazione.criticita.title")} aiuto={t("configurazione.criticita.intro")} />
+      <PageHeader
+        path={t("configurazione.criticita.path")}
+        title={t("configurazione.criticita.title")}
+        aiuto={t("configurazione.criticita.intro")}
+      />
       <div className="flex max-w-2xl flex-col gap-4 px-4 pb-12 md:px-7">
         {list.isLoading && <Loading />}
-        {list.error instanceof ApiError && list.error.status === 403 && <p className="m-0 text-muted">{t("configurazione.criticita.forbidden")}</p>}
+        {list.error instanceof ApiError && list.error.status === 403 && (
+          <p className="m-0 text-muted">{t("configurazione.criticita.forbidden")}</p>
+        )}
         {list.data && (
           <form
             className="flex flex-col gap-4"
@@ -47,7 +54,10 @@ export function CriticalityConfig() {
             <SectionTitle>{t("configurazione.criticita.names")}</SectionTitle>
             <div className="flex flex-col">
               {[...CRITICALITY_VALUES].reverse().map((v) => (
-                <label key={v} className="grid grid-cols-1 items-center gap-x-4 gap-y-1 border-b border-hair py-2 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]">
+                <label
+                  key={v}
+                  className="grid grid-cols-1 items-center gap-x-4 gap-y-1 border-b border-hair py-2 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]"
+                >
                   <span className="flex flex-col">
                     <span className="font-semibold">{system(v)}</span>
                     <span className="text-[12px] text-muted">{t("configurazione.criticita.systemValue")}</span>
@@ -69,7 +79,11 @@ export function CriticalityConfig() {
               <button className="btn btn-primary" disabled={save.isPending || !changed}>
                 {t("configurazione.common.salva")}
               </button>
-              {save.isSuccess && !changed && <span role="status" className="text-[12.5px] text-ok">{t("configurazione.criticita.saved")}</span>}
+              {save.isSuccess && !changed && (
+                <span role="status" className="text-[12.5px] text-ok">
+                  {t("configurazione.criticita.saved")}
+                </span>
+              )}
             </div>
           </form>
         )}

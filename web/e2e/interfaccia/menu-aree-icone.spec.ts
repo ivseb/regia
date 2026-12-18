@@ -15,8 +15,13 @@ test("le aree che non riguardano i ruoli partono chiuse, si aprono con un clic e
   await expect(demand).toHaveAttribute("aria-expanded", "false");
   await expect(nav.getByRole("link", { name: "Richieste", exact: true })).toBeHidden();
   // L'area della pagina aperta resta aperta, e «Personale» riguarda tutti.
-  await expect(nav.getByRole("link", { name: "Rischi e conformità", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(nav.locator("#menu-sezione-budget-star").getByRole("link", { name: "Da fare", exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Rischi e conformità", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(
+    nav.locator("#menu-sezione-budget-star").getByRole("link", { name: "Da fare", exact: true }),
+  ).toBeVisible();
 
   await demand.click();
   await expect(demand).toHaveAttribute("aria-expanded", "true");
@@ -33,7 +38,9 @@ test("le aree che non riguardano i ruoli partono chiuse, si aprono con un clic e
   if (conti.length) await expect(nav.getByTestId("menu-conti-area").first()).toContainText(conti[0].trim());
 });
 
-test("il menu a sole icone tiene tutte le aree, con il nome al passaggio e da tastiera, e si ricorda", async ({ page }) => {
+test("il menu a sole icone tiene tutte le aree, con il nome al passaggio e da tastiera, e si ricorda", async ({
+  page,
+}) => {
   await login(page, "admin");
   await page.goto("/da-fare");
   const nav = page.getByRole("navigation", { name: NAV });
@@ -43,7 +50,12 @@ test("il menu a sole icone tiene tutte le aree, con il nome al passaggio e da ta
   expect((await nav.boundingBox())!.width).toBeLessThanOrEqual(64);
   // Ogni area è un'icona con il suo nome.
   for (const name of ["Personale", "Demand", "Delivery", "Progetti", "Configurazione"]) {
-    await expect(nav.getByRole(name === "Personale" || name === "Demand" || name === "Delivery" ? "button" : "link", { name, exact: true })).toBeVisible();
+    await expect(
+      nav.getByRole(name === "Personale" || name === "Demand" || name === "Delivery" ? "button" : "link", {
+        name,
+        exact: true,
+      }),
+    ).toBeVisible();
   }
   expect(await nav.locator(".nav-icona .ichip").count()).toBeGreaterThanOrEqual(prima);
 
@@ -75,10 +87,14 @@ test("il menu a sole icone tiene tutte le aree, con il nome al passaggio e da ta
   await page.setViewportSize({ width: 375, height: 812 });
   await expect(menu).not.toHaveAttribute("data-compatto", "true");
   await page.getByRole("button", { name: "Menu", exact: true }).click();
-  await expect(menu.locator("#menu-sezione-budget-star").getByRole("link", { name: "Da fare", exact: true })).toBeVisible();
+  await expect(
+    menu.locator("#menu-sezione-budget-star").getByRole("link", { name: "Da fare", exact: true }),
+  ).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(menu).toHaveAttribute("data-compatto", "true");
   await page.getByTestId("menu-mostra-nomi").click();
   await expect(menu).not.toHaveAttribute("data-compatto", "true");
-  await expect(menu.locator("#menu-sezione-budget-star").getByRole("link", { name: "Da fare", exact: true })).toBeVisible();
+  await expect(
+    menu.locator("#menu-sezione-budget-star").getByRole("link", { name: "Da fare", exact: true }),
+  ).toBeVisible();
 });

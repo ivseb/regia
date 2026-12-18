@@ -17,15 +17,87 @@ import type { FactInfo } from "../../api";
 import { tr } from "../../i18n/core.ts";
 
 export const TYPES: { type: QType; name: string; hint: string }[] = [
-  { type: "yes_no", get name() { return tr("configurazione.qEditor.model.type.yes_no"); }, get hint() { return tr("configurazione.qEditor.model.type.yes_noHint"); } },
-  { type: "single", get name() { return tr("configurazione.qEditor.model.type.single"); }, get hint() { return tr("configurazione.qEditor.model.type.singleHint"); } },
-  { type: "multi", get name() { return tr("configurazione.qEditor.model.type.multi"); }, get hint() { return tr("configurazione.qEditor.model.type.multiHint"); } },
-  { type: "text", get name() { return tr("configurazione.qEditor.model.type.text"); }, get hint() { return tr("configurazione.qEditor.model.type.textHint"); } },
-  { type: "number", get name() { return tr("configurazione.qEditor.model.type.number"); }, get hint() { return tr("configurazione.qEditor.model.type.numberHint"); } },
-  { type: "date", get name() { return tr("configurazione.qEditor.model.type.date"); }, get hint() { return tr("configurazione.qEditor.model.type.dateHint"); } },
-  { type: "attachment", get name() { return tr("configurazione.qEditor.model.type.attachment"); }, get hint() { return tr("configurazione.qEditor.model.type.attachmentHint"); } },
-  { type: "scale", get name() { return tr("configurazione.qEditor.model.type.scale"); }, get hint() { return tr("configurazione.qEditor.model.type.scaleHint"); } },
-  { type: "matrix", get name() { return tr("configurazione.qEditor.model.type.matrix"); }, get hint() { return tr("configurazione.qEditor.model.type.matrixHint"); } },
+  {
+    type: "yes_no",
+    get name() {
+      return tr("configurazione.qEditor.model.type.yes_no");
+    },
+    get hint() {
+      return tr("configurazione.qEditor.model.type.yes_noHint");
+    },
+  },
+  {
+    type: "single",
+    get name() {
+      return tr("configurazione.qEditor.model.type.single");
+    },
+    get hint() {
+      return tr("configurazione.qEditor.model.type.singleHint");
+    },
+  },
+  {
+    type: "multi",
+    get name() {
+      return tr("configurazione.qEditor.model.type.multi");
+    },
+    get hint() {
+      return tr("configurazione.qEditor.model.type.multiHint");
+    },
+  },
+  {
+    type: "text",
+    get name() {
+      return tr("configurazione.qEditor.model.type.text");
+    },
+    get hint() {
+      return tr("configurazione.qEditor.model.type.textHint");
+    },
+  },
+  {
+    type: "number",
+    get name() {
+      return tr("configurazione.qEditor.model.type.number");
+    },
+    get hint() {
+      return tr("configurazione.qEditor.model.type.numberHint");
+    },
+  },
+  {
+    type: "date",
+    get name() {
+      return tr("configurazione.qEditor.model.type.date");
+    },
+    get hint() {
+      return tr("configurazione.qEditor.model.type.dateHint");
+    },
+  },
+  {
+    type: "attachment",
+    get name() {
+      return tr("configurazione.qEditor.model.type.attachment");
+    },
+    get hint() {
+      return tr("configurazione.qEditor.model.type.attachmentHint");
+    },
+  },
+  {
+    type: "scale",
+    get name() {
+      return tr("configurazione.qEditor.model.type.scale");
+    },
+    get hint() {
+      return tr("configurazione.qEditor.model.type.scaleHint");
+    },
+  },
+  {
+    type: "matrix",
+    get name() {
+      return tr("configurazione.qEditor.model.type.matrix");
+    },
+    get hint() {
+      return tr("configurazione.qEditor.model.type.matrixHint");
+    },
+  },
 ];
 export const typeName = (t: string) => TYPES.find((x) => x.type === t)?.name ?? t;
 /** Tipi che possono avere un punteggio. */
@@ -39,14 +111,37 @@ export const skeleton = (): QDefinition => ({
       key: "generale",
       title: tr("configurazione.qEditor.model.skeleton.general"),
       questions: [
-        { key: "descrizione", label: tr("configurazione.qEditor.model.skeleton.describe"), type: "text", multiline: true, required: true },
-        { key: "dati_personali", label: tr("configurazione.qEditor.model.skeleton.personal"), type: "yes_no", required: true },
-        { key: "quali_dati", label: tr("configurazione.qEditor.model.skeleton.which"), type: "text", visible_when: "dati_personali: sì", required: true }, // i18n-ok: sintassi delle condizioni
+        {
+          key: "descrizione",
+          label: tr("configurazione.qEditor.model.skeleton.describe"),
+          type: "text",
+          multiline: true,
+          required: true,
+        },
+        {
+          key: "dati_personali",
+          label: tr("configurazione.qEditor.model.skeleton.personal"),
+          type: "yes_no",
+          required: true,
+        },
+        {
+          key: "quali_dati",
+          label: tr("configurazione.qEditor.model.skeleton.which"),
+          type: "text",
+          visible_when: "dati_personali: sì",
+          required: true,
+        }, // i18n-ok: sintassi delle condizioni
       ],
     },
   ],
-  derivations: [{ key: "registro", when: "dati_personali: sì", // i18n-ok: sintassi delle condizioni
-    text: tr("configurazione.qEditor.model.skeleton.register"), category: tr("configurazione.qEditor.model.skeleton.privacy") }],
+  derivations: [
+    {
+      key: "registro",
+      when: "dati_personali: sì", // i18n-ok: sintassi delle condizioni
+      text: tr("configurazione.qEditor.model.skeleton.register"),
+      category: tr("configurazione.qEditor.model.skeleton.privacy"),
+    },
+  ],
 });
 
 // ---------------------------------------------------------------------------
@@ -68,7 +163,10 @@ export function keyFrom(text: string, taken: string[], fallback = "voce"): strin
 }
 
 export const allQuestions = (d: QDefinition): Question[] => (d.sections ?? []).flatMap((s) => s.questions ?? []);
-export const allKeys = (d: QDefinition): string[] => [...allQuestions(d).map((q) => q.key), ...(d.sections ?? []).map((s) => s.key)];
+export const allKeys = (d: QDefinition): string[] => [
+  ...allQuestions(d).map((q) => q.key),
+  ...(d.sections ?? []).map((s) => s.key),
+];
 
 // ---------------------------------------------------------------------------
 // Creazione
@@ -116,9 +214,19 @@ export function newSection(d: QDefinition): QSection {
 export function changeType(q: Question, type: QType): Question {
   if (q.type === type) return q;
   const fresh = newQuestion(type, [], q.label);
-  const keep: Question = { key: q.key, label: q.label, type, required: q.required, help: q.help, visible_when: q.visible_when, prefill: q.prefill, weight: q.weight };
+  const keep: Question = {
+    key: q.key,
+    label: q.label,
+    type,
+    required: q.required,
+    help: q.help,
+    visible_when: q.visible_when,
+    prefill: q.prefill,
+    weight: q.weight,
+  };
   const choice = (t: QType) => t === "single" || t === "multi";
-  if ((choice(type) || type === "matrix") && (choice(q.type) || q.type === "matrix") && q.options?.length) keep.options = q.options;
+  if ((choice(type) || type === "matrix") && (choice(q.type) || q.type === "matrix") && q.options?.length)
+    keep.options = q.options;
   else if (fresh.options) keep.options = fresh.options;
   if (type === "matrix") keep.rows = q.rows?.length ? q.rows : fresh.rows;
   if (type === "scale") Object.assign(keep, { min: 1, max: 5, min_label: fresh.min_label, max_label: fresh.max_label });
@@ -131,7 +239,14 @@ export function changeType(q: Question, type: QType): Question {
 export function clean(d: QDefinition): QDefinition {
   const out = structuredClone(d);
   const drop = (o: Record<string, unknown>) => {
-    for (const k of Object.keys(o)) if (o[k] === "" || o[k] === undefined || o[k] === false || (Array.isArray(o[k]) && !(o[k] as unknown[]).length && k !== "questions" && k !== "sections")) delete o[k];
+    for (const k of Object.keys(o))
+      if (
+        o[k] === "" ||
+        o[k] === undefined ||
+        o[k] === false ||
+        (Array.isArray(o[k]) && !(o[k] as unknown[]).length && k !== "questions" && k !== "sections")
+      )
+        delete o[k];
   };
   for (const s of out.sections) {
     for (const q of s.questions) {
@@ -212,7 +327,8 @@ const kindOf = (q: Question): FactInfo["kind"] => {
 export function questionFact(q: Question): FactInfo {
   const f: FactInfo = { key: q.key, name: q.label || q.key, kind: kindOf(q), source: "domanda" };
   if (q.type === "single" || q.type === "multi") f.values = (q.options ?? []).map((o) => o.value);
-  if (q.type === "matrix") f.values = (q.rows ?? []).flatMap((r) => (q.options ?? []).map((c) => `${r.value}.${c.value}`));
+  if (q.type === "matrix")
+    f.values = (q.rows ?? []).flatMap((r) => (q.options ?? []).map((c) => `${r.value}.${c.value}`));
   if (q.type === "scale") f.example = String(scaleRange(q)[1]);
   return f;
 }
@@ -245,7 +361,9 @@ function possibleValues(q: Question): Set<string> | null {
     case "multi":
       return new Set((q.options ?? []).flatMap((o) => [o.value.toLowerCase(), o.label.toLowerCase()]));
     case "matrix":
-      return new Set((q.rows ?? []).flatMap((r) => (q.options ?? []).map((c) => `${r.value}.${c.value}`.toLowerCase())));
+      return new Set(
+        (q.rows ?? []).flatMap((r) => (q.options ?? []).map((c) => `${r.value}.${c.value}`.toLowerCase())),
+      );
   }
   return null;
 }
@@ -253,12 +371,17 @@ function possibleValues(q: Question): Set<string> | null {
 /** La clausola non può mai essere vera? Solo per i casi certi. */
 function impossible(cl: Clause, q: Question | undefined, hidden: Set<string>): string | null {
   if (!q) return null;
-  if (!cl.negate && hidden.has(cl.key)) return tr("configurazione.qEditor.model.neverShown", { label: q.label || q.key });
+  if (!cl.negate && hidden.has(cl.key))
+    return tr("configurazione.qEditor.model.neverShown", { label: q.label || q.key });
   if (cl.negate) return null;
   const pv = possibleValues(q);
   if (pv && cl.values.length && cl.values.every((m) => m.op === "eq" && !pv.has(m.raw.toLowerCase())))
-    return tr("configurazione.qEditor.model.notPossible", { values: cl.values.map((m) => m.raw).join(", "), label: q.label || q.key });
-  if (q.type === "yes_no" && cl.values.length && cl.values.every((m) => m.op === "eq")) return tr("configurazione.qEditor.model.yesNoAnswer", { label: q.label || q.key });
+    return tr("configurazione.qEditor.model.notPossible", {
+      values: cl.values.map((m) => m.raw).join(", "),
+      label: q.label || q.key,
+    });
+  if (q.type === "yes_no" && cl.values.length && cl.values.every((m) => m.op === "eq"))
+    return tr("configurazione.qEditor.model.yesNoAnswer", { label: q.label || q.key });
   return null;
 }
 
@@ -272,10 +395,12 @@ export function analyze(d: QDefinition, knownFacts: string[] = []): Finding[] {
   const pos = new Map<string, number>();
   const byKey = new Map<string, Question>();
   let n = 0;
-  for (const s of d.sections) for (const q of s.questions) (pos.set(q.key, pos.get(q.key) ?? n), byKey.set(q.key, byKey.get(q.key) ?? q), n++);
+  for (const s of d.sections)
+    for (const q of s.questions) (pos.set(q.key, pos.get(q.key) ?? n), byKey.set(q.key, byKey.get(q.key) ?? q), n++);
   const facts = new Set(knownFacts.map((k) => k.toLowerCase()));
   const hidden = new Set<string>(); // domande che non compaiono mai
-  const add = (level: Finding["level"], path: string, message: string, code: string) => out.push({ level, path, message, code });
+  const add = (level: Finding["level"], path: string, message: string, code: string) =>
+    out.push({ level, path, message, code });
 
   /** Esamina una condizione nel punto `at`; restituisce il motivo per cui non può mai essere vera. */
   const check = (path: string, src: string | undefined, at: number): string | null => {
@@ -284,8 +409,10 @@ export function analyze(d: QDefinition, knownFacts: string[] = []): Finding[] {
     if (!c) return null; // errore di sintassi: lo dice il server
     for (const k of conditionKeys(c)) {
       const p = pos.get(k);
-      if (p !== undefined && p >= at) add("error", path, tr("configurazione.qEditor.model.forward", { label: byKey.get(k)?.label || k }), "forward");
-      else if (p === undefined && !facts.has(k) && facts.size > 0) add("warning", path, tr("configurazione.qEditor.model.unknownFact", { key: k }), "unknown");
+      if (p !== undefined && p >= at)
+        add("error", path, tr("configurazione.qEditor.model.forward", { label: byKey.get(k)?.label || k }), "forward");
+      else if (p === undefined && !facts.has(k) && facts.size > 0)
+        add("warning", path, tr("configurazione.qEditor.model.unknownFact", { key: k }), "unknown");
     }
     if (!c.alts.length) return null;
     const why = c.alts.map((alt) => {
@@ -304,40 +431,84 @@ export function analyze(d: QDefinition, knownFacts: string[] = []): Finding[] {
   let at = 0;
   d.sections.forEach((s, i) => {
     const sp = `sections[${i}]`;
-    if (!s.questions.length) add("error", `${sp}.questions`, tr("configurazione.qEditor.model.sectionEmpty", { title: s.title || s.key }), "empty");
+    if (!s.questions.length)
+      add(
+        "error",
+        `${sp}.questions`,
+        tr("configurazione.qEditor.model.sectionEmpty", { title: s.title || s.key }),
+        "empty",
+      );
     const sWhy = check(`${sp}.visible_when`, s.visible_when, at);
-    if (sWhy) add("warning", `${sp}.visible_when`, tr("configurazione.qEditor.model.sectionNever", { title: s.title || s.key, why: sWhy }), "unreachable");
+    if (sWhy)
+      add(
+        "warning",
+        `${sp}.visible_when`,
+        tr("configurazione.qEditor.model.sectionNever", { title: s.title || s.key, why: sWhy }),
+        "unreachable",
+      );
     s.questions.forEach((q, j) => {
       const qp = `${sp}.questions[${j}]`;
       const why = check(`${qp}.visible_when`, q.visible_when, at);
       if (sWhy || why) {
         hidden.add(q.key);
-        if (why) add("warning", `${qp}.visible_when`, tr("configurazione.qEditor.model.questionNever", { label: q.label || q.key, why }), "unreachable");
-        else add("warning", qp, tr("configurazione.qEditor.model.inHiddenSection", { label: q.label || q.key }), "unreachable");
+        if (why)
+          add(
+            "warning",
+            `${qp}.visible_when`,
+            tr("configurazione.qEditor.model.questionNever", { label: q.label || q.key, why }),
+            "unreachable",
+          );
+        else
+          add(
+            "warning",
+            qp,
+            tr("configurazione.qEditor.model.inHiddenSection", { label: q.label || q.key }),
+            "unreachable",
+          );
       }
       if (!q.label.trim()) add("error", `${qp}.label`, tr("configurazione.qEditor.model.labelRequired"), "label");
-      if (q.required && hidden.has(q.key)) add("warning", `${qp}.required`, tr("configurazione.qEditor.model.requiredNeverShown", { label: q.label || q.key }), "required");
-      if ((q.type === "single" || q.type === "multi" || q.type === "matrix") && (q.options?.length ?? 0) < 2) add("error", `${qp}.options`, tr("configurazione.qEditor.model.needTwoChoices"), "options");
-      if (q.type === "matrix" && !q.rows?.length) add("error", `${qp}.rows`, tr("configurazione.qEditor.model.needRows"), "options");
+      if (q.required && hidden.has(q.key))
+        add(
+          "warning",
+          `${qp}.required`,
+          tr("configurazione.qEditor.model.requiredNeverShown", { label: q.label || q.key }),
+          "required",
+        );
+      if ((q.type === "single" || q.type === "multi" || q.type === "matrix") && (q.options?.length ?? 0) < 2)
+        add("error", `${qp}.options`, tr("configurazione.qEditor.model.needTwoChoices"), "options");
+      if (q.type === "matrix" && !q.rows?.length)
+        add("error", `${qp}.rows`, tr("configurazione.qEditor.model.needRows"), "options");
       at++;
     });
   });
   (d.derivations ?? []).forEach((r, i) => {
     const why = check(`derivations[${i}].when`, r.when, Number.MAX_SAFE_INTEGER);
-    if (why) add("warning", `derivations[${i}].when`, tr("configurazione.qEditor.model.ruleNever", { key: r.key, why }), "unreachable");
+    if (why)
+      add(
+        "warning",
+        `derivations[${i}].when`,
+        tr("configurazione.qEditor.model.ruleNever", { key: r.key, why }),
+        "unreachable",
+      );
   });
   const scored = allQuestions(d).filter((q) => points(q, null)[1] > 0 && (q.weight ?? 1) > 0);
-  if (d.scoring?.thresholds?.length && !scored.length) add("warning", "scoring", tr("configurazione.qEditor.model.scoringNoScored"), "scoring");
-  if (scored.length && !d.scoring?.thresholds?.length) add("warning", "scoring", tr("configurazione.qEditor.model.scoringNoThresholds"), "scoring");
+  if (d.scoring?.thresholds?.length && !scored.length)
+    add("warning", "scoring", tr("configurazione.qEditor.model.scoringNoScored"), "scoring");
+  if (scored.length && !d.scoring?.thresholds?.length)
+    add("warning", "scoring", tr("configurazione.qEditor.model.scoringNoThresholds"), "scoring");
   return out;
 }
 
 /** Fatti non-domanda usati dalle condizioni (per simulare i dati dell'elemento nell'anteprima). */
 export function usedFacts(d: QDefinition): string[] {
   const questions = new Set(allKeys(d));
-  const srcs = [...d.sections.flatMap((s) => [s.visible_when, ...s.questions.map((q) => q.visible_when)]), ...(d.derivations ?? []).map((r) => r.when)];
+  const srcs = [
+    ...d.sections.flatMap((s) => [s.visible_when, ...s.questions.map((q) => q.visible_when)]),
+    ...(d.derivations ?? []).map((r) => r.when),
+  ];
   const keys = new Set<string>();
-  for (const src of srcs) if (src?.trim()) for (const k of conditionKeys(compiled(src))) if (!questions.has(k)) keys.add(k);
+  for (const src of srcs)
+    if (src?.trim()) for (const k of conditionKeys(compiled(src))) if (!questions.has(k)) keys.add(k);
   for (const q of allQuestions(d)) if (q.prefill) keys.add(q.prefill.toLowerCase());
   return [...keys].sort();
 }
@@ -364,12 +535,13 @@ export function extremeAnswers(d: QDefinition, worst = false): Record<string, un
   const pick = (opts: QOption[] | undefined) => {
     const sc = (opts ?? []).filter((o) => o.score != null);
     if (!sc.length) return undefined;
-    return sc.reduce((a, o) => (worst ? o.score! < a.score! : o.score! > a.score!) ? o : a).value;
+    return sc.reduce((a, o) => ((worst ? o.score! < a.score! : o.score! > a.score!) ? o : a)).value;
   };
   for (const q of allQuestions(d)) {
     switch (q.type) {
       case "yes_no":
-        if (q.yes_score != null || q.no_score != null) out[q.key] = worst ? (q.yes_score ?? 0) < (q.no_score ?? 0) : (q.yes_score ?? 0) >= (q.no_score ?? 0);
+        if (q.yes_score != null || q.no_score != null)
+          out[q.key] = worst ? (q.yes_score ?? 0) < (q.no_score ?? 0) : (q.yes_score ?? 0) >= (q.no_score ?? 0);
         break;
       case "single": {
         const v = pick(q.options);
@@ -377,7 +549,8 @@ export function extremeAnswers(d: QDefinition, worst = false): Record<string, un
         break;
       }
       case "multi":
-        if (q.options?.some((o) => o.score != null)) out[q.key] = q.options.filter((o) => (worst ? (o.score ?? 0) < 0 : (o.score ?? 0) > 0)).map((o) => o.value);
+        if (q.options?.some((o) => o.score != null))
+          out[q.key] = q.options.filter((o) => (worst ? (o.score ?? 0) < 0 : (o.score ?? 0) > 0)).map((o) => o.value);
         if (Array.isArray(out[q.key]) && !(out[q.key] as unknown[]).length) {
           const v = pick(q.options);
           if (v !== undefined && !worst) out[q.key] = [v];
@@ -411,72 +584,194 @@ function diffOptions(what: string, a: QOption[] = [], b: QOption[] = []): string
   const out: string[] = [];
   const add = b.filter((o) => !a.some((x) => x.value === o.value));
   const del = a.filter((o) => !b.some((x) => x.value === o.value));
-  if (add.length) out.push(tr("configurazione.qEditor.model.diff.optionsAdded", { what, list: add.map((o) => quote(optLabel(o))).join(", ") }));
-  if (del.length) out.push(tr("configurazione.qEditor.model.diff.optionsRemoved", { what, list: del.map((o) => quote(optLabel(o))).join(", ") }));
+  if (add.length)
+    out.push(
+      tr("configurazione.qEditor.model.diff.optionsAdded", {
+        what,
+        list: add.map((o) => quote(optLabel(o))).join(", "),
+      }),
+    );
+  if (del.length)
+    out.push(
+      tr("configurazione.qEditor.model.diff.optionsRemoved", {
+        what,
+        list: del.map((o) => quote(optLabel(o))).join(", "),
+      }),
+    );
   for (const o of b) {
     const p = a.find((x) => x.value === o.value);
     if (!p) continue;
-    if (p.label !== o.label) out.push(tr("configurazione.qEditor.model.diff.optionRenamed", { what, old: p.label, new: o.label }));
-    if ((p.score ?? null) !== (o.score ?? null)) out.push(tr("configurazione.qEditor.model.diff.optionScore", { what, label: optLabel(o), score: o.score ?? tr("configurazione.qEditor.model.diff.noScoreWord"), before: p.score ?? tr("configurazione.qEditor.model.diff.noScoreBefore") }));
+    if (p.label !== o.label)
+      out.push(tr("configurazione.qEditor.model.diff.optionRenamed", { what, old: p.label, new: o.label }));
+    if ((p.score ?? null) !== (o.score ?? null))
+      out.push(
+        tr("configurazione.qEditor.model.diff.optionScore", {
+          what,
+          label: optLabel(o),
+          score: o.score ?? tr("configurazione.qEditor.model.diff.noScoreWord"),
+          before: p.score ?? tr("configurazione.qEditor.model.diff.noScoreBefore"),
+        }),
+      );
   }
   return out;
 }
 
 /** Cosa cambia passando da `before` ad `after`, una frase per modifica. */
-export function describeDiff(before: QDefinition | undefined | null, after: QDefinition, outcome: (k: string) => string = (k) => k): string[] {
+export function describeDiff(
+  before: QDefinition | undefined | null,
+  after: QDefinition,
+  outcome: (k: string) => string = (k) => k,
+): string[] {
   if (!before) return [tr("configurazione.qEditor.model.diff.first")];
   const out: string[] = [];
-  if (before.name !== after.name) out.push(tr("configurazione.qEditor.model.diff.renamed", { after: after.name, before: before.name }));
-  if ((before.description ?? "") !== (after.description ?? "")) out.push(tr("configurazione.qEditor.model.diff.description"));
+  if (before.name !== after.name)
+    out.push(tr("configurazione.qEditor.model.diff.renamed", { after: after.name, before: before.name }));
+  if ((before.description ?? "") !== (after.description ?? ""))
+    out.push(tr("configurazione.qEditor.model.diff.description"));
   const bs = before.sections ?? [];
   const as = after.sections ?? [];
-  for (const s of as) if (!bs.some((x) => x.key === s.key)) out.push(tr("configurazione.qEditor.model.diff.newSection", { title: s.title, count: s.questions.length }));
-  for (const s of bs) if (!as.some((x) => x.key === s.key)) out.push(tr("configurazione.qEditor.model.diff.removedSection", { title: s.title, count: s.questions.length }));
+  for (const s of as)
+    if (!bs.some((x) => x.key === s.key))
+      out.push(tr("configurazione.qEditor.model.diff.newSection", { title: s.title, count: s.questions.length }));
+  for (const s of bs)
+    if (!as.some((x) => x.key === s.key))
+      out.push(tr("configurazione.qEditor.model.diff.removedSection", { title: s.title, count: s.questions.length }));
   const common = as.filter((s) => bs.some((x) => x.key === s.key));
-  if (!same(common.map((s) => s.key), bs.filter((s) => as.some((x) => x.key === s.key)).map((s) => s.key))) out.push(tr("configurazione.qEditor.model.diff.sectionOrder"));
+  if (
+    !same(
+      common.map((s) => s.key),
+      bs.filter((s) => as.some((x) => x.key === s.key)).map((s) => s.key),
+    )
+  )
+    out.push(tr("configurazione.qEditor.model.diff.sectionOrder"));
   for (const s of common) {
     const o = bs.find((x) => x.key === s.key)!;
-    if (o.title !== s.title) out.push(tr("configurazione.qEditor.model.diff.sectionRenamed", { title: s.title, new: s.title, old: o.title }));
-    if ((o.description ?? "") !== (s.description ?? "")) out.push(tr("configurazione.qEditor.model.diff.sectionDescription", { title: s.title }));
-    if ((o.visible_when ?? "") !== (s.visible_when ?? "")) out.push(s.visible_when ? tr("configurazione.qEditor.model.diff.sectionVisible", { title: s.title, when: s.visible_when }) : tr("configurazione.qEditor.model.diff.sectionAlways", { title: s.title }));
-    if ((o.filled_by ?? "") !== (s.filled_by ?? "")) out.push(tr("configurazione.qEditor.model.diff.sectionFilledBy", { title: s.title, who: s.filled_by === "team" ? tr("configurazione.qEditor.model.diff.filledTeam") : tr("configurazione.qEditor.model.diff.filledStarterTeam") }));
+    if (o.title !== s.title)
+      out.push(tr("configurazione.qEditor.model.diff.sectionRenamed", { title: s.title, new: s.title, old: o.title }));
+    if ((o.description ?? "") !== (s.description ?? ""))
+      out.push(tr("configurazione.qEditor.model.diff.sectionDescription", { title: s.title }));
+    if ((o.visible_when ?? "") !== (s.visible_when ?? ""))
+      out.push(
+        s.visible_when
+          ? tr("configurazione.qEditor.model.diff.sectionVisible", { title: s.title, when: s.visible_when })
+          : tr("configurazione.qEditor.model.diff.sectionAlways", { title: s.title }),
+      );
+    if ((o.filled_by ?? "") !== (s.filled_by ?? ""))
+      out.push(
+        tr("configurazione.qEditor.model.diff.sectionFilledBy", {
+          title: s.title,
+          who:
+            s.filled_by === "team"
+              ? tr("configurazione.qEditor.model.diff.filledTeam")
+              : tr("configurazione.qEditor.model.diff.filledStarterTeam"),
+        }),
+      );
   }
   const bq = new Map(bs.flatMap((s) => s.questions.map((q) => [q.key, { q, s }] as const)));
   const aq = new Map(as.flatMap((s) => s.questions.map((q) => [q.key, { q, s }] as const)));
-  for (const [k, { q, s }] of aq) if (!bq.has(k)) out.push(tr("configurazione.qEditor.model.diff.newQuestion", { label: qn(q), section: s.title, type: typeName(q.type).toLowerCase() }));
-  for (const [k, { q, s }] of bq) if (!aq.has(k)) out.push(tr("configurazione.qEditor.model.diff.removedQuestion", { label: qn(q), section: s.title }));
+  for (const [k, { q, s }] of aq)
+    if (!bq.has(k))
+      out.push(
+        tr("configurazione.qEditor.model.diff.newQuestion", {
+          label: qn(q),
+          section: s.title,
+          type: typeName(q.type).toLowerCase(),
+        }),
+      );
+  for (const [k, { q, s }] of bq)
+    if (!aq.has(k))
+      out.push(tr("configurazione.qEditor.model.diff.removedQuestion", { label: qn(q), section: s.title }));
   for (const [k, { q, s }] of aq) {
     const p = bq.get(k);
     if (!p) continue;
     const o = p.q;
-    if (p.s.key !== s.key) out.push(tr("configurazione.qEditor.model.diff.movedQuestion", { label: qn(q), from: p.s.title, to: s.title }));
-    if (o.label !== q.label) out.push(tr("configurazione.qEditor.model.diff.questionSays", { old: o.label, new: q.label }));
-    if (o.type !== q.type) out.push(tr("configurazione.qEditor.model.diff.typeChanged", { label: qn(q), from: typeName(o.type).toLowerCase(), to: typeName(q.type).toLowerCase() }));
-    if (!!o.required !== !!q.required) out.push(q.required ? tr("configurazione.qEditor.model.diff.nowRequired", { label: qn(q) }) : tr("configurazione.qEditor.model.diff.noLongerRequired", { label: qn(q) }));
+    if (p.s.key !== s.key)
+      out.push(tr("configurazione.qEditor.model.diff.movedQuestion", { label: qn(q), from: p.s.title, to: s.title }));
+    if (o.label !== q.label)
+      out.push(tr("configurazione.qEditor.model.diff.questionSays", { old: o.label, new: q.label }));
+    if (o.type !== q.type)
+      out.push(
+        tr("configurazione.qEditor.model.diff.typeChanged", {
+          label: qn(q),
+          from: typeName(o.type).toLowerCase(),
+          to: typeName(q.type).toLowerCase(),
+        }),
+      );
+    if (!!o.required !== !!q.required)
+      out.push(
+        q.required
+          ? tr("configurazione.qEditor.model.diff.nowRequired", { label: qn(q) })
+          : tr("configurazione.qEditor.model.diff.noLongerRequired", { label: qn(q) }),
+      );
     if ((o.help ?? "") !== (q.help ?? "")) out.push(tr("configurazione.qEditor.model.diff.help", { label: qn(q) }));
-    if ((o.visible_when ?? "") !== (q.visible_when ?? "")) out.push(q.visible_when ? tr("configurazione.qEditor.model.diff.questionVisible", { label: qn(q), when: q.visible_when }) : tr("configurazione.qEditor.model.diff.questionAlways", { label: qn(q) }));
-    if ((o.weight ?? 1) !== (q.weight ?? 1)) out.push(tr("configurazione.qEditor.model.diff.weight", { label: qn(q), from: o.weight ?? 1, to: q.weight ?? 1 }));
-    if ((o.yes_score ?? null) !== (q.yes_score ?? null) || (o.no_score ?? null) !== (q.no_score ?? null)) out.push(tr("configurazione.qEditor.model.diff.yesNoPoints", { label: qn(q) }));
-    if ((o.prefill ?? "") !== (q.prefill ?? "")) out.push(tr("configurazione.qEditor.model.diff.prefill", { label: qn(q) }));
-    if (o.min !== q.min || o.max !== q.max || !!o.reverse !== !!q.reverse) out.push(tr("configurazione.qEditor.model.diff.ends", { label: qn(q) }));
-    out.push(...diffOptions(tr("configurazione.qEditor.model.diff.whatChoices", { label: qn(q) }), o.options, q.options).map((x) => x + "."));
-    out.push(...diffOptions(tr("configurazione.qEditor.model.diff.whatRows", { label: qn(q) }), o.rows, q.rows).map((x) => x + "."));
+    if ((o.visible_when ?? "") !== (q.visible_when ?? ""))
+      out.push(
+        q.visible_when
+          ? tr("configurazione.qEditor.model.diff.questionVisible", { label: qn(q), when: q.visible_when })
+          : tr("configurazione.qEditor.model.diff.questionAlways", { label: qn(q) }),
+      );
+    if ((o.weight ?? 1) !== (q.weight ?? 1))
+      out.push(
+        tr("configurazione.qEditor.model.diff.weight", { label: qn(q), from: o.weight ?? 1, to: q.weight ?? 1 }),
+      );
+    if ((o.yes_score ?? null) !== (q.yes_score ?? null) || (o.no_score ?? null) !== (q.no_score ?? null))
+      out.push(tr("configurazione.qEditor.model.diff.yesNoPoints", { label: qn(q) }));
+    if ((o.prefill ?? "") !== (q.prefill ?? ""))
+      out.push(tr("configurazione.qEditor.model.diff.prefill", { label: qn(q) }));
+    if (o.min !== q.min || o.max !== q.max || !!o.reverse !== !!q.reverse)
+      out.push(tr("configurazione.qEditor.model.diff.ends", { label: qn(q) }));
+    out.push(
+      ...diffOptions(tr("configurazione.qEditor.model.diff.whatChoices", { label: qn(q) }), o.options, q.options).map(
+        (x) => x + ".",
+      ),
+    );
+    out.push(
+      ...diffOptions(tr("configurazione.qEditor.model.diff.whatRows", { label: qn(q) }), o.rows, q.rows).map(
+        (x) => x + ".",
+      ),
+    );
   }
   const bd = before.derivations ?? [];
   const ad = after.derivations ?? [];
-  const kind = (r: Derivation) => (r.kind === "requirement" ? tr("configurazione.qEditor.model.diff.kindRequirement") : tr("configurazione.qEditor.model.diff.kindPrescription"));
+  const kind = (r: Derivation) =>
+    r.kind === "requirement"
+      ? tr("configurazione.qEditor.model.diff.kindRequirement")
+      : tr("configurazione.qEditor.model.diff.kindPrescription");
   for (const r of ad) {
     const o = bd.find((x) => x.key === r.key);
     if (!o) out.push(tr("configurazione.qEditor.model.diff.newRule", { kind: kind(r), text: r.text, when: r.when }));
-    else if (o.when !== r.when || o.text !== r.text || (o.category ?? "") !== (r.category ?? "") || (o.kind ?? "") !== (r.kind ?? "")) out.push(o.when !== r.when ? tr("configurazione.qEditor.model.diff.changedRuleNow", { key: r.key, when: r.when }) : tr("configurazione.qEditor.model.diff.changedRule", { key: r.key }));
+    else if (
+      o.when !== r.when ||
+      o.text !== r.text ||
+      (o.category ?? "") !== (r.category ?? "") ||
+      (o.kind ?? "") !== (r.kind ?? "")
+    )
+      out.push(
+        o.when !== r.when
+          ? tr("configurazione.qEditor.model.diff.changedRuleNow", { key: r.key, when: r.when })
+          : tr("configurazione.qEditor.model.diff.changedRule", { key: r.key }),
+      );
   }
-  for (const r of bd) if (!ad.some((x) => x.key === r.key)) out.push(tr("configurazione.qEditor.model.diff.removedRule", { key: r.key }));
+  for (const r of bd)
+    if (!ad.some((x) => x.key === r.key)) out.push(tr("configurazione.qEditor.model.diff.removedRule", { key: r.key }));
   const bt = before.scoring?.thresholds ?? [];
   const at = after.scoring?.thresholds ?? [];
-  if (!same([...bt].sort((x, y) => x.min - y.min), [...at].sort((x, y) => x.min - y.min))) {
+  if (
+    !same(
+      [...bt].sort((x, y) => x.min - y.min),
+      [...at].sort((x, y) => x.min - y.min),
+    )
+  ) {
     out.push(
       at.length
-        ? tr("configurazione.qEditor.model.diff.thresholds", { list: [...at].sort((x, y) => x.min - y.min).map((t) => tr("configurazione.qEditor.model.diff.threshold", { min: t.min, outcome: outcome(t.outcome) })).join(", ") })
+        ? tr("configurazione.qEditor.model.diff.thresholds", {
+            list: [...at]
+              .sort((x, y) => x.min - y.min)
+              .map((t) =>
+                tr("configurazione.qEditor.model.diff.threshold", { min: t.min, outcome: outcome(t.outcome) }),
+              )
+              .join(", "),
+          })
         : tr("configurazione.qEditor.model.diff.noThresholds"),
     );
   }

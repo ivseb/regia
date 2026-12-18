@@ -9,28 +9,63 @@ import { projectsApi } from "../../projectsApi";
 type Run = (fn: () => Promise<unknown>) => Promise<void>;
 
 /** «Annulla l'accettazione»: il pulsante apre il motivo, obbligatorio; poi si conferma. */
-export function RevokeAcceptance({ busy, help, onRevoke }: { busy: boolean; help: string; onRevoke: (note: string) => void }) {
+export function RevokeAcceptance({
+  busy,
+  help,
+  onRevoke,
+}: {
+  busy: boolean;
+  help: string;
+  onRevoke: (note: string) => void;
+}) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
   if (!open) {
     return (
-      <button type="button" className="btn btn-quiet touch-44 self-start px-0 underline" disabled={busy} onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        className="btn btn-quiet touch-44 self-start px-0 underline"
+        disabled={busy}
+        onClick={() => setOpen(true)}
+      >
         {t("progetti.rettifiche.revoke.open")}
       </button>
     );
   }
   return (
-    <form className="flex w-full flex-col gap-2 border-l-2 border-flag pl-3" aria-label={t("progetti.rettifiche.revoke.open")} data-testid="annulla-accettazione"
-      onSubmit={(e) => { e.preventDefault(); if (note.trim()) { onRevoke(note.trim()); setOpen(false); setNote(""); } }}>
+    <form
+      className="flex w-full flex-col gap-2 border-l-2 border-flag pl-3"
+      aria-label={t("progetti.rettifiche.revoke.open")}
+      data-testid="annulla-accettazione"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (note.trim()) {
+          onRevoke(note.trim());
+          setOpen(false);
+          setNote("");
+        }
+      }}
+    >
       <p className="m-0 text-[12.5px]">{help}</p>
       <label className="flex min-w-0 flex-col gap-1">
         <span className="label">{t("progetti.rettifiche.revoke.reason")}</span>
-        <input className="field" maxLength={500} required autoFocus value={note} onChange={(e) => setNote(e.target.value)} />
+        <input
+          className="field"
+          maxLength={500}
+          required
+          autoFocus
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
       </label>
       <span className="flex flex-wrap gap-2">
-        <button type="submit" className="btn btn-danger touch-44" disabled={busy || !note.trim()}>{t("progetti.rettifiche.revoke.confirm")}</button>
-        <button type="button" className="btn btn-quiet touch-44" onClick={() => setOpen(false)}>{t("progetti.rettifiche.revoke.keep")}</button>
+        <button type="submit" className="btn btn-danger touch-44" disabled={busy || !note.trim()}>
+          {t("progetti.rettifiche.revoke.confirm")}
+        </button>
+        <button type="button" className="btn btn-quiet touch-44" onClick={() => setOpen(false)}>
+          {t("progetti.rettifiche.revoke.keep")}
+        </button>
       </span>
     </form>
   );
@@ -60,17 +95,32 @@ export function InviteContact({ itemId, busy, run }: { itemId: string; busy: boo
       <span className="flex flex-col gap-1">
         {done && (
           <span role="status" className="text-[12.5px]" data-testid="invito-esito">
-            {!done.invited ? t("progetti.rettifiche.contact.existing") : done.emailed ? t("progetti.rettifiche.contact.emailed") : t("progetti.rettifiche.contact.notEmailed")}
+            {!done.invited
+              ? t("progetti.rettifiche.contact.existing")
+              : done.emailed
+                ? t("progetti.rettifiche.contact.emailed")
+                : t("progetti.rettifiche.contact.notEmailed")}
           </span>
         )}
-        <button type="button" className="btn btn-quiet touch-44 self-start px-0 underline" disabled={busy} onClick={() => { setOpen(true); setDone(null); }}>
+        <button
+          type="button"
+          className="btn btn-quiet touch-44 self-start px-0 underline"
+          disabled={busy}
+          onClick={() => {
+            setOpen(true);
+            setDone(null);
+          }}
+        >
           {t("progetti.rettifiche.contact.invite")}
         </button>
       </span>
     );
   }
   return (
-    <form className="flex flex-col gap-2 border-l-2 border-rule pl-3" aria-label={t("progetti.rettifiche.contact.invite")} data-testid="invita-contatto"
+    <form
+      className="flex flex-col gap-2 border-l-2 border-rule pl-3"
+      aria-label={t("progetti.rettifiche.contact.invite")}
+      data-testid="invita-contatto"
       onSubmit={(e) => {
         e.preventDefault();
         if (!emailOk) return;
@@ -82,7 +132,8 @@ export function InviteContact({ itemId, busy, run }: { itemId: string; busy: boo
           setEmail("");
           return r.supplier;
         });
-      }}>
+      }}
+    >
       <p className="m-0 text-[12.5px] text-muted">{t("progetti.rettifiche.contact.inviteHelp")}</p>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <label className="flex flex-col gap-1">
@@ -91,12 +142,23 @@ export function InviteContact({ itemId, busy, run }: { itemId: string; busy: boo
         </label>
         <label className="flex flex-col gap-1">
           <span className="label">{t("progetti.rettifiche.contact.email")}</span>
-          <input type="email" className="field" maxLength={254} required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input
+            type="email"
+            className="field"
+            maxLength={254}
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
         </label>
       </div>
       <span className="flex flex-wrap gap-2">
-        <button type="submit" className="btn btn-primary touch-44" disabled={busy || !emailOk}>{t("progetti.rettifiche.contact.send")}</button>
-        <button type="button" className="btn btn-quiet touch-44" onClick={() => setOpen(false)}>{t("progetti.fornitori.cancel")}</button>
+        <button type="submit" className="btn btn-primary touch-44" disabled={busy || !emailOk}>
+          {t("progetti.rettifiche.contact.send")}
+        </button>
+        <button type="button" className="btn btn-quiet touch-44" onClick={() => setOpen(false)}>
+          {t("progetti.fornitori.cancel")}
+        </button>
       </span>
     </form>
   );

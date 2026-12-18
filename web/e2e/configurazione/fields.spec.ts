@@ -31,7 +31,10 @@ test("campi personalizzati: crea, compila e filtra con la query", async ({ page,
   // Il campo compare nel dettaglio della richiesta e si compila sul posto.
   await page.goto(`/e/${key}`);
   await page.getByRole("button", { name: `Modifica ${name}` }).click();
-  const form = page.locator("form").filter({ has: page.getByRole("button", { name: "Salva", exact: true }) }).first();
+  const form = page
+    .locator("form")
+    .filter({ has: page.getByRole("button", { name: "Salva", exact: true }) })
+    .first();
   await form.locator("input").first().fill("250");
   await form.getByRole("button", { name: "Salva", exact: true }).click();
   await expect(page.getByRole("button", { name: `Modifica ${name}` })).toContainText("250");
@@ -51,22 +54,48 @@ test("campi personalizzati: crea, compila e filtra con la query", async ({ page,
   await expect(page.getByRole("link", { name: key, exact: true })).toBeVisible();
 });
 
-test("campo calcolato: la classe si ricava dalla tabella, si forza con il motivo e torna al calcolo", async ({ page, playwright, baseURL }) => {
+test("campo calcolato: la classe si ricava dalla tabella, si forza con il motivo e torna al calcolo", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req: admin } = await apiAs(playwright, baseURL!, "admin");
   const sfx = Date.now().toString(36) + Math.floor(Math.random() * 1e3).toString(36);
   const opts = (...n: string[]) => n.map((name) => ({ name }));
-  const tipo = await call<{ options: { id: string; name: string }[] }>(admin, "POST", "/api/v1/fields", { key: `tipo_${sfx}`, name: `Tipo intervento ${sfx}`, data_type: "enum", options: opts("Nuovo", "Correttivo") });
-  const crit = await call<{ options: { id: string; name: string }[] }>(admin, "POST", "/api/v1/fields", { key: `crit_${sfx}`, name: `Criticità app ${sfx}`, data_type: "enum", options: opts("Alta", "Bassa") });
+  const tipo = await call<{ options: { id: string; name: string }[] }>(admin, "POST", "/api/v1/fields", {
+    key: `tipo_${sfx}`,
+    name: `Tipo intervento ${sfx}`,
+    data_type: "enum",
+    options: opts("Nuovo", "Correttivo"),
+  });
+  const crit = await call<{ options: { id: string; name: string }[] }>(admin, "POST", "/api/v1/fields", {
+    key: `crit_${sfx}`,
+    name: `Criticità app ${sfx}`,
+    data_type: "enum",
+    options: opts("Alta", "Bassa"),
+  });
   const id = (f: { options: { id: string; name: string }[] }, n: string) => f.options.find((o) => o.name === n)!.id;
   const classe = `classe_${sfx}`;
   await call(admin, "POST", "/api/v1/fields", {
-    key: classe, name: `Classe sicurezza ${sfx}`, data_type: "computed",
-    settings: { formula: { kind: "matrix", rows: `tipo_${sfx}`, cols: `crit_${sfx}`, options: ["Classe 1", "Classe 2"],
-      cells: { [id(tipo, "Nuovo")]: { [id(crit, "Alta")]: "Classe 1", [id(crit, "Bassa")]: "Classe 2" } } } },
+    key: classe,
+    name: `Classe sicurezza ${sfx}`,
+    data_type: "computed",
+    settings: {
+      formula: {
+        kind: "matrix",
+        rows: `tipo_${sfx}`,
+        cols: `crit_${sfx}`,
+        options: ["Classe 1", "Classe 2"],
+        cells: { [id(tipo, "Nuovo")]: { [id(crit, "Alta")]: "Classe 1", [id(crit, "Bassa")]: "Classe 2" } },
+      },
+    },
   });
-  for (const k of [`tipo_${sfx}`, `crit_${sfx}`, classe]) await call(admin, "PUT", `/api/v1/fields/${k}/types/business_request`, { section: "Classificazione" });
+  for (const k of [`tipo_${sfx}`, `crit_${sfx}`, classe])
+    await call(admin, "PUT", `/api/v1/fields/${k}/types/business_request`, { section: "Classificazione" });
   const { req } = await apiAs(playwright, baseURL!, "richiedente");
-  const { key } = await newRequest(req, uniq("Nuovo portale interno"), { fields: { [`tipo_${sfx}`]: id(tipo, "Nuovo"), [`crit_${sfx}`]: id(crit, "Alta") } });
+  const { key } = await newRequest(req, uniq("Nuovo portale interno"), {
+    fields: { [`tipo_${sfx}`]: id(tipo, "Nuovo"), [`crit_${sfx}`]: id(crit, "Alta") },
+  });
   await req.dispose();
 
   await login(page, "admin");
@@ -98,9 +127,16 @@ test("campo calcolato: la classe si ricava dalla tabella, si forza con il motivo
   await admin.dispose();
 });
 
-test("criticità: l'azienda sceglie i nomi e la scheda dell'applicazione li mostra", async ({ page, playwright, baseURL }) => {
+test("criticità: l'azienda sceglie i nomi e la scheda dell'applicazione li mostra", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req: admin } = await apiAs(playwright, baseURL!, "admin");
-  const app = await call<{ id: string; key: string }>(admin, "POST", "/api/v1/architecture/applications", { name: uniq("Anagrafica clienti"), criticality: "critical" });
+  const app = await call<{ id: string; key: string }>(admin, "POST", "/api/v1/architecture/applications", {
+    name: uniq("Anagrafica clienti"),
+    criticality: "critical",
+  });
   await login(page, "admin");
   await page.goto("/configurazione/applicazioni");
   await page.getByLabel("Nome dell'azienda per Critica").fill("Livello 1");

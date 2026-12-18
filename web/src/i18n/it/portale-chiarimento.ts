@@ -7,7 +7,8 @@ export default {
   // Avvisi
   "portale.chiarimento.notif.asked": "{actor} ti chiede un chiarimento su <b>{key}</b>: «{quote}»",
   "portale.chiarimento.notif.answered": "{actor} ha risposto alla tua domanda su <b>{key}</b>: «{quote}»",
-  "portale.chiarimento.notif.returnAnswered": "{actor} ha risposto a quello che avevi chiesto su <b>{key}</b>: «{quote}»",
+  "portale.chiarimento.notif.returnAnswered":
+    "{actor} ha risposto a quello che avevi chiesto su <b>{key}</b>: «{quote}»",
   "portale.chiarimento.notif.corrected": "{actor} ha corretto <b>{key}</b> dopo averla inviata",
 
   // Home: bozze in un solo elenco, domande in evidenza
@@ -37,14 +38,16 @@ export default {
 
   // Risposta al rimando in bozza
   "portale.chiarimento.return.title": "Rispondi per reinviarla",
-  "portale.chiarimento.return.hint": "Scrivi cosa hai cambiato o rispondi alla domanda qui sopra: la legge chi te l'ha rimandata. La domanda e la tua risposta restano sulla richiesta.",
+  "portale.chiarimento.return.hint":
+    "Scrivi cosa hai cambiato o rispondi alla domanda qui sopra: la legge chi te l'ha rimandata. La domanda e la tua risposta restano sulla richiesta.",
   "portale.chiarimento.return.label": "La tua risposta (obbligatoria)",
   "portale.chiarimento.return.send": "Rispondi e reinvia",
   "portale.chiarimento.return.needed": "Scrivi la risposta per poter reinviare la richiesta.",
 
   // Cosa ti chiederemo
   "portale.chiarimento.docs.title": "Cosa ti chiederemo",
-  "portale.chiarimento.docs.intro": "I documenti del progetto di questa richiesta che scrivi o approvi, e a che punto sono.",
+  "portale.chiarimento.docs.intro":
+    "I documenti del progetto di questa richiesta che scrivi o approvi, e a che punto sono.",
   "portale.chiarimento.docs.phase": "fase «{phase}»",
   "portale.chiarimento.docs.role.author": "Lo scrivi tu",
   "portale.chiarimento.docs.role.approver": "Lo approvi tu",
@@ -68,20 +71,24 @@ export default {
   "portale.chiarimento.followers.noEmail": "indirizzo non indicato",
 
   // Sola lettura (sponsor, referente) e richiesta che si segue da Regia
-  "portale.chiarimento.readOnly": "La segui come {role}: la leggi qui, la modifica e le risposte spettano a chi l'ha aperta.",
+  "portale.chiarimento.readOnly":
+    "La segui come {role}: la leggi qui, la modifica e le risposte spettano a chi l'ha aperta.",
   "portale.chiarimento.fromRegia.title": "Questa richiesta la segui da Regia",
-  "portale.chiarimento.fromRegia.text": "Non è una richiesta del portale: la trovi, con tutti i suoi dati, nella pagina di Regia.",
+  "portale.chiarimento.fromRegia.text":
+    "Non è una richiesta del portale: la trovi, con tutti i suoi dati, nella pagina di Regia.",
   "portale.chiarimento.fromRegia.open": "Apri {key} in Regia",
 
   // Correggere dopo l'invio
   "portale.correggi.button": "Correggi la richiesta",
   "portale.correggi.hint": "Non è ancora stata presa in carico: puoi correggerla. Chi la segue riceve un avviso.",
   "portale.correggi.title": "Correggi la richiesta",
-  "portale.correggi.intro": "Il modulo è già compilato con quello che avevi inviato. Cambia quello che serve e salva: la richiesta resta inviata e chi la segue riceve un avviso della correzione.",
+  "portale.correggi.intro":
+    "Il modulo è già compilato con quello che avevi inviato. Cambia quello che serve e salva: la richiesta resta inviata e chi la segue riceve un avviso della correzione.",
   "portale.correggi.save": "Salva la correzione",
   "portale.correggi.saved": "Correzione salvata: chi la segue è stato avvisato.",
   "portale.correggi.signal.open": "Segnala una correzione",
-  "portale.correggi.signal.hint": "Dopo l'invio la richiesta non si modifica più da qui. Scrivi che cosa va corretto: lo legge chi la segue e la corregge per te.",
+  "portale.correggi.signal.hint":
+    "Dopo l'invio la richiesta non si modifica più da qui. Scrivi che cosa va corretto: lo legge chi la segue e la corregge per te.",
   "portale.correggi.signal.label": "Che cosa va corretto",
   "portale.correggi.signal.send": "Invia la segnalazione",
   "portale.correggi.signal.cancel": "Annulla",
@@ -90,10 +97,12 @@ export default {
 
   // Chiedi un chiarimento (pagina di Regia di chi segue la richiesta)
   "portale.chiedi.title": "Chiarimenti al richiedente",
-  "portale.chiedi.teaser": "Hai un dubbio sulla richiesta? Chiedilo a {who}: risponde dal portale e ti arriva l'avviso.",
+  "portale.chiedi.teaser":
+    "Hai un dubbio sulla richiesta? Chiedilo a {who}: risponde dal portale e ti arriva l'avviso.",
   "portale.chiedi.open": "Chiedi un chiarimento",
   "portale.chiedi.label": "Che cosa vuoi chiedere",
-  "portale.chiedi.hint": "La domanda arriva a {who}, che la trova in cima alla pagina della richiesta nel portale. La richiesta resta nella fase in cui è.",
+  "portale.chiedi.hint":
+    "La domanda arriva a {who}, che la trova in cima alla pagina della richiesta nel portale. La richiesta resta nella fase in cui è.",
   "portale.chiedi.send": "Invia la domanda",
   "portale.chiedi.cancel": "Annulla",
   "portale.chiedi.waiting": "Senza risposta",

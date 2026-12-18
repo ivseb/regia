@@ -16,7 +16,8 @@ export default {
   "rischi.norme.titolo": "A quali norme è soggetta l'organizzazione",
   "rischi.norme.intro": "Questa scelta decide quali etichette, schemi e moduli di notifica compaiono in Regia.",
   "rischi.norme.dora.label": "DORA (entità finanziarie, assicurazioni, intermediari)",
-  "rischi.norme.dora.aiuto": "Se la attivi: le applicazioni con funzione critica portano l'etichetta «DORA», gli incidenti si classificano anche con lo schema DORA e la notifica chiede il codice LEI e il tipo di entità finanziaria. Se la spegni: restano le funzioni critiche, senza il nome della norma, e lo schema DORA degli incidenti si disattiva. Le notifiche già create non cambiano.",
+  "rischi.norme.dora.aiuto":
+    "Se la attivi: le applicazioni con funzione critica portano l'etichetta «DORA», gli incidenti si classificano anche con lo schema DORA e la notifica chiede il codice LEI e il tipo di entità finanziaria. Se la spegni: restano le funzioni critiche, senza il nome della norma, e lo schema DORA degli incidenti si disattiva. Le notifiche già create non cambiano.",
   "rischi.norme.salva": "Salva la scelta",
   "rischi.norme.salvata": "Scelta salvata.",
   "rischi.norme.soloAdmin": "Solo chi amministra i rischi può cambiare questa scelta.",

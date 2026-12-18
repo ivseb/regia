@@ -53,6 +53,9 @@ function valueText(v: unknown, entities: AuditEntities | undefined): string {
 }
 
 /** I dettagli come righe «etichetta: valore», con i nomi al posto degli identificativi. */
-export function detailLines(payload: Record<string, unknown> | null | undefined, entities: AuditEntities | undefined): { label: string; value: string }[] {
+export function detailLines(
+  payload: Record<string, unknown> | null | undefined,
+  entities: AuditEntities | undefined,
+): { label: string; value: string }[] {
   return Object.entries(payload ?? {}).map(([k, v]) => ({ label: fieldLabel(k), value: valueText(v, entities) }));
 }

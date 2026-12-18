@@ -68,7 +68,10 @@ test("chi vede la voce ma non può modificarla la trova in sola lettura", () => 
 
   const finanza = configEntries(me(["element.read", "finance.read"]));
   assert.equal(finanza.find((e) => e.id === "rates")!.readOnly, true);
-  assert.equal(configEntries(me(["element.read", "finance.read", "finance.write"])).find((e) => e.id === "rates")!.readOnly, false);
+  assert.equal(
+    configEntries(me(["element.read", "finance.read", "finance.write"])).find((e) => e.id === "rates")!.readOnly,
+    false,
+  );
 
   const auditor = configEntries(me(["grc.read"]));
   assert.equal(auditor.find((e) => e.id === "rules")!.readOnly, true);
@@ -109,7 +112,8 @@ test("«Cosa vuoi fare?» mostra solo ciò che la persona può fare", () => {
   assert.match(q.hint ?? "", /Valutazioni/);
   // Una domanda per compito: niente doppioni dell'azione pronta, «Decidere chi approva» porta a «Chi approva».
   const idsTutte = ids(tutte);
-  for (const doppione of ["obbligatorio", "questionario", "norma", "approvaBudget"]) assert.ok(!idsTutte.includes(doppione), doppione);
+  for (const doppione of ["obbligatorio", "questionario", "norma", "approvaBudget"])
+    assert.ok(!idsTutte.includes(doppione), doppione);
   assert.equal(tutte.find((d) => d.id === "approva")!.to, "/configurazione/chi-approva");
   assert.ok(ids(cosaFare(me(["element.read", "finance.write"]))).includes("approva"));
   assert.match(tutte.find((d) => d.id === "riprendi")!.hint ?? "", /Riprendi/);
@@ -118,8 +122,11 @@ test("«Cosa vuoi fare?» mostra solo ciò che la persona può fare", () => {
 test("accessi e collegamenti hanno una destinazione diretta per gli amministratori", () => {
   const all = configEntries(me(["*"]));
   for (const [q, id, tab] of [
-    ["ruoli", "roles", "ruoli"], ["permessi", "roles", "ruoli"], ["gruppi", "groups", "gruppi"],
-    ["VISIBILITA", "objectAccess", "oggetti"], ["chi può approvare", "chiFaCosa", "compiti"],
+    ["ruoli", "roles", "ruoli"],
+    ["permessi", "roles", "ruoli"],
+    ["gruppi", "groups", "gruppi"],
+    ["VISIBILITA", "objectAccess", "oggetti"],
+    ["chi può approvare", "chiFaCosa", "compiti"],
   ]) {
     const first = searchEntries(all, q)[0];
     assert.equal(first.id, id, q);

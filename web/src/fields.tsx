@@ -91,7 +91,12 @@ export function OptionChip({ o, onRemove }: { o: OptionView; onRemove?: () => vo
       <span className={`min-w-0 [overflow-wrap:anywhere] ${o.archived ? "text-muted" : ""}`}>{shown}</span>
       {o.archived && <span className="sr-only">{tr("altro.fields.archivedSr")}</span>}
       {onRemove && (
-        <button type="button" className="text-muted hover:text-danger" aria-label={tr("altro.fields.remove", { name: shown })} onClick={onRemove}>
+        <button
+          type="button"
+          className="text-muted hover:text-danger"
+          aria-label={tr("altro.fields.remove", { name: shown })}
+          onClick={onRemove}
+        >
           ×
         </button>
       )}
@@ -104,7 +109,12 @@ function Chip({ children, onRemove, label }: { children: ReactNode; onRemove?: (
     <span className="inline-flex max-w-full items-center gap-1.5 border border-hair px-1.5 py-px text-[12.5px] leading-[18px]">
       <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
       {onRemove && (
-        <button type="button" className="text-muted hover:text-danger" aria-label={tr("altro.fields.remove", { name: label ?? "" })} onClick={onRemove}>
+        <button
+          type="button"
+          className="text-muted hover:text-danger"
+          aria-label={tr("altro.fields.remove", { name: label ?? "" })}
+          onClick={onRemove}
+        >
           ×
         </button>
       )}
@@ -138,11 +148,19 @@ export function FieldValue({ f, value = f.value }: { f: FieldView; value?: unkno
           {vals.map((id) => {
             const l = label(id);
             return l?.key ? (
-              <Link key={String(id)} to="/e/$key" params={{ key: l.key }} className="min-w-0 text-fg no-underline hover:underline">
-                <span className="font-mono text-[12px] text-accent">{l.key}</span> <span className="break-words">{l.label}</span>
+              <Link
+                key={String(id)}
+                to="/e/$key"
+                params={{ key: l.key }}
+                className="min-w-0 text-fg no-underline hover:underline"
+              >
+                <span className="font-mono text-[12px] text-accent">{l.key}</span>{" "}
+                <span className="break-words">{l.label}</span>
               </Link>
             ) : (
-              <span key={String(id)} className="text-muted">{tr("altro.fields.unavailableItem")}</span>
+              <span key={String(id)} className="text-muted">
+                {tr("altro.fields.unavailableItem")}
+              </span>
             );
           })}
         </span>
@@ -151,7 +169,13 @@ export function FieldValue({ f, value = f.value }: { f: FieldView; value?: unkno
       return (
         <span className="flex flex-col gap-0.5">
           {vals.map((u) => (
-            <a key={String(u)} href={String(u)} target="_blank" rel="noopener noreferrer nofollow" className="break-all text-accent underline">
+            <a
+              key={String(u)}
+              href={String(u)}
+              target="_blank"
+              rel="noopener noreferrer nofollow"
+              className="break-all text-accent underline"
+            >
               {shortUrl(String(u))}
             </a>
           ))}
@@ -172,7 +196,11 @@ export function FieldValue({ f, value = f.value }: { f: FieldView; value?: unkno
       return <span className="tabular">{Number(vals[0]).toLocaleString(loc())}</span>;
     case "computed":
       // La tabella dà un nome, la percentuale un numero.
-      return typeof vals[0] === "number" ? <span className="tabular">{vals[0].toLocaleString(loc())}</span> : <span className="break-words">{String(vals[0])}</span>;
+      return typeof vals[0] === "number" ? (
+        <span className="tabular">{vals[0].toLocaleString(loc())}</span>
+      ) : (
+        <span className="break-words">{String(vals[0])}</span>
+      );
     case "text":
       if (f.settings.markdown)
         return (
@@ -207,7 +235,13 @@ function RefPicker({ f, value, onChange, autoFocus, id, kind }: EditorProps & { 
   const types = kind === "element" ? (f.settings.types ?? []) : undefined;
   const allowed = kind === "group" ? (f.settings.groups ?? []).map((g) => g.toLowerCase()) : [];
   const placeholder =
-    kind === "element" ? (types?.length ? tr("altro.fields.searchKeyOrTitle") : tr("altro.fields.keyOrTitle")) : kind === "member" && f.settings.group ? tr("altro.fields.searchGroup", { group: f.settings.group }) : undefined;
+    kind === "element"
+      ? types?.length
+        ? tr("altro.fields.searchKeyOrTitle")
+        : tr("altro.fields.keyOrTitle")
+      : kind === "member" && f.settings.group
+        ? tr("altro.fields.searchGroup", { group: f.settings.group })
+        : undefined;
   const common = {
     kind,
     id,
@@ -219,8 +253,16 @@ function RefPicker({ f, value, onChange, autoFocus, id, kind }: EditorProps & { 
     "aria-label": f.name,
     filter: allowed.length ? (o: Opt) => allowed.includes(o.label.toLowerCase()) : undefined,
   };
-  if (f.multi) return <EntitySelect {...common} multiple value={valuesOf(value).map(String)} onChange={(v) => onChange(v)} />;
-  return <EntitySelect {...common} noneLabel="—" value={valuesOf(value).map(String)[0] ?? ""} onChange={(v) => onChange(v || null)} />;
+  if (f.multi)
+    return <EntitySelect {...common} multiple value={valuesOf(value).map(String)} onChange={(v) => onChange(v)} />;
+  return (
+    <EntitySelect
+      {...common}
+      noneLabel="—"
+      value={valuesOf(value).map(String)[0] ?? ""}
+      onChange={(v) => onChange(v || null)}
+    />
+  );
 }
 
 /** Scelta tra opzioni con colori: pulsanti a chip (i multipli si accendono e spengono). */
@@ -229,7 +271,11 @@ function ChoicePicker({ f, value, onChange, autoFocus }: EditorProps) {
   const box = useRef<HTMLDivElement>(null);
   // Aperto dalla scheda, il fuoco va sull'opzione scelta (o sulla prima): Esc e le frecce funzionano da subito.
   useEffect(() => {
-    if (autoFocus) (box.current?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? box.current?.querySelector<HTMLElement>("button"))?.focus();
+    if (autoFocus)
+      (
+        box.current?.querySelector<HTMLElement>('[aria-pressed="true"]') ??
+        box.current?.querySelector<HTMLElement>("button")
+      )?.focus();
   }, [autoFocus]);
   const selected = valuesOf(value).map(String);
   const opts = (f.options ?? []).filter((o) => !o.archived || selected.includes(o.id));
@@ -243,7 +289,11 @@ function ChoicePicker({ f, value, onChange, autoFocus }: EditorProps) {
             type="button"
             aria-pressed={on}
             className={`inline-flex items-center gap-1.5 border px-2 py-1 text-[12.5px] ${on ? "border-fg bg-sel font-semibold" : "border-hair hover:border-rule"}`}
-            onClick={() => (f.multi ? onChange(on ? selected.filter((x) => x !== o.id) : [...selected, o.id]) : onChange(on ? null : o.id))}
+            onClick={() =>
+              f.multi
+                ? onChange(on ? selected.filter((x) => x !== o.id) : [...selected, o.id])
+                : onChange(on ? null : o.id)
+            }
           >
             <span className={`size-2 ${COLOR_DOT[o.color ?? ""] ?? "bg-hair"}`} aria-hidden="true" />
             {localName(o.name, o.labels, lang)}
@@ -296,7 +346,14 @@ function MultiText({ f, value, onChange, autoFocus, id }: EditorProps) {
   );
 }
 
-type EditorProps = { f: FieldView; value: unknown; onChange: (v: unknown) => void; autoFocus?: boolean; id?: string; baseCurrency?: string };
+type EditorProps = {
+  f: FieldView;
+  value: unknown;
+  onChange: (v: unknown) => void;
+  autoFocus?: boolean;
+  id?: string;
+  baseCurrency?: string;
+};
 
 /** Controllo adatto al tipo del campo. Il valore è nella forma accettata dall'API. */
 export function FieldEditor(p: EditorProps) {
@@ -331,10 +388,26 @@ export function FieldEditor(p: EditorProps) {
         </div>
       );
     case "date":
-      return <input id={id} className="field max-w-[200px] tabular" type="date" autoFocus={autoFocus} value={typeof value === "string" ? value : ""} onChange={(e) => onChange(e.target.value || null)} />;
+      return (
+        <input
+          id={id}
+          className="field max-w-[200px] tabular"
+          type="date"
+          autoFocus={autoFocus}
+          value={typeof value === "string" ? value : ""}
+          onChange={(e) => onChange(e.target.value || null)}
+        />
+      );
     case "datetime":
       return (
-        <input id={id} className="field max-w-[240px] tabular" type="datetime-local" autoFocus={autoFocus} value={toLocalInput(value)} onChange={(e) => onChange(fromLocalInput(e.target.value))} />
+        <input
+          id={id}
+          className="field max-w-[240px] tabular"
+          type="datetime-local"
+          autoFocus={autoFocus}
+          value={toLocalInput(value)}
+          onChange={(e) => onChange(fromLocalInput(e.target.value))}
+        />
       );
     case "integer":
     case "decimal":
@@ -355,7 +428,13 @@ export function FieldEditor(p: EditorProps) {
           className="field max-w-[200px] tabular"
           autoFocus={autoFocus}
           placeholder={tr("altro.fields.durationPlaceholder")}
-          value={typeof value === "number" ? fmtDuration(value, f.settings.hours_per_day) : typeof value === "string" ? value : ""}
+          value={
+            typeof value === "number"
+              ? fmtDuration(value, f.settings.hours_per_day)
+              : typeof value === "string"
+                ? value
+                : ""
+          }
           onChange={(e) => onChange(e.target.value || null)}
         />
       );
@@ -373,7 +452,13 @@ export function FieldEditor(p: EditorProps) {
             value={m.amount == null ? "" : String(m.amount)}
             onChange={(e) => {
               const a = num(e.target.value);
-              onChange(a == null || Number.isNaN(a) ? (e.target.value ? { amount: e.target.value, currency } : null) : { amount: a, currency });
+              onChange(
+                a == null || Number.isNaN(a)
+                  ? e.target.value
+                    ? { amount: e.target.value, currency }
+                    : null
+                  : { amount: a, currency },
+              );
             }}
           />
           <input
@@ -387,7 +472,15 @@ export function FieldEditor(p: EditorProps) {
       );
     }
     case "text":
-      return <textarea id={id} className="field min-h-24" autoFocus={autoFocus} value={typeof value === "string" ? value : ""} onChange={(e) => onChange(e.target.value)} />;
+      return (
+        <textarea
+          id={id}
+          className="field min-h-24"
+          autoFocus={autoFocus}
+          value={typeof value === "string" ? value : ""}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      );
     case "url":
     case "string":
       if (f.multi) return <MultiText {...p} />;
@@ -431,7 +524,8 @@ export type ReadOnlyReason = "closed" | "approval" | "frozen";
 /** Il motivo, senza guardare i permessi della persona (serve ai pannelli e al server-side dell'interfaccia). */
 export function readOnlyReason(detail: ElementDetail): ReadOnlyReason | null {
   if (isClosedElement(detail)) return "closed";
-  if (detail.element.type === "business_request" && detail.approvals.some((r) => r.status === "pending")) return "approval";
+  if (detail.element.type === "business_request" && detail.approvals.some((r) => r.status === "pending"))
+    return "approval";
   if (detail.frozen) return "frozen";
   return null;
 }
@@ -482,7 +576,8 @@ export function EditLink({ onClick, label, on = true }: { onClick: () => void; l
 }
 
 /** Il segno dei campi che si cambiano con un clic: sottolineatura tratteggiata al passaggio e al fuoco. */
-export const CLICK_TO_EDIT = "underline-offset-4 hover:underline hover:decoration-dashed focus-visible:underline focus-visible:decoration-dashed";
+export const CLICK_TO_EDIT =
+  "underline-offset-4 hover:underline hover:decoration-dashed focus-visible:underline focus-visible:decoration-dashed";
 
 /** Salva un campo dell'elemento e aggiorna le viste. */
 export function useSaveField(detail: ElementDetail) {
@@ -520,7 +615,10 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
     setEditing(true);
   };
   // La modifica d'ufficio resta con la conferma: lì il clic in più è voluto.
-  const instant = !f.multi && !f.locked?.by_admin && (f.data_type === "enum" || f.data_type === "version" || f.data_type === "boolean");
+  const instant =
+    !f.multi &&
+    !f.locked?.by_admin &&
+    (f.data_type === "enum" || f.data_type === "version" || f.data_type === "boolean");
   // ask: se la scelta cambia il processo o chiude qualcosa il server non la salva e dice che cosa succede; si conferma.
   const store = (v: unknown, confirmed = false) => {
     setDraft(v);
@@ -536,7 +634,16 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
     if (isEmpty(v) || v === f.value) return setEditing(false);
     store(v);
   };
-  if (editing && effects) return <ConfermaEffetti name={f.name} effects={effects} busy={save.isPending} onConfirm={() => store(draft, true)} onCancel={() => setEditing(false)} />;
+  if (editing && effects)
+    return (
+      <ConfermaEffetti
+        name={f.name}
+        effects={effects}
+        busy={save.isPending}
+        onConfirm={() => store(draft, true)}
+        onCancel={() => setEditing(false)}
+      />
+    );
   if (!editing) {
     // Un valore con link (indirizzo web, elemento) non sta dentro il pulsante: link e pulsante annidati non si
     // usano con la tastiera né col lettore di schermo (axe, nested-interactive). Il pulsante gli sta accanto.
@@ -594,13 +701,19 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
         </span>
       )}
       <span className="flex gap-2">
-        {!instant && <button className="btn btn-primary py-1" disabled={save.isPending}>{tr("altro.fields.save")}</button>}
+        {!instant && (
+          <button className="btn btn-primary py-1" disabled={save.isPending}>
+            {tr("altro.fields.save")}
+          </button>
+        )}
         {instant && !f.required_now && !isEmpty(f.value) && (
           <button type="button" className="btn py-1" disabled={save.isPending} onClick={() => store(null)}>
             {tr("altro.fields.clear")}
           </button>
         )}
-        <button type="button" className="btn py-1" onClick={() => setEditing(false)}>{tr("altro.fields.cancel")}</button>
+        <button type="button" className="btn py-1" onClick={() => setEditing(false)}>
+          {tr("altro.fields.cancel")}
+        </button>
       </span>
       <BloccoErrore error={save.error} elementKey={refKey} />
     </form>
@@ -608,7 +721,19 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
 }
 
 /** La scelta cambia il processo o chiude qualcosa: si dice che cosa succede e si conferma. Esc e «Annulla» lasciano tutto com'è. */
-function ConfermaEffetti({ name, effects, busy, onConfirm, onCancel }: { name: string; effects: ChangeEffects; busy: boolean; onConfirm: () => void; onCancel: () => void }) {
+function ConfermaEffetti({
+  name,
+  effects,
+  busy,
+  onConfirm,
+  onCancel,
+}: {
+  name: string;
+  effects: ChangeEffects;
+  busy: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
   const cancel = useRef<HTMLButtonElement>(null);
   useEffect(() => cancel.current?.focus(), []);
   const title = tr("altro.fields.effetti.title", { name });
@@ -625,17 +750,42 @@ function ConfermaEffetti({ name, effects, busy, onConfirm, onCancel }: { name: s
         }
       }}
     >
-      <p className="m-0 font-semibold" role="status">{title}</p>
+      <p className="m-0 font-semibold" role="status">
+        {title}
+      </p>
       <ul className="m-0 flex list-disc flex-col gap-0.5 pl-4">
-        {effects.process_to && <li>{tr("altro.fields.effetti.process", { from: effects.process_from ?? "", to: effects.process_to })}</li>}
-        {effects.phase_to && <li>{tr("altro.fields.effetti.phase", { from: effects.phase_from ?? "", to: effects.phase_to })}</li>}
-        {!!effects.reviews?.length && <li>{tr("altro.fields.effetti.reviews", { count: effects.reviews.length, names: effects.reviews.join(", ") })}</li>}
-        {!!effects.documents?.length && <li>{tr("altro.fields.effetti.documents", { count: effects.documents.length, names: effects.documents.join(", ") })}</li>}
-        {!!effects.phases?.length && <li>{tr("altro.fields.effetti.phases", { count: effects.phases.length, names: effects.phases.join(", ") })}</li>}
+        {effects.process_to && (
+          <li>{tr("altro.fields.effetti.process", { from: effects.process_from ?? "", to: effects.process_to })}</li>
+        )}
+        {effects.phase_to && (
+          <li>{tr("altro.fields.effetti.phase", { from: effects.phase_from ?? "", to: effects.phase_to })}</li>
+        )}
+        {!!effects.reviews?.length && (
+          <li>
+            {tr("altro.fields.effetti.reviews", { count: effects.reviews.length, names: effects.reviews.join(", ") })}
+          </li>
+        )}
+        {!!effects.documents?.length && (
+          <li>
+            {tr("altro.fields.effetti.documents", {
+              count: effects.documents.length,
+              names: effects.documents.join(", "),
+            })}
+          </li>
+        )}
+        {!!effects.phases?.length && (
+          <li>
+            {tr("altro.fields.effetti.phases", { count: effects.phases.length, names: effects.phases.join(", ") })}
+          </li>
+        )}
       </ul>
       <span className="flex flex-wrap gap-2">
-        <button type="button" className="btn btn-primary py-1" disabled={busy} onClick={onConfirm}>{tr("altro.fields.effetti.confirm")}</button>
-        <button ref={cancel} type="button" className="btn py-1" disabled={busy} onClick={onCancel}>{tr("altro.fields.cancel")}</button>
+        <button type="button" className="btn btn-primary py-1" disabled={busy} onClick={onConfirm}>
+          {tr("altro.fields.effetti.confirm")}
+        </button>
+        <button ref={cancel} type="button" className="btn py-1" disabled={busy} onClick={onCancel}>
+          {tr("altro.fields.cancel")}
+        </button>
       </span>
     </div>
   );
@@ -700,7 +850,18 @@ export function ComputedField({ f, detail, canEdit }: { f: FieldView; detail: El
           className="flex flex-col gap-1.5 py-1"
           onSubmit={(e) => {
             e.preventDefault();
-            save.mutate({ fields: { [f.key]: { override: true, value: formula?.kind === "percent" ? Number(value.replace(",", ".")) : value, reason } } }, { onSuccess: () => setForcing(false) });
+            save.mutate(
+              {
+                fields: {
+                  [f.key]: {
+                    override: true,
+                    value: formula?.kind === "percent" ? Number(value.replace(",", ".")) : value,
+                    reason,
+                  },
+                },
+              },
+              { onSuccess: () => setForcing(false) },
+            );
           }}
           onKeyDown={(e) => {
             if (e.key === "Escape") {
@@ -712,24 +873,51 @@ export function ComputedField({ f, detail, canEdit }: { f: FieldView; detail: El
           <label className="flex flex-col gap-1" htmlFor={id}>
             <span className="label">{tr("scheda.calcolato.forcedValue")}</span>
             {formula?.kind === "percent" ? (
-              <input id={id} className="field" inputMode="decimal" required autoFocus value={value} onChange={(e) => setValue(e.target.value)} />
+              <input
+                id={id}
+                className="field"
+                inputMode="decimal"
+                required
+                autoFocus
+                value={value}
+                onChange={(e) => setValue(e.target.value)}
+              />
             ) : (
-              <Select id={id} className="field" required autoFocus value={value} onChange={(e) => setValue(e.target.value)}>
+              <Select
+                id={id}
+                className="field"
+                required
+                autoFocus
+                value={value}
+                onChange={(e) => setValue(e.target.value)}
+              >
                 <option value="">—</option>
                 {(formula?.options ?? []).map((o) => (
-                  <option key={o} value={o}>{o}</option>
+                  <option key={o} value={o}>
+                    {o}
+                  </option>
                 ))}
               </Select>
             )}
           </label>
           <label className="flex flex-col gap-1">
             <span className="label">{tr("scheda.calcolato.reason")}</span>
-            <textarea className="field min-h-16" required maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+            <textarea
+              className="field min-h-16"
+              required
+              maxLength={500}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
             <span className="text-[12px] text-muted">{tr("scheda.calcolato.reasonHint")}</span>
           </label>
           <span className="flex gap-2">
-            <button className="btn btn-primary py-1" disabled={save.isPending || !value.trim() || !reason.trim()}>{tr("scheda.calcolato.confirm")}</button>
-            <button type="button" className="btn py-1" onClick={() => setForcing(false)}>{tr("altro.fields.cancel")}</button>
+            <button className="btn btn-primary py-1" disabled={save.isPending || !value.trim() || !reason.trim()}>
+              {tr("scheda.calcolato.confirm")}
+            </button>
+            <button type="button" className="btn py-1" onClick={() => setForcing(false)}>
+              {tr("altro.fields.cancel")}
+            </button>
           </span>
         </form>
       )}
@@ -746,7 +934,8 @@ export function FieldLabel({ f }: { f: FieldView }) {
         {f.name}
         {(f.required_now || f.required) && (
           <span className="text-flag" title={tr("altro.fields.required")} aria-label={tr("altro.fields.requiredLower")}>
-            {" "}*
+            {" "}
+            *
           </span>
         )}
       </span>
@@ -768,7 +957,17 @@ export function groupBySection(fields: FieldView[]): [string, FieldView[]][] {
 }
 
 /** Campi personalizzati dell'elemento, raggruppati per sezione, con la modifica sul posto. */
-export function CustomFields({ detail, only, emptyNote = true, compact }: { detail: ElementDetail; only?: number; emptyNote?: boolean; compact?: number }) {
+export function CustomFields({
+  detail,
+  only,
+  emptyNote = true,
+  compact,
+}: {
+  detail: ElementDetail;
+  only?: number;
+  emptyNote?: boolean;
+  compact?: number;
+}) {
   const canEdit = useCanEditData(detail);
   const [allShown, setAllShown] = useState(false);
   let fields = (detail.custom_fields ?? []).filter((f) => f.visible);
@@ -788,14 +987,21 @@ export function CustomFields({ detail, only, emptyNote = true, compact }: { deta
     if (!emptyNote) return null;
     // Rischio, incidente, controllo, BIA…: i dati stanno in una scheda, il pannello lo dice e ci porta.
     const ty = detail.element.type;
-    if (only == null && hasDataElsewhere(ty)) return <CampiAltrove type={ty} refKey={detail.element.key || detail.element.id} />;
+    if (only == null && hasDataElsewhere(ty))
+      return <CampiAltrove type={ty} refKey={detail.element.key || detail.element.id} />;
     return <p className="m-0 text-[12.5px] text-muted">{tr("altro.fields.none")}</p>;
   }
   const groups = groupBySection(fields);
   return (
     <div className="flex flex-col gap-3">
       {folded && (
-        <button type="button" className="touch-44 self-start text-[12.5px] text-accent underline" aria-expanded={allShown} onClick={() => setAllShown(!allShown)} data-testid="campi-mostra-tutti">
+        <button
+          type="button"
+          className="touch-44 self-start text-[12.5px] text-accent underline"
+          aria-expanded={allShown}
+          onClick={() => setAllShown(!allShown)}
+          data-testid="campi-mostra-tutti"
+        >
           {allShown ? tr("altro.fields.showLess") : tr("altro.fields.showAll", { count: total })}
         </button>
       )}
@@ -818,13 +1024,17 @@ export function CustomFields({ detail, only, emptyNote = true, compact }: { deta
                   </dt>
                   <dd className="m-0 min-w-0 border-b border-hair py-1">
                     {only != null ? (
-                      <span className="flex min-h-7 items-center"><FieldValue f={f} /></span>
+                      <span className="flex min-h-7 items-center">
+                        <FieldValue f={f} />
+                      </span>
                     ) : f.data_type === "computed" ? (
                       <ComputedField f={f} detail={detail} canEdit={canEdit} />
                     ) : (
                       <InlineField f={f} detail={detail} canEdit={canEdit} />
                     )}
-                    {missing && <span className="block text-[11.5px] font-semibold text-flag">{tr("altro.fields.toFill")}</span>}
+                    {missing && (
+                      <span className="block text-[11.5px] font-semibold text-flag">{tr("altro.fields.toFill")}</span>
+                    )}
                   </dd>
                 </div>
               );
@@ -879,7 +1089,10 @@ export function CustomFieldsForm({
   return (
     <>
       {groupBySection(shown).map(([section, list]) => (
-        <fieldset key={section} className="m-0 grid grid-cols-1 gap-x-8 gap-y-5 border-0 border-t border-hair p-0 pt-4 md:col-span-2 md:grid-cols-2">
+        <fieldset
+          key={section}
+          className="m-0 grid grid-cols-1 gap-x-8 gap-y-5 border-0 border-t border-hair p-0 pt-4 md:col-span-2 md:grid-cols-2"
+        >
           {section && <legend className="label float-left mb-1 w-full p-0 md:col-span-2">{section}</legend>}
           {list.map((f) => {
             const id = `campo-${f.key}`;

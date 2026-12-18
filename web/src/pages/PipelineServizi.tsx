@@ -7,7 +7,12 @@ import { contestoApi, type ObservedCheck, type ServicePipelines, type WorkflowVi
 import { tr } from "../i18n/core";
 import { ErrorNote, Loading, SectionTitle, ago } from "../ui";
 
-const OUTCOME_TONE: Record<string, string> = { passed: "text-ok", failed: "font-semibold text-danger", skipped: "text-muted", not_run: "text-muted" };
+const OUTCOME_TONE: Record<string, string> = {
+  passed: "text-ok",
+  failed: "font-semibold text-danger",
+  skipped: "text-muted",
+  not_run: "text-muted",
+};
 
 export function ServicePipelinesSection({ refKey }: { refKey: string }) {
   const q = useQuery({ queryKey: ["dso-pipelines", refKey], queryFn: () => contestoApi.pipelines(refKey) });
@@ -16,11 +21,17 @@ export function ServicePipelinesSection({ refKey }: { refKey: string }) {
   const services = q.data.services;
   if (services.length === 0) return null;
   return (
-    <section className="flex min-w-0 flex-col gap-3" aria-label={tr("contesto.pipeline.titolo")} data-testid="pipeline-servizi">
+    <section
+      className="flex min-w-0 flex-col gap-3"
+      aria-label={tr("contesto.pipeline.titolo")}
+      data-testid="pipeline-servizi"
+    >
       <SectionTitle>{tr("contesto.pipeline.titolo")}</SectionTitle>
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("contesto.pipeline.aiuto")}</p>
       <ul className="m-0 flex list-none flex-col p-0">
-        {services.map((s) => <ServiceBlock key={s.id} s={s} />)}
+        {services.map((s) => (
+          <ServiceBlock key={s.id} s={s} />
+        ))}
       </ul>
     </section>
   );
@@ -50,15 +61,23 @@ function Workflows({ s }: { s: ServicePipelines }) {
     return (
       <p className="m-0 text-[13px] text-flag" data-testid="workflow-non-leggibili">
         {tr("contesto.pipeline.non_leggibili")}{" "}
-        <span className="text-muted">{s.workflows_reason === "not_found" ? tr("contesto.pipeline.non_leggibili_repo") : tr("contesto.pipeline.non_leggibili_permesso")}</span>
+        <span className="text-muted">
+          {s.workflows_reason === "not_found"
+            ? tr("contesto.pipeline.non_leggibili_repo")
+            : tr("contesto.pipeline.non_leggibili_permesso")}
+        </span>
       </p>
     );
   }
-  if (s.workflows_status === "unknown") return <p className="m-0 text-[13px] text-muted">{tr("contesto.pipeline.non_letti")}</p>;
-  if (s.workflows.length === 0) return <p className="m-0 text-[13px] text-muted">{tr("contesto.pipeline.nessun_workflow")}</p>;
+  if (s.workflows_status === "unknown")
+    return <p className="m-0 text-[13px] text-muted">{tr("contesto.pipeline.non_letti")}</p>;
+  if (s.workflows.length === 0)
+    return <p className="m-0 text-[13px] text-muted">{tr("contesto.pipeline.nessun_workflow")}</p>;
   return (
     <ul className="m-0 flex list-none flex-col p-0">
-      {s.workflows.map((w) => <WorkflowRow key={w.path + w.name} w={w} />)}
+      {s.workflows.map((w) => (
+        <WorkflowRow key={w.path + w.name} w={w} />
+      ))}
     </ul>
   );
 }
@@ -68,13 +87,22 @@ function WorkflowRow({ w }: { w: WorkflowView }) {
   return (
     <li className="flex min-w-0 flex-col gap-0.5 border-b border-hair py-1.5 text-[13.5px]" data-testid="workflow">
       <span className="flex flex-wrap items-baseline gap-x-2">
-        {w.url ? <a href={w.url} target="_blank" rel="noopener noreferrer" className="font-medium">{w.name}</a> : <span className="font-medium">{w.name}</span>}
+        {w.url ? (
+          <a href={w.url} target="_blank" rel="noopener noreferrer" className="font-medium">
+            {w.name}
+          </a>
+        ) : (
+          <span className="font-medium">{w.name}</span>
+        )}
         {w.path && <span className="break-all font-mono text-[12px] text-muted">{w.path}</span>}
-        {off && <span className="border border-fg px-1 text-[11px] font-semibold">{tr("contesto.pipeline.disattivato")}</span>}
+        {off && (
+          <span className="border border-fg px-1 text-[11px] font-semibold">{tr("contesto.pipeline.disattivato")}</span>
+        )}
       </span>
       {w.triggers.length > 0 && (
         <span className="text-[12.5px]">
-          <span className="text-muted">{tr("contesto.pipeline.si_avvia")}</span> <span className="font-mono">{w.triggers.join(", ")}</span>
+          <span className="text-muted">{tr("contesto.pipeline.si_avvia")}</span>{" "}
+          <span className="font-mono">{w.triggers.join(", ")}</span>
         </span>
       )}
       {w.jobs.length > 0 && (
@@ -82,7 +110,9 @@ function WorkflowRow({ w }: { w: WorkflowView }) {
           <span className="text-muted">{tr("contesto.pipeline.job")}</span> {w.jobs.join(" · ")}
         </span>
       )}
-      {w.triggers.length === 0 && w.jobs.length === 0 && <span className="text-[12px] text-muted">{tr("contesto.pipeline.senza_dettagli")}</span>}
+      {w.triggers.length === 0 && w.jobs.length === 0 && (
+        <span className="text-[12px] text-muted">{tr("contesto.pipeline.senza_dettagli")}</span>
+      )}
     </li>
   );
 }
@@ -96,11 +126,21 @@ function Checks({ checks, runs }: { checks: ObservedCheck[]; runs: number }) {
           const link = c.url || c.run_url;
           const outcome = ["passed", "failed", "skipped", "not_run"].includes(c.outcome) ? c.outcome : "not_run";
           return (
-            <li key={c.name} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1 text-[13.5px]" data-testid="esito-controllo">
+            <li
+              key={c.name}
+              className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1 text-[13.5px]"
+              data-testid="esito-controllo"
+            >
               <span className="min-w-[120px] font-medium">{c.name}</span>
-              <span className={OUTCOME_TONE[outcome]}>{tr(`aderenza.osservata.esito.${outcome}` as "aderenza.osservata.esito.passed")}</span>
+              <span className={OUTCOME_TONE[outcome]}>
+                {tr(`aderenza.osservata.esito.${outcome}` as "aderenza.osservata.esito.passed")}
+              </span>
               <span className="text-[12px] text-muted tabular">{ago(c.at)}</span>
-              {link && <a href={link} target="_blank" rel="noopener noreferrer" className="text-[12.5px]">{tr("aderenza.osservata.apri_esecuzione")}</a>}
+              {link && (
+                <a href={link} target="_blank" rel="noopener noreferrer" className="text-[12.5px]">
+                  {tr("aderenza.osservata.apri_esecuzione")}
+                </a>
+              )}
             </li>
           );
         })}

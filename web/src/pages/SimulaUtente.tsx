@@ -68,7 +68,13 @@ function SimulaBar({ me }: { me: Me }) {
   const t = useT();
   const by = me.impersonated_by!;
   // Chi è la persona per Regia: la stessa lettura di «Da fare» (un fornitore non la può fare: resta il tipo).
-  const profilo = useQuery({ queryKey: ["me", "profilo"], queryFn: dafareApi.profile, enabled: !!me.active_tenant, staleTime: 5 * 60_000, retry: false });
+  const profilo = useQuery({
+    queryKey: ["me", "profilo"],
+    queryFn: dafareApi.profile,
+    enabled: !!me.active_tenant,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
   const names = profileNames(profilo.data?.profiles ?? [], profilo.data?.bodies ?? []);
   const what = names.length > 0 ? names.slice(0, 3).join(", ") : typeLabel(me.active_tenant?.member_type ?? "standard");
   const stop = useMutation({ mutationFn: simulaApi.stop, onSuccess: restart });
@@ -97,18 +103,38 @@ function SimulaBar({ me }: { me: Me }) {
           </strong>
           <span className="text-muted">{t("simula.bar.as")}</span>{" "}
           <strong className="[overflow-wrap:anywhere]">{me.display_name}</strong>
-          <span className="block truncate text-[12px] text-muted md:max-w-[340px]" data-testid="simula-barra-profili">{what}</span>
+          <span className="block truncate text-[12px] text-muted md:max-w-[340px]" data-testid="simula-barra-profili">
+            {what}
+          </span>
         </span>
       </span>
       <span className="flex w-full shrink-0 items-center gap-1.5 md:w-auto">
-        {!by.read_only && <button type="button" className="btn flex-1 justify-center py-1 md:flex-none" aria-haspopup="dialog" data-testid="simula-cambia" onClick={() => openSimula()}>
-          {t("simula.bar.change")}
-        </button>}
-        <button type="button" className="btn btn-primary flex-1 justify-center py-1 md:flex-none" disabled={stop.isPending} data-testid="simula-torna" onClick={() => stop.mutate()}>
+        {!by.read_only && (
+          <button
+            type="button"
+            className="btn flex-1 justify-center py-1 md:flex-none"
+            aria-haspopup="dialog"
+            data-testid="simula-cambia"
+            onClick={() => openSimula()}
+          >
+            {t("simula.bar.change")}
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn btn-primary flex-1 justify-center py-1 md:flex-none"
+          disabled={stop.isPending}
+          data-testid="simula-torna"
+          onClick={() => stop.mutate()}
+        >
           {t("simula.bar.back", { name: by.display_name.split(/\s+/)[0] || by.display_name })}
         </button>
       </span>
-      {stop.error && <span className="basis-full"><ErrorNote error={stop.error} /></span>}
+      {stop.error && (
+        <span className="basis-full">
+          <ErrorNote error={stop.error} />
+        </span>
+      )}
     </div>
   );
 }
@@ -132,7 +158,8 @@ function SimulaDialog({ preselect }: { preselect?: string }) {
   // I profili presenti tra le persone, per il filtro: «fammi vedere chi è della sicurezza».
   const profiles = useMemo(() => {
     const seen = new Map<string, string>();
-    for (const p of items) for (const k of p.profiles) if (!seen.has(k) && profileLabel(k)) seen.set(k, profileLabel(k)!);
+    for (const p of items)
+      for (const k of p.profiles) if (!seen.has(k) && profileLabel(k)) seen.set(k, profileLabel(k)!);
     return [...seen.entries()].sort((a, b) => a[1].localeCompare(b[1]));
   }, [items]);
   const shown = useMemo(() => {
@@ -140,17 +167,38 @@ function SimulaDialog({ preselect }: { preselect?: string }) {
     return items.filter((p) => {
       if (profile && !p.profiles.includes(profile)) return false;
       if (words.length === 0) return true;
-      const hay = [p.display_name, p.email, summary(p), p.supplier ?? "", ...p.roles.map((r) => r.name), ...p.groups, ...p.teams, ...p.bodies.map((b) => b.name), ...p.units.map((u) => u.name)]
+      const hay = [
+        p.display_name,
+        p.email,
+        summary(p),
+        p.supplier ?? "",
+        ...p.roles.map((r) => r.name),
+        ...p.groups,
+        ...p.teams,
+        ...p.bodies.map((b) => b.name),
+        ...p.units.map((u) => u.name),
+      ]
         .join(" ")
         .toLowerCase();
       return words.every((w) => hay.includes(w));
     });
   }, [items, query, profile]);
-  const selected = shown.find((p) => p.member_id === picked) ?? (window.matchMedia("(min-width: 768px)").matches ? shown[0] : undefined);
+  const selected =
+    shown.find((p) => p.member_id === picked) ??
+    (window.matchMedia("(min-width: 768px)").matches ? shown[0] : undefined);
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-fg/30 md:items-center" onMouseDown={(e) => e.target === e.currentTarget && closeSimula()}>
-      <div role="dialog" aria-modal="true" aria-label={t("simula.title")} data-testid="simula-finestra" className="flex max-h-[90dvh] w-full flex-col gap-3 border-t-2 border-rule bg-bg p-4 md:h-[620px] md:w-[900px] md:max-w-[calc(100vw-2rem)] md:border-2">
+    <div
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-fg/30 md:items-center"
+      onMouseDown={(e) => e.target === e.currentTarget && closeSimula()}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("simula.title")}
+        data-testid="simula-finestra"
+        className="flex max-h-[90dvh] w-full flex-col gap-3 border-t-2 border-rule bg-bg p-4 md:h-[620px] md:w-[900px] md:max-w-[calc(100vw-2rem)] md:border-2"
+      >
         <div className="flex items-baseline justify-between gap-3">
           <span className="flex items-center gap-2">
             <h2 className="m-0 text-[17px] font-bold">{t("simula.title")}</h2>
@@ -172,10 +220,17 @@ function SimulaDialog({ preselect }: { preselect?: string }) {
             onChange={(e) => setQuery(e.target.value)}
           />
           {profiles.length > 1 && (
-            <Select aria-label={t("simula.filter.label")} className="field basis-52" value={profile} onChange={(e) => setProfile(e.target.value)}>
+            <Select
+              aria-label={t("simula.filter.label")}
+              className="field basis-52"
+              value={profile}
+              onChange={(e) => setProfile(e.target.value)}
+            >
               <option value="">{t("simula.filter.all")}</option>
               {profiles.map(([k, name]) => (
-                <option key={k} value={k}>{name}</option>
+                <option key={k} value={k}>
+                  {name}
+                </option>
               ))}
             </Select>
           )}
@@ -188,7 +243,10 @@ function SimulaDialog({ preselect }: { preselect?: string }) {
           <p className="m-0 text-[13.5px]">{t("simula.none")}</p>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col gap-4 md:flex-row">
-            <ul className="m-0 flex min-h-0 list-none flex-col overflow-y-auto p-0 md:w-[330px] md:shrink-0 md:border-r md:border-hair md:pr-3" aria-label={t("simula.list")}>
+            <ul
+              className="m-0 flex min-h-0 list-none flex-col overflow-y-auto p-0 md:w-[330px] md:shrink-0 md:border-r md:border-hair md:pr-3"
+              aria-label={t("simula.list")}
+            >
               {shown.length === 0 && <li className="py-2 text-[13.5px] text-muted">{t("simula.empty")}</li>}
               {shown.map((p) => {
                 const on = selected?.member_id === p.member_id;
@@ -199,13 +257,19 @@ function SimulaDialog({ preselect }: { preselect?: string }) {
                       aria-pressed={on}
                       data-testid="simula-persona"
                       className={`flex min-h-11 w-full items-center gap-2.5 px-2 py-2 text-left hover:bg-sel ${on ? "bg-sel" : ""}`}
-                      onClick={() => setPicked(on && !window.matchMedia("(min-width: 768px)").matches ? undefined : p.member_id)}
+                      onClick={() =>
+                        setPicked(on && !window.matchMedia("(min-width: 768px)").matches ? undefined : p.member_id)
+                      }
                     >
                       <Avatar name={p.display_name} className="size-7 text-[11px]" />
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="font-semibold [overflow-wrap:anywhere]">
                           {p.display_name}
-                          {p.current && <span className="ml-1.5 text-[12px] font-normal text-muted">· {t("simula.current.short")}</span>}
+                          {p.current && (
+                            <span className="ml-1.5 text-[12px] font-normal text-muted">
+                              · {t("simula.current.short")}
+                            </span>
+                          )}
                         </span>
                         <span className="truncate text-[12.5px] text-muted">{summary(p)}</span>
                       </span>
@@ -241,7 +305,13 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-function PersonCard({ p, start }: { p: SimulaPerson; start: { mutate: (input: { member_id: string; read_only: boolean }) => void; isPending: boolean } }) {
+function PersonCard({
+  p,
+  start,
+}: {
+  p: SimulaPerson;
+  start: { mutate: (input: { member_id: string; read_only: boolean }) => void; isPending: boolean };
+}) {
   const t = useT();
   const names = profileNames(p.profiles, p.bodies);
   return (
@@ -251,21 +321,41 @@ function PersonCard({ p, start }: { p: SimulaPerson; start: { mutate: (input: { 
         <span className="text-[13px] [overflow-wrap:anywhere] text-muted">
           {p.email} · {typeLabel(p.member_type)}
         </span>
-        <span className="text-[12.5px] text-muted">{p.last_login_at ? t("simula.card.lastLogin", { when: ago(p.last_login_at) }) : t("simula.card.neverLogin")}</span>
+        <span className="text-[12.5px] text-muted">
+          {p.last_login_at ? t("simula.card.lastLogin", { when: ago(p.last_login_at) }) : t("simula.card.neverLogin")}
+        </span>
       </div>
       <div>
-        {!p.current && <button type="button" className="btn btn-primary touch-44" disabled={start.isPending} data-testid="simula-anteprima" onClick={() => start.mutate({ member_id: p.member_id, read_only: true })}>
-          {t("simula.preview")}
-        </button>}
+        {!p.current && (
+          <button
+            type="button"
+            className="btn btn-primary touch-44"
+            disabled={start.isPending}
+            data-testid="simula-anteprima"
+            onClick={() => start.mutate({ member_id: p.member_id, read_only: true })}
+          >
+            {t("simula.preview")}
+          </button>
+        )}
         {!p.current && <p className="my-2 text-[12.5px] text-muted">{t("simula.warning")}</p>}
-        <button type="button" className="btn touch-44" disabled={start.isPending || p.current} data-testid="simula-entra" onClick={() => start.mutate({ member_id: p.member_id, read_only: false })}>
+        <button
+          type="button"
+          className="btn touch-44"
+          disabled={start.isPending || p.current}
+          data-testid="simula-entra"
+          onClick={() => start.mutate({ member_id: p.member_id, read_only: false })}
+        >
           {p.current ? t("simula.current") : t("simula.enter", { name: p.display_name })}
         </button>
         {p.admin && !p.current && <p className="m-0 mt-1.5 text-[12.5px] text-muted">{t("simula.card.admin")}</p>}
       </div>
       <dl className="m-0 border-b border-hair">
         <Row label={t("simula.card.profiles")}>
-          {names.length > 0 ? <strong data-testid="simula-profili">{names.join(", ")}</strong> : <span className="text-muted">{t("simula.card.noProfiles")}</span>}
+          {names.length > 0 ? (
+            <strong data-testid="simula-profili">{names.join(", ")}</strong>
+          ) : (
+            <span className="text-muted">{t("simula.card.noProfiles")}</span>
+          )}
         </Row>
         {p.supplier && <Row label={t("simula.card.supplier")}>{p.supplier}</Row>}
         {p.roles.length > 0 && (
@@ -274,7 +364,9 @@ function PersonCard({ p, start }: { p: SimulaPerson; start: { mutate: (input: { 
               {p.roles.map((r, i) => (
                 <li key={`${r.name}-${r.via_group ?? ""}-${i}`}>
                   {r.name}
-                  {r.via_group && <span className="text-muted"> · {t("simula.card.viaGroup", { group: r.via_group })}</span>}
+                  {r.via_group && (
+                    <span className="text-muted"> · {t("simula.card.viaGroup", { group: r.via_group })}</span>
+                  )}
                 </li>
               ))}
             </ul>

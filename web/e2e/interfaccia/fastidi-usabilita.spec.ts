@@ -3,10 +3,23 @@
 // l'invio non resta «Modifiche salvate». Telefono a 375 px: chi arriva per decidere vede il titolo e i
 // pulsanti della decisione, e «+ Crea» non li copre.
 import { test, expect } from "@playwright/test";
-import { advance, apiAs, call, expectNoHorizontalScroll, login, mostraTuttoPortale, newRequest, uniq } from "../fixtures";
+import {
+  advance,
+  apiAs,
+  call,
+  expectNoHorizontalScroll,
+  login,
+  mostraTuttoPortale,
+  newRequest,
+  uniq,
+} from "../fixtures";
 import { budgetApprovato } from "../budget";
 
-test("portale: tornata da te in evidenza, motivo in vista e «Salva e invia» all'ultimo passo", async ({ page, playwright, baseURL }) => {
+test("portale: tornata da te in evidenza, motivo in vista e «Salva e invia» all'ultimo passo", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const ric = await apiAs(playwright, baseURL!, "richiedente");
   const title = uniq("Registro delle firme");
   const { id, key } = await newRequest(ric.req, title);
@@ -41,10 +54,16 @@ test("portale: tornata da te in evidenza, motivo in vista e «Salva e invia» al
   await expect(page.getByRole("button", { name: "Salva le modifiche" })).toBeVisible();
   // La domanda del rimando ha una risposta obbligatoria: senza, «Salva e invia» resta spento (C13).
   await expect(page.getByRole("button", { name: "Salva e invia" })).toBeDisabled();
-  await page.getByTestId("portale-risposta-rimando-modulo").getByRole("textbox").fill("Servono circa 300 firme al mese.");
+  await page
+    .getByTestId("portale-risposta-rimando-modulo")
+    .getByRole("textbox")
+    .fill("Servono circa 300 firme al mese.");
   await page.getByRole("button", { name: "Salva e invia" }).click();
   // Descrizione o unità mancanti: prima dell'invio il portale chiede conferma.
-  await page.getByRole("button", { name: "Invia lo stesso" }).click({ timeout: 2000 }).catch(() => undefined);
+  await page
+    .getByRole("button", { name: "Invia lo stesso" })
+    .click({ timeout: 2000 })
+    .catch(() => undefined);
 
   await expect(page.getByRole("status").filter({ hasText: "Richiesta inviata" })).toBeVisible();
   await expect(page.getByText("Modifiche salvate")).toHaveCount(0);
@@ -63,17 +82,27 @@ test("portale: tornata da te in evidenza, motivo in vista e «Salva e invia» al
 test.describe("telefono (375 px)", () => {
   test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
 
-  test("chi arriva per decidere vede il titolo e i pulsanti, e «+ Crea» non li copre", async ({ page, playwright, baseURL }) => {
+  test("chi arriva per decidere vede il titolo e i pulsanti, e «+ Crea» non li copre", async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
     const { req } = await apiAs(playwright, baseURL!, "richiedente");
     const title = uniq("Archivio dei verbali");
     const { id, key } = await newRequest(req, title);
     await req.dispose();
     const dm = await apiAs(playwright, baseURL!, "dm");
     await advance(dm.req, id, "Triage", "Valutazione");
-    await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, { estimate_low_cents: 2_000_000, estimate_high_cents: 3_000_000 });
+    await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, {
+      estimate_low_cents: 2_000_000,
+      estimate_high_cents: 3_000_000,
+    });
     await advance(dm.req, id, "Prioritizzazione");
     const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
-    await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" } });
+    await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
+      version: el.element.version,
+      fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
+    });
     await budgetApprovato(playwright, baseURL!, key);
     await advance(dm.req, id, "Approvazione");
     await dm.req.dispose();

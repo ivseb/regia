@@ -24,7 +24,8 @@ export default {
   "presidio.unknown": "Da verificare",
   "presidio.mine": "Solo i miei team",
   "presidio.last": "Ultimo esito per servizio",
-  "presidio.pipeHelp": "Ultima esecuzione ricevuta su qualsiasi ramo. Una data futura, assente o più vecchia di 8 giorni richiede una verifica. I dati si aggiornano ogni minuto.",
+  "presidio.pipeHelp":
+    "Ultima esecuzione ricevuta su qualsiasi ramo. Una data futura, assente o più vecchia di 8 giorni richiede una verifica. I dati si aggiornano ogni minuto.",
   "presidio.prod": "Ultimo deploy riuscito in produzione",
   "presidio.nothing": "Nessun risultato per questa selezione.",
   "presidio.runs": "Esecuzioni in 30 giorni",
@@ -32,7 +33,8 @@ export default {
   "presidio.time": "Durata media",
   "presidio.retry": "Commit con esiti discordanti",
   "presidio.recovery": "Dal rosso al verde",
-  "presidio.meaning": "Medie sugli ultimi 30 giorni. Durate solo se inviate. Il recupero misura il tempo fra due esecuzioni consecutive fallita e riuscita sullo stesso ramo. Esiti discordanti riguardano lo stesso commit sullo stesso ramo.",
+  "presidio.meaning":
+    "Medie sugli ultimi 30 giorni. Durate solo se inviate. Il recupero misura il tempo fra due esecuzioni consecutive fallita e riuscita sullo stesso ramo. Esiti discordanti riguardano lo stesso commit sullo stesso ramo.",
   "presidio.source": "Apri alla fonte",
   "presidio.check": "Controlli ricevuti",
   "presidio.required": "Controlli assenti o più deboli del previsto nella verifica della politica",
@@ -55,8 +57,10 @@ export default {
   "presidio.min": "min",
   "presidio.h": "h",
   "presidio.exposure": "Esposizione in produzione",
-  "presidio.units": "Una voce per rilievo e installazione sull’ultimo deploy riuscito. L’ultima scansione di ogni fonte conta una sola volta. Sono esclusi falsi positivi e componenti dichiarati non interessati.",
-  "presidio.rcount": "Installazioni da verificare per report assente, data futura, analisi oltre 8 giorni o impronta diversa",
+  "presidio.units":
+    "Una voce per rilievo e installazione sull’ultimo deploy riuscito. L’ultima scansione di ogni fonte conta una sola volta. Sono esclusi falsi positivi e componenti dichiarati non interessati.",
+  "presidio.rcount":
+    "Installazioni da verificare per report assente, data futura, analisi oltre 8 giorni o impronta diversa",
   "presidio.kev": "Sfruttate in attacchi (KEV)",
   "presidio.internet": "Su Internet",
   "presidio.overdue": "Oltre scadenza",
@@ -68,34 +72,44 @@ export default {
   "presidio.expiry": "Deroga fino al",
   "presidio.due": "Scadenza",
   "presidio.suppliers": "Fornitori e rischio residuo",
-  "presidio.supplierNote": "Portafoglio attuale di ciascun fornitore. Le applicazioni condivise compaiono per ciascun incarico attivo. I conteggi non attribuiscono responsabilità contrattuali.",
+  "presidio.supplierNote":
+    "Portafoglio attuale di ciascun fornitore. Le applicazioni condivise compaiono per ciascun incarico attivo. I conteggi non attribuiscono responsabilità contrattuali.",
   "presidio.serviceCount": "Servizi",
   "presidio.delivery": "Affidabilità delle consegne in produzione · ultimi 90 giorni",
   "presidio.episodes": "Episodi di deploy fallito",
   "presidio.pending": "Senza nuovo successo",
   "presidio.restore": "Tempo medio al deploy riuscito",
   "presidio.rework": "Rilavorazioni dichiarate",
-  "presidio.method": "Finestra fissa. Più errori consecutivi sullo stesso servizio e ambiente formano un episodio. La media usa solo gli episodi conclusi e misura il ritorno a un deploy riuscito. Il ripristino del servizio può avvenire in un altro momento.",
-  "presidio.reworkNote": "Quota minima sui deploy riusciti. Si conta solo una riconsegna con riferimento esplicito all’incidente nel campo rework_for. Zero dichiarazioni non esclude rilavorazioni.",
-  "presidio.riskNone": "Nessuna esposizione rilevata con questi filtri. Verifica anche le installazioni prive di analisi recenti.",
+  "presidio.method":
+    "Finestra fissa. Più errori consecutivi sullo stesso servizio e ambiente formano un episodio. La media usa solo gli episodi conclusi e misura il ritorno a un deploy riuscito. Il ripristino del servizio può avvenire in un altro momento.",
+  "presidio.reworkNote":
+    "Quota minima sui deploy riusciti. Si conta solo una riconsegna con riferimento esplicito all’incidente nel campo rework_for. Zero dichiarazioni non esclude rilavorazioni.",
+  "presidio.riskNone":
+    "Nessuna esposizione rilevata con questi filtri. Verifica anche le installazioni prive di analisi recenti.",
   "presidio.noInstall": "Nessun deploy di produzione confermato nel perimetro.",
   "presidio.events": "Versioni, controlli e autorizzazioni",
   "presidio.historyBtn": "Vedi le pipeline di questa applicazione",
   "presidio.security": "Apri le vulnerabilità",
   "presidio.unstamped": "Stato di esposizione non dichiarato",
-  "presidio.explain": "Prima i rilievi KEV. A parità contano rischio non accettato, esposizione Internet, funzione critica, scadenze, gravità critica e probabilità EPSS.",
+  "presidio.explain":
+    "Prima i rilievi KEV. A parità contano rischio non accettato, esposizione Internet, funzione critica, scadenze, gravità critica e probabilità EPSS.",
   "presidio.appRisk": "Produzione · esposizioni da gestire",
   "presidio.goal": "Scegli il tuo obiettivo",
   "presidio.observe": "Ricevere scansioni",
   "presidio.govern": "Governare le evidenze",
   "presidio.automate": "Automatizzare",
-  "presidio.observeNote": "Verifica le scansioni periodiche. Puoi inviare i report direttamente dalla pipeline, anche senza accesso al repository.",
-  "presidio.governNote": "Per ciascun servizio verifica scansione periodica, distinta dei componenti e report della versione rilasciata. Il team deve essere indicato.",
-  "presidio.automateNote": "Controlla tutti i cinque passi, incluse connessione e azioni. La selezione cambia la verifica di preparazione, senza attivare operazioni.",
+  "presidio.observeNote":
+    "Verifica le scansioni periodiche. Puoi inviare i report direttamente dalla pipeline, anche senza accesso al repository.",
+  "presidio.governNote":
+    "Per ciascun servizio verifica scansione periodica, distinta dei componenti e report della versione rilasciata. Il team deve essere indicato.",
+  "presidio.automateNote":
+    "Controlla tutti i cinque passi, incluse connessione e azioni. La selezione cambia la verifica di preparazione, senza attivare operazioni.",
   "presidio.missingTeam": "Assegna il team responsabile in Architettura",
-  "presidio.stepsNote": "Il riepilogo è relativo all’obiettivo selezionato. La matrice mostra anche gli altri passi per chi vuole proseguire.",
+  "presidio.stepsNote":
+    "Il riepilogo è relativo all’obiettivo selezionato. La matrice mostra anche gli altri passi per chi vuole proseguire.",
   "presidio.dry": "Prima di pubblicare",
-  "presidio.dryNote": "Applicazioni con controlli insufficienti o senza evidenze nella simulazione. I piani aperti sul loro perimetro richiedono una verifica. Nessun blocco viene applicato da questa anteprima.",
+  "presidio.dryNote":
+    "Applicazioni con controlli insufficienti o senza evidenze nella simulazione. I piani aperti sul loro perimetro richiedono una verifica. Nessun blocco viene applicato da questa anteprima.",
   "presidio.affected": "Applicazioni da verificare",
   "presidio.plans": "Rilasci pianificati",
   "presidio.teams": "Team responsabili",
@@ -104,8 +118,10 @@ export default {
   "presidio.second": "Prima del rilascio",
   "presidio.third": "Solo dopo la verifica",
   "presidio.send": "Prova il collegamento, invia la scansione periodica e verifica la ricevuta per servizio.",
-  "presidio.verify": "Invia controlli, distinta dei componenti e report della versione. Simula le regole prima di renderle bloccanti.",
-  "presidio.enable": "Abilita le azioni autorizzate per il singolo servizio. Una ricevuta da sola non abilita correzioni automatiche.",
+  "presidio.verify":
+    "Invia controlli, distinta dei componenti e report della versione. Simula le regole prima di renderle bloccanti.",
+  "presidio.enable":
+    "Abilita le azioni autorizzate per il singolo servizio. Una ricevuta da sola non abilita correzioni automatiche.",
   "presidio.commit": "Richiedi servizio e commit esatti",
   "presidio.checkAge": "Età massima dei controlli in giorni · 0 senza limite",
   "presidio.firstPage": "Prima pagina",

@@ -49,13 +49,65 @@ function lex(s: string): Tok[] {
 
 const SORT = new Set(["ordina", "ordinamento", "sort", "order"]);
 const BY = new Set(["per", "by"]);
-const DIR = new Set(["asc", "desc", "crescente", "decrescente", "ascendente", "discendente", "ascending", "descending"]);
+const DIR = new Set([
+  "asc",
+  "desc",
+  "crescente",
+  "decrescente",
+  "ascendente",
+  "discendente",
+  "ascending",
+  "descending",
+]);
 const OR = new Set(["oppure", "or"]);
 const KEYWORDS = new Set([
-  "me", "io", "mine", "oggi", "ieri", "domani", "settimana", "mese", "anno", "today", "yesterday", "tomorrow", "week", "month", "year",
-  "aperta", "aperte", "aperto", "aperti", "chiusa", "chiuse", "chiuso", "chiusi", "open", "closed", "resolved", "unresolved",
-  "vuoto", "vuota", "assente", "nessuno", "nessuna", "empty", "none", "null", "presente", "qualsiasi", "present", "any", "set",
-  "sì", "si", "no", "vero", "falso", "true", "false",
+  "me",
+  "io",
+  "mine",
+  "oggi",
+  "ieri",
+  "domani",
+  "settimana",
+  "mese",
+  "anno",
+  "today",
+  "yesterday",
+  "tomorrow",
+  "week",
+  "month",
+  "year",
+  "aperta",
+  "aperte",
+  "aperto",
+  "aperti",
+  "chiusa",
+  "chiuse",
+  "chiuso",
+  "chiusi",
+  "open",
+  "closed",
+  "resolved",
+  "unresolved",
+  "vuoto",
+  "vuota",
+  "assente",
+  "nessuno",
+  "nessuna",
+  "empty",
+  "none",
+  "null",
+  "presente",
+  "qualsiasi",
+  "present",
+  "any",
+  "set",
+  "sì",
+  "si",
+  "no",
+  "vero",
+  "falso",
+  "true",
+  "false",
 ]);
 const OFFSET = /^[+-]\d{1,4}[gdswmay]$/i;
 
@@ -78,7 +130,12 @@ function paintValue(t: Tok, out: Segment[]) {
       out.push({ from, to: from + 2, paint: "punct" });
       from += 2;
     }
-    if (p) out.push({ from, to: from + p.length, paint: KEYWORDS.has(p.toLowerCase()) || OFFSET.test(p) ? "keyword" : "value" });
+    if (p)
+      out.push({
+        from,
+        to: from + p.length,
+        paint: KEYWORDS.has(p.toLowerCase()) || OFFSET.test(p) ? "keyword" : "value",
+      });
     from += p.length;
   });
 }
@@ -107,7 +164,8 @@ export function paint(s: string): Segment[] {
       else if (next?.kind === "word" && BY.has(next.text.toLowerCase()) && toks[i + 2]?.kind === "colon") head = 3;
     }
     if (head) {
-      for (let k = 0; k < head; k++) out.push({ from: toks[i + k].from, to: toks[i + k].to, paint: k === head - 1 ? "punct" : "keyword" });
+      for (let k = 0; k < head; k++)
+        out.push({ from: toks[i + k].from, to: toks[i + k].to, paint: k === head - 1 ? "punct" : "keyword" });
       i += head - 1;
       mode = "sortField";
       continue;
@@ -145,7 +203,13 @@ export function paint(s: string): Segment[] {
         continue;
       }
       if (expect && (t.kind === "word" || t.kind === "quoted")) {
-        if (t.kind === "word" && /^(>=|<=|>|<|=)$/.test(t.text) && next && next.kind !== "colon" && next.kind !== "comma") {
+        if (
+          t.kind === "word" &&
+          /^(>=|<=|>|<|=)$/.test(t.text) &&
+          next &&
+          next.kind !== "colon" &&
+          next.kind !== "comma"
+        ) {
           out.push({ from: t.from, to: t.to, paint: "punct" });
           continue;
         }
@@ -284,7 +348,8 @@ export function QueryBar({ value, onChange, onSubmit, submitted, aside, label = 
   // Un errore che arriva a fine testo con il cursore lì (es. "fase:" appena scritto) è una
   // clausola ancora da completare: non si segnala finché si scrive.
   const typing = (e?: QueryErrorInfo) => !!e && focused && caret >= value.length && e.end >= value.trimEnd().length;
-  const liveError: QueryErrorInfo | undefined = sugg && sugg.for === value && !typing(sugg.data.error) ? sugg.data.error : undefined;
+  const liveError: QueryErrorInfo | undefined =
+    sugg && sugg.for === value && !typing(sugg.data.error) ? sugg.data.error : undefined;
   const runError =
     submitted && submitted.query === value && submitted.error instanceof ApiError && submitted.error.span
       ? { pos: submitted.error.span.pos, end: submitted.error.span.end, message: submitted.error.message }
@@ -321,7 +386,10 @@ export function QueryBar({ value, onChange, onSubmit, submitted, aside, label = 
         {label}
       </label>
       <div className="relative min-w-0 flex-[1_1_140px] bg-bg">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden px-3 font-mono text-[12.5px] leading-[38px] whitespace-pre">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden px-3 font-mono text-[12.5px] leading-[38px] whitespace-pre"
+        >
           <div style={{ transform: `translateX(${-scroll}px)` }}>
             <Highlighted text={value} error={err} />
           </div>
@@ -432,7 +500,11 @@ export function QueryBar({ value, onChange, onSubmit, submitted, aside, label = 
               }}
               className={`flex cursor-pointer items-baseline gap-3 border-b border-hair px-3 py-1.5 last:border-b-0 ${!idle && i === active ? "bg-sel" : ""}`}
             >
-              <span className={`font-mono text-[12.5px] ${s.kind === "field" || s.kind === "sort" ? "text-accent" : "text-fg"}`}>{s.label}</span>
+              <span
+                className={`font-mono text-[12.5px] ${s.kind === "field" || s.kind === "sort" ? "text-accent" : "text-fg"}`}
+              >
+                {s.label}
+              </span>
               <span className="min-w-0 flex-1 text-[12px] [overflow-wrap:anywhere] text-muted">{s.detail}</span>
               <span className="font-mono text-[10.5px] text-muted uppercase">{KIND_LABEL[s.kind]()}</span>
             </li>
@@ -441,7 +513,11 @@ export function QueryBar({ value, onChange, onSubmit, submitted, aside, label = 
       )}
       {aside}
       {err && (
-        <p id={`${id}-errore`} role="status" className="m-0 w-full border-t border-hair px-3 py-1.5 text-[12.5px] text-danger">
+        <p
+          id={`${id}-errore`}
+          role="status"
+          className="m-0 w-full border-t border-hair px-3 py-1.5 text-[12.5px] text-danger"
+        >
           {err.message}
         </p>
       )}
@@ -459,7 +535,8 @@ export function withLabel(query: string, name: string): string {
 
 /** Sostituisce (o aggiunge) l'ordinamento nella query: lo usa l'intestazione della tabella. */
 export function withSort(query: string, field: string, dir: "asc" | "desc"): string {
-  const re = /(?:^|\s)(?:ordina\s+per|ordina|ordinamento|sort\s+by|sort)\s*:\s*("[^"]*"|\S+)(?:\s+(?:asc|desc|crescente|decrescente|ascendente|discendente))?/i;
+  const re =
+    /(?:^|\s)(?:ordina\s+per|ordina|ordinamento|sort\s+by|sort)\s*:\s*("[^"]*"|\S+)(?:\s+(?:asc|desc|crescente|decrescente|ascendente|discendente))?/i;
   const clause = `ordina per: ${field} ${dir}`; // i18n-ok: sintassi della query
   if (re.test(query)) return query.replace(re, (m) => (m.startsWith(" ") ? " " : "") + clause).trim();
   return `${query.trim()} ${clause}`.trim();
@@ -467,8 +544,14 @@ export function withSort(query: string, field: string, dir: "asc" | "desc"): str
 
 /** Legge l'ordinamento scritto nella query (campo in minuscolo e direzione, se indicata). */
 export function sortOf(query: string): { field: string; dir?: "asc" | "desc" } | null {
-  const m = /(?:^|\s)(?:ordina\s+per|ordina|ordinamento|sort\s+by|sort)\s*:\s*("[^"]*"|\S+)(?:\s+(asc|desc|crescente|decrescente|ascendente|discendente))?/i.exec(query);
+  const m =
+    /(?:^|\s)(?:ordina\s+per|ordina|ordinamento|sort\s+by|sort)\s*:\s*("[^"]*"|\S+)(?:\s+(asc|desc|crescente|decrescente|ascendente|discendente))?/i.exec(
+      query,
+    );
   if (!m) return null;
   const d = m[2]?.toLowerCase();
-  return { field: m[1].replace(/"/g, "").toLowerCase(), dir: d ? (d === "asc" || d === "crescente" || d === "ascendente" ? "asc" : "desc") : undefined };
+  return {
+    field: m[1].replace(/"/g, "").toLowerCase(),
+    dir: d ? (d === "asc" || d === "crescente" || d === "ascendente" ? "asc" : "desc") : undefined,
+  };
 }

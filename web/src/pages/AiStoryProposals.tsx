@@ -50,7 +50,9 @@ export function AiStoryProposals({ epic }: { epic: string }) {
   const decide = useMutation({
     mutationFn: (discard: boolean) => {
       const ids = (open.data?.proposals ?? []).filter((p) => picked[p.id]).map((p) => p.id);
-      return discard ? storiesAiApi.decide(epic, { discard: ids }) : storiesAiApi.decide(epic, { accept: ids.map((id) => ({ id, ...drafts[id] })) });
+      return discard
+        ? storiesAiApi.decide(epic, { discard: ids })
+        : storiesAiApi.decide(epic, { accept: ids.map((id) => ({ id, ...drafts[id] })) });
     },
     onSuccess: (r) => {
       setDone(r);
@@ -70,7 +72,11 @@ export function AiStoryProposals({ epic }: { epic: string }) {
   const busy = propose.isPending || decide.isPending;
   const read = propose.data?.read;
   return (
-    <section className="flex flex-col gap-2 border border-hair p-3" aria-label={t("ai.story.title")} data-testid="proposte-story">
+    <section
+      className="flex flex-col gap-2 border border-hair p-3"
+      aria-label={t("ai.story.title")}
+      data-testid="proposte-story"
+    >
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="label m-0 flex-1">{t("ai.story.title")}</h3>
         {featureReady && (
@@ -80,7 +86,9 @@ export function AiStoryProposals({ epic }: { epic: string }) {
         )}
       </div>
       {!featureReady && <p className="m-0 text-[12.5px] text-muted">{t("ai.origin.mcpOnly")}</p>}
-      {featureReady && props.length === 0 && !propose.isPending && !done && <p className="m-0 text-[12.5px] text-muted">{t("ai.story.help")}</p>}
+      {featureReady && props.length === 0 && !propose.isPending && !done && (
+        <p className="m-0 text-[12.5px] text-muted">{t("ai.story.help")}</p>
+      )}
       {propose.isPending && (
         <p className="m-0 text-muted" role="status">
           {t("ai.story.working")}
@@ -90,7 +98,9 @@ export function AiStoryProposals({ epic }: { epic: string }) {
       {skipped !== null && !propose.isPending && (
         <p className="m-0 text-[12.5px] text-muted" role="status">
           {props.length === 0 ? t("ai.story.nothing") : t("ai.story.result", { n: props.length })}
-          {read ? ` ${t("ai.story.read", { existing: read.existing, applications: read.applications, origin: read.origin.length > 0 ? read.origin.join(", ") : "—" })}` : ""}
+          {read
+            ? ` ${t("ai.story.read", { existing: read.existing, applications: read.applications, origin: read.origin.length > 0 ? read.origin.join(", ") : "—" })}`
+            : ""}
           {skipped > 0 ? ` ${t("ai.story.skipped", { n: skipped })}` : ""}
         </p>
       )}
@@ -133,14 +143,21 @@ export function AiStoryProposals({ epic }: { epic: string }) {
             ))}
           </ul>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn btn-primary py-1.5" disabled={busy || n === 0} onClick={() => decide.mutate(false)}>
+            <button
+              type="button"
+              className="btn btn-primary py-1.5"
+              disabled={busy || n === 0}
+              onClick={() => decide.mutate(false)}
+            >
               {t("ai.story.create", { n })}
             </button>
             <button type="button" className="btn py-1.5" disabled={busy || n === 0} onClick={() => decide.mutate(true)}>
               {t("ai.story.discard")}
             </button>
           </div>
-          <p className="m-0 text-[12px] text-muted">{open.data?.criteria === false ? t("ai.story.noteNoField") : t("ai.story.note")}</p>
+          <p className="m-0 text-[12px] text-muted">
+            {open.data?.criteria === false ? t("ai.story.noteNoField") : t("ai.story.note")}
+          </p>
         </>
       )}
     </section>
@@ -175,18 +192,41 @@ function ProposalItem({
   return (
     <li className="flex flex-col gap-1.5 border-b border-hair pb-3" data-testid="proposta-story">
       <div className="flex items-start gap-2">
-        <input id={`${id}-scelta`} type="checkbox" className="mt-2.5" checked={picked} onChange={(e) => onPick(e.target.checked)} aria-label={t("ai.story.pick", { title })} />
+        <input
+          id={`${id}-scelta`}
+          type="checkbox"
+          className="mt-2.5"
+          checked={picked}
+          onChange={(e) => onPick(e.target.checked)}
+          aria-label={t("ai.story.pick", { title })}
+        />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <label htmlFor={`${id}-titolo`} className="sr-only">
             {t("ai.story.titleLabel")}
           </label>
-          <input id={`${id}-titolo`} className="field" value={title} maxLength={500} onChange={(e) => onDraft({ title: e.target.value })} />
+          <input
+            id={`${id}-titolo`}
+            className="field"
+            value={title}
+            maxLength={500}
+            onChange={(e) => onDraft({ title: e.target.value })}
+          />
           <span className="flex flex-wrap items-center gap-x-2 text-[12px]">
-            <span className={confCls[p.confidence] ?? "text-muted"}>{t(`ai.story.confidence.${p.confidence}` as Key)}</span>
+            <span className={confCls[p.confidence] ?? "text-muted"}>
+              {t(`ai.story.confidence.${p.confidence}` as Key)}
+            </span>
             <OriginBadge origin={p.origin} />
-            {withPoints && points != null && <span className="font-mono tabular">{t("ai.story.points", { n: points })}</span>}
+            {withPoints && points != null && (
+              <span className="font-mono tabular">{t("ai.story.points", { n: points })}</span>
+            )}
             {p.reason && <span className="min-w-0 break-words text-muted">{p.reason}</span>}
-            <button type="button" className="btn ml-auto px-2 py-0.5 text-[12px]" aria-expanded={editing} aria-controls={`${id}-modifica`} onClick={() => setEditing((v) => !v)}>
+            <button
+              type="button"
+              className="btn ml-auto px-2 py-0.5 text-[12px]"
+              aria-expanded={editing}
+              aria-controls={`${id}-modifica`}
+              onClick={() => setEditing((v) => !v)}
+            >
               {editing ? t("ai.story.editDone") : t("ai.story.edit")}
             </button>
           </span>
@@ -196,12 +236,22 @@ function ProposalItem({
         <div id={`${id}-modifica`} className="flex flex-col gap-2 pl-6">
           <label className="flex flex-col gap-1">
             <span className="label">{t("ai.story.criteria")}</span>
-            <textarea className="field min-h-[6rem] font-mono text-[12.5px]" maxLength={8000} value={criteria} onChange={(e) => onDraft({ criteria: e.target.value })} />
+            <textarea
+              className="field min-h-[6rem] font-mono text-[12.5px]"
+              maxLength={8000}
+              value={criteria}
+              onChange={(e) => onDraft({ criteria: e.target.value })}
+            />
             <span className="text-[12px] text-muted">{t("ai.story.criteriaHelp")}</span>
           </label>
           <label className="flex flex-col gap-1">
             <span className="label">{t("ai.story.description")}</span>
-            <textarea className="field min-h-[3rem]" maxLength={4000} value={desc} onChange={(e) => onDraft({ description: e.target.value })} />
+            <textarea
+              className="field min-h-[3rem]"
+              maxLength={4000}
+              value={desc}
+              onChange={(e) => onDraft({ description: e.target.value })}
+            />
           </label>
           {withPoints && (
             <label className="flex flex-col gap-1">
@@ -213,7 +263,13 @@ function ProposalItem({
                 max={100}
                 step="any"
                 value={points ?? ""}
-                onChange={(e) => onDraft(e.target.value === "" ? { no_points: true, points: undefined } : { no_points: false, points: Number(e.target.value) })}
+                onChange={(e) =>
+                  onDraft(
+                    e.target.value === ""
+                      ? { no_points: true, points: undefined }
+                      : { no_points: false, points: Number(e.target.value) },
+                  )
+                }
               />
             </label>
           )}

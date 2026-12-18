@@ -8,28 +8,35 @@ export default {
   // Messaggi dei campi bloccati per fase (internal/engine/fields_blocchi.go).
   "errors.validation.field_locked":
     "«{field}» è bloccato: {key} è in «{phase}» e il dato si modifica fino a «{until}». Per cambiarlo riporta {key} in «{until}» con «Correggi la fase».",
-  "errors.validation.field_locked_requester": "{key} è già in «{phase}»: chi l'ha aperta la modifica solo quando gli viene rimandata in «{until}».",
+  "errors.validation.field_locked_requester":
+    "{key} è già in «{phase}»: chi l'ha aperta la modifica solo quando gli viene rimandata in «{until}».",
   "errors.validation.needed_by_phase":
     "«{field}» non si può svuotare: {key} è in «{phase}» e il dato serve da «{since}» in poi (controllo «{gate}»). Puoi cambiarlo; per toglierlo riporta {key} in «{until}» con «Correggi la fase».",
-  "errors.validation.needed_always": "«{field}» non si può svuotare: {key} lo chiede fin da «{since}» (controllo «{gate}»). Puoi cambiarlo, non toglierlo.",
+  "errors.validation.needed_always":
+    "«{field}» non si può svuotare: {key} lo chiede fin da «{since}» (controllo «{gate}»). Puoi cambiarlo, non toglierlo.",
   "errors.validation.field_lock_no_proposal": "Non c'è una proposta di blocchi da decidere per questo tipo.",
 
   // Errori dei modelli di change standard e del CAB (docs/change-modelli.md).
   "errors.validation.cab.condition_invalid": "La condizione non è scritta bene: usa «campo: valore», uno per riga.",
   "errors.validation.cab.condition_unknown_fact": "La condizione usa un dato che il change non ha.",
-  "errors.validation.cab.window_invalid": "La finestra non è valida: scegli almeno un giorno e un orario di inizio prima di quello di fine.",
+  "errors.validation.cab.window_invalid":
+    "La finestra non è valida: scegli almeno un giorno e un orario di inizio prima di quello di fine.",
   "errors.validation.cab.model_locked": "Il modello è già stato approvato: per cambiarlo riaprilo come bozza.",
-  "errors.validation.cab.revocation_not_possible": "Si può proporre la revoca solo di un modello approvato e non già in revoca.",
+  "errors.validation.cab.revocation_not_possible":
+    "Si può proporre la revoca solo di un modello approvato e non già in revoca.",
   "errors.validation.cab.outcome_not_allowed": "Questo punto non ammette questo esito.",
 
   // Errore del cancello di fase: il testo per chi non è tecnico (engine/transitions.go, validation.transition_gate).
-  "errors.validation.transition_gate": "Non si può ancora passare alla fase successiva: manca qualcosa. I punti da completare sono elencati sotto il pulsante del passaggio; sistemali e riprova.",
+  "errors.validation.transition_gate":
+    "Non si può ancora passare alla fase successiva: manca qualcosa. I punti da completare sono elencati sotto il pulsante del passaggio; sistemali e riprova.",
 
   // Errori del change di esercizio (docs/change.md).
   "errors.validation.change.number_taken": "Il numero {number} è già di un altro change.",
-  "errors.validation.change.application": "Indica applicazioni del catalogo: un elemento di un altro tipo non si può collegare.",
+  "errors.validation.change.application":
+    "Indica applicazioni del catalogo: un elemento di un altro tipo non si può collegare.",
   "errors.validation.change.window": "Data e ora non valide: usa il formato 2026-12-12T22:00:00+01:00.",
-  "errors.validation.change.plan_closed": "Finestra e piano si scrivono finché il change è «Registrato», cioè prima di chiedere l'autorizzazione.",
+  "errors.validation.change.plan_closed":
+    "Finestra e piano si scrivono finché il change è «Registrato», cioè prima di chiedere l'autorizzazione.",
   "errors.validation.change.window_order": "La fine della finestra deve venire dopo l'inizio.",
   "errors.validation.change.verifications_closed": "Le verifiche si registrano mentre il change è in osservazione.",
   "errors.validation.change.verification_outcome": "Esito non ammesso: da fare, ok, ko oppure non applicabile.",
@@ -37,9 +44,11 @@ export default {
   "errors.validation.change.links_closed": "Le applicazioni si cambiano finché il change non è chiuso.",
 
   // Errori delle correzioni giudicate (internal/modules/devsecops/fixes.go, fixview.go).
-  "errors.validation.devsecops.fix_matrix": "La tabella va compilata tutta: verde, giallo o rosso per ogni strada e criticità.",
+  "errors.validation.devsecops.fix_matrix":
+    "La tabella va compilata tutta: verde, giallo o rosso per ogni strada e criticità.",
   "errors.validation.devsecops.fix_too_many": "Al massimo {max} librerie per tentativo di correzione.",
-  "errors.validation.devsecops.fix_strategy": "Libreria {item}: strada non valida (lockfile, direct, parent, major, override, base_image, os_packages, remove).",
+  "errors.validation.devsecops.fix_strategy":
+    "Libreria {item}: strada non valida (lockfile, direct, parent, major, override, base_image, os_packages, remove).",
   "errors.validation.devsecops.fix_not_pending": "Questa correzione non aspetta una firma.",
   "errors.validation.devsecops.fix_cannot_decide": "Non puoi firmare questa correzione.",
   "errors.validation.devsecops.fix_red_security": "Una correzione rossa la firma chi fa sicurezza.",
@@ -47,7 +56,8 @@ export default {
   "errors.validation.devsecops.fix_not_withdrawable": "La correzione è già chiusa: non si può ritirare.",
 
   // Errori dei blocchi dei rilasci condivisi (internal/modules/devsecops/change_finestra.go).
-  "errors.validation.devsecops.blackout_dates": "Un blocco ha date non valide: servono AAAA-MM-GG e la data di inizio non dopo quella di fine.",
+  "errors.validation.devsecops.blackout_dates":
+    "Un blocco ha date non valide: servono AAAA-MM-GG e la data di inizio non dopo quella di fine.",
   "errors.validation.devsecops.blackout_envs": "Al massimo 20 ambienti per blocco.",
 
   // Errori del piano documentale e dei modelli di piano (internal/modules/pianodoc, internal/modules/projects/modelli_piano.go).
@@ -59,36 +69,52 @@ export default {
   "errors.validation.pianodoc.role": "Il ruolo indicato non esiste tra i ruoli del progetto.",
   "errors.validation.pianodoc.group": "Il gruppo indicato non esiste.",
   "errors.validation.pianodoc.template": "Il modello di pagina indicato non esiste.",
-  "errors.validation.pianodoc.key_format": "La chiave ha lettere minuscole, cifre e trattini bassi, iniziando con una lettera.",
-  "errors.validation.pianodoc.complete_controlled": "Il documento ha un approvatore: lo chiude l'approvazione, non l'autore.",
+  "errors.validation.pianodoc.key_format":
+    "La chiave ha lettere minuscole, cifre e trattini bassi, iniziando con una lettera.",
+  "errors.validation.pianodoc.complete_controlled":
+    "Il documento ha un approvatore: lo chiude l'approvazione, non l'autore.",
   "errors.validation.pianodoc.complete_status": "Il documento non si può segnare completo in questo stato.",
-  "errors.validation.pianodoc.complete_no_version": "Salva almeno una versione della pagina prima di segnarla completa.",
-  "errors.validation.pianodoc.author_no_review": "Il documento non ha approvatori: non va in revisione, si segna completato.",
+  "errors.validation.pianodoc.complete_no_version":
+    "Salva almeno una versione della pagina prima di segnarla completa.",
+  "errors.validation.pianodoc.author_no_review":
+    "Il documento non ha approvatori: non va in revisione, si segna completato.",
   "errors.validation.pianodoc.author_not_draft": "Il documento si manda in revisione dalla bozza.",
   "errors.validation.pianodoc.author_blocked": "Non si può ancora mandare in revisione: {reasons}.",
-  "errors.validation.pianodoc.author_no_version": "Scrivi e salva almeno una versione del testo prima di mandarlo in revisione.",
-  "errors.validation.projects.gate_docs_missing": "La fase «{phase}» ha ancora {count} documenti da completare: {documents}.",
-  "errors.validation.projects.template_key": "La chiave del modello ha lettere minuscole, cifre e trattini bassi, iniziando con una lettera.",
+  "errors.validation.pianodoc.author_no_version":
+    "Scrivi e salva almeno una versione del testo prima di mandarlo in revisione.",
+  "errors.validation.projects.gate_docs_missing":
+    "La fase «{phase}» ha ancora {count} documenti da completare: {documents}.",
+  "errors.validation.projects.template_key":
+    "La chiave del modello ha lettere minuscole, cifre e trattini bassi, iniziando con una lettera.",
   "errors.validation.projects.template_system": "I modelli di sistema non si cambiano.",
-  "errors.validation.projects.deliverable_internal": "Questo è un documento interno del piano: si segue dalla sua pagina.",
+  "errors.validation.projects.deliverable_internal":
+    "Questo è un documento interno del piano: si segue dalla sua pagina.",
   "errors.validation.pianodoc.remind_status": "Si sollecita solo un documento ancora da scrivere o da completare.",
-  "errors.validation.pianodoc.remind_no_author": "Il documento non ha un autore da sollecitare: indicalo nelle persone del progetto.",
+  "errors.validation.pianodoc.remind_no_author":
+    "Il documento non ha un autore da sollecitare: indicalo nelle persone del progetto.",
 
   // Errori della modifica sul posto e della registrazione a mano di un rilascio pianificato
   // (internal/modules/devsecops/plans_manual.go).
-  "errors.validation.devsecops.plan_in_asset": "Questo rilascio fa parte del rilascio di un asset: si modifica da «Modifica il rilascio» dell'asset.",
+  "errors.validation.devsecops.plan_in_asset":
+    "Questo rilascio fa parte del rilascio di un asset: si modifica da «Modifica il rilascio» dell'asset.",
   "errors.validation.devsecops.release_manual_future": "La data è nel futuro: si registra un rilascio quando è uscito.",
-  "errors.validation.devsecops.manual_needs_application": "Il rilascio pianificato non dice quale applicazione esce: per registrarlo a mano serve l'applicazione.",
-  "errors.validation.devsecops.manual_service_required": "L'applicazione ha più servizi ({services}): scegli quale è uscito.",
+  "errors.validation.devsecops.manual_needs_application":
+    "Il rilascio pianificato non dice quale applicazione esce: per registrarlo a mano serve l'applicazione.",
+  "errors.validation.devsecops.manual_service_required":
+    "L'applicazione ha più servizi ({services}): scegli quale è uscito.",
   "errors.validation.devsecops.manual_gate_failed": "Il gate di rilascio blocca {version} in {environment}: {reasons}",
   "errors.validation.devsecops.release_voided": "La registrazione di questo rilascio è stata annullata.",
-  "errors.validation.devsecops.release_not_manual": "Si annulla solo un rilascio registrato a mano: questo è arrivato da una pipeline.",
+  "errors.validation.devsecops.release_not_manual":
+    "Si annulla solo un rilascio registrato a mano: questo è arrivato da una pipeline.",
 
   // Errori dei rilievi inseriti a mano (internal/modules/devsecops/vulnmanual.go, ops.go).
   "errors.validation.devsecops.manual_future": "La data del rilievo non può essere nel futuro.",
-  "errors.validation.devsecops.manual_duplicate": "Su questa applicazione c'è già un rilievo con questo identificativo.",
-  "errors.validation.devsecops.manual_no_fix": "Un rilievo inserito a mano non ha un servizio: la correzione non si prepara da qui.",
-  "errors.validation.devsecops.manual_only": "Si correggono solo i rilievi scritti a mano o venuti da un test: gli altri li riscrive il prossimo report dello scanner.",
+  "errors.validation.devsecops.manual_duplicate":
+    "Su questa applicazione c'è già un rilievo con questo identificativo.",
+  "errors.validation.devsecops.manual_no_fix":
+    "Un rilievo inserito a mano non ha un servizio: la correzione non si prepara da qui.",
+  "errors.validation.devsecops.manual_only":
+    "Si correggono solo i rilievi scritti a mano o venuti da un test: gli altri li riscrive il prossimo report dello scanner.",
   "errors.validation.devsecops.manual_closed": "Il rilievo è chiuso: riaprilo per correggerlo.",
 
   // Errori dei test di sicurezza pianificati e della verifica in blocco (internal/modules/sectest, requirements/verify_sectest.go).
@@ -111,29 +137,38 @@ export default {
 
   // Errori del tipo e del progetto del ciclo, dei criteri di uscita e dell'accettazione (internal/modules/testmgmt).
   "errors.validation.testing.copy_plan": "Scegli un ciclo diverso senza aggiungere altri casi o varianti.",
-  "errors.validation.testing.signed_scope": "Il perimetro è già in accettazione o firmato. Crea un nuovo ciclo per un’altra consegna.",
-  "errors.validation.testing.variant": "Inserisci una combinazione per riga, ad esempio ruolo=cliente, canale=app. Usa nomi distinti e al massimo 100 righe di 240 caratteri.",
-  "errors.validation.testing.cycle_kind": "Il tipo di ciclo non è tra quelli previsti: sistema, integrazione, accettazione, regressione, prestazioni, sicurezza.",
+  "errors.validation.testing.signed_scope":
+    "Il perimetro è già in accettazione o firmato. Crea un nuovo ciclo per un’altra consegna.",
+  "errors.validation.testing.variant":
+    "Inserisci una combinazione per riga, ad esempio ruolo=cliente, canale=app. Usa nomi distinti e al massimo 100 righe di 240 caratteri.",
+  "errors.validation.testing.cycle_kind":
+    "Il tipo di ciclo non è tra quelli previsti: sistema, integrazione, accettazione, regressione, prestazioni, sicurezza.",
   "errors.validation.testing.project_type": "L'elemento indicato non è un progetto.",
-  "errors.validation.testing.exit_criteria": "I criteri di uscita non sono validi: i numeri vanno da 0 a 100000 e la percentuale da 0 a 100.",
+  "errors.validation.testing.exit_criteria":
+    "I criteri di uscita non sono validi: i numeri vanno da 0 a 100000 e la percentuale da 0 a 100.",
   "errors.validation.testing.exit_not_met": "Non si può chiedere l'accettazione: {lines}",
-  "errors.validation.testing.acceptance_locked": "L'accettazione è già stata chiesta o firmata: il tipo e il progetto del ciclo non si cambiano.",
-  "errors.validation.testing.acceptance_project": "Per chiedere l'accettazione il ciclo deve appartenere a un progetto.",
+  "errors.validation.testing.acceptance_locked":
+    "L'accettazione è già stata chiesta o firmata: il tipo e il progetto del ciclo non si cambiano.",
+  "errors.validation.testing.acceptance_project":
+    "Per chiedere l'accettazione il ciclo deve appartenere a un progetto.",
   "errors.validation.testing.acceptance_kind": "L'accettazione si chiede solo per i cicli di tipo accettazione.",
   "errors.validation.testing.acceptance_signed": "Il ciclo è già firmato.",
   "errors.validation.testing.acceptance_empty": "Il ciclo non ha nessun caso pianificato.",
   "errors.validation.testing.acceptance_off": "Le approvazioni non sono attive in questa organizzazione.",
-  "errors.validation.testing.acceptance_no_approvers": "Nel progetto non c'è nessun referente di business che possa firmare: indicalo tra i ruoli del progetto.",
+  "errors.validation.testing.acceptance_no_approvers":
+    "Nel progetto non c'è nessun referente di business che possa firmare: indicalo tra i ruoli del progetto.",
 
   // Errori della gestione dei test (docs/sviluppo/test-management.md).
   "errors.validation.testing.ai_nothing": "Scegli almeno una proposta da creare o da scartare.",
-  "errors.validation.testing.regression_application": "Indica l'applicazione del ciclo: serve per sapere cosa è cambiato.",
+  "errors.validation.testing.regression_application":
+    "Indica l'applicazione del ciclo: serve per sapere cosa è cambiato.",
   "errors.validation.testing.ai_title": "Il titolo del caso è vuoto.",
   "errors.validation.testing.not_ready": "La gestione dei test non è ancora preparata in questa organizzazione.",
   "errors.validation.testing.space_kind": "I casi di test stanno negli spazi di lavoro.",
   "errors.validation.testing.folder_name": "Il nome della cartella non può contenere «/».",
   "errors.validation.testing.folder_exists": "C'è già una cartella con questo nome qui.",
-  "errors.validation.testing.folder_parent": "Cartella non valida: deve stare nello stesso spazio e non dentro sé stessa.",
+  "errors.validation.testing.folder_parent":
+    "Cartella non valida: deve stare nello stesso spazio e non dentro sé stessa.",
   "errors.validation.testing.folder_depth": "Troppi livelli di cartelle.",
   "errors.validation.testing.folder_not_empty": "La cartella contiene casi o sottocartelle: spostali prima.",
   "errors.validation.testing.step_action": "Ogni passo ha un'azione.",
@@ -143,12 +178,14 @@ export default {
   "errors.validation.testing.automation_exists": "C'è già un caso con questo identificativo per l'applicazione.",
   "errors.validation.testing.version_conflict": "Qualcuno ha cambiato i passi nel frattempo: ricarica e riprova.",
   "errors.validation.testing.imported": "Il ciclo viene da ALM e si legge soltanto.",
-  "errors.validation.testing.cover_target": "Un caso verifica una story, un'epic, un bug o un requisito, non un altro caso.",
+  "errors.validation.testing.cover_target":
+    "Un caso verifica una story, un'epic, un bug o un requisito, non un altro caso.",
   "errors.validation.testing.cycle_status": "Stato del ciclo non valido.",
   "errors.validation.testing.case_obsolete": "Un caso obsoleto non si pianifica.",
   "errors.validation.testing.member": "Persona inesistente.",
   "errors.validation.testing.too_many_items": "Al massimo 2000 casi per ciclo.",
-  "errors.validation.testing.item_has_runs": "Il caso ha già esecuzioni nel ciclo: segnalo come non applicabile invece di toglierlo.",
+  "errors.validation.testing.item_has_runs":
+    "Il caso ha già esecuzioni nel ciclo: segnalo come non applicabile invece di toglierlo.",
   "errors.validation.testing.cycle_closed": "Il ciclo è chiuso: riaprilo per eseguire.",
   "errors.validation.testing.case_missing": "Il caso di test non c'è più.",
   "errors.validation.testing.run_done": "L'esecuzione è conclusa: avviane una nuova.",

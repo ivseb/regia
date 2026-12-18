@@ -27,10 +27,16 @@ export const KIND_LABELS: Record<NotificationKind, { label: Key; hint: Key }> = 
   review: { label: "lavoro.notifications.kind.review.label", hint: "lavoro.notifications.kind.review.hint" },
   sla: { label: "lavoro.notifications.kind.sla.label", hint: "lavoro.notifications.kind.sla.hint" },
   report: { label: "lavoro.notifications.kind.report.label", hint: "lavoro.notifications.kind.report.hint" },
-  requirement: { label: "lavoro.notifications.kind.requirement.label", hint: "lavoro.notifications.kind.requirement.hint" },
+  requirement: {
+    label: "lavoro.notifications.kind.requirement.label",
+    hint: "lavoro.notifications.kind.requirement.hint",
+  },
   // Knowledge (piano, passo 19).
   document: { label: "lavoro.notifications.kind.document.label", hint: "lavoro.notifications.kind.document.hint" },
-  vulnerability: { label: "lavoro.notifications.kind.vulnerability.label", hint: "lavoro.notifications.kind.vulnerability.hint" },
+  vulnerability: {
+    label: "lavoro.notifications.kind.vulnerability.label",
+    hint: "lavoro.notifications.kind.vulnerability.hint",
+  },
   // Budget (replica/budget.md §3): l'etichetta si legge al momento dell'uso, così segue la lingua.
   budget: { label: "budget.notif.label", hint: "budget.notif.hint" },
   risk: { label: "lavoro.notifications.kind.risk.label", hint: "lavoro.notifications.kind.risk.hint" },
@@ -92,7 +98,11 @@ function kindText(kind: string, part: "label" | "hint"): string {
 }
 const moneyText = (cents: unknown) => moneyExact(Number(cents) || 0);
 
-const TONE: Record<string, string> = { b: "font-semibold", d: "font-semibold text-danger", f: "font-semibold text-flag" };
+const TONE: Record<string, string> = {
+  b: "font-semibold",
+  d: "font-semibold text-danger",
+  f: "font-semibold text-flag",
+};
 
 /**
  * Frase del catalogo con pezzi di JSX (`slots`) e con tre segni di enfasi: <b>…</b> grassetto,
@@ -105,7 +115,11 @@ function Rich({ k, params, slots }: { k: Key; params?: Params; slots?: Record<st
   const fill = (text: string) =>
     text.split(/(\{\w+\})/g).map((p, i) => {
       const m = /^\{(\w+)\}$/.exec(p);
-      return m && slots && m[1] in slots ? <Fragment key={i}>{slots[m[1]]}</Fragment> : <Fragment key={i}>{p}</Fragment>;
+      return m && slots && m[1] in slots ? (
+        <Fragment key={i}>{slots[m[1]]}</Fragment>
+      ) : (
+        <Fragment key={i}>{p}</Fragment>
+      );
     });
   return (
     <>
@@ -113,7 +127,13 @@ function Rich({ k, params, slots }: { k: Key; params?: Params; slots?: Record<st
         .split(/(<[bdf]>.*?<\/[bdf]>)/g)
         .map((part, i) => {
           const m = /^<([bdf])>(.*)<\/\1>$/.exec(part);
-          return m ? <span key={i} className={TONE[m[1]]}>{fill(m[2])}</span> : <Fragment key={i}>{fill(part)}</Fragment>;
+          return m ? (
+            <span key={i} className={TONE[m[1]]}>
+              {fill(m[2])}
+            </span>
+          ) : (
+            <Fragment key={i}>{fill(part)}</Fragment>
+          );
         })}
     </>
   );
@@ -123,11 +143,19 @@ function Rich({ k, params, slots }: { k: Key; params?: Params; slots?: Record<st
 export function Describe({ n }: { n: Notification }) {
   const t = useT();
   const portal = usePortalOnly();
-  const key = n.element_key ? <span className="font-mono text-[12.5px] font-medium text-accent">{n.element_key}</span> : n.kind === "approval" && n.payload.title ? <span className="font-semibold">{str(n.payload.title)}</span> : t("lavoro.notifications.anItem"); // un trasferimento tra due aree
+  const key = n.element_key ? (
+    <span className="font-mono text-[12.5px] font-medium text-accent">{n.element_key}</span>
+  ) : n.kind === "approval" && n.payload.title ? (
+    <span className="font-semibold">{str(n.payload.title)}</span>
+  ) : (
+    t("lavoro.notifications.anItem")
+  ); // un trasferimento tra due aree
   const actor = <span className="font-semibold">{n.actor_name}</span>;
   const by = <span className="text-muted"> · {n.actor_name}</span>;
   const p = n.payload;
-  const quote = p.quote ? <span className="text-muted">{t("lavoro.notifications.quote", { quote: str(p.quote) })}</span> : null;
+  const quote = p.quote ? (
+    <span className="text-muted">{t("lavoro.notifications.quote", { quote: str(p.quote) })}</span>
+  ) : null;
   const when = p.due ? t("lavoro.notifications.byDate", { due: str(p.due) }) : "";
   const R = (k: string, params?: Params, slots?: Record<string, ReactNode>) => (
     <Rich k={`lavoro.notifications.${k}` as Key} params={params} slots={{ actor, key, by, quote, ...slots }} />
@@ -155,26 +183,62 @@ export function Describe({ n }: { n: Notification }) {
       return R("phase", { from: str(p.from), to: str(p.to) });
     case "approval":
       if (ev === "withdrawn" || ev === "reminder" || ev === "overdue" || ev === "escalation")
-        return R(`approval.${ev}`, { stage: str(p.stage), reason: str(p.reason), due: str(p.due), waiting: str(p.waiting) });
+        return R(`approval.${ev}`, {
+          stage: str(p.stage),
+          reason: str(p.reason),
+          due: str(p.due),
+          waiting: str(p.waiting),
+        });
       // Deciso d'ufficio da chi amministra al posto di chi legge: non aspetta più la sua decisione.
       if (ev === "by_admin_approved" || ev === "by_admin_rejected" || ev === "by_admin_deferred")
-        return <Rich k={`separazione.notif.${ev}`} params={{ stage: str(p.stage), reason: str(p.reason) }} slots={{ actor, key }} />;
-      if (ev === "ratified" || ev === "not_ratified") return <Rich k={`deroghe.notif.${ev}`} params={{ body: str(p.body), stage: str(p.stage) }} slots={{ key }} />;
+        return (
+          <Rich
+            k={`separazione.notif.${ev}`}
+            params={{ stage: str(p.stage), reason: str(p.reason) }}
+            slots={{ actor, key }}
+          />
+        );
+      if (ev === "ratified" || ev === "not_ratified")
+        return <Rich k={`deroghe.notif.${ev}`} params={{ body: str(p.body), stage: str(p.stage) }} slots={{ key }} />;
       // L'avviso di firma dice di che cosa si tratta (chiave e titolo), non in che «fase» sta.
       if (n.title) return <Rich k="portale.notif.firma" params={{ title: n.title }} slots={{ key }} />;
-      if (!n.element_key && p.title) return <Rich k="portale.notif.firma" params={{ title: str(p.title) }} slots={{ key: str(p.stage) }} />;
+      if (!n.element_key && p.title)
+        return <Rich k="portale.notif.firma" params={{ title: str(p.title) }} slots={{ key: str(p.stage) }} />;
       return R("approval", { stage: str(p.stage) });
     case "referent":
       if (ev === "estimate_nudge") return <Rich k="ondata2.c.notif.estimateNudge" slots={{ actor, key }} />;
-      if (ev === "doc_nudge") return <Rich k="ondata2.c.notif.docNudge" params={{ document: str(p.document), project: str(p.project) }} slots={{ actor }} />;
+      if (ev === "doc_nudge")
+        return (
+          <Rich
+            k="ondata2.c.notif.docNudge"
+            params={{ document: str(p.document), project: str(p.project) }}
+            slots={{ actor }}
+          />
+        );
       // «Non mi serve più» (C16): il richiedente chiede di chiudere, chi la segue risponde.
-      if (ev === "follow_nudge") return p.quote ? <Rich k="portale.notif.nudge" params={{ quote: str(p.quote) }} slots={{ actor, key }} /> : <Rich k="portale.notif.nudgeNoNote" slots={{ actor, key }} />;
-      if (ev === "close_requested") return <Rich k="ritiroRichiedente.notif.closeRequested" params={{ quote: str(p.quote) }} slots={{ actor, key }} />;
+      if (ev === "follow_nudge")
+        return p.quote ? (
+          <Rich k="portale.notif.nudge" params={{ quote: str(p.quote) }} slots={{ actor, key }} />
+        ) : (
+          <Rich k="portale.notif.nudgeNoNote" slots={{ actor, key }} />
+        );
+      if (ev === "close_requested")
+        return (
+          <Rich k="ritiroRichiedente.notif.closeRequested" params={{ quote: str(p.quote) }} slots={{ actor, key }} />
+        );
       if (ev === "close_closed") return <Rich k="ritiroRichiedente.notif.closeClosed" slots={{ actor, key }} />;
-      if (ev === "close_declined") return <Rich k="ritiroRichiedente.notif.closeDeclined" params={{ quote: str(p.quote) }} slots={{ actor, key }} />;
-      if (ev === "clarify_asked") return <Rich k="portale.chiarimento.notif.asked" params={{ quote: str(p.quote) }} slots={{ actor, key }} />;
-      if (ev === "clarify_answered") return <Rich k="portale.chiarimento.notif.answered" params={{ quote: str(p.quote) }} slots={{ actor, key }} />;
-      if (ev === "return_answered") return <Rich k="portale.chiarimento.notif.returnAnswered" params={{ quote: str(p.quote) }} slots={{ actor, key }} />;
+      if (ev === "close_declined")
+        return (
+          <Rich k="ritiroRichiedente.notif.closeDeclined" params={{ quote: str(p.quote) }} slots={{ actor, key }} />
+        );
+      if (ev === "clarify_asked")
+        return <Rich k="portale.chiarimento.notif.asked" params={{ quote: str(p.quote) }} slots={{ actor, key }} />;
+      if (ev === "clarify_answered")
+        return <Rich k="portale.chiarimento.notif.answered" params={{ quote: str(p.quote) }} slots={{ actor, key }} />;
+      if (ev === "return_answered")
+        return (
+          <Rich k="portale.chiarimento.notif.returnAnswered" params={{ quote: str(p.quote) }} slots={{ actor, key }} />
+        );
       if (ev === "request_corrected") return <Rich k="portale.chiarimento.notif.corrected" slots={{ actor, key }} />;
       return R("referent");
     case "review":
@@ -212,7 +276,8 @@ export function Describe({ n }: { n: Notification }) {
           return R(`report.${ev}`, { due: str(p.due) });
         case "submitted": {
           const rag = str(p.overall);
-          const overall = rag === "green" || rag === "amber" || rag === "red" ? t(`lavoro.notifications.rag.${rag}` as Key) : "";
+          const overall =
+            rag === "green" || rag === "amber" || rag === "red" ? t(`lavoro.notifications.rag.${rag}` as Key) : "";
           return R("report.submitted", { overall });
         }
         case "update_requested":
@@ -262,7 +327,11 @@ export function Describe({ n }: { n: Notification }) {
         case "risk_treatment_due":
           return R(`risk.${ev}`, { due: str(p.due) });
         case "contract_expiring":
-          return R("risk.contract_expiring", { contract: str(p.contract), provider: str(p.provider), date: str(p.end_date) });
+          return R("risk.contract_expiring", {
+            contract: str(p.contract),
+            provider: str(p.provider),
+            date: str(p.end_date),
+          });
         case "incident_classified":
           return R("risk.incident_classified", { outcome: str(p.outcome), scheme: str(p.scheme) });
         case "notification_due":
@@ -294,20 +363,41 @@ export function Describe({ n }: { n: Notification }) {
     case "project":
       switch (ev) {
         case "conflict":
-          return R("project.conflict", { project: str(p.project), other: str(p.other), application: str(p.application), until: p.until ? fmtDate(str(p.until)) : "" });
+          return R("project.conflict", {
+            project: str(p.project),
+            other: str(p.other),
+            application: str(p.application),
+            until: p.until ? fmtDate(str(p.until)) : "",
+          });
         case "claim_submitted":
           return R("project.claim_submitted", { number: String(p.number ?? ""), work_package: str(p.work_package) });
         case "deliverable_delivered":
           return R("project.deliverable_delivered");
         case "dependency_late":
-          return R("project.dependency_late", { milestone: str(p.milestone), other: str(p.other), project: str(p.project), need: p.need ? fmtDate(str(p.need)) : "", date: p.date ? fmtDate(str(p.date)) : "" });
+          return R("project.dependency_late", {
+            milestone: str(p.milestone),
+            other: str(p.other),
+            project: str(p.project),
+            need: p.need ? fmtDate(str(p.need)) : "",
+            date: p.date ? fmtDate(str(p.date)) : "",
+          });
         // Campagna di demand (ondata 5, C11): apertura, invito e sollecito di una scadenza.
         case "campaign_open":
           return <Rich k="campagna.notif.open" params={{ campaign: str(p.campaign) }} />;
         case "campaign_invite":
           return <Rich k="campagna.notif.invite" params={{ campaign: str(p.campaign) }} />;
         case "campaign_reminder":
-          return <Rich k="campagna.notif.reminder" params={{ campaign: str(p.campaign), phase: str(p.phase), due: p.due ? fmtDate(str(p.due)) : "", incomplete: Number(p.incomplete) || 0 }} />;
+          return (
+            <Rich
+              k="campagna.notif.reminder"
+              params={{
+                campaign: str(p.campaign),
+                phase: str(p.phase),
+                due: p.due ? fmtDate(str(p.due)) : "",
+                incomplete: Number(p.incomplete) || 0,
+              }}
+            />
+          );
       }
       return R("project.plain");
     case "access":
@@ -315,7 +405,14 @@ export function Describe({ n }: { n: Notification }) {
     case "by_admin": {
       const params = { who: str(p.in_place_of), reason: str(p.reason) };
       const e = ev.startsWith("field_locked_") ? "field_locked" : ev;
-      const known = ["review_answer", "review_decide", "review_prescription", "review_assign", "gate_override", "field_locked"];
+      const known = [
+        "review_answer",
+        "review_decide",
+        "review_prescription",
+        "review_assign",
+        "gate_override",
+        "field_locked",
+      ];
       const k = known.includes(e) ? e : params.reason ? "withReason" : "plain";
       return <Rich k={`ufficio.notif.${k}` as Key} params={params} slots={{ actor, key }} />;
     }
@@ -326,19 +423,41 @@ export function Describe({ n }: { n: Notification }) {
     }
     case "delegation": {
       const params = { member: str(p.member), actor: str(p.actor), from: dayText(str(p.from)), to: dayText(str(p.to)) };
-      return <Rich k={ev === "named_by" ? "sostituti.notif.named_by" : ev === "revoked" ? "sostituti.notif.revoked" : "sostituti.notif.named"} params={params} />;
+      return (
+        <Rich
+          k={
+            ev === "named_by"
+              ? "sostituti.notif.named_by"
+              : ev === "revoked"
+                ? "sostituti.notif.revoked"
+                : "sostituti.notif.named"
+          }
+          params={params}
+        />
+      );
     }
     case "meeting": {
       const params = {
-        title: str(p.title), body: str(p.body), date: dayText(str(p.date)), time: str(p.time),
-        before_date: dayText(str(p.before_date)), before_time: str(p.before_time), reason: str(p.reason),
+        title: str(p.title),
+        body: str(p.body),
+        date: dayText(str(p.date)),
+        time: str(p.time),
+        before_date: dayText(str(p.before_date)),
+        before_time: str(p.before_time),
+        reason: str(p.reason),
       };
       // Proposta al comitato (C33) e punto aggiunto (C39).
-      if (ev === "proposal") return <Rich k="comitato.notif.proposal" params={{ body: str(p.body), ask: str(p.ask) }} slots={{ actor, key }} />;
+      if (ev === "proposal")
+        return (
+          <Rich k="comitato.notif.proposal" params={{ body: str(p.body), ask: str(p.ask) }} slots={{ actor, key }} />
+        );
       if (ev === "proposal_added") return <Rich k="comitato.notif.proposalAdded" params={params} slots={{ key }} />;
-      if (ev === "proposal_withdrawn") return <Rich k="comitato.notif.proposalWithdrawn" params={{ body: str(p.body) }} slots={{ actor, key }} />;
-      if (ev === "proposal_declined") return <Rich k="comitato.notif.proposalDeclined" params={params} slots={{ key }} />;
-      if (ev === "agenda_added") return <Rich k="comitato.notif.agendaAdded" params={{ ...params, item: str(p.item) }} slots={{ actor }} />;
+      if (ev === "proposal_withdrawn")
+        return <Rich k="comitato.notif.proposalWithdrawn" params={{ body: str(p.body) }} slots={{ actor, key }} />;
+      if (ev === "proposal_declined")
+        return <Rich k="comitato.notif.proposalDeclined" params={params} slots={{ key }} />;
+      if (ev === "agenda_added")
+        return <Rich k="comitato.notif.agendaAdded" params={{ ...params, item: str(p.item) }} slots={{ actor }} />;
       const k = ev === "moved" || ev === "relocated" || ev === "cancelled" ? ev : "plain";
       return <Rich k={`rifiniture.seduta.notif.${k}` as Key} params={params} slots={{ actor }} />;
     }
@@ -347,7 +466,11 @@ export function Describe({ n }: { n: Notification }) {
       return (
         <Rich
           k={(known ? `configurazione.avvisi.notif.${ev}` : "configurazione.avvisi.notif.plain") as Key}
-          params={{ stage: str(p.stage), process: str(p.process), message_suffix: str(p.message) ? `: ${str(p.message)}` : "" }}
+          params={{
+            stage: str(p.stage),
+            process: str(p.process),
+            message_suffix: str(p.message) ? `: ${str(p.message)}` : "",
+          }}
           slots={{ key }}
         />
       );
@@ -363,7 +486,8 @@ export function Describe({ n }: { n: Notification }) {
         </>
       );
     case "ai":
-      if (ev === "budget_warning") return <Rich k="ai.notif.budget_warning" params={{ percent: Number(p.percent) || 0, month: str(p.month) }} />;
+      if (ev === "budget_warning")
+        return <Rich k="ai.notif.budget_warning" params={{ percent: Number(p.percent) || 0, month: str(p.month) }} />;
       if (ev === "wiki_failed") return <>{t("ai.notif.wiki_failed")}</>;
       return <>{t("ai.notif.plain")}</>;
     case "budget":
@@ -372,7 +496,11 @@ export function Describe({ n }: { n: Notification }) {
       if (ev === "budget_reduced")
         return (
           <>
-            {key} {tr("budget.notif.reduced", { approved: moneyText(p.approved_cents), presented: moneyText(p.presented_cents) })}
+            {key}{" "}
+            {tr("budget.notif.reduced", {
+              approved: moneyText(p.approved_cents),
+              presented: moneyText(p.presented_cents),
+            })}
           </>
         );
       if (ev === "transfer_done")
@@ -386,13 +514,22 @@ export function Describe({ n }: { n: Notification }) {
         return (
           <>
             <span className="font-semibold text-danger">{tr("budget.notif.overrunLabel")}</span>{" "}
-            {tr("budget.notif.overrun", { key: str(p.key), exposure: moneyText(p.exposure_cents), approved: moneyText(p.approved_cents) })}
+            {tr("budget.notif.overrun", {
+              key: str(p.key),
+              exposure: moneyText(p.exposure_cents),
+              approved: moneyText(p.approved_cents),
+            })}
           </>
         );
       return (
         <>
           <span className="font-semibold text-flag">{tr("budget.notif.closing")}</span>{" "}
-          {tr("budget.notif.text", { amount: moneyText(p.residual_cents), node: str(p.node), period: str(p.period), count: Number(p.days) || 0 })}
+          {tr("budget.notif.text", {
+            amount: moneyText(p.residual_cents),
+            node: str(p.node),
+            period: str(p.period),
+            count: Number(p.days) || 0,
+          })}
         </>
       );
     case "vulnerability": {
@@ -407,7 +544,13 @@ export function Describe({ n }: { n: Notification }) {
         case "vuln_exception_expiring":
           return R(`vuln.${ev}`, { exception: str(p.exception), until: str(p.until) });
         case "vuln_plan_step_late":
-          return <Rich k="deroghe.notif.stepLate" params={{ exception: str(p.exception), step: Number(p.step) || 0, due: str(p.due) }} slots={{ key }} />;
+          return (
+            <Rich
+              k="deroghe.notif.stepLate"
+              params={{ exception: str(p.exception), step: Number(p.step) || 0, due: str(p.due) }}
+              slots={{ key }}
+            />
+          );
         case "vuln_exception_rejected":
         case "vuln_exception_expired":
           return R(`vuln.${ev}`, { exception: str(p.exception) });
@@ -425,7 +568,12 @@ function dayLabel(iso: string): string {
   const diff = Math.round((start(today) - start(d)) / 86_400_000);
   if (diff === 0) return tr("lavoro.notifications.today");
   if (diff === 1) return tr("lavoro.notifications.yesterday");
-  return fmtDate(d, { weekday: "long", day: "numeric", month: "long", year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" });
+  return fmtDate(d, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: d.getFullYear() === today.getFullYear() ? undefined : "numeric",
+  });
 }
 
 /** Contatore delle notifiche non lette (campanella del guscio). */
@@ -476,10 +624,25 @@ function useInTodo(enabled: boolean): (n: Notification) => string | null {
   const d = todo.data;
   return (n) => {
     if (!d) return null;
-    if (n.kind === "approval" && n.element_key && d.decisions.some((x) => x.element_key === n.element_key)) return SECTION_ID.decisions;
-    if (n.kind === "approval" && !n.element_key && !n.read_at && d.decisions.some((x) => !x.element_key && x.title === n.payload.title)) return SECTION_ID.decisions;
-    if (n.kind === "timesheet" && n.payload.event === "submitted" && d.time.some((w) => w.kind === "approve" && w.week === str(n.payload.week) && w.member_id === str(n.payload.member_id))) return SECTION_ID.time;
-    if (n.kind === "config_change" && d.config_proposals.some((p) => p.id === str(n.payload.proposal_id))) return SECTION_ID.config;
+    if (n.kind === "approval" && n.element_key && d.decisions.some((x) => x.element_key === n.element_key))
+      return SECTION_ID.decisions;
+    if (
+      n.kind === "approval" &&
+      !n.element_key &&
+      !n.read_at &&
+      d.decisions.some((x) => !x.element_key && x.title === n.payload.title)
+    )
+      return SECTION_ID.decisions;
+    if (
+      n.kind === "timesheet" &&
+      n.payload.event === "submitted" &&
+      d.time.some(
+        (w) => w.kind === "approve" && w.week === str(n.payload.week) && w.member_id === str(n.payload.member_id),
+      )
+    )
+      return SECTION_ID.time;
+    if (n.kind === "config_change" && d.config_proposals.some((p) => p.id === str(n.payload.proposal_id)))
+      return SECTION_ID.config;
     if (n.kind === "mention" && !n.read_at && d.mentions.some((m) => m.id === n.id)) return SECTION_ID.mentions;
     return null;
   };
@@ -498,8 +661,14 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
       {unread && <span className="sr-only">{t("lavoro.notifications.unreadSr")}</span>}
       {mod && <ModuleChip module={mod} size="sm" className="mt-0.5 shrink-0" />}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className={unread ? "" : "text-muted"}><Describe n={n} /></span>
-        {n.title && <span className="min-w-0 text-[12.5px] break-words text-muted"><ElementTitle type={n.type} title={n.title} /></span>}
+        <span className={unread ? "" : "text-muted"}>
+          <Describe n={n} />
+        </span>
+        {n.title && (
+          <span className="min-w-0 text-[12.5px] break-words text-muted">
+            <ElementTitle type={n.type} title={n.title} />
+          </span>
+        )}
         {excerpt && <span className="min-w-0 text-[12.5px] break-words text-muted">«{excerpt}»</span>}
       </span>
       <time dateTime={n.created_at} className="shrink-0 font-mono text-[11.5px] text-muted tabular">
@@ -524,7 +693,12 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
           {body}
         </AccessNotifLink>
       ) : n.kind === "config_change" ? (
-        <Link to="/configurazione/modifiche/$id" params={{ id: str(n.payload.proposal_id) }} className={cls} onClick={() => onOpen(n)}>
+        <Link
+          to="/configurazione/modifiche/$id"
+          params={{ id: str(n.payload.proposal_id) }}
+          className={cls}
+          onClick={() => onOpen(n)}
+        >
           {body}
         </Link>
       ) : n.kind === "delegation" ? (
@@ -532,16 +706,36 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
           {body}
         </Link>
       ) : n.kind === "meeting" && str(n.payload.meeting_id) ? (
-        <Link to="/governance/sedute/$id" params={{ id: str(n.payload.meeting_id) }} className={cls} onClick={() => onOpen(n)}>
+        <Link
+          to="/governance/sedute/$id"
+          params={{ id: str(n.payload.meeting_id) }}
+          className={cls}
+          onClick={() => onOpen(n)}
+        >
           {body}
         </Link>
       ) : n.kind === "project" && str(n.payload.event).startsWith("campaign_") ? (
         // L'invito alla campagna porta dove si apre la richiesta; il sollecito, alle richieste.
-        <Link to={str(n.payload.event) === "campaign_reminder" ? "/portale" : "/portale/nuova"} className={cls} onClick={() => onOpen(n)}>
+        <Link
+          to={str(n.payload.event) === "campaign_reminder" ? "/portale" : "/portale/nuova"}
+          className={cls}
+          onClick={() => onOpen(n)}
+        >
           {body}
         </Link>
       ) : n.kind === "timesheet" ? (
-        <Link to="/tempo" search={{ settimana: str(n.payload.week) || undefined, persona: n.payload.event === "submitted" || n.payload.event === "correction" ? str(n.payload.member_id) || undefined : undefined }} className={cls} onClick={() => onOpen(n)}>
+        <Link
+          to="/tempo"
+          search={{
+            settimana: str(n.payload.week) || undefined,
+            persona:
+              n.payload.event === "submitted" || n.payload.event === "correction"
+                ? str(n.payload.member_id) || undefined
+                : undefined,
+          }}
+          className={cls}
+          onClick={() => onOpen(n)}
+        >
           {body}
         </Link>
       ) : n.element_key && n.type === "review" ? (
@@ -560,11 +754,23 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
           {body}
         </Link>
       ) : n.element_key && n.kind === "approval" ? (
-        <Link to="/e/$key" params={{ key: n.element_key }} search={{ scheda: "approvazioni" }} className={cls} onClick={() => onOpen(n)}>
+        <Link
+          to="/e/$key"
+          params={{ key: n.element_key }}
+          search={{ scheda: "approvazioni" }}
+          className={cls}
+          onClick={() => onOpen(n)}
+        >
           {body}
         </Link>
       ) : n.element_key && n.kind === "report" ? (
-        <Link to="/e/$key" params={{ key: n.element_key }} search={{ scheda: "stato" }} className={cls} onClick={() => onOpen(n)}>
+        <Link
+          to="/e/$key"
+          params={{ key: n.element_key }}
+          search={{ scheda: "stato" }}
+          className={cls}
+          onClick={() => onOpen(n)}
+        >
           {body}
         </Link>
       ) : n.element_key ? (
@@ -572,7 +778,9 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
           to="/e/$key"
           params={{ key: n.element_key }}
           hash={n.kind === "mention" || n.kind === "comment" ? "commenti" : "dettaglio"}
-          className={cls} onClick={() => onOpen(n)}>
+          className={cls}
+          onClick={() => onOpen(n)}
+        >
           {body}
         </Link>
       ) : (
@@ -582,7 +790,11 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
       )}
       {where && (
         <p className="m-0 px-4 pb-2 text-[12.5px] md:pl-[3.25rem] md:pr-7">
-          <Link to="/da-fare" hash={where} className="touch-44 inline-flex items-center font-semibold text-accent underline md:min-h-0">
+          <Link
+            to="/da-fare"
+            hash={where}
+            className="touch-44 inline-flex items-center font-semibold text-accent underline md:min-h-0"
+          >
             {t("accordatura.c.attivita.inDaFare")}
           </Link>
         </p>
@@ -613,7 +825,8 @@ function groupByElement(items: Notification[], portal = false): Group[] {
   const perHour = new Map<string, Set<string>>();
   const moveKey = (n: Notification) => `${str(n.payload.to)}|${n.created_at.slice(0, 13)}`;
   // Solo gli avanzamenti semplici: «è tornata da te», le approvazioni e le chiusure restano ognuna per conto suo.
-  const isMove = (n: Notification) => portal && n.kind === "phase" && !n.payload.withdrawn && !!n.element_key && portalPhase(n.payload) === "moved";
+  const isMove = (n: Notification) =>
+    portal && n.kind === "phase" && !n.payload.withdrawn && !!n.element_key && portalPhase(n.payload) === "moved";
   if (portal) {
     for (const n of items) {
       if (!isMove(n)) continue;
@@ -628,7 +841,15 @@ function groupByElement(items: Notification[], portal = false): Group[] {
       const k = moveKey(n);
       let b = bundles.get(k);
       if (!b) {
-        b = { id: `bundle-${k}`, elementId: null, key: "", title: "", type: "", items: [], bundle: { to: str(n.payload.to) } };
+        b = {
+          id: `bundle-${k}`,
+          elementId: null,
+          key: "",
+          title: "",
+          type: "",
+          items: [],
+          bundle: { to: str(n.payload.to) },
+        };
         bundles.set(k, b);
         out.push(b);
       }
@@ -666,7 +887,17 @@ function groupSummary(g: Group, t: ReturnType<typeof useT>, portal: boolean): st
   return t("dafare.act.group", { count: g.items.length });
 }
 
-function GroupRow({ g, silenced, onOpen, onSilence }: { g: Group; silenced: boolean; onOpen: (n: Notification) => void; onSilence: (g: Group, on: boolean) => void }) {
+function GroupRow({
+  g,
+  silenced,
+  onOpen,
+  onSilence,
+}: {
+  g: Group;
+  silenced: boolean;
+  onOpen: (n: Notification) => void;
+  onSilence: (g: Group, on: boolean) => void;
+}) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const portal = usePortalOnly();
@@ -677,7 +908,9 @@ function GroupRow({ g, silenced, onOpen, onSilence }: { g: Group; silenced: bool
       <li className="border-b border-hair" data-testid="notifiche-raggruppo">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 md:px-7">
           <span className={`size-2 shrink-0 ${unreadAny ? "bg-accent" : ""}`} aria-hidden="true" />
-          <span className={`min-w-0 flex-[1_1_200px] break-words font-medium ${unreadAny ? "" : "text-muted"}`}>{groupSummary(g, t, portal)}</span>
+          <span className={`min-w-0 flex-[1_1_200px] break-words font-medium ${unreadAny ? "" : "text-muted"}`}>
+            {groupSummary(g, t, portal)}
+          </span>
           <button className="btn py-1 text-[12.5px]" aria-expanded={open} onClick={() => setOpen(!open)}>
             {open ? t("dafare.act.hide") : t("dafare.act.show")}
           </button>
@@ -701,8 +934,16 @@ function GroupRow({ g, silenced, onOpen, onSilence }: { g: Group; silenced: bool
       {!single && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 md:px-7">
           <span className={`size-2 shrink-0 ${unread ? "bg-accent" : ""}`} aria-hidden="true" />
-          <Link to={g.type === "page" ? "/documenti/$key" : "/e/$key"} params={{ key: g.key }} className="shrink-0 font-mono text-[12.5px] font-medium text-accent no-underline hover:underline">{g.key}</Link>
-          <span className="min-w-0 flex-[1_1_200px] break-words font-medium"><ElementTitle type={g.type} title={g.title} /></span>
+          <Link
+            to={g.type === "page" ? "/documenti/$key" : "/e/$key"}
+            params={{ key: g.key }}
+            className="shrink-0 font-mono text-[12.5px] font-medium text-accent no-underline hover:underline"
+          >
+            {g.key}
+          </Link>
+          <span className="min-w-0 flex-[1_1_200px] break-words font-medium">
+            <ElementTitle type={g.type} title={g.title} />
+          </span>
           <span className="min-w-0 flex-[1_1_160px] text-[12.5px] text-muted">
             {groupSummary(g, t, portal)}
             {/* Il titolo del gruppo dice l'ultimo fatto, non solo quanti avvisi sono. */}
@@ -720,7 +961,9 @@ function GroupRow({ g, silenced, onOpen, onSilence }: { g: Group; silenced: bool
             {canSilence && (
               <button
                 className="btn btn-quiet py-1 text-[12.5px]"
-                aria-label={silenced ? t("dafare.act.unsilenceAria", { key: g.key }) : t("dafare.act.silenceAria", { key: g.key })}
+                aria-label={
+                  silenced ? t("dafare.act.unsilenceAria", { key: g.key }) : t("dafare.act.silenceAria", { key: g.key })
+                }
                 onClick={() => onSilence(g, !silenced)}
               >
                 {silenced ? t("dafare.act.unsilence") : t("dafare.act.silence")}
@@ -740,7 +983,9 @@ function GroupRow({ g, silenced, onOpen, onSilence }: { g: Group; silenced: bool
         <div className="flex flex-wrap items-center gap-2 px-4 pb-2 md:px-7">
           <button
             className="btn btn-quiet py-1 text-[12.5px]"
-            aria-label={silenced ? t("dafare.act.unsilenceAria", { key: g.key }) : t("dafare.act.silenceAria", { key: g.key })}
+            aria-label={
+              silenced ? t("dafare.act.unsilenceAria", { key: g.key }) : t("dafare.act.silenceAria", { key: g.key })
+            }
             onClick={() => onSilence(g, !silenced)}
           >
             {silenced ? t("dafare.act.unsilence") : t("dafare.act.silence")}
@@ -748,7 +993,9 @@ function GroupRow({ g, silenced, onOpen, onSilence }: { g: Group; silenced: bool
           {silenced && <span className="text-[12px] text-muted">{t("dafare.act.silencedHint")}</span>}
         </div>
       )}
-      {!single && silenced && <p className="m-0 px-4 pb-2 text-[12px] text-muted md:px-7">{t("dafare.act.silencedHint")}</p>}
+      {!single && silenced && (
+        <p className="m-0 px-4 pb-2 text-[12px] text-muted md:px-7">{t("dafare.act.silencedHint")}</p>
+      )}
     </li>
   );
 }
@@ -799,17 +1046,29 @@ export function Notifications() {
           <>
             {/* Chi ha solo il portale non ha «Da fare»: torna alle sue richieste. */}
             {portal ? (
-              <Link to="/portale" className="btn no-underline">{t("ondata2.c.notif.portalBack")}</Link>
+              <Link to="/portale" className="btn no-underline">
+                {t("ondata2.c.notif.portalBack")}
+              </Link>
             ) : (
-              <Link to="/da-fare" className="btn no-underline">{t("dafare.act.todo")}</Link>
+              <Link to="/da-fare" className="btn no-underline">
+                {t("dafare.act.todo")}
+              </Link>
             )}
-            <button className="btn" disabled={readAll.isPending || !count.data?.unread} onClick={() => readAll.mutate()}>
+            <button
+              className="btn"
+              disabled={readAll.isPending || !count.data?.unread}
+              onClick={() => readAll.mutate()}
+            >
               {t("lavoro.notifications.markAll")}
             </button>
           </>
         }
       />
-      <div role="tablist" aria-label={t("lavoro.notifications.filter")} className="flex gap-6 border-b border-hair px-4 pt-1 md:px-7">
+      <div
+        role="tablist"
+        aria-label={t("lavoro.notifications.filter")}
+        className="flex gap-6 border-b border-hair px-4 pt-1 md:px-7"
+      >
         {[false, true].map((u) => (
           <button
             key={String(u)}
@@ -819,7 +1078,11 @@ export function Notifications() {
             onClick={() => setUnreadOnly(u)}
           >
             {u ? t("lavoro.notifications.tabUnread") : t("lavoro.notifications.tabAll")}
-            {u && !!count.data?.unread && <span className="ml-1.5 font-mono text-[11.5px] tabular">{count.data.unread >= 100 ? "99+" : count.data.unread}</span>}
+            {u && !!count.data?.unread && (
+              <span className="ml-1.5 font-mono text-[11.5px] tabular">
+                {count.data.unread >= 100 ? "99+" : count.data.unread}
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -841,7 +1104,9 @@ export function Notifications() {
         </section>
       ))}
       {list.data && items.length === 0 && (
-        <p className="px-4 py-8 text-muted md:px-7">{unreadOnly ? t("lavoro.notifications.emptyUnread") : t("lavoro.notifications.empty")}</p>
+        <p className="px-4 py-8 text-muted md:px-7">
+          {unreadOnly ? t("lavoro.notifications.emptyUnread") : t("lavoro.notifications.empty")}
+        </p>
       )}
       {list.hasNextPage && (
         <div className="px-4 md:px-7">
@@ -869,7 +1134,10 @@ function Preferences() {
   const toggle = (kind: NotificationKind, field: "in_app" | "email") =>
     save.mutate(data.kinds.map((k) => (k.kind === kind ? { ...k, [field]: !k[field] } : k)));
   return (
-    <section className="mt-6 flex max-w-3xl flex-col gap-2 px-4 pb-10 md:px-7" aria-label={t("lavoro.notifications.prefsAria")}>
+    <section
+      className="mt-6 flex max-w-3xl flex-col gap-2 px-4 pb-10 md:px-7"
+      aria-label={t("lavoro.notifications.prefsAria")}
+    >
       <SectionTitle>{t("lavoro.notifications.prefs")}</SectionTitle>
       <p className="m-0 text-[12.5px] text-muted">
         {t("lavoro.notifications.prefsIntro")}
@@ -878,48 +1146,62 @@ function Preferences() {
       <table className="w-full border-collapse">
         <thead>
           <tr className="label h-8 text-left">
-            <th scope="col" className="border-b border-rule pr-3">{t("lavoro.notifications.colEvent")}</th>
-            <th scope="col" className="w-16 border-b border-rule text-center">{t("lavoro.notifications.colInApp")}</th>
-            <th scope="col" className="w-16 border-b border-rule text-center">{t("lavoro.notifications.colEmail")}</th>
+            <th scope="col" className="border-b border-rule pr-3">
+              {t("lavoro.notifications.colEvent")}
+            </th>
+            <th scope="col" className="w-16 border-b border-rule text-center">
+              {t("lavoro.notifications.colInApp")}
+            </th>
+            <th scope="col" className="w-16 border-b border-rule text-center">
+              {t("lavoro.notifications.colEmail")}
+            </th>
           </tr>
         </thead>
         <tbody>
-          {data.kinds.filter((k) => !portal || PORTAL_KINDS.includes(k.kind)).map((k) => (
-            <tr key={k.kind} className="border-b border-hair">
-              <td className="py-2 pr-3">
-                <span className="block font-medium">{kindText(k.kind, "label")}</span>
-                <span className="block text-[12px] text-muted">{kindText(k.kind, "hint")}</span>
-                {k.mandatory && <span className="block text-[12px] text-muted" data-testid="preferenze-obbligatorio">{t("configurazione.avvisi.notif.mandatory")}</span>}
-              </td>
-              <td className="text-center">
-                {k.mandatory ? (
-                  <span className="text-[12px] font-semibold text-muted">{t("configurazione.avvisi.notif.always")}</span>
-                ) : (
+          {data.kinds
+            .filter((k) => !portal || PORTAL_KINDS.includes(k.kind))
+            .map((k) => (
+              <tr key={k.kind} className="border-b border-hair">
+                <td className="py-2 pr-3">
+                  <span className="block font-medium">{kindText(k.kind, "label")}</span>
+                  <span className="block text-[12px] text-muted">{kindText(k.kind, "hint")}</span>
+                  {k.mandatory && (
+                    <span className="block text-[12px] text-muted" data-testid="preferenze-obbligatorio">
+                      {t("configurazione.avvisi.notif.mandatory")}
+                    </span>
+                  )}
+                </td>
+                <td className="text-center">
+                  {k.mandatory ? (
+                    <span className="text-[12px] font-semibold text-muted">
+                      {t("configurazione.avvisi.notif.always")}
+                    </span>
+                  ) : (
+                    <label className="inline-flex items-center justify-center max-md:size-11">
+                      <input
+                        type="checkbox"
+                        className="size-4 max-md:size-5 accent-[var(--accent)]"
+                        aria-label={t("lavoro.notifications.ariaInApp", { label: kindText(k.kind, "label") })}
+                        checked={k.in_app}
+                        onChange={() => toggle(k.kind, "in_app")}
+                      />
+                    </label>
+                  )}
+                </td>
+                <td className="text-center">
                   <label className="inline-flex items-center justify-center max-md:size-11">
                     <input
                       type="checkbox"
                       className="size-4 max-md:size-5 accent-[var(--accent)]"
-                      aria-label={t("lavoro.notifications.ariaInApp", { label: kindText(k.kind, "label") })}
-                      checked={k.in_app}
-                      onChange={() => toggle(k.kind, "in_app")}
+                      aria-label={t("lavoro.notifications.ariaEmail", { label: kindText(k.kind, "label") })}
+                      checked={k.email && data.email_available}
+                      disabled={!data.email_available}
+                      onChange={() => toggle(k.kind, "email")}
                     />
                   </label>
-                )}
-              </td>
-              <td className="text-center">
-                <label className="inline-flex items-center justify-center max-md:size-11">
-                  <input
-                    type="checkbox"
-                    className="size-4 max-md:size-5 accent-[var(--accent)]"
-                    aria-label={t("lavoro.notifications.ariaEmail", { label: kindText(k.kind, "label") })}
-                    checked={k.email && data.email_available}
-                    disabled={!data.email_available}
-                    onChange={() => toggle(k.kind, "email")}
-                  />
-                </label>
-              </td>
-            </tr>
-          ))}
+                </td>
+              </tr>
+            ))}
         </tbody>
       </table>
       <ErrorNote error={save.error} />

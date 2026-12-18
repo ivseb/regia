@@ -10,7 +10,16 @@ import { useT } from "../../i18n/react";
 
 export type Selection = { kind: "phase"; name: string } | { kind: "transition"; index: number } | null;
 
-type Drag = { mode: "move" | "link"; node: NodeBox; x0: number; y0: number; x: number; y: number; moved: boolean; pointer: number };
+type Drag = {
+  mode: "move" | "link";
+  node: NodeBox;
+  x0: number;
+  y0: number;
+  x: number;
+  y: number;
+  moved: boolean;
+  pointer: number;
+};
 
 type Props = {
   def: Definition;
@@ -33,7 +42,17 @@ export function diagramWidth(def: Definition): number {
   return layout(def).width;
 }
 
-export function Diagram({ def, selection, onSelect, phaseErrors, transitionErrors, unreachable, onMove, onConnect, scale = 1 }: Props) {
+export function Diagram({
+  def,
+  selection,
+  onSelect,
+  phaseErrors,
+  transitionErrors,
+  unreachable,
+  onMove,
+  onConnect,
+  scale = 1,
+}: Props) {
   const t = useT();
   const l = useMemo(() => layout(def), [def]);
   const svg = useRef<SVGSVGElement>(null);
@@ -48,7 +67,8 @@ export function Diagram({ def, selection, onSelect, phaseErrors, transitionError
     const r = svg.current!.getBoundingClientRect();
     return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale };
   };
-  const nodeAt = (x: number, y: number) => l.nodes.find((n) => x >= n.x && x <= n.x + n.w && y >= n.y - 6 && y <= n.y + n.h + 6);
+  const nodeAt = (x: number, y: number) =>
+    l.nodes.find((n) => x >= n.x && x <= n.x + n.w && y >= n.y - 6 && y <= n.y + n.h + 6);
 
   const start = (e: RPointerEvent, node: NodeBox, mode: Drag["mode"]) => {
     if (e.button !== 0) return;
@@ -121,16 +141,40 @@ export function Diagram({ def, selection, onSelect, phaseErrors, transitionError
         const sel = e.transition === selT;
         const dim = !related(e.transition);
         return (
-          <g key={e.id} className={dim ? "opacity-30" : ""} onClick={() => onSelect({ kind: "transition", index: e.transition })} style={{ cursor: "pointer" }}>
+          <g
+            key={e.id}
+            className={dim ? "opacity-30" : ""}
+            onClick={() => onSelect({ kind: "transition", index: e.transition })}
+            style={{ cursor: "pointer" }}
+          >
             <path d={e.d} fill="none" stroke="transparent" strokeWidth={10} />
             <path
               d={e.d}
               fill="none"
-              className={sel ? "stroke-accent" : transitionErrors.has(e.transition) ? "stroke-danger" : selP && !dim ? "stroke-fg" : "stroke-muted"}
+              className={
+                sel
+                  ? "stroke-accent"
+                  : transitionErrors.has(e.transition)
+                    ? "stroke-danger"
+                    : selP && !dim
+                      ? "stroke-fg"
+                      : "stroke-muted"
+              }
               strokeWidth={sel ? 2 : 1.25}
               strokeDasharray={e.system ? "5 4" : undefined}
             />
-            <polygon points={e.arrow} className={sel ? "fill-accent" : transitionErrors.has(e.transition) ? "fill-danger" : selP && !dim ? "fill-fg" : "fill-muted"} />
+            <polygon
+              points={e.arrow}
+              className={
+                sel
+                  ? "fill-accent"
+                  : transitionErrors.has(e.transition)
+                    ? "fill-danger"
+                    : selP && !dim
+                      ? "fill-fg"
+                      : "fill-muted"
+              }
+            />
           </g>
         );
       })}
@@ -143,7 +187,13 @@ export function Diagram({ def, selection, onSelect, phaseErrors, transitionError
         const lost = unreachable.has(n.name);
         const color = colors.get(n.name);
         const initial = n.name.toLowerCase() === def.initial.toLowerCase();
-        const status = [n.pseudo ? t("configurazione.diagram.nonConclusa") : categoryName(def.phases.find((p) => p.name === n.name)?.category ?? ""), initial && t("configurazione.diagram.start"), lost && t("configurazione.diagram.unreachable")]
+        const status = [
+          n.pseudo
+            ? t("configurazione.diagram.nonConclusa")
+            : categoryName(def.phases.find((p) => p.name === n.name)?.category ?? ""),
+          initial && t("configurazione.diagram.start"),
+          lost && t("configurazione.diagram.unreachable"),
+        ]
           .filter(Boolean)
           .join(" · ");
         return (
@@ -172,20 +222,40 @@ export function Diagram({ def, selection, onSelect, phaseErrors, transitionError
               strokeWidth={sel ? 2 : 1}
               strokeDasharray={n.pseudo || lost ? "4 3" : undefined}
             />
-            {color && !n.pseudo && <rect x={sel ? 1 : 0.5} y={sel ? 1 : 0.5} width={4} height={n.h - (sel ? 2 : 1)} fill={color} />}
-            <text x={12} y={21} className={n.pseudo ? "fill-muted" : "fill-fg"} fontSize={13} fontWeight={600} fontStyle={n.pseudo ? "italic" : undefined}>
+            {color && !n.pseudo && (
+              <rect x={sel ? 1 : 0.5} y={sel ? 1 : 0.5} width={4} height={n.h - (sel ? 2 : 1)} fill={color} />
+            )}
+            <text
+              x={12}
+              y={21}
+              className={n.pseudo ? "fill-muted" : "fill-fg"}
+              fontSize={13}
+              fontWeight={600}
+              fontStyle={n.pseudo ? "italic" : undefined}
+            >
               {n.pseudo ? t("configurazione.diagram.qualunqueFase") : short(n.name, 17)}
-              {/* Spazio tra nome e stato nel testo letto dalle tecnologie assistive (etichetta nel nome). */}
-              {" "}
+              {/* Spazio tra nome e stato nel testo letto dalle tecnologie assistive (etichetta nel nome). */}{" "}
             </text>
             <text x={12} y={38} className={lost || err ? "fill-danger" : "fill-muted"} fontSize={11}>
               {short(status, 24)}
             </text>
-            {initial && <polygon points={`-9,${n.h / 2 - 5} -2,${n.h / 2} -9,${n.h / 2 + 5}`} className="fill-fg" aria-hidden="true" />}
+            {initial && (
+              <polygon
+                points={`-9,${n.h / 2 - 5} -2,${n.h / 2} -9,${n.h / 2 + 5}`}
+                className="fill-fg"
+                aria-hidden="true"
+              />
+            )}
             {/* Pallino da trascinare verso un'altra fase per creare un passaggio. */}
             <g onPointerDown={(e) => start(e, n, "link")} style={{ cursor: "crosshair" }} aria-hidden="true">
               <circle cx={n.w} cy={n.h / 2} r={11} fill="transparent" />
-              <circle cx={n.w} cy={n.h / 2} r={4.5} className={sel ? "fill-accent" : "fill-bg stroke-muted"} strokeWidth={1.25} />
+              <circle
+                cx={n.w}
+                cy={n.h / 2}
+                r={4.5}
+                className={sel ? "fill-accent" : "fill-bg stroke-muted"}
+                strokeWidth={1.25}
+              />
             </g>
           </g>
         );
@@ -204,7 +274,11 @@ export function Diagram({ def, selection, onSelect, phaseErrors, transitionError
             tabIndex={0}
             role="button"
             // Il nome comincia con il testo visibile (anche se accorciato), poi il dettaglio completo.
-            aria-label={t("configurazione.diagram.transitionLabel", { text: e.label.text, full: e.label.full, to: def.transitions[e.transition].to })}
+            aria-label={t("configurazione.diagram.transitionLabel", {
+              text: e.label.text,
+              full: e.label.full,
+              to: def.transitions[e.transition].to,
+            })}
             aria-pressed={sel}
             style={{ cursor: "pointer", outline: "none" }}
             onClick={() => onSelect({ kind: "transition", index: e.transition })}
@@ -216,8 +290,19 @@ export function Diagram({ def, selection, onSelect, phaseErrors, transitionError
             }}
           >
             <title>{e.label.full}</title>
-            <rect width={w} height={18} className={`fill-bg ${sel ? "stroke-accent" : "stroke-hair"}`} strokeWidth={1} />
-            <text x={6} y={13} fontSize={11.5} fontStyle={e.system ? "italic" : undefined} className={sel ? "fill-accent" : err ? "fill-danger" : "fill-fg"}>
+            <rect
+              width={w}
+              height={18}
+              className={`fill-bg ${sel ? "stroke-accent" : "stroke-hair"}`}
+              strokeWidth={1}
+            />
+            <text
+              x={6}
+              y={13}
+              fontSize={11.5}
+              fontStyle={e.system ? "italic" : undefined}
+              className={sel ? "fill-accent" : err ? "fill-danger" : "fill-fg"}
+            >
               {err ? "! " : ""}
               {e.label.text}
             </text>
@@ -227,7 +312,15 @@ export function Diagram({ def, selection, onSelect, phaseErrors, transitionError
 
       {/* Trascinamenti in corso. */}
       {drag?.mode === "link" && drag.moved && (
-        <line x1={drag.node.x + drag.node.w} y1={drag.node.y + drag.node.h / 2} x2={drag.x} y2={drag.y} className="stroke-accent" strokeWidth={1.5} strokeDasharray="4 3" />
+        <line
+          x1={drag.node.x + drag.node.w}
+          y1={drag.node.y + drag.node.h / 2}
+          x2={drag.x}
+          y2={drag.y}
+          className="stroke-accent"
+          strokeWidth={1.5}
+          strokeDasharray="4 3"
+        />
       )}
       {drag?.mode === "move" && drag.moved && <MoveHint l={l} drag={drag} P={P} PAD={PAD} W={W} H={H} />}
     </svg>
@@ -235,7 +328,21 @@ export function Diagram({ def, selection, onSelect, phaseErrors, transitionError
 }
 
 /** Dove andrà la fase trascinata: una barra verticale tra i blocchi. */
-function MoveHint({ l, drag, P, PAD, W, H }: { l: ReturnType<typeof layout>; drag: Drag; P: number; PAD: number; W: number; H: number }) {
+function MoveHint({
+  l,
+  drag,
+  P,
+  PAD,
+  W,
+  H,
+}: {
+  l: ReturnType<typeof layout>;
+  drag: Drag;
+  P: number;
+  PAD: number;
+  W: number;
+  H: number;
+}) {
   const t = useT();
   const cx = drag.node.x + W / 2 + (drag.x - drag.x0);
   const cy = drag.node.y + H / 2 + (drag.y - drag.y0);
@@ -243,7 +350,11 @@ function MoveHint({ l, drag, P, PAD, W, H }: { l: ReturnType<typeof layout>; dra
   const off = cy > (l.mainY + H + offY) / 2;
   const row = l.nodes.filter((n) => !n.pseudo && n.offPath === off && n.name !== drag.node.name);
   const before = row.filter((n) => n.x + W / 2 < cx);
-  const x = before.length ? before[before.length - 1].x + W + (P - W) / 2 : row.length ? row[0].x - (P - W) / 2 : PAD - 8;
+  const x = before.length
+    ? before[before.length - 1].x + W + (P - W) / 2
+    : row.length
+      ? row[0].x - (P - W) / 2
+      : PAD - 8;
   const y = off ? offY : l.mainY;
   return (
     <g aria-hidden="true">

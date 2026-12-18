@@ -6,7 +6,8 @@ export default {
   "calendario.crumb": "change calendar",
   "calendario.nav": "Change calendar",
   "calendario.title": "Change calendar",
-  "calendario.intro": "When changes happen: each change's window, release freezes and CAB meetings. Conflicts are marked with an exclamation mark and explained below the calendar.",
+  "calendario.intro":
+    "When changes happen: each change's window, release freezes and CAB meetings. Conflicts are marked with an exclamation mark and explained below the calendar.",
   "calendario.prevMonth": "Previous month",
   "calendario.nextMonth": "Next month",
   "calendario.month": "Month",
@@ -31,7 +32,8 @@ export default {
   "calendario.conflictKind.overlap": "Overlapping",
   "calendario.conflictKind.no_meeting": "No meeting",
   "calendario.blackouts": "Release freezes",
-  "calendario.blackoutsHelp": "On the days of a freeze the gate does not let releases through, in every environment or only in the ones listed. Freezes written inside an environment's “Release window” rule show up here but are changed from Configuration → Release gate.",
+  "calendario.blackoutsHelp":
+    "On the days of a freeze the gate does not let releases through, in every environment or only in the ones listed. Freezes written inside an environment's “Release window” rule show up here but are changed from Configuration → Release gate.",
   "calendario.noBlackouts": "No freeze this month.",
   "calendario.allEnvs": "all environments",
   "calendario.sourceShared": "shared",
@@ -43,5 +45,6 @@ export default {
   "calendario.envs": "Environments",
   "calendario.envsPlaceholder": "all, or prod, staging",
   "calendario.add": "Add the freeze",
-  "calendario.readOnly": "You can see the freezes but not change them: whoever configures the release gate manages them.",
+  "calendario.readOnly":
+    "You can see the freezes but not change them: whoever configures the release gate manages them.",
 } satisfies Translation<typeof it>;

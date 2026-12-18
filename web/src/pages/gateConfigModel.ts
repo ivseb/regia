@@ -13,14 +13,39 @@ import { loc } from "../i18n/format";
 let nomiDati: Record<string, string> = {};
 export function registraNomiDati(facts: GateConfig["facts"] | undefined): void {
   const m: Record<string, string> = {};
-  for (const list of Object.values(facts ?? {})) for (const f of list) if (!(f.key in m)) m[f.key] = f.name || humanFact(f.key);
+  for (const list of Object.values(facts ?? {}))
+    for (const f of list) if (!(f.key in m)) m[f.key] = f.name || humanFact(f.key);
   nomiDati = m;
 }
 
 export const MODES: { key: GatePolicy["mode"]; name: string; help: string }[] = [
-  { key: "warn", get name() { return tr("configurazione.gate.mode.warn"); }, get help() { return tr("configurazione.gate.mode.warnHelp"); } },
-  { key: "block", get name() { return tr("configurazione.gate.mode.block"); }, get help() { return tr("configurazione.gate.mode.blockHelp"); } },
-  { key: "off", get name() { return tr("configurazione.gate.mode.off"); }, get help() { return tr("configurazione.gate.mode.offHelp"); } },
+  {
+    key: "warn",
+    get name() {
+      return tr("configurazione.gate.mode.warn");
+    },
+    get help() {
+      return tr("configurazione.gate.mode.warnHelp");
+    },
+  },
+  {
+    key: "block",
+    get name() {
+      return tr("configurazione.gate.mode.block");
+    },
+    get help() {
+      return tr("configurazione.gate.mode.blockHelp");
+    },
+  },
+  {
+    key: "off",
+    get name() {
+      return tr("configurazione.gate.mode.off");
+    },
+    get help() {
+      return tr("configurazione.gate.mode.offHelp");
+    },
+  },
 ];
 
 export const modeName = (m: GatePolicy["mode"]): string => MODES.find((x) => x.key === m)?.name ?? m;
@@ -32,19 +57,28 @@ export const modeName = (m: GatePolicy["mode"]): string => MODES.find((x) => x.k
 export function paramsText(params: Record<string, unknown> | undefined): string {
   const value = (v: unknown): string => {
     if (typeof v === "boolean") return v ? tr("configurazione.gate.param.yes") : tr("configurazione.gate.param.no");
-    if (Array.isArray(v)) return v.length === 0 ? tr("configurazione.gate.param.none") : v.every((x) => typeof x !== "object") ? v.map((x) => lookup(`configurazione.gate.param.v.${String(x)}`) ?? String(x)).join(", ") : tr("configurazione.gate.param.count", { count: v.length });
+    if (Array.isArray(v))
+      return v.length === 0
+        ? tr("configurazione.gate.param.none")
+        : v.every((x) => typeof x !== "object")
+          ? v.map((x) => lookup(`configurazione.gate.param.v.${String(x)}`) ?? String(x)).join(", ")
+          : tr("configurazione.gate.param.count", { count: v.length });
     if (v == null || v === "") return tr("configurazione.gate.param.none");
     if (typeof v === "object") return tr("configurazione.gate.param.count", { count: Object.keys(v).length });
     return lookup(`configurazione.gate.param.v.${String(v)}`) ?? String(v);
   };
   // I giorni si scrivono con il nome (1 = lunedì); un elenco vuoto non dice niente e non si mostra; «dalle» prima di «alle».
-  const weekday = (n: unknown) => new Intl.DateTimeFormat(loc(), { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, Number(n))));
+  const weekday = (n: unknown) =>
+    new Intl.DateTimeFormat(loc(), { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, Number(n))));
   const vuoto = (v: unknown) => v == null || v === "" || (Array.isArray(v) && v.length === 0);
   const ordine = (k: string) => (k === "days" ? 0 : k === "from" ? 1 : k === "to" ? 2 : 3);
   return Object.entries(params ?? {})
     .filter(([, v]) => !vuoto(v))
     .sort(([a], [b]) => ordine(a) - ordine(b))
-    .map(([k, v]) => `${lookup(`configurazione.gate.param.k.${k}`) ?? k.replace(/_/g, " ")}: ${k === "when" && typeof v === "string" && v.trim() ? phrase(v, nomiDati) : k === "days" && Array.isArray(v) ? v.map(weekday).join(", ") : value(v)}`)
+    .map(
+      ([k, v]) =>
+        `${lookup(`configurazione.gate.param.k.${k}`) ?? k.replace(/_/g, " ")}: ${k === "when" && typeof v === "string" && v.trim() ? phrase(v, nomiDati) : k === "days" && Array.isArray(v) ? v.map(weekday).join(", ") : value(v)}`,
+    )
     .join("; ");
 }
 
@@ -69,7 +103,8 @@ export function envLabel(name: string): string {
   return n.charAt(0).toUpperCase() + n.slice(1);
 }
 
-export const isProductionEnv = (cfg: GateConfig, env: string): boolean => cfg.environments.find((e) => e.name === env)?.production ?? /^prod/.test(env);
+export const isProductionEnv = (cfg: GateConfig, env: string): boolean =>
+  cfg.environments.find((e) => e.name === env)?.production ?? /^prod/.test(env);
 
 /**
  * L'ambiente che conta per il rilascio: la produzione con regole che bloccano; altrimenti la

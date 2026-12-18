@@ -4,9 +4,23 @@
 // - «Proponi al comitato» sulla richiesta: il segretario la trova in «Da fare» e la aggiunge alla seduta, con la
 //   domanda e la descrizione breve.
 import { test, expect } from "@playwright/test";
-import { advance, apiAs, call, expectNoHorizontalScroll, login, mostraTutteDaFare, newRequest, scegli, uniq } from "../fixtures";
+import {
+  advance,
+  apiAs,
+  call,
+  expectNoHorizontalScroll,
+  login,
+  mostraTutteDaFare,
+  newRequest,
+  scegli,
+  uniq,
+} from "../fixtures";
 
-test("richiedente: in Inviata ritira con conferma, e può riprenderla con conferma", async ({ page, playwright, baseURL }) => {
+test("richiedente: in Inviata ritira con conferma, e può riprenderla con conferma", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const ric = await apiAs(playwright, baseURL!, "richiedente");
   const { key } = await newRequest(ric.req, uniq("Badge ospiti"));
   await ric.req.dispose();
@@ -26,7 +40,11 @@ test("richiedente: in Inviata ritira con conferma, e può riprenderla con confer
   await expect(page.getByRole("button", { name: "Modifica la richiesta" })).toBeVisible();
 });
 
-test("richiedente: dalla presa in carico chiede di chiuderla, il demand manager la chiude da «Da fare»", async ({ page, playwright, baseURL }) => {
+test("richiedente: dalla presa in carico chiede di chiuderla, il demand manager la chiude da «Da fare»", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const ric = await apiAs(playwright, baseURL!, "richiedente");
   const { id, key } = await newRequest(ric.req, uniq("Cruscotto ordini"));
   await ric.req.dispose();
@@ -60,15 +78,27 @@ test("richiedente: dalla presa in carico chiede di chiuderla, il demand manager 
   await dm.req.dispose();
 });
 
-test("comitato: la richiesta si propone, il segretario la aggiunge alla seduta con domanda e descrizione", async ({ page, playwright, baseURL }) => {
+test("comitato: la richiesta si propone, il segretario la aggiunge alla seduta con domanda e descrizione", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   const meId = (await call(admin.req, "GET", "/api/v1/me")).active_tenant.member_id as string;
   const nome = uniq("Comitato prove");
   const body = await call<{ id: string }>(admin.req, "POST", "/api/v1/governance/bodies", {
-    name: nome, kind: "steering", chair_id: meId, secretary_id: meId, members: [{ member_id: meId }],
+    name: nome,
+    kind: "steering",
+    chair_id: meId,
+    secretary_id: meId,
+    members: [{ member_id: meId }],
   });
   const meeting = await call<{ id: string }>(admin.req, "POST", "/api/v1/governance/meetings", {
-    body_id: body.id, title: uniq("Seduta prove"), scheduled_at: new Date(Date.now() + 10 * 86_400_000).toISOString(), location: "Sala B", propose: false,
+    body_id: body.id,
+    title: uniq("Seduta prove"),
+    scheduled_at: new Date(Date.now() + 10 * 86_400_000).toISOString(),
+    location: "Sala B",
+    propose: false,
   });
   const ric = await apiAs(playwright, baseURL!, "richiedente");
   const { key } = await newRequest(ric.req, uniq("Archivio verbali"));
@@ -104,7 +134,11 @@ test("comitato: la richiesta si propone, il segretario la aggiunge alla seduta c
   await admin.req.dispose();
 });
 
-test("telefono: la richiesta nel portale con «Non mi serve più» entra in 375 px", async ({ page, playwright, baseURL }) => {
+test("telefono: la richiesta nel portale con «Non mi serve più» entra in 375 px", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const ric = await apiAs(playwright, baseURL!, "richiedente");
   const { key } = await newRequest(ric.req, uniq("Richiesta telefono"));
   await ric.req.dispose();

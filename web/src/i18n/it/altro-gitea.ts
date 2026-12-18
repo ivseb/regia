@@ -117,12 +117,17 @@ export default {
   "altro.gitea.present": "presenti: {names}",
   "altro.gitea.who": "Chi",
   "altro.gitea.cves": "CVE al rilascio",
-  "altro.gitea.cveLine": "{critical} critiche ({fixableCritical} correggibili) · {high} alte ({fixableHigh}) · {medium} medie · {low} basse",
+  "altro.gitea.cveLine":
+    "{critical} critiche ({fixableCritical} correggibili) · {high} alte ({fixableHigh}) · {medium} medie · {low} basse",
   "altro.gitea.sbom": { one: "{format}, {count} componente", other: "{format}, {count} componenti" },
   "altro.gitea.noRelease": "Nessuna Release letta.",
   "altro.gitea.deleteProfile": "Elimina il profilo",
-  "altro.gitea.lastCommit": { one: "Ultimo commit {commit} su {ref}: verdetto {verdict}, {count} controllo", other: "Ultimo commit {commit} su {ref}: verdetto {verdict}, {count} controlli" },
-  "altro.gitea.notStoring": "L'archiviazione DevSecOps non è collegata: il connettore legge da Gitea, ma i dati non vengono conservati.",
+  "altro.gitea.lastCommit": {
+    one: "Ultimo commit {commit} su {ref}: verdetto {verdict}, {count} controllo",
+    other: "Ultimo commit {commit} su {ref}: verdetto {verdict}, {count} controlli",
+  },
+  "altro.gitea.notStoring":
+    "L'archiviazione DevSecOps non è collegata: il connettore legge da Gitea, ma i dati non vengono conservati.",
   "altro.gitea.rateNone": "non dichiarati dall'istanza",
   "altro.gitea.tokenHelpTitle": "Il token, in breve",
   "altro.gitea.what": "Che cosa leggere",
@@ -137,30 +142,38 @@ export default {
   "altro.gitea.tokenLine": "salvato, cifrato: non si può rileggere",
   "altro.gitea.tokenMissing": "mancante",
   "altro.gitea.searchPh": "Cerca…",
-  "altro.gitea.profilesIntro": "Un profilo è configurazione, non codice: dice dove una famiglia di pipeline lascia i suoi artefatti (link della Release, artefatti dei job del tag) e come tradurli negli oggetti di Regia. I profili sono comuni a GitHub e Gitea; ogni salvataggio è una nuova versione.",
+  "altro.gitea.profilesIntro":
+    "Un profilo è configurazione, non codice: dice dove una famiglia di pipeline lascia i suoi artefatti (link della Release, artefatti dei job del tag) e come tradurli negli oggetti di Regia. I profili sono comuni a GitHub e Gitea; ogni salvataggio è una nuova versione.",
   "altro.gitea.createFromPreset": "Crea un profilo da questo preset",
   "altro.gitea.noProfiles": "Nessun profilo. Parti dal preset.",
-  "altro.gitea.assetsHelp": "Gli allegati si nominano con i modelli {star} e {q} (per esempio {example}). I report di Dependency Scanning e Container Scanning nel formato di Gitea si traducono da soli; grype e trivy si leggono come sempre.",
+  "altro.gitea.assetsHelp":
+    "Gli allegati si nominano con i modelli {star} e {q} (per esempio {example}). I report di Dependency Scanning e Container Scanning nel formato di Gitea si traducono da soli; grype e trivy si leggono come sempre.",
   "altro.gitea.versionLine": "{key} · versione {version}",
   "altro.gitea.tryTitle": "Prova il profilo su un repository",
-  "altro.gitea.tryHelp": "Legge da Gitea la definizione dell'editor (anche non salvata) e mostra cosa estrarrebbe, senza salvare nulla.",
+  "altro.gitea.tryHelp":
+    "Legge da Gitea la definizione dell'editor (anche non salvata) e mostra cosa estrarrebbe, senza salvare nulla.",
   "altro.gitea.source": "Da dove",
   "altro.gitea.noFile": "nessun file letto",
   "altro.gitea.publishedBy": "pubblicata da {name}",
   "altro.gitea.topVulns": "Prime vulnerabilità",
   "altro.gitea.tab.repository": "Repository",
-  "altro.gitea.intro": "Regia legge da un Gitea: i repository di organizzazioni e utenti, le release con i loro allegati, gli stati dei commit del branch predefinito e le pull request dei robot degli aggiornamenti. Per avviare le azioni nel CI serve un token a parte, con il permesso di scrittura, che si imposta nelle azioni consentite (Configurazione → Regole delle vulnerabilità). Funziona anche con un Gitea locale in rete interna. Il job periodico è il meccanismo principale; i webhook di Gitea, se arrivano, anticipano la lettura.",
+  "altro.gitea.intro":
+    "Regia legge da un Gitea: i repository di organizzazioni e utenti, le release con i loro allegati, gli stati dei commit del branch predefinito e le pull request dei robot degli aggiornamenti. Per avviare le azioni nel CI serve un token a parte, con il permesso di scrittura, che si imposta nelle azioni consentite (Configurazione → Regole delle vulnerabilità). Funziona anche con un Gitea locale in rete interna. Il job periodico è il meccanismo principale; i webhook di Gitea, se arrivano, anticipano la lettura.",
   "altro.gitea.secretTitle": "Segreto del webhook: copialo ora, non sarà più visibile.",
-  "altro.gitea.secretNote": "Incollalo in Gitea come «Segreto» del webhook (Impostazioni del repository o dell'organizzazione → Webhook → Gitea, evento personalizzato: push, release, pull request).",
+  "altro.gitea.secretNote":
+    "Incollalo in Gitea come «Segreto» del webhook (Impostazioni del repository o dell'organizzazione → Webhook → Gitea, evento personalizzato: push, release, pull request).",
   "altro.gitea.summary": "{confirmed} associati su {total} repository",
   "altro.gitea.tokenHelp1": "In Gitea: Impostazioni → Applicazioni → {add}.",
   "altro.gitea.tokenAdd": "Genera nuovo token",
-  "altro.gitea.tokenHelp2": "Permessi di sola lettura: {scope} e {org}. Gitea non mostra i permessi di un token, quindi la prova di connessione non può controllarli.",
-  "altro.gitea.tokenHelp3": "Il token appartiene a un utente: meglio un utente di servizio che vede solo i repository da leggere.",
+  "altro.gitea.tokenHelp2":
+    "Permessi di sola lettura: {scope} e {org}. Gitea non mostra i permessi di un token, quindi la prova di connessione non può controllarli.",
+  "altro.gitea.tokenHelp3":
+    "Il token appartiene a un utente: meglio un utente di servizio che vede solo i repository da leggere.",
   "altro.gitea.tokenHelp4": "Metti una scadenza al token e rinnovalo prima che finisca.",
   "altro.gitea.tokenHelpGuide": "La guida completa è in docs/devsecops-gitea.md.",
   "altro.gitea.address": "Indirizzo di Gitea",
-  "altro.gitea.addressHelp": "Per esempio https://gitea.azienda.it, oppure http://192.168.1.20:3000 per un Gitea in rete locale (serve «Rete interna»): si aggiunge /api/v1.",
+  "altro.gitea.addressHelp":
+    "Per esempio https://gitea.azienda.it, oppure http://192.168.1.20:3000 per un Gitea in rete locale (serve «Rete interna»): si aggiunge /api/v1.",
   "altro.gitea.scopeOwners": "Uno o più proprietari: organizzazioni o utenti (fino a 20)",
   "altro.gitea.scopeRepos": "Singoli repository",
   "altro.gitea.owners": "Proprietari",
@@ -171,7 +184,8 @@ export default {
   "altro.gitea.tokenPh": "il token generato in Gitea",
   "altro.gitea.verdictCheck": "Controllo «verdetto»",
   "altro.gitea.advanced": "Rete, certificati e webhook",
-  "altro.gitea.allowPriv": "Consente indirizzi privati e http (Gitea nella rete aziendale o di casa); i metadati del cloud restano bloccati.",
+  "altro.gitea.allowPriv":
+    "Consente indirizzi privati e http (Gitea nella rete aziendale o di casa); i metadati del cloud restano bloccati.",
   "altro.gitea.hook": "Segreto del webhook (facoltativo)",
   "altro.gitea.archived": "Includi i repository archiviati",
   "altro.gitea.step.tokenHint": "serve un token di accesso in sola lettura",
@@ -188,9 +202,11 @@ export default {
   "altro.gitea.searchAria": "Cerca un repository",
   "altro.gitea.discovered": "{found} repository letti, {new} nuovi, {suggested} con una proposta",
   "altro.gitea.discoveredMissing": ", {missing} non più presenti",
-  "altro.gitea.reposNote": "Solo i repository associati a un'applicazione del catalogo diventano servizi e si sincronizzano. La proposta confronta nome e codice dell'applicazione con il nome del repository: va confermata da una persona.",
+  "altro.gitea.reposNote":
+    "Solo i repository associati a un'applicazione del catalogo diventano servizi e si sincronizzano. La proposta confronta nome e codice dell'applicazione con il nome del repository: va confermata da una persona.",
   "altro.gitea.noRepos": "Nessun repository. Usa «Scopri i repository».",
-  "altro.gitea.statsLine": "{repos} repository · {releases} release · {sboms} SBOM · {reports} report · {checks} controlli · {attachments} allegati letti · {requests} richieste · {seconds} s",
+  "altro.gitea.statsLine":
+    "{repos} repository · {releases} release · {sboms} SBOM · {reports} report · {checks} controlli · {attachments} allegati letti · {requests} richieste · {seconds} s",
   "altro.gitea.profileHelpLink": "Crealo dal preset Gitea",
   "altro.gitea.needIntegration": "Per provare il profilo serve un'integrazione con dei repository scoperti.",
   "altro.gitea.repo": "Repository",

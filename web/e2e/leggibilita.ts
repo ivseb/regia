@@ -16,8 +16,13 @@ export function misuraLeggibilita() {
     const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 3);
     if (rects.length < 3) continue;
     const style = getComputedStyle(el);
-    if (style.visibility !== "visible" || style.writingMode !== "horizontal-tb" ||
-        style.whiteSpace === "pre" || !el.checkVisibility({ opacityProperty: true })) continue;
+    if (
+      style.visibility !== "visible" ||
+      style.writingMode !== "horizontal-tb" ||
+      style.whiteSpace === "pre" ||
+      !el.checkVisibility({ opacityProperty: true })
+    )
+      continue;
     // Un testo bidirezionale può avere più frammenti sulla stessa riga.
     const righe = new Map<number, number>();
     for (const rect of rects) {
@@ -26,7 +31,13 @@ export function misuraLeggibilita() {
     }
     const larghezza = Math.round(Math.max(...righe.values()));
     if (righe.size >= 3 && (larghezza <= 32 || (righe.size >= 4 && testo.length / righe.size < 3.6))) {
-      problemi.push({ causa: "testo compresso", testo: testo.slice(0, 120), larghezza, righe: righe.size, y: Math.round(rects[0].top + scrollY) });
+      problemi.push({
+        causa: "testo compresso",
+        testo: testo.slice(0, 120),
+        larghezza,
+        righe: righe.size,
+        y: Math.round(rects[0].top + scrollY),
+      });
     }
   }
   return problemi;

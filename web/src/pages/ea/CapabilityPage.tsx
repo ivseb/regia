@@ -1,4 +1,4 @@
-import { usePages,useFilteredPages } from "../../components/Pages";
+import { usePages, useFilteredPages } from "../../components/Pages";
 // Mappa delle capability di business (replica/architettura-ea.md §2): livelli annidati,
 // colore per copertura applicativa o per criticità, collegamenti con applicazioni e asset.
 import { Select } from "../../select";
@@ -46,7 +46,12 @@ const STATUS: Record<Coverage["status"], { border: string; text: string; label: 
     },
   },
 };
-const CRIT_BORDER: Record<string, string> = { critical: "border-danger", high: "border-flag", medium: "border-accent", low: "border-muted" };
+const CRIT_BORDER: Record<string, string> = {
+  critical: "border-danger",
+  high: "border-flag",
+  medium: "border-accent",
+  low: "border-muted",
+};
 
 import { Matrix } from "./Coverage";
 export function CapabilityPage() {
@@ -75,16 +80,24 @@ export function CapabilityPage() {
       const apps = new Set(c.applications.filter((a) => !a.retired).map((a) => a.id));
       const direct = apps.size;
       for (const k of children.get(c.id) ?? []) for (const a of walk(k)) apps.add(a);
-      out.set(c.id, { direct, total: apps.size, status: apps.size === 0 ? "scoperta" : direct >= dupMin ? "duplicata" : "coperta" });
+      out.set(c.id, {
+        direct,
+        total: apps.size,
+        status: apps.size === 0 ? "scoperta" : direct >= dupMin ? "duplicata" : "coperta",
+      });
       return apps;
     };
     for (const r of children.get("") ?? []) walk(r);
     return out;
   }, [children, dupMin]);
-  const [query,filter]=useState("");
-  const term=query.trim().toLowerCase();
-  const matches=term?list.filter(c=>[c.key,c.name,c.code,...c.path,...c.applications.map(a=>a.code)].join(" ").toLowerCase().includes(term)):(children.get("")??[]);
-  const slice=usePages(matches,term,24);
+  const [query, filter] = useState("");
+  const term = query.trim().toLowerCase();
+  const matches = term
+    ? list.filter((c) =>
+        [c.key, c.name, c.code, ...c.path, ...c.applications.map((a) => a.code)].join(" ").toLowerCase().includes(term),
+      )
+    : (children.get("") ?? []);
+  const slice = usePages(matches, term, 24);
   const empty = !!caps.data && list.length === 0;
   const sel = list.find((c) => c.id === selected);
   const counts = useMemo(() => {
@@ -96,7 +109,15 @@ export function CapabilityPage() {
   return (
     <EaPage active="capability" title={t("altro.ea.cap.title")}>
       <p className="m-0 max-w-3xl text-muted">{t("altro.regia.capMsg")}</p>
-      {list.length>0&&<Matrix list={list} pick={id=>{setCreating(null);setSelected(id)}}/>}
+      {list.length > 0 && (
+        <Matrix
+          list={list}
+          pick={(id) => {
+            setCreating(null);
+            setSelected(id);
+          }}
+        />
+      )}
       {empty && creating === null && (
         <Starter
           title={t("altro.eaordine.cap.vuotaTitolo")}
@@ -108,49 +129,71 @@ export function CapabilityPage() {
         />
       )}
       {!empty && (
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="flex w-48 flex-col gap-1">
-          <span className="label">{t("altro.ea.cap.color")}</span>
-          <Select className="field" value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
-            <option value="copertura">{t("altro.ea.cap.byCoverage")}</option>
-            <option value="criticita">{t("altro.ea.cap.byCriticality")}</option>
-          </Select>
-        </label>
-        <p className="m-0 flex flex-wrap gap-x-4 gap-y-1 pb-2 text-[12.5px]">
-          {mode === "copertura" ? (
-            (Object.keys(STATUS) as Coverage["status"][]).map((s) => (
-              <span key={s} className="flex items-center gap-1.5">
-                <span className={`inline-block h-3 w-1 border-l-4 ${STATUS[s].border}`} aria-hidden="true" />
-                {STATUS[s].label} <span className="font-mono text-muted">{counts[s]}</span>
-              </span>
-            ))
-          ) : (
-            Object.entries(CRITICALITY).map(([k, v]) => (
-              <span key={k} className="flex items-center gap-1.5">
-                <span className={`inline-block h-3 w-1 border-l-4 ${CRIT_BORDER[k]}`} aria-hidden="true" />
-                {v}
-              </span>
-            ))
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="flex w-48 flex-col gap-1">
+            <span className="label">{t("altro.ea.cap.color")}</span>
+            <Select className="field" value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
+              <option value="copertura">{t("altro.ea.cap.byCoverage")}</option>
+              <option value="criticita">{t("altro.ea.cap.byCriticality")}</option>
+            </Select>
+          </label>
+          <p className="m-0 flex flex-wrap gap-x-4 gap-y-1 pb-2 text-[12.5px]">
+            {mode === "copertura"
+              ? (Object.keys(STATUS) as Coverage["status"][]).map((s) => (
+                  <span key={s} className="flex items-center gap-1.5">
+                    <span className={`inline-block h-3 w-1 border-l-4 ${STATUS[s].border}`} aria-hidden="true" />
+                    {STATUS[s].label} <span className="font-mono text-muted">{counts[s]}</span>
+                  </span>
+                ))
+              : Object.entries(CRITICALITY).map(([k, v]) => (
+                  <span key={k} className="flex items-center gap-1.5">
+                    <span className={`inline-block h-3 w-1 border-l-4 ${CRIT_BORDER[k]}`} aria-hidden="true" />
+                    {v}
+                  </span>
+                ))}
+          </p>
+          {canWrite && (
+            <button className="btn ml-auto" onClick={() => setCreating("")}>
+              {t("altro.ea.cap.new")}
+            </button>
           )}
-        </p>
-        {canWrite && (
-          <button className="btn ml-auto" onClick={() => setCreating("")}>
-            {t("altro.ea.cap.new")}
-          </button>
-        )}
-      </div>
+        </div>
       )}
-      {creating !== null && <NewCapability parent={creating} list={list} onClose={() => setCreating(null)} onCreated={(id) => setSelected(id)} />}
+      {creating !== null && (
+        <NewCapability
+          parent={creating}
+          list={list}
+          onClose={() => setCreating(null)}
+          onCreated={(id) => setSelected(id)}
+        />
+      )}
       <ErrorNote error={caps.error} />
-      {list.length>0&&<div className="flex flex-wrap gap-3">
-        <input type="search" className="field max-w-md" value={query} onChange={e=>filter(e.target.value)} placeholder={t("scala.cap")} aria-label={t("scala.cap")}/>
-        {slice.controls}
-        {term&&!matches.length&&<p role="status">{t("scala.empty")}</p>}
-      </div>}
+      {list.length > 0 && (
+        <div className="flex flex-wrap gap-3">
+          <input
+            type="search"
+            className="field max-w-md"
+            value={query}
+            onChange={(e) => filter(e.target.value)}
+            placeholder={t("scala.cap")}
+            aria-label={t("scala.cap")}
+          />
+          {slice.controls}
+          {term && !matches.length && <p role="status">{t("scala.empty")}</p>}
+        </div>
+      )}
       <div className="flex min-w-0 flex-col gap-6 lg:flex-row lg:items-start">
         <div className="grid min-w-0 flex-1 grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-4">
           {slice.items.map((c) => (
-            <CapBox key={c.id} cap={c} childrenOf={term?new Map():children} coverage={coverage} mode={mode} selected={selected} onSelect={setSelected} />
+            <CapBox
+              key={c.id}
+              cap={c}
+              childrenOf={term ? new Map() : children}
+              coverage={coverage}
+              mode={mode}
+              selected={selected}
+              onSelect={setSelected}
+            />
           ))}
         </div>
         {sel && (
@@ -187,9 +230,15 @@ function CapBox({
 }) {
   const t = useT();
   const kids = childrenOf.get(cap.id) ?? [];
-  const page=usePages(kids,cap.id,12,kids.findIndex(k=>k.id===selected));
+  const page = usePages(
+    kids,
+    cap.id,
+    12,
+    kids.findIndex((k) => k.id === selected),
+  );
   const cov = coverage.get(cap.id)!;
-  const border = mode === "copertura" ? STATUS[cov.status].border : cap.criticality ? CRIT_BORDER[cap.criticality] : "border-hair";
+  const border =
+    mode === "copertura" ? STATUS[cov.status].border : cap.criticality ? CRIT_BORDER[cap.criticality] : "border-hair";
   const on = selected === cap.id;
   const retired = cap.state_category === "done";
   const label = (
@@ -201,22 +250,39 @@ function CapBox({
         onSelect(cap.id);
       }}
     >
-      <span className={`min-w-0 flex-1 ${cap.level === 1 ? "text-[15px] font-bold" : "font-medium"} ${retired ? "line-through" : ""}`}>{cap.name}</span>
-      <span className="shrink-0 font-mono text-[11px] text-muted" title={t("altro.ea.cap.counts", { count: cov.direct, total: cov.total })}>
+      <span
+        className={`min-w-0 flex-1 ${cap.level === 1 ? "text-[15px] font-bold" : "font-medium"} ${retired ? "line-through" : ""}`}
+      >
+        {cap.name}
+      </span>
+      <span
+        className="shrink-0 font-mono text-[11px] text-muted"
+        title={t("altro.ea.cap.counts", { count: cov.direct, total: cov.total })}
+      >
         {cov.total}
       </span>
     </button>
   );
   if (cap.level === 1)
     return (
-      <section className={`flex min-w-0 flex-col gap-2 border-l-4 ${border} ${on ? "bg-sel" : ""} border-b border-b-hair py-2 pr-2 pl-3`}>
+      <section
+        className={`flex min-w-0 flex-col gap-2 border-l-4 ${border} ${on ? "bg-sel" : ""} border-b border-b-hair py-2 pr-2 pl-3`}
+      >
         {label}
         {cap.code && <span className="-mt-1.5 font-mono text-[11px] text-muted">{cap.code}</span>}
         {kids.length > 0 && (
           <div className="flex flex-col gap-1.5">
             {page.controls}
             {page.items.map((k) => (
-              <CapBox key={k.id} cap={k} childrenOf={childrenOf} coverage={coverage} mode={mode} selected={selected} onSelect={onSelect} />
+              <CapBox
+                key={k.id}
+                cap={k}
+                childrenOf={childrenOf}
+                coverage={coverage}
+                mode={mode}
+                selected={selected}
+                onSelect={onSelect}
+              />
             ))}
           </div>
         )}
@@ -224,13 +290,23 @@ function CapBox({
       </section>
     );
   return (
-    <div className={`flex min-w-0 flex-col gap-1 border-l-4 ${border} ${on ? "bg-sel" : "bg-bg"} border border-y-hair border-r-hair px-2 py-1.5`}>
+    <div
+      className={`flex min-w-0 flex-col gap-1 border-l-4 ${border} ${on ? "bg-sel" : "bg-bg"} border border-y-hair border-r-hair px-2 py-1.5`}
+    >
       {label}
       {kids.length > 0 ? (
         <div className="flex flex-wrap gap-1.5 pl-1">
           {page.controls}
           {page.items.map((k) => (
-            <CapBox key={k.id} cap={k} childrenOf={childrenOf} coverage={coverage} mode={mode} selected={selected} onSelect={onSelect} />
+            <CapBox
+              key={k.id}
+              cap={k}
+              childrenOf={childrenOf}
+              coverage={coverage}
+              mode={mode}
+              selected={selected}
+              onSelect={onSelect}
+            />
           ))}
         </div>
       ) : (
@@ -254,13 +330,29 @@ function AppChips({ cap }: { cap: Capability }) {
   );
 }
 
-function NewCapability({ parent, list, onClose, onCreated }: { parent: string; list: Capability[]; onClose: () => void; onCreated: (id: string) => void }) {
+function NewCapability({
+  parent,
+  list,
+  onClose,
+  onCreated,
+}: {
+  parent: string;
+  list: Capability[];
+  onClose: () => void;
+  onCreated: (id: string) => void;
+}) {
   const t = useT();
   useCriticalityLabels();
   const qc = useQueryClient();
   const [f, setF] = useState({ name: "", code: "", parent_id: parent, criticality: "" });
   const create = useInvioUnico({
-    mutationFn: () => eaApi.createCapability({ name: f.name, code: f.code || undefined, parent_id: f.parent_id || undefined, criticality: f.criticality || undefined }),
+    mutationFn: () =>
+      eaApi.createCapability({
+        name: f.name,
+        code: f.code || undefined,
+        parent_id: f.parent_id || undefined,
+        criticality: f.criticality || undefined,
+      }),
     onSuccess: (c) => {
       qc.invalidateQueries({ queryKey: ["ea"] });
       onCreated(c.id);
@@ -277,7 +369,14 @@ function NewCapability({ parent, list, onClose, onCreated }: { parent: string; l
     >
       <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
         <span className="label">{t("altro.ea.cap.name")}</span>
-        <input className="field" required autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder={t("altro.ea.cap.namePlaceholder")} />
+        <input
+          className="field"
+          required
+          autoFocus
+          value={f.name}
+          onChange={(e) => setF({ ...f, name: e.target.value })}
+          placeholder={t("altro.ea.cap.namePlaceholder")}
+        />
       </label>
       <label className="flex w-32 flex-col gap-1">
         <span className="label">{t("altro.ea.cap.code")}</span>
@@ -311,7 +410,17 @@ function NewCapability({ parent, list, onClose, onCreated }: { parent: string; l
   );
 }
 
-function ParentSelect({ list, value, onChange, exclude }: { list: Capability[]; value: string; onChange: (v: string) => void; exclude?: string }) {
+function ParentSelect({
+  list,
+  value,
+  onChange,
+  exclude,
+}: {
+  list: Capability[];
+  value: string;
+  onChange: (v: string) => void;
+  exclude?: string;
+}) {
   const t = useT();
   // Non si propone la capability stessa né le sue discendenti.
   const banned = new Set<string>();
@@ -360,13 +469,26 @@ function CapDetail({
   const t = useT();
   useCriticalityLabels();
   const qc = useQueryClient();
-  const [f, setF] = useState({ name: cap.name, code: cap.code ?? "", parent_id: cap.parent_id ?? "", criticality: cap.criticality ?? "", description: cap.description });
+  const [f, setF] = useState({
+    name: cap.name,
+    code: cap.code ?? "",
+    parent_id: cap.parent_id ?? "",
+    criticality: cap.criticality ?? "",
+    description: cap.description,
+  });
   const [link, setLink] = useState("");
   const apps = useQuery({ queryKey: ["applications", ""], queryFn: () => api.applications(), enabled: canWrite });
   const assets = useQuery({ queryKey: ["assets"], queryFn: api.assets, enabled: canWrite });
   const done = () => qc.invalidateQueries({ queryKey: ["ea"] });
   const save = useMutation({
-    mutationFn: () => eaApi.updateCapability(cap.id, { name: f.name, code: f.code, parent_id: f.parent_id, criticality: f.criticality, description: f.description }),
+    mutationFn: () =>
+      eaApi.updateCapability(cap.id, {
+        name: f.name,
+        code: f.code,
+        parent_id: f.parent_id,
+        criticality: f.criticality,
+        description: f.description,
+      }),
     onSuccess: done,
   });
   const add = useMutation({
@@ -377,8 +499,8 @@ function CapDetail({
     },
   });
   const remove = useMutation({ mutationFn: (id: string) => eaApi.unlinkCapability(cap.id, id), onSuccess: done });
-  const systems=useFilteredPages(cap.applications,a=>[a.name,a.code,a.key],12,-1,cap.id);
-  const assetsPage=useFilteredPages(cap.assets,a=>[a.name],12,-1,cap.id);
+  const systems = useFilteredPages(cap.applications, (a) => [a.name, a.code, a.key], 12, -1, cap.id);
+  const assetsPage = useFilteredPages(cap.assets, (a) => [a.name], 12, -1, cap.id);
   const linked = new Set([...cap.applications.map((a) => a.id), ...cap.assets.map((a) => a.id)]);
   // Sui telefoni il pannello sta sotto la mappa: ci si porta lì quando si sceglie.
   const panel = useRef<HTMLElement>(null);
@@ -386,10 +508,16 @@ function CapDetail({
     if (window.innerWidth < 1024) panel.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   }, []);
   return (
-    <aside ref={panel} className="flex w-full shrink-0 flex-col gap-3 border-t-2 border-rule pt-3 lg:sticky lg:top-4 lg:w-[380px]" aria-label={t("altro.ea.cap.ariaCapability", { name: cap.name })}>
+    <aside
+      ref={panel}
+      className="flex w-full shrink-0 flex-col gap-3 border-t-2 border-rule pt-3 lg:sticky lg:top-4 lg:w-[380px]"
+      aria-label={t("altro.ea.cap.ariaCapability", { name: cap.name })}
+    >
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <span className="font-mono text-[11.5px] text-muted">{cap.path.slice(0, -1).join(" / ") || t("altro.ea.cap.topLevelShort")}</span>
+          <span className="font-mono text-[11.5px] text-muted">
+            {cap.path.slice(0, -1).join(" / ") || t("altro.ea.cap.topLevelShort")}
+          </span>
           <h2 className="m-0 text-[20px] leading-tight font-bold [overflow-wrap:anywhere]">{cap.name}</h2>
           <span className="flex gap-3 text-[12px]">
             <Link to="/e/$key" params={{ key: cap.key }} className="font-mono text-accent no-underline hover:underline">
@@ -406,21 +534,35 @@ function CapDetail({
       </div>
       {coverage && (
         <p className={`m-0 text-[12.5px] ${STATUS[coverage.status].text}`}>
-          {t("altro.ea.cap.coverageLine", { label: STATUS[coverage.status].label, count: coverage.direct, total: coverage.total })}
+          {t("altro.ea.cap.coverageLine", {
+            label: STATUS[coverage.status].label,
+            count: coverage.direct,
+            total: coverage.total,
+          })}
         </p>
       )}
       <SectionTitle>{t("altro.ea.cap.supportedBy")}</SectionTitle>
       {cap.applications.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t("altro.ea.cap.noApps")}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
-        {systems.controls&&<li>{systems.controls}</li>}
+        {systems.controls && <li>{systems.controls}</li>}
         {systems.items.map((a) => (
-          <li key={a.id} className="flex min-w-0 flex-col gap-1 border-b border-hair py-2 text-[12.5px] [overflow-wrap:anywhere]">
+          <li
+            key={a.id}
+            className="flex min-w-0 flex-col gap-1 border-b border-hair py-2 text-[12.5px] [overflow-wrap:anywhere]"
+          >
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <Link to="/e/$key" params={{ key: a.key }} className={`min-w-0 flex-[1_1_12rem] text-[14px] font-semibold text-accent no-underline hover:underline ${a.retired ? "line-through" : ""}`}>
+              <Link
+                to="/e/$key"
+                params={{ key: a.key }}
+                className={`min-w-0 flex-[1_1_12rem] text-[14px] font-semibold text-accent no-underline hover:underline ${a.retired ? "line-through" : ""}`}
+              >
                 {a.name}
               </Link>
               {canWrite && (
-                <button className="touch-44 text-[12px] text-muted underline hover:text-danger" onClick={() => remove.mutate(a.id)}>
+                <button
+                  className="touch-44 text-[12px] text-muted underline hover:text-danger"
+                  onClick={() => remove.mutate(a.id)}
+                >
                   {t("altro.ea.cap.unlink")}
                 </button>
               )}
@@ -432,14 +574,17 @@ function CapDetail({
             <Criticality value={a.criticality} critical={a.dora} wrap />
           </li>
         ))}
-        {assetsPage.controls&&<li>{assetsPage.controls}</li>}
+        {assetsPage.controls && <li>{assetsPage.controls}</li>}
         {assetsPage.items.map((a) => (
           <li key={a.id} className="flex items-baseline gap-2 border-b border-hair py-1.5 text-[12.5px]">
             <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
               {a.name} <span className="text-muted">· {t("altro.ea.cap.logicalAsset")}</span>
             </span>
             {canWrite && (
-              <button className="touch-44 text-[12px] text-muted underline hover:text-danger" onClick={() => remove.mutate(a.id)}>
+              <button
+                className="touch-44 text-[12px] text-muted underline hover:text-danger"
+                onClick={() => remove.mutate(a.id)}
+              >
                 {t("altro.ea.cap.unlink")}
               </button>
             )}
@@ -454,7 +599,12 @@ function CapDetail({
             if (link) add.mutate();
           }}
         >
-          <Select aria-label={t("altro.ea.cap.linkLabel")} className="field min-w-0 flex-1" value={link} onChange={(e) => setLink(e.target.value)}>
+          <Select
+            aria-label={t("altro.ea.cap.linkLabel")}
+            className="field min-w-0 flex-1"
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+          >
             <option value="">{t("altro.ea.cap.linkPlaceholder")}</option>
             <optgroup label={t("altro.ea.cap.applications")}>
               {apps.data?.items
@@ -491,7 +641,13 @@ function CapDetail({
             save.mutate();
           }}
         >
-          <SectionTitle aside={<button type="button" className="text-[12px] text-accent underline" onClick={onAddChild}>{t("altro.ea.cap.addChild")}</button>}>
+          <SectionTitle
+            aside={
+              <button type="button" className="text-[12px] text-accent underline" onClick={onAddChild}>
+                {t("altro.ea.cap.addChild")}
+              </button>
+            }
+          >
             {t("altro.ea.cap.data")}
           </SectionTitle>
           <label className="flex flex-col gap-1">
@@ -501,11 +657,19 @@ function CapDetail({
           <div className="flex gap-2">
             <label className="flex w-32 flex-col gap-1">
               <span className="label">{t("altro.ea.cap.code")}</span>
-              <input className="field font-mono" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} />
+              <input
+                className="field font-mono"
+                value={f.code}
+                onChange={(e) => setF({ ...f, code: e.target.value })}
+              />
             </label>
             <label className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="label">{t("altro.ea.cap.criticality")}</span>
-              <Select className="field" value={f.criticality} onChange={(e) => setF({ ...f, criticality: e.target.value })}>
+              <Select
+                className="field"
+                value={f.criticality}
+                onChange={(e) => setF({ ...f, criticality: e.target.value })}
+              >
                 <option value="">—</option>
                 {Object.entries(CRITICALITY).map(([k, v]) => (
                   <option key={k} value={k}>
@@ -517,11 +681,20 @@ function CapDetail({
           </div>
           <label className="flex flex-col gap-1">
             <span className="label">{t("altro.ea.cap.parent")}</span>
-            <ParentSelect list={list} value={f.parent_id} onChange={(v) => setF({ ...f, parent_id: v })} exclude={cap.id} />
+            <ParentSelect
+              list={list}
+              value={f.parent_id}
+              onChange={(v) => setF({ ...f, parent_id: v })}
+              exclude={cap.id}
+            />
           </label>
           <label className="flex flex-col gap-1">
             <span className="label">{t("altro.ea.cap.description")}</span>
-            <textarea className="field min-h-20" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
+            <textarea
+              className="field min-h-20"
+              value={f.description}
+              onChange={(e) => setF({ ...f, description: e.target.value })}
+            />
           </label>
           <button className="btn btn-primary self-start" disabled={save.isPending}>
             {t("altro.ea.cap.save")}

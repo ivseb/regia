@@ -1,13 +1,47 @@
 import { isFigure } from "../kbFigure";
 import { diagramRef } from "../kbDiagram";
-import { lazy, Suspense, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type RefObject } from "react";
+import {
+  lazy,
+  Suspense,
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type DragEvent,
+  type KeyboardEvent,
+  type RefObject,
+} from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import type { RefInfo } from "../knowledgeApi";
 import {
-  CALLOUT_LABEL, CHOICES, convertBlock, duplicateBlock, emptyDoc, filterChoices, fromChoice, insertBlocks, isList, isRich, moveBlock, newBlock,
-  parseBlocks, reflow, removeBlock, renumber, shortcut, toMarkdown, touched, type Block, type Choice, type Doc,
+  CALLOUT_LABEL,
+  CHOICES,
+  convertBlock,
+  duplicateBlock,
+  emptyDoc,
+  filterChoices,
+  fromChoice,
+  insertBlocks,
+  isList,
+  isRich,
+  moveBlock,
+  newBlock,
+  parseBlocks,
+  reflow,
+  removeBlock,
+  renumber,
+  shortcut,
+  toMarkdown,
+  touched,
+  type Block,
+  type Choice,
+  type Doc,
 } from "../kbBlocks";
 import { charsBefore, cleanHref, fillInline, readInline, setCaretChars } from "../kbInline";
 import { useNarrow } from "./timeline";
@@ -22,10 +56,10 @@ import type { Key } from "../i18n/core";
 export type Uploaded = { image: boolean; name: string; url: string };
 export type Member = { id: string; name: string };
 const FigureEditor = lazy(() => import("./KnowledgeFigure"));
-const DiagramPicker=lazy(()=>import("./KnowledgeDiagram").then(m=>({default:m.DiagramPicker})));
+const DiagramPicker = lazy(() => import("./KnowledgeDiagram").then((m) => ({ default: m.DiagramPicker })));
 type Props = {
-  diagrams?:boolean;
-  controlled?:boolean;
+  diagrams?: boolean;
+  controlled?: boolean;
   value: string;
   onChange: (md: string) => void;
   members: Member[];
@@ -35,7 +69,7 @@ type Props = {
   /** Senza immagini, allegati né riferimenti agli elementi nel menu «/» (editor del portale: chi scrive non li carica né li cerca). */
   plain?: boolean;
   canAttach?: boolean;
-  append?: RefObject<((markdown:string)=>void)|null>;
+  append?: RefObject<((markdown: string) => void) | null>;
 };
 type Focus = { id: string; at: "start" | "end" | number };
 type Slash = { id: string; q: string; idx: number };
@@ -53,13 +87,20 @@ const HEADING_CLS: Record<number, string> = {
   2: "text-[19px] leading-tight font-bold",
   3: "text-[15.5px] font-bold",
 };
-const TEXT_KINDS = CHOICES.filter((c) => ["paragraph", "heading", "bullet", "number", "task", "quote", "callout", "code"].includes(c.kind));
+const TEXT_KINDS = CHOICES.filter((c) =>
+  ["paragraph", "heading", "bullet", "number", "task", "quote", "callout", "code"].includes(c.kind),
+);
 
-const sameChoice = (b: Block, c: Choice) => b.kind === c.kind && (c.kind !== "heading" || b.level === c.level) && (c.kind !== "callout" || b.callout === c.callout);
+const sameChoice = (b: Block, c: Choice) =>
+  b.kind === c.kind &&
+  (c.kind !== "heading" || b.level === c.level) &&
+  (c.kind !== "callout" || b.callout === c.callout);
 /** Dopo un blocco che non si può continuare a scrivere (codice, tabella, citazione…) c'è sempre un paragrafo vuoto. */
 const withTail = (blocks: Block[]) => {
   const last = blocks[blocks.length - 1];
-  return last && (last.kind === "paragraph" || last.kind === "heading" || isList(last.kind)) ? blocks : [...blocks, newBlock("paragraph")];
+  return last && (last.kind === "paragraph" || last.kind === "heading" || isList(last.kind))
+    ? blocks
+    : [...blocks, newBlock("paragraph")];
 };
 
 function sel(): Selection | null {
@@ -82,18 +123,35 @@ function onEdgeLine(el: HTMLElement, edge: "first" | "last"): boolean {
   if (!s || s.rangeCount === 0 || !s.isCollapsed) return false;
   const r = s.getRangeAt(0).cloneRange();
   const rects = r.getClientRects();
-  const caret = rects.length ? rects[0] : (r.startContainer instanceof Element ? r.startContainer : r.startContainer.parentElement)?.getBoundingClientRect();
+  const caret = rects.length
+    ? rects[0]
+    : (r.startContainer instanceof Element
+        ? r.startContainer
+        : r.startContainer.parentElement
+      )?.getBoundingClientRect();
   if (!caret) return true;
   const box = el.getBoundingClientRect();
   const lh = parseFloat(getComputedStyle(el).lineHeight) || 20;
   return edge === "first" ? caret.top - box.top < lh : box.bottom - caret.bottom < lh;
 }
 
-export function BlockEditor({ value, onChange, members, refs, upload, onSave, plain, canAttach = true, append, diagrams, controlled }: Props) {
+export function BlockEditor({
+  value,
+  onChange,
+  members,
+  refs,
+  upload,
+  onSave,
+  plain,
+  canAttach = true,
+  append,
+  diagrams,
+  controlled,
+}: Props) {
   const [figure, pickFigure] = useState<string | null>(null);
   const allowFigure = canAttach && !plain;
-  const [picker, pick] = useState<string|null>(null);
-  const allowDiagram=!!diagrams&&canAttach&&!plain;
+  const [picker, pick] = useState<string | null>(null);
+  const allowDiagram = !!diagrams && canAttach && !plain;
   const t = useT();
   const narrow = useNarrow();
   const label = (id: string) => t(`knowledge.blocks.type.${id}` as Key);
@@ -123,30 +181,33 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
   // Salviamo le radici immutabili, raggruppando soltanto la digitazione nello stesso paragrafo.
   const undo = useRef<Doc[]>([]);
   const redo = useRef<Doc[]>([]);
-  const typing = useRef({id:"",time:0});
-  const [generation,setGeneration] = useState(0);
-  const restore = (forward:boolean) => {
+  const typing = useRef({ id: "", time: 0 });
+  const [generation, setGeneration] = useState(0);
+  const restore = (forward: boolean) => {
     const next = (forward ? redo : undo).current.pop();
     if (!next) return;
     (forward ? undo : redo).current.push(docRef.current);
-    const target = next.blocks.find(b=>b.id===active.current) ?? next.blocks.at(-1);
-    focusReq.current = target ? {id:target.id,at:"end"} : null;
-    typing.current.id="";
-    setSlash(null); setMenuFor(null); setMention(null); setPickRef(null);
-    docRef.current=next;
+    const target = next.blocks.find((b) => b.id === active.current) ?? next.blocks.at(-1);
+    focusReq.current = target ? { id: target.id, at: "end" } : null;
+    typing.current.id = "";
+    setSlash(null);
+    setMenuFor(null);
+    setMention(null);
+    setPickRef(null);
+    docRef.current = next;
     setDoc(next);
-    setGeneration(v=>v+1);
+    setGeneration((v) => v + 1);
     propsRef.current.onChange(toMarkdown(next));
   };
 
   const commit = useCallback((blocks: Block[], focus?: Focus, typed = "") => {
     const now = performance.now();
-    if (!typed || typed!==typing.current.id || now-typing.current.time>650) {
+    if (!typed || typed !== typing.current.id || now - typing.current.time > 650) {
       undo.current.push(docRef.current);
-      if (undo.current.length>60) undo.current.shift();
+      if (undo.current.length > 60) undo.current.shift();
     }
-    typing.current = {id:typed,time:now};
-    redo.current=[];
+    typing.current = { id: typed, time: now };
+    redo.current = [];
     const next = { ...docRef.current, blocks: withTail(blocks) };
     docRef.current = next;
     setDoc(next);
@@ -155,7 +216,14 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
   }, []);
   const blocksNow = () => docRef.current.blocks;
   const indexOf = (id: string) => blocksNow().findIndex((b) => b.id === id);
-  const patch = useCallback((id: string, over: Partial<Block>, focus?: Focus) => commit(blocksNow().map((b) => (b.id === id ? touched(b, over) : b)), focus), [commit]);
+  const patch = useCallback(
+    (id: string, over: Partial<Block>, focus?: Focus) =>
+      commit(
+        blocksNow().map((b) => (b.id === id ? touched(b, over) : b)),
+        focus,
+      ),
+    [commit],
+  );
 
   useLayoutEffect(() => {
     const f = focusReq.current;
@@ -202,15 +270,17 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
     [commit],
   );
 
-  useLayoutEffect(()=>{
-    if(!append)return;
-    append.current=markdown=>{
-      const tail=blocksNow().at(-1);
-      const blocks=parseBlocks(markdown).blocks;
-      if(tail && blocks.length)putAfter(tail.id,blocks,blocks[0].id);
+  useLayoutEffect(() => {
+    if (!append) return;
+    append.current = (markdown) => {
+      const tail = blocksNow().at(-1);
+      const blocks = parseBlocks(markdown).blocks;
+      if (tail && blocks.length) putAfter(tail.id, blocks, blocks[0].id);
     };
-    return ()=>{append.current=null;};
-  },[append,putAfter]);
+    return () => {
+      append.current = null;
+    };
+  }, [append, putAfter]);
 
   const uploadInto = useCallback(
     async (id: string, files: File[]) => {
@@ -218,7 +288,9 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
       for (const f of files) {
         const r = await propsRef.current.upload(f);
         if (!r) continue;
-        const b = r.image ? newBlock("image", { text: r.name, url: r.url }) : newBlock("file", { text: r.name, url: r.url });
+        const b = r.image
+          ? newBlock("image", { text: r.name, url: r.url })
+          : newBlock("file", { text: r.name, url: r.url });
         putAfter(at, [b], undefined);
         at = b.id;
       }
@@ -242,7 +314,7 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
       }
       if (c.id === "diagram") {
         if (allowDiagram) {
-          if (empty) patch(id,{text:"",rev:(cur.rev??0)+1});
+          if (empty) patch(id, { text: "", rev: (cur.rev ?? 0) + 1 });
           pick(id);
         }
         return;
@@ -269,8 +341,13 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
         return;
       }
       const base = { text: /^\//.test(cur.text) ? "" : cur.text };
-      const conv = convertBlock({ ...cur, ...base }, c.kind, { level: c.kind === "heading" ? c.level : undefined, callout: c.callout });
-      const blocks = blocksNow().map((b) => (b.id === id ? { ...conv, level: c.kind === "heading" ? (c.level ?? 2) : isList(c.kind) ? cur.level : 0 } : b));
+      const conv = convertBlock({ ...cur, ...base }, c.kind, {
+        level: c.kind === "heading" ? c.level : undefined,
+        callout: c.callout,
+      });
+      const blocks = blocksNow().map((b) =>
+        b.id === id ? { ...conv, level: c.kind === "heading" ? (c.level ?? 2) : isList(c.kind) ? cur.level : 0 } : b,
+      );
       commit(renumber(blocks), { id, at: "end" });
     },
     [commit, patch, putAfter, allowFigure, allowDiagram],
@@ -282,13 +359,21 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
       const md = readInline(el);
       const sc = b.kind === "paragraph" ? shortcut(md) : null;
       if (sc) {
-        commit(renumber(blocksNow().map((x) => (x.id === b.id ? convertBlock({ ...x, text: "" }, sc.kind, sc) : x))), { id: b.id, at: "start" });
+        commit(renumber(blocksNow().map((x) => (x.id === b.id ? convertBlock({ ...x, text: "" }, sc.kind, sc) : x))), {
+          id: b.id,
+          at: "start",
+        });
         setSlash(null);
         return;
       }
-      commit(blocksNow().map(x=>x.id===b.id ? touched(x,{text:md}) : x),undefined,b.id);
+      commit(
+        blocksNow().map((x) => (x.id === b.id ? touched(x, { text: md }) : x)),
+        undefined,
+        b.id,
+      );
       // «/» all'inizio di un paragrafo apre il menu di inserimento.
-      if (b.kind === "paragraph" && /^\/[^\n]{0,30}$/.test(md)) setSlash((s) => ({ id: b.id, q: md.slice(1), idx: s && s.id === b.id && s.q === md.slice(1) ? s.idx : 0 }));
+      if (b.kind === "paragraph" && /^\/[^\n]{0,30}$/.test(md))
+        setSlash((s) => ({ id: b.id, q: md.slice(1), idx: s && s.id === b.id && s.q === md.slice(1) ? s.idx : 0 }));
       else if (slashRef.current?.id === b.id) setSlash(null);
       // «@» apre i nomi delle persone.
       const s = sel();
@@ -306,9 +391,30 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
   const mentionCandidates = useMemo(() => {
     if (!mention) return [];
     const q = mention.q.toLowerCase();
-    return members.filter((m) => q === "" || m.name.toLowerCase().startsWith(q) || m.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(q))).slice(0, 6);
+    return members
+      .filter(
+        (m) =>
+          q === "" ||
+          m.name.toLowerCase().startsWith(q) ||
+          m.name
+            .toLowerCase()
+            .split(/\s+/)
+            .some((w) => w.startsWith(q)),
+      )
+      .slice(0, 6);
   }, [mention, members]);
-  const slashItems = useMemo(() => (slash ? filterChoices(label, slash.q).filter((c) => (allowDiagram||c.id!=="diagram") && (canAttach || c.kind!=="image") && (!plain || (c.kind !== "image" && c.kind !== "ref"))) : []), [slash, t, plain, canAttach,allowDiagram]); // eslint-disable-line react-hooks/exhaustive-deps
+  const slashItems = useMemo(
+    () =>
+      slash
+        ? filterChoices(label, slash.q).filter(
+            (c) =>
+              (allowDiagram || c.id !== "diagram") &&
+              (canAttach || c.kind !== "image") &&
+              (!plain || (c.kind !== "image" && c.kind !== "ref")),
+          )
+        : [],
+    [slash, t, plain, canAttach, allowDiagram],
+  ); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pickMention = (name: string) => {
     const m = mentionRef.current;
@@ -373,7 +479,10 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
     if (mn && mn.id === b.id && mentionCandidates.length) {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
-        setMention({ ...mn, idx: (mn.idx + (e.key === "ArrowDown" ? 1 : mentionCandidates.length - 1)) % mentionCandidates.length });
+        setMention({
+          ...mn,
+          idx: (mn.idx + (e.key === "ArrowDown" ? 1 : mentionCandidates.length - 1)) % mentionCandidates.length,
+        });
         return;
       }
       if (e.key === "Enter" || e.key === "Tab") {
@@ -402,19 +511,35 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
     if (e.key === "Tab" && isList(b.kind)) {
       e.preventDefault();
       patch(b.id, { level: Math.max(0, Math.min(b.level + (e.shiftKey ? -1 : 1), 5)) });
-      commit(renumber(blocksNow()), { id: b.id, at: charsBefore(el, caretIn(el)?.node ?? el, caretIn(el)?.offset ?? 0) });
+      commit(renumber(blocksNow()), {
+        id: b.id,
+        at: charsBefore(el, caretIn(el)?.node ?? el, caretIn(el)?.offset ?? 0),
+      });
       return;
     }
     if (e.key === "Enter" && !e.shiftKey && !mod) {
       e.preventDefault();
       if (isList(b.kind) && b.text === "") {
         // Invio su una voce vuota: si esce dall'elenco (prima di un livello).
-        if (b.level > 0) commit(renumber(blocksNow().map((x) => (x.id === b.id ? touched(x, { level: b.level - 1 }) : x))), { id: b.id, at: "start" });
-        else commit(renumber(blocksNow().map((x) => (x.id === b.id ? convertBlock(x, "paragraph") : x))), { id: b.id, at: "start" });
+        if (b.level > 0)
+          commit(renumber(blocksNow().map((x) => (x.id === b.id ? touched(x, { level: b.level - 1 }) : x))), {
+            id: b.id,
+            at: "start",
+          });
+        else
+          commit(renumber(blocksNow().map((x) => (x.id === b.id ? convertBlock(x, "paragraph") : x))), {
+            id: b.id,
+            at: "start",
+          });
         return;
       }
       if ((b.kind === "quote" || b.kind === "callout") && (b.text === "" || b.text.endsWith("\n"))) {
-        commit(blocksNow().map((x) => (x.id === b.id ? convertBlock({ ...x, text: x.text.replace(/\n+$/, "") }, "paragraph") : x)), { id: b.id, at: "start" });
+        commit(
+          blocksNow().map((x) =>
+            x.id === b.id ? convertBlock({ ...x, text: x.text.replace(/\n+$/, "") }, "paragraph") : x,
+          ),
+          { id: b.id, at: "start" },
+        );
         return;
       }
       const [before, after] = split(el);
@@ -429,7 +554,10 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
     if (e.key === "Backspace" && atEdge(el, "start") && !mod) {
       if (b.kind !== "paragraph") {
         e.preventDefault();
-        const next = isList(b.kind) && b.level > 0 ? (x: Block) => touched(x, { level: b.level - 1 }) : (x: Block) => convertBlock(x, "paragraph");
+        const next =
+          isList(b.kind) && b.level > 0
+            ? (x: Block) => touched(x, { level: b.level - 1 })
+            : (x: Block) => convertBlock(x, "paragraph");
         commit(renumber(blocksNow().map((x) => (x.id === b.id ? next(x) : x))), { id: b.id, at: "start" });
         return;
       }
@@ -438,11 +566,14 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
       e.preventDefault();
       if (isRich(prev.kind)) {
         const joinAt = root.current?.querySelector(`[data-bfocus="${prev.id}"]`)?.textContent?.length ?? 0;
-        const blocks = blocksNow().filter((x) => x.id !== b.id).map((x) => (x.id === prev.id ? touched(x, { text: prev.text + b.text, rev: (x.rev ?? 0) + 1 }) : x));
+        const blocks = blocksNow()
+          .filter((x) => x.id !== b.id)
+          .map((x) => (x.id === prev.id ? touched(x, { text: prev.text + b.text, rev: (x.rev ?? 0) + 1 }) : x));
         commit(renumber(reflow(blocks, i - 1)), { id: prev.id, at: joinAt });
       } else if (b.text === "") {
         commit(removeBlock(blocksNow(), i), { id: prev.id, at: "start" });
-        if (!(prev.kind === "code" || prev.kind === "table" || prev.kind === "raw")) focusReq.current = { id: prev.id, at: "start" };
+        if (!(prev.kind === "code" || prev.kind === "table" || prev.kind === "raw"))
+          focusReq.current = { id: prev.id, at: "start" };
       } else if (prev.kind === "divider") commit(removeBlock(blocksNow(), i - 1), { id: b.id, at: "start" });
       return;
     }
@@ -450,13 +581,17 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
       const next = blocksNow()[i + 1];
       if (next && isRich(next.kind)) {
         e.preventDefault();
-        const blocks = blocksNow().filter((x) => x.id !== next.id).map((x) => (x.id === b.id ? touched(x, { text: b.text + next.text, rev: (x.rev ?? 0) + 1 }) : x));
+        const blocks = blocksNow()
+          .filter((x) => x.id !== next.id)
+          .map((x) => (x.id === b.id ? touched(x, { text: b.text + next.text, rev: (x.rev ?? 0) + 1 }) : x));
         commit(renumber(reflow(blocks, i)), { id: b.id, at: el.textContent?.length ?? 0 });
       }
       return;
     }
-    if (e.key === "ArrowUp" && !e.altKey && onEdgeLine(el, "first") && focusNeighbour(b.id, -1, "end")) e.preventDefault();
-    else if (e.key === "ArrowDown" && !e.altKey && onEdgeLine(el, "last") && focusNeighbour(b.id, 1, "start")) e.preventDefault();
+    if (e.key === "ArrowUp" && !e.altKey && onEdgeLine(el, "first") && focusNeighbour(b.id, -1, "end"))
+      e.preventDefault();
+    else if (e.key === "ArrowDown" && !e.altKey && onEdgeLine(el, "last") && focusNeighbour(b.id, 1, "start"))
+      e.preventDefault();
     else if (e.key === "ArrowLeft" && atEdge(el, "start") && focusNeighbour(b.id, -1, "end")) e.preventDefault();
     else if (e.key === "ArrowRight" && atEdge(el, "end") && focusNeighbour(b.id, 1, "start")) e.preventDefault();
   };
@@ -529,10 +664,11 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
       addAfter: (id) => live.current.addAfter(id),
       removeOne: (id) => live.current.removeOne(id),
       move: (id, delta) => commit(moveBlock(blocksNow(), indexOf(id), delta), { id, at: "start" }),
-      toParagraph: (id) => commit(renumber(blocksNow().map((x) => (x.id === id ? convertBlock(x, "paragraph") : x))), { id, at: "start" }),
+      toParagraph: (id) =>
+        commit(renumber(blocksNow().map((x) => (x.id === id ? convertBlock(x, "paragraph") : x))), { id, at: "start" }),
       patch,
       pickFigure: allowFigure ? pickFigure : undefined,
-      pickDiagram:allowDiagram?pick:undefined,
+      pickDiagram: allowDiagram ? pick : undefined,
       commit,
       setMenuFor,
       setActive: (id) => (active.current = id),
@@ -544,17 +680,17 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
 
   const refMap = useMemo(() => new Map((refs ?? []).map((r) => [r.key, r])), [refs]);
 
-  function toolbarChoice(c:Choice) {
-    const cur = blocksNow().find(b=>b.id===active.current) ?? blocksNow().at(-1);
+  function toolbarChoice(c: Choice) {
+    const cur = blocksNow().find((b) => b.id === active.current) ?? blocksNow().at(-1);
     if (!cur) return;
-    const insert = c.kind==="image" || c.kind==="ref";
+    const insert = c.kind === "image" || c.kind === "ref";
     if (!isRich(cur.kind) || (insert && cur.text) || cur.text.startsWith("/")) {
       const fresh = newBlock("paragraph");
-      commit(insertBlocks(blocksNow(),indexOf(cur.id)+1,[fresh],false));
-      applyChoice(fresh.id,c);
-    } else applyChoice(cur.id,c);
+      commit(insertBlocks(blocksNow(), indexOf(cur.id) + 1, [fresh], false));
+      applyChoice(fresh.id, c);
+    } else applyChoice(cur.id, c);
   }
-  const format = (kind:"bold"|"italic") => {
+  const format = (kind: "bold" | "italic") => {
     const selection = document.getSelection();
     if (!selection?.anchorNode || !root.current?.contains(selection.anchorNode)) {
       root.current?.querySelector<HTMLElement>('[contenteditable="true"]')?.focus();
@@ -562,7 +698,7 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
     document.execCommand(kind);
   };
   const tool = "rounded px-2 py-1.5 text-[13px] hover:bg-sel disabled:opacity-40 max-md:min-h-11";
-  const requestLink=useRef<(()=>void)|null>(null);
+  const requestLink = useRef<(() => void) | null>(null);
 
   return (
     <div
@@ -570,47 +706,120 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
       role="group"
       aria-label={t("knowledge.blocks.editor")}
       className="relative flex min-w-0 flex-col gap-0.5"
-      onKeyDownCapture={e=>{
-        if (figure || picker || !(e.ctrlKey || e.metaKey) || e.nativeEvent.isComposing || e.target instanceof HTMLInputElement && !e.target.closest("[data-block]")) return;
+      onKeyDownCapture={(e) => {
+        if (
+          figure ||
+          picker ||
+          !(e.ctrlKey || e.metaKey) ||
+          e.nativeEvent.isComposing ||
+          (e.target instanceof HTMLInputElement && !e.target.closest("[data-block]"))
+        )
+          return;
         const key = e.key.toLowerCase();
-        if (key === "z" || key==="y") {
-          e.preventDefault(); e.stopPropagation();
-          restore(e.shiftKey || key==="y");
+        if (key === "z" || key === "y") {
+          e.preventDefault();
+          e.stopPropagation();
+          restore(e.shiftKey || key === "y");
         }
       }}
       onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setDrop(null)}
     >
-      <div role="toolbar" aria-label={t("knowledge.tools.label")} className="z-10 mb-3 flex flex-wrap items-center gap-0.5 rounded-lg border border-hair bg-sel/30 px-1 py-1 md:sticky md:top-14" onMouseDown={e=>e.preventDefault()}>
-        <button type="button" className={tool} title={t("knowledge.tools.undo")} aria-label={t("knowledge.tools.undo")} disabled={!undo.current.length} onClick={()=>restore(false)}>↶</button>
-        <button type="button" className={tool} title={t("knowledge.tools.redo")} aria-label={t("knowledge.tools.redo")} disabled={!redo.current.length} onClick={()=>restore(true)}>↷</button>
-        <button type="button" className={tool} title={t("knowledge.blocks.sel.bold")} aria-label={t("knowledge.blocks.sel.bold")} onClick={()=>format("bold")}><strong>B</strong></button>
-        <button type="button" className={tool} title={t("knowledge.blocks.sel.italic")} aria-label={t("knowledge.blocks.sel.italic")} onClick={()=>format("italic")}><em>I</em></button>
-        <button type="button" className={tool} onClick={()=>requestLink.current?.()}>{t("knowledge.blocks.tool.link")}</button>
-        {CHOICES.filter(c=>["h2","bullet","task","table",...(plain?[]:canAttach?["ref","image","figure"]:["ref"]),...(allowDiagram?["diagram"]:[])].includes(c.id)).map(c=>
-          <button type="button" className={tool} key={c.id} onClick={()=>toolbarChoice(c)}>{label(c.id)}</button>
-        )}
+      <div
+        role="toolbar"
+        aria-label={t("knowledge.tools.label")}
+        className="z-10 mb-3 flex flex-wrap items-center gap-0.5 rounded-lg border border-hair bg-sel/30 px-1 py-1 md:sticky md:top-14"
+        onMouseDown={(e) => e.preventDefault()}
+      >
+        <button
+          type="button"
+          className={tool}
+          title={t("knowledge.tools.undo")}
+          aria-label={t("knowledge.tools.undo")}
+          disabled={!undo.current.length}
+          onClick={() => restore(false)}
+        >
+          ↶
+        </button>
+        <button
+          type="button"
+          className={tool}
+          title={t("knowledge.tools.redo")}
+          aria-label={t("knowledge.tools.redo")}
+          disabled={!redo.current.length}
+          onClick={() => restore(true)}
+        >
+          ↷
+        </button>
+        <button
+          type="button"
+          className={tool}
+          title={t("knowledge.blocks.sel.bold")}
+          aria-label={t("knowledge.blocks.sel.bold")}
+          onClick={() => format("bold")}
+        >
+          <strong>B</strong>
+        </button>
+        <button
+          type="button"
+          className={tool}
+          title={t("knowledge.blocks.sel.italic")}
+          aria-label={t("knowledge.blocks.sel.italic")}
+          onClick={() => format("italic")}
+        >
+          <em>I</em>
+        </button>
+        <button type="button" className={tool} onClick={() => requestLink.current?.()}>
+          {t("knowledge.blocks.tool.link")}
+        </button>
+        {CHOICES.filter((c) =>
+          [
+            "h2",
+            "bullet",
+            "task",
+            "table",
+            ...(plain ? [] : canAttach ? ["ref", "image", "figure"] : ["ref"]),
+            ...(allowDiagram ? ["diagram"] : []),
+          ].includes(c.id),
+        ).map((c) => (
+          <button type="button" className={tool} key={c.id} onClick={() => toolbarChoice(c)}>
+            {label(c.id)}
+          </button>
+        ))}
       </div>
-      {figure && allowFigure && <Suspense fallback={null}>
-        <FigureEditor upload={upload} close={() => pickFigure(null)}
-          previous={blocksNow().find(b => b.id === figure)?.url}
-          alt={blocksNow().find(b => b.id === figure)?.text}
-          insert={img => {
-            const block = blocksNow().find(b => b.id === figure);
-            if (!block) return;
-            if (block.kind === "image") patch(figure, { text: img.name, url: img.url });
-            else putAfter(figure, [newBlock("image", { text: img.name, url: img.url })]);
-          }} />
-      </Suspense>}
-      {picker && allowDiagram && <Suspense fallback={null}><DiagramPicker controlled={controlled}
-        upload={upload} previous={blocksNow().find(b=>b.id===picker)?.url} close={()=>pick(null)}
-        insert={img=>{
-          const block=blocksNow().find(b=>b.id===picker);
-          if(!block)return;
-          if(block.kind==="image")patch(picker,{text:img.name,url:img.url});
-          else putAfter(picker,[newBlock("image",{text:img.name,url:img.url})]);
-        }}/></Suspense>}
+      {figure && allowFigure && (
+        <Suspense fallback={null}>
+          <FigureEditor
+            upload={upload}
+            close={() => pickFigure(null)}
+            previous={blocksNow().find((b) => b.id === figure)?.url}
+            alt={blocksNow().find((b) => b.id === figure)?.text}
+            insert={(img) => {
+              const block = blocksNow().find((b) => b.id === figure);
+              if (!block) return;
+              if (block.kind === "image") patch(figure, { text: img.name, url: img.url });
+              else putAfter(figure, [newBlock("image", { text: img.name, url: img.url })]);
+            }}
+          />
+        </Suspense>
+      )}
+      {picker && allowDiagram && (
+        <Suspense fallback={null}>
+          <DiagramPicker
+            controlled={controlled}
+            upload={upload}
+            previous={blocksNow().find((b) => b.id === picker)?.url}
+            close={() => pick(null)}
+            insert={(img) => {
+              const block = blocksNow().find((b) => b.id === picker);
+              if (!block) return;
+              if (block.kind === "image") patch(picker, { text: img.name, url: img.url });
+              else putAfter(picker, [newBlock("image", { text: img.name, url: img.url })]);
+            }}
+          />
+        </Suspense>
+      )}
       {doc.blocks.map((b, i) => (
-        <div key={generation+"-"+b.id} data-block={b.id} className="group/blk relative min-w-0">
+        <div key={generation + "-" + b.id} data-block={b.id} className="group/blk relative min-w-0">
           <BlockRow
             b={b}
             n={numbers[i]}
@@ -621,13 +830,29 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
             refInfo={b.kind === "ref" ? refMap.get(b.text) : undefined}
           />
           {slash && slash.id === b.id && (
-            <SlashMenu items={slashItems} idx={Math.min(slash.idx, Math.max(slashItems.length - 1, 0))} label={label} narrow={narrow} onPick={(c) => applyChoice(b.id, c)} onHover={(idx) => setSlash({ ...slash, idx })} />
+            <SlashMenu
+              items={slashItems}
+              idx={Math.min(slash.idx, Math.max(slashItems.length - 1, 0))}
+              label={label}
+              narrow={narrow}
+              onPick={(c) => applyChoice(b.id, c)}
+              onHover={(idx) => setSlash({ ...slash, idx })}
+            />
           )}
           {mention && mention.id === b.id && mentionCandidates.length > 0 && (
-            <ul role="listbox" aria-label={t("knowledge.blocks.mentionList")} className="absolute left-7 top-full z-30 m-0 flex w-64 max-w-[calc(100%-1.75rem)] list-none flex-col border border-rule bg-bg p-0 text-[13px] max-md:left-0">
+            <ul
+              role="listbox"
+              aria-label={t("knowledge.blocks.mentionList")}
+              className="absolute left-7 top-full z-30 m-0 flex w-64 max-w-[calc(100%-1.75rem)] list-none flex-col border border-rule bg-bg p-0 text-[13px] max-md:left-0"
+            >
               {mentionCandidates.map((m, k) => (
                 <li key={m.id} role="option" aria-selected={k === mention.idx}>
-                  <button type="button" className={`min-h-11 w-full px-2 py-1 text-left md:min-h-0 ${k === mention.idx ? "bg-sel text-accent" : ""}`} onMouseDown={(e) => e.preventDefault()} onClick={() => pickMention(m.name)}>
+                  <button
+                    type="button"
+                    className={`min-h-11 w-full px-2 py-1 text-left md:min-h-0 ${k === mention.idx ? "bg-sel text-accent" : ""}`}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => pickMention(m.name)}
+                  >
                     @{m.name}
                   </button>
                 </li>
@@ -644,7 +869,10 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
                 setPickRef(null);
                 const i = indexOf(b.id);
                 const out = insertBlocks(blocksNow(), i, [newBlock("ref", { text: key })], true);
-                commit(out[i + 1] ? out : [...out, newBlock("paragraph")], { id: (out[i + 1] ?? out[i]).id, at: "start" });
+                commit(out[i + 1] ? out : [...out, newBlock("paragraph")], {
+                  id: (out[i + 1] ?? out[i]).id,
+                  at: "start",
+                });
               }}
             />
           )}
@@ -701,7 +929,7 @@ export function BlockEditor({ value, onChange, members, refs, upload, onSave, pl
 
 type RowApi = {
   pickFigure?: (id: string) => void;
-  pickDiagram?:(id:string)=>void;
+  pickDiagram?: (id: string) => void;
   onKey: (e: KeyboardEvent<HTMLElement>, b: Block) => void;
   onText: (b: Block, el: HTMLElement) => void;
   onPaste: (e: ClipboardEvent<HTMLElement>, b: Block) => void;
@@ -732,7 +960,13 @@ const BlockRow = memo(function BlockRow({ b, n, narrow, api, menuOpen, dropMark,
   const row = useRef<HTMLDivElement>(null);
   const tag = (id: string) => t(`knowledge.blocks.type.${id}` as Key);
   const name =
-    b.kind === "heading" ? tag(`h${Math.min(b.level, 3)}`) : b.kind === "callout" ? tag(CALLOUT_LABEL[b.callout ?? "NOTA"]) : b.kind === "raw" ? t("knowledge.blocks.raw.name") : tag(b.kind === "file" ? "image" : b.kind);
+    b.kind === "heading"
+      ? tag(`h${Math.min(b.level, 3)}`)
+      : b.kind === "callout"
+        ? tag(CALLOUT_LABEL[b.callout ?? "NOTA"])
+        : b.kind === "raw"
+          ? t("knowledge.blocks.raw.name")
+          : tag(b.kind === "file" ? "image" : b.kind);
   const handleKey = (e: KeyboardEvent<HTMLButtonElement>) => {
     if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
       e.preventDefault();
@@ -747,9 +981,19 @@ const BlockRow = memo(function BlockRow({ b, n, narrow, api, menuOpen, dropMark,
       onDrop={(e) => api.onDrop(e, b.id)}
       onFocusCapture={() => api.setActive(b.id)}
     >
-      {!narrow && <button type="button" aria-label={t("knowledge.tools.insert")} title={t("knowledge.tools.insert")}
-        onClick={()=>{api.addAfter(b.id);}}
-        className="mt-0.5 h-7 w-5 shrink-0 rounded text-muted opacity-0 hover:bg-sel focus:opacity-100 group-focus-within/blk:opacity-100 group-hover/blk:opacity-100">+</button>}
+      {!narrow && (
+        <button
+          type="button"
+          aria-label={t("knowledge.tools.insert")}
+          title={t("knowledge.tools.insert")}
+          onClick={() => {
+            api.addAfter(b.id);
+          }}
+          className="mt-0.5 h-7 w-5 shrink-0 rounded text-muted opacity-0 hover:bg-sel focus:opacity-100 group-focus-within/blk:opacity-100 group-hover/blk:opacity-100"
+        >
+          +
+        </button>
+      )}
       {!narrow && (
         <button
           type="button"
@@ -790,7 +1034,8 @@ const BlockRow = memo(function BlockRow({ b, n, narrow, api, menuOpen, dropMark,
   );
 });
 
-const editableCls = "min-w-0 whitespace-pre-wrap break-words outline-none empty:before:pointer-events-none empty:before:text-muted empty:before:content-[attr(data-ph)] data-[empty=true]:before:pointer-events-none data-[empty=true]:before:text-muted data-[empty=true]:before:content-[attr(data-ph)] [&_code]:bg-sel [&_code]:px-1 [&_code]:font-mono [&_code]:text-[0.92em] [&_a]:text-accent [&_a]:underline";
+const editableCls =
+  "min-w-0 whitespace-pre-wrap break-words outline-none empty:before:pointer-events-none empty:before:text-muted empty:before:content-[attr(data-ph)] data-[empty=true]:before:pointer-events-none data-[empty=true]:before:text-muted data-[empty=true]:before:content-[attr(data-ph)] [&_code]:bg-sel [&_code]:px-1 [&_code]:font-mono [&_code]:text-[0.92em] [&_a]:text-accent [&_a]:underline";
 
 function Rich({ b, api, cls, label, ph }: { b: Block; api: RowApi; cls: string; label: string; ph: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -820,11 +1065,31 @@ function Rich({ b, api, cls, label, ph }: { b: Block; api: RowApi; cls: string; 
   );
 }
 
-function BlockBody({ b, n, name, api, refInfo }: { b: Block; n: number; name: string; api: RowApi; refInfo?: RefInfo }) {
+function BlockBody({
+  b,
+  n,
+  name,
+  api,
+  refInfo,
+}: {
+  b: Block;
+  n: number;
+  name: string;
+  api: RowApi;
+  refInfo?: RefInfo;
+}) {
   const t = useT();
   switch (b.kind) {
     case "paragraph":
-      return <Rich b={b} api={api} cls="py-1 text-[14.5px] leading-relaxed" label={name} ph={t("knowledge.blocks.ph.paragraph")} />;
+      return (
+        <Rich
+          b={b}
+          api={api}
+          cls="py-1 text-[14.5px] leading-relaxed"
+          label={name}
+          ph={t("knowledge.blocks.ph.paragraph")}
+        />
+      );
     case "heading":
       return <Rich b={b} api={api} cls={`py-1 ${HEADING_CLS[Math.min(b.level, 3)]}`} label={name} ph={name} />;
     case "bullet":
@@ -841,19 +1106,46 @@ function BlockBody({ b, n, name, api, refInfo }: { b: Block; n: number; name: st
               onChange={(e) => api.patch(b.id, { checked: e.target.checked })}
             />
           ) : (
-            <span aria-hidden="true" className="w-5 shrink-0 select-none py-1 text-right text-[14.5px] leading-relaxed text-muted">{b.kind === "number" ? `${n}.` : "•"}</span>
+            <span
+              aria-hidden="true"
+              className="w-5 shrink-0 select-none py-1 text-right text-[14.5px] leading-relaxed text-muted"
+            >
+              {b.kind === "number" ? `${n}.` : "•"}
+            </span>
           )}
-          <Rich b={b} api={api} cls={`flex-1 py-1 text-[14.5px] leading-relaxed ${b.kind === "task" && b.checked ? "text-muted line-through" : ""}`} label={`${name}, ${t("knowledge.blocks.level", { level: b.level + 1 })}`} ph={t("knowledge.blocks.ph.item")} />
+          <Rich
+            b={b}
+            api={api}
+            cls={`flex-1 py-1 text-[14.5px] leading-relaxed ${b.kind === "task" && b.checked ? "text-muted line-through" : ""}`}
+            label={`${name}, ${t("knowledge.blocks.level", { level: b.level + 1 })}`}
+            ph={t("knowledge.blocks.ph.item")}
+          />
         </div>
       );
     case "quote":
-      return <Rich b={b} api={api} cls="border-l-2 border-hair py-1 pl-3 text-[14.5px] leading-relaxed text-muted" label={name} ph={t("knowledge.blocks.ph.quote")} />;
+      return (
+        <Rich
+          b={b}
+          api={api}
+          cls="border-l-2 border-hair py-1 pl-3 text-[14.5px] leading-relaxed text-muted"
+          label={name}
+          ph={t("knowledge.blocks.ph.quote")}
+        />
+      );
     case "callout": {
       const c = CALLOUT_CLS[b.callout ?? "NOTA"] ?? CALLOUT_CLS.NOTA;
       return (
         <div className={`flex min-w-0 flex-col gap-0.5 border-l-2 py-0.5 pl-3 ${c.border}`}>
-          <span aria-hidden="true" className={`label ${c.text}`}>{t(`knowledge.md.callout.${CALLOUT_LABEL[b.callout ?? "NOTA"]}` as Key)}</span>
-          <Rich b={b} api={api} cls="py-0.5 text-[14.5px] leading-relaxed" label={name} ph={t("knowledge.blocks.ph.callout")} />
+          <span aria-hidden="true" className={`label ${c.text}`}>
+            {t(`knowledge.md.callout.${CALLOUT_LABEL[b.callout ?? "NOTA"]}` as Key)}
+          </span>
+          <Rich
+            b={b}
+            api={api}
+            cls="py-0.5 text-[14.5px] leading-relaxed"
+            label={name}
+            ph={t("knowledge.blocks.ph.callout")}
+          />
         </div>
       );
     }
@@ -892,35 +1184,92 @@ function BlockBody({ b, n, name, api, refInfo }: { b: Block; n: number; name: st
       return <TableBlock b={b} api={api} name={name} />;
     case "image":
       return (
-        <div data-bfocus={b.id} tabIndex={0} role="group" aria-label={name} className="flex min-w-0 flex-col gap-1 py-1 outline-none focus-visible:outline-2 focus-visible:outline-accent" onKeyDown={(e) => nonText(e, b, api)}>
+        <div
+          data-bfocus={b.id}
+          tabIndex={0}
+          role="group"
+          aria-label={name}
+          className="flex min-w-0 flex-col gap-1 py-1 outline-none focus-visible:outline-2 focus-visible:outline-accent"
+          onKeyDown={(e) => nonText(e, b, api)}
+        >
           {b.url && /^\/api\/v1\/attachments\//.test(b.url) ? (
-            <img src={b.url.replace(/\?download=1$/, "")} alt={b.text} loading="lazy" decoding="async" className="block h-auto max-h-[420px] max-w-full self-start border border-hair" />
+            <img
+              src={b.url.replace(/\?download=1$/, "")}
+              alt={b.text}
+              loading="lazy"
+              decoding="async"
+              className="block h-auto max-h-[420px] max-w-full self-start border border-hair"
+            />
           ) : (
-            <span className="text-[13px] text-muted">{t("knowledge.md.externalImage", { name: b.text || b.url || "" })}</span>
+            <span className="text-[13px] text-muted">
+              {t("knowledge.md.externalImage", { name: b.text || b.url || "" })}
+            </span>
           )}
-          {isFigure(b.url) && api.pickFigure && <button type="button" className="btn self-start" onClick={() => api.pickFigure?.(b.id)}>{t("knowledge.figure.edit")}</button>}
-          {diagramRef(b.url)&&api.pickDiagram&&<button type="button" className="btn self-start" onClick={()=>api.pickDiagram?.(b.id)}>{t("knowledge.diag.change")}</button>}
-          <input className="field max-w-md py-1 text-[12.5px]" value={b.text} aria-label={t("knowledge.blocks.image.alt")} placeholder={t("knowledge.blocks.image.alt")} onChange={(e) => api.patch(b.id, { text: e.target.value.replace(/[\]\n]/g, "") })} />
+          {isFigure(b.url) && api.pickFigure && (
+            <button type="button" className="btn self-start" onClick={() => api.pickFigure?.(b.id)}>
+              {t("knowledge.figure.edit")}
+            </button>
+          )}
+          {diagramRef(b.url) && api.pickDiagram && (
+            <button type="button" className="btn self-start" onClick={() => api.pickDiagram?.(b.id)}>
+              {t("knowledge.diag.change")}
+            </button>
+          )}
+          <input
+            className="field max-w-md py-1 text-[12.5px]"
+            value={b.text}
+            aria-label={t("knowledge.blocks.image.alt")}
+            placeholder={t("knowledge.blocks.image.alt")}
+            onChange={(e) => api.patch(b.id, { text: e.target.value.replace(/[\]\n]/g, "") })}
+          />
         </div>
       );
     case "file":
       return (
-        <div data-bfocus={b.id} tabIndex={0} role="group" aria-label={name} className="flex min-w-0 items-center gap-2 py-1.5 outline-none focus-visible:outline-2 focus-visible:outline-accent" onKeyDown={(e) => nonText(e, b, api)}>
+        <div
+          data-bfocus={b.id}
+          tabIndex={0}
+          role="group"
+          aria-label={name}
+          className="flex min-w-0 items-center gap-2 py-1.5 outline-none focus-visible:outline-2 focus-visible:outline-accent"
+          onKeyDown={(e) => nonText(e, b, api)}
+        >
           <span aria-hidden="true">📎</span>
-          <a href={b.url} className="min-w-0 break-words text-accent underline">{b.text}</a>
+          <a href={b.url} className="min-w-0 break-words text-accent underline">
+            {b.text}
+          </a>
         </div>
       );
     case "ref":
       return (
-        <div data-bfocus={b.id} tabIndex={0} role="group" aria-label={`${name}: ${b.text}`} className="flex min-w-0 flex-wrap items-baseline gap-x-2 py-1.5 outline-none focus-visible:outline-2 focus-visible:outline-accent" onKeyDown={(e) => nonText(e, b, api)}>
+        <div
+          data-bfocus={b.id}
+          tabIndex={0}
+          role="group"
+          aria-label={`${name}: ${b.text}`}
+          className="flex min-w-0 flex-wrap items-baseline gap-x-2 py-1.5 outline-none focus-visible:outline-2 focus-visible:outline-accent"
+          onKeyDown={(e) => nonText(e, b, api)}
+        >
           <span className="font-mono text-[13px] text-accent">{b.text}</span>
           {refInfo && <span className="min-w-0 break-words text-[13.5px]">{refInfo.title}</span>}
-          {refInfo && <span className="text-[11.5px] text-muted">{refInfo.type_name}{refInfo.state ? ` · ${refInfo.state}` : ""}</span>}
+          {refInfo && (
+            <span className="text-[11.5px] text-muted">
+              {refInfo.type_name}
+              {refInfo.state ? ` · ${refInfo.state}` : ""}
+            </span>
+          )}
         </div>
       );
     case "divider":
       return (
-        <div data-bfocus={b.id} tabIndex={0} role="separator" aria-label={name} className="flex h-8 items-center outline-none focus-visible:outline-2 focus-visible:outline-accent" onKeyDown={(e) => nonText(e, b, api)}>
+        <div
+          data-bfocus={b.id}
+          tabIndex={0}
+          role="separator"
+          aria-label={name}
+          className="flex h-8 items-center outline-none focus-visible:outline-2 focus-visible:outline-accent"
+          onKeyDown={(e) => nonText(e, b, api)}
+        >
           <hr className="m-0 w-full border-0 border-t border-hair" />
         </div>
       );
@@ -961,7 +1310,8 @@ function TableBlock({ b, api, name }: { b: Block; api: RowApi; name: string }) {
   const t = useT();
   const rows = b.rows ?? [[""]];
   const cols = rows[0].length;
-  const set = (r: number, c: number, v: string) => api.patch(b.id, { rows: rows.map((row, i) => (i === r ? row.map((x, j) => (j === c ? v : x)) : row)) });
+  const set = (r: number, c: number, v: string) =>
+    api.patch(b.id, { rows: rows.map((row, i) => (i === r ? row.map((x, j) => (j === c ? v : x)) : row)) });
   const btn = "border border-hair px-2 py-1 text-[12px] hover:border-rule max-md:min-h-11";
   return (
     <div className="flex min-w-0 flex-col gap-1 py-1" role="group" aria-label={name}>
@@ -979,7 +1329,8 @@ function TableBlock({ b, api, name }: { b: Block; api: RowApi; name: string }) {
                       aria-label={t("knowledge.blocks.table.cell", { row: r + 1, col: c + 1 })}
                       onChange={(e) => set(r, c, e.target.value)}
                       onKeyDown={(e) => {
-                        if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) api.onKey(e as unknown as KeyboardEvent<HTMLElement>, b);
+                        if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown"))
+                          api.onKey(e as unknown as KeyboardEvent<HTMLElement>, b);
                       }}
                     />
                   </td>
@@ -990,10 +1341,38 @@ function TableBlock({ b, api, name }: { b: Block; api: RowApi; name: string }) {
         </table>
       </div>
       <div className="flex flex-wrap gap-1">
-        <button type="button" className={btn} onClick={() => api.patch(b.id, { rows: [...rows, Array(cols).fill("")] })}>{t("knowledge.blocks.table.addRow")}</button>
-        <button type="button" className={btn} onClick={() => api.patch(b.id, { rows: rows.map((r) => [...r, ""]), align: [...(b.align ?? []), "left"] })}>{t("knowledge.blocks.table.addCol")}</button>
-        <button type="button" className={btn} disabled={rows.length < 2} onClick={() => api.patch(b.id, { rows: rows.slice(0, -1) })}>{t("knowledge.blocks.table.delRow")}</button>
-        <button type="button" className={btn} disabled={cols < 2} onClick={() => api.patch(b.id, { rows: rows.map((r) => r.slice(0, -1)), align: (b.align ?? []).slice(0, -1) })}>{t("knowledge.blocks.table.delCol")}</button>
+        <button
+          type="button"
+          className={btn}
+          onClick={() => api.patch(b.id, { rows: [...rows, Array(cols).fill("")] })}
+        >
+          {t("knowledge.blocks.table.addRow")}
+        </button>
+        <button
+          type="button"
+          className={btn}
+          onClick={() => api.patch(b.id, { rows: rows.map((r) => [...r, ""]), align: [...(b.align ?? []), "left"] })}
+        >
+          {t("knowledge.blocks.table.addCol")}
+        </button>
+        <button
+          type="button"
+          className={btn}
+          disabled={rows.length < 2}
+          onClick={() => api.patch(b.id, { rows: rows.slice(0, -1) })}
+        >
+          {t("knowledge.blocks.table.delRow")}
+        </button>
+        <button
+          type="button"
+          className={btn}
+          disabled={cols < 2}
+          onClick={() =>
+            api.patch(b.id, { rows: rows.map((r) => r.slice(0, -1)), align: (b.align ?? []).slice(0, -1) })
+          }
+        >
+          {t("knowledge.blocks.table.delCol")}
+        </button>
       </div>
     </div>
   );
@@ -1001,7 +1380,21 @@ function TableBlock({ b, api, name }: { b: Block; api: RowApi; name: string }) {
 
 // ------------------------------------------------------------------ menu
 
-function SlashMenu({ items, idx, label, narrow, onPick, onHover }: { items: Choice[]; idx: number; label: (id: string) => string; narrow: boolean; onPick: (c: Choice) => void; onHover: (i: number) => void }) {
+function SlashMenu({
+  items,
+  idx,
+  label,
+  narrow,
+  onPick,
+  onHover,
+}: {
+  items: Choice[];
+  idx: number;
+  label: (id: string) => string;
+  narrow: boolean;
+  onPick: (c: Choice) => void;
+  onHover: (i: number) => void;
+}) {
   const t = useT();
   const list = useRef<HTMLUListElement>(null);
   useEffect(() => {
@@ -1014,10 +1407,21 @@ function SlashMenu({ items, idx, label, narrow, onPick, onHover }: { items: Choi
       aria-label={t("knowledge.blocks.slash.label")}
       className={`absolute z-30 m-0 flex max-h-[50dvh] list-none flex-col overflow-y-auto border border-rule bg-bg p-0 text-[13.5px] ${narrow ? "inset-x-0 top-full" : "left-7 top-full w-72"}`}
     >
-      {items.length === 0 && <li role="presentation" className="px-3 py-2 text-muted">{t("knowledge.blocks.slash.none")}</li>}
+      {items.length === 0 && (
+        <li role="presentation" className="px-3 py-2 text-muted">
+          {t("knowledge.blocks.slash.none")}
+        </li>
+      )}
       {items.map((c, i) => (
         <li key={c.id} role="option" id={`slash-${c.id}`} aria-selected={i === idx}>
-          <button type="button" tabIndex={-1} className={`flex min-h-11 w-full items-center px-3 py-1 text-left md:min-h-8 ${i === idx ? "bg-sel text-accent" : ""}`} onMouseDown={(e) => e.preventDefault()} onMouseMove={() => onHover(i)} onClick={() => onPick(c)}>
+          <button
+            type="button"
+            tabIndex={-1}
+            className={`flex min-h-11 w-full items-center px-3 py-1 text-left md:min-h-8 ${i === idx ? "bg-sel text-accent" : ""}`}
+            onMouseDown={(e) => e.preventDefault()}
+            onMouseMove={() => onHover(i)}
+            onClick={() => onPick(c)}
+          >
             {label(c.id)}
           </button>
         </li>
@@ -1026,22 +1430,43 @@ function SlashMenu({ items, idx, label, narrow, onPick, onHover }: { items: Choi
   );
 }
 
-function BlockMenu({ b, first, last, narrow, label, onClose, onChoice, onMove, onDuplicate, onRemove }: {
-  b: Block; first: boolean; last: boolean; narrow: boolean; label: (id: string) => string;
-  onClose: () => void; onChoice: (c: Choice) => void; onMove: (d: number) => void; onDuplicate: () => void; onRemove: () => void;
+function BlockMenu({
+  b,
+  first,
+  last,
+  narrow,
+  label,
+  onClose,
+  onChoice,
+  onMove,
+  onDuplicate,
+  onRemove,
+}: {
+  b: Block;
+  first: boolean;
+  last: boolean;
+  narrow: boolean;
+  label: (id: string) => string;
+  onClose: () => void;
+  onChoice: (c: Choice) => void;
+  onMove: (d: number) => void;
+  onDuplicate: () => void;
+  onRemove: () => void;
 }) {
   const t = useT();
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     box.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
     const away = (e: MouseEvent) => {
-      if (box.current && !box.current.contains(e.target as Node) && !(e.target as HTMLElement).closest("[data-handle]")) onClose();
+      if (box.current && !box.current.contains(e.target as Node) && !(e.target as HTMLElement).closest("[data-handle]"))
+        onClose();
     };
     document.addEventListener("mousedown", away);
     return () => document.removeEventListener("mousedown", away);
   }, [onClose]);
   const convertible = isRich(b.kind) || b.kind === "code";
-  const item = "flex min-h-11 w-full items-center px-3 py-1 text-left hover:bg-sel md:min-h-8 focus:bg-sel focus:outline-none";
+  const item =
+    "flex min-h-11 w-full items-center px-3 py-1 text-left hover:bg-sel md:min-h-8 focus:bg-sel focus:outline-none";
   return (
     <div
       ref={box}
@@ -1058,9 +1483,18 @@ function BlockMenu({ b, first, last, narrow, label, onClose, onChoice, onMove, o
     >
       {convertible && (
         <>
-          <span className="label px-3 pt-2 text-muted" role="presentation">{t("knowledge.blocks.menu.changeTo")}</span>
+          <span className="label px-3 pt-2 text-muted" role="presentation">
+            {t("knowledge.blocks.menu.changeTo")}
+          </span>
           {TEXT_KINDS.map((c) => (
-            <button key={c.id} role="menuitemradio" aria-checked={sameChoice(b, c)} type="button" className={`${item} ${sameChoice(b, c) ? "text-accent" : ""}`} onClick={() => onChoice(c)}>
+            <button
+              key={c.id}
+              role="menuitemradio"
+              aria-checked={sameChoice(b, c)}
+              type="button"
+              className={`${item} ${sameChoice(b, c) ? "text-accent" : ""}`}
+              onClick={() => onChoice(c)}
+            >
               {label(c.id)}
             </button>
           ))}
@@ -1068,12 +1502,22 @@ function BlockMenu({ b, first, last, narrow, label, onClose, onChoice, onMove, o
         </>
       )}
       {!convertible && (
-        <button role="menuitem" type="button" className={item} onClick={() => onChoice(CHOICES[0])}>{t("knowledge.blocks.menu.toText")}</button>
+        <button role="menuitem" type="button" className={item} onClick={() => onChoice(CHOICES[0])}>
+          {t("knowledge.blocks.menu.toText")}
+        </button>
       )}
-      <button role="menuitem" type="button" className={item} disabled={first} onClick={() => onMove(-1)}>{t("knowledge.blocks.menu.up")}</button>
-      <button role="menuitem" type="button" className={item} disabled={last} onClick={() => onMove(1)}>{t("knowledge.blocks.menu.down")}</button>
-      <button role="menuitem" type="button" className={item} onClick={onDuplicate}>{t("knowledge.blocks.menu.duplicate")}</button>
-      <button role="menuitem" type="button" className={`${item} text-danger`} onClick={onRemove}>{t("knowledge.blocks.menu.remove")}</button>
+      <button role="menuitem" type="button" className={item} disabled={first} onClick={() => onMove(-1)}>
+        {t("knowledge.blocks.menu.up")}
+      </button>
+      <button role="menuitem" type="button" className={item} disabled={last} onClick={() => onMove(1)}>
+        {t("knowledge.blocks.menu.down")}
+      </button>
+      <button role="menuitem" type="button" className={item} onClick={onDuplicate}>
+        {t("knowledge.blocks.menu.duplicate")}
+      </button>
+      <button role="menuitem" type="button" className={`${item} text-danger`} onClick={onRemove}>
+        {t("knowledge.blocks.menu.remove")}
+      </button>
     </div>
   );
 }
@@ -1086,17 +1530,32 @@ function ElementPicker({ onPick, onClose }: { onPick: (key: string) => void; onC
     const h = window.setTimeout(() => setDebounced(q.trim()), 250);
     return () => window.clearTimeout(h);
   }, [q]);
-  const found = useQuery({ queryKey: ["kb", "editor-search", debounced], queryFn: () => api.search(debounced, undefined, 8), enabled: debounced.length >= 2 });
+  const found = useQuery({
+    queryKey: ["kb", "editor-search", debounced],
+    queryFn: () => api.search(debounced, undefined, 8),
+    enabled: debounced.length >= 2,
+  });
   return (
     <div className="absolute left-7 top-full z-30 flex w-80 max-w-full flex-col gap-1 border border-rule bg-bg p-2 max-md:left-0">
       <label className="flex flex-col gap-1">
         <span className="label">{t("knowledge.blocks.ref.field")}</span>
-        <input autoFocus className="field py-1 max-md:min-h-11" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("knowledge.blocks.ref.placeholder")} onKeyDown={(e) => e.key === "Escape" && onClose()} />
+        <input
+          autoFocus
+          className="field py-1 max-md:min-h-11"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder={t("knowledge.blocks.ref.placeholder")}
+          onKeyDown={(e) => e.key === "Escape" && onClose()}
+        />
       </label>
       <ul className="m-0 flex list-none flex-col p-0">
         {(found.data?.items ?? []).map((el) => (
           <li key={el.id}>
-            <button type="button" className="flex min-h-11 w-full items-baseline gap-2 py-1 text-left hover:text-accent md:min-h-0" onClick={() => onPick(el.key)}>
+            <button
+              type="button"
+              className="flex min-h-11 w-full items-baseline gap-2 py-1 text-left hover:text-accent md:min-h-0"
+              onClick={() => onPick(el.key)}
+            >
               <span className="font-mono text-[12px] text-accent">{el.key}</span>
               <span className="min-w-0 flex-1 break-words">{el.title}</span>
               <span className="text-[11.5px] text-muted">{el.type_name}</span>
@@ -1104,14 +1563,22 @@ function ElementPicker({ onPick, onClose }: { onPick: (key: string) => void; onC
           </li>
         ))}
       </ul>
-      <button type="button" className="self-start text-[12px] text-muted underline max-md:min-h-11" onClick={onClose}>{t("knowledge.blocks.ref.close")}</button>
+      <button type="button" className="self-start text-[12px] text-muted underline max-md:min-h-11" onClick={onClose}>
+        {t("knowledge.blocks.ref.close")}
+      </button>
     </div>
   );
 }
 
 // ------------------------------------------------------------------ barra sulla selezione
 
-function SelectionBar({ root, requestLink }: { root: RefObject<HTMLDivElement | null>;requestLink:RefObject<(()=>void)|null> }) {
+function SelectionBar({
+  root,
+  requestLink,
+}: {
+  root: RefObject<HTMLDivElement | null>;
+  requestLink: RefObject<(() => void) | null>;
+}) {
   const t = useT();
   const narrow = useNarrow();
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
@@ -1125,7 +1592,11 @@ function SelectionBar({ root, requestLink }: { root: RefObject<HTMLDivElement | 
       const s = window.getSelection();
       if (!s || s.rangeCount === 0 || s.isCollapsed) return setPos(null);
       const r = s.getRangeAt(0);
-      const host = (r.commonAncestorContainer instanceof Element ? r.commonAncestorContainer : r.commonAncestorContainer.parentElement)?.closest("[data-rich]");
+      const host = (
+        r.commonAncestorContainer instanceof Element
+          ? r.commonAncestorContainer
+          : r.commonAncestorContainer.parentElement
+      )?.closest("[data-rich]");
       if (!host || !root.current?.contains(host)) return setPos(null);
       const box = r.getBoundingClientRect();
       const top = box.top > 56 ? box.top - 48 : box.bottom + 8;
@@ -1173,18 +1644,20 @@ function SelectionBar({ root, requestLink }: { root: RefObject<HTMLDivElement | 
     }
     setLink({ range: s.getRangeAt(0).cloneRange(), url: "", bad: false });
   };
-  useLayoutEffect(()=>{
-    requestLink.current=()=>{
+  useLayoutEffect(() => {
+    requestLink.current = () => {
       if (!hostOf() || !root.current?.contains(hostOf())) {
         root.current?.querySelector<HTMLElement>("[data-rich]")?.focus();
       }
-      const host=hostOf();
+      const host = hostOf();
       if (!host) return;
-      const rect=host.getBoundingClientRect();
-      setPos({top:Math.max(8,rect.top-56),left:Math.max(8,rect.left)});
+      const rect = host.getBoundingClientRect();
+      setPos({ top: Math.max(8, rect.top - 56), left: Math.max(8, rect.left) });
       startLink();
     };
-    return ()=>{requestLink.current=null;};
+    return () => {
+      requestLink.current = null;
+    };
   });
   const applyLink = () => {
     if (!link) return;
@@ -1194,11 +1667,11 @@ function SelectionBar({ root, requestLink }: { root: RefObject<HTMLDivElement | 
     s?.removeAllRanges();
     s?.addRange(link.range);
     if (link.range.collapsed) {
-      const anchor=document.createElement("a");
-      anchor.href=href;
-      anchor.textContent=link.url;
+      const anchor = document.createElement("a");
+      anchor.href = href;
+      anchor.textContent = link.url;
       link.range.insertNode(anchor);
-      s?.collapse(anchor,1);
+      s?.collapse(anchor, 1);
       sync(hostOf());
     } else document.execCommand("createLink", false, href);
     setLink(null);
@@ -1211,7 +1684,8 @@ function SelectionBar({ root, requestLink }: { root: RefObject<HTMLDivElement | 
   };
 
   if (!pos && !link) return null;
-  const btn = "flex min-h-11 flex-1 items-center justify-center border border-hair bg-bg px-2.5 text-[12.5px] hover:border-rule md:min-h-8 md:flex-none";
+  const btn =
+    "flex min-h-11 flex-1 items-center justify-center border border-hair bg-bg px-2.5 text-[12.5px] hover:border-rule md:min-h-8 md:flex-none";
   const at = pos ?? { top: 8, left: 8 };
   return createPortal(
     <div
@@ -1229,17 +1703,41 @@ function SelectionBar({ root, requestLink }: { root: RefObject<HTMLDivElement | 
             applyLink();
           }}
         >
-          <input autoFocus className="field min-w-0 flex-1 py-1 max-md:min-h-11" aria-label={t("knowledge.blocks.sel.linkUrl")} placeholder="https://" value={link.url} onChange={(e) => setLink({ ...link, url: e.target.value, bad: false })} onKeyDown={(e) => e.key === "Escape" && setLink(null)} />
-          <button type="submit" className={btn}>{t("knowledge.blocks.sel.linkApply")}</button>
-          {link.bad && <span role="alert" className="w-full px-1 text-[12px] text-danger">{t("knowledge.blocks.sel.linkInvalid")}</span>}
+          <input
+            autoFocus
+            className="field min-w-0 flex-1 py-1 max-md:min-h-11"
+            aria-label={t("knowledge.blocks.sel.linkUrl")}
+            placeholder="https://"
+            value={link.url}
+            onChange={(e) => setLink({ ...link, url: e.target.value, bad: false })}
+            onKeyDown={(e) => e.key === "Escape" && setLink(null)}
+          />
+          <button type="submit" className={btn}>
+            {t("knowledge.blocks.sel.linkApply")}
+          </button>
+          {link.bad && (
+            <span role="alert" className="w-full px-1 text-[12px] text-danger">
+              {t("knowledge.blocks.sel.linkInvalid")}
+            </span>
+          )}
         </form>
       ) : (
         <>
-          <button type="button" className={`${btn} font-bold`} onClick={bold}>{t("knowledge.blocks.sel.bold")}</button>
-          <button type="button" className={`${btn} italic`} onClick={italic}>{t("knowledge.blocks.sel.italic")}</button>
-          <button type="button" className={`${btn} font-mono`} onClick={code}>{t("knowledge.blocks.sel.code")}</button>
-          <button type="button" className={btn} onClick={startLink}>{t("knowledge.blocks.sel.link")}</button>
-          <button type="button" className={btn} onClick={mention}>{t("knowledge.blocks.sel.mention")}</button>
+          <button type="button" className={`${btn} font-bold`} onClick={bold}>
+            {t("knowledge.blocks.sel.bold")}
+          </button>
+          <button type="button" className={`${btn} italic`} onClick={italic}>
+            {t("knowledge.blocks.sel.italic")}
+          </button>
+          <button type="button" className={`${btn} font-mono`} onClick={code}>
+            {t("knowledge.blocks.sel.code")}
+          </button>
+          <button type="button" className={btn} onClick={startLink}>
+            {t("knowledge.blocks.sel.link")}
+          </button>
+          <button type="button" className={btn} onClick={mention}>
+            {t("knowledge.blocks.sel.mention")}
+          </button>
         </>
       )}
     </div>,

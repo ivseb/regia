@@ -9,9 +9,15 @@ import { useT } from "../i18n/react";
 import { tr } from "../i18n/core";
 
 const SOURCE: Record<AccessGrant["source"], string> = {
-  get direct() { return tr("configurazione.adminAccess.source.direct"); },
-  get group() { return tr("configurazione.adminAccess.source.group"); },
-  get inherited() { return tr("configurazione.adminAccess.source.inherited"); },
+  get direct() {
+    return tr("configurazione.adminAccess.source.direct");
+  },
+  get group() {
+    return tr("configurazione.adminAccess.source.group");
+  },
+  get inherited() {
+    return tr("configurazione.adminAccess.source.inherited");
+  },
 };
 
 /** Catena "Squadra → Dipartimento → ruolo", leggibile anche a 375 px (va a capo). */
@@ -51,9 +57,7 @@ export function AccessExplainSection({ id }: { id: string }) {
     <section className="flex flex-col gap-2">
       <SectionTitle>{t("configurazione.adminAccess.daDoveArrivanoI")}</SectionTitle>
       <p className="m-0 text-[12.5px] text-muted">
-        {x.inheritance
-          ? t("configurazione.adminAccess.iRuoliDiUn")
-          : t("configurazione.adminAccess.iRuoliDiUn2")}
+        {x.inheritance ? t("configurazione.adminAccess.iRuoliDiUn") : t("configurazione.adminAccess.iRuoliDiUn2")}
       </p>
       <ul className="m-0 flex list-none flex-col p-0">
         {x.grants.map((g, i) => (
@@ -69,16 +73,32 @@ export function AccessExplainSection({ id }: { id: string }) {
       </ul>
       {x.permissions.length > 0 && (
         <details className="text-[12.5px]">
-          <summary className="cursor-pointer text-accent">{t("configurazione.adminAccess.effectivePermissions", { count: x.permissions.length })}</summary>
+          <summary className="cursor-pointer text-accent">
+            {t("configurazione.adminAccess.effectivePermissions", { count: x.permissions.length })}
+          </summary>
           <ul className="m-0 mt-1 flex list-none flex-col p-0">
             {x.permissions.map((p) => (
               <li key={p.permission + (p.space ?? "")} className="flex flex-col border-b border-hair py-1">
                 <span>
-                  <span className="font-medium">{p.permission === "*" ? t("configurazione.adminAccess.tutto") : (names.get(p.permission) ?? p.permission)}</span>
-                  {p.space && <span className="text-muted">{t("configurazione.adminAccess.onlyInSpace", { space: p.space })}</span>}
+                  <span className="font-medium">
+                    {p.permission === "*"
+                      ? t("configurazione.adminAccess.tutto")
+                      : (names.get(p.permission) ?? p.permission)}
+                  </span>
+                  {p.space && (
+                    <span className="text-muted">
+                      {t("configurazione.adminAccess.onlyInSpace", { space: p.space })}
+                    </span>
+                  )}
                 </span>
                 <span className="text-[12px] text-muted">
-                  {p.from.map((i) => x.grants[i]).map((g) => `${g.source === "direct" ? t("configurazione.adminAccess.person") : g.chain.join(" → ")} → ${g.role}`).join(" · ")}
+                  {p.from
+                    .map((i) => x.grants[i])
+                    .map(
+                      (g) =>
+                        `${g.source === "direct" ? t("configurazione.adminAccess.person") : g.chain.join(" → ")} → ${g.role}`,
+                    )
+                    .join(" · ")}
                 </span>
               </li>
             ))}
@@ -105,12 +125,16 @@ export function GroupInheritanceSection() {
     <section className="flex flex-col gap-2">
       <SectionTitle>{t("configurazione.adminAccess.permessiLungoIGruppi")}</SectionTitle>
       <label className="flex items-start gap-2">
-        <input type="checkbox" className="mt-0.5" checked={on} disabled={!sec.data || set.isPending} onChange={(e) => set.mutate(e.target.checked)} />
+        <input
+          type="checkbox"
+          className="mt-0.5"
+          checked={on}
+          disabled={!sec.data || set.isPending}
+          onChange={(e) => set.mutate(e.target.checked)}
+        />
         <span>
           <span className="font-medium">{t("configurazione.adminAccess.iRuoliDiUn3")}</span>
-          <span className="block text-[12.5px] text-muted">
-            {t("configurazione.adminAccess.unRuoloDatoAl")}
-          </span>
+          <span className="block text-[12.5px] text-muted">{t("configurazione.adminAccess.unRuoloDatoAl")}</span>
         </span>
       </label>
       <ErrorNote error={sec.error ?? set.error} />

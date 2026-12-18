@@ -10,7 +10,12 @@ test("etichette: opzione di un campo e fase di un processo tradotte in inglese",
   const name = uniq("Canale di contatto");
   const fkey = name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
   const opt = uniq("Telefono");
-  await call(page.request, "POST", "/api/v1/fields", { key: fkey, name, data_type: "enum", options: [{ name: opt }, { name: uniq("Posta") }] });
+  await call(page.request, "POST", "/api/v1/fields", {
+    key: fkey,
+    name,
+    data_type: "enum",
+    options: [{ name: opt }, { name: uniq("Posta") }],
+  });
   await page.goto("/configurazione/campi");
   await page.getByRole("button", { name, exact: true }).click();
   const editor = page.getByRole("complementary", { name: "Modifica del campo" });
@@ -65,7 +70,12 @@ test.describe("in inglese", () => {
     const name = uniq("Contact channel");
     const fkey = name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
     const opt = uniq("Telefono");
-    await call(page.request, "POST", "/api/v1/fields", { key: fkey, name, data_type: "enum", options: [{ name: opt, labels: { en: "Phone line" } }, { name: uniq("Posta") }] });
+    await call(page.request, "POST", "/api/v1/fields", {
+      key: fkey,
+      name,
+      data_type: "enum",
+      options: [{ name: opt, labels: { en: "Phone line" } }, { name: uniq("Posta") }],
+    });
     await page.goto("/configurazione/campi");
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     const row = page.getByRole("row").filter({ has: page.getByRole("button", { name, exact: true }) });

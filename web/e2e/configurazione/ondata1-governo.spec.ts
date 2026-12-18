@@ -39,7 +39,11 @@ test("incidente: si apre su «Dettagli» con la banda della prossima notifica", 
   await expect(page.getByRole("tab", { name: "Attività" })).toHaveAttribute("aria-selected", "true");
 });
 
-test("incidente a 375 px: banda e «Prepara la notifica» subito raggiungibili, bersagli da 44 px", async ({ page, playwright, baseURL }) => {
+test("incidente a 375 px: banda e «Prepara la notifica» subito raggiungibili, bersagli da 44 px", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "incidenti");
   const inc = await majorIncident(req, uniq("Banda telefono"));
   await page.setViewportSize(MOBILE);
@@ -57,16 +61,25 @@ test("incidente a 375 px: banda e «Prepara la notifica» subito raggiungibili, 
   await expect(page.getByRole("region", { name: "Notifiche normative" })).toBeInViewport();
 });
 
-test("incidente: registrare la risoluzione porta la fase, o chiede quale fase", async ({ page, playwright, baseURL }) => {
+test("incidente: registrare la risoluzione porta la fase, o chiede quale fase", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "incidenti");
   // Da «Classificato» il processo porta a «Risolto»: la fase cambia da sola.
   const a = await majorIncident(req, uniq("Risoluzione diretta"));
-  await call(req, "PATCH", `/api/v1/incidents/${a.key}`, { resolved_at: new Date(Date.now() - 3_600_000).toISOString() });
+  await call(req, "PATCH", `/api/v1/incidents/${a.key}`, {
+    resolved_at: new Date(Date.now() - 3_600_000).toISOString(),
+  });
   const after = await call<{ element: { state: string } }>(req, "GET", `/api/v1/elements/${a.key}`);
   expect(after.element.state).toBe("Risolto");
 
   // Da «Rilevato» no: l'interfaccia chiede in quale fase portarlo.
-  const inc = await call<{ key: string }>(req, "POST", "/api/v1/incidents", { title: uniq("Risoluzione guidata"), detected_at: new Date(Date.now() - 5 * 3_600_000).toISOString() });
+  const inc = await call<{ key: string }>(req, "POST", "/api/v1/incidents", {
+    title: uniq("Risoluzione guidata"),
+    detected_at: new Date(Date.now() - 5 * 3_600_000).toISOString(),
+  });
   await login(page, "incidenti");
   await page.goto(`/e/${inc.key}`);
   // Ogni riquadro ha il suo «Modifica» (anche la descrizione): qui serve quello di «Impatto».
@@ -82,11 +95,20 @@ test("incidente: registrare la risoluzione porta la fase, o chiede quale fase", 
   await expect(page.getByText("Classificato").first()).toBeVisible();
 });
 
-test("incidente risolto ma fermo in una fase: l'invito a portarlo avanti, anche a 375 px", async ({ page, playwright, baseURL }) => {
+test("incidente risolto ma fermo in una fase: l'invito a portarlo avanti, anche a 375 px", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "incidenti");
-  const inc = await call<{ key: string }>(req, "POST", "/api/v1/incidents", { title: uniq("Risolto e fermo"), detected_at: new Date(Date.now() - 4 * 86_400_000).toISOString() });
+  const inc = await call<{ key: string }>(req, "POST", "/api/v1/incidents", {
+    title: uniq("Risolto e fermo"),
+    detected_at: new Date(Date.now() - 4 * 86_400_000).toISOString(),
+  });
   // «Rilevato» non porta direttamente a «Risolto»: la data resta e la fase no.
-  await call(req, "PATCH", `/api/v1/incidents/${inc.key}`, { resolved_at: new Date(Date.now() - 3 * 86_400_000).toISOString() });
+  await call(req, "PATCH", `/api/v1/incidents/${inc.key}`, {
+    resolved_at: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+  });
   await page.setViewportSize(MOBILE);
   await login(page, "incidenti");
   await page.goto(`/e/${inc.key}`);
@@ -101,7 +123,10 @@ test("incidente risolto ma fermo in una fase: l'invito a portarlo avanti, anche 
 
 test("«Causa: fornitore terzo» si sceglie dall'elenco dei fornitori", async ({ page, playwright, baseURL }) => {
   const { req } = await apiAs(playwright, baseURL!, "incidenti");
-  const inc = await call<{ key: string }>(req, "POST", "/api/v1/incidents", { title: uniq("Causa fornitore"), detected_at: new Date(Date.now() - 3_600_000).toISOString() });
+  const inc = await call<{ key: string }>(req, "POST", "/api/v1/incidents", {
+    title: uniq("Causa fornitore"),
+    detected_at: new Date(Date.now() - 3_600_000).toISOString(),
+  });
   await login(page, "incidenti");
   await page.goto(`/e/${inc.key}`);
   // Ogni riquadro ha il suo «Modifica» (anche la descrizione): qui serve quello di «Impatto».
@@ -120,7 +145,9 @@ test("«Causa: fornitore terzo» si sceglie dall'elenco dei fornitori", async ({
   const view = await call<{ cause_provider: { title: string } | null }>(req, "GET", `/api/v1/incidents/${inc.key}`);
   expect(view.cause_provider?.title).toBe(name);
   await call(req, "PATCH", `/api/v1/incidents/${inc.key}`, { cause: "cyber" });
-  expect((await call<{ cause_provider: unknown }>(req, "GET", `/api/v1/incidents/${inc.key}`)).cause_provider).toBeNull();
+  expect(
+    (await call<{ cause_provider: unknown }>(req, "GET", `/api/v1/incidents/${inc.key}`)).cause_provider,
+  ).toBeNull();
 });
 
 test("heatmap: il clic su una cella elenca i rischi, con le frecce da inerente a residuo", async ({ page }) => {
@@ -186,7 +213,8 @@ test("conformità: copertura pesata per criticità e scheda del controllo su «C
   await page.goto("/conformita");
   await expect(page.getByText("Copertura pesata per criticità").first()).toBeVisible();
   const dash = await page.request.get("/api/v1/grc/dashboard");
-  const tenant = ((await dash.json()) as { tenant: { percent: number; weighted_percent: number; applicable: number } }).tenant;
+  const tenant = ((await dash.json()) as { tenant: { percent: number; weighted_percent: number; applicable: number } })
+    .tenant;
   expect(tenant.applicable).toBeGreaterThan(0);
   expect(tenant.weighted_percent).toBeGreaterThanOrEqual(0);
   expect(tenant.weighted_percent).toBeLessThanOrEqual(100);
@@ -197,7 +225,9 @@ test("conformità: copertura pesata per criticità e scheda del controllo su «C
   await expect(page.getByRole("tab", { name: "Conformità" })).toHaveAttribute("aria-selected", "true");
 });
 
-test("architettura: codice di catalogo in evidenza, chiave piccola accanto, valida in link e ricerca", async ({ page }) => {
+test("architettura: codice di catalogo in evidenza, chiave piccola accanto, valida in link e ricerca", async ({
+  page,
+}) => {
   await login(page, "arch");
   // Il codice vale come la chiave: link e ricerca.
   const byCode = await page.request.get("/api/v1/elements/APP-MOB");
@@ -208,7 +238,12 @@ test("architettura: codice di catalogo in evidenza, chiave piccola accanto, vali
 
   await page.goto("/e/APP-MOB");
   await expect(page.getByRole("article")).toContainText("APP-MOB");
-  await expect(page.getByRole("article").getByTitle(/Chiave dell'elemento/).first()).toHaveText(el.key);
+  await expect(
+    page
+      .getByRole("article")
+      .getByTitle(/Chiave dell'elemento/)
+      .first(),
+  ).toHaveText(el.key);
 
   await page.goto("/architettura?tab=applicazioni");
   const row = page.getByRole("row").filter({ hasText: "APP-MOB" });
@@ -219,7 +254,9 @@ test("architettura: codice di catalogo in evidenza, chiave piccola accanto, vali
   await expect(page.getByRole("row").filter({ hasText: "APP-MOB" })).toBeVisible();
 });
 
-test("mappa dell'architettura: etichette dei nodi visibili sopra una soglia di zoom e «Etichette sempre»", async ({ page }) => {
+test("mappa dell'architettura: etichette dei nodi visibili sopra una soglia di zoom e «Etichette sempre»", async ({
+  page,
+}) => {
   await login(page, "arch");
   await page.goto("/architettura/mappa");
   const labels = page.locator("svg[role=img] text");

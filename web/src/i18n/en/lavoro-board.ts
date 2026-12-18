@@ -4,7 +4,8 @@ import type it from "../it/lavoro-board";
 export default {
   "lavoro.boardTeam.overWip": "Over the limit: {n} of {wip}",
   "lavoro.boardTeam.title": "Board columns",
-  "lavoro.boardTeam.intro": "Each team has its own columns: choose which process phases fall in each one. Without changes the board has one column per phase.",
+  "lavoro.boardTeam.intro":
+    "Each team has its own columns: choose which process phases fall in each one. Without changes the board has one column per phase.",
   "lavoro.boardTeam.default": "One column per process phase (starting setup)",
   "lavoro.boardTeam.modelBadge": "{name} model",
   "lavoro.boardTeam.noSprintBadge": "Continuous flow, no sprints",
@@ -19,13 +20,15 @@ export default {
   "lavoro.boardTeam.cancel": "Cancel",
   "lavoro.boardTeam.published": "Board published: the team sees it right away.",
   "lavoro.boardTeam.models.title": "Team models",
-  "lavoro.boardTeam.models.help": "A model sets columns, WIP limits and ordering. See the preview before applying it: it becomes a draft and you publish it. You can change it any time.",
+  "lavoro.boardTeam.models.help":
+    "A model sets columns, WIP limits and ordering. See the preview before applying it: it becomes a draft and you publish it. You can change it any time.",
   "lavoro.boardTeam.models.scrum": "Scrum",
   "lavoro.boardTeam.models.kanban": "Kanban",
   "lavoro.boardTeam.models.supporto": "Support",
   "lavoro.boardTeam.models.scrumText": "Sprints and backlog; columns To do, In progress, In review, Done.",
   "lavoro.boardTeam.models.kanbanText": "Continuous flow, no sprints; WIP limit on the middle columns.",
-  "lavoro.boardTeam.models.supportoText": "Support requests: New, In progress, Waiting for the customer, Resolved; sorted by due date.",
+  "lavoro.boardTeam.models.supportoText":
+    "Support requests: New, In progress, Waiting for the customer, Resolved; sorted by due date.",
   "lavoro.boardTeam.models.preview": "Preview with today's cards",
   "lavoro.boardTeam.models.apply": "Apply as a draft",
   "lavoro.boardTeam.models.pick": "Choose a model to see its preview.",
@@ -43,7 +46,8 @@ export default {
   "lavoro.boardTeam.editor.phasesLabel": "Phases",
   "lavoro.boardTeam.editor.phasesPlaceholder": "Choose the phases",
   "lavoro.boardTeam.editor.perType": "Different phases per type",
-  "lavoro.boardTeam.editor.perTypeHelp": "If the types have different processes, choose for a type the phases that land in this column. Empty = as above.",
+  "lavoro.boardTeam.editor.perTypeHelp":
+    "If the types have different processes, choose for a type the phases that land in this column. Empty = as above.",
   "lavoro.boardTeam.editor.perTypeOf": "Phases of {type} in column {name}",
   "lavoro.boardTeam.editor.up": "Move column {name} up",
   "lavoro.boardTeam.editor.down": "Move column {name} down",
@@ -63,7 +67,8 @@ export default {
   "lavoro.boardTeam.preview.count": "{n} cards",
   "lavoro.boardTeam.preview.over": "Over the limit: {n} of {wip}",
   "lavoro.boardTeam.preview.empty": "No phase",
-  "lavoro.boardTeam.preview.unassigned": "Phases without a column: {phases}. Cards in these phases do not show on the board.",
+  "lavoro.boardTeam.preview.unassigned":
+    "Phases without a column: {phases}. Cards in these phases do not show on the board.",
   "lavoro.boardTeam.preview.emptyColumns": "Columns without phases: {names}. No card can enter them.",
   "lavoro.boardTeam.preview.hidden": "{n} of today's cards are in phases without a column.",
   "lavoro.boardTeam.preview.allAssigned": "Every phase has a column.",

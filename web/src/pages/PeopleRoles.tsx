@@ -18,7 +18,16 @@ import { useCanWrite } from "../fields";
 import { projectKeys } from "../projectsApi";
 import { useRefreshElement } from "./ElementSections";
 import { takeRemedy } from "./Rimedio";
-import { OPEN_ROLE_EVENT, missingRoles, openRoleEditor, roleKeys, ruoliApi, type ElementRoles, type RoleHolder, type RoleSlot } from "../ruoliApi";
+import {
+  OPEN_ROLE_EVENT,
+  missingRoles,
+  openRoleEditor,
+  roleKeys,
+  ruoliApi,
+  type ElementRoles,
+  type RoleHolder,
+  type RoleSlot,
+} from "../ruoliApi";
 
 type T = ReturnType<typeof useT>;
 
@@ -49,7 +58,11 @@ export function PeopleRoles({ detail }: { detail: ElementDetail }) {
       setNote("");
       const d = box.current?.closest("details");
       if (d) d.open = true;
-      requestAnimationFrame(() => box.current?.querySelector(`[data-role="${CSS.escape(role)}"]`)?.scrollIntoView({ block: "center", behavior: "auto" }));
+      requestAnimationFrame(() =>
+        box.current
+          ?.querySelector(`[data-role="${CSS.escape(role)}"]`)
+          ?.scrollIntoView({ block: "center", behavior: "auto" }),
+      );
     };
     window.addEventListener(OPEN_ROLE_EVENT, open);
     return () => window.removeEventListener(OPEN_ROLE_EVENT, open);
@@ -65,7 +78,8 @@ export function PeopleRoles({ detail }: { detail: ElementDetail }) {
   const r = q.data;
   const missing = missingRoles(r);
   // Sul telefono la sezione parte chiusa: se manca un ruolo obbligatorio si apre da sola.
-  const anyMissing = missing.length > 0 || (el.type === "application" && !!detail.application && !detail.application.team_id);
+  const anyMissing =
+    missing.length > 0 || (el.type === "application" && !!detail.application && !detail.application.team_id);
   useEffect(() => {
     const d = box.current?.closest("details");
     if (anyMissing && d) d.open = true;
@@ -73,10 +87,29 @@ export function PeopleRoles({ detail }: { detail: ElementDetail }) {
   // Si mostrano i ruoli con qualcuno, gli obbligatori e quello che si sta assegnando.
   const shown = (r?.roles ?? []).filter((s) => s.holders.length > 0 || s.required || s.key === editing);
   const addable = r?.can_edit
-    ? [...(r.roles ?? []).filter((s) => s.can_edit && !shown.includes(s)).map((s) => ({ value: s.key, label: s.name })), ...r.others.map((o) => ({ value: o.key, label: o.name, group: t("ruoli.otherRoles") }))]
+    ? [
+        ...(r.roles ?? [])
+          .filter((s) => s.can_edit && !shown.includes(s))
+          .map((s) => ({ value: s.key, label: s.name })),
+        ...r.others.map((o) => ({ value: o.key, label: o.name, group: t("ruoli.otherRoles") })),
+      ]
     : [];
-  const extra = editing && r && !r.roles.some((s) => s.key === editing) ? r.others.find((o) => o.key === editing) : undefined;
-  const slots: RoleSlot[] = extra ? [...shown, { key: extra.key, name: extra.name, required: false, single: false, can_edit: true, holders: [], person_only: false }] : shown;
+  const extra =
+    editing && r && !r.roles.some((s) => s.key === editing) ? r.others.find((o) => o.key === editing) : undefined;
+  const slots: RoleSlot[] = extra
+    ? [
+        ...shown,
+        {
+          key: extra.key,
+          name: extra.name,
+          required: false,
+          single: false,
+          can_edit: true,
+          holders: [],
+          person_only: false,
+        },
+      ]
+    : shown;
 
   return (
     <div ref={box} className="flex flex-col gap-3" data-testid="persone-e-ruoli">
@@ -92,7 +125,14 @@ export function PeopleRoles({ detail }: { detail: ElementDetail }) {
               <li key={m.key} className="flex flex-wrap items-center justify-between gap-2">
                 <span>{m.name}</span>
                 {m.can_edit ? (
-                  <button type="button" className="btn btn-primary touch-44 px-2 py-0.5 text-[12.5px]" onClick={() => { setEditing(m.key); setNote(""); }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary touch-44 px-2 py-0.5 text-[12.5px]"
+                    onClick={() => {
+                      setEditing(m.key);
+                      setNote("");
+                    }}
+                  >
                     {t("ruoli.assign")}
                   </button>
                 ) : (
@@ -103,7 +143,9 @@ export function PeopleRoles({ detail }: { detail: ElementDetail }) {
           </ul>
         </div>
       )}
-      {r && slots.length === 0 && !editing && <p className="m-0 text-[12.5px] text-muted">{t("lavoro.elementpage.noRoles")}</p>}
+      {r && slots.length === 0 && !editing && (
+        <p className="m-0 text-[12.5px] text-muted">{t("lavoro.elementpage.noRoles")}</p>
+      )}
       {r && slots.length > 0 && (
         <dl className="m-0 grid grid-cols-[minmax(84px,38%)_minmax(0,1fr)] text-[13px]">
           {slots.map((s) => (
@@ -114,14 +156,26 @@ export function PeopleRoles({ detail }: { detail: ElementDetail }) {
               slot={s}
               confidential={r.confidential}
               editing={editing === s.key}
-              onEdit={(on) => { setEditing(on ? s.key : null); setNote(""); }}
-              onSaved={(msg) => { setEditing(null); setNote(msg); }}
+              onEdit={(on) => {
+                setEditing(on ? s.key : null);
+                setNote("");
+              }}
+              onSaved={(msg) => {
+                setEditing(null);
+                setNote(msg);
+              }}
             />
           ))}
         </dl>
       )}
-      {r && editing && !slots.some((s) => s.key === editing) && <p className="m-0 text-[12.5px] text-muted">{whoCan(t, el.type, editing)}</p>}
-      {note && <p role="status" className="m-0 text-[12.5px] font-semibold text-ok">{note}</p>}
+      {r && editing && !slots.some((s) => s.key === editing) && (
+        <p className="m-0 text-[12.5px] text-muted">{whoCan(t, el.type, editing)}</p>
+      )}
+      {note && (
+        <p role="status" className="m-0 text-[12.5px] font-semibold text-ok">
+          {note}
+        </p>
+      )}
       {addable.length > 0 && !editing && (
         <OptionSelect
           options={addable}
@@ -129,14 +183,27 @@ export function PeopleRoles({ detail }: { detail: ElementDetail }) {
           placeholder={t("ruoli.addRole")}
           aria-label={t("ruoli.addRoleLabel")}
           className="field py-1 text-[12.5px]"
-          onChange={(v: string) => { if (v) { setEditing(v); setNote(""); } }}
+          onChange={(v: string) => {
+            if (v) {
+              setEditing(v);
+              setNote("");
+            }
+          }}
         />
       )}
     </div>
   );
 }
 
-function RoleRow(p: { refKey: string; type: string; slot: RoleSlot; confidential: boolean; editing: boolean; onEdit: (on: boolean) => void; onSaved: (msg: string) => void }) {
+function RoleRow(p: {
+  refKey: string;
+  type: string;
+  slot: RoleSlot;
+  confidential: boolean;
+  editing: boolean;
+  onEdit: (on: boolean) => void;
+  onSaved: (msg: string) => void;
+}) {
   const t = useT();
   const { slot: s } = p;
   const qc = useQueryClient();
@@ -152,7 +219,12 @@ function RoleRow(p: { refKey: string; type: string; slot: RoleSlot; confidential
   const [why, setWhy] = useState("");
   const remove = useMutation({
     mutationFn: (h: RoleHolder) => ruoliApi.remove(p.refKey, s.key, h, why.trim()),
-    onSuccess: (data, h) => { setRemoving(null); setWhy(""); done(data); p.onSaved(t("ruoli.removed", { name: h.name, role: s.name })); },
+    onSuccess: (data, h) => {
+      setRemoving(null);
+      setWhy("");
+      done(data);
+      p.onSaved(t("ruoli.removed", { name: h.name, role: s.name }));
+    },
   });
   const action = s.holders.length === 0 ? t("ruoli.assign") : s.single ? t("ruoli.change") : t("ruoli.add");
   return (
@@ -162,7 +234,9 @@ function RoleRow(p: { refKey: string; type: string; slot: RoleSlot; confidential
         {s.required && <span className="block text-[11.5px] text-muted">{t("ruoli.required")}</span>}
       </dt>
       <dd className="m-0 flex min-w-0 flex-col gap-1 border-b border-hair py-1.5">
-        {s.holders.length === 0 && <span className={s.required ? "font-semibold text-flag" : "text-muted"}>{t("ruoli.nobody")}</span>}
+        {s.holders.length === 0 && (
+          <span className={s.required ? "font-semibold text-flag" : "text-muted"}>{t("ruoli.nobody")}</span>
+        )}
         {s.holders.map((h) => (
           <span key={(h.member_id ?? "") + (h.group_id ?? "")} className="flex min-w-0 items-start gap-1.5 break-words">
             {!h.group_id && <Avatar name={h.name} />}
@@ -176,7 +250,11 @@ function RoleRow(p: { refKey: string; type: string; slot: RoleSlot; confidential
                 className="btn btn-quiet shrink-0 px-1.5 py-0 text-[12px]"
                 aria-label={t("ruoli.removeLabel", { name: h.name, role: s.name })}
                 disabled={remove.isPending}
-                onClick={() => { setRemoving(h); setWhy(""); remove.reset(); }}
+                onClick={() => {
+                  setRemoving(h);
+                  setWhy("");
+                  remove.reset();
+                }}
               >
                 {t("ruoli.remove")}
               </button>
@@ -187,18 +265,37 @@ function RoleRow(p: { refKey: string; type: string; slot: RoleSlot; confidential
           <form
             className="mt-1 flex flex-col gap-2 border-l-2 border-flag pl-2.5"
             aria-label={t("rifiniture.ruoli.removeTitle", { name: removing.name, role: s.name })}
-            onSubmit={(e) => { e.preventDefault(); if (why.trim()) remove.mutate(removing); }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (why.trim()) remove.mutate(removing);
+            }}
           >
             <label className="flex flex-col gap-1">
-              <span className="text-[12.5px] font-semibold">{t("rifiniture.ruoli.removeTitle", { name: removing.name, role: s.name })}</span>
-              <textarea className="field min-h-16 py-1 text-[12.5px]" required autoFocus maxLength={2000} value={why} onChange={(e) => setWhy(e.target.value)} />
+              <span className="text-[12.5px] font-semibold">
+                {t("rifiniture.ruoli.removeTitle", { name: removing.name, role: s.name })}
+              </span>
+              <textarea
+                className="field min-h-16 py-1 text-[12.5px]"
+                required
+                autoFocus
+                maxLength={2000}
+                value={why}
+                onChange={(e) => setWhy(e.target.value)}
+              />
             </label>
             <span className="text-[12px] text-muted">{t("rifiniture.ruoli.reasonHelp")}</span>
             <span className="flex gap-2">
               <button className="btn btn-primary px-2.5 py-1 text-[12.5px]" disabled={!why.trim() || remove.isPending}>
                 {t("ruoli.remove")}
               </button>
-              <button type="button" className="btn px-2.5 py-1 text-[12.5px]" onClick={() => { setRemoving(null); remove.reset(); }}>
+              <button
+                type="button"
+                className="btn px-2.5 py-1 text-[12.5px]"
+                onClick={() => {
+                  setRemoving(null);
+                  remove.reset();
+                }}
+              >
                 {t("ruoli.cancel")}
               </button>
             </span>
@@ -206,7 +303,12 @@ function RoleRow(p: { refKey: string; type: string; slot: RoleSlot; confidential
         )}
         <ErrorNote error={remove.error} />
         {s.can_edit && !p.editing && !removing && (
-          <button type="button" className="btn self-start px-2 py-0.5 text-[12.5px]" aria-label={t("ruoli.actionLabel", { action, role: s.name })} onClick={() => p.onEdit(true)}>
+          <button
+            type="button"
+            className="btn self-start px-2 py-0.5 text-[12.5px]"
+            aria-label={t("ruoli.actionLabel", { action, role: s.name })}
+            onClick={() => p.onEdit(true)}
+          >
             {action}
           </button>
         )}
@@ -217,7 +319,14 @@ function RoleRow(p: { refKey: string; type: string; slot: RoleSlot; confidential
   );
 }
 
-function RoleEditor(p: { refKey: string; slot: RoleSlot; confidential: boolean; onEdit: (on: boolean) => void; onSaved: (msg: string) => void; onDone: (d: ElementRoles) => void }) {
+function RoleEditor(p: {
+  refKey: string;
+  slot: RoleSlot;
+  confidential: boolean;
+  onEdit: (on: boolean) => void;
+  onSaved: (msg: string) => void;
+  onDone: (d: ElementRoles) => void;
+}) {
   const t = useT();
   const { slot: s } = p;
   const [kind, setKind] = useState<"member" | "group">("member");
@@ -232,21 +341,35 @@ function RoleEditor(p: { refKey: string; slot: RoleSlot; confidential: boolean; 
         ...(kind === "member" ? { member_id: value } : { group_id: value }),
         ...(needsWhy ? { reason: why.trim() } : {}),
       }),
-    onSuccess: (data) => { p.onDone(data); p.onSaved(t("ruoli.saved", { role: s.name })); },
+    onSuccess: (data) => {
+      p.onDone(data);
+      p.onSaved(t("ruoli.saved", { role: s.name }));
+    },
   });
   const replaced = s.single && s.holders.length > 0 ? s.holders.map((h) => h.name).join(", ") : "";
   return (
     <form
       className="mt-1 flex flex-col gap-2 border-l-2 border-accent pl-2.5"
       aria-label={t("ruoli.whoFor", { role: s.name })}
-      onSubmit={(e) => { e.preventDefault(); if (value && (!needsWhy || why.trim())) save.mutate(); }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (value && (!needsWhy || why.trim())) save.mutate();
+      }}
     >
       <span className="text-[12.5px] font-semibold">{t("ruoli.whoFor", { role: s.name })}</span>
       {!s.person_only && (
         <div role="radiogroup" aria-label={t("ruoli.kind")} className="flex gap-3 text-[12.5px]">
           {(["member", "group"] as const).map((k) => (
             <label key={k} className="flex items-center gap-1.5">
-              <input type="radio" name={`ruolo-${s.key}`} checked={kind === k} onChange={() => { setKind(k); setValue(""); }} />
+              <input
+                type="radio"
+                name={`ruolo-${s.key}`}
+                checked={kind === k}
+                onChange={() => {
+                  setKind(k);
+                  setValue("");
+                }}
+              />
               {k === "member" ? t("ruoli.person") : t("ruoli.group")}
             </label>
           ))}
@@ -264,14 +387,23 @@ function RoleEditor(p: { refKey: string; slot: RoleSlot; confidential: boolean; 
       {needsWhy && (
         <label className="flex flex-col gap-1">
           <span className="text-[12.5px] font-semibold">{t("rifiniture.ruoli.changeTitle", { role: s.name })}</span>
-          <textarea className="field min-h-16 py-1 text-[12.5px]" required maxLength={2000} value={why} onChange={(e) => setWhy(e.target.value)} />
+          <textarea
+            className="field min-h-16 py-1 text-[12.5px]"
+            required
+            maxLength={2000}
+            value={why}
+            onChange={(e) => setWhy(e.target.value)}
+          />
           <span className="text-[12px] text-muted">{t("rifiniture.ruoli.reasonHelp")}</span>
         </label>
       )}
       {p.confidential && <span className="text-[12px] text-muted">{t("ruoli.confidential")}</span>}
       <ErrorNote error={save.error} />
       <span className="flex gap-2">
-        <button className="btn btn-primary px-2.5 py-1 text-[12.5px]" disabled={!value || (needsWhy && !why.trim()) || save.isPending}>
+        <button
+          className="btn btn-primary px-2.5 py-1 text-[12.5px]"
+          disabled={!value || (needsWhy && !why.trim()) || save.isPending}
+        >
           {t("ruoli.save")}
         </button>
         <button type="button" className="btn px-2.5 py-1 text-[12.5px]" onClick={() => p.onEdit(false)}>
@@ -321,7 +453,13 @@ function AssigneeRow({ detail }: { detail: ElementDetail }) {
         {canWrite && !open && (
           <span className="flex flex-wrap gap-1.5">
             {meId && el.assignee_id !== meId && (
-              <button type="button" className="btn px-2 py-0.5 text-[12.5px]" title={t("ruoli.followTitle")} disabled={assign.isPending} onClick={() => assign.mutate(meId)}>
+              <button
+                type="button"
+                className="btn px-2 py-0.5 text-[12.5px]"
+                title={t("ruoli.followTitle")}
+                disabled={assign.isPending}
+                onClick={() => assign.mutate(meId)}
+              >
                 {t("ruoli.follow")}
               </button>
             )}
@@ -401,7 +539,13 @@ function OwnerTeamRow({ detail }: { detail: ElementDetail }) {
         )}
         {open && (
           <span className="flex flex-col gap-1.5">
-            <EntitySelect kind="team" value={app.team_id ?? ""} aria-label={t("ruoli.app.team")} className="field py-1" onChange={(v: string) => v && save.mutate(v)} />
+            <EntitySelect
+              kind="team"
+              value={app.team_id ?? ""}
+              aria-label={t("ruoli.app.team")}
+              className="field py-1"
+              onChange={(v: string) => v && save.mutate(v)}
+            />
             <button type="button" className="btn self-start px-2 py-0.5 text-[12.5px]" onClick={() => setOpen(false)}>
               {t("ruoli.cancel")}
             </button>
@@ -419,7 +563,12 @@ export function AssignRoleButton({ refKey, role, name }: { refKey: string; role:
   const q = useQuery({ queryKey: roleKeys.of(refKey), queryFn: () => ruoliApi.roles(refKey) });
   if (!q.data?.roles.some((s) => s.key === role && s.can_edit)) return null;
   return (
-    <button type="button" className="btn touch-44 shrink-0 px-2 py-0.5 text-[12.5px] font-normal text-fg" aria-label={t("ruoli.assignRole", { role: name })} onClick={() => openRoleEditor(role)}>
+    <button
+      type="button"
+      className="btn touch-44 shrink-0 px-2 py-0.5 text-[12.5px] font-normal text-fg"
+      aria-label={t("ruoli.assignRole", { role: name })}
+      onClick={() => openRoleEditor(role)}
+    >
       {t("ruoli.assign")}
     </button>
   );

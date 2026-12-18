@@ -142,7 +142,8 @@ export default {
   "configurazione.audit.action.incident.postmortem": "Analisi dell'incidente registrata",
   "configurazione.audit.action.incident_scheme.save": "Schema di classificazione degli incidenti salvato",
   "configurazione.audit.action.regulatory_notification.draft": "Notifica all'autorità redatta",
-  "configurazione.audit.action.regulatory_notification.draft_version": "Nuova versione della notifica all'autorità redatta",
+  "configurazione.audit.action.regulatory_notification.draft_version":
+    "Nuova versione della notifica all'autorità redatta",
   "configurazione.audit.action.regulatory_notification.not_required": "Notifica all'autorità non necessaria",
   "configurazione.audit.action.regulatory_notification.submit": "Notifica all'autorità inviata",
   "configurazione.audit.action.regulatory_notification.voluntary": "Notifica volontaria inviata",

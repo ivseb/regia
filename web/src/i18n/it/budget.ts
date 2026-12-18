@@ -39,8 +39,10 @@ export default {
   "budget.tree.noPeriods": "Non ci sono ancora periodi di budget: nascono da un esercizio con un plafond.",
   "budget.tree.toFinance": "Vai a Finanza",
   "budget.tree.settings": "Impostazioni del budget",
-  "budget.tree.empty": "Non vedi nessuno stanziamento in questo periodo. Compaiono quando sei responsabile o referente finanziario di un'unità, o responsabile di un elemento.",
-  "budget.tree.caption": "Albero dei budget: stanziato, ripartito, riserva, impegnato, speso, residuo e previsione di ogni nodo",
+  "budget.tree.empty":
+    "Non vedi nessuno stanziamento in questo periodo. Compaiono quando sei responsabile o referente finanziario di un'unità, o responsabile di un elemento.",
+  "budget.tree.caption":
+    "Albero dei budget: stanziato, ripartito, riserva, impegnato, speso, residuo e previsione di ogni nodo",
   "budget.tree.expand": "Apri {name}",
   "budget.tree.collapse": "Chiudi {name}",
   "budget.tree.nodeGone": "Il nodo scelto non c'è più in questo periodo.",
@@ -147,7 +149,8 @@ export default {
   "budget.transfer.reason": "Motivazione (obbligatoria)",
   "budget.transfer.send": "Chiedi il trasferimento",
   "budget.transfer.available": "Disponibile: {amount}.",
-  "budget.transfer.help": "Lo approva il responsabile del nodo comune più vicino, o l'organo indicato se l'importo supera la soglia.",
+  "budget.transfer.help":
+    "Lo approva il responsabile del nodo comune più vicino, o l'organo indicato se l'importo supera la soglia.",
   "budget.transfers.title": "Trasferimenti del periodo",
   "budget.transfers.from": "Da",
   "budget.transfers.to": "A",
@@ -189,7 +192,8 @@ export default {
 
   // Chiusura guidata
   "budget.close.heading": "Chiusura di {name}",
-  "budget.close.intro": "Qui vedi, nodo per nodo, ciò che torna al padre, ciò che si riporta e ciò che decade. Nulla si scrive finché non confermi; dopo, puoi annullare finché il periodo successivo non ha ripartizioni.",
+  "budget.close.intro":
+    "Qui vedi, nodo per nodo, ciò che torna al padre, ciò che si riporta e ciò che decade. Nulla si scrive finché non confermi; dopo, puoi annullare finché il periodo successivo non ha ripartizioni.",
   "budget.close.caption": "Esito della chiusura nodo per nodo",
   "budget.close.policy": "Politica",
   "budget.close.nodePolicy": "del nodo",
@@ -197,9 +201,13 @@ export default {
   "budget.close.return": "Torna al padre",
   "budget.close.carry": "Si riporta",
   "budget.close.lapse": "Decade",
-  "budget.close.openCommitments": { one: "Attenzione: c'è {count} impegno aperto.", other: "Attenzione: ci sono {count} impegni aperti." },
+  "budget.close.openCommitments": {
+    one: "Attenzione: c'è {count} impegno aperto.",
+    other: "Attenzione: ci sono {count} impegni aperti.",
+  },
   "budget.close.next": "Il periodo successivo è «{name}».",
-  "budget.close.startHelp": "Avviare la chiusura blocca gli stanziamenti ai soli addetti alla finanza; si conferma nel passo dopo.",
+  "budget.close.startHelp":
+    "Avviare la chiusura blocca gli stanziamenti ai soli addetti alla finanza; si conferma nel passo dopo.",
   "budget.close.start": "Avvia la chiusura",
   "budget.close.approveCarry": "Approvo il riporto di {amount} al periodo successivo.",
   "budget.close.confirm": "Conferma la chiusura",
@@ -210,7 +218,8 @@ export default {
   // Organizzazione
   "budget.org.path": "configurazione / organizzazione",
   "budget.org.title": "Organizzazione",
-  "budget.org.intro": "Le unità organizzative (società, area, reparto, centro di costo) e le persone che ne rispondono. La visibilità dei budget segue questo albero: chi è responsabile di un'unità vede anche quelle sotto.",
+  "budget.org.intro":
+    "Le unità organizzative (società, area, reparto, centro di costo) e le persone che ne rispondono. La visibilità dei budget segue questo albero: chi è responsabile di un'unità vede anche quelle sotto.",
   "budget.org.forbidden": "Questa pagina è riservata a chi amministra l'organizzazione o la finanza.",
   "budget.org.tree": "Unità organizzative",
   "budget.org.showArchived": "Mostra le archiviate",
@@ -270,7 +279,8 @@ export default {
   "budget.org.noPersonFound": "Nessuna persona trovata.",
   "budget.org.noUnits": "Non è in nessuna unità.",
   "budget.org.import.title": "Import da CSV",
-  "budget.org.import.help": "Intestazione obbligatoria «nome»; facoltative «codice», «padre» (codice o nome), «tipo», «responsabile» e «referente» (email). Le unità si riconoscono dal codice, o dal nome se manca: importare due volte lo stesso file non crea doppioni.",
+  "budget.org.import.help":
+    "Intestazione obbligatoria «nome»; facoltative «codice», «padre» (codice o nome), «tipo», «responsabile» e «referente» (email). Le unità si riconoscono dal codice, o dal nome se manca: importare due volte lo stesso file non crea doppioni.",
   "budget.org.import.csv": "Contenuto del file CSV",
   "budget.org.import.file": "Scegli un file CSV",
   "budget.org.import.pick": "Scegli un file…",
@@ -292,7 +302,8 @@ export default {
 
   // Impostazioni del budget
   "budget.settings.title": "Budget per area",
-  "budget.settings.intro": "Come si dividono gli esercizi in periodi, che cosa succede a ciò che non si usa e chi approva i trasferimenti.",
+  "budget.settings.intro":
+    "Come si dividono gli esercizi in periodi, che cosa succede a ciò che non si usa e chi approva i trasferimenti.",
   "budget.settings.granularity": "Periodi dell'esercizio",
   "budget.settings.granularityHelp": "Si cambia solo se nessun periodo ha già stanziamenti.",
   "budget.settings.gran.year": "Anno",
@@ -304,7 +315,8 @@ export default {
   "budget.settings.warnDaysHelp": "I responsabili ricevono una notifica con il residuo non impegnato.",
   "budget.settings.threshold": "Soglia dei trasferimenti ({currency})",
   "budget.settings.thresholdNone": "nessuna soglia",
-  "budget.settings.thresholdHelp": "Sopra questo importo decide l'organo; senza soglia decide il responsabile del nodo comune.",
+  "budget.settings.thresholdHelp":
+    "Sopra questo importo decide l'organo; senza soglia decide il responsabile del nodo comune.",
   "budget.settings.body": "Organo che approva",
   "budget.settings.bodyKind.investment_committee": "Comitato investimenti",
   "budget.settings.bodyKind.steering": "Comitato di indirizzo",
@@ -334,8 +346,10 @@ export default {
   "budget.rank.view": "Vista",
   "budget.rank.tab.scorecard": "Scorecard",
   "budget.rank.empty": "Nessuna richiesta in graduatoria.",
-  "budget.rank.order.mandatory": "Ordine: prima gli obblighi normativi, poi il punteggio della scorecard; a parità, la scadenza più vicina. Si somma la stima {basis}. Le posizioni forzate a mano restano finché non si torna all'ordine automatico.",
-  "budget.rank.order.plain": "Ordine: il punteggio della scorecard; a parità, la scadenza più vicina. Si somma la stima {basis}. Le posizioni forzate a mano restano finché non si torna all'ordine automatico.",
+  "budget.rank.order.mandatory":
+    "Ordine: prima gli obblighi normativi, poi il punteggio della scorecard; a parità, la scadenza più vicina. Si somma la stima {basis}. Le posizioni forzate a mano restano finché non si torna all'ordine automatico.",
+  "budget.rank.order.plain":
+    "Ordine: il punteggio della scorecard; a parità, la scadenza più vicina. Si somma la stima {basis}. Le posizioni forzate a mano restano finché non si torna all'ordine automatico.",
   "budget.rank.basis.low": "minima",
   "budget.rank.basis.mid": "media",
   "budget.rank.basis.high": "massima",
@@ -345,11 +359,15 @@ export default {
   "budget.rank.area.period": "Periodo",
   "budget.rank.area.anyPeriod": "Qualsiasi periodo",
   "budget.rank.area.help": "Scegli un'area per vedere solo le sue richieste e confrontarle con il suo stanziamento.",
-  "budget.rank.area.helpScoped": "Si vedono le richieste dell'area e delle unità sotto, e quelle senza periodo assegnato. «Cosa entra» usa il residuo dello stanziamento dell'area.",
-  "budget.rank.src.allocation": "Il budget è il residuo dello stanziamento di {unit} in {period}: {amount} su {allocated} stanziati. Il cursore serve a provare altri valori.",
-  "budget.rank.src.noAllocation": "{unit} non ha uno stanziamento in questo periodo, o non lo vedi: la linea di taglio usa il budget del portafoglio.",
+  "budget.rank.area.helpScoped":
+    "Si vedono le richieste dell'area e delle unità sotto, e quelle senza periodo assegnato. «Cosa entra» usa il residuo dello stanziamento dell'area.",
+  "budget.rank.src.allocation":
+    "Il budget è il residuo dello stanziamento di {unit} in {period}: {amount} su {allocated} stanziati. Il cursore serve a provare altri valori.",
+  "budget.rank.src.noAllocation":
+    "{unit} non ha uno stanziamento in questo periodo, o non lo vedi: la linea di taglio usa il budget del portafoglio.",
   "budget.rank.src.noPeriod": "Scegli un periodo per confrontare le richieste di {unit} con il suo stanziamento.",
-  "budget.rank.src.fiscalYear": "Il budget viene dall'esercizio {name} ({basis}) e si aggiorna da solo. Si cambia in {link}; il cursore serve a provare altri valori.",
+  "budget.rank.src.fiscalYear":
+    "Il budget viene dall'esercizio {name} ({basis}) e si aggiorna da solo. Si cambia in {link}; il cursore serve a provare altri valori.",
   "budget.rank.src.residual": "residuo",
   "budget.rank.src.envelope": "plafond",
   "budget.rank.src.finance": "Finanza",
@@ -456,7 +474,8 @@ export default {
   "budget.fin.errore": "Errore",
   "budget.fin.esercizio": "Esercizio",
   "budget.fin.esterna": "esterna",
-  "budget.fin.evHelp": "PV dalle date pianificate degli impatti pesate con le stime in giorni; EV = BAC × completamento; AC dal consuntivo. Una fotografia per mese, aggiornata ogni giorno.",
+  "budget.fin.evHelp":
+    "PV dalle date pianificate degli impatti pesate con le stime in giorni; EV = BAC × completamento; AC dal consuntivo. Una fotografia per mese, aggiornata ogni giorno.",
   "budget.fin.evOf": "Earned value di {key}",
   "budget.fin.evOptional": "L'earned value è opzionale: nessun progetto lo usa ancora.",
   "budget.fin.file": "File",
@@ -471,7 +490,8 @@ export default {
   "budget.fin.rinominaFonte": "Rinomina la fonte «{name}»",
   "budget.fin.rinomina": "Rinomina",
   "budget.fin.spenta": "disattivata",
-  "budget.fin.forbidden": "Questa pagina è riservata a chi ha il ruolo Finanza. Se ti serve, chiedi a chi amministra l'organizzazione di dartelo; per un budget da preparare usa «Chiedi il budget alla finanza» sulla richiesta. I totali di ogni richiesta sono nel suo dettaglio.",
+  "budget.fin.forbidden":
+    "Questa pagina è riservata a chi ha il ruolo Finanza. Se ti serve, chiedi a chi amministra l'organizzazione di dartelo; per un budget da preparare usa «Chiedi il budget alla finanza» sulla richiesta. I totali di ogni richiesta sono nel suo dettaglio.",
   "budget.fin.formatoDelleDate": "Formato delle date",
   "budget.fin.fornitore": "Fornitore",
   "budget.fin.fotografiaDiOggi": "Fotografia di oggi",
@@ -490,7 +510,8 @@ export default {
   "budget.fin.importate": "Importate",
   "budget.fin.importo": "Importo",
   "budget.fin.impostazioni": "Impostazioni",
-  "budget.fin.inApproval": "In approvazione con il motore delle approvazioni: la decisione si prende dalla richiesta o da {link}.",
+  "budget.fin.inApproval":
+    "In approvazione con il motore delle approvazioni: la decisione si prende dalla richiesta o da {link}.",
   "budget.fin.inCurrency": "In {currency}",
   "budget.fin.inizio": "Inizio",
   "budget.fin.interna": "interna",
@@ -520,10 +541,12 @@ export default {
   "budget.fin.stato.open": "Aperto",
   "budget.fin.stato.closed": "Chiuso",
   "budget.fin.chiudi.titolo": "Chiudere l'esercizio «{name}»?",
-  "budget.fin.chiudi.effetto": "Non si potranno più creare budget in questo esercizio; quelli che ci sono restano. Non alimenta più da solo la graduatoria e il plafond non muove più gli stanziamenti. Lo puoi riaprire quando vuoi.",
+  "budget.fin.chiudi.effetto":
+    "Non si potranno più creare budget in questo esercizio; quelli che ci sono restano. Non alimenta più da solo la graduatoria e il plafond non muove più gli stanziamenti. Lo puoi riaprire quando vuoi.",
   "budget.fin.chiudi.vai": "Sì, chiudi l'esercizio",
   "budget.fin.riapri.titolo": "Riaprire l'esercizio «{name}»?",
-  "budget.fin.riapri.effetto": "Si possono di nuovo creare budget in questo esercizio e cambiare il plafond, che torna a muovere gli stanziamenti.",
+  "budget.fin.riapri.effetto":
+    "Si possono di nuovo creare budget in questo esercizio e cambiare il plafond, che torna a muovere gli stanziamenti.",
   "budget.fin.riapri.vai": "Sì, riapri l'esercizio",
   "budget.fin.nome": "Nome",
   "budget.fin.nomeDelProfilo": "Nome del profilo",
@@ -537,7 +560,8 @@ export default {
   "budget.fin.nuovaVoceDiCosto": "Nuova voce di costo",
   "budget.fin.nuovoBudgetProposto": "Nuovo budget proposto",
   "budget.fin.nuovoEsercizio": "Nuovo esercizio",
-  "budget.fin.ogniVoceUsaL": "Ogni voce usa l'ultimo cambio non successivo alla sua data e lo conserva: i consuntivi passati non cambiano.",
+  "budget.fin.ogniVoceUsaL":
+    "Ogni voce usa l'ultimo cambio non successivo alla sua data e lo conserva: i consuntivi passati non cambiano.",
   "budget.fin.oneUnit": "1 unità =",
   "budget.fin.ongoing": "in corso",
   "budget.fin.ore": "Ore",
@@ -557,7 +581,8 @@ export default {
   "budget.fin.provenienza": "Provenienza",
   "budget.fin.publishForecast": "Pubblica la previsione",
   "budget.fin.puntoEVirgola": "punto e virgola",
-  "budget.fin.ratesHelp": "Per ogni ora vale la tariffa della persona alla data, altrimenti quella del ruolo con cui ha lavorato. Le tariffe sono visibili solo a chi ha il ruolo Finanza, anche nel database.",
+  "budget.fin.ratesHelp":
+    "Per ogni ora vale la tariffa della persona alla data, altrimenti quella del ruolo con cui ha lavorato. Le tariffe sono visibili solo a chi ha il ruolo Finanza, anche nel database.",
   "budget.fin.reactivate": "Riattiva",
   "budget.fin.recomputed": "Ricalcolate: {costed} ore con costo, {missing} senza tariffa valida.",
   "budget.fin.registra": "Registra",
@@ -608,7 +633,8 @@ export default {
   "budget.fin.toImport": "Da importare",
   "budget.fin.totalCap": "Totale",
   "budget.fin.totale": "Totale",
-  "budget.fin.transferHelp": "Sotto la soglia della politica «Trasferimenti di budget» il trasferimento vale subito; sopra va in approvazione.",
+  "budget.fin.transferHelp":
+    "Sotto la soglia della politica «Trasferimenti di budget» il trasferimento vale subito; sopra va in approvazione.",
   "budget.fin.trasferimenti": "Trasferimenti",
   "budget.fin.trasferisci": "Trasferisci",
   "budget.fin.tryNoSave": "Prova senza salvare",
@@ -687,9 +713,11 @@ export default {
   "budget.notif.overrunLabel": "Budget superato:",
   "budget.notif.overrun": "Budget superato su {key}: speso e impegnato {exposure} su {approved} approvati.",
   "budget.notif.transferDoneLabel": "Trasferimento senza approvazione:",
-  "budget.notif.transferDone": "{amount} trasferiti da «{from}» a «{to}»: nessuna soglia configurata e nessun responsabile sopra le due aree.",
+  "budget.notif.transferDone":
+    "{amount} trasferiti da «{from}» a «{to}»: nessuna soglia configurata e nessun responsabile sopra le due aree.",
   "budget.notif.reduced": "Budget approvato per {approved} invece dei {presented} presentati.",
-  "budget.fin.overrunSaved": "Voce registrata. Attenzione: su {key} speso e impegnato arrivano a {exposure}, {over} oltre il budget approvato di {approved}. Project manager e sponsor sono stati avvisati.",
+  "budget.fin.overrunSaved":
+    "Voce registrata. Attenzione: su {key} speso e impegnato arrivano a {exposure}, {over} oltre il budget approvato di {approved}. Project manager e sponsor sono stati avvisati.",
   "budget.reqfin.overrun": "Speso e impegnato superano il budget approvato di {amount}.",
   "budget.notif.text": {
     one: "Ti restano {amount} non impegnati in «{period}» ({node}): il periodo si chiude tra {count} giorno.",

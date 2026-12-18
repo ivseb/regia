@@ -7,7 +7,8 @@ export default {
   "configurazione.passo.dopo": "After which phase",
   "configurazione.passo.nome": "What the step is called",
   "configurazione.passo.nomeEsempio": "E.g. User acceptance",
-  "configurazione.passo.sintesiTra": "The step goes between “{after}” and “{next}”: items move from “{after}” to the new step, then on to “{next}” with the rules that used to apply to get there.",
+  "configurazione.passo.sintesiTra":
+    "The step goes between “{after}” and “{next}”: items move from “{after}” to the new step, then on to “{next}” with the rules that used to apply to get there.",
   "configurazione.passo.sintesiInFondo": "The step goes after “{after}”, at the end of the path.",
   "configurazione.passo.chiLoFaAvanzare": "Who moves it forward",
   "configurazione.passo.chiunque": "No role chosen: anyone who can edit the item can do it.",
@@ -35,9 +36,12 @@ export default {
   "configurazione.mappa.caricamento": "Loading the diagram…",
   "configurazione.mappa.tuttiSullaCorrente": "Everything on v{version}",
   "configurazione.mappa.parita": "Same priority as {names}: which one should win?",
-  "configurazione.mappa.pariTutti": "Another process (“{name}”) already applies to every {type} item with the same priority ({priority}): which one should win? Give one of them a different number (lower = first).",
-  "configurazione.mappa.pariStessi": "“{name}” already applies to the same items with the same priority ({priority}): which one should win? Change one of the numbers (lower = first) or the condition.",
-  "configurazione.mappa.pariForse": "“{name}” has the same priority ({priority}): if both conditions hold for an item, which one should win? A different number is better (lower = first).",
+  "configurazione.mappa.pariTutti":
+    "Another process (“{name}”) already applies to every {type} item with the same priority ({priority}): which one should win? Give one of them a different number (lower = first).",
+  "configurazione.mappa.pariStessi":
+    "“{name}” already applies to the same items with the same priority ({priority}): which one should win? Change one of the numbers (lower = first) or the condition.",
+  "configurazione.mappa.pariForse":
+    "“{name}” has the same priority ({priority}): if both conditions hold for an item, which one should win? A different number is better (lower = first).",
 
   "configurazione.rischi.ruolo.risk_owner": "risk owner",
   "configurazione.rischi.ruolo.risk_committee": "risk committee",
@@ -59,7 +63,8 @@ export default {
   "configurazione.rischi.aggiungiApprovatore": "+ Another approver in the same step",
   "configurazione.rischi.aggiungiPasso": "+ A step after",
   "configurazione.rischi.avanzato": "Advanced options",
-  "configurazione.rischi.avanzatoPassi": "Steps as text: steps separated by →, approvers by +, with organo:… and membro:…. Applied when you leave the field.",
+  "configurazione.rischi.avanzatoPassi":
+    "Steps as text: steps separated by →, approvers by +, with organo:… and membro:…. Applied when you leave the field.",
   "configurazione.rischi.da.detected": "from detection",
   "configurazione.rischi.da.classified": "from classification",
   "configurazione.rischi.da.stage": "from the deadline of “{name}”",
@@ -72,10 +77,12 @@ export default {
   "configurazione.rischi.ore": "hours",
   "configurazione.rischi.giorni": "days",
   "configurazione.rischi.aggiungiTermine": "+ Another deadline",
-  "configurazione.rischi.avanzatoTermini": "Deadlines as text: “detected + 24h, classified + 3g”. Applied when you leave the field.",
+  "configurazione.rischi.avanzatoTermini":
+    "Deadlines as text: “detected + 24h, classified + 3g”. Applied when you leave the field.",
   "configurazione.rischi.fmtOre": { one: "{count} hour", other: "{count} hours" },
   "configurazione.rischi.fmtGiorni": { one: "{count} day", other: "{count} days" },
   "configurazione.rischi.lineaDelTempo": "Deadline timeline",
   "configurazione.rischi.senzaScadenza": "No deadline can be worked out: {names}.",
-  "configurazione.rischi.lineaNota": "From detection; the nearest deadline wins. Classification is counted as simultaneous with detection.",
+  "configurazione.rischi.lineaNota":
+    "From detection; the nearest deadline wins. Classification is counted as simultaneous with detection.",
 } satisfies Translation<typeof it>;

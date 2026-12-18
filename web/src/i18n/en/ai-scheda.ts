@@ -3,7 +3,8 @@ import type it from "../it/ai-scheda";
 
 export default {
   "ai.feature.mancanze": "What is missing to decide",
-  "ai.feature.mancanze.d": "Empty or inconsistent fields, expected links and open questions in comments, on an item's page.",
+  "ai.feature.mancanze.d":
+    "Empty or inconsistent fields, expected links and open questions in comments, on an item's page.",
 
   "ai.card.title": "Assistant",
   "ai.card.note": "It reads only what you can see. Always review: nothing is written without you.",
@@ -39,7 +40,8 @@ export default {
   "ai.card.draftLabel.commento": "Draft comment",
   "ai.card.draftLabel.risposta": "Draft reply to the requester",
   "ai.card.draftLabel.descrizione": "Draft of the new description",
-  "ai.card.draftReview": "Review and change it as you like: it is added only when you press the button, with your permissions.",
+  "ai.card.draftReview":
+    "Review and change it as you like: it is added only when you press the button, with your permissions.",
   "ai.card.insert.commento": "Post as a comment",
   "ai.card.insert.descrizione": "Replace the description",
   "ai.card.inserted.commento": "Comment posted.",
@@ -48,7 +50,8 @@ export default {
 
   "ai.triage.title": "Assistant",
   "ai.triage.run": "Look for duplicates and suggest fields",
-  "ai.triage.help": "It looks for similar requests that might be the same one and suggests field values: you accept them one by one.",
+  "ai.triage.help":
+    "It looks for similar requests that might be the same one and suggests field values: you accept them one by one.",
   "ai.triage.none": {
     one: "No likely duplicate (one similar item checked) and no suggestion.",
     other: "No likely duplicate ({count} similar items checked) and no suggestion.",

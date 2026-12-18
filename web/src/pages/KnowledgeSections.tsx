@@ -13,11 +13,16 @@ import { useT } from "../i18n/react";
 export function LinkedDocuments({ refKey, open }: { refKey: string; open: boolean }) {
   const t = useT();
   const qc = useQueryClient();
-  const docs = useQuery({ queryKey: ["kb", "documents", refKey], queryFn: () => kb.documents(refKey), staleTime: 30_000 });
+  const docs = useQuery({
+    queryKey: ["kb", "documents", refKey],
+    queryFn: () => kb.documents(refKey),
+    staleTime: 30_000,
+  });
   // I collegamenti dell'elemento dicono se chi guarda può collegare pagine e con quale relazione si tolgono.
   const links = useQuery({ queryKey: ["links", refKey], queryFn: () => fieldsApi.links(refKey) });
   const items = docs.data?.items ?? [];
-  const canAdd = !!links.data?.can_add && !!links.data.add_types.some((x) => x.key === "documents" && x.direction === "in");
+  const canAdd =
+    !!links.data?.can_add && !!links.data.add_types.some((x) => x.key === "documents" && x.direction === "in");
   const [adding, setAdding] = useState(false);
   const [touched, setTouched] = useState(false); // dopo «Aggiungi» la sezione resta aperta, anche col primo documento
   const [page, setPage] = useState("");
@@ -36,15 +41,21 @@ export function LinkedDocuments({ refKey, open }: { refKey: string; open: boolea
       setAdding(false);
     },
   });
-  const remove = useInvioUnico({ mutationFn: (relationId: string) => fieldsApi.removeLink(refKey, relationId), onSuccess: (data) => refresh(data) });
+  const remove = useInvioUnico({
+    mutationFn: (relationId: string) => fieldsApi.removeLink(refKey, relationId),
+    onSuccess: (data) => refresh(data),
+  });
   // Senza documenti la sezione c'è solo per chi può collegarne uno.
   if (docs.data && items.length === 0 && !canAdd) return null;
-  const relationOf = (key: string) => links.data?.relations.find((r) => r.relation_key === "documents" && r.key === key && r.can_remove)?.relation_id;
+  const relationOf = (key: string) =>
+    links.data?.relations.find((r) => r.relation_key === "documents" && r.key === key && r.can_remove)?.relation_id;
   return (
     <details open={open || (!!docs.data && items.length === 0) || touched} className="group flex flex-col">
       <summary className="flex cursor-pointer list-none items-baseline justify-between max-md:min-h-11 max-md:items-center border-b-2 border-rule pb-1.5 [&::-webkit-details-marker]:hidden">
         <span className="label m-0">
-          <span aria-hidden="true" className="mr-1.5 inline-block w-2 text-muted group-open:rotate-90">›</span>
+          <span aria-hidden="true" className="mr-1.5 inline-block w-2 text-muted group-open:rotate-90">
+            ›
+          </span>
           {t("knowledge.sections.title")}
         </span>
         <span className="font-mono text-[11.5px] text-muted tabular">{items.length || ""}</span>
@@ -73,10 +84,21 @@ export function LinkedDocuments({ refKey, open }: { refKey: string; open: boolea
             </div>
             <ErrorNote error={add.error} />
             <div className="flex gap-2">
-              <button type="submit" className="btn btn-primary min-h-[44px] sm:min-h-0" disabled={!page || add.isPending}>
+              <button
+                type="submit"
+                className="btn btn-primary min-h-[44px] sm:min-h-0"
+                disabled={!page || add.isPending}
+              >
                 {t("collegamenti.submit")}
               </button>
-              <button type="button" className="btn min-h-[44px] sm:min-h-0" onClick={() => { setAdding(false); setPage(""); }}>
+              <button
+                type="button"
+                className="btn min-h-[44px] sm:min-h-0"
+                onClick={() => {
+                  setAdding(false);
+                  setPage("");
+                }}
+              >
                 {t("collegamenti.cancel")}
               </button>
             </div>
@@ -86,25 +108,64 @@ export function LinkedDocuments({ refKey, open }: { refKey: string; open: boolea
           const rel = d.via === "link" ? relationOf(d.key) : undefined;
           const row = (
             <div key={d.key} className="min-w-0 flex-1">
-            <Link to="/documenti/$key" params={{ key: d.key }} className="flex min-w-0 flex-col py-0.5 text-[13px] text-fg no-underline hover:text-accent">
-              <span className="min-w-0 break-words">{d.title}</span>
-              <span className="text-[11.5px] text-muted">
-                <span className="font-mono">{d.key}</span> · {d.space_name} · {d.via === "link" ? t("knowledge.sections.documents") : d.via === "snapshot" ? t("prova.history") : t("knowledge.sections.cited")}
-                {d.controlled && d.state ? ` · ${d.state}${d.approved_version ? ` (${t("knowledge.sections.inForce", { version: d.approved_version })})` : ""}` : ""}
-              </span>
-            </Link>
-            {d.points?.length ? <div data-testid="document-points" className="flex flex-col items-start gap-1">
-              {d.points[0]?.changed && <strong className="text-[13px] text-flag">{t("prova.changed")}</strong>}
-              {d.points.slice(0,1).map(p=><Link className="text-[13px]" key={p.at} to="/documenti/$key" params={{key:d.key}} search={{vista:"storia",v:p.revision}}>
-                {t(p.decision?"prova.decision":"prova.link",{n:p.revision,at:new Date(p.at).toLocaleString()})}
-              </Link>)}
-              {d.points.length>1 && <details>
-                <summary className="cursor-pointer text-[13px]">{t("prova.previous",{n:d.points.length-1})}</summary>
-                {d.points.slice(1).map((p,i)=><Link className="block py-1 text-[13px]" key={i} to="/documenti/$key" params={{key:d.key}} search={{vista:"storia",v:p.revision}}>
-                  {t(p.decision?"prova.decision":"prova.link",{n:p.revision,at:new Date(p.at).toLocaleString()})}
-                </Link>)}
-              </details>}
-            </div> : null}
+              <Link
+                to="/documenti/$key"
+                params={{ key: d.key }}
+                className="flex min-w-0 flex-col py-0.5 text-[13px] text-fg no-underline hover:text-accent"
+              >
+                <span className="min-w-0 break-words">{d.title}</span>
+                <span className="text-[11.5px] text-muted">
+                  <span className="font-mono">{d.key}</span> · {d.space_name} ·{" "}
+                  {d.via === "link"
+                    ? t("knowledge.sections.documents")
+                    : d.via === "snapshot"
+                      ? t("prova.history")
+                      : t("knowledge.sections.cited")}
+                  {d.controlled && d.state
+                    ? ` · ${d.state}${d.approved_version ? ` (${t("knowledge.sections.inForce", { version: d.approved_version })})` : ""}`
+                    : ""}
+                </span>
+              </Link>
+              {d.points?.length ? (
+                <div data-testid="document-points" className="flex flex-col items-start gap-1">
+                  {d.points[0]?.changed && <strong className="text-[13px] text-flag">{t("prova.changed")}</strong>}
+                  {d.points.slice(0, 1).map((p) => (
+                    <Link
+                      className="text-[13px]"
+                      key={p.at}
+                      to="/documenti/$key"
+                      params={{ key: d.key }}
+                      search={{ vista: "storia", v: p.revision }}
+                    >
+                      {t(p.decision ? "prova.decision" : "prova.link", {
+                        n: p.revision,
+                        at: new Date(p.at).toLocaleString(),
+                      })}
+                    </Link>
+                  ))}
+                  {d.points.length > 1 && (
+                    <details>
+                      <summary className="cursor-pointer text-[13px]">
+                        {t("prova.previous", { n: d.points.length - 1 })}
+                      </summary>
+                      {d.points.slice(1).map((p, i) => (
+                        <Link
+                          className="block py-1 text-[13px]"
+                          key={i}
+                          to="/documenti/$key"
+                          params={{ key: d.key }}
+                          search={{ vista: "storia", v: p.revision }}
+                        >
+                          {t(p.decision ? "prova.decision" : "prova.link", {
+                            n: p.revision,
+                            at: new Date(p.at).toLocaleString(),
+                          })}
+                        </Link>
+                      ))}
+                    </details>
+                  )}
+                </div>
+              ) : null}
             </div>
           );
           if (!rel) return row;
@@ -126,7 +187,14 @@ export function LinkedDocuments({ refKey, open }: { refKey: string; open: boolea
         <ErrorNote error={remove.error} />
         {/* Fuori dal titolo della sezione: un pulsante dentro <summary> non si raggiunge con le tecnologie assistive. */}
         {canAdd && !adding && (
-          <button type="button" className="touch-44 self-start text-[12.5px] text-accent underline" onClick={() => { setAdding(true); setTouched(true); }}>
+          <button
+            type="button"
+            className="touch-44 self-start text-[12.5px] text-accent underline"
+            onClick={() => {
+              setAdding(true);
+              setTouched(true);
+            }}
+          >
             {t("collegamenti.add")}
           </button>
         )}

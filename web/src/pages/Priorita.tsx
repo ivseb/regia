@@ -19,17 +19,14 @@ type Task = {
 };
 export function Focus({ data, work }: { data: Todo; work: MyItem[] }) {
   const today = isoDay(new Date());
-  const button =
-    "touch-44 inline-flex shrink-0 items-center font-semibold text-accent underline";
+  const button = "touch-44 inline-flex shrink-0 items-center font-semibold text-accent underline";
   const tasks: Task[] = [];
   const open = t("dafare.focus.go") + " →";
   for (const d of data.decisions) {
     tasks.push({
       key: d.element_key || d.step_id,
       title: d.title,
-      why:
-        t("dafare.focus.approve") +
-        (d.mandatory ? " · " + t("dafare.focus.required") : ""),
+      why: t("dafare.focus.approve") + (d.mandatory ? " · " + t("dafare.focus.required") : ""),
       impact: d.mandatory ? 40 : 32,
       go: (
         <a href={"#" + SECTION_ID.decisions} className={button}>
@@ -42,9 +39,7 @@ export function Focus({ data, work }: { data: Todo; work: MyItem[] }) {
     tasks.push({
       key: v.key,
       title: v.title,
-      why:
-        t("dafare.focus.review") +
-        (v.mandatory ? " · " + t("dafare.focus.required") : ""),
+      why: t("dafare.focus.review") + (v.mandatory ? " · " + t("dafare.focus.required") : ""),
       impact: v.mandatory ? 35 : 10,
       due: v.due_on,
       late: v.late_days > 0,
@@ -71,10 +66,7 @@ export function Focus({ data, work }: { data: Todo; work: MyItem[] }) {
       if (
         it.step?.blocked?.length ||
         it.kind === "waiting_approval" ||
-        (!it.key &&
-          !it.context_id &&
-          !it.parent_key &&
-          !["reading", "document", "waiver"].includes(it.kind))
+        (!it.key && !it.context_id && !it.parent_key && !["reading", "document", "waiver"].includes(it.kind))
       )
         continue;
       const why =
@@ -127,52 +119,31 @@ export function Focus({ data, work }: { data: Todo; work: MyItem[] }) {
               : "",
       };
     })
-    .sort(
-      (a, b) =>
-        b.score - a.score || (a.due || "9999").localeCompare(b.due || "9999"),
-    );
-  const selected = ranked
-    .filter((x, i) => ranked.findIndex((y) => y.key === x.key) === i)
-    .slice(0, 3);
+    .sort((a, b) => b.score - a.score || (a.due || "9999").localeCompare(b.due || "9999"));
+  const selected = ranked.filter((x, i) => ranked.findIndex((y) => y.key === x.key) === i).slice(0, 3);
   if (!selected.length) return null;
   return (
-    <aside
-      className="min-w-0 rounded-lg border border-hair bg-sel/30 px-4 py-3"
-      aria-label={t("dafare.focus.top")}
-    >
+    <aside className="min-w-0 rounded-lg border border-hair bg-sel/30 px-4 py-3" aria-label={t("dafare.focus.top")}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="m-0 text-base font-bold">{t("dafare.focus.top")}</h2>
         <details className="text-[13px] text-muted">
-          <summary className="cursor-pointer text-accent">
-            {t("dafare.focus.explain")}
-          </summary>
+          <summary className="cursor-pointer text-accent">{t("dafare.focus.explain")}</summary>
           <p className="max-w-xl">{t("dafare.focus.method")}</p>
         </details>
       </div>
       <ol className="m-0 mt-2 grid list-none gap-2 p-0 lg:grid-cols-3">
         {selected.map((x, i) => (
-          <li
-            className="flex min-w-0 flex-col gap-1 rounded-md border border-hair bg-bg px-3 py-2"
-            key={x.key}
-          >
+          <li className="flex min-w-0 flex-col gap-1 rounded-md border border-hair bg-bg px-3 py-2" key={x.key}>
             <div className="flex flex-wrap items-baseline gap-1 text-[12px]">
               <b className="text-accent">0{i + 1}</b>
               <span className="text-muted">{x.why}</span>
             </div>
-            <strong
-              className="line-clamp-2 text-sm [overflow-wrap:anywhere]"
-              title={x.title}
-            >
+            <strong className="line-clamp-2 text-sm [overflow-wrap:anywhere]" title={x.title}>
               {x.title}
             </strong>
             <div className="mt-auto flex flex-wrap items-center justify-between gap-1 text-[13px]">
-              <span
-                className={
-                  x.score >= 300 ? "font-semibold text-danger" : "text-muted"
-                }
-              >
-                {x.badge}{" "}
-                {x.due || (!x.badge && x.key.length < 24 ? x.key : "")}
+              <span className={x.score >= 300 ? "font-semibold text-danger" : "text-muted"}>
+                {x.badge} {x.due || (!x.badge && x.key.length < 24 ? x.key : "")}
               </span>
               {x.go}
             </div>

@@ -14,7 +14,15 @@ import { ItemLink } from "./shared";
 import { ConfirmStep } from "./ConfirmStep";
 import { CondizioniAperte } from "../comitati/CondizioniAperte";
 
-export function ProjectFrame({ data, refKey, part = "all" }: { data: Overview; refKey: string; part?: "all" | "alert" | "rest" }) {
+export function ProjectFrame({
+  data,
+  refKey,
+  part = "all",
+}: {
+  data: Overview;
+  refKey: string;
+  part?: "all" | "alert" | "rest";
+}) {
   const t = useT();
   const coherence = data.numbers.coherence ?? [];
   // «alert»: ciò che non torna e le condizioni aperte (stato, restano in vista); «rest»: scadenza e richieste (Altri dettagli).
@@ -29,10 +37,16 @@ export function ProjectFrame({ data, refKey, part = "all" }: { data: Overview; r
   return (
     <div className="flex flex-col gap-5">
       {coherence.length > 0 && (
-        <section aria-label={t("progetti.coerenza.title")} className="flex flex-col gap-2 border-l-[3px] border-flag bg-sel/40 px-3 py-2" data-testid="panoramica-coerenza">
+        <section
+          aria-label={t("progetti.coerenza.title")}
+          className="flex flex-col gap-2 border-l-[3px] border-flag bg-sel/40 px-3 py-2"
+          data-testid="panoramica-coerenza"
+        >
           <span className="font-semibold">{t("progetti.coerenza.title")}</span>
           <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
-            {coherence.map((c) => <CoherenceRow key={c.code + (c.ref?.id ?? "")} c={c} />)}
+            {coherence.map((c) => (
+              <CoherenceRow key={c.code + (c.ref?.id ?? "")} c={c} />
+            ))}
           </ul>
         </section>
       )}
@@ -85,7 +99,9 @@ function Deadline({ data, refKey }: { data: Overview; refKey: string }) {
   const refresh = useRefresh();
   const h = data.project;
   // La data scritta resta cambiando scheda (useBozzaModulo); quando quella salvata cambia si riparte da lì.
-  const bozza = useBozzaModulo(h.deadline ?? h.request_target ?? "", data.can_edit ? `scadenza.${refKey}` : null, { avvisa: data.can_edit });
+  const bozza = useBozzaModulo(h.deadline ?? h.request_target ?? "", data.can_edit ? `scadenza.${refKey}` : null, {
+    avvisa: data.can_edit,
+  });
   const value = bozza.draft;
   const setValue = bozza.setDraft;
   const [err, setErr] = useState<unknown>(null);
@@ -102,7 +118,12 @@ function Deadline({ data, refKey }: { data: Overview; refKey: string }) {
       setBusy(false);
     }
   };
-  const source = h.target_kind === "project" ? t("progetti.scadenza.ofProject") : h.target_kind ? t(`progetti.scadenza.from.${h.target_kind}`) : "";
+  const source =
+    h.target_kind === "project"
+      ? t("progetti.scadenza.ofProject")
+      : h.target_kind
+        ? t(`progetti.scadenza.from.${h.target_kind}`)
+        : "";
   return (
     <Block title={t("progetti.scadenza.title")} testId="panoramica-scadenza">
       {h.target ? (
@@ -114,12 +135,20 @@ function Deadline({ data, refKey }: { data: Overview; refKey: string }) {
         <span className="font-semibold text-flag">{t("progetti.scadenza.none")}</span>
       )}
       {data.can_edit && (
-        <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (value) void save(value); }}>
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (value) void save(value);
+          }}
+        >
           <label className="flex flex-col gap-1">
             <span className="label">{t("progetti.scadenza.label")}</span>
             <input type="date" className="field" value={value} onChange={(e) => setValue(e.target.value)} />
           </label>
-          <button type="submit" className="btn touch-44" disabled={busy || !value || value === h.deadline}>{t("progetti.scadenza.save")}</button>
+          <button type="submit" className="btn touch-44" disabled={busy || !value || value === h.deadline}>
+            {t("progetti.scadenza.save")}
+          </button>
           {h.deadline && (
             <button type="button" className="btn btn-quiet touch-44" disabled={busy} onClick={() => void save("")}>
               {h.request_target ? t("progetti.scadenza.useRequest") : t("progetti.scadenza.clear")}
@@ -127,7 +156,11 @@ function Deadline({ data, refKey }: { data: Overview; refKey: string }) {
           )}
         </form>
       )}
-      {data.can_edit && !h.deadline && <span className="text-[12px] text-muted">{h.request_target ? t("progetti.scadenza.helpRequest") : t("progetti.scadenza.help")}</span>}
+      {data.can_edit && !h.deadline && (
+        <span className="text-[12px] text-muted">
+          {h.request_target ? t("progetti.scadenza.helpRequest") : t("progetti.scadenza.help")}
+        </span>
+      )}
       <ErrorNote error={err} />
     </Block>
   );
@@ -138,7 +171,11 @@ function Requests({ data, refKey }: { data: Overview; refKey: string }) {
   const t = useT();
   const refresh = useRefresh();
   const list = data.project.requests;
-  const candidates = useQuery({ queryKey: ["project-request-candidates", refKey], queryFn: () => projectsApi.requestCandidates(refKey), enabled: data.can_edit });
+  const candidates = useQuery({
+    queryKey: ["project-request-candidates", refKey],
+    queryFn: () => projectsApi.requestCandidates(refKey),
+    enabled: data.can_edit,
+  });
   const [pick, setPick] = useState("");
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -180,7 +217,11 @@ function Requests({ data, refKey }: { data: Overview; refKey: string }) {
               {r.restricted ? (
                 <span className="text-muted">{t("progetti.restricted")}</span>
               ) : (
-                <Link to="/e/$key" params={{ key: r.key }} className="inline-flex min-h-[44px] items-center gap-1.5 text-accent no-underline hover:underline md:min-h-0">
+                <Link
+                  to="/e/$key"
+                  params={{ key: r.key }}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 text-accent no-underline hover:underline md:min-h-0"
+                >
                   <span className="font-mono text-[11.5px] font-medium">{r.key}</span>
                   <span className="text-fg">{r.title}</span>
                 </Link>
@@ -207,11 +248,20 @@ function Requests({ data, refKey }: { data: Overview; refKey: string }) {
             <span className="text-[12.5px] text-muted">{t("progetti.richieste.noCandidates")}</span>
           ) : (
             <div className="flex flex-wrap items-end gap-2">
-              <Select className="field w-full sm:w-80" aria-label={t("progetti.richieste.attach")} value={pick} onChange={(e) => setPick(e.target.value)}>
+              <Select
+                className="field w-full sm:w-80"
+                aria-label={t("progetti.richieste.attach")}
+                value={pick}
+                onChange={(e) => setPick(e.target.value)}
+              >
                 <option value="">{t("progetti.richieste.choose")}</option>
-                {items.map((c) => <option key={c.id} value={c.id}>{`${c.key} · ${c.title} · ${c.state}`}</option>)}
+                {items.map((c) => (
+                  <option key={c.id} value={c.id}>{`${c.key} · ${c.title} · ${c.state}`}</option>
+                ))}
               </Select>
-              <button type="button" className="btn touch-44" disabled={busy || !pick} onClick={() => void attach()}>{t("progetti.richieste.attach")}</button>
+              <button type="button" className="btn touch-44" disabled={busy || !pick} onClick={() => void attach()}>
+                {t("progetti.richieste.attach")}
+              </button>
             </div>
           )}
           <span className="text-[12px] text-muted">{t("progetti.richieste.help")}</span>

@@ -10,7 +10,11 @@ import { advance, apiAs, apriSezione, call, login, newRequest, scegli, uniq } fr
 
 type Notif = { kind: string; element_key: string; payload: Record<string, unknown> };
 
-test("demand manager: le regole di «Cosa succede dopo» e i voti proposti si leggono con i nomi dei dati", async ({ page, playwright, baseURL }) => {
+test("demand manager: le regole di «Cosa succede dopo» e i voti proposti si leggono con i nomi dei dati", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const rq = await apiAs(playwright, baseURL!, "richiedente");
   const { id, key } = await newRequest(rq.req, uniq("Archiviazione delle PEC"));
   await rq.req.dispose();
@@ -44,13 +48,20 @@ test("demand manager: le regole di «Cosa succede dopo» e i voti proposti si le
   await expect(ev.getByText(/da «(obbligatoria|importo):/)).toHaveCount(0);
 });
 
-test("demand manager: dalla sintesi «Coinvolgi un team» apre l'analisi sul modulo; il passaggio fermo dice chi deve stimare e si sollecita", async ({ page, playwright, baseURL }) => {
+test("demand manager: dalla sintesi «Coinvolgi un team» apre l'analisi sul modulo; il passaggio fermo dice chi deve stimare e si sollecita", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const rq = await apiAs(playwright, baseURL!, "richiedente");
   const { id, key } = await newRequest(rq.req, uniq("Pagamenti ricorrenti"));
   await rq.req.dispose();
   const dm = await apiAs(playwright, baseURL!, "dm");
   await advance(dm.req, id, "Triage", "Valutazione");
-  await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, { estimate_low_cents: 1_000_000, estimate_high_cents: 2_000_000 });
+  await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, {
+    estimate_low_cents: 1_000_000,
+    estimate_high_cents: 2_000_000,
+  });
   await dm.req.dispose();
 
   await login(page, "dm");
@@ -78,26 +89,51 @@ test("demand manager: dalla sintesi «Coinvolgi un team» apre l'analisi sul mod
   await expect(awaited.getByRole("status")).toContainText("Sollecito mandato a");
 
   // Il referente riceve l'avviso sull'impatto.
-  const { items } = await call<{ items: { key: string; who: string; nudged: boolean }[] }>(page.request, "GET", `/api/v1/elements/${key}/estimates-awaited`);
+  const { items } = await call<{ items: { key: string; who: string; nudged: boolean }[] }>(
+    page.request,
+    "GET",
+    `/api/v1/elements/${key}/estimates-awaited`,
+  );
   const it = items.find((x) => x.key === impactKey)!;
   expect(it.nudged).toBe(true);
   // Un secondo sollecito nello stesso giorno non avvisa di nuovo.
-  const again = await call<{ sent: number; already: boolean }>(page.request, "POST", `/api/v1/elements/${key}/estimates-awaited/${impactKey}/nudge`);
+  const again = await call<{ sent: number; already: boolean }>(
+    page.request,
+    "POST",
+    `/api/v1/elements/${key}/estimates-awaited/${impactKey}/nudge`,
+  );
   expect(again.already).toBe(true);
 });
 
 /** Esercizio aperto in una fascia di anni tutta sua e una richiesta stimata 20-30 k€ di competenza del suo periodo. */
 async function budgetSetup(req: APIRequestContext, admin: APIRequestContext) {
   const year = 7400 + test.info().parallelIndex * 200 + Math.floor(Math.random() * 200);
-  const fy = await call<{ id: string }>(req, "POST", "/api/v1/finance/fiscal-years", { name: uniq("ES stima"), start_date: `${year}-01-01`, end_date: `${year}-12-31`, envelope_cents: 50_000_000 });
-  const { items } = await call<{ items: { id: string; status: string }[] }>(req, "GET", `/api/v1/budget/periods?fiscal_year_id=${fy.id}`);
+  const fy = await call<{ id: string }>(req, "POST", "/api/v1/finance/fiscal-years", {
+    name: uniq("ES stima"),
+    start_date: `${year}-01-01`,
+    end_date: `${year}-12-31`,
+    envelope_cents: 50_000_000,
+  });
+  const { items } = await call<{ items: { id: string; status: string }[] }>(
+    req,
+    "GET",
+    `/api/v1/budget/periods?fiscal_year_id=${fy.id}`,
+  );
   if (items[0].status === "planning") await call(req, "POST", `/api/v1/budget/periods/${items[0].id}/open`);
   const r = await newRequest(admin, uniq("Richiesta stimata"));
-  await call(admin, "PATCH", `/api/v1/demand/requests/${r.id}`, { budget_period_id: items[0].id, estimate_low_cents: 2_000_000, estimate_high_cents: 3_000_000 });
+  await call(admin, "PATCH", `/api/v1/demand/requests/${r.id}`, {
+    budget_period_id: items[0].id,
+    estimate_low_cents: 2_000_000,
+    estimate_high_cents: 3_000_000,
+  });
   return r;
 }
 
-test("finanza: il budget proposto parte dalla stima della richiesta e dopo l'invio dice chi decide", async ({ page, playwright, baseURL }) => {
+test("finanza: il budget proposto parte dalla stima della richiesta e dopo l'invio dice chi decide", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const fin = await apiAs(playwright, baseURL!, "finanza");
   const admin = await apiAs(playwright, baseURL!, "admin");
   const r = await budgetSetup(fin.req, admin.req);
@@ -112,7 +148,11 @@ test("finanza: il budget proposto parte dalla stima della richiesta e dopo l'inv
   await form.getByRole("button", { name: "Crea e invia in approvazione" }).click();
   await expect(form).toHaveCount(0);
 
-  const { items } = await call<{ items: { status: string; total_cents: number }[] }>(fin.req, "GET", `/api/v1/finance/budgets?element=${r.key}&all=true`);
+  const { items } = await call<{ items: { status: string; total_cents: number }[] }>(
+    fin.req,
+    "GET",
+    `/api/v1/finance/budgets?element=${r.key}&all=true`,
+  );
   expect(items[0].total_cents).toBe(3_000_000);
   if (items[0].status === "submitted") {
     await expect(page.getByTestId("budget-chi-decide")).toContainText(/In approvazione: decide .+/);
@@ -142,11 +182,24 @@ test("richiesta con progetto: la scheda è «Impatti nel tempo» e porta al pian
   await expect(page.getByRole("tab", { name: "Piano", exact: true })).toHaveAttribute("aria-selected", "true");
 });
 
-test("PM: il work package affidato a un fornitore dice di sceglierlo, e il contratto si chiama «Contratto»", async ({ page, playwright, baseURL }) => {
+test("PM: il work package affidato a un fornitore dice di sceglierlo, e il contratto si chiama «Contratto»", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", { title: uniq("Commessa firma"), template: "contract", no_phases: true });
+  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", {
+    title: uniq("Commessa firma"),
+    template: "contract",
+    no_phases: true,
+  });
   const wp = await call<{ key: string }>(req, "POST", `/api/v1/projects/${p.key}/items`, {
-    kind: "work_package", title: "Firma remota", delivery_mode: "supplier", estimate_effort_days: 5, start: "2032-03-01", end: "2032-03-19",
+    kind: "work_package",
+    title: "Firma remota",
+    delivery_mode: "supplier",
+    estimate_effort_days: 5,
+    start: "2032-03-01",
+    end: "2032-03-19",
   });
   await req.dispose();
 
@@ -159,7 +212,11 @@ test("PM: il work package affidato a un fornitore dice di sceglierlo, e il contr
   await expect(page.getByText("Contratto dal registro ICT")).toHaveCount(0);
 });
 
-test("richiedente: le notifiche parlano della sua richiesta e propongono solo le preferenze utili", async ({ page, playwright, baseURL }) => {
+test("richiedente: le notifiche parlano della sua richiesta e propongono solo le preferenze utili", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const rq = await apiAs(playwright, baseURL!, "richiedente");
   const { id, key } = await newRequest(rq.req, uniq("Badge per i visitatori"));
   await rq.req.dispose();
@@ -184,9 +241,17 @@ test("richiedente: le notifiche parlano della sua richiesta e propongono solo le
   expect(back?.payload.to_first).toBe(true);
 });
 
-test("sotto i commenti un aiuto comprensibile; il team lead dei dati demo scrive sui suoi epic", async ({ page, playwright, baseURL }) => {
+test("sotto i commenti un aiuto comprensibile; il team lead dei dati demo scrive sui suoi epic", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const lead = await apiAs(playwright, baseURL!, "lead");
-  const { items } = await call<{ items: { key: string }[] }>(lead.req, "GET", `/api/v1/elements?q=${encodeURIComponent("tipo: epic")}&limit=1`);
+  const { items } = await call<{ items: { key: string }[] }>(
+    lead.req,
+    "GET",
+    `/api/v1/elements?q=${encodeURIComponent("tipo: epic")}&limit=1`,
+  );
   await lead.req.dispose();
   expect(items.length).toBeGreaterThan(0);
 

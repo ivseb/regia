@@ -45,11 +45,18 @@ export function CondizioniAperte({ refKey, withRequest = false }: { refKey: stri
             </span>
             {c.due && (
               <span className={`text-[12.5px] ${c.late ? "font-semibold text-danger" : "text-muted"}`}>
-                {c.late ? t("rifiniture.condizioni.late", { due: date(c.due) }) : t("rifiniture.condizioni.due", { due: date(c.due) })}
+                {c.late
+                  ? t("rifiniture.condizioni.late", { due: date(c.due) })
+                  : t("rifiniture.condizioni.due", { due: date(c.due) })}
               </span>
             )}
             {withRequest && (
-              <Link to="/e/$key" params={{ key: c.request.key }} search={{ scheda: "approvazioni" }} className="font-mono text-[12px]">
+              <Link
+                to="/e/$key"
+                params={{ key: c.request.key }}
+                search={{ scheda: "approvazioni" }}
+                className="font-mono text-[12px]"
+              >
                 {c.request.key}
               </Link>
             )}
@@ -57,7 +64,12 @@ export function CondizioniAperte({ refKey, withRequest = false }: { refKey: stri
         ))}
       </ul>
       {!withRequest && (
-        <Link to="/e/$key" params={{ key: refKey }} search={{ scheda: "approvazioni" }} className="self-start text-[12.5px] text-accent underline">
+        <Link
+          to="/e/$key"
+          params={{ key: refKey }}
+          search={{ scheda: "approvazioni" }}
+          className="self-start text-[12.5px] text-accent underline"
+        >
           {t("rifiniture.condizioni.open")}
         </Link>
       )}

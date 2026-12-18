@@ -24,14 +24,18 @@ export default {
   // Modulo «Nuova richiesta».
   "portale.nuova.stepOf": "Passo {n} di {total}: {name}",
   "portale.nuova.driverExamples": "Esempi per ogni motivo",
-  "portale.nuova.driverHint.strategic": "serve a un obiettivo dell'azienda, per esempio aprire un nuovo servizio o un nuovo mercato.",
-  "portale.nuova.driverHint.regulatory": "lo chiede una legge, un regolamento o un'autorità, di solito con una scadenza.",
-  "portale.nuova.driverHint.operational": "oggi il lavoro si inceppa o si fa a mano, e serve per continuare a lavorare.",
+  "portale.nuova.driverHint.strategic":
+    "serve a un obiettivo dell'azienda, per esempio aprire un nuovo servizio o un nuovo mercato.",
+  "portale.nuova.driverHint.regulatory":
+    "lo chiede una legge, un regolamento o un'autorità, di solito con una scadenza.",
+  "portale.nuova.driverHint.operational":
+    "oggi il lavoro si inceppa o si fa a mano, e serve per continuare a lavorare.",
   "portale.nuova.driverHint.efficiency": "fare lo stesso lavoro con meno tempo o meno costi.",
   "portale.nuova.driverHint.risk": "evita un guasto, un problema di sicurezza o un danno.",
   "portale.nuova.files.title": "Allegati",
   "portale.nuova.files.optional": "facoltativi",
-  "portale.nuova.files.hint": "Documenti, schemi o schermate che aiutano a capire il bisogno. Restano nella bozza e diventano allegati della richiesta quando la invii (al massimo {max} file).",
+  "portale.nuova.files.hint":
+    "Documenti, schemi o schermate che aiutano a capire il bisogno. Restano nella bozza e diventano allegati della richiesta quando la invii (al massimo {max} file).",
   "portale.nuova.files.add": "Aggiungi un file",
   "portale.nuova.files.none": "Nessun allegato.",
   "portale.nuova.files.remove": "Togli",
@@ -40,12 +44,18 @@ export default {
   "portale.nuova.files.full": "Hai raggiunto il massimo di {max} file.",
   "portale.nuova.optionalEmpty": "facoltativo, non indicato",
   "portale.nuova.after.title": "Dopo l'invio",
-  "portale.nuova.after.read": "La richiesta arriva a chi la segue: la legge, controlla che sia completa e ti scrive qui se serve altro.",
-  "portale.nuova.after.follow": "Ne segui lo stato nella pagina della richiesta: a ogni passo ti arriva anche una notifica.",
-  "portale.nuova.after.fix": "Finché non è presa in carico puoi correggerla; dopo puoi segnalare a chi la segue che cosa va corretto.",
+  "portale.nuova.after.read":
+    "La richiesta arriva a chi la segue: la legge, controlla che sia completa e ti scrive qui se serve altro.",
+  "portale.nuova.after.follow":
+    "Ne segui lo stato nella pagina della richiesta: a ogni passo ti arriva anche una notifica.",
+  "portale.nuova.after.fix":
+    "Finché non è presa in carico puoi correggerla; dopo puoi segnalare a chi la segue che cosa va corretto.",
 
   // Notifiche del portale.
-  "portale.notif.movedMany": { one: "{count} richiesta è passata in «{to}»", other: "{count} richieste sono passate in «{to}»" },
+  "portale.notif.movedMany": {
+    one: "{count} richiesta è passata in «{to}»",
+    other: "{count} richieste sono passate in «{to}»",
+  },
   "portale.notif.last": "ultimo:",
   "portale.notif.firma": "<b>Aspetta la tua decisione:</b> {key} «{title}»",
   "portale.home.showAll": "Mostra tutte ({count})",
@@ -57,7 +67,8 @@ export default {
   // «Sollecita» (C7).
   "portale.sollecita.button": "Sollecita",
   "portale.sollecita.title": "Sollecita chi la segue",
-  "portale.sollecita.what": "Mandi un avviso a {who}: ricorda che aspetti una risposta. Si può fare una volta al giorno.",
+  "portale.sollecita.what":
+    "Mandi un avviso a {who}: ricorda che aspetti una risposta. Si può fare una volta al giorno.",
   "portale.sollecita.message": "Messaggio (facoltativo)",
   "portale.sollecita.confirm": "Manda il sollecito",
   "portale.sollecita.done": "Hai sollecitato {when}: potrai farlo di nuovo domani.",

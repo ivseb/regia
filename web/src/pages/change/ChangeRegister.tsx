@@ -39,10 +39,14 @@ export function ChangeRegister({ filter = "aperti", text = "" }: { filter?: stri
   const cursor = stack.at(-1);
   const items = useQuery({
     queryKey: ["change-register", member, query, cursor],
-    queryFn: () => api.search(query, cursor, 25, {changes:true}),
+    queryFn: () => api.search(query, cursor, 25, { changes: true }),
     enabled: !mine && !!member,
   });
-  const inbox = useQuery({ queryKey: ["inbox", "change", member], queryFn: api.changeInbox, enabled: mine && !!member });
+  const inbox = useQuery({
+    queryKey: ["inbox", "change", member],
+    queryFn: api.changeInbox,
+    enabled: mine && !!member,
+  });
   const pending = (inbox.data?.items ?? []).filter(
     (s) =>
       s.element_type === "change" &&
@@ -116,11 +120,20 @@ export function ChangeRegister({ filter = "aperti", text = "" }: { filter?: stri
                 </span>
               </div>
               {s.inline_decision || !pathOn(me, "/change/cab") ? (
-                <Link className="touch-44 max-md:inline-flex max-md:items-center" to="/e/$key" params={{ key: s.element_key }} search={{ scheda: "approvazioni" }}>
+                <Link
+                  className="touch-44 max-md:inline-flex max-md:items-center"
+                  to="/e/$key"
+                  params={{ key: s.element_key }}
+                  search={{ scheda: "approvazioni" }}
+                >
                   {t("scala.read")}
                 </Link>
               ) : (
-                <Link className="touch-44 max-md:inline-flex max-md:items-center" to="/change/cab/fascicolo/$ref" params={{ ref: s.element_key }}>
+                <Link
+                  className="touch-44 max-md:inline-flex max-md:items-center"
+                  to="/change/cab/fascicolo/$ref"
+                  params={{ ref: s.element_key }}
+                >
                   {t("scala.board")}
                 </Link>
               )}
@@ -146,7 +159,11 @@ export function ChangeRegister({ filter = "aperti", text = "" }: { filter?: stri
             >
               <span className="font-mono text-sm">{r.key}</span>
               <strong>{r.title}</strong>
-              {rows.review?.includes(r.id)?<strong className="text-flag">{t("scala.scope.review")}</strong>:<span className="text-fg">{stateName(r.state)}</span>}
+              {rows.review?.includes(r.id) ? (
+                <strong className="text-flag">{t("scala.scope.review")}</strong>
+              ) : (
+                <span className="text-fg">{stateName(r.state)}</span>
+              )}
               <span className="text-sm text-muted">{date(r.updated_at)}</span>
             </Link>
           ))}

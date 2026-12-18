@@ -2,11 +2,30 @@
 // (web/src/pages/chiApprova/model.ts). `pnpm test` (node:test).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addPhaseRule, changeOrder, addConditionRule, addThreshold, cleanRules, hasEmptyIf, changeText, parseEuro, setBound, stepsLine, thresholdLabel, uniqueRoleNames, type Fmt } from "../src/pages/chiApprova/model.ts";
+import {
+  addPhaseRule,
+  changeOrder,
+  addConditionRule,
+  addThreshold,
+  cleanRules,
+  hasEmptyIf,
+  changeText,
+  parseEuro,
+  setBound,
+  stepsLine,
+  thresholdLabel,
+  uniqueRoleNames,
+  type Fmt,
+} from "../src/pages/chiApprova/model.ts";
 import type { Rule } from "../src/chiApprovaApi.ts";
 
 // Al posto del catalogo: la chiave con i parametri, così il test vede cosa si chiede.
-const say = (k: string, p?: Record<string, string | number>) => (p ? `${k}(${Object.entries(p).map(([a, b]) => `${a}=${b}`).join(",")})` : k);
+const say = (k: string, p?: Record<string, string | number>) =>
+  p
+    ? `${k}(${Object.entries(p)
+        .map(([a, b]) => `${a}=${b}`)
+        .join(",")})`
+    : k;
 const money = (c: number) => `${c / 100}€`;
 const amount: Fmt = { say, money, kind: "amount" };
 const step = (role: string) => ({ approvers: [{ role }] });
@@ -22,7 +41,17 @@ test("soglie: «Fino a», «Oltre» il limite più alto prima, «Sempre» da sol
   assert.equal(thresholdLabel(stageGate, 2, amount), "chi.approva.soglia.oltre(v=250000€)");
   assert.equal(thresholdLabel([{ when: {}, steps: [] }], 0, amount), "chi.approva.soglia.sempre");
   const risk: Fmt = { say, money, kind: "risk", levels: [{ score: 3, name: "alta" }] };
-  assert.equal(thresholdLabel([{ when: { risk_gt: 3 }, steps: [] }, { when: { risk_lte: 3 }, steps: [] }], 0, risk), "chi.approva.soglia.oltre(v=alta)");
+  assert.equal(
+    thresholdLabel(
+      [
+        { when: { risk_gt: 3 }, steps: [] },
+        { when: { risk_lte: 3 }, steps: [] },
+      ],
+      0,
+      risk,
+    ),
+    "chi.approva.soglia.oltre(v=alta)",
+  );
 });
 
 test("aggiungi una soglia: prima di «Oltre», al doppio dell'importo più alto, con i passi dell'ultima", () => {
@@ -33,8 +62,18 @@ test("aggiungi una soglia: prima di «Oltre», al doppio dell'importo più alto,
   assert.notEqual(r[2].steps, stageGate[2].steps, "copia, non lo stesso oggetto");
   assert.deepEqual(addThreshold([{ when: {}, steps: [] }], amount)[0].when, { amount_lte: 5_000_000 });
   // Rischio con i livelli: il livello dopo il più alto già usato.
-  const levels = [{ score: 1, name: "bassa" }, { score: 2, name: "media" }, { score: 4, name: "critica" }];
-  const rr = addThreshold([{ when: { risk_lte: 2 }, steps: [] }, { when: {}, steps: [] }], { kind: "risk", levels });
+  const levels = [
+    { score: 1, name: "bassa" },
+    { score: 2, name: "media" },
+    { score: 4, name: "critica" },
+  ];
+  const rr = addThreshold(
+    [
+      { when: { risk_lte: 2 }, steps: [] },
+      { when: {}, steps: [] },
+    ],
+    { kind: "risk", levels },
+  );
   assert.deepEqual(rr[1].when, { risk_lte: 4 });
   // L'ultima ha un limite: si aggiunge «tutto il resto».
   assert.deepEqual(addThreshold([{ when: { risk_lte: 2 }, steps: [] }], { kind: "risk" }).at(-1)!.when, {});
@@ -52,21 +91,40 @@ test("frasi dell'anteprima: passi, esiti e approvazioni già aperte", () => {
   assert.equal(stepsLine([["Sponsor"], ["PMO", "Finanza"]], say), "Sponsor → PMOchi.approva.eFinanza");
   assert.equal(stepsLine([], say), "chi.approva.nessunaApprovazione");
   assert.equal(
-    changeText({ code: "steps_changed", params: { when: { amount_lte: 5_000_000 }, steps_before: [["Sponsor"]], steps_after: [["Sponsor"], ["PMO"]] } }, amount),
+    changeText(
+      {
+        code: "steps_changed",
+        params: { when: { amount_lte: 5_000_000 }, steps_before: [["Sponsor"]], steps_after: [["Sponsor"], ["PMO"]] },
+      },
+      amount,
+    ),
     "chi.approva.cambia.passi(soglia=chi.approva.soglia.fino(v=50000€),prima=Sponsor,dopo=Sponsor → PMO)",
   );
   assert.equal(
     changeText({ code: "outcome_changed", params: { outcome: "reject", before: "Respinta", after: "" } }, amount),
     "chi.approva.cambia.esito.reject(prima=Respinta,dopo=chi.approva.esito.nessuna)",
   );
-  assert.equal(changeText({ code: "open_requests", params: { count: 2 } }, amount), "chi.approva.cambia.aperte(count=2,cosa=chi.approva.cosa.other(count=2),aperti=chi.approva.cosa.other.aperti(count=2))");
+  assert.equal(
+    changeText({ code: "open_requests", params: { count: 2 } }, amount),
+    "chi.approva.cambia.aperte(count=2,cosa=chi.approva.cosa.other(count=2),aperti=chi.approva.cosa.other.aperti(count=2))",
+  );
   assert.equal(changeText({ code: "none" }, amount), "chi.approva.cambia.nessuno");
 });
 
 test("K10: «Sempre» da sola, «Nuovo caso» senza condizione, la cosa col suo nome", () => {
   const one: Fmt = { ...amount, context: [{ when: {}, steps: [] }] };
   assert.equal(thresholdLabel([{ when: {}, steps: [] }], 0, one), "chi.approva.soglia.sempre");
-  assert.equal(thresholdLabel([{ when: { if: "" }, steps: [] }, { when: {}, steps: [] }], 0, amount), "chi.approva.nuovoCaso");
+  assert.equal(
+    thresholdLabel(
+      [
+        { when: { if: "" }, steps: [] },
+        { when: {}, steps: [] },
+      ],
+      0,
+      amount,
+    ),
+    "chi.approva.nuovoCaso",
+  );
   const doc: Fmt = { ...amount, area: "kb_document" };
   assert.equal(
     changeText({ code: "open_requests", params: { count: 2 } }, doc),
@@ -80,8 +138,14 @@ test("ruoli con lo stesso nome: uno solo nel selettore, quello già scelto se c'
     { key: "sponsor", name: "Sponsor" },
     { key: "grc_reviewer", name: "Compliance" },
   ];
-  assert.deepEqual(uniqueRoleNames(roles).map((r) => r.key), ["compliance", "sponsor"]);
-  assert.deepEqual(uniqueRoleNames(roles, "grc_reviewer").map((r) => r.key), ["sponsor", "grc_reviewer"]);
+  assert.deepEqual(
+    uniqueRoleNames(roles).map((r) => r.key),
+    ["compliance", "sponsor"],
+  );
+  assert.deepEqual(
+    uniqueRoleNames(roles, "grc_reviewer").map((r) => r.key),
+    ["sponsor", "grc_reviewer"],
+  );
 });
 
 test("regole con condizione libera: a parole, prima dell'ultima, vuota = bozza incompleta", () => {
@@ -93,14 +157,19 @@ test("regole con condizione libera: a parole, prima dell'ultima, vuota = bozza i
   assert.equal(hasEmptyIf(out), true);
   // Una condizione vuota non parte verso il server.
   assert.equal(cleanRules(out)[0].when.if, undefined);
-  const f: Fmt = { say: (k, p) => (p ? `${k} ${JSON.stringify(p)}` : k), money: (c) => String(c), kind: "none", ifText: (s) => `Se ${s}` };
+  const f: Fmt = {
+    say: (k, p) => (p ? `${k} ${JSON.stringify(p)}` : k),
+    money: (c) => String(c),
+    kind: "none",
+    ifText: (s) => `Se ${s}`,
+  };
   const filled: Rule[] = [{ when: { if: "dimensione: grande" }, steps: [] }, out[1]];
   assert.equal(thresholdLabel(filled, 0, f), "Se dimensione: grande");
   assert.equal(thresholdLabel(filled, 1, f), "chi.approva.soglia.altrimenti");
 });
 
 test("Fasi del piano, eccezioni prima del caso generale e ultima riga sempre valida", () => {
-  const base = [{when: {}, steps: [step("sponsor")]}];
+  const base = [{ when: {}, steps: [step("sponsor")] }];
   const first = addPhaseRule(base, "Analisi tecnica");
   const second = addPhaseRule(first, "Deployment");
   assert.equal(first[0].when.if, 'fase_piano: "Analisi tecnica"');
@@ -114,11 +183,17 @@ test("Fasi del piano, eccezioni prima del caso generale e ultima riga sempre val
 
 test("la verifica indipendente resta sul suo passo anche dopo copia e riordino", () => {
   const rules: Rule[] = [
-    { when: { if: "fase_piano: Sviluppo" }, steps: [step("realizzazione"), { approvers: [{ group: "controllo" }], mode: "any", independent: true }] },
+    {
+      when: { if: "fase_piano: Sviluppo" },
+      steps: [step("realizzazione"), { approvers: [{ group: "controllo" }], mode: "any", independent: true }],
+    },
     { when: {}, steps: [step("sponsor")] },
   ];
   const copy = addPhaseRule(rules, "Deployment");
   assert.deepEqual(cleanRules(copy).slice(1), rules);
   assert.equal(cleanRules(copy)[0].steps[0].independent, undefined);
-  assert.match(changeText({code:"step_independence_changed",params:{when:rules[0].when,step:2,after:true}},amount), /reviewAdded.*n=2/);
+  assert.match(
+    changeText({ code: "step_independence_changed", params: { when: rules[0].when, step: 2, after: true } }, amount),
+    /reviewAdded.*n=2/,
+  );
 });

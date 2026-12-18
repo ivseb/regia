@@ -9,7 +9,11 @@ import type { Conflict, Signal } from "../../projectsApi";
 export function SignalMark({ value, size = 10 }: { value: Signal; size?: number }) {
   const cls = value === "green" ? "bg-ok border-ok" : value === "none" ? "border-muted" : "border-danger"; // i18n-ok: classi CSS
   return (
-    <span aria-hidden="true" className={`relative inline-block shrink-0 border-2 ${cls}`} style={{ width: size, height: size }}>
+    <span
+      aria-hidden="true"
+      className={`relative inline-block shrink-0 border-2 ${cls}`}
+      style={{ width: size, height: size }}
+    >
       {value === "amber" && <span className="absolute inset-y-0 left-0 w-1/2 bg-danger" />}
       {value === "red" && <span className="absolute inset-0 bg-danger" />}
     </span>
@@ -21,7 +25,9 @@ export function SignalName({ value, className = "" }: { value: Signal; className
   return (
     <span className={`inline-flex items-center gap-1.5 whitespace-nowrap ${className}`}>
       <SignalMark value={value} />
-      <span className={value === "green" || value === "none" ? "" : "font-semibold"}>{t(`progetti.common.signal.${value}`)}</span>
+      <span className={value === "green" || value === "none" ? "" : "font-semibold"}>
+        {t(`progetti.common.signal.${value}`)}
+      </span>
     </span>
   );
 }
@@ -44,12 +50,25 @@ export function ProgressBar({ percent, className = "" }: { percent: number; clas
   );
 }
 
-export function ItemLink({ itemKey, title, className = "", noAccess }: { itemKey: string; title?: string; className?: string; noAccess?: boolean }) {
+export function ItemLink({
+  itemKey,
+  title,
+  className = "",
+  noAccess,
+}: {
+  itemKey: string;
+  title?: string;
+  className?: string;
+  noAccess?: boolean;
+}) {
   const t = useT();
   // Si vede in breve ma non si può aprire (lettura per modulo): chiave e titolo senza collegamento.
   if (itemKey && noAccess) {
     return (
-      <span className={`inline-flex min-w-0 flex-wrap items-baseline gap-x-1.5 ${className}`} aria-label={t("letture.link.noAccessAria", { key: itemKey })}>
+      <span
+        className={`inline-flex min-w-0 flex-wrap items-baseline gap-x-1.5 ${className}`}
+        aria-label={t("letture.link.noAccessAria", { key: itemKey })}
+      >
         <span className="shrink-0 whitespace-nowrap font-mono text-[11.5px] font-medium text-muted">{itemKey}</span>
         {title && <span className="text-fg">{title}</span>}
         <span className="text-[12px] text-muted">· {t("letture.link.noAccess")}</span>
@@ -59,7 +78,11 @@ export function ItemLink({ itemKey, title, className = "", noAccess }: { itemKey
   // Senza chiave è un elemento che chi guarda non può vedere: si dice che c'è, non quale.
   if (!itemKey) return <span className={`text-muted ${className}`}>{title || t("progetti.restricted")}</span>;
   return (
-    <Link to="/e/$key" params={{ key: itemKey }} className={`inline-flex min-h-[44px] items-center gap-1.5 text-accent no-underline hover:underline md:min-h-0 ${className}`}>
+    <Link
+      to="/e/$key"
+      params={{ key: itemKey }}
+      className={`inline-flex min-h-[44px] items-center gap-1.5 text-accent no-underline hover:underline md:min-h-0 ${className}`}
+    >
       <span className="shrink-0 whitespace-nowrap font-mono text-[11.5px] font-medium">{itemKey}</span>
       {title && <span className="text-fg">{title}</span>}
     </Link>
@@ -80,8 +103,17 @@ export function useClaimName() {
 export function useConflictText() {
   const t = useT();
   return (c: Conflict): string => {
-    const params = { key: c.project?.key ?? "", title: c.project?.title ?? "", application: c.application, date: c.end ? date(c.end) : "" };
-    if (c.restricted) return t(c.end ? "progetti.fornitori.conflict.restrictedUntil" : "progetti.fornitori.conflict.restrictedOpen", params);
+    const params = {
+      key: c.project?.key ?? "",
+      title: c.project?.title ?? "",
+      application: c.application,
+      date: c.end ? date(c.end) : "",
+    };
+    if (c.restricted)
+      return t(
+        c.end ? "progetti.fornitori.conflict.restrictedUntil" : "progetti.fornitori.conflict.restrictedOpen",
+        params,
+      );
     return t(c.end ? "progetti.fornitori.conflict.until" : "progetti.fornitori.conflict.open", params);
   };
 }
@@ -93,7 +125,11 @@ export function ConflictChip({ conflicts, className = "" }: { conflicts: Conflic
   if (conflicts.length === 0) return null;
   const title = `${t("progetti.fornitori.conflict.markTitle", { count: conflicts.length })}: ${conflicts.map(text).join(" · ")}`;
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1 border border-flag px-1 text-[10.5px] font-semibold whitespace-nowrap text-flag ${className}`} title={title} aria-label={title}>
+    <span
+      className={`inline-flex shrink-0 items-center gap-1 border border-flag px-1 text-[10.5px] font-semibold whitespace-nowrap text-flag ${className}`}
+      title={title}
+      aria-label={title}
+    >
       <span aria-hidden="true">▲</span>
       {t("progetti.fornitori.conflict.mark")}
     </span>
@@ -107,7 +143,11 @@ export function PendingChip({ count, className = "" }: { count: number; classNam
   if (count <= 0) return null;
   const title = t("progetti.fornitori.pending.markTitle", { name: count === 1 ? name.one : name.many, count });
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1 border border-accent px-1 text-[10.5px] font-semibold whitespace-nowrap text-accent ${className}`} title={title} aria-label={title}>
+    <span
+      className={`inline-flex shrink-0 items-center gap-1 border border-accent px-1 text-[10.5px] font-semibold whitespace-nowrap text-accent ${className}`}
+      title={title}
+      aria-label={title}
+    >
       <span aria-hidden="true">●</span>
       {name.one} · {count}
     </span>

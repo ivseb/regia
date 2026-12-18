@@ -14,10 +14,17 @@ async function seriousA11y(page: Page): Promise<unknown[]> {
   await page.addScriptTag({ path: axePath });
   return page.evaluate(async () => {
     // @ts-expect-error axe è globale dopo addScriptTag
-    const r = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
+    const r = await window.axe.run(document, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      resultTypes: ["violations"],
+    });
     return r.violations
       .filter((v: { impact: string }) => v.impact === "serious" || v.impact === "critical")
-      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({ id: v.id, help: v.help, targets: v.nodes.slice(0, 5).map((n) => n.target) }));
+      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({
+        id: v.id,
+        help: v.help,
+        targets: v.nodes.slice(0, 5).map((n) => n.target),
+      }));
   });
 }
 
@@ -46,7 +53,10 @@ test.describe("Proposte dall'assistente MCP", () => {
     const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", { name: "Claude Code e2e" });
     await req.dispose();
 
-    const mcp = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${token}`, Accept: "application/json, text/event-stream" } });
+    const mcp = await playwright.request.newContext({
+      baseURL,
+      extraHTTPHeaders: { Authorization: `Bearer ${token}`, Accept: "application/json, text/event-stream" },
+    });
     const r = await mcp.post("/api/v1/mcp", {
       data: {
         jsonrpc: "2.0",
@@ -57,7 +67,12 @@ test.describe("Proposte dall'assistente MCP", () => {
           arguments: {
             epic: EPIC,
             story: [
-              { titolo: "Come cliente voglio la ricevuta in PDF del bonifico", criteri: ["La ricevuta si scarica", "Contiene l'importo"], punti: 3, confidenza: "alta" },
+              {
+                titolo: "Come cliente voglio la ricevuta in PDF del bonifico",
+                criteri: ["La ricevuta si scarica", "Contiene l'importo"],
+                punti: 3,
+                confidenza: "alta",
+              },
               { titolo: "Senza criteri", criteri: [] },
             ],
           },
@@ -97,13 +112,27 @@ test.describe("Proposte dall'assistente MCP", () => {
     const { req } = await apiAs(playwright, baseURL!, "admin", TENANT);
     const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", { name: "Claude Code e2e 2" });
     await req.dispose();
-    const mcp = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${token}`, Accept: "application/json, text/event-stream" } });
+    const mcp = await playwright.request.newContext({
+      baseURL,
+      extraHTTPHeaders: { Authorization: `Bearer ${token}`, Accept: "application/json, text/event-stream" },
+    });
     const r = await mcp.post("/api/v1/mcp", {
       data: {
         jsonrpc: "2.0",
         id: 2,
         method: "tools/call",
-        params: { name: "proponi_story", arguments: { epic: EPIC, story: [{ titolo: "Come cliente voglio un limite giornaliero configurabile", criteri: ["Il limite si imposta nel profilo"] }] } },
+        params: {
+          name: "proponi_story",
+          arguments: {
+            epic: EPIC,
+            story: [
+              {
+                titolo: "Come cliente voglio un limite giornaliero configurabile",
+                criteri: ["Il limite si imposta nel profilo"],
+              },
+            ],
+          },
+        },
       },
     });
     expect(r.ok()).toBeTruthy();

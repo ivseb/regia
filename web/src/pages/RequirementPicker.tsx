@@ -19,7 +19,12 @@ export function useFrameworks() {
 
 /** Requisiti valutabili della versione pubblicata di una normativa. */
 export function useFrameworkItems(key: string) {
-  const fw = useQuery({ queryKey: ["grc", "framework", key, false], queryFn: () => grcApi.framework(key), enabled: !!key, staleTime: 60_000 });
+  const fw = useQuery({
+    queryKey: ["grc", "framework", key, false],
+    queryFn: () => grcApi.framework(key),
+    enabled: !!key,
+    staleTime: 60_000,
+  });
   const items: ItemView[] = (fw.data?.items ?? []).filter((i) => i.assessable);
   return { items, error: fw.error, loading: !!key && fw.isPending };
 }
@@ -40,7 +45,17 @@ export function FrameworkSelect({ value, onChange, noneLabel, disabled, ...rest 
   const { list } = useFrameworks();
   const opts: Opt[] = list.map((f) => ({ value: f.key, label: f.name, detail: f.key }));
   if (value && !opts.some((o) => o.value === value)) opts.unshift({ value, label: value });
-  return <OptionSelect value={value} onChange={onChange} options={opts} noneLabel={noneLabel} disabled={disabled} memory="normativa" {...rest} />;
+  return (
+    <OptionSelect
+      value={value}
+      onChange={onChange}
+      options={opts}
+      noneLabel={noneLabel}
+      disabled={disabled}
+      memory="normativa"
+      {...rest}
+    />
+  );
 }
 
 type RequirementSelectProps = {
@@ -49,7 +64,10 @@ type RequirementSelectProps = {
   placeholder?: string;
   "aria-label"?: string;
   "data-testid"?: string;
-} & ({ multiple?: false; value: string; onChange: (ref: string) => void } | { multiple: true; value: string[]; onChange: (refs: string[]) => void });
+} & (
+  | { multiple?: false; value: string; onChange: (ref: string) => void }
+  | { multiple: true; value: string[]; onChange: (refs: string[]) => void }
+);
 
 /** Requisiti della normativa, con ricerca su riferimento e titolo; i riferimenti che non esistono più restano visibili. */
 export function RequirementSelect(props: RequirementSelectProps) {
@@ -57,7 +75,13 @@ export function RequirementSelect(props: RequirementSelectProps) {
   const opts = items.map(itemOpt);
   const chosen = props.multiple ? props.value : props.value ? [props.value] : [];
   for (const r of chosen) if (!opts.some((o) => o.value === r)) opts.push({ value: r, label: r });
-  const common = { options: opts, disabled: props.disabled || !props.framework, placeholder: props.placeholder, "aria-label": props["aria-label"], "data-testid": props["data-testid"] };
+  const common = {
+    options: opts,
+    disabled: props.disabled || !props.framework,
+    placeholder: props.placeholder,
+    "aria-label": props["aria-label"],
+    "data-testid": props["data-testid"],
+  };
   return props.multiple ? (
     <OptionSelect {...common} multiple value={props.value} onChange={props.onChange} />
   ) : (
@@ -72,7 +96,15 @@ export type ReqRow = { ref: string; framework: string; req_ref: string; title: s
  * «togli»: al posto dei codici «dora:Art. 12» scritti a mano (nuovo controllo, requisiti coperti,
  * riferimenti normativi di un requisito di progetto).
  */
-export function RequirementRows({ rows, onChange, partial = true }: { rows: ReqRow[]; onChange: (rows: ReqRow[]) => void; partial?: boolean }) {
+export function RequirementRows({
+  rows,
+  onChange,
+  partial = true,
+}: {
+  rows: ReqRow[];
+  onChange: (rows: ReqRow[]) => void;
+  partial?: boolean;
+}) {
   return (
     <>
       <ul className="m-0 flex list-none flex-col p-0">
@@ -83,24 +115,45 @@ export function RequirementRows({ rows, onChange, partial = true }: { rows: ReqR
             <span className="min-w-0 flex-1">{r.title}</span>
             {partial && (
               <label className="flex items-center gap-1.5 text-[12.5px]">
-                <input type="checkbox" checked={r.partial} onChange={(e) => onChange(rows.map((x) => (x.ref === r.ref ? { ...x, partial: e.target.checked } : x)))} />
+                <input
+                  type="checkbox"
+                  checked={r.partial}
+                  onChange={(e) =>
+                    onChange(rows.map((x) => (x.ref === r.ref ? { ...x, partial: e.target.checked } : x)))
+                  }
+                />
                 {tr("governance.compliancesections.parziale")}
               </label>
             )}
-            <button type="button" className="text-[12.5px] text-muted hover:text-danger" onClick={() => onChange(rows.filter((x) => x.ref !== r.ref))}>
+            <button
+              type="button"
+              className="text-[12.5px] text-muted hover:text-danger"
+              onClick={() => onChange(rows.filter((x) => x.ref !== r.ref))}
+            >
               {tr("selettori.togli")}
             </button>
           </li>
         ))}
-        {rows.length === 0 && <li className="py-1.5 text-muted">{tr("governance.compliancesections.nessun_requisito_collegato")}</li>}
+        {rows.length === 0 && (
+          <li className="py-1.5 text-muted">{tr("governance.compliancesections.nessun_requisito_collegato")}</li>
+        )}
       </ul>
-      <AddRequirements partial={partial} onAdd={(add) => onChange([...rows, ...add.filter((a) => !rows.some((r) => r.ref === a.ref))])} />
+      <AddRequirements
+        partial={partial}
+        onAdd={(add) => onChange([...rows, ...add.filter((a) => !rows.some((r) => r.ref === a.ref))])}
+      />
     </>
   );
 }
 
 /** Normativa → requisiti (anche più d'uno), con «parziale»: si aggiungono all'elenco del controllo. */
-export function AddRequirements({ onAdd, partial: withPartial = true }: { onAdd: (rows: ReqRow[]) => void; partial?: boolean }) {
+export function AddRequirements({
+  onAdd,
+  partial: withPartial = true,
+}: {
+  onAdd: (rows: ReqRow[]) => void;
+  partial?: boolean;
+}) {
   const [fw, setFw] = useState("");
   const [refs, setRefs] = useState<string[]>([]);
   const [partial, setPartial] = useState(false);
@@ -109,7 +162,15 @@ export function AddRequirements({ onAdd, partial: withPartial = true }: { onAdd:
     <div className="flex flex-wrap items-end gap-2">
       <label className="flex w-56 flex-col gap-1">
         <span className="label text-muted">{tr("governance.compliance.normativa")}</span>
-        <FrameworkSelect value={fw} onChange={(v) => { setFw(v); setRefs([]); }} aria-label={tr("governance.compliance.normativa")} data-testid="scegli-normativa" />
+        <FrameworkSelect
+          value={fw}
+          onChange={(v) => {
+            setFw(v);
+            setRefs([]);
+          }}
+          aria-label={tr("governance.compliance.normativa")}
+          data-testid="scegli-normativa"
+        />
       </label>
       <label className="flex min-w-[240px] flex-1 flex-col gap-1">
         <span className="label text-muted">{tr("selettori.req.requisiti")}</span>

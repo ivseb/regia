@@ -13,7 +13,12 @@ import { giornoTesto } from "./parti";
 export function AffidataA({ appKey }: { appKey: string }) {
   const t = useT();
   const on = moduleOn(useMe().data, "devsecops");
-  const q = useQuery({ queryKey: ["supplier-assignments", appKey], queryFn: () => fornitoriApi.ofApplication(appKey), staleTime: 60_000, enabled: on });
+  const q = useQuery({
+    queryKey: ["supplier-assignments", appKey],
+    queryFn: () => fornitoriApi.ofApplication(appKey),
+    staleTime: 60_000,
+    enabled: on,
+  });
   const live = (q.data?.items ?? []).filter((a) => a.state === "active" || a.state === "scheduled");
   const manage = !!q.data?.can_manage;
   if (!on || (live.length === 0 && !manage)) return null;
@@ -29,7 +34,11 @@ export function AffidataA({ appKey }: { appKey: string }) {
             />
           </span>
           {manage && (
-            <Link to="/configurazione/fornitori" search={{ sel: a.supplier_id }} className="text-[12px] text-accent underline">
+            <Link
+              to="/configurazione/fornitori"
+              search={{ sel: a.supplier_id }}
+              className="text-[12px] text-accent underline"
+            >
               {t("fornitori.app.manage")}
             </Link>
           )}

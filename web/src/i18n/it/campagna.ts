@@ -4,11 +4,13 @@ import type { Source } from "../types";
 export default {
   "campagna.crumb": "Demand",
   "campagna.title": "Campagne",
-  "campagna.intro": "Il ciclo annuale del demand per un esercizio: le fasi con le date, le scadenze per programma, gli inviti al portale, il censimento fino alla capienza del plafond e, alla chiusura, la baseline del portafoglio.",
+  "campagna.intro":
+    "Il ciclo annuale del demand per un esercizio: le fasi con le date, le scadenze per programma, gli inviti al portale, il censimento fino alla capienza del plafond e, alla chiusura, la baseline del portafoglio.",
   "campagna.nuova": "Nuova campagna",
   "campagna.tutte": "Tutte le campagne",
   "campagna.vuoto.title": "Nessuna campagna",
-  "campagna.vuoto.text": "Una campagna raccoglie le richieste di un esercizio e le mette in fila contro il plafond. Si crea dall'esercizio, si invitano le persone del business e si apre.",
+  "campagna.vuoto.text":
+    "Una campagna raccoglie le richieste di un esercizio e le mette in fila contro il plafond. Si crea dall'esercizio, si invitano le persone del business e si apre.",
   "campagna.esercizio": "Esercizio {year}",
   "campagna.richieste": { one: "{count} richiesta", other: "{count} richieste" },
   "campagna.faseCorrente": "Fase corrente",
@@ -39,7 +41,8 @@ export default {
   "campagna.form.gruppoAiuto": "Un campo della richiesta. Le scadenze e gli inviti si danno per questo gruppo.",
   "campagna.form.sottogruppo": "Poi per (per esempio lo stream)",
   "campagna.form.nessunGruppo": "Nessuno: un solo gruppo",
-  "campagna.form.nessunEsercizio": "Tutti gli esercizi hanno già la loro campagna. Un esercizio nuovo si crea da Finanza.",
+  "campagna.form.nessunEsercizio":
+    "Tutti gli esercizi hanno già la loro campagna. Un esercizio nuovo si crea da Finanza.",
   "campagna.form.crea": "Crea la campagna",
 
   "campagna.fase.dal": "dal {from} al {to}",
@@ -55,7 +58,8 @@ export default {
   "campagna.fasi.salva": "Salva le fasi",
 
   "campagna.scad.titolo": "Scadenze per gruppo",
-  "campagna.scad.aiuto": "La scadenza di una fase per un programma o uno stream. Sette giorni e un giorno prima, chi è stato invitato per quel gruppo e il demand management ricevono un sollecito se restano richieste incomplete.",
+  "campagna.scad.aiuto":
+    "La scadenza di una fase per un programma o uno stream. Sette giorni e un giorno prima, chi è stato invitato per quel gruppo e il demand management ricevono un sollecito se restano richieste incomplete.",
   "campagna.scad.nessuna": "Nessuna scadenza fissata.",
   "campagna.scad.tutti": "Tutti i gruppi",
   "campagna.scad.late": {
@@ -64,7 +68,10 @@ export default {
   },
   "campagna.scad.met": "Superata, niente di incompleto",
   "campagna.scad.upcoming": "In arrivo",
-  "campagna.scad.upcomingIncomplete": { one: "In arrivo: {count} richiesta incompleta", other: "In arrivo: {count} richieste incomplete" },
+  "campagna.scad.upcomingIncomplete": {
+    one: "In arrivo: {count} richiesta incompleta",
+    other: "In arrivo: {count} richieste incomplete",
+  },
   "campagna.scad.rimuovi": "Togli",
   "campagna.scad.togli": "Togli la scadenza di {name}",
   "campagna.scad.nuova": "Fissa una scadenza",
@@ -76,13 +83,15 @@ export default {
   "campagna.scad.fissa": "Fissa la scadenza",
 
   "campagna.cand.titolo": "Candidature per gruppo",
-  "campagna.cand.nessuna": "Nessuna richiesta nella campagna: portane dentro dalla sezione qui sotto, o apri la campagna e quelle del portale ci entrano da sole.",
+  "campagna.cand.nessuna":
+    "Nessuna richiesta nella campagna: portane dentro dalla sezione qui sotto, o apri la campagna e quelle del portale ci entrano da sole.",
   "campagna.cand.senzaGruppo": "Senza gruppo",
   "campagna.cand.dentroOltre": "{inside} dentro il plafond, {over} oltre",
   "campagna.cand.senzaStima": { one: "{count} senza stima", other: "{count} senza stima" },
 
   "campagna.inv.titolo": "Persone invitate al portale",
-  "campagna.inv.aiuto": "Chi è invitato riceve un avviso e vede nel portale la fascia della campagna con la scadenza del suo gruppo. «Nuova richiesta» ne precompila il gruppo.",
+  "campagna.inv.aiuto":
+    "Chi è invitato riceve un avviso e vede nel portale la fascia della campagna con la scadenza del suo gruppo. «Nuova richiesta» ne precompila il gruppo.",
   "campagna.inv.aiutoBozza": "Gli inviti si possono preparare ora: l'avviso parte quando la campagna si apre.",
   "campagna.inv.nessuno": "Nessuno è stato invitato.",
   "campagna.inv.tutti": "Nessun gruppo in particolare",
@@ -94,20 +103,26 @@ export default {
   "campagna.inv.invita": "Invita",
 
   "campagna.port.titolo": "Richieste da portare nella campagna",
-  "campagna.port.aiuto": "Le richieste ancora vive dell'esercizio che non fanno parte della campagna, per esempio quelle in triage, e quelle di un'altra campagna, che si spostano qui.",
+  "campagna.port.aiuto":
+    "Le richieste ancora vive dell'esercizio che non fanno parte della campagna, per esempio quelle in triage, e quelle di un'altra campagna, che si spostano qui.",
   "campagna.togli.titolo": "Richieste nella campagna",
   "campagna.togli.bottone": "Togli dalla campagna",
   "campagna.togli.apri": "Togli {key} dalla campagna",
-  "campagna.togli.conferma": "Togliere {key} dalla campagna? La richiesta resta nel portafoglio ma non conta più nel censimento né nelle scadenze di questa campagna. Puoi riportarla più sotto.",
+  "campagna.togli.conferma":
+    "Togliere {key} dalla campagna? La richiesta resta nel portafoglio ma non conta più nel censimento né nelle scadenze di questa campagna. Puoi riportarla più sotto.",
   "campagna.togli.si": "Sì, togli",
   "campagna.togli.annulla": "Annulla",
   "campagna.port.nessuna": "Non ci sono richieste fuori dalla campagna.",
   "campagna.port.sposta": "oggi in {name}",
   "campagna.port.portaScelte": { one: "Porta {count} richiesta scelta", other: "Porta le {count} richieste scelte" },
-  "campagna.port.portaTutte": { one: "Porta la richiesta senza campagna", other: "Porta tutte le {count} richieste senza campagna" },
+  "campagna.port.portaTutte": {
+    one: "Porta la richiesta senza campagna",
+    other: "Porta tutte le {count} richieste senza campagna",
+  },
 
   "campagna.ws.titolo": "Workshop",
-  "campagna.ws.aiuto": "Porta all'ordine del giorno di una seduta le richieste di un gruppo, come punti di informazione: sono i workshop della messa a punto. La valutazione della Design Authority si configura come tipo di valutazione sulla richiesta.",
+  "campagna.ws.aiuto":
+    "Porta all'ordine del giorno di una seduta le richieste di un gruppo, come punti di informazione: sono i workshop della messa a punto. La valutazione della Design Authority si configura come tipo di valutazione sulla richiesta.",
   "campagna.ws.seduta": "Seduta",
   "campagna.ws.scegli": "Scegli la seduta",
   "campagna.ws.gruppo": "Richieste del gruppo",
@@ -123,10 +138,14 @@ export default {
   "campagna.cens.resta": "Resta",
   "campagna.cens.senzaStima": "Senza stima",
   "campagna.cens.senzaStimaAiuto": "contano zero",
-  "campagna.cens.superate": { one: "{count} scadenza superata con richieste incomplete", other: "{count} scadenze superate con richieste incomplete" },
+  "campagna.cens.superate": {
+    one: "{count} scadenza superata con richieste incomplete",
+    other: "{count} scadenze superate con richieste incomplete",
+  },
   "campagna.cens.elenco": "Richieste in ordine di graduatoria",
   "campagna.cens.ordine": "Obbligatorie prima, poi per punteggio",
-  "campagna.cens.vuoto": "Nessuna richiesta in graduatoria: porta le richieste nella campagna dalla sezione Candidature e fanne uscire dalla Bozza.",
+  "campagna.cens.vuoto":
+    "Nessuna richiesta in graduatoria: porta le richieste nella campagna dalla sezione Candidature e fanne uscire dalla Bozza.",
   "campagna.cens.richiesta": "Richiesta",
   "campagna.cens.gruppo": "Gruppo",
   "campagna.cens.importo": "Importo",
@@ -141,11 +160,16 @@ export default {
   "campagna.cens.dentroTag": "Dentro",
   "campagna.cens.oltreTag": "Oltre",
   "campagna.cens.linea": "Linea del plafond: {plafond}. Sotto, le richieste restano fuori.",
-  "campagna.cens.fuori": { one: "{count} richiesta non ancora in graduatoria", other: "{count} richieste non ancora in graduatoria" },
-  "campagna.cens.fuoriAiuto": "Sono ancora in Bozza o in una fase che la graduatoria non considera: non contano nel plafond.",
+  "campagna.cens.fuori": {
+    one: "{count} richiesta non ancora in graduatoria",
+    other: "{count} richieste non ancora in graduatoria",
+  },
+  "campagna.cens.fuoriAiuto":
+    "Sono ancora in Bozza o in una fase che la graduatoria non considera: non contano nel plafond.",
 
   "campagna.base.titolo": "Baseline del portafoglio",
-  "campagna.base.aiuto": "La fotografia del censimento: richieste, posizione, importo e se stavano dentro la linea. Non si modifica: una nuova fotografia è una baseline nuova e la vecchia resta.",
+  "campagna.base.aiuto":
+    "La fotografia del censimento: richieste, posizione, importo e se stavano dentro la linea. Non si modifica: una nuova fotografia è una baseline nuova e la vecchia resta.",
   "campagna.base.nessuna": "Nessuna baseline.",
   "campagna.base.nessunaAperta": "Nessuna baseline ancora: la prima si scrive alla chiusura, oppure da qui.",
   "campagna.base.da": "di {name}",
@@ -158,11 +182,13 @@ export default {
   "campagna.base.scrivi": "Scrivi una nuova baseline",
 
   "campagna.chiudi.titolo": "Chiudi la campagna",
-  "campagna.chiudi.testo": "La chiusura scrive la baseline, cioè la fotografia del censimento di oggi, e non si può disfare. Le richieste non si spostano da sole.",
+  "campagna.chiudi.testo":
+    "La chiusura scrive la baseline, cioè la fotografia del censimento di oggi, e non si può disfare. Le richieste non si spostano da sole.",
   "campagna.chiudi.nota": "Nota sulla baseline (facoltativa)",
   "campagna.chiudi.sposta": "Le richieste oltre il plafond passano a",
   "campagna.chiudi.restano": "Restano dove sono",
-  "campagna.chiudi.spostaAiuto": "Passano solo quelle per cui il processo ha un passaggio valido, con la motivazione «Oltre il plafond della campagna {year}».",
+  "campagna.chiudi.spostaAiuto":
+    "Passano solo quelle per cui il processo ha un passaggio valido, con la motivazione «Oltre il plafond della campagna {year}».",
   "campagna.chiudi.conferma": "Chiudi e scrivi la baseline",
 
   "campagna.fascia.etichetta": "Campagna di demand",

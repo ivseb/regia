@@ -39,16 +39,33 @@ test("nuovo organo: obbligatori segnati, errore sotto il campo e «Dove intervie
   await expectNoHorizontalScroll(page);
 });
 
-test("finestre: si cambia giorno a una serie, con le prenotazioni, e si vede cosa cambia", async ({ page, playwright, baseURL }) => {
+test("finestre: si cambia giorno a una serie, con le prenotazioni, e si vede cosa cambia", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   const me = (await call(admin.req, "GET", "/api/v1/me")).active_tenant.member_id as string;
   const nome = uniq("Board finestre");
   const body = await call<{ id: string }>(admin.req, "POST", "/api/v1/governance/bodies", {
-    name: nome, kind: "architecture_board", chair_id: me, quorum: 1, members: [{ member_id: me }], bookable: true, slot_minutes: 30, outcome_days: 10,
+    name: nome,
+    kind: "architecture_board",
+    chair_id: me,
+    quorum: 1,
+    members: [{ member_id: me }],
+    bookable: true,
+    slot_minutes: 30,
+    outcome_days: 10,
   });
   const tra = new Date(Date.now() + 14 * 86_400_000);
   await call(admin.req, "POST", `/api/v1/governance/bodies/${body.id}/slots`, {
-    from: ymd(tra), weeks: 3, weekday: 2, time: "10:00", duration: 60, capacity: 2, location: "Sala Verdi",
+    from: ymd(tra),
+    weeks: 3,
+    weekday: 2,
+    time: "10:00",
+    duration: 60,
+    capacity: 2,
+    location: "Sala Verdi",
   });
   await login(page, "admin");
   await page.goto("/governance");
@@ -65,20 +82,33 @@ test("finestre: si cambia giorno a una serie, con le prenotazioni, e si vede cos
   await page.screenshot({ path: test.info().outputPath("sposta-serie-1440.png"), fullPage: true });
   await sposta.getByTestId("sposta-conferma").click();
   await expect(sezione.getByTestId("serie-spostata")).toContainText("spostate 3 finestre");
-  const lista = await call<{ items: { scheduled_at: string }[] }>(admin.req, "GET", `/api/v1/governance/slots?body=${body.id}`);
+  const lista = await call<{ items: { scheduled_at: string }[] }>(
+    admin.req,
+    "GET",
+    `/api/v1/governance/slots?body=${body.id}`,
+  );
   expect(lista.items).toHaveLength(3);
   for (const s of lista.items) expect(new Date(s.scheduled_at).getDay()).toBe(4);
   await expectNoHorizontalScroll(page);
 });
 
-test("due organi dello stesso tipo: «Riunisci questi organi» mostra cosa si sposta e li riunisce", async ({ page, playwright, baseURL }) => {
+test("due organi dello stesso tipo: «Riunisci questi organi» mostra cosa si sposta e li riunisce", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   const me = (await call(admin.req, "GET", "/api/v1/me")).active_tenant.member_id as string;
   const tipo = "doppio_" + Math.random().toString(36).slice(2, 8);
   const a = uniq("Organo uno");
   const b = uniq("Organo due");
   for (const name of [a, b]) {
-    await call(admin.req, "POST", "/api/v1/governance/bodies", { name, kind: tipo, chair_id: me, members: [{ member_id: me }] });
+    await call(admin.req, "POST", "/api/v1/governance/bodies", {
+      name,
+      kind: tipo,
+      chair_id: me,
+      members: [{ member_id: me }],
+    });
   }
   await login(page, "admin");
   await page.goto("/governance");
@@ -92,5 +122,10 @@ test("due organi dello stesso tipo: «Riunisci questi organi» mostra cosa si sp
   await doppi.getByTestId("riunisci-conferma").click();
   await expect(page.getByTestId("organi-riuniti")).toBeVisible();
   // Ne resta uno solo dei due: l'altro è archiviato.
-  await expect.poll(async () => (await page.locator("li", { hasText: a }).count()) + (await page.locator("li", { hasText: b }).count())).toBe(1);
+  await expect
+    .poll(
+      async () =>
+        (await page.locator("li", { hasText: a }).count()) + (await page.locator("li", { hasText: b }).count()),
+    )
+    .toBe(1);
 });

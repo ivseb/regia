@@ -5,7 +5,16 @@ import { CabEvidence } from "./cab/CabFile";
 import { useContext, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, call, portfolioApi, type BodyInput, type GovBody, type MeetingDetail, type MeetingStatus, type MeetingSummary } from "../api";
+import {
+  api,
+  call,
+  portfolioApi,
+  type BodyInput,
+  type GovBody,
+  type MeetingDetail,
+  type MeetingStatus,
+  type MeetingSummary,
+} from "../api";
 import { PageHeader, useMe } from "../shell";
 import { managesAll } from "../responsabiliApi";
 import { OwnerLine } from "./ResponsabiliUi";
@@ -22,8 +31,22 @@ import { SedutaAnnullata, SedutaAzioni, SedutaPannello } from "./comitati/Seduta
 import { CorreggiDecisione, CorrezioniStoria, lastRectification } from "./comitati/CorreggiDecisione";
 import { CondizioniInput, emptyCondition } from "./comitati/CondizioniInput";
 import { NonSposta } from "./comitati/NonSposta";
-import { AvvisoConflitto, ContestoPunto, RiepilogoConflitti, puntiConConflitto, roleName } from "./comitati/ContestoPunto";
-import { EsitiScopo, IntestazioneScopo, TipoPunto, esitoScopo, groupByPurpose, purposeOf, showHeads } from "./cab/AgendaPerScopo";
+import {
+  AvvisoConflitto,
+  ContestoPunto,
+  RiepilogoConflitti,
+  puntiConConflitto,
+  roleName,
+} from "./comitati/ContestoPunto";
+import {
+  EsitiScopo,
+  IntestazioneScopo,
+  TipoPunto,
+  esitoScopo,
+  groupByPurpose,
+  purposeOf,
+  showHeads,
+} from "./cab/AgendaPerScopo";
 import { Markdown } from "../markdown";
 import { PageMarkdown } from "../kbMarkdown";
 import { derogheApi, type RatifyItem } from "../derogheApi";
@@ -70,8 +93,14 @@ export function Governance() {
     return new Date(d.getFullYear(), d.getMonth(), 1);
   });
   const next = new Date(month.getFullYear(), month.getMonth() + 1, 1);
-  const meetings = useQuery({ queryKey: ["meetings", ymd(month)], queryFn: () => portfolioApi.meetings(ymd(month), ymd(next)) });
-  const upcoming = useQuery({ queryKey: ["meetings", "upcoming"], queryFn: () => portfolioApi.meetings(ymd(new Date())) });
+  const meetings = useQuery({
+    queryKey: ["meetings", ymd(month)],
+    queryFn: () => portfolioApi.meetings(ymd(month), ymd(next)),
+  });
+  const upcoming = useQuery({
+    queryKey: ["meetings", "upcoming"],
+    queryFn: () => portfolioApi.meetings(ymd(new Date())),
+  });
   // Il calendario si apre sul mese corrente; se è vuoto e c'è una seduta in programma più avanti,
   // si apre sul mese di quella (finché la persona non sceglie un mese da sé).
   const [touched, setTouched] = useState(false);
@@ -137,7 +166,9 @@ export function Governance() {
               <li key={b.id} className="flex flex-col gap-1 border-b border-hair py-2.5">
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <span className="text-[15px] font-semibold">{b.name}</span>
-                  {b.kind_name.trim().toLowerCase() !== b.name.trim().toLowerCase() && <span className="text-[12px] text-muted">{b.kind_name}</span>}
+                  {b.kind_name.trim().toLowerCase() !== b.name.trim().toLowerCase() && (
+                    <span className="text-[12px] text-muted">{b.kind_name}</span>
+                  )}
                   {b.archived && <span className="text-[12px] text-muted">{t("lavoro.governance.archived")}</span>}
                   {b.pending > 0 && (
                     <span className="font-mono text-[12px] font-semibold text-accent tabular">
@@ -145,7 +176,10 @@ export function Governance() {
                     </span>
                   )}
                   {(canAdmin || b.can_edit) && (
-                    <button className="ml-auto text-[12px] text-accent underline" onClick={() => setEditing(editing === b ? null : b)}>
+                    <button
+                      className="ml-auto text-[12px] text-accent underline"
+                      onClick={() => setEditing(editing === b ? null : b)}
+                    >
                       {editing === b ? t("lavoro.governance.close") : t("lavoro.governance.edit")}
                     </button>
                   )}
@@ -163,39 +197,62 @@ export function Governance() {
                   <span>
                     <span className="text-muted">{t("lavoro.governance.members")}</span>{" "}
                     <span className="tabular">
-                      {t("lavoro.governance.membersCount", { total: b.effective.length, voting: b.effective.filter((m) => m.voting).length })}
+                      {t("lavoro.governance.membersCount", {
+                        total: b.effective.length,
+                        voting: b.effective.filter((m) => m.voting).length,
+                      })}
                     </span>
-                    {b.groups.length > 0 && <span className="text-muted">{t("lavoro.governance.groupsList", { groups: b.groups.map((g) => g.name).join(", ") })}</span>}
+                    {b.groups.length > 0 && (
+                      <span className="text-muted">
+                        {t("lavoro.governance.groupsList", { groups: b.groups.map((g) => g.name).join(", ") })}
+                      </span>
+                    )}
                   </span>
                   <MembriAssenti body={b} />
                   <span>
-                    <span className="text-muted">{t("lavoro.governance.quorum")}</span> <span className="font-mono tabular">{b.quorum_required}</span>
+                    <span className="text-muted">{t("lavoro.governance.quorum")}</span>{" "}
+                    <span className="font-mono tabular">{b.quorum_required}</span>
                     {b.quorum == null && <span className="text-muted">{t("lavoro.governance.majority")}</span>}
                   </span>
                   <span>
-                    <span className="text-muted">{t("lavoro.governance.decision")}</span> {b.inline_decision ? t("lavoro.governance.decisionInline") : t("lavoro.governance.decisionAfter")}
+                    <span className="text-muted">{t("lavoro.governance.decision")}</span>{" "}
+                    {b.inline_decision ? t("lavoro.governance.decisionInline") : t("lavoro.governance.decisionAfter")}
                   </span>
                   <span>
-                    <span className="text-muted">{t("lavoro.governance.nextMeeting")}</span> {b.next_meeting ? dayTime(b.next_meeting) : "—"}
+                    <span className="text-muted">{t("lavoro.governance.nextMeeting")}</span>{" "}
+                    {b.next_meeting ? dayTime(b.next_meeting) : "—"}
                   </span>
                 </div>
                 {b.ratify_offsession && <DaRatificare bodyId={b.id} />}
                 {savedBody === b.id && editing !== b && (
-                  <p role="status" ref={(el) => el?.scrollIntoView({ block: "nearest" })} className="m-0 text-[13px] font-semibold text-ok" data-testid="organo-salvato">
+                  <p
+                    role="status"
+                    ref={(el) => el?.scrollIntoView({ block: "nearest" })}
+                    className="m-0 text-[13px] font-semibold text-ok"
+                    data-testid="organo-salvato"
+                  >
                     {t("lavoro.governance.body.saved", { name: b.name })}
                   </p>
                 )}
                 {editing === b && <BodyForm body={b} onDone={(id) => (setEditing(null), setSavedBody(id ?? null))} />}
                 {/* Dove interviene si legge a organo salvato e ogni volta che lo si riapre (A9). */}
                 {(savedBody === b.id || editing === b) && <DoveInterviene body={b} />}
-                {b.bookable && !b.archived && <FinestreOrgano key={`${b.id}:${savedBody === b.id}`} body={b} defaultOpen={savedBody === b.id} />}
+                {b.bookable && !b.archived && (
+                  <FinestreOrgano key={`${b.id}:${savedBody === b.id}`} body={b} defaultOpen={savedBody === b.id} />
+                )}
                 {(canAdmin || b.can_edit) && editing !== b && <ArchiviaOrgano body={b} />}
                 {editing === b && <UltimeModifiche area="governance" kind="governance_body" objectKey={b.id} />}
               </li>
             ))}
           </ul>
           {archivedCount > 0 && (
-            <button type="button" className="touch-44 self-start text-[12.5px] text-accent underline" aria-pressed={showArchived} onClick={() => setShowArchived(!showArchived)} data-testid="organi-mostra-archiviati">
+            <button
+              type="button"
+              className="touch-44 self-start text-[12.5px] text-accent underline"
+              aria-pressed={showArchived}
+              onClick={() => setShowArchived(!showArchived)}
+              data-testid="organi-mostra-archiviati"
+            >
               {showArchived ? t("organi.archivia.nascondi") : t("organi.archivia.mostra", { count: archivedCount })}
             </button>
           )}
@@ -210,13 +267,27 @@ export function Governance() {
           <SectionTitle
             aside={
               <span className="flex items-center gap-1">
-                <button className="btn px-2 py-0.5" aria-label={t("lavoro.governance.prevMonth")} onClick={() => { setTouched(true); setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1)); }}>
+                <button
+                  className="btn px-2 py-0.5"
+                  aria-label={t("lavoro.governance.prevMonth")}
+                  onClick={() => {
+                    setTouched(true);
+                    setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1));
+                  }}
+                >
                   ←
                 </button>
                 <span className="w-32 text-center text-[13px] font-semibold capitalize">
                   {fmtDate(month, { month: "long", year: "numeric" })}
                 </span>
-                <button className="btn px-2 py-0.5" aria-label={t("lavoro.governance.nextMonth")} onClick={() => { setTouched(true); setMonth(next); }}>
+                <button
+                  className="btn px-2 py-0.5"
+                  aria-label={t("lavoro.governance.nextMonth")}
+                  onClick={() => {
+                    setTouched(true);
+                    setMonth(next);
+                  }}
+                >
                   →
                 </button>
               </span>
@@ -232,7 +303,11 @@ export function Governance() {
           ) : (
             <MeetingList
               items={monthRest}
-              empty={nextMeeting ? t("lavoro.governance.noMeetingsNext", { when: dayTime(nextMeeting.scheduled_at) }) : t("lavoro.governance.noMeetings")}
+              empty={
+                nextMeeting
+                  ? t("lavoro.governance.noMeetingsNext", { when: dayTime(nextMeeting.scheduled_at) })
+                  : t("lavoro.governance.noMeetings")
+              }
             />
           )}
         </section>
@@ -269,9 +344,13 @@ function MonthGrid({ month, items }: { month: Date; items: MeetingSummary[] }) {
         return (
           <div key={i} className={`min-h-16 border-r border-b border-hair p-1.5 ${i % 7 >= 5 ? "bg-hair/25" : ""}`}>
             {d && (
-              <span className={`font-mono text-[11.5px] tabular ${iso === today ? "bg-accent px-1 font-semibold text-accent-fg" : "text-muted"}`}>{d}</span>
+              <span
+                className={`font-mono text-[11.5px] tabular ${iso === today ? "bg-accent px-1 font-semibold text-accent-fg" : "text-muted"}`}
+              >
+                {d}
+              </span>
             )}
-            {(d ? byDay.get(d) ?? [] : []).map((m) => (
+            {(d ? (byDay.get(d) ?? []) : []).map((m) => (
               <Link
                 key={m.id}
                 to="/governance/sedute/$id"
@@ -298,16 +377,23 @@ function MeetingList({ items, empty }: { items: MeetingSummary[]; empty: string 
     <ul className="m-0 flex list-none flex-col p-0">
       {items.map((m) => (
         <li key={m.id} className="border-b border-hair">
-          <Link to="/governance/sedute/$id" params={{ id: m.id }} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2 text-fg no-underline hover:bg-sel/50">
+          <Link
+            to="/governance/sedute/$id"
+            params={{ id: m.id }}
+            className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2 text-fg no-underline hover:bg-sel/50"
+          >
             <span className="w-36 shrink-0 font-mono text-[12.5px] tabular">{dayTime(m.scheduled_at)}</span>
             <span className="min-w-0 flex-1">
               {/* A8: una seduta senza titolo si chiama come il suo organo (la data sta già accanto). */}
-              <span className="font-semibold">{m.title.trim() || m.body}</span> {m.title.trim() && <span className="text-[12px] text-muted">{m.body}</span>}
+              <span className="font-semibold">{m.title.trim() || m.body}</span>{" "}
+              {m.title.trim() && <span className="text-[12px] text-muted">{m.body}</span>}
             </span>
             <span className="font-mono text-[12px] text-muted tabular">
               {t("lavoro.governance.decidedCount", { decided: m.decided, total: m.items })}
             </span>
-            <span className={`w-24 text-right text-[12px] ${m.status === "minuted" ? "font-semibold" : m.status === "cancelled" ? "text-muted" : "text-accent"}`}>
+            <span
+              className={`w-24 text-right text-[12px] ${m.status === "minuted" ? "font-semibold" : m.status === "cancelled" ? "text-muted" : "text-accent"}`}
+            >
               {t(MEETING_STATUS[m.status])}
             </span>
           </Link>
@@ -325,7 +411,8 @@ export function NewMeeting({ bodies, onDone }: { bodies: GovBody[]; onDone: () =
   const qc = useQueryClient();
   // L'organo di cui la persona è segretario (o presidente), non il primo dell'elenco (verifica per compiti, ondata 2).
   const meId = useMe().data?.active_tenant?.member_id;
-  const mine = (meId && (bodies.find((b) => b.secretary_id === meId) ?? bodies.find((b) => b.chair_id === meId))) || bodies[0];
+  const mine =
+    (meId && (bodies.find((b) => b.secretary_id === meId) ?? bodies.find((b) => b.chair_id === meId))) || bodies[0];
   const [body, setBody] = useState(mine?.id ?? "");
   const [title, setTitle] = useState("");
   const [when, setWhen] = useState("");
@@ -333,7 +420,15 @@ export function NewMeeting({ bodies, onDone }: { bodies: GovBody[]; onDone: () =
   const [link, setLink] = useState("");
   const [propose, setPropose] = useState(true);
   const create = useInvioUnico({
-    mutationFn: () => portfolioApi.createMeeting({ body_id: body, title, scheduled_at: new Date(when).toISOString(), location, link, propose }),
+    mutationFn: () =>
+      portfolioApi.createMeeting({
+        body_id: body,
+        title,
+        scheduled_at: new Date(when).toISOString(),
+        location,
+        link,
+        propose,
+      }),
     onSuccess: (m) => {
       qc.invalidateQueries({ queryKey: ["meetings"] });
       qc.invalidateQueries({ queryKey: ["bodies"] });
@@ -362,11 +457,22 @@ export function NewMeeting({ bodies, onDone }: { bodies: GovBody[]; onDone: () =
       </label>
       <label className="flex flex-col gap-1">
         <span className="label">{t("lavoro.governance.form.when")}</span>
-        <input className="field" type="datetime-local" required value={when} onChange={(e) => setWhen(e.target.value)} />
+        <input
+          className="field"
+          type="datetime-local"
+          required
+          value={when}
+          onChange={(e) => setWhen(e.target.value)}
+        />
       </label>
       <label className="flex flex-col gap-1">
         <span className="label">{t("lavoro.governance.form.title")}</span>
-        <input className="field" placeholder={sel ? t("lavoro.governance.form.titlePh", { name: sel.name }) : ""} value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input
+          className="field"
+          placeholder={sel ? t("lavoro.governance.form.titlePh", { name: sel.name }) : ""}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+        />
       </label>
       <label className="flex flex-col gap-1">
         <span className="label">{t("lavoro.governance.form.location")}</span>
@@ -374,11 +480,19 @@ export function NewMeeting({ bodies, onDone }: { bodies: GovBody[]; onDone: () =
       </label>
       <label className="flex flex-col gap-1">
         <span className="label">{t("lavoro.governance.form.link")}</span>
-        <input className="field" type="url" placeholder="https://" value={link} onChange={(e) => setLink(e.target.value)} />
+        <input
+          className="field"
+          type="url"
+          placeholder="https://"
+          value={link}
+          onChange={(e) => setLink(e.target.value)}
+        />
       </label>
       <label className="flex items-center gap-2 self-end pb-2">
         <input type="checkbox" checked={propose} onChange={(e) => setPropose(e.target.checked)} />
-        {sel && sel.pending > 0 ? t("lavoro.governance.form.proposePending", { count: sel.pending }) : t("lavoro.governance.form.propose")}
+        {sel && sel.pending > 0
+          ? t("lavoro.governance.form.proposePending", { count: sel.pending })
+          : t("lavoro.governance.form.propose")}
       </label>
       <div className="flex gap-2 md:col-span-2">
         <button className="btn btn-primary" disabled={create.isPending || !body || !when}>
@@ -400,7 +514,9 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
   const cab = useContext(CabContext);
   const catalog = useQuery({ queryKey: ["bodies", ...(cab ? ["cab"] : [])], queryFn: portfolioApi.bodies }).data;
   const kinds = catalog?.kinds ?? {};
-  const [groups, setGroups] = useState<Record<string, boolean>>(() => Object.fromEntries((body?.groups ?? []).map((g) => [g.group_id, g.voting])));
+  const [groups, setGroups] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries((body?.groups ?? []).map((g) => [g.group_id, g.voting])),
+  );
   const [name, setName] = useState(body?.name ?? "");
   // K22: il tipo di un organo nuovo parte vuoto e si sceglie (salvare lo chiede): «Altro organo» è un tipo come gli altri,
   // non il valore che resta quando nessuno ha guardato il campo.
@@ -445,7 +561,10 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
     },
   });
   // Un utente di servizio (la pipeline) non siede in un organo; se c'è già si vede, così si può togliere.
-  const list = people.data?.items.filter((m) => m.member_type !== "requester" && (!m.service || m.id in members || m.id === chair || m.id === secretary)) ?? [];
+  const list =
+    people.data?.items.filter(
+      (m) => m.member_type !== "requester" && (!m.service || m.id in members || m.id === chair || m.id === secretary),
+    ) ?? [];
   return (
     <form
       className="mt-2 flex flex-col gap-3 border-l-2 border-accent pl-3"
@@ -456,7 +575,9 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
         const manca = !name.trim() ? "name" : !chair ? "chair" : !kind ? "kind" : null;
         setMissing(manca);
         if (manca) {
-          document.getElementById(manca === "name" ? "organo-nome" : manca === "chair" ? "organo-presidente" : "organo-tipo")?.focus();
+          document
+            .getElementById(manca === "name" ? "organo-nome" : manca === "chair" ? "organo-presidente" : "organo-tipo")
+            ?.focus();
           return;
         }
         save.mutate();
@@ -465,7 +586,8 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <label className="flex flex-col gap-1">
           <span className="label">
-            {t("lavoro.governance.body.name")} <span className="font-normal normal-case text-muted">· {t("organi.form.obbligatorio")}</span>
+            {t("lavoro.governance.body.name")}{" "}
+            <span className="font-normal normal-case text-muted">· {t("organi.form.obbligatorio")}</span>
           </span>
           <input
             id="organo-nome"
@@ -484,7 +606,8 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
         </label>
         <label className="flex flex-col gap-1">
           <span className="label">
-            {t("lavoro.governance.body.type")} <span className="font-normal normal-case text-muted">· {t("organi.form.obbligatorio")}</span>
+            {t("lavoro.governance.body.type")}{" "}
+            <span className="font-normal normal-case text-muted">· {t("organi.form.obbligatorio")}</span>
           </span>
           <Select
             id="organo-tipo"
@@ -510,11 +633,17 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
         </label>
         <label className="flex flex-col gap-1">
           <span className="label">{t("lavoro.governance.body.quorum")}</span>
-          <input className="field tabular" inputMode="numeric" value={quorum} onChange={(e) => setQuorum(e.target.value)} />
+          <input
+            className="field tabular"
+            inputMode="numeric"
+            value={quorum}
+            onChange={(e) => setQuorum(e.target.value)}
+          />
         </label>
         <label className="flex flex-col gap-1">
           <span className="label">
-            {t("lavoro.governance.chair")} <span className="font-normal normal-case text-muted">· {t("organi.form.obbligatorio")}</span>
+            {t("lavoro.governance.chair")}{" "}
+            <span className="font-normal normal-case text-muted">· {t("organi.form.obbligatorio")}</span>
           </span>
           <EntitySelect
             id="organo-presidente"
@@ -536,20 +665,31 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
         </label>
         <label className="flex flex-col gap-1">
           <span className="label">{t("lavoro.governance.secretary")}</span>
-          <EntitySelect kind="member" filter={(o) => !o.requester} noneLabel="—" className="field" value={secretary} onChange={(v) => setSecretary(v)} />
+          <EntitySelect
+            kind="member"
+            filter={(o) => !o.requester}
+            noneLabel="—"
+            className="field"
+            value={secretary}
+            onChange={(v) => setSecretary(v)}
+          />
         </label>
       </div>
       <label className="flex items-start gap-2">
         <input type="checkbox" className="mt-1" checked={inline} onChange={(e) => setInline(e.target.checked)} />
         <span className="flex flex-col">
           <span>{t("lavoro.governance.body.inline")}</span>
-          <span className="text-[12.5px] text-muted">
-            {t("lavoro.governance.body.inlineHint")}
-          </span>
+          <span className="text-[12.5px] text-muted">{t("lavoro.governance.body.inlineHint")}</span>
         </span>
       </label>
       <label className="flex items-start gap-2">
-        <input type="checkbox" className="mt-1" checked={autoAgenda} onChange={(e) => setAutoAgenda(e.target.checked)} data-testid="ordine-automatico" />
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={autoAgenda}
+          onChange={(e) => setAutoAgenda(e.target.checked)}
+          data-testid="ordine-automatico"
+        />
         <span className="flex flex-col">
           <span>{t("cab.organo.automatico")}</span>
           <span className="text-[12.5px] text-muted">{t("cab.organo.automaticoAiuto")}</span>
@@ -558,12 +698,25 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
       {autoAgenda && (
         <label className="flex max-w-xs flex-col gap-1">
           <span className="label">{t("cab.organo.campione")}</span>
-          <input type="number" min={0} max={50} className="field w-24 font-mono" value={sampleSize} onChange={(e) => setSampleSize(e.target.value)} />
+          <input
+            type="number"
+            min={0}
+            max={50}
+            className="field w-24 font-mono"
+            value={sampleSize}
+            onChange={(e) => setSampleSize(e.target.value)}
+          />
           <span className="text-[12.5px] text-muted">{t("cab.organo.campioneAiuto")}</span>
         </label>
       )}
       <label className="flex items-start gap-2">
-        <input type="checkbox" className="mt-1" checked={ratify} onChange={(e) => setRatify(e.target.checked)} data-testid="organo-ratifica" />
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={ratify}
+          onChange={(e) => setRatify(e.target.checked)}
+          data-testid="organo-ratifica"
+        />
         <span className="flex flex-col">
           <span>{t("deroghe.ratifica.setting")}</span>
           <span className="text-[12.5px] text-muted">{t("deroghe.ratifica.settingHint")}</span>
@@ -612,9 +765,7 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
       {(catalog?.groups.length ?? 0) > 0 && (
         <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
           <legend className="label pb-1">{t("lavoro.governance.body.groups")}</legend>
-          <p className="m-0 pb-1 text-[12.5px] text-muted">
-            {t("lavoro.governance.body.groupsHint")}
-          </p>
+          <p className="m-0 pb-1 text-[12.5px] text-muted">{t("lavoro.governance.body.groupsHint")}</p>
           <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
             {catalog?.groups.map((g) => {
               const on = g.id in groups;
@@ -639,7 +790,11 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
                   </label>
                   {on && (
                     <label className="flex items-center gap-1 text-[12px] text-muted">
-                      <input type="checkbox" checked={groups[g.id] !== false} onChange={(e) => setGroups((s) => ({ ...s, [g.id]: e.target.checked }))} />
+                      <input
+                        type="checkbox"
+                        checked={groups[g.id] !== false}
+                        onChange={(e) => setGroups((s) => ({ ...s, [g.id]: e.target.checked }))}
+                      />
                       {t("lavoro.governance.body.groupVote")}
                     </label>
                   )}
@@ -651,7 +806,10 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
       )}
       {body && body.effective.some((m) => m.via_group) && (
         <p className="m-0 text-[12.5px] text-muted">
-          {t("lavoro.governance.body.sitting", { count: body.effective.length, viaGroup: body.effective.filter((m) => m.via_group).length })}
+          {t("lavoro.governance.body.sitting", {
+            count: body.effective.length,
+            viaGroup: body.effective.filter((m) => m.via_group).length,
+          })}
         </p>
       )}
       <div className="flex gap-2">
@@ -671,25 +829,29 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
 // Dettaglio della seduta
 // ---------------------------------------------------------------------------
 
-export function MeetingPage({ id, cab = false }: { id:string; cab?:boolean }) {
-  return <CabContext.Provider value={cab}><Session id={id} cab={cab}/></CabContext.Provider>;
+export function MeetingPage({ id, cab = false }: { id: string; cab?: boolean }) {
+  return (
+    <CabContext.Provider value={cab}>
+      <Session id={id} cab={cab} />
+    </CabContext.Provider>
+  );
 }
 
-function Session({ id, cab }: { id: string; cab:boolean }) {
+function Session({ id, cab }: { id: string; cab: boolean }) {
   const t = useT();
   const portfolioApi = useMeetingApi();
   const qc = useQueryClient();
-  const memberId=useMe().data?.active_tenant?.member_id;
+  const memberId = useMe().data?.active_tenant?.member_id;
   const key = ["meeting", id, ...(cab ? ["cab"] : [])];
   const mt = useQuery({ queryKey: key, queryFn: () => portfolioApi.meeting(id) });
   const [mode, setMode] = useState<"" | "edit" | "start" | "cancel">("");
   const set = (m: MeetingDetail) => {
     qc.setQueryData(key, m);
-    qc.invalidateQueries({queryKey:["cab-file"]});
-    qc.invalidateQueries({queryKey:["cab-inbox"]});
-    qc.invalidateQueries({queryKey:["to-ratify"]});
-    qc.invalidateQueries({queryKey:["change"]});
-    qc.invalidateQueries({queryKey:["todo"]});
+    qc.invalidateQueries({ queryKey: ["cab-file"] });
+    qc.invalidateQueries({ queryKey: ["cab-inbox"] });
+    qc.invalidateQueries({ queryKey: ["to-ratify"] });
+    qc.invalidateQueries({ queryKey: ["change"] });
+    qc.invalidateQueries({ queryKey: ["todo"] });
     qc.invalidateQueries({ queryKey: ["meetings"] });
     qc.invalidateQueries({ queryKey: ["bodies"] });
     qc.invalidateQueries({ queryKey: ["search"] });
@@ -697,14 +859,22 @@ function Session({ id, cab }: { id: string; cab:boolean }) {
     qc.invalidateQueries({ queryKey: ["element"] });
   };
   const status = useMutation({ mutationFn: (s: MeetingStatus) => portfolioApi.meetingStatus(id, s), onSuccess: set });
-  const compose = useMutation({mutationFn: () => cabSession.compose(id), onSuccess:set});
-  if (mt.error) return <div className="p-4 md:p-7"><ErrorNote error={mt.error} /></div>;
+  const compose = useMutation({ mutationFn: () => cabSession.compose(id), onSuccess: set });
+  if (mt.error)
+    return (
+      <div className="p-4 md:p-7">
+        <ErrorNote error={mt.error} />
+      </div>
+    );
   if (!mt.data) return null;
   const m: MeetingMore = mt.data;
   const d = new Date(m.scheduled_at);
-  const when = t("lavoro.governance.when", { date: fmtDate(d, { weekday: "long", day: "numeric", month: "long", year: "numeric" }), time: `${pad(d.getHours())}:${pad(d.getMinutes())}` });
-  const officer=!!memberId && (memberId===m.chair_id||memberId===m.secretary_id);
-  const attendee=m.attendance.find(a=>a.member_id===memberId);
+  const when = t("lavoro.governance.when", {
+    date: fmtDate(d, { weekday: "long", day: "numeric", month: "long", year: "numeric" }),
+    time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+  });
+  const officer = !!memberId && (memberId === m.chair_id || memberId === m.secretary_id);
+  const attendee = m.attendance.find((a) => a.member_id === memberId);
   const idx = STEPS.indexOf(m.status);
   const decided = m.items.filter((i) => i.outcome).length;
 
@@ -713,7 +883,15 @@ function Session({ id, cab }: { id: string; cab:boolean }) {
       <PageHeader
         path={t("lavoro.governance.meetingPath", { body: m.body.toLowerCase() })}
         title={m.title.trim() || `${m.body} · ${dayTime(m.scheduled_at).split(" · ")[0]}`}
-        actions={<SedutaAzioni m={m} mode={mode} setMode={setMode} convene={() => status.mutate("convened")} pending={status.isPending} />}
+        actions={
+          <SedutaAzioni
+            m={m}
+            mode={mode}
+            setMode={setMode}
+            convene={() => status.mutate("convened")}
+            pending={status.isPending}
+          />
+        }
       />
       <div className="flex flex-col gap-1.5 px-4 md:px-7">
         <p className="m-0 flex flex-wrap gap-x-3 text-[13px]">
@@ -731,7 +909,10 @@ function Session({ id, cab }: { id: string; cab:boolean }) {
             <SedutaAnnullata m={m} />
           </>
         ) : (
-          <span className="flex max-w-xl flex-col gap-1" aria-label={t("lavoro.governance.statusAria", { status: t(MEETING_STATUS[m.status]) })}>
+          <span
+            className="flex max-w-xl flex-col gap-1"
+            aria-label={t("lavoro.governance.statusAria", { status: t(MEETING_STATUS[m.status]) })}
+          >
             <span className="flex gap-0.5" aria-hidden="true">
               {STEPS.map((s, i) => (
                 <span key={s} className={`h-1.5 flex-1 ${i < idx ? "bg-fg" : i === idx ? "bg-accent" : "bg-hair"}`} />
@@ -746,26 +927,61 @@ function Session({ id, cab }: { id: string; cab:boolean }) {
             </span>
           </span>
         )}
-        {cab && <section data-testid="cab-role" className="my-2 flex min-w-0 flex-col gap-1 rounded-lg bg-sel p-3 text-sm [overflow-wrap:anywhere]">
-          <strong>{m.status==="minuted"||m.status==="cancelled"?t("scala.past"):
-            m.can_decide?t(officer?"scala.official":"scala.asAdmin"):t(attendee?.voting?"scala.voter":"scala.reader")}</strong>
-          <div>{t("lavoro.governance.chair")} · {m.chair||t("scala.unspecified")}{m.secretary&&"  ·  "+t("lavoro.governance.secretary")+" · "+m.secretary}</div>
-          {m.status==="held"&&<span>{t("scala.attendance",{count:m.quorum.present,required:m.quorum.required})}</span>}
-          {(m.status==="planned"||m.status==="convened")&&<span>{t("scala.before")}</span>}
-        </section>}
-        {cab && <div className="flex flex-wrap items-center gap-3">
-          <Link to="/change/cab">{t("rilasci.desk.cab")}</Link>
-          {m.can_manage && (m.status === "planned" || m.status === "convened") && <button className="btn" disabled={compose.isPending} onClick={() => compose.mutate()}>{t("rilasci.desk.compose")}</button>}
-          {m.status==="held" && !m.quorum.reached && <span className="text-flag">{t("rilasci.desk.noQuorum")}</span>}
-          <ErrorNote error={compose.error} />
-        </div>}
+        {cab && (
+          <section
+            data-testid="cab-role"
+            className="my-2 flex min-w-0 flex-col gap-1 rounded-lg bg-sel p-3 text-sm [overflow-wrap:anywhere]"
+          >
+            <strong>
+              {m.status === "minuted" || m.status === "cancelled"
+                ? t("scala.past")
+                : m.can_decide
+                  ? t(officer ? "scala.official" : "scala.asAdmin")
+                  : t(attendee?.voting ? "scala.voter" : "scala.reader")}
+            </strong>
+            <div>
+              {t("lavoro.governance.chair")} · {m.chair || t("scala.unspecified")}
+              {m.secretary && "  ·  " + t("lavoro.governance.secretary") + " · " + m.secretary}
+            </div>
+            {m.status === "held" && (
+              <span>{t("scala.attendance", { count: m.quorum.present, required: m.quorum.required })}</span>
+            )}
+            {(m.status === "planned" || m.status === "convened") && <span>{t("scala.before")}</span>}
+          </section>
+        )}
+        {cab && (
+          <div className="flex flex-wrap items-center gap-3">
+            <Link to="/change/cab">{t("rilasci.desk.cab")}</Link>
+            {m.can_manage && (m.status === "planned" || m.status === "convened") && (
+              <button className="btn" disabled={compose.isPending} onClick={() => compose.mutate()}>
+                {t("rilasci.desk.compose")}
+              </button>
+            )}
+            {m.status === "held" && !m.quorum.reached && (
+              <span className="text-flag">{t("rilasci.desk.noQuorum")}</span>
+            )}
+            <ErrorNote error={compose.error} />
+          </div>
+        )}
         <ErrorNote error={status.error} />
-        <SedutaPannello key={`${m.scheduled_at}|${m.title}|${m.location}|${m.link}`} m={m} mode={mode} setMode={setMode} onDone={set} />
+        <SedutaPannello
+          key={`${m.scheduled_at}|${m.title}|${m.location}|${m.link}`}
+          m={m}
+          mode={mode}
+          setMode={setMode}
+          onDone={set}
+        />
       </div>
       <div className="flex flex-wrap gap-x-10 gap-y-7 px-4 py-6 md:px-7">
         <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-6">
           <section className="flex flex-col gap-2">
-            <SectionTitle aside={<span className="font-mono text-[12px] text-muted tabular">{t("lavoro.governance.decidedCount", { decided, total: m.items.length })}</span>}>
+            <SectionTitle
+              aside={
+                <span className="font-mono text-[12px] text-muted tabular">
+                  {t("lavoro.governance.decidedCount", { decided, total: m.items.length })}
+                </span>
+              }
+            >
               {t("lavoro.governance.agenda")}
             </SectionTitle>
             {m.items.length === 0 && <p className="m-0 text-muted">{t("lavoro.governance.noAgenda")}</p>}
@@ -778,7 +994,14 @@ function Session({ id, cab }: { id: string; cab:boolean }) {
                   {showHeads(gruppi) && <IntestazioneScopo purpose={g.purpose} count={g.items.length} />}
                   <ol className="m-0 flex list-none flex-col p-0">
                     {g.items.map((it, i) => (
-                      <AgendaRow key={it.element_id} m={m} it={it} n={g.first + i} onDone={set} conflictCompact={puntiConConflitto(m.items) >= 2} />
+                      <AgendaRow
+                        key={it.element_id}
+                        m={m}
+                        it={it}
+                        n={g.first + i}
+                        onDone={set}
+                        conflictCompact={puntiConConflitto(m.items) >= 2}
+                      />
                     ))}
                   </ol>
                 </div>
@@ -797,7 +1020,19 @@ function Session({ id, cab }: { id: string; cab:boolean }) {
   );
 }
 
-function AgendaRow({ m, it, n, onDone, conflictCompact = false }: { m: MeetingMore; it: AgendaItemMore; n: number; onDone: (m: MeetingDetail) => void; conflictCompact?: boolean }) {
+function AgendaRow({
+  m,
+  it,
+  n,
+  onDone,
+  conflictCompact = false,
+}: {
+  m: MeetingMore;
+  it: AgendaItemMore;
+  n: number;
+  onDone: (m: MeetingDetail) => void;
+  conflictCompact?: boolean;
+}) {
   const t = useT();
   const [mode, setMode] = useState<string | null>(null);
   const [note, setNote] = useState("");
@@ -809,10 +1044,22 @@ function AgendaRow({ m, it, n, onDone, conflictCompact = false }: { m: MeetingMo
   const conflicts = it.conflicts ?? [];
   const portfolioApi = useMeetingApi();
   const me = useMe();
-  const file = it.type === "change" && pathOn(me.data,"/change/cab") && ["cab","cab_emergency","cab_emergenza"].includes(m.body_kind);
-  const [version,setVersion] = useState<string>();
+  const file =
+    it.type === "change" &&
+    pathOn(me.data, "/change/cab") &&
+    ["cab", "cab_emergency", "cab_emergenza"].includes(m.body_kind);
+  const [version, setVersion] = useState<string>();
   const decide = useMutation({
-    mutationFn: (decision: string) => portfolioApi.decide(m.id, it.key, decision, note, decision === "approved_with_conditions" ? conditions : [], conflicts.length > 0, version),
+    mutationFn: (decision: string) =>
+      portfolioApi.decide(
+        m.id,
+        it.key,
+        decision,
+        note,
+        decision === "approved_with_conditions" ? conditions : [],
+        conflicts.length > 0,
+        version,
+      ),
     onSuccess: (data) => {
       setMode(null);
       setAsk(null);
@@ -839,25 +1086,49 @@ function AgendaRow({ m, it, n, onDone, conflictCompact = false }: { m: MeetingMo
             <span className="font-mono text-accent">{it.key}</span>
             <span className="text-muted">{it.state}</span>
             {it.amount_cents != null && <span className="font-mono tabular">{moneyExact(it.amount_cents)}</span>}
-            {it.score != null && <span className="font-mono text-muted tabular">{t("lavoro.governance.score", { score: fmtScore(it.score) })}</span>}
-            {it.is_mandatory && <span className="border border-flag px-1 text-[10.5px] font-semibold text-flag">{t("lavoro.governance.mandatory")}</span>}
-            {it.step_active && !it.outcome && <span className="text-accent">{t("lavoro.governance.waitingBoard")}</span>}
+            {it.score != null && (
+              <span className="font-mono text-muted tabular">
+                {t("lavoro.governance.score", { score: fmtScore(it.score) })}
+              </span>
+            )}
+            {it.is_mandatory && (
+              <span className="border border-flag px-1 text-[10.5px] font-semibold text-flag">
+                {t("lavoro.governance.mandatory")}
+              </span>
+            )}
+            {it.step_active && !it.outcome && (
+              <span className="text-accent">{t("lavoro.governance.waitingBoard")}</span>
+            )}
             {it.proposed && <span className="text-muted">{t("lavoro.governance.proposed")}</span>}
             <TipoPunto type={it.type} typeName={it.type_name} itemKey={it.key} />
           </span>
           {/* C37: che cosa si chiede di decidere e di che cosa si tratta, senza aprire la richiesta. */}
-          {it.ask && <span className="text-[13px] font-semibold" data-testid="punto-domanda">{t("comitato.item.ask", { ask: it.ask })}</span>}
-          {it.summary && <span className="text-[12.5px] break-words text-muted" data-testid="punto-sintesi">{it.summary}</span>}
+          {it.ask && (
+            <span className="text-[13px] font-semibold" data-testid="punto-domanda">
+              {t("comitato.item.ask", { ask: it.ask })}
+            </span>
+          )}
+          {it.summary && (
+            <span className="text-[12.5px] break-words text-muted" data-testid="punto-sintesi">
+              {it.summary}
+            </span>
+          )}
         </span>
         {outcome ? (
-          <span className={`shrink-0 border px-1.5 py-0.5 text-[12px] font-semibold ${good ? "border-fg bg-fg text-bg" : outcome === "informational" ? "border-muted text-muted" : "border-danger text-danger"}`}>
+          <span
+            className={`shrink-0 border px-1.5 py-0.5 text-[12px] font-semibold ${good ? "border-fg bg-fg text-bg" : outcome === "informational" ? "border-muted text-muted" : "border-danger text-danger"}`}
+          >
             {t(esitoScopo(it.purpose, outcome) ?? OUTCOMES[outcome])}
             {rect && <span className="font-normal"> · {t("comitati.correggi.rettificata")}</span>}
           </span>
         ) : (
           m.can_manage &&
           m.status !== "minuted" && (
-            <button className="shrink-0 text-[12px] text-muted underline hover:text-danger" disabled={remove.isPending} onClick={() => remove.mutate()}>
+            <button
+              className="shrink-0 text-[12px] text-muted underline hover:text-danger"
+              disabled={remove.isPending}
+              onClick={() => remove.mutate()}
+            >
               {t("lavoro.governance.remove")}
             </button>
           )
@@ -870,7 +1141,9 @@ function AgendaRow({ m, it, n, onDone, conflictCompact = false }: { m: MeetingMo
         <div className="flex flex-col gap-0.5 pl-9 text-[12.5px] text-muted">
           {it.conditions && <span>{t("lavoro.governance.conditionsIs", { conditions: it.conditions }).trim()}</span>}
           {it.note && <Markdown text={it.note} />}
-          {it.decided_by && <span>{t("lavoro.governance.recordedBy", { name: it.decided_by }).replace(/^\s*·\s*/, "")}</span>}
+          {it.decided_by && (
+            <span>{t("lavoro.governance.recordedBy", { name: it.decided_by }).replace(/^\s*·\s*/, "")}</span>
+          )}
         </div>
       )}
       {it.outcome && (
@@ -884,9 +1157,16 @@ function AgendaRow({ m, it, n, onDone, conflictCompact = false }: { m: MeetingMo
         <div className="flex flex-col gap-2 pl-9">
           <NonSposta it={it} />
           {ask ? (
-            <div className="flex flex-col gap-2 border border-flag p-2" role="alertdialog" aria-label={t("governance.sedute.conflict.title")} data-testid="conferma-conflitto">
+            <div
+              className="flex flex-col gap-2 border border-flag p-2"
+              role="alertdialog"
+              aria-label={t("governance.sedute.conflict.title")}
+              data-testid="conferma-conflitto"
+            >
               <p className="m-0 text-[12.5px]">
-                {t("governance.sedute.conflict.confirmText", { names: conflicts.map((c) => `${c.name} (${roleName(c, t)})`).join(", ") })}
+                {t("governance.sedute.conflict.confirmText", {
+                  names: conflicts.map((c) => `${c.name} (${roleName(c, t)})`).join(", "),
+                })}
               </p>
               <div className="flex gap-2">
                 <button className="btn btn-primary" disabled={decide.isPending} onClick={() => decide.mutate(ask)}>
@@ -898,27 +1178,49 @@ function AgendaRow({ m, it, n, onDone, conflictCompact = false }: { m: MeetingMo
               </div>
             </div>
           ) : !mode && purposeOf(it.purpose) !== "decisione" ? (
-            <EsitiScopo purpose={purposeOf(it.purpose)} quorumReached={m.quorum.reached} pending={decide.isPending} attempt={attempt} setMode={setMode} />
+            <EsitiScopo
+              purpose={purposeOf(it.purpose)}
+              quorumReached={m.quorum.reached}
+              pending={decide.isPending}
+              attempt={attempt}
+              setMode={setMode}
+            />
           ) : !mode ? (
             <div className="decisioni">
-              <button className="btn btn-primary py-1.5" disabled={decide.isPending || !m.quorum.reached} onClick={() => attempt("approved")}>
+              <button
+                className="btn btn-primary py-1.5"
+                disabled={decide.isPending || !m.quorum.reached}
+                onClick={() => attempt("approved")}
+              >
                 {t("lavoro.governance.approve")}
               </button>
-              <button className="btn py-1.5" disabled={!m.quorum.reached} onClick={() => setMode("approved_with_conditions")}>
+              <button
+                className="btn py-1.5"
+                disabled={!m.quorum.reached}
+                onClick={() => setMode("approved_with_conditions")}
+              >
                 {t("lavoro.governance.withConditions")}
               </button>
               <button className="btn py-1.5" disabled={!m.quorum.reached} onClick={() => setMode("deferred")}>
                 {t("lavoro.governance.defer")}
               </button>
-              <button className="btn btn-danger py-1.5" disabled={!m.quorum.reached} onClick={() => setMode("rejected")}>
+              <button
+                className="btn btn-danger py-1.5"
+                disabled={!m.quorum.reached}
+                onClick={() => setMode("rejected")}
+              >
                 {t("lavoro.governance.reject")}
               </button>
               <button className="btn py-1.5" disabled={decide.isPending} onClick={() => setMode("informational")}>
                 {t("lavoro.governance.acknowledge")}
               </button>
-              {!m.quorum.reached && <span className="self-center text-[12px] text-danger">{t("lavoro.governance.noQuorum")}</span>}
+              {!m.quorum.reached && (
+                <span className="self-center text-[12px] text-danger">{t("lavoro.governance.noQuorum")}</span>
+              )}
               {/* C38: «Respingi la chiude» è vero solo quando il punto decide un passo dell'iter; altrimenti resta agli atti. */}
-              <p className="m-0 basis-full text-[12px] text-muted">{t(it.step_active ? "accordatura2.a.deferExplain" : "accordatura2.a.deferExplainAtti")}</p>
+              <p className="m-0 basis-full text-[12px] text-muted">
+                {t(it.step_active ? "accordatura2.a.deferExplain" : "accordatura2.a.deferExplainAtti")}
+              </p>
             </div>
           ) : (
             <form
@@ -930,12 +1232,26 @@ function AgendaRow({ m, it, n, onDone, conflictCompact = false }: { m: MeetingMo
             >
               {mode === "approved_with_conditions" && <CondizioniInput value={conditions} onChange={setConditions} />}
               <label className="flex flex-col gap-1">
-                <span className="label">{mode === "rejected" || mode === "deferred" ? t("lavoro.governance.reason") : t("lavoro.governance.notes")}</span>
-                <textarea className="field min-h-14" required={mode === "rejected" || mode === "deferred"} value={note} onChange={(e) => setNote(e.target.value)} />
+                <span className="label">
+                  {mode === "rejected" || mode === "deferred"
+                    ? t("lavoro.governance.reason")
+                    : t("lavoro.governance.notes")}
+                </span>
+                <textarea
+                  className="field min-h-14"
+                  required={mode === "rejected" || mode === "deferred"}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                />
               </label>
               <div className="flex gap-2">
-                <button className={`btn ${mode === "rejected" ? "btn-danger" : "btn-primary"}`} disabled={decide.isPending}>
-                  {t("lavoro.governance.record", { outcome: t(esitoScopo(it.purpose, mode) ?? OUTCOMES[mode] ?? "lavoro.governance.outcome.approved") })}
+                <button
+                  className={`btn ${mode === "rejected" ? "btn-danger" : "btn-primary"}`}
+                  disabled={decide.isPending}
+                >
+                  {t("lavoro.governance.record", {
+                    outcome: t(esitoScopo(it.purpose, mode) ?? OUTCOMES[mode] ?? "lavoro.governance.outcome.approved"),
+                  })}
                 </button>
                 <button type="button" className="btn" onClick={() => setMode(null)}>
                   {t("lavoro.governance.cancel")}
@@ -953,7 +1269,7 @@ function AgendaRow({ m, it, n, onDone, conflictCompact = false }: { m: MeetingMo
 
 function Proposals({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) => void }) {
   const t = useT();
-  const portfolioApi=useMeetingApi();
+  const portfolioApi = useMeetingApi();
   const [ref, setRef] = useState("");
   // C39: dopo l'aggiunta si dice se i membri sono stati avvisati e quanti.
   const [added, setAdded] = useState<string | null>(null);
@@ -961,7 +1277,13 @@ function Proposals({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail)
     mutationFn: (key: string) => portfolioApi.addItem(m.id, key),
     onSuccess: (d) => {
       setRef("");
-      setAdded(d.status === "convened" ? ((d.notified ?? 0) > 0 ? t("comitato.agenda.addedNotified", { count: d.notified ?? 0 }) : t("comitato.agenda.addedNobody")) : t("comitato.agenda.addedLater"));
+      setAdded(
+        d.status === "convened"
+          ? (d.notified ?? 0) > 0
+            ? t("comitato.agenda.addedNotified", { count: d.notified ?? 0 })
+            : t("comitato.agenda.addedNobody")
+          : t("comitato.agenda.addedLater"),
+      );
       onDone(d);
     },
   });
@@ -976,12 +1298,18 @@ function Proposals({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail)
                 <span className="font-mono text-[12px] text-accent">{p.key}</span>
                 <span className="min-w-0 flex-1 break-words">
                   {p.title}
-                  {p.type && p.type !== "business_request" && <span className="ml-2 text-[11.5px] text-muted">{p.type_name}</span>}
+                  {p.type && p.type !== "business_request" && (
+                    <span className="ml-2 text-[11.5px] text-muted">{p.type_name}</span>
+                  )}
                   {(p.fields ?? []).length > 0 && (
-                    <span className="block text-[12px] text-muted">{(p.fields ?? []).map((f) => `${f.name}: ${f.value}`).join(" · ")}</span>
+                    <span className="block text-[12px] text-muted">
+                      {(p.fields ?? []).map((f) => `${f.name}: ${f.value}`).join(" · ")}
+                    </span>
                   )}
                 </span>
-                {p.type === "business_request" || !p.type ? <span className="font-mono text-[12px] tabular">{moneyExact(p.amount_cents)}</span> : null}
+                {p.type === "business_request" || !p.type ? (
+                  <span className="font-mono text-[12px] tabular">{moneyExact(p.amount_cents)}</span>
+                ) : null}
                 <button className="btn py-1" disabled={add.isPending} onClick={() => add.mutate(p.key)}>
                   {t("lavoro.governance.add")}
                 </button>
@@ -1024,7 +1352,7 @@ function Proposals({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail)
 }
 
 function Attendance({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) => void }) {
-  const portfolioApi=useMeetingApi();
+  const portfolioApi = useMeetingApi();
   const t = useT();
   const save = useMutation({
     mutationFn: (p: { member_id: string; present: boolean }) => portfolioApi.attendance(m.id, [p]),
@@ -1036,11 +1364,14 @@ function Attendance({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail
     <section className="flex flex-col gap-2">
       <SectionTitle>{t("lavoro.governance.attendance")}</SectionTitle>
       <p className={`m-0 flex items-baseline gap-2 ${q.reached ? "text-ok" : "text-danger"}`}>
-        <span className="font-mono text-[22px] font-bold tabular">
-          {q.present}
-        </span>
+        <span className="font-mono text-[22px] font-bold tabular">{q.present}</span>
         <span className="text-[12.5px]">
-          {t("lavoro.governance.quorumLine", { count: q.present, required: q.required, voting: q.voting, status: q.reached ? t("lavoro.governance.quorumReached") : t("lavoro.governance.quorumNot") })}
+          {t("lavoro.governance.quorumLine", {
+            count: q.present,
+            required: q.required,
+            voting: q.voting,
+            status: q.reached ? t("lavoro.governance.quorumReached") : t("lavoro.governance.quorumNot"),
+          })}
         </span>
       </p>
       <ul className="m-0 flex list-none flex-col p-0">
@@ -1055,11 +1386,17 @@ function Attendance({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail
               />
               <span>{a.name}</span>
               <span className="text-[12px] text-muted">
-                {a.member_id === m.chair_id ? t("lavoro.governance.roleChair") : a.member_id === m.secretary_id ? t("lavoro.governance.roleSecretary") : ""}
+                {a.member_id === m.chair_id
+                  ? t("lavoro.governance.roleChair")
+                  : a.member_id === m.secretary_id
+                    ? t("lavoro.governance.roleSecretary")
+                    : ""}
                 {!a.voting ? t("lavoro.governance.noVote") : ""}
               </span>
             </label>
-            <span className={`text-[12px] ${a.present ? "font-semibold" : "text-muted"}`}>{a.present ? t("lavoro.governance.present") : t("lavoro.governance.absent")}</span>
+            <span className={`text-[12px] ${a.present ? "font-semibold" : "text-muted"}`}>
+              {a.present ? t("lavoro.governance.present") : t("lavoro.governance.absent")}
+            </span>
           </li>
         ))}
       </ul>
@@ -1069,7 +1406,7 @@ function Attendance({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail
 }
 
 function Minutes({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) => void }) {
-  const portfolioApi=useMeetingApi();
+  const portfolioApi = useMeetingApi();
   const t = useT();
   const [text, setText] = useState(m.minutes ?? m.minutes_draft);
   const [dirty, setDirty] = useState(false);
@@ -1095,15 +1432,27 @@ function Minutes({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) =
   });
   // Dopo l'approvazione il verbale è immutabile: un clic non basta, serve la conferma in pagina (F41).
   const [confirming, setConfirming] = useState(false);
-  const changedFromDraft = useMemo(() => m.minutes != null && m.minutes !== m.minutes_draft, [m.minutes, m.minutes_draft]);
+  const changedFromDraft = useMemo(
+    () => m.minutes != null && m.minutes !== m.minutes_draft,
+    [m.minutes, m.minutes_draft],
+  );
 
   if (m.status === "minuted") {
     return (
       <section className="flex flex-col gap-2">
-        <SectionTitle aside={<span className="text-[12px] font-semibold">{t("lavoro.governance.minutesApproved")}</span>}>{t("lavoro.governance.minutes")}</SectionTitle>
-        <div className="text-[13px]"><PageMarkdown text={m.minutes ?? ""} compact /></div>
+        <SectionTitle
+          aside={<span className="text-[12px] font-semibold">{t("lavoro.governance.minutesApproved")}</span>}
+        >
+          {t("lavoro.governance.minutes")}
+        </SectionTitle>
+        <div className="text-[13px]">
+          <PageMarkdown text={m.minutes ?? ""} compact />
+        </div>
         <p className="m-0 border-t border-hair pt-2 text-[12px] text-muted">
-          {t("lavoro.governance.approvedBy", { name: m.minutes_approved_by ?? "—", date: m.minutes_approved_at ? new Date(m.minutes_approved_at).toLocaleString(loc()) : "—" })}
+          {t("lavoro.governance.approvedBy", {
+            name: m.minutes_approved_by ?? "—",
+            date: m.minutes_approved_at ? new Date(m.minutes_approved_at).toLocaleString(loc()) : "—",
+          })}
           <br />
           <span className="font-mono break-all">SHA-256 {m.minutes_hash}</span>
         </p>
@@ -1115,7 +1464,11 @@ function Minutes({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) =
   const notStarted = m.status === "planned" || m.status === "convened";
   return (
     <section className="flex flex-col gap-2">
-      <SectionTitle aside={changedFromDraft && <span className="text-[12px] text-muted">{t("lavoro.governance.draftEdited")}</span>}>{t("lavoro.governance.minutes")}</SectionTitle>
+      <SectionTitle
+        aside={changedFromDraft && <span className="text-[12px] text-muted">{t("lavoro.governance.draftEdited")}</span>}
+      >
+        {t("lavoro.governance.minutes")}
+      </SectionTitle>
       {!editable ? (
         <>
           <p className="m-0 text-[12.5px] text-muted">
@@ -1125,7 +1478,11 @@ function Minutes({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) =
                 ? t("accordatura.b.minutes.notStarted")
                 : t("lavoro.governance.minutesDraftInfo")}
           </p>
-          {m.status !== "cancelled" && !notStarted && <div className="max-h-72 overflow-auto border-l-2 border-hair pl-3 text-[12.5px] text-muted"><PageMarkdown text={m.minutes_draft} compact /></div>}
+          {m.status !== "cancelled" && !notStarted && (
+            <div className="max-h-72 overflow-auto border-l-2 border-hair pl-3 text-[12.5px] text-muted">
+              <PageMarkdown text={m.minutes_draft} compact />
+            </div>
+          )}
         </>
       ) : (
         <>
@@ -1158,7 +1515,12 @@ function Minutes({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) =
             )}
           </div>
           {m.can_approve && confirming && (
-            <div className="flex flex-col gap-2 border border-flag p-2" role="alertdialog" aria-label={t("governance.sedute.minutes.confirmTitle")} data-testid="conferma-verbale">
+            <div
+              className="flex flex-col gap-2 border border-flag p-2"
+              role="alertdialog"
+              aria-label={t("governance.sedute.minutes.confirmTitle")}
+              data-testid="conferma-verbale"
+            >
               <span className="font-semibold">{t("governance.sedute.minutes.confirmTitle")}</span>
               <p className="m-0 text-[12.5px]">{t("governance.sedute.minutes.confirmText")}</p>
               <div className="flex flex-wrap gap-2">
@@ -1171,7 +1533,13 @@ function Minutes({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) =
               </div>
             </div>
           )}
-          {!m.can_approve && <p className="m-0 text-[12px] text-muted">{m.chair ? t("lavoro.governance.chairApprovesNamed", { chair: m.chair }) : t("lavoro.governance.chairApproves")}</p>}
+          {!m.can_approve && (
+            <p className="m-0 text-[12px] text-muted">
+              {m.chair
+                ? t("lavoro.governance.chairApprovesNamed", { chair: m.chair })
+                : t("lavoro.governance.chairApproves")}
+            </p>
+          )}
           <ErrorNote error={save.error ?? approve.error} />
         </>
       )}
@@ -1180,21 +1548,43 @@ function Minutes({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) =
 }
 
 /** Le decisioni che l'organo ha preso fuori seduta e che aspettano la ratifica (sola lettura: si ratifica in seduta). */
-export function DaRatificare({ bodyId, cab=false }: { bodyId: string; cab?:boolean }) {
+export function DaRatificare({ bodyId, cab = false }: { bodyId: string; cab?: boolean }) {
   const t = useT();
-  const q = useQuery({ queryKey: ["to-ratify", bodyId, cab], queryFn: () => cab ? call<{items:RatifyItem[]}>("GET", "/devsecops/cab/bodies/"+bodyId+"/to-ratify") : derogheApi.toRatify(bodyId) });
+  const q = useQuery({
+    queryKey: ["to-ratify", bodyId, cab],
+    queryFn: () =>
+      cab
+        ? call<{ items: RatifyItem[] }>("GET", "/devsecops/cab/bodies/" + bodyId + "/to-ratify")
+        : derogheApi.toRatify(bodyId),
+  });
   const items = q.data?.items ?? [];
-  if (q.error) return <ErrorNote error={q.error}/>;
+  if (q.error) return <ErrorNote error={q.error} />;
   if (q.isPending || items.length === 0) return null;
   return (
-    <section className="mt-2 flex flex-col gap-1 border-l-2 border-accent pl-3" aria-label={t("deroghe.ratifica.title", { count: items.length })} data-testid="organo-da-ratificare">
+    <section
+      className="mt-2 flex flex-col gap-1 border-l-2 border-accent pl-3"
+      aria-label={t("deroghe.ratifica.title", { count: items.length })}
+      data-testid="organo-da-ratificare"
+    >
       <h3 className="m-0 text-[13px] font-semibold">{t("deroghe.ratifica.title", { count: items.length })}</h3>
       <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
         {items.map((it) => (
           <li key={it.element_id} className="flex flex-wrap gap-x-2">
-            <span className="font-mono text-[12.5px]">{it.numbers.length ? it.numbers.join(", ") : it.element_key}</span>
-            {cab ? <Link to="/e/$key" params={{key:it.element_key}}>{it.element_title}</Link> : <span>{it.subject || it.element_title}</span>}
-            <span className="text-muted">{it.steps.map((s) => t("deroghe.ratifica.by", { name: s.decided_by, date: fmtDate(s.decided_at) })).join("; ")}</span>
+            <span className="font-mono text-[12.5px]">
+              {it.numbers.length ? it.numbers.join(", ") : it.element_key}
+            </span>
+            {cab ? (
+              <Link to="/e/$key" params={{ key: it.element_key }}>
+                {it.element_title}
+              </Link>
+            ) : (
+              <span>{it.subject || it.element_title}</span>
+            )}
+            <span className="text-muted">
+              {it.steps
+                .map((s) => t("deroghe.ratifica.by", { name: s.decided_by, date: fmtDate(s.decided_at) }))
+                .join("; ")}
+            </span>
           </li>
         ))}
       </ul>

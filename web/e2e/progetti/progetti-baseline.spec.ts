@@ -7,12 +7,30 @@ type Item = { id: string; key: string; title: string; variance_days: number | nu
 type Plan = { items: Item[]; baseline: { number: number } | null; tolerance: { days: number } };
 type CR = { id: string; status: string; origin: string };
 
-test("Piano: fissa la baseline, la milestone slitta oltre la tolleranza e nasce la change request", async ({ page, playwright, baseURL }) => {
+test("Piano: fissa la baseline, la milestone slitta oltre la tolleranza e nasce la change request", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", { title: uniq("Baseline di prova"), template: "agile", no_phases: true });
+  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", {
+    title: uniq("Baseline di prova"),
+    template: "agile",
+    no_phases: true,
+  });
   const key = p.key;
-  await call(req, "POST", `/api/v1/projects/${key}/items`, { kind: "work_package", title: "Sviluppo", delivery_mode: "agile", start: "2027-03-01", end: "2027-03-12" });
-  const ms = await call<Item>(req, "POST", `/api/v1/projects/${key}/items`, { kind: "milestone", title: "Rilascio", date: "2027-03-19" });
+  await call(req, "POST", `/api/v1/projects/${key}/items`, {
+    kind: "work_package",
+    title: "Sviluppo",
+    delivery_mode: "agile",
+    start: "2027-03-01",
+    end: "2027-03-12",
+  });
+  const ms = await call<Item>(req, "POST", `/api/v1/projects/${key}/items`, {
+    kind: "milestone",
+    title: "Rilascio",
+    date: "2027-03-19",
+  });
 
   await login(page, "admin");
   await page.goto(`/progetti/${key}/piano`);
@@ -55,12 +73,18 @@ test("Piano: fissa la baseline, la milestone slitta oltre la tolleranza e nasce 
 
 test("Configurazione → Progetti: tolleranze della baseline", async ({ page, playwright, baseURL }) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const before = await call<{ tolerance_days: number; tolerance_budget_pct: number }>(req, "GET", "/api/v1/projects/settings");
+  const before = await call<{ tolerance_days: number; tolerance_budget_pct: number }>(
+    req,
+    "GET",
+    "/api/v1/projects/settings",
+  );
   await login(page, "admin");
   await page.goto("/configurazione/progetti");
   const days = page.getByRole("spinbutton", { name: "Giorni lavorativi su milestone e fine" });
   await expect(days).toHaveValue(String(before.tolerance_days));
-  await expect(page.getByRole("spinbutton", { name: "Percentuale sul budget" })).toHaveValue(String(before.tolerance_budget_pct));
+  await expect(page.getByRole("spinbutton", { name: "Percentuale sul budget" })).toHaveValue(
+    String(before.tolerance_budget_pct),
+  );
   // Si salva lo stesso valore: il server condiviso dagli altri test non cambia.
   await days.fill(String(before.tolerance_days));
   await page.getByRole("button", { name: "Salva" }).click();

@@ -10,13 +10,27 @@ type Draft = { id: string; entry: string; title: string; step: number };
 type Item = { id: string; key: string; state: string; epics: { key: string }[] };
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 
-test("portale: con una bozza aperta «Inizia una richiesta nuova» parte dal primo passo e la bozza resta intatta", async ({ page, playwright, baseURL }) => {
+test("portale: con una bozza aperta «Inizia una richiesta nuova» parte dal primo passo e la bozza resta intatta", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   // Una persona che nessun altro test usa nel portale: le sue bozze restano sue.
   const who = await apiAs(playwright, baseURL!, "finanza");
-  const portal = await call<{ entries: { key: string; type: string; label: string }[]; drafts: Draft[] }>(who.req, "GET", "/api/v1/portal");
+  const portal = await call<{ entries: { key: string; type: string; label: string }[]; drafts: Draft[] }>(
+    who.req,
+    "GET",
+    "/api/v1/portal",
+  );
   const entry = portal.entries[0];
   const vecchia = uniq("Firma elettronica dei contratti");
-  const old = await call<Draft>(who.req, "POST", "/api/v1/portal/drafts", { entry: entry.key, type: entry.type, title: vecchia, data: { description: "Bisogno già scritto." }, step: 1 });
+  const old = await call<Draft>(who.req, "POST", "/api/v1/portal/drafts", {
+    entry: entry.key,
+    type: entry.type,
+    title: vecchia,
+    data: { description: "Bisogno già scritto." },
+    step: 1,
+  });
   const nuova = uniq("Archivio dei verbali");
   try {
     await login(page, "finanza");
@@ -37,7 +51,13 @@ test("portale: con una bozza aperta «Inizia una richiesta nuova» parte dal pri
     await expect(page.getByRole("heading", { name: "Cosa ti serve", level: 2 })).toHaveCount(0);
 
     // Sono due bozze: la nuova e la vecchia, che non è cambiata.
-    await expect.poll(async () => (await call<{ drafts: Draft[] }>(who.req, "GET", "/api/v1/portal")).drafts.filter((d) => d.title === nuova).length).toBe(1);
+    await expect
+      .poll(
+        async () =>
+          (await call<{ drafts: Draft[] }>(who.req, "GET", "/api/v1/portal")).drafts.filter((d) => d.title === nuova)
+            .length,
+      )
+      .toBe(1);
     const after = (await call<{ drafts: Draft[] }>(who.req, "GET", "/api/v1/portal")).drafts;
     const still = after.find((d) => d.id === old.id);
     expect(still?.title).toBe(vecchia);
@@ -58,24 +78,42 @@ test("portale: con una bozza aperta «Inizia una richiesta nuova» parte dal pri
     await expect(page.getByText("Piano di rilascio")).toHaveCount(0);
   } finally {
     const all = (await call<{ drafts: Draft[] }>(who.req, "GET", "/api/v1/portal")).drafts;
-    for (const d of all.filter((x) => x.title === vecchia || x.title === nuova)) await call(who.req, "DELETE", `/api/v1/portal/drafts/${d.id}`);
+    for (const d of all.filter((x) => x.title === vecchia || x.title === nuova))
+      await call(who.req, "DELETE", `/api/v1/portal/drafts/${d.id}`);
     await who.req.dispose();
   }
 });
 
-test("work package: dopo «Coinvolgi il team» il PM vede chi deve accettare, e il team lead lo trova in testa alla board", async ({ page, playwright, baseURL }) => {
+test("work package: dopo «Coinvolgi il team» il PM vede chi deve accettare, e il team lead lo trova in testa alla board", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   const lead = await apiAs(playwright, baseURL!, "lead");
   const teamName = uniq("Team Web");
   await call(admin.req, "POST", "/api/v1/teams", { name: teamName, lead_id: lead.me.active_tenant!.member_id });
-  const teams = await call<{ items: { id: string; name: string; space_key: string | null }[] }>(admin.req, "GET", "/api/v1/work/teams");
+  const teams = await call<{ items: { id: string; name: string; space_key: string | null }[] }>(
+    admin.req,
+    "GET",
+    "/api/v1/work/teams",
+  );
   const team = teams.items.find((x) => x.name === teamName)!;
   await lead.req.dispose();
   // Il PM è chi crea il progetto.
   const pm = await apiAs(playwright, baseURL!, "dev");
-  const p = await call<{ key: string }>(pm.req, "POST", "/api/v1/projects", { title: uniq("Sito istituzionale"), template: "agile", no_phases: true });
+  const p = await call<{ key: string }>(pm.req, "POST", "/api/v1/projects", {
+    title: uniq("Sito istituzionale"),
+    template: "agile",
+    no_phases: true,
+  });
   const wp = await call<Item>(pm.req, "POST", `/api/v1/projects/${p.key}/items`, {
-    kind: "work_package", title: "Area riservata", delivery_mode: "agile", team_id: team.id, start: day(14), end: day(40),
+    kind: "work_package",
+    title: "Area riservata",
+    delivery_mode: "agile",
+    team_id: team.id,
+    start: day(14),
+    end: day(40),
   });
   await pm.req.dispose();
 
@@ -102,23 +140,48 @@ test("work package: dopo «Coinvolgi il team» il PM vede chi deve accettare, e 
   await admin.req.dispose();
 });
 
-test("a story chiuse l'epic suggerisce «Chiudi l'epic», poi il work package «Completa il work package»", async ({ page, playwright, baseURL }) => {
+test("a story chiuse l'epic suggerisce «Chiudi l'epic», poi il work package «Completa il work package»", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req, me } = await apiAs(playwright, baseURL!, "admin");
   const teamName = uniq("Team sportello");
   await call(req, "POST", "/api/v1/teams", { name: teamName, lead_id: me.active_tenant!.member_id });
-  const teams = await call<{ items: { id: string; name: string; space_key: string | null }[] }>(req, "GET", "/api/v1/work/teams");
+  const teams = await call<{ items: { id: string; name: string; space_key: string | null }[] }>(
+    req,
+    "GET",
+    "/api/v1/work/teams",
+  );
   const team = teams.items.find((x) => x.name === teamName)!;
-  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", { title: uniq("Sportello digitale"), template: "agile", no_phases: true });
-  const wp = await call<Item>(req, "POST", `/api/v1/projects/${p.key}/items`, { kind: "work_package", title: "Prenotazioni", delivery_mode: "agile", team_id: team.id });
+  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", {
+    title: uniq("Sportello digitale"),
+    template: "agile",
+    no_phases: true,
+  });
+  const wp = await call<Item>(req, "POST", `/api/v1/projects/${p.key}/items`, {
+    kind: "work_package",
+    title: "Prenotazioni",
+    delivery_mode: "agile",
+    team_id: team.id,
+  });
   // Coinvolto e accettato: all'accettazione nasce l'epic sulla board del team.
   await call(req, "POST", `/api/v1/elements/${wp.id}/transitions`, { to: "Proposto" });
   await call(req, "POST", `/api/v1/elements/${wp.id}/transitions`, { to: "Accettato" });
   const epicKey = (await call<Item>(req, "GET", `/api/v1/plan-items/${wp.key}`)).epics[0].key;
-  const story = await call<{ id: string; key: string }>(req, "POST", `/api/v1/work/spaces/${team.space_key}/items`, { type: "story", title: "Calendario delle disponibilità", parent: epicKey });
+  const story = await call<{ id: string; key: string }>(req, "POST", `/api/v1/work/spaces/${team.space_key}/items`, {
+    type: "story",
+    title: "Calendario delle disponibilità",
+    parent: epicKey,
+  });
   await call(req, "PUT", `/api/v1/work/elements/${story.key}/assignee`, { member_id: me.active_tenant!.member_id });
   await call(req, "POST", `/api/v1/elements/${story.id}/transitions`, { to: "In corso" });
   // La prima story che parte avvia l'epic.
-  await expect.poll(async () => (await call<{ element: { state: string } }>(req, "GET", `/api/v1/elements/${epicKey}`)).element.state).toBe("In corso");
+  await expect
+    .poll(
+      async () => (await call<{ element: { state: string } }>(req, "GET", `/api/v1/elements/${epicKey}`)).element.state,
+    )
+    .toBe("In corso");
   await call(req, "POST", `/api/v1/elements/${story.id}/transitions`, { to: "Fatto" });
 
   await login(page, "admin");
@@ -134,14 +197,28 @@ test("a story chiuse l'epic suggerisce «Chiudi l'epic», poi il work package «
   const wpOra = page.getByRole("region", { name: "Cosa faccio adesso" });
   await expect(wpOra).toContainText("Il lavoro è finito");
   await wpOra.getByRole("button", { name: "Completa il work package" }).click();
-  await expect.poll(async () => (await call<{ element: { state_category: string } }>(req, "GET", `/api/v1/elements/${wp.key}`)).element.state_category).toBe("done");
+  await expect
+    .poll(
+      async () =>
+        (await call<{ element: { state_category: string } }>(req, "GET", `/api/v1/elements/${wp.key}`)).element
+          .state_category,
+    )
+    .toBe("done");
   await expect(page.getByRole("region", { name: "Cosa faccio adesso" })).toHaveCount(0);
   await req.dispose();
 });
 
-test("stato del progetto: il PMO chiede un aggiornamento al PM e il PM riceve l'avviso", async ({ page, playwright, baseURL }) => {
+test("stato del progetto: il PMO chiede un aggiornamento al PM e il PM riceve l'avviso", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const pm = await apiAs(playwright, baseURL!, "dev");
-  const p = await call<{ key: string }>(pm.req, "POST", "/api/v1/projects", { title: uniq("Gestione documentale"), template: "agile", no_phases: true });
+  const p = await call<{ key: string }>(pm.req, "POST", "/api/v1/projects", {
+    title: uniq("Gestione documentale"),
+    template: "agile",
+    no_phases: true,
+  });
   await pm.req.dispose();
   const nota = uniq("Serve per il comitato di giovedì");
 
@@ -174,8 +251,17 @@ test("stato del progetto: il PMO chiede un aggiornamento al PM e il PM riceve l'
 
   // Inviato lo status report, la voce sparisce da «Da fare».
   const dev = await apiAs(playwright, baseURL!, "dev");
-  const sr = await call<{ id: string; version: number; sections: Record<string, unknown> }>(dev.req, "POST", `/api/v1/projects/${p.key}/status-reports`, {});
-  await call(dev.req, "PATCH", `/api/v1/project-reports/${sr.id}`, { version: sr.version, sections: { ...sr.sections, summary: "Aggiornato per il comitato." }, overall: "green" });
+  const sr = await call<{ id: string; version: number; sections: Record<string, unknown> }>(
+    dev.req,
+    "POST",
+    `/api/v1/projects/${p.key}/status-reports`,
+    {},
+  );
+  await call(dev.req, "PATCH", `/api/v1/project-reports/${sr.id}`, {
+    version: sr.version,
+    sections: { ...sr.sections, summary: "Aggiornato per il comitato." },
+    overall: "green",
+  });
   await call(dev.req, "POST", `/api/v1/project-reports/${sr.id}/submit`);
   const todo = await call<{ projects: { kind: string; key?: string }[] }>(dev.req, "GET", "/api/v1/todo");
   await dev.req.dispose();

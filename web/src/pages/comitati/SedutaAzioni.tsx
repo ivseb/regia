@@ -20,7 +20,19 @@ const localInput = (iso: string) => {
 };
 
 /** I pulsanti nell'intestazione della seduta; il modulo aperto compare sotto (SedutaPannello). */
-export function SedutaAzioni({ m, mode, setMode, convene, pending }: { m: MeetingMore; mode: Mode; setMode: (m: Mode) => void; convene: () => void; pending: boolean }) {
+export function SedutaAzioni({
+  m,
+  mode,
+  setMode,
+  convene,
+  pending,
+}: {
+  m: MeetingMore;
+  mode: Mode;
+  setMode: (m: Mode) => void;
+  convene: () => void;
+  pending: boolean;
+}) {
   const t = useT();
   if (!m.can_manage || (m.status !== "planned" && m.status !== "convened") || mode !== "") return null;
   return (
@@ -44,8 +56,18 @@ export function SedutaAzioni({ m, mode, setMode, convene, pending }: { m: Meetin
 }
 
 /** Il modulo aperto da SedutaAzioni: modifica, conferma dell'inizio o annullamento con il perché. */
-export function SedutaPannello({ m, mode, setMode, onDone }: { m: MeetingMore; mode: Mode; setMode: (m: Mode) => void; onDone: (m: MeetingMore) => void }) {
-  const comitatiApi=useMeetingApi();
+export function SedutaPannello({
+  m,
+  mode,
+  setMode,
+  onDone,
+}: {
+  m: MeetingMore;
+  mode: Mode;
+  setMode: (m: Mode) => void;
+  onDone: (m: MeetingMore) => void;
+}) {
+  const comitatiApi = useMeetingApi();
   const t = useT();
   const [title, setTitle] = useState(m.title);
   const [when, setWhen] = useState(localInput(m.scheduled_at));
@@ -59,7 +81,14 @@ export function SedutaPannello({ m, mode, setMode, onDone }: { m: MeetingMore; m
     onDone(d);
   };
   const save = useMutation({
-    mutationFn: () => comitatiApi.update(m.id, { body_id: m.body_id, title, scheduled_at: new Date(when).toISOString(), location, link }),
+    mutationFn: () =>
+      comitatiApi.update(m.id, {
+        body_id: m.body_id,
+        title,
+        scheduled_at: new Date(when).toISOString(),
+        location,
+        link,
+      }),
     onSuccess: done,
   });
   const start = useMutation({ mutationFn: () => comitatiApi.start(m.id), onSuccess: done });
@@ -77,7 +106,13 @@ export function SedutaPannello({ m, mode, setMode, onDone }: { m: MeetingMore; m
         <p className="m-0 text-[12.5px] text-muted md:col-span-2">{t("comitati.seduta.modificaAiuto")}</p>
         <label className="flex flex-col gap-1">
           <span className="label">{t("lavoro.governance.form.when")}</span>
-          <input className="field" type="datetime-local" required value={when} onChange={(e) => setWhen(e.target.value)} />
+          <input
+            className="field"
+            type="datetime-local"
+            required
+            value={when}
+            onChange={(e) => setWhen(e.target.value)}
+          />
         </label>
         <label className="flex flex-col gap-1">
           <span className="label">{t("lavoro.governance.form.title")}</span>
@@ -89,7 +124,13 @@ export function SedutaPannello({ m, mode, setMode, onDone }: { m: MeetingMore; m
         </label>
         <label className="flex flex-col gap-1">
           <span className="label">{t("lavoro.governance.form.link")}</span>
-          <input className="field" type="url" placeholder="https://" value={link} onChange={(e) => setLink(e.target.value)} />
+          <input
+            className="field"
+            type="url"
+            placeholder="https://"
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+          />
         </label>
         <div className="flex flex-wrap gap-2 md:col-span-2">
           <button className="btn btn-primary" disabled={save.isPending || !when}>
@@ -109,11 +150,17 @@ export function SedutaPannello({ m, mode, setMode, onDone }: { m: MeetingMore; m
     const offDay = localInput(m.scheduled_at).slice(0, 10) !== localInput(new Date().toISOString()).slice(0, 10);
     const sits = !!meId && m.attendance.some((a) => a.member_id === meId && !a.present);
     return (
-      <div className={`flex max-w-2xl flex-col gap-2 border-l-2 pl-3 ${offDay ? "border-flag" : "border-accent"}`} role="group" aria-label={t("comitati.seduta.inizia")}>
+      <div
+        className={`flex max-w-2xl flex-col gap-2 border-l-2 pl-3 ${offDay ? "border-flag" : "border-accent"}`}
+        role="group"
+        aria-label={t("comitati.seduta.inizia")}
+      >
         <p className="m-0">{t("comitati.seduta.iniziaDomanda")}</p>
         {offDay && (
           <p className="m-0 font-semibold" data-testid="seduta-fuori-data">
-            {t("ondata2.a.seduta.fuoriData", { date: fmtDate(m.scheduled_at, { weekday: "long", day: "numeric", month: "long" }) })}
+            {t("ondata2.a.seduta.fuoriData", {
+              date: fmtDate(m.scheduled_at, { weekday: "long", day: "numeric", month: "long" }),
+            })}
           </p>
         )}
         {sits && <p className="m-0 text-[12.5px] text-muted">{t("ondata2.a.seduta.presente")}</p>}
@@ -142,7 +189,13 @@ export function SedutaPannello({ m, mode, setMode, onDone }: { m: MeetingMore; m
         <p className="m-0">{t("comitati.seduta.annullaDomanda")}</p>
         <label className="flex flex-col gap-1">
           <span className="label">{t("comitati.seduta.annullaPerche")}</span>
-          <textarea className="field min-h-14" required maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <textarea
+            className="field min-h-14"
+            required
+            maxLength={2000}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
           <span className="text-[12px] text-muted">{t("comitati.seduta.annullaAiuto")}</span>
         </label>
         <div className="flex flex-wrap gap-2">
@@ -165,7 +218,11 @@ export function SedutaAnnullata({ m }: { m: MeetingMore }) {
   if (!m.cancel_reason) return null;
   return (
     <p className="m-0 max-w-2xl text-[13px] break-words">
-      {t("comitati.seduta.annullata", { when: m.cancelled_at ? fmtDate(m.cancelled_at) : "—", by: m.cancelled_by ?? "—", reason: m.cancel_reason })}
+      {t("comitati.seduta.annullata", {
+        when: m.cancelled_at ? fmtDate(m.cancelled_at) : "—",
+        by: m.cancelled_by ?? "—",
+        reason: m.cancel_reason,
+      })}
     </p>
   );
 }

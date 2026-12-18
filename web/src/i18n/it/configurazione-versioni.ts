@@ -10,7 +10,8 @@ export default {
   "configurazione.versioni.step.publish": "Pubblica con data",
   "configurazione.versioni.step.transition": "Transizione",
   "configurazione.versioni.noDraft": "Non c'è una bozza da pubblicare: modificala nell'editor qui sopra e torna qui.",
-  "configurazione.versioni.editHint": "La bozza {version} è pronta nell'editor. Quando hai finito di modificarla, vedi che cosa cambierebbe prima di pubblicarla.",
+  "configurazione.versioni.editHint":
+    "La bozza {version} è pronta nell'editor. Quando hai finito di modificarla, vedi che cosa cambierebbe prima di pubblicarla.",
   "configurazione.versioni.toPreview": "Vedi l'anteprima",
   "configurazione.versioni.back": "Indietro",
   "configurazione.versioni.toPublish": "Avanti: pubblica",
@@ -26,7 +27,8 @@ export default {
   "configurazione.versioni.withdraws": "C'è già una versione programmata ({version}): questa la sostituisce.",
   "configurazione.versioni.draftErrors": "La bozza ha {count} errori: correggili nell'editor prima di pubblicare.",
   "configurazione.versioni.transitionTitle": "Chi passa al nuovo standard",
-  "configurazione.versioni.transitionHelp": "Per ogni fase scegli che cosa succede alle richieste già avviate. Di solito quelle ancora all'inizio passano da sole e le altre restano come sono.",
+  "configurazione.versioni.transitionHelp":
+    "Per ogni fase scegli che cosa succede alle richieste già avviate. Di solito quelle ancora all'inizio passano da sole e le altre restano come sono.",
   "configurazione.versioni.itemsDefault": "Richieste",
   "configurazione.versioni.noItems": "Niente da spostare: nessuna richiesta è su una versione più vecchia.",
   "configurazione.versioni.col.from": "Versione di partenza",
@@ -38,12 +40,16 @@ export default {
   "configurazione.versioni.mode.manuale": "Le sposto io, dopo",
   "configurazione.versioni.missingPhase": "La versione nuova non ha questa fase.",
   "configurazione.versioni.counts": "{auto} passano da sole, {stay} restano, {manual} da spostare a mano.",
-  "configurazione.versioni.confirmNow": "Pubblichi la {version} adesso. {auto} richieste passano subito alla versione nuova, con una voce nella storia di ciascuna.",
-  "configurazione.versioni.confirmFrom": "Pubblichi la {version} con entrata in vigore il {date}. Alla data le richieste previste passano alla versione nuova ({auto}); fino ad allora non cambia niente.",
+  "configurazione.versioni.confirmNow":
+    "Pubblichi la {version} adesso. {auto} richieste passano subito alla versione nuova, con una voce nella storia di ciascuna.",
+  "configurazione.versioni.confirmFrom":
+    "Pubblichi la {version} con entrata in vigore il {date}. Alla data le richieste previste passano alla versione nuova ({auto}); fino ad allora non cambia niente.",
   "configurazione.versioni.publishNow": "Pubblica adesso",
   "configurazione.versioni.publishWithDate": "Pubblica con questa data",
-  "configurazione.versioni.doneNow": "Versione pubblicata: è già in vigore e la regola di transizione è stata applicata.",
-  "configurazione.versioni.doneScheduled": "Versione programmata: entra in vigore il {date}. Alla data le richieste previste passano da sole.",
+  "configurazione.versioni.doneNow":
+    "Versione pubblicata: è già in vigore e la regola di transizione è stata applicata.",
+  "configurazione.versioni.doneScheduled":
+    "Versione programmata: entra in vigore il {date}. Alla data le richieste previste passano da sole.",
   "configurazione.versioni.again": "Chiudi",
   "configurazione.versioni.lifecycle.draft": "bozza",
   "configurazione.versioni.lifecycle.scheduled": "programmata dal {date}",
@@ -57,7 +63,8 @@ export default {
   "configurazione.versioni.saveDates": "Salva",
   "configurazione.versioni.cancel": "Annulla",
   "configurazione.versioni.guides.title": "Guide allegate",
-  "configurazione.versioni.guides.intro": "Documenti, link o pagine Knowledge che chi lavora sulla richiesta trova nel percorso: quelle di una fase quando la richiesta è in quella fase, quelle del processo sempre.",
+  "configurazione.versioni.guides.intro":
+    "Documenti, link o pagine Knowledge che chi lavora sulla richiesta trova nel percorso: quelle di una fase quando la richiesta è in quella fase, quelle del processo sempre.",
   "configurazione.versioni.guides.empty": "Nessuna guida allegata.",
   "configurazione.versioni.guides.wholeProcess": "Tutto il processo",
   "configurazione.versioni.guides.kind.document": "Documento",
@@ -76,21 +83,27 @@ export default {
   "configurazione.versioni.percorso.guidePhaseNamed": "Guida di questa fase · {phase}",
   "configurazione.versioni.percorso.guideProcess": "Guide del processo",
   "configurazione.versioni.percorso.noticeTitle": "C'è un nuovo standard dal {date}.",
-  "configurazione.versioni.percorso.noticeBody": "Questa richiesta è ancora sulla versione {version} del processo «{process}»; ora vale la {current}. Adeguala quando puoi.",
+  "configurazione.versioni.percorso.noticeBody":
+    "Questa richiesta è ancora sulla versione {version} del processo «{process}»; ora vale la {current}. Adeguala quando puoi.",
   "configurazione.versioni.percorso.noticeEnds": "La versione attuale vale fino al {date}.",
-  "configurazione.versioni.percorso.noticePhase": "La fase in cui si trova non esiste nella versione nuova: serve indicare dove portarla.",
+  "configurazione.versioni.percorso.noticePhase":
+    "La fase in cui si trova non esiste nella versione nuova: serve indicare dove portarla.",
   "configurazione.versioni.percorso.noticeMigrate": "Vai allo spostamento delle richieste",
   "configurazione.versioni.percorso.noticeAsk": "Chiedi all'amministratore di spostarla sulla versione nuova.",
   "configurazione.versioni.percorso.resumeTitle": "Questa richiesta non si può riprendere.",
-  "configurazione.versioni.percorso.resumeBody": "Il processo «{process}» non prevede di uscire da «{phase}». Se è stata ritirata per errore, si può aggiungere il passaggio «{label}», che la riporta in «{to}».",
+  "configurazione.versioni.percorso.resumeBody":
+    "Il processo «{process}» non prevede di uscire da «{phase}». Se è stata ritirata per errore, si può aggiungere il passaggio «{label}», che la riporta in «{to}».",
   "configurazione.versioni.percorso.resumeWho": "Potrà usarlo chi può portare una richiesta in «{phase}».",
   "configurazione.versioni.percorso.resumeWhoAll": "Potrà usarlo chi può modificare la richiesta.",
-  "configurazione.versioni.percorso.resumeEffect": "Vale per tutte le richieste del processo, anche per quelle già in «{phase}»: il processo passa a una nuova versione.",
+  "configurazione.versioni.percorso.resumeEffect":
+    "Vale per tutte le richieste del processo, anche per quelle già in «{phase}»: il processo passa a una nuova versione.",
   "configurazione.versioni.percorso.resumeAsk": "Chiedi all'amministratore di abilitarlo.",
   "configurazione.versioni.percorso.resumeEnable": "Aggiungi «{label}» al processo",
   "configurazione.versioni.percorso.resumeConfirm": "Sì, aggiungi «{label}»",
-  "configurazione.versioni.percorso.resumeReadyBody": "Il processo «{process}» ora prevede «{label}», ma questa richiesta è ancora sulla versione precedente, che non lo ha.",
-  "configurazione.versioni.percorso.resumeReadyEffect": "Lo spostamento vale per tutte le richieste ferme in «{phase}».",
+  "configurazione.versioni.percorso.resumeReadyBody":
+    "Il processo «{process}» ora prevede «{label}», ma questa richiesta è ancora sulla versione precedente, che non lo ha.",
+  "configurazione.versioni.percorso.resumeReadyEffect":
+    "Lo spostamento vale per tutte le richieste ferme in «{phase}».",
   "configurazione.versioni.percorso.resumeMove": "Porta la richiesta sulla versione in vigore",
   "configurazione.versioni.percorso.resumeMoveConfirm": "Sì, spostala",
   "configurazione.versioni.percorso.resumeDone": "Fatto: ora la richiesta si può riprendere con «{label}».",

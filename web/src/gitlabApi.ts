@@ -42,7 +42,13 @@ export type GLIntegration = {
   created_at: string;
   updated_at: string;
 };
-export type GLIntegrationList = { items: GLIntegration[]; allow_private: boolean; dev: boolean; storing: boolean; base_url: string };
+export type GLIntegrationList = {
+  items: GLIntegration[];
+  allow_private: boolean;
+  dev: boolean;
+  storing: boolean;
+  base_url: string;
+};
 export type GLIntegrationInput = {
   name: string;
   active?: boolean;
@@ -61,7 +67,15 @@ export type GLIntegrationInput = {
   ca_certificate: string;
   include_archived: boolean;
 };
-export type GLTestResult = { ok: boolean; message: string; details: string[]; warnings: string[]; server: string; scopes: string[]; rate_limit?: RateLimit };
+export type GLTestResult = {
+  ok: boolean;
+  message: string;
+  details: string[];
+  warnings: string[];
+  server: string;
+  scopes: string[];
+  rate_limit?: RateLimit;
+};
 
 // Un progetto scoperto ha la forma del repository di GitHub.
 export type GLProject = Repository;
@@ -84,7 +98,16 @@ export type GLRunStats = {
   errors?: string[];
   warnings?: string[];
 };
-export type GLRun = { id: string; trigger: "schedule" | "manual" | "webhook"; scope: string; status: SyncStatus; stats: GLRunStats; error: string | null; started_at: string; finished_at: string | null };
+export type GLRun = {
+  id: string;
+  trigger: "schedule" | "manual" | "webhook";
+  scope: string;
+  status: SyncStatus;
+  stats: GLRunStats;
+  error: string | null;
+  started_at: string;
+  finished_at: string | null;
+};
 
 export const gitlabApi = {
   list: () => call<GLIntegrationList>("GET", `${G}/integrations`),
@@ -94,11 +117,20 @@ export const gitlabApi = {
   test: (id: string) => call<GLTestResult>("POST", `${G}/integrations/${q(id)}/test`),
   webhookSecret: (id: string) => call<{ secret: string }>("POST", `${G}/integrations/${q(id)}/webhook-secret`),
   projects: (id: string) => call<{ items: GLProject[] }>("GET", `${G}/integrations/${q(id)}/projects`),
-  discover: (id: string) => call<{ found: number; new: number; missing: number; suggested: number }>("POST", `${G}/integrations/${q(id)}/discover`),
-  mapProject: (id: string, project: string, body: { status: "confirmed" | "ignored" | "none"; application_id?: string; service_name?: string }) =>
-    call<GLProject>("PUT", `${G}/integrations/${q(id)}/projects/${q(project)}`, body),
-  accept: (id: string, ids: string[]) => call<{ confirmed: number }>("POST", `${G}/integrations/${q(id)}/projects/accept`, { ids }),
-  sync: (id: string, full = false) => call<{ run_id: string }>("POST", `${G}/integrations/${q(id)}/sync${full ? "?full=true" : ""}`),
+  discover: (id: string) =>
+    call<{ found: number; new: number; missing: number; suggested: number }>(
+      "POST",
+      `${G}/integrations/${q(id)}/discover`,
+    ),
+  mapProject: (
+    id: string,
+    project: string,
+    body: { status: "confirmed" | "ignored" | "none"; application_id?: string; service_name?: string },
+  ) => call<GLProject>("PUT", `${G}/integrations/${q(id)}/projects/${q(project)}`, body),
+  accept: (id: string, ids: string[]) =>
+    call<{ confirmed: number }>("POST", `${G}/integrations/${q(id)}/projects/accept`, { ids }),
+  sync: (id: string, full = false) =>
+    call<{ run_id: string }>("POST", `${G}/integrations/${q(id)}/sync${full ? "?full=true" : ""}`),
   runs: (id: string) => call<{ items: GLRun[] }>("GET", `${G}/integrations/${q(id)}/runs`),
   preview: (id: string, body: { repository: string; definition?: unknown; profile_id?: string; tag?: string }) =>
     call<Preview>("POST", `${G}/integrations/${q(id)}/preview`, body),

@@ -17,14 +17,24 @@ async function axeSerious(page: Page, selector: string): Promise<{ id: string; t
   await page.addScriptTag({ path: axePath });
   return page.evaluate(async (sel) => {
     // @ts-expect-error axe è globale dopo addScriptTag
-    const r = await window.axe.run(sel, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
+    const r = await window.axe.run(sel, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      resultTypes: ["violations"],
+    });
     return r.violations
       .filter((v: { impact: string }) => v.impact === "serious" || v.impact === "critical")
-      .map((v: { id: string; nodes: { target: string[] }[] }) => ({ id: v.id, targets: v.nodes.slice(0, 5).map((n) => n.target) }));
+      .map((v: { id: string; nodes: { target: string[] }[] }) => ({
+        id: v.id,
+        targets: v.nodes.slice(0, 5).map((n) => n.target),
+      }));
   }, selector);
 }
 
-test("correzioni: un override rosso con i motivi, la firma e la correzione nel dettaglio della vulnerabilità", async ({ page, playwright, baseURL }) => {
+test("correzioni: un override rosso con i motivi, la firma e la correzione nel dettaglio della vulnerabilità", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   test.setTimeout(120_000);
   const tag = Date.now().toString(36).toUpperCase().slice(-5) + Math.floor(Math.random() * 100);
   const digits = tag.replace(/\D/g, "").padEnd(5, "3").slice(0, 5);
@@ -38,29 +48,56 @@ test("correzioni: un override rosso con i motivi, la firma e la correzione nel d
   await call(req, "POST", "/api/v1/architecture/applications/import", {
     csv: `codice;nome;criticita;funzione_critica;classificazione_dati;team;asset\n${code};${name};alta;no;personali;Team ${code};\n`,
   });
-  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", { name: `CI ${code}`, scopes: ["devsecops.write"] });
+  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", {
+    name: `CI ${code}`,
+    scopes: ["devsecops.write"],
+  });
   const ci = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${token}` } });
   const service = { name: svc, repository: `shop/${svc}`, application: code };
   const at = new Date(Date.now() - 2 * 86_400_000).toISOString();
-  await call(ci, "POST", "/api/v1/devsecops/releases", { format: "regia.devsecops/v1", service, version: "1.0.0", environment: "prod", at });
+  await call(ci, "POST", "/api/v1/devsecops/releases", {
+    format: "regia.devsecops/v1",
+    service,
+    version: "1.0.0",
+    environment: "prod",
+    at,
+  });
   await call(ci, "POST", "/api/v1/devsecops/vuln-reports", {
-    format: "regia.devsecops/v1", service, version: "1.0.0", scanner: "grype", scanned_at: at,
+    format: "regia.devsecops/v1",
+    service,
+    version: "1.0.0",
+    scanner: "grype",
+    scanned_at: at,
     vulnerabilities: [{ id: cve, severity: "high", package: "express", version: "4.19.2", layer: "app" }],
   });
   await expect
-    .poll(async () => (await call<{ total: number }>(req, "GET", `/api/v1/devsecops/vuln/items?q=${cve}&stage=all`)).total, { timeout: 20_000 })
+    .poll(
+      async () => (await call<{ total: number }>(req, "GET", `/api/v1/devsecops/vuln/items?q=${cve}&stage=all`)).total,
+      { timeout: 20_000 },
+    )
     .toBe(1);
 
   // --- Il correttore: override di express tramite body-parser, prove invariate. Criticità alta: rosso.
   await call(ci, "POST", "/api/v1/devsecops/fix-attempts", {
-    format: "regia.devsecops/v1", service, ref: "fix/express", base_version: "1.0.0", version: "1.0.2", status: "ready", engine: "correttore",
+    format: "regia.devsecops/v1",
+    service,
+    ref: "fix/express",
+    base_version: "1.0.0",
+    version: "1.0.2",
+    status: "ready",
+    engine: "correttore",
     changes: [{ package: "express", from: "4.19.2", to: "4.21.0", strategy: "override", parent: "body-parser" }],
     checks: [{ name: "test", before: "passed", after: "passed" }],
     tests: { before: 120, after: 120 },
     fixed: [cve],
   });
   await ci.dispose();
-  const fixes = () => call<{ items: { code: string; verdict: string }[] }>(req, "GET", `/api/v1/devsecops/vuln/fixes?status=all&service=${svc}`);
+  const fixes = () =>
+    call<{ items: { code: string; verdict: string }[] }>(
+      req,
+      "GET",
+      `/api/v1/devsecops/vuln/fixes?status=all&service=${svc}`,
+    );
   await expect.poll(async () => (await fixes()).items.length, { timeout: 20_000 }).toBe(1);
   const fx = (await fixes()).items[0];
   expect(fx.verdict).toBe("red");
@@ -85,8 +122,12 @@ test("correzioni: un override rosso con i motivi, la firma e la correzione nel d
   await expect(page).toHaveURL(new RegExp(`fx=${fx.code}`));
   const det = riga.getByTestId("dettaglio-correzione");
   const verdetto = det.getByRole("region", { name: "Verdetto" });
-  await expect(verdetto.locator('[data-livello="red"]')).toContainText("un override che forza una dipendenza indiretta, su un'applicazione a criticità alta");
-  await expect(verdetto.locator('[data-livello="green"]')).toContainText("Ricontrollo in attesa della scansione di 1.0.2");
+  await expect(verdetto.locator('[data-livello="red"]')).toContainText(
+    "un override che forza una dipendenza indiretta, su un'applicazione a criticità alta",
+  );
+  await expect(verdetto.locator('[data-livello="green"]')).toContainText(
+    "Ricontrollo in attesa della scansione di 1.0.2",
+  );
   const tempo = det.getByRole("region", { name: "Linea del tempo" });
   await expect(tempo).toContainText("verdetto rosso");
   await expect(tempo).toContainText(/Aspetta la firma di chi fa sicurezza.* \(0 di 1\)/);
@@ -100,7 +141,10 @@ test("correzioni: un override rosso con i motivi, la firma e la correzione nel d
   await expect(tecnici).toContainText("120 prima, 120 dopo");
 
   await reteFerma(page);
-  expect(await axeSerious(page, '[data-testid="dettaglio-correzione"]'), "accessibilità del dettaglio della correzione").toEqual([]);
+  expect(
+    await axeSerious(page, '[data-testid="dettaglio-correzione"]'),
+    "accessibilità del dettaglio della correzione",
+  ).toEqual([]);
 
   // --- Respingere chiede una nota; firmare no.
   await det.getByRole("button", { name: "Respingi", exact: true }).click();
@@ -109,7 +153,9 @@ test("correzioni: un override rosso con i motivi, la firma e la correzione nel d
   await respingi.getByRole("button", { name: "Annulla" }).click();
   await det.getByRole("button", { name: "Firma", exact: true }).click();
   const firma = page.getByRole("dialog", { name: `Firma ${fx.code}` });
-  await firma.getByLabel("Nota (facoltativa)").fill("Override temporaneo: body-parser si aggiorna nel prossimo rilascio.");
+  await firma
+    .getByLabel("Nota (facoltativa)")
+    .fill("Override temporaneo: body-parser si aggiorna nel prossimo rilascio.");
   await firma.getByRole("button", { name: "Firma", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: `${fx.code} firmata.` })).toBeVisible();
 

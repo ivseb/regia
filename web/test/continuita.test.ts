@@ -80,7 +80,10 @@ const cfg: Config = {
 };
 
 test("proposta: MTPD = primo orizzonte intollerabile, RTO = quello prima", () => {
-  const p = proposeBia(cfg, { economico: { "1h": 1, "4h": 2, "1g": 3, "3g": 4, "1w": 5 }, clienti: { "1h": 1, "4h": 2, "1g": 4 } });
+  const p = proposeBia(cfg, {
+    economico: { "1h": 1, "4h": 2, "1g": 3, "3g": 4, "1w": 5 },
+    clienti: { "1h": 1, "4h": 2, "1g": 4 },
+  });
   assert.deepEqual(p, { mtpd_minutes: 1440, rto_minutes: 240, critical: true, category: "clienti", horizon: "1g" });
 });
 
@@ -112,11 +115,19 @@ test("proposta: critica solo con MTPD entro la soglia", () => {
 });
 
 test("proposta: senza orizzonti non propone nulla", () => {
-  assert.deepEqual(proposeBia({ ...cfg, horizons: [] }, { economico: { "1h": 5 } }), { mtpd_minutes: null, rto_minutes: null, critical: false, category: null, horizon: null });
+  assert.deepEqual(proposeBia({ ...cfg, horizons: [] }, { economico: { "1h": 5 } }), {
+    mtpd_minutes: null,
+    rto_minutes: null,
+    critical: false,
+    category: null,
+    horizon: null,
+  });
 });
 
 test("griglia piena: ogni categoria ha un livello per ogni orizzonte", () => {
-  const full = Object.fromEntries(cfg.categories.map((c) => [c.key, Object.fromEntries(cfg.horizons.map((h) => [h.key, 1]))]));
+  const full = Object.fromEntries(
+    cfg.categories.map((c) => [c.key, Object.fromEntries(cfg.horizons.map((h) => [h.key, 1]))]),
+  );
   assert.equal(gridComplete(cfg, full), true);
   delete full.clienti["1w"];
   assert.equal(gridComplete(cfg, full), false);
@@ -143,22 +154,58 @@ const issue = (p: Partial<Issue>): Issue => ({
 test("frasi delle incoerenze", () => {
   const app = ref("app-1", "Bonifici");
   assert.equal(
-    issueText(issue({ code: "dependency_slower", application: app, other: { ...ref("app-2", "Core banking"), kind: "application" }, declared: 240, other_value: 1440 })),
+    issueText(
+      issue({
+        code: "dependency_slower",
+        application: app,
+        other: { ...ref("app-2", "Core banking"), kind: "application" },
+        declared: 240,
+        other_value: 1440,
+      }),
+    ),
     "Bonifici ha RTO 4 h ma dipende da Core banking con RTO 1 g",
   );
   // Senza RTO dichiarato conta il richiesto (RTO effettivo).
   assert.equal(
-    issueText(issue({ code: "dependency_slower", application: app, other: { ...ref("p-1", "Cloud"), kind: "provider" }, required: 60, other_value: 240 })),
+    issueText(
+      issue({
+        code: "dependency_slower",
+        application: app,
+        other: { ...ref("p-1", "Cloud"), kind: "provider" },
+        required: 60,
+        other_value: 240,
+      }),
+    ),
     "Bonifici ha RTO 1 h ma dipende da Cloud con RTO 4 h",
   );
   assert.equal(
-    issueText(issue({ code: "rto_over_required", application: app, declared: 1440, required: 240, source: ref("bia-1", "Pagamenti") })),
+    issueText(
+      issue({
+        code: "rto_over_required",
+        application: app,
+        declared: 1440,
+        required: 240,
+        source: ref("bia-1", "Pagamenti"),
+      }),
+    ),
     "Bonifici ha RTO 1 g, ma la BIA Pagamenti chiede 4 h",
   );
-  assert.equal(issueText(issue({ code: "rpo_over_required", application: app, declared: 120, required: 15 })), "Bonifici ha RPO 2 h, ma serve 15 min");
-  assert.equal(issueText(issue({ code: "test_missing", capability: ref("c-1", "Pagamenti") })), "Pagamenti è una funzione critica che non ha mai chiuso un test");
-  assert.equal(issueText(issue({ code: "test_missing", application: app, days: 400 })), "Bonifici è una funzione critica e l'ultimo test chiuso è di 400 giorni fa");
-  assert.equal(issueText(issue({ code: "bia_review_due", capability: ref("c-1", "Pagamenti"), days: 380 })), "La BIA di Pagamenti è stata approvata 380 giorni fa: va rivista");
+  assert.equal(
+    issueText(issue({ code: "rpo_over_required", application: app, declared: 120, required: 15 })),
+    "Bonifici ha RPO 2 h, ma serve 15 min",
+  );
+  assert.equal(
+    issueText(issue({ code: "test_missing", capability: ref("c-1", "Pagamenti") })),
+    "Pagamenti è una funzione critica che non ha mai chiuso un test",
+  );
+  assert.equal(
+    issueText(issue({ code: "test_missing", application: app, days: 400 })),
+    "Bonifici è una funzione critica e l'ultimo test chiuso è di 400 giorni fa",
+  );
+  assert.equal(
+    issueText(issue({ code: "bia_review_due", capability: ref("c-1", "Pagamenti"), days: 380 })),
+    "La BIA di Pagamenti è stata approvata 380 giorni fa: va rivista",
+  );
   assert.equal(issueText(issue({ code: "codice_nuovo" })), "codice_nuovo");
 });
 
@@ -200,7 +247,12 @@ test("ogni code ha la sua frase in italiano e in inglese", async () => {
 });
 
 test("raggruppamento per gravità: prima le alte, ordine conservato, niente gruppi vuoti", () => {
-  const items = [issue({ ref: "1", severity: "medium" }), issue({ ref: "2", severity: "high" }), issue({ ref: "3", severity: "medium" }), issue({ ref: "4", severity: "high" })];
+  const items = [
+    issue({ ref: "1", severity: "medium" }),
+    issue({ ref: "2", severity: "high" }),
+    issue({ ref: "3", severity: "medium" }),
+    issue({ ref: "4", severity: "high" }),
+  ];
   const g = groupBySeverity(items);
   assert.deepEqual(
     g.map((x) => [x.severity, x.items.map((i) => i.ref)]),
@@ -209,19 +261,46 @@ test("raggruppamento per gravità: prima le alte, ordine conservato, niente grup
       ["medium", ["1", "3"]],
     ],
   );
-  assert.deepEqual(groupBySeverity([issue({ severity: "medium" })]).map((x) => x.severity), ["medium"]);
+  assert.deepEqual(
+    groupBySeverity([issue({ severity: "medium" })]).map((x) => x.severity),
+    ["medium"],
+  );
   assert.deepEqual(groupBySeverity([]), []);
 });
 
 test("azioni dirette: dove porta ogni tipo", () => {
   // RTO, RPO e funzione critica aprono il modulo dell'applicazione sul campo giusto (B2).
-  assert.deepEqual(actionLink({ kind: "set_rto", target: "APP-1" }), { to: "/e/$key", params: { key: "APP-1" }, search: { scheda: "dettagli" }, hash: "modifica-rto" });
-  assert.deepEqual(actionLink({ kind: "set_rpo", target: "APP-1" }), { to: "/e/$key", params: { key: "APP-1" }, search: { scheda: "dettagli" }, hash: "modifica-rpo" });
-  assert.deepEqual(actionLink({ kind: "set_critical", target: "APP-1" }), { to: "/e/$key", params: { key: "APP-1" }, search: { scheda: "dettagli" }, hash: "modifica-funzione-critica" });
-  assert.deepEqual(actionLink({ kind: "set_provider_rto", target: "FOR-3" }), { to: "/e/$key", params: { key: "FOR-3" } });
+  assert.deepEqual(actionLink({ kind: "set_rto", target: "APP-1" }), {
+    to: "/e/$key",
+    params: { key: "APP-1" },
+    search: { scheda: "dettagli" },
+    hash: "modifica-rto",
+  });
+  assert.deepEqual(actionLink({ kind: "set_rpo", target: "APP-1" }), {
+    to: "/e/$key",
+    params: { key: "APP-1" },
+    search: { scheda: "dettagli" },
+    hash: "modifica-rpo",
+  });
+  assert.deepEqual(actionLink({ kind: "set_critical", target: "APP-1" }), {
+    to: "/e/$key",
+    params: { key: "APP-1" },
+    search: { scheda: "dettagli" },
+    hash: "modifica-funzione-critica",
+  });
+  assert.deepEqual(actionLink({ kind: "set_provider_rto", target: "FOR-3" }), {
+    to: "/e/$key",
+    params: { key: "FOR-3" },
+  });
   assert.deepEqual(actionLink({ kind: "open_test", target: "ARC-9" }), { to: "/e/$key", params: { key: "ARC-9" } });
-  assert.deepEqual(actionLink({ kind: "plan_test", target: "APP-1" }, 2026), { to: "/architettura/continuita/test", search: { anno: 2026, riga: "APP-1" } });
-  assert.deepEqual(actionLink({ kind: "start_bia", target: "CAP-2" }), { to: "/architettura/continuita/bia", search: { capability: "CAP-2" } });
+  assert.deepEqual(actionLink({ kind: "plan_test", target: "APP-1" }, 2026), {
+    to: "/architettura/continuita/test",
+    search: { anno: 2026, riga: "APP-1" },
+  });
+  assert.deepEqual(actionLink({ kind: "start_bia", target: "CAP-2" }), {
+    to: "/architettura/continuita/bia",
+    search: { capability: "CAP-2" },
+  });
   assert.deepEqual(actionLink({ kind: "write_plan", target: "APP-1" }), { to: "/documenti" });
 });
 

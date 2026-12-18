@@ -19,7 +19,7 @@ test("in Continuità la scheda è visibile, i filtri si combinano e si azzerano"
   await login(page, "admin");
   await page.goto("/architettura/continuita?tipo=dependency_slower");
   const nav = page.getByTestId("area-schede");
-  await expect(nav.locator('[aria-selected=true]')).toBeInViewport({ ratio: 1 });
+  await expect(nav.locator("[aria-selected=true]")).toBeInViewport({ ratio: 1 });
   await page.getByRole("button", { name: "Mostra le schede precedenti" }).click();
   const high = page.getByRole("checkbox", { name: "Solo gravità alta" });
   await high.check();

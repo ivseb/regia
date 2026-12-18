@@ -31,7 +31,8 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
   // Controlli di conferma non superati (gate «warn», es. budget non approvato all'avvio): si chiede prima.
   const [confirming, setConfirming] = useState<TransitionView | null>(null);
   const [comment, setComment] = useState("");
-  const warningsOf = (tv: TransitionView) => (tv.gates as (GateResult & { warning?: boolean; remedy?: Remedy | null })[]).filter((g) => g.warning);
+  const warningsOf = (tv: TransitionView) =>
+    (tv.gates as (GateResult & { warning?: boolean; remedy?: Remedy | null })[]).filter((g) => g.warning);
   const start = (tv: TransitionView) => (tv.comment_required ? setPending(tv) : run.mutate(tv));
   const run = useMutation({
     mutationFn: (t: TransitionView) => api.transition(detail.element.id, t.to, comment),
@@ -72,7 +73,9 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
             .filter((t) => t.blocked.length > 0)
             .map((t) => {
               // Ogni controllo non superato con il suo rimedio (G4); senza i dettagli, il solo testo.
-              const failed = (t.gates as (GateResult & { remedy?: Remedy | null })[]).filter((g) => !g.passed && g.message);
+              const failed = (t.gates as (GateResult & { remedy?: Remedy | null })[]).filter(
+                (g) => !g.passed && g.message,
+              );
               return (
                 <li key={t.to} id={gateId(t.to)} className="text-muted">
                   <span className="font-semibold text-fg">{t.label}</span>:{" "}
@@ -82,7 +85,11 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
                         <span key={g.key + i} className="inline">
                           {i > 0 && "; "}
                           {g.message}{" "}
-                          <RemedyButton remedy={g.remedy} gateKey={g.key} elementKey={detail.element.key || detail.element.id} />
+                          <RemedyButton
+                            remedy={g.remedy}
+                            gateKey={g.key}
+                            elementKey={detail.element.key || detail.element.id}
+                          />
                         </span>
                       ))}
                 </li>
@@ -91,8 +98,15 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
         </ul>
       )}
       {confirming && (
-        <div role="alertdialog" aria-labelledby="conferma-passaggio" className="flex flex-col gap-2 border-l-[3px] border-flag pl-3" data-testid="conferma-passaggio">
-          <p id="conferma-passaggio" className="m-0 font-semibold">{tr("budgetCheck.confirmTitle", { step: confirming.label })}</p>
+        <div
+          role="alertdialog"
+          aria-labelledby="conferma-passaggio"
+          className="flex flex-col gap-2 border-l-[3px] border-flag pl-3"
+          data-testid="conferma-passaggio"
+        >
+          <p id="conferma-passaggio" className="m-0 font-semibold">
+            {tr("budgetCheck.confirmTitle", { step: confirming.label })}
+          </p>
           <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
             {warningsOf(confirming).map((g) => (
               <li key={g.key}>
@@ -114,7 +128,9 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
             >
               {tr("budgetCheck.confirmGo")}
             </button>
-            <button type="button" className="btn touch-44" onClick={() => setConfirming(null)}>{tr("budgetCheck.confirmBack")}</button>
+            <button type="button" className="btn touch-44" onClick={() => setConfirming(null)}>
+              {tr("budgetCheck.confirmBack")}
+            </button>
           </div>
         </div>
       )}
@@ -128,11 +144,20 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
         >
           <label className="flex flex-col gap-1">
             <span className="label">{tr("lavoro.elementsections.reasonFor", { label: pending.label })}</span>
-            <textarea className="field min-h-20" required value={comment} onChange={(e) => setComment(e.target.value)} />
+            <textarea
+              className="field min-h-20"
+              required
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+            />
           </label>
           <div className="flex gap-2">
-            <button className="btn btn-primary" disabled={run.isPending}>{tr("lavoro.elementsections.confirm")}</button>
-            <button type="button" className="btn" onClick={() => setPending(null)}>{tr("lavoro.elementsections.cancel")}</button>
+            <button className="btn btn-primary" disabled={run.isPending}>
+              {tr("lavoro.elementsections.confirm")}
+            </button>
+            <button type="button" className="btn" onClick={() => setPending(null)}>
+              {tr("lavoro.elementsections.cancel")}
+            </button>
           </div>
         </form>
       )}
@@ -151,13 +176,18 @@ export function People({ detail, bare }: { detail: ElementDetail; bare?: boolean
   const t = useT();
   if (detail.stakeholders.length === 0) return null;
   const list = (
-    <dl className={`m-0 grid gap-y-1 ${bare ? "grid-cols-[minmax(84px,38%)_minmax(0,1fr)] text-[13px]" : "grid-cols-[140px_minmax(0,1fr)]"}`}>
+    <dl
+      className={`m-0 grid gap-y-1 ${bare ? "grid-cols-[minmax(84px,38%)_minmax(0,1fr)] text-[13px]" : "grid-cols-[140px_minmax(0,1fr)]"}`}
+    >
       {detail.stakeholders.map((s) => (
         <div key={s.role + s.name} className="contents">
           <dt className="text-muted">{s.role_name}</dt>
           <dd className="m-0 flex min-w-0 items-start gap-1.5 break-words">
             {!s.group_id && <Avatar name={s.name} />}
-            <span className="min-w-0 pt-0.5">{s.name}{s.group_id ? <span className="text-muted"> {t("lavoro.elementsections.group")}</span> : null}</span>
+            <span className="min-w-0 pt-0.5">
+              {s.name}
+              {s.group_id ? <span className="text-muted"> {t("lavoro.elementsections.group")}</span> : null}
+            </span>
           </dd>
         </div>
       ))}
@@ -202,9 +232,18 @@ export function Approvals({ detail, onDone }: { detail: ElementDetail; onDone: (
             {r.requested_by ? <> · {t("ritiro.requestedBy", { name: r.requested_by })}</> : null}
           </div>
           {r.steps.map((st) => (
-            <StepRow key={st.id} step={st} refKey={detail.element.key || detail.element.id} withdrawn={r.status === "cancelled"} subject={r.subject ?? "stage_gate"} onDone={onDone} />
+            <StepRow
+              key={st.id}
+              step={st}
+              refKey={detail.element.key || detail.element.id}
+              withdrawn={r.status === "cancelled"}
+              subject={r.subject ?? "stage_gate"}
+              onDone={onDone}
+            />
           ))}
-          {r.steps.some((st) => st.decision === "approved_with_conditions") && <CondizioniRichiesta elementKey={detail.element.key} requestId={r.id} />}
+          {r.steps.some((st) => st.decision === "approved_with_conditions") && (
+            <CondizioniRichiesta elementKey={detail.element.key} requestId={r.id} />
+          )}
           {r.subject === "budget" && r.steps[0] && (
             <div className="pl-4 md:pl-7">
               <BudgetInDecisione stepId={r.steps[0].id} />
@@ -214,7 +253,11 @@ export function Approvals({ detail, onDone }: { detail: ElementDetail; onDone: (
             <div className="flex flex-col gap-2 pl-4 md:pl-7">
               <RemindApproval request={r} onDone={onDone} />
               {r.can_withdraw && (
-                <WithdrawApproval requestId={r.id} kind={r.subject === "budget" ? "budget" : r.subject === "budget_transfer" ? "transfer" : "stage"} onDone={onDone} />
+                <WithdrawApproval
+                  requestId={r.id}
+                  kind={r.subject === "budget" ? "budget" : r.subject === "budget_transfer" ? "transfer" : "stage"}
+                  onDone={onDone}
+                />
               )}
             </div>
           )}
@@ -224,7 +267,19 @@ export function Approvals({ detail, onDone }: { detail: ElementDetail; onDone: (
   );
 }
 
-function StepRow({ step, refKey, withdrawn, subject, onDone }: { step: Step; refKey: string; withdrawn: boolean; subject: string; onDone: () => void }) {
+function StepRow({
+  step,
+  refKey,
+  withdrawn,
+  subject,
+  onDone,
+}: {
+  step: Step;
+  refKey: string;
+  withdrawn: boolean;
+  subject: string;
+  onDone: () => void;
+}) {
   const t = useT();
   const [deciding, setDeciding] = useState(false);
   const done = step.decision !== "pending";
@@ -242,23 +297,32 @@ function StepRow({ step, refKey, withdrawn, subject, onDone }: { step: Step; ref
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center gap-2.5">
-        <span className={`flex size-[18px] items-center justify-center border-[1.5px] text-[11px] font-bold ${mark}`} aria-hidden="true">
+        <span
+          className={`flex size-[18px] items-center justify-center border-[1.5px] text-[11px] font-bold ${mark}`}
+          aria-hidden="true"
+        >
           {done ? (step.decision.startsWith("approved") ? "✓" : skipped ? "–" : "×") : step.ordinal}
         </span>
         <span className="flex-1">{step.approver}</span>
         <span className="text-[12.5px] text-muted">
           {/* Un passo chiuso perché l'approvazione è stata ritirata non era «non necessario»: era ritirato. */}
-          {withdrawn && step.decision === "skipped" ? t("lavoro.elementsections.decision.withdrawn") : decisionName(step.decision)}
+          {withdrawn && step.decision === "skipped"
+            ? t("lavoro.elementsections.decision.withdrawn")
+            : decisionName(step.decision)}
           {step.decided_by ? ` · ${step.decided_by}` : ""}
         </span>
       </div>
       {!done && step.eligible && (
         <span className="pl-4 text-[12.5px] text-muted md:pl-7">
-          {step.eligible.length ? t("progetti.governance.eligible") + " · " + step.eligible.join(", ") : t("progetti.governance.uncovered")}
+          {step.eligible.length
+            ? t("progetti.governance.eligible") + " · " + step.eligible.join(", ")
+            : t("progetti.governance.uncovered")}
         </span>
       )}
       {(step.comment || step.conditions) && (
-        <p className="m-0 pl-4 md:pl-7 text-[12.5px] text-muted">{step.conditions ? t("lavoro.elementsections.conditionsText", { text: step.conditions }) : step.comment}</p>
+        <p className="m-0 pl-4 md:pl-7 text-[12.5px] text-muted">
+          {step.conditions ? t("lavoro.elementsections.conditionsText", { text: step.conditions }) : step.comment}
+        </p>
       )}
       <ReassignedNote step={step} />
       {/* Il passo aspetta un organo: la prenotazione della sua prossima finestra sta qui (P14). */}
@@ -313,7 +377,8 @@ export function History({ id, fieldNames }: { id: string; fieldNames?: Record<st
           <li key={a.id} className="grid grid-cols-[88px_minmax(0,1fr)] gap-2 text-[12.5px]">
             <span className="text-muted tabular">{ago(a.created_at)}</span>
             <span>
-              <span className="font-semibold">{a.actor_name}</span> {describe(t, a.kind, a.field_key, a.added, a.removed, fieldNames, a)}
+              <span className="font-semibold">{a.actor_name}</span>{" "}
+              {describe(t, a.kind, a.field_key, a.added, a.removed, fieldNames, a)}
             </span>
           </li>
         ))}
@@ -322,11 +387,12 @@ export function History({ id, fieldNames }: { id: string; fieldNames?: Record<st
   );
 }
 
-
-
 /** Mai una chiave tecnica a vista: se non c'è un nome, la chiave diventa una parola. */
 function words(key: string): string {
-  return key.replace(/\.inverse$|\.attrs$/, "").replace(/[_.]+/g, " ").trim();
+  return key
+    .replace(/\.inverse$|\.attrs$/, "")
+    .replace(/[_.]+/g, " ")
+    .trim();
 }
 
 type T = ReturnType<typeof useT>;
@@ -364,21 +430,37 @@ export function describe(
           gates: (added.gates_overridden as unknown[]).map((g) => s(g).replace(/\.$/, "")).join("; "),
           comment: s(added?.comment ?? ""),
         });
-      if (added?.withdrawn) return t("ritiro.stateWithdrawn", { from: s(removed?.name ?? "?"), to: s(added?.name ?? "?"), comment: s(added?.comment ?? "") });
-      if (added?.corrected) return h("stateCorrected", { from: s(removed?.name ?? "?"), to: s(added?.name ?? "?"), comment: s(added?.comment ?? "") });
+      if (added?.withdrawn)
+        return t("ritiro.stateWithdrawn", {
+          from: s(removed?.name ?? "?"),
+          to: s(added?.name ?? "?"),
+          comment: s(added?.comment ?? ""),
+        });
+      if (added?.corrected)
+        return h("stateCorrected", {
+          from: s(removed?.name ?? "?"),
+          to: s(added?.name ?? "?"),
+          comment: s(added?.comment ?? ""),
+        });
       return added?.comment
         ? h("stateComment", { from: s(removed?.name ?? "?"), to: s(added?.name ?? "?"), comment: s(added.comment) })
         : h("state", { from: s(removed?.name ?? "?"), to: s(added?.name ?? "?") });
     case "test":
       if (field === "acceptance_decayed")
-        return added?.case ? t("test.storia.acceptance_decayed", { case: s(added.case), cycle: s(added?.cycle ?? "") }) : t("test.storia.acceptance_decayed_none", { cycle: s(added?.cycle ?? "") });
+        return added?.case
+          ? t("test.storia.acceptance_decayed", { case: s(added.case), cycle: s(added?.cycle ?? "") })
+          : t("test.storia.acceptance_decayed_none", { cycle: s(added?.cycle ?? "") });
       return t(`test.storia.${field}` as Key, { cycle: s(added?.cycle ?? "") });
     case "confidential":
-      return t(("riservatezza.history." + (added?.change === "off" ? "off" : added?.change === "list" ? "list" : "on")) as Key);
+      return t(
+        ("riservatezza.history." + (added?.change === "off" ? "off" : added?.change === "list" ? "list" : "on")) as Key,
+      );
     case "stakeholder":
     case "stakeholder_removed": {
       // Con la motivazione del cambio (editor dei ruoli, stakeholders.go).
-      const text = h(kind === "stakeholder" ? "stakeholder" : "stakeholderRemoved", { role: field ? roleName(field) : "" });
+      const text = h(kind === "stakeholder" ? "stakeholder" : "stakeholderRemoved", {
+        role: field ? roleName(field) : "",
+      });
       return added?.reason ? t("rifiniture.storia.motivo", { text, reason: s(added.reason) }) : text;
     }
     case "approval":
@@ -393,11 +475,23 @@ export function describe(
         });
       if (field === "reminded") return t("sollecito.history", { stage: s(added?.stage ?? "") });
       if (field === "overdue") return t("sollecito.historyOverdue", { stage: s(added?.stage ?? "") });
-      if (field === "reassigned") return h("approvalReassigned", { from: s(added?.from ?? "?"), to: s(added?.to ?? "?"), reason: s(added?.reason ?? "") });
+      if (field === "reassigned")
+        return h("approvalReassigned", {
+          from: s(added?.from ?? "?"),
+          to: s(added?.to ?? "?"),
+          reason: s(added?.reason ?? ""),
+        });
       // Comitati (G11, G12): decisione riaperta per correggerla, condizioni soddisfatte o riaperte.
-      if (field === "reopened") return t("comitati.storia.riaperta", { decision: decisionName(s(added?.decision ?? "")), stage: s(added?.stage ?? ""), reason: s(added?.reason ?? "") });
-      if (field === "condition_met") return t("comitati.storia.condizioneSoddisfatta", { condition: s(added?.condition ?? "") });
-      if (field === "condition_reopened") return t("comitati.storia.condizioneRiaperta", { condition: s(added?.condition ?? "") });
+      if (field === "reopened")
+        return t("comitati.storia.riaperta", {
+          decision: decisionName(s(added?.decision ?? "")),
+          stage: s(added?.stage ?? ""),
+          reason: s(added?.reason ?? ""),
+        });
+      if (field === "condition_met")
+        return t("comitati.storia.condizioneSoddisfatta", { condition: s(added?.condition ?? "") });
+      if (field === "condition_reopened")
+        return t("comitati.storia.condizioneRiaperta", { condition: s(added?.condition ?? "") });
       return field === "requested"
         ? h("approvalRequested")
         : added?.comment
@@ -405,7 +499,11 @@ export function describe(
           : h("approvalDecided", { decision: decisionName(s(added?.decision)) });
     case "field":
       if (field === "estimate_over")
-        return t("datiDomanda.historyOver", { estimate: euro(Number(added?.estimate_cents) || 0), excess: euro(Number(added?.excess_cents) || 0), reason: s(added?.reason ?? "") });
+        return t("datiDomanda.historyOver", {
+          estimate: euro(Number(added?.estimate_cents) || 0),
+          excess: euro(Number(added?.excess_cents) || 0),
+          reason: s(added?.reason ?? ""),
+        });
       if (field === "demand" && added?.reason) return t("datiDomanda.history", { reason: s(added.reason) });
       return field === "demand"
         ? h("field.demand")
@@ -437,21 +535,27 @@ export function describe(
                       : h("field.unknown");
     // Campo calcolato forzato con la motivazione, o tornato al calcolo (engine/fields_calcolati.go).
     case "computed_override":
-      return t("scheda.calcolato.historyForced", { name: fieldNames[field ?? ""] ?? words(field ?? ""), value: s(added?.value ?? ""), reason: s(added?.reason ?? "") });
+      return t("scheda.calcolato.historyForced", {
+        name: fieldNames[field ?? ""] ?? words(field ?? ""),
+        value: s(added?.value ?? ""),
+        reason: s(added?.reason ?? ""),
+      });
     case "computed_revert":
       return t("scheda.calcolato.historyReverted", { name: fieldNames[field ?? ""] ?? words(field ?? "") });
     // Piano documentale e scelta del processo da un campo (modules/pianodoc, engine/variante.go).
     case "pianodoc":
       return t(`pianodoc.history.${field ?? "required"}` as Key, { document: s(added?.document ?? added?.row ?? "") });
     case "process":
-      if (field === "variant") return t("pianodoc.history.variant", { from: s(removed?.process), to: s(added?.process) });
+      if (field === "variant")
+        return t("pianodoc.history.variant", { from: s(removed?.process), to: s(added?.process) });
       if (field === "variant_blocked") return t("pianodoc.history.variantBlocked", { process: s(added?.wanted) });
       return field === "migration"
         ? h("processMigration", { version: s(added?.version), state: s(added?.state) })
         : h("processStart", { process: s(added?.process), version: s(added?.version) });
     case "impact":
       // Le aree toccate messe in ordine di priorità (architecture/impacts_ordine.go).
-      if (field === "reordered") return t("richieste.ordine.history", { list: ((added?.order as unknown[]) ?? []).map(s).join(", ") });
+      if (field === "reordered")
+        return t("richieste.ordine.history", { list: ((added?.order as unknown[]) ?? []).map(s).join(", ") });
       return h("impact", { impact: s(added?.impact), application: s(added?.application) });
     case "relation": {
       const other = extra?.other;
@@ -464,11 +568,15 @@ export function describe(
         : h("relLinked", { rel, other: other ?? h("anItem") });
     }
     case "rule":
-      return added?.note ? h("ruleNote", { rule: s(added?.rule), note: s(added.note) }) : h("rule", { rule: s(added?.rule) });
+      return added?.note
+        ? h("ruleNote", { rule: s(added?.rule), note: s(added.note) })
+        : h("rule", { rule: s(added?.rule) });
     case "comment":
       return field === "deleted" ? h("commentDeleted") : field === "edited" ? h("commentEdited") : h("commented");
     case "attachment":
-      return field === "removed" ? h("attachmentRemoved", { name: s(added?.name ?? "") }) : h("attachmentAdded", { name: s(added?.name ?? "") });
+      return field === "removed"
+        ? h("attachmentRemoved", { name: s(added?.name ?? "") })
+        : h("attachmentAdded", { name: s(added?.name ?? "") });
     // Valutazione, graduatoria e governance (piano, passi 8 e 9).
     case "score":
       return (
@@ -486,19 +594,34 @@ export function describe(
       if (field === "minutes") return h("meetingMinutes", { body: s(added?.body), when: day });
       // Comitati (G10, G11): seduta spostata o annullata, decisione corretta o rettificata.
       if (field === "moved") return t("comitati.storia.sedutaSpostata", { body: s(added?.body), when: day });
-      if (field === "cancelled") return t("comitati.storia.sedutaAnnullata", { body: s(added?.body), when: day, reason: s(added?.reason ?? "") });
+      if (field === "cancelled")
+        return t("comitati.storia.sedutaAnnullata", {
+          body: s(added?.body),
+          when: day,
+          reason: s(added?.reason ?? ""),
+        });
       if (field === "corrected" || field === "rectified") {
         const to = hn(`outcome.${s(added?.decision)}`) ?? s(added?.decision);
-        return t(field === "corrected" ? "comitati.storia.decisioneCorretta" : "comitati.storia.decisioneRettificata", { body: s(added?.body), when: day, outcome: to, reason: s(added?.reason ?? "") });
+        return t(field === "corrected" ? "comitati.storia.decisioneCorretta" : "comitati.storia.decisioneRettificata", {
+          body: s(added?.body),
+          when: day,
+          outcome: to,
+          reason: s(added?.reason ?? ""),
+        });
       }
       const outcome = hn(`outcome.${s(added?.decision)}`) ?? s(added?.decision);
-      return h("meetingDecision", { body: s(added?.body), when: day, outcome }) + (added?.conditions ? h("meetingConditions", { conditions: s(added.conditions) }) : "");
+      return (
+        h("meetingDecision", { body: s(added?.body), when: day, outcome }) +
+        (added?.conditions ? h("meetingConditions", { conditions: s(added.conditions) }) : "")
+      );
     }
     // Agenda prenotabile degli organi (ondata 5, C10).
     case "booking": {
       const day = when(added?.scheduled_at);
-      if (field === "promise") return t("agenda.storia.promise", { body: s(added?.body), date: when(added?.promised_at) });
-      if (field === "deliver") return t(added?.late ? "agenda.storia.deliverLate" : "agenda.storia.deliver", { body: s(added?.body) });
+      if (field === "promise")
+        return t("agenda.storia.promise", { body: s(added?.body), date: when(added?.promised_at) });
+      if (field === "deliver")
+        return t(added?.late ? "agenda.storia.deliverLate" : "agenda.storia.deliver", { body: s(added?.body) });
       if (field === "cancel") return t("agenda.storia.cancel", { body: s(added?.body), when: day });
       if (field === "removed") return t("agenda.storia.removed", { body: s(added?.body), when: day });
       return t("agenda.storia.book", { body: s(added?.body), when: day });
@@ -506,37 +629,51 @@ export function describe(
     // Valutazioni con questionari (piano, passo 4).
     case "review": {
       const what = `${s(added?.type ?? h("reviewWord"))} ${s(added?.review ?? "")}`.trim();
-      if (field === "opened") return h("reviewOpened", { what, team: s(added?.team) }) + (added?.rule ? h("withRule") : "");
+      if (field === "opened")
+        return h("reviewOpened", { what, team: s(added?.team) }) + (added?.rule ? h("withRule") : "");
       if (field === "decided") return h("reviewDecided", { what, outcome: s(added?.outcome) });
       if (field === "cancelled") return h("reviewCancelled", { what });
-      if (field === "dispute_opened") return h("reviewDisputeOpened", { what, outcome: s(added?.outcome), who: s(added?.who) });
+      if (field === "dispute_opened")
+        return h("reviewDisputeOpened", { what, outcome: s(added?.outcome), who: s(added?.who) });
       if (field === "dispute_decided")
         return added?.decision === "changed"
           ? h("reviewDisputeChanged", { what, outcome: s(added?.outcome), previous: s(added?.previous) })
           : h("reviewDisputeConfirmed", { what, outcome: s(added?.outcome) });
-      if (field === "fields_written") return h("reviewFieldsWritten", { what, fields: ((added?.fields as string[] | undefined) ?? []).join(", ") });
+      if (field === "fields_written")
+        return h("reviewFieldsWritten", { what, fields: ((added?.fields as string[] | undefined) ?? []).join(", ") });
       return h("review", { what });
     }
     case "answers":
       return h("answers", { count: (added?.questions as string[] | undefined)?.length ?? 0 });
     case "assignment":
-      return added?.member_id ? h("assignmentSet", { section: s(field) }) : h("assignmentRemoved", { section: s(field) });
+      return added?.member_id
+        ? h("assignmentSet", { section: s(field) })
+        : h("assignmentRemoved", { section: s(field) });
     case "prescription":
       return field === "added" ? h("prescriptionAdded", { text: s(added?.text) }) : h("prescriptionUpdated");
     case "sla":
-      return field === "escalation" ? h("slaEscalation", { count: Number(added?.late_days) || 0 }) : h("slaLate", { due: s(added?.due) });
+      return field === "escalation"
+        ? h("slaEscalation", { count: Number(added?.late_days) || 0 })
+        : h("slaLate", { due: s(added?.due) });
     // Work management (piano, passi 10 e 18): assegnatario, sprint, epic, ore.
     case "work": {
       const ref = (v: Record<string, unknown> | null) => (v?.key ? `${s(v.key)} ${s(v.title ?? "")}`.trim() : "");
       const mins = (m: unknown) => {
         const n = Number(m) || 0;
-        return [Math.floor(n / 60) ? `${Math.floor(n / 60)}h` : "", n % 60 ? `${n % 60}m` : ""].filter(Boolean).join(" ") || "0h";
+        return (
+          [Math.floor(n / 60) ? `${Math.floor(n / 60)}h` : "", n % 60 ? `${n % 60}m` : ""].filter(Boolean).join(" ") ||
+          "0h"
+        );
       };
       switch (field) {
         case "assignee":
           return added?.name ? h("workAssigned", { name: s(added.name) }) : h("workUnassigned");
         case "sprint":
-          return added ? h("workSprint", { ref: ref(added) }) : removed ? h("workBacklogWas", { ref: ref(removed) }) : h("workBacklog");
+          return added
+            ? h("workSprint", { ref: ref(added) })
+            : removed
+              ? h("workBacklogWas", { ref: ref(removed) })
+              : h("workBacklog");
         case "sprint.update":
           return h("workSprintUpdate");
         case "parent":
@@ -544,7 +681,9 @@ export function describe(
         case "epic":
           return h("workEpic", { epic: s(added?.epic ?? "") });
         case "due":
-          return added?.date ? h("workDue", { date: new Date(s(added.date) + "T00:00:00").toLocaleDateString(loc()) }) : h("workNoDue");
+          return added?.date
+            ? h("workDue", { date: new Date(s(added.date) + "T00:00:00").toLocaleDateString(loc()) })
+            : h("workNoDue");
         case "labels":
           return h("workLabels");
         case "space":
@@ -552,7 +691,10 @@ export function describe(
         case "type":
           return h("workType", { type: s(added?.type ?? added?.name ?? "") });
         case "time":
-          return h("workTime", { time: mins(added?.minutes), date: new Date(s(added?.date) + "T00:00:00").toLocaleDateString(loc()) });
+          return h("workTime", {
+            time: mins(added?.minutes),
+            date: new Date(s(added?.date) + "T00:00:00").toLocaleDateString(loc()),
+          });
         case "time.removed":
           return h("workTimeRemoved");
         default:
@@ -566,42 +708,85 @@ export function describe(
     case "page":
       if (field === "moved") return h("pageMoved");
       if (field === "reviewed") return h("pageReviewed");
-      return (h(field === "restored" ? "pageRestored" : "pageSaved", { version: s(added?.version ?? "") }) + (added?.note ? h("pageNote", { note: s(added.note) }) : "")).replace("  ", " ");
+      return (
+        h(field === "restored" ? "pageRestored" : "pageSaved", { version: s(added?.version ?? "") }) +
+        (added?.note ? h("pageNote", { note: s(added.note) }) : "")
+      ).replace("  ", " ");
     case "incident":
-      return field === "postmortem" ? h("incidentPostmortem") : added?.summary ? h("incidentClassifiedSummary", { summary: s(added.summary) }) : h("incidentClassified");
+      return field === "postmortem"
+        ? h("incidentPostmortem")
+        : added?.summary
+          ? h("incidentClassifiedSummary", { summary: s(added.summary) })
+          : h("incidentClassified");
     case "notification":
       if (field === "draft_version")
-        return (h(added?.source === "assistente" ? "notificationDraftAi" : "notificationDraft", { scheme: s(added?.scheme ?? ""), version: s(added?.version ?? "") }) +
-          (added?.stage ? ` · ${s(added.stage)}` : "")).trim();
-      return (h("notification", { scheme: s(added?.scheme ?? "") }) + (added?.stage ? ` · ${s(added.stage)}` : "")).trim();
+        return (
+          h(added?.source === "assistente" ? "notificationDraftAi" : "notificationDraft", {
+            scheme: s(added?.scheme ?? ""),
+            version: s(added?.version ?? ""),
+          }) + (added?.stage ? ` · ${s(added.stage)}` : "")
+        ).trim();
+      return (
+        h("notification", { scheme: s(added?.scheme ?? "") }) + (added?.stage ? ` · ${s(added.stage)}` : "")
+      ).trim();
     case "risk":
       return added?.residual ? h("riskResidual", { residual: s(added.residual) }) : h("risk");
     case "contract":
-      return field === "deleted" ? h("contractDeleted") : added?.reference ? h("contractSavedRef", { reference: s(added.reference) }) : h("contractSaved");
+      return field === "deleted"
+        ? h("contractDeleted")
+        : added?.reference
+          ? h("contractSavedRef", { reference: s(added.reference) })
+          : h("contractSaved");
     case "grc":
       return hn(`grc.${field ?? ""}`) ?? h("grcDefault");
     case "requirement":
-      return field === "ready" ? h("requirementReady") : field === "criterion" ? h("requirementCriterion") : h("requirementCreated");
+      return field === "ready"
+        ? h("requirementReady")
+        : field === "criterion"
+          ? h("requirementCriterion")
+          : h("requirementCreated");
     case "verification":
       return field === "rejected" ? h("verificationFailed") : h("verificationPassed");
     case "exception":
-      return field === "updated" ? h("exceptionUpdated") : h("exceptionRequested", { exception: s(added?.exception ?? "") }).trim();
+      return field === "updated"
+        ? h("exceptionUpdated")
+        : h("exceptionRequested", { exception: s(added?.exception ?? "") }).trim();
     case "gate": {
       const env = s(added?.environment ?? "");
       const envver = env + (added?.version ? " " + s(added.version) : "");
-      const known = ["pass", "warn", "fail", "override_requested", "override_approved", "override_rejected", "override_revoked"];
+      const known = [
+        "pass",
+        "warn",
+        "fail",
+        "override_requested",
+        "override_approved",
+        "override_rejected",
+        "override_revoked",
+      ];
       return h(field && known.includes(field) ? `gate.${field}` : "gateDefault", { env, envver });
     }
     // Chiusura con le parole chiave (fixes HL-12 in un commit): fatta, o non possibile dal processo.
     case "commit": {
       const sha = s(added?.sha ?? "").slice(0, 7);
-      if (field === "closed") return h("commitClosed", { sha, keyword: s(added?.keyword ?? ""), to: s(added?.to ?? "") });
-      return h(added?.reason === "ambiguous" ? "commitCloseAmbiguous" : "commitCloseSkipped", { sha, keyword: s(added?.keyword ?? "") });
+      if (field === "closed")
+        return h("commitClosed", { sha, keyword: s(added?.keyword ?? ""), to: s(added?.to ?? "") });
+      return h(added?.reason === "ambiguous" ? "commitCloseAmbiguous" : "commitCloseSkipped", {
+        sha,
+        keyword: s(added?.keyword ?? ""),
+      });
     }
     case "release":
       // Senza ambiente è una versione pubblicata; le voci più vecchie senza il campo erano in produzione.
-      if (added?.environment === "") return t("ambienti.pubblicata.attivita", { service: s(added?.service ?? ""), version: s(added?.version ?? "") });
-      return h("release", { env: s(added?.environment ?? h("production")), service: s(added?.service ?? ""), version: s(added?.version ?? "") }).trim();
+      if (added?.environment === "")
+        return t("ambienti.pubblicata.attivita", {
+          service: s(added?.service ?? ""),
+          version: s(added?.version ?? ""),
+        });
+      return h("release", {
+        env: s(added?.environment ?? h("production")),
+        service: s(added?.service ?? ""),
+        version: s(added?.version ?? ""),
+      }).trim();
     case "schedule":
       return h("schedule");
     case "by_admin":
@@ -615,9 +800,13 @@ export function describe(
 
 /** Un'azione d'ufficio di chi amministra (engine/ufficio.go): cosa ha fatto, al posto di chi, e perché. */
 function byAdminLine(t: ReturnType<typeof useT>, action: string | null, added: Record<string, unknown> | null): string {
-  const a = (action ?? "").startsWith("field.locked.") ? "field.locked" : action ?? "";
+  const a = (action ?? "").startsWith("field.locked.") ? "field.locked" : (action ?? "");
   const what = lookup(`ufficio.azione.${a}`) ?? t("ufficio.azione.generic");
   const who = typeof added?.in_place_of === "string" ? added.in_place_of : "";
-  const line = who ? t("ufficio.history.line", { action: what, who }) : t("ufficio.history.lineNoWho", { action: what });
-  return typeof added?.reason === "string" && added.reason ? t("ufficio.history.reason", { line, reason: added.reason }) : line;
+  const line = who
+    ? t("ufficio.history.line", { action: what, who })
+    : t("ufficio.history.lineNoWho", { action: what });
+  return typeof added?.reason === "string" && added.reason
+    ? t("ufficio.history.reason", { line, reason: added.reason })
+    : line;
 }

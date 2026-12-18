@@ -20,20 +20,47 @@ export default {
   "rilasci.certificazione.verdetto.clean": "No findings in the collected data.",
   "rilasci.certificazione.verdetto.findings": "There are findings: read them before approving.",
   "rilasci.certificazione.verdetto.incomplete": "No findings, but the data is incomplete.",
-  "rilasci.certificazione.verdetto.nota": "The verdict summarises the data in this document: it does not replace the approval of the change.",
+  "rilasci.certificazione.verdetto.nota":
+    "The verdict summarises the data in this document: it does not replace the approval of the change.",
   "rilasci.certificazione.verdetto.manca.test_scope": "Check which application and version the change tests cover.",
-  "rilasci.certificazione.verdetto.manca.incomplete_runs": "Some tests lack a final result. Check results and non-applicable cases.",
-  "rilasci.certificazione.verdetto.manca.tests": "No test results for this change: that does not mean the tests passed.",
+  "rilasci.certificazione.verdetto.manca.incomplete_runs":
+    "Some tests lack a final result. Check results and non-applicable cases.",
+  "rilasci.certificazione.verdetto.manca.tests":
+    "No test results for this change: that does not mean the tests passed.",
   "rilasci.certificazione.verdetto.manca.security": "No security scan declared at release.",
   "rilasci.certificazione.verdetto.r.tests_failed": { one: "{count} failed test", other: "{count} failed tests" },
-  "rilasci.certificazione.verdetto.r.tests_not_run": { one: "{count} test blocked or not run", other: "{count} tests blocked or not run" },
-  "rilasci.certificazione.verdetto.r.defects_critical": { one: "{count} open critical defect", other: "{count} open critical defects" },
-  "rilasci.certificazione.verdetto.r.defects_high": { one: "{count} open high defect", other: "{count} open high defects" },
-  "rilasci.certificazione.verdetto.r.open_bugs": { one: "{count} bug or incident of the release still open", other: "{count} bugs or incidents of the release still open" },
-  "rilasci.certificazione.verdetto.r.cves_critical": { one: "{count} critical CVE declared at release", other: "{count} critical CVEs declared at release" },
-  "rilasci.certificazione.verdetto.r.gate_failed": { one: "{count} negative gate decision", other: "{count} negative gate decisions" },
-  "rilasci.certificazione.verdetto.r.gate_overridden": { one: "{count} gate overridden", other: "{count} gates overridden" },
-  "rilasci.certificazione.verdetto.r.sonar_failed": { one: "{count} failed code quality check", other: "{count} failed code quality checks" },
+  "rilasci.certificazione.verdetto.r.tests_not_run": {
+    one: "{count} test blocked or not run",
+    other: "{count} tests blocked or not run",
+  },
+  "rilasci.certificazione.verdetto.r.defects_critical": {
+    one: "{count} open critical defect",
+    other: "{count} open critical defects",
+  },
+  "rilasci.certificazione.verdetto.r.defects_high": {
+    one: "{count} open high defect",
+    other: "{count} open high defects",
+  },
+  "rilasci.certificazione.verdetto.r.open_bugs": {
+    one: "{count} bug or incident of the release still open",
+    other: "{count} bugs or incidents of the release still open",
+  },
+  "rilasci.certificazione.verdetto.r.cves_critical": {
+    one: "{count} critical CVE declared at release",
+    other: "{count} critical CVEs declared at release",
+  },
+  "rilasci.certificazione.verdetto.r.gate_failed": {
+    one: "{count} negative gate decision",
+    other: "{count} negative gate decisions",
+  },
+  "rilasci.certificazione.verdetto.r.gate_overridden": {
+    one: "{count} gate overridden",
+    other: "{count} gates overridden",
+  },
+  "rilasci.certificazione.verdetto.r.sonar_failed": {
+    one: "{count} failed code quality check",
+    other: "{count} failed code quality checks",
+  },
   "rilasci.certificazione.statoVivo": "Live data, read on {when}.",
   "rilasci.certificazione.statoVersione": "Version {n}, generated on {when} by {by}.",
   "rilasci.certificazione.statoVersioneAnonima": "Version {n}, generated on {when}.",
@@ -108,8 +135,10 @@ export default {
   "rilasci.certificazione.elementi.nessuno": "No items mentioned in the commits of the releases.",
   "rilasci.certificazione.elementi.nascosti": { one: "{count} item not visible", other: "{count} items not visible" },
 
-  "rilasci.certificazione.test.totali": "Executed {executed} · passed {passed} · failed {failed} · blocked {blocked} · not run {not_run}",
-  "rilasci.certificazione.test.vuoto": "No test cycle is linked to this change: link a cycle from the test cycles by entering the change number. Pipeline results show up on their own.",
+  "rilasci.certificazione.test.totali":
+    "Executed {executed} · passed {passed} · failed {failed} · blocked {blocked} · not run {not_run}",
+  "rilasci.certificazione.test.vuoto":
+    "No test cycle is linked to this change: link a cycle from the test cycles by entering the change number. Pipeline results show up on their own.",
   "rilasci.certificazione.test.vaiCicli": "Go to the test cycles",
   "rilasci.certificazione.test.origine.pipeline": "pipeline",
   "rilasci.certificazione.test.origine.alm": "ALM",
@@ -154,7 +183,8 @@ export default {
   "rilasci.certificazione.sorgente": "Release certification generated",
 
   "rilasci.certificazione.impostazioni.titolo": "Releases",
-  "rilasci.certificazione.impostazioni.solaLettura": "Release settings can be changed by catalog managers or the administrator.",
+  "rilasci.certificazione.impostazioni.solaLettura":
+    "Release settings can be changed by catalog managers or the administrator.",
   "rilasci.certificazione.impostazioni.chiusura": "Close items mentioned with fixes, closes, or resolves in commits",
   "rilasci.certificazione.impostazioni.chiusuraAiuto":
     "Off by default. A commit on the default branch with “fixes HL-12” moves the item to the final stage only if its process allows it; otherwise it leaves a note in the item's history.",
@@ -169,7 +199,8 @@ export default {
   "rilasci.certificazione.impostazioni.togliSpazio": "Remove the exception for {key}",
   "rilasci.certificazione.impostazioni.togli": "Remove",
   "rilasci.certificazione.impostazioni.sezioni": "Certification sections",
-  "rilasci.certificazione.impostazioni.sezioniAiuto": "Sections that are off don't appear in the certification; the arrows change the order.",
+  "rilasci.certificazione.impostazioni.sezioniAiuto":
+    "Sections that are off don't appear in the certification; the arrows change the order.",
   "rilasci.certificazione.impostazioni.su": "Move {name} up",
   "rilasci.certificazione.impostazioni.giu": "Move {name} down",
   "rilasci.certificazione.impostazioni.salva": "Save",

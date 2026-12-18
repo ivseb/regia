@@ -47,14 +47,31 @@ export const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${p
 
 /** Il primo e l'ultimo giorno del mese, come AAAA-MM-GG. */
 export function monthRange(month: Date): { from: string; to: string } {
-  return { from: ymd(new Date(month.getFullYear(), month.getMonth(), 1)), to: ymd(new Date(month.getFullYear(), month.getMonth() + 1, 0)) };
+  return {
+    from: ymd(new Date(month.getFullYear(), month.getMonth(), 1)),
+    to: ymd(new Date(month.getFullYear(), month.getMonth() + 1, 0)),
+  };
 }
 
 function eventClass(e: CalendarEvent): string {
-  return ["mt-1 block w-full min-w-0 truncate border-l-2 pl-1 text-left text-[11.5px]", TONE_BORDER[e.tone ?? "accent"], e.struck ? "text-muted line-through" : "text-fg"].join(" ");
+  return [
+    "mt-1 block w-full min-w-0 truncate border-l-2 pl-1 text-left text-[11.5px]",
+    TONE_BORDER[e.tone ?? "accent"],
+    e.struck ? "text-muted line-through" : "text-fg",
+  ].join(" ");
 }
 
-export function MonthCalendar({ month, events, renderEvent, dayAction }: { month: Date; events: CalendarEvent[]; renderEvent?: (e: CalendarEvent, day: string) => ReactNode; dayAction?: (day: string) => ReactNode }) {
+export function MonthCalendar({
+  month,
+  events,
+  renderEvent,
+  dayAction,
+}: {
+  month: Date;
+  events: CalendarEvent[];
+  renderEvent?: (e: CalendarEvent, day: string) => ReactNode;
+  dayAction?: (day: string) => ReactNode;
+}) {
   const first = (month.getDay() + 6) % 7; // lunedì = 0
   const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const today = ymd(new Date());
@@ -72,10 +89,17 @@ export function MonthCalendar({ month, events, renderEvent, dayAction }: { month
         const here = d ? events.filter((e) => iso >= e.start && iso <= (e.end ?? e.start)) : [];
         const band = here.find((e) => e.band);
         return (
-          <div key={i} className={`min-h-20 min-w-0 border-r border-b border-hair p-1.5 ${band ? TONE_BAND[band.tone ?? "flag"] : i % 7 >= 5 ? "bg-hair/25" : ""}`}>
+          <div
+            key={i}
+            className={`min-h-20 min-w-0 border-r border-b border-hair p-1.5 ${band ? TONE_BAND[band.tone ?? "flag"] : i % 7 >= 5 ? "bg-hair/25" : ""}`}
+          >
             {d && (
               <span className="flex items-start justify-between gap-1">
-                <span className={`font-mono text-[11.5px] tabular ${iso === today ? "bg-accent px-1 font-semibold text-accent-fg" : "text-muted"}`}>{d}</span>
+                <span
+                  className={`font-mono text-[11.5px] tabular ${iso === today ? "bg-accent px-1 font-semibold text-accent-fg" : "text-muted"}`}
+                >
+                  {d}
+                </span>
                 {dayAction?.(iso)}
               </span>
             )}
@@ -95,7 +119,13 @@ export function MonthCalendar({ month, events, renderEvent, dayAction }: { month
                 </>
               );
               return e.onSelect ? (
-                <button key={e.id} type="button" className={`${cls} cursor-pointer bg-transparent hover:underline`} title={e.title ?? e.label} onClick={e.onSelect}>
+                <button
+                  key={e.id}
+                  type="button"
+                  className={`${cls} cursor-pointer bg-transparent hover:underline`}
+                  title={e.title ?? e.label}
+                  onClick={e.onSelect}
+                >
                   {text}
                 </button>
               ) : (

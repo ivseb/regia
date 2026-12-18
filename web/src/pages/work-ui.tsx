@@ -16,8 +16,17 @@ import { TYPE_MARK, fmtMinutes, lastSpace, rememberSpace, workApi, type Option }
  * cui è membro, poi il primo dell'elenco (verifica Voltaria, F57). Si ricorda solo una scelta vera (la query
  * o il selettore), non il ripiego: altrimenti il primo team in ordine alfabetico diventerebbe «l'ultimo usato».
  */
-export function pickSpace<T extends { key: string; mine?: boolean }>(items: T[], wanted?: string, last?: string): string | undefined {
-  return items.find((s) => s.key === wanted)?.key ?? items.find((s) => s.key === last)?.key ?? items.find((s) => s.mine)?.key ?? items[0]?.key;
+export function pickSpace<T extends { key: string; mine?: boolean }>(
+  items: T[],
+  wanted?: string,
+  last?: string,
+): string | undefined {
+  return (
+    items.find((s) => s.key === wanted)?.key ??
+    items.find((s) => s.key === last)?.key ??
+    items.find((s) => s.mine)?.key ??
+    items[0]?.key
+  );
 }
 
 export function useSpaces(wanted?: string) {
@@ -31,7 +40,15 @@ export function useSpaces(wanted?: string) {
   return { spaces, items, current };
 }
 
-export function SpacePicker({ value, items, onChange }: { value?: string; items: { key: string; team: string }[]; onChange: (k: string) => void }) {
+export function SpacePicker({
+  value,
+  items,
+  onChange,
+}: {
+  value?: string;
+  items: { key: string; team: string }[];
+  onChange: (k: string) => void;
+}) {
   const t = useT();
   return (
     <label className="flex items-center gap-2">
@@ -53,7 +70,12 @@ export function TypeMark({ type }: { type: string }) {
   const base = TYPE_MARK[type] ?? { letter: type.slice(0, 1).toUpperCase(), name: type };
   const m = { ...base, name: tn.name(type, base.name) };
   return (
-    <span title={m.name} aria-label={m.name} className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center px-1 text-[10px] leading-none font-extrabold text-chip-ink uppercase" style={{ background: `var(--m-${typeTint(type)})` }}>
+    <span
+      title={m.name}
+      aria-label={m.name}
+      className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center px-1 text-[10px] leading-none font-extrabold text-chip-ink uppercase"
+      style={{ background: `var(--m-${typeTint(type)})` }}
+    >
       {m.letter}
     </span>
   );
@@ -63,9 +85,16 @@ export function PriorityDot({ opt, label = false }: { opt?: Option; label?: bool
   const t = useT();
   if (!opt) return null;
   return (
-    <span className="inline-flex min-w-0 items-center gap-1 text-[11.5px]" title={t("lavoro.workui.priorityTitle", { name: opt.name })}>
+    <span
+      className="inline-flex min-w-0 items-center gap-1 text-[11.5px]"
+      title={t("lavoro.workui.priorityTitle", { name: opt.name })}
+    >
       <span className={`size-2 shrink-0 ${COLOR_DOT[opt.color] ?? "bg-hair"}`} aria-hidden="true" />
-      {label ? <span className="min-w-0 break-words">{opt.name}</span> : <span className="sr-only">{t("lavoro.workui.priority", { name: opt.name })}</span>}
+      {label ? (
+        <span className="min-w-0 break-words">{opt.name}</span>
+      ) : (
+        <span className="sr-only">{t("lavoro.workui.priority", { name: opt.name })}</span>
+      )}
     </span>
   );
 }
@@ -87,14 +116,27 @@ export function Person({ name, size = 20 }: { name?: string; size?: number }) {
 }
 
 /** Finestra modale: al centro su desktop, foglio dal basso sotto i 768 px. Esc chiude. */
-export function Dialog({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+export function Dialog({
+  title,
+  onClose,
+  children,
+  wide,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  wide?: boolean;
+}) {
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     // Il fuoco va sul primo campo (quinta ondata); se non ce n'è, sul primo pulsante («Chiudi»).
     const el = ref.current;
-    (el?.querySelector<HTMLElement>("input:not([type=hidden]), select, textarea") ?? el?.querySelector<HTMLElement>("button"))?.focus();
+    (
+      el?.querySelector<HTMLElement>("input:not([type=hidden]), select, textarea") ??
+      el?.querySelector<HTMLElement>("button")
+    )?.focus();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => {
@@ -103,7 +145,10 @@ export function Dialog({ title, onClose, children, wide }: { title: string; onCl
     };
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-fg/30 md:items-center" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-fg/30 md:items-center"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
       <div
         ref={ref}
         role="dialog"
@@ -113,7 +158,11 @@ export function Dialog({ title, onClose, children, wide }: { title: string; onCl
       >
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="m-0 text-[17px] font-bold">{title}</h2>
-          <button type="button" className="touch-44 shrink-0 text-[12px] text-muted underline hover:text-fg" onClick={onClose}>
+          <button
+            type="button"
+            className="touch-44 shrink-0 text-[12px] text-muted underline hover:text-fg"
+            onClick={onClose}
+          >
             {t("lavoro.workui.close")}
           </button>
         </div>
@@ -154,7 +203,9 @@ export function TimeLogForm({ refKey, onDone, compact }: { refKey: string; onDon
         log.mutate();
       }}
     >
-      <div className={`grid gap-2 ${compact ? "grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]" : "grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"}`}>
+      <div
+        className={`grid gap-2 ${compact ? "grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]" : "grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"}`}
+      >
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label text-muted">{t("lavoro.workui.time")}</span>
           <input
@@ -169,7 +220,14 @@ export function TimeLogForm({ refKey, onDone, compact }: { refKey: string; onDon
         </label>
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label text-muted">{t("lavoro.workui.day")}</span>
-          <input className="field" type="date" required max={today()} value={day} onChange={(e) => setDay(e.target.value)} />
+          <input
+            className="field"
+            type="date"
+            required
+            max={today()}
+            value={day}
+            onChange={(e) => setDay(e.target.value)}
+          />
         </label>
       </div>
       <label className="flex flex-col gap-1">
@@ -184,7 +242,11 @@ export function TimeLogForm({ refKey, onDone, compact }: { refKey: string; onDon
         <button className="btn btn-primary" disabled={log.isPending || !duration.trim()}>
           {log.isPending ? t("lavoro.workui.logging") : t("lavoro.workui.log")}
         </button>
-        {log.isSuccess && <span className="text-[12.5px] text-ok">{t("lavoro.workui.logged", { time: fmtMinutes(log.data.time.entries[0]?.minutes ?? 0) })}</span>}
+        {log.isSuccess && (
+          <span className="text-[12.5px] text-ok">
+            {t("lavoro.workui.logged", { time: fmtMinutes(log.data.time.entries[0]?.minutes ?? 0) })}
+          </span>
+        )}
       </span>
     </form>
   );
@@ -198,7 +260,9 @@ export function ProgressBar({ percent, label }: { percent: number; label: string
       <span className="relative block h-1.5 flex-1 bg-hair" aria-hidden="true">
         <span className={`absolute inset-y-0 left-0 ${p >= 100 ? "bg-ok" : "bg-accent"}`} style={{ width: `${p}%` }} />
       </span>
-      <span className="w-12 text-right font-mono text-[11.5px] tabular">{p.toLocaleString(loc(), { maximumFractionDigits: 1 })}%</span>
+      <span className="w-12 text-right font-mono text-[11.5px] tabular">
+        {p.toLocaleString(loc(), { maximumFractionDigits: 1 })}%
+      </span>
     </span>
   );
 }
@@ -208,7 +272,15 @@ export function ProgressBar({ percent, label }: { percent: number; label: string
  * Con `bar` sta dentro la barra del filtro, a destra del campo: una riga in meno sopra il lavoro.
  */
 const MINE = "assegnatario: me";
-export function MineChip({ q, onChange, bar = false }: { q?: string; onChange: (q: string | undefined) => void; bar?: boolean }) {
+export function MineChip({
+  q,
+  onChange,
+  bar = false,
+}: {
+  q?: string;
+  onChange: (q: string | undefined) => void;
+  bar?: boolean;
+}) {
   const t = useT();
   const on = (q ?? "").includes(MINE);
   const look = bar
@@ -234,10 +306,16 @@ export function MineChip({ q, onChange, bar = false }: { q?: string; onChange: (
 export function ReadOnlyBanner({ what, from, lead }: { what: string; from?: string[]; lead?: boolean }) {
   const t = useT();
   const who = from && from.length > 0 ? from.join(", ") : "";
-  const help = lead && who ? t("lavoro.workui.readOnlyLead", { who }) : who ? t("lavoro.workui.readOnlyFrom", { who }) : t("lavoro.workui.readOnlyHelp");
+  const help =
+    lead && who
+      ? t("lavoro.workui.readOnlyLead", { who })
+      : who
+        ? t("lavoro.workui.readOnlyFrom", { who })
+        : t("lavoro.workui.readOnlyHelp");
   return (
     <p role="note" className="mx-4 mb-3 mt-0 border-l-[3px] border-muted bg-sel/40 px-3 py-2 text-[12.5px] md:mx-7">
-      <span className="font-semibold">{lead ? t("lavoro.workui.readOnlyCards") : t("lavoro.workui.readOnly")}</span> {what} {help}
+      <span className="font-semibold">{lead ? t("lavoro.workui.readOnlyCards") : t("lavoro.workui.readOnly")}</span>{" "}
+      {what} {help}
     </p>
   );
 }

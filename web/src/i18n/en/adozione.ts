@@ -4,16 +4,19 @@ export default {
   "adozione.navigation": "Navigation profile",
   "adozione.navFind": "Select a group to customize its menu.",
   "adozione.navLink": "Customize group menus in People and access",
-  "adozione.navHelp": "Choose areas for navigation and page search. Multiple groups combine their menus. Permissions stay unchanged and administrators retain full navigation.",
+  "adozione.navHelp":
+    "Choose areas for navigation and page search. Multiple groups combine their menus. Permissions stay unchanged and administrators retain full navigation.",
   "adozione.navDefault": "Usual role menu",
   "adozione.navCustom": "Custom menu",
   "adozione.navSave": "Save menu",
   "adozione.navReset": "Reset to usual menu",
   "adozione.reception": "Pipeline delivery and data recovery",
   "adozione.pilot": "CVE operating scope",
-  "adozione.intro": "Restrict CVE pilot workflows, including API access. Customize group menus in People and access. Administrators retain all functions.",
+  "adozione.intro":
+    "Restrict CVE pilot workflows, including API access. Customize group menus in People and access. Administrators retain all functions.",
   "adozione.chooseFeatures": "Which other features should be available?",
-  "adozione.featureExplanation": "Clear all choices to focus on CVEs only. CAB requires changes. Disabling changes disables CAB as well.",
+  "adozione.featureExplanation":
+    "Clear all choices to focus on CVEs only. CAB requires changes. Disabling changes disables CAB as well.",
   "adozione.feature.inventory": "Environments and inventory",
   "adozione.feature.releases": "Releases and gates",
   "adozione.feature.changes": "Changes and calendar",
@@ -28,10 +31,12 @@ export default {
   "adozione.apply": "Apply profile",
   "adozione.saved": "Profile saved. The menu will update on reload.",
   "adozione.impact": "Services {services} · Open campaigns {open} · Unassigned {unowned}",
-  "adozione.warning": "Turning off DevSecOps also stops pipeline submissions. Assign open campaigns and retain upstream events for replay.",
+  "adozione.warning":
+    "Turning off DevSecOps also stops pipeline submissions. Assign open campaigns and retain upstream events for replay.",
   "adozione.gap": "Ingestion paused",
   "adozione.paused": "ongoing",
-  "adozione.check": "Resubmit missed events. Compare services, versions and times against the source, then record the evidence. Regia does not replay events automatically.",
+  "adozione.check":
+    "Resubmit missed events. Compare services, versions and times against the source, then record the evidence. Regia does not replay events automatically.",
   "adozione.receipts": "Compare receipts",
   "adozione.evidence": "Verification reference",
   "adozione.confirm": "Record reconciliation",
@@ -46,10 +51,12 @@ export default {
   "adozione.map": "Map service",
   "adozione.dates": "First submission {first} · Latest submission {last}",
   "adozione.request": "I need a Pipeline account with a devsecops.write token to test delivery",
-  "adozione.levels": "Start by sending data. Repository access and automation are enabled separately. The test verifies connectivity without creating services, scans or releases.",
+  "adozione.levels":
+    "Start by sending data. Repository access and automation are enabled separately. The test verifies connectivity without creating services, scans or releases.",
   "adozione.repo": "Repository",
   "adozione.names": "Comma-separated services",
-  "adozione.formHint": "Enter the group/repository path and up to 20 distinct services. Use unaccented letters, numbers, dots, hyphens and underscores.",
+  "adozione.formHint":
+    "Enter the group/repository path and up to 20 distinct services. Use unaccented letters, numbers, dots, hyphens and underscores.",
   "adozione.identity": "Prepare pipeline secrets",
   "adozione.credentials": "Store a Pipeline token in REGIA_TOKEN with only devsecops.write. Set REGIA_URL to",
   "adozione.copyRequest": "Copy request for the administrator",
@@ -69,7 +76,8 @@ export default {
   "adozione.ready": "enabled",
   "adozione.unknown": "to verify",
   "adozione.automation": "Automation",
-  "adozione.next": "After the test, submit your first real scan using the examples below. Verify the date and service and map any services without an application.",
+  "adozione.next":
+    "After the test, submit your first real scan using the examples below. Verify the date and service and map any services without an application.",
   "adozione.openQueue": "Review services and applications",
   "adozione.placeholder": "shop-api, shop-web",
   "adozione.github": "GitHub Actions",
@@ -77,12 +85,14 @@ export default {
   "adozione.target": "Specify test environment and version",
   "adozione.env": "Environment",
   "adozione.version": "Version",
-  "adozione.targetHint": "Fill in both fields or leave them blank. The receipt confirms submission. A deployment event is needed to confirm installation.",
+  "adozione.targetHint":
+    "Fill in both fields or leave them blank. The receipt confirms submission. A deployment event is needed to confirm installation.",
   "adozione.conflict": "Service already linked to a different repository.",
-  "adozione.checkError": "Missing receipt? Check the runner log. 401 means an invalid token, 403 a missing permission, 404 an unavailable endpoint or module and 422 invalid input.",
+  "adozione.checkError":
+    "Missing receipt? Check the runner log. 401 means an invalid token, 403 a missing permission, 404 an unavailable endpoint or module and 422 invalid input.",
   "adozione.prod": "prod",
   "adozione.owner": "Mapping contact",
   "adozione.noOwner": "Unassigned",
   "adozione.assign": "Save contact",
-  "adozione.assigned": "Contact updated"
+  "adozione.assigned": "Contact updated",
 } as const satisfies Source;

@@ -44,9 +44,12 @@ export default {
   "altro.servicenow.helpTitle": "What you need in ServiceNow",
   "altro.servicenow.help1":
     "A service user allowed to use the Table API (Basic access), or an OAuth client registered in the Application Registry with client credentials.",
-  "altro.servicenow.help2": "Read access to the {incident} and {change} tables and to the CMDB class of the services (usually {cmdb}).",
-  "altro.servicenow.help3": "Nothing else: Regia only reads and never creates, changes or closes records in ServiceNow.",
-  "altro.servicenow.help4": "The connection test reads a few records from each table and tells you which ones are not readable.",
+  "altro.servicenow.help2":
+    "Read access to the {incident} and {change} tables and to the CMDB class of the services (usually {cmdb}).",
+  "altro.servicenow.help3":
+    "Nothing else: Regia only reads and never creates, changes or closes records in ServiceNow.",
+  "altro.servicenow.help4":
+    "The connection test reads a few records from each table and tells you which ones are not readable.",
 
   "altro.servicenow.name": "Name",
   "altro.servicenow.instance": "ServiceNow instance",
@@ -66,7 +69,8 @@ export default {
   "altro.servicenow.filter": "Filter (optional)",
   "altro.servicenow.filterHelp": "A ServiceNow encoded query on the class, on one line.",
   "altro.servicenow.codeField": "Code field (optional)",
-  "altro.servicenow.codeFieldHelp": "The service field holding the application code: it makes link proposals more reliable.",
+  "altro.servicenow.codeFieldHelp":
+    "The service field holding the application code: it makes link proposals more reliable.",
   "altro.servicenow.priorities": "Incident priorities to read",
   "altro.servicenow.prioritiesHelp": "Usually 1 and 2: these are the incidents that matter for DORA metrics.",
   "altro.servicenow.dora": "Incidents in DORA metrics",
@@ -207,7 +211,10 @@ export default {
   "altro.servicenow.noRuns": "No synchronisations.",
   "altro.servicenow.statsLine":
     "{services} services · {incidents} incidents ({newIncidents} new) · {changes} changes ({newChanges} new) · {requests} requests · {seconds} s",
-  "altro.servicenow.statsDiscovered": { one: "{count} service discovered ({new} new)", other: "{count} services discovered ({new} new)" },
+  "altro.servicenow.statsDiscovered": {
+    one: "{count} service discovered ({new} new)",
+    other: "{count} services discovered ({new} new)",
+  },
   "altro.servicenow.notes": { one: "{count} note", other: "{count} notes" },
   "altro.servicenow.hideDetails": "hide details",
 
@@ -228,7 +235,8 @@ export default {
   "altro.servicenow.dora.pending": "to decide",
 
   "altro.servicenow.app.title": "ServiceNow",
-  "altro.servicenow.app.note": "The latest incidents and changes of the CMDB services linked to this application, read from ServiceNow.",
+  "altro.servicenow.app.note":
+    "The latest incidents and changes of the CMDB services linked to this application, read from ServiceNow.",
   "altro.servicenow.app.incidents": "Incidents",
   "altro.servicenow.app.changes": "Change requests",
 
@@ -241,7 +249,8 @@ export default {
   "altro.servicenow.prop.count": "Count in DORA",
   "altro.servicenow.prop.undo": "Back to undecided",
   "altro.servicenow.prop.exclude": "Not relevant",
-  "altro.servicenow.prop.fromSN": "From ServiceNow incident {number}: on confirmation Regia creates the incident and links it to the record.",
+  "altro.servicenow.prop.fromSN":
+    "From ServiceNow incident {number}: on confirmation Regia creates the incident and links it to the record.",
   "altro.servicenow.prop.classifyAfter": "After creating it, classify it for DORA and NIS2 in the incident record.",
   "altro.servicenow.prop.promote": "Create the Regia incident",
 

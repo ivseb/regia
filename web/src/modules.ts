@@ -3,7 +3,17 @@
 // barra laterale, ⌘K e pagine; i suoi dati restano e le sue API rispondono 404.
 import { call, type Me } from "./api";
 
-export type ModuleKey = "discovery" | "demand" | "projects" | "work" | "knowledge" | "devsecops" | "grc" | "architecture" | "continuity" | "testing";
+export type ModuleKey =
+  | "discovery"
+  | "demand"
+  | "projects"
+  | "work"
+  | "knowledge"
+  | "devsecops"
+  | "grc"
+  | "architecture"
+  | "continuity"
+  | "testing";
 
 export type ModuleInfo = {
   key: ModuleKey;
@@ -17,20 +27,61 @@ export type ModuleInfo = {
 
 export const modulesApi = {
   list: () => call<{ items: ModuleInfo[] }>("GET", "/tenant/modules"),
-  save: (modules: Partial<Record<ModuleKey, boolean>>) => call<{ items: ModuleInfo[] }>("PUT", "/tenant/modules", { modules }),
+  save: (modules: Partial<Record<ModuleKey, boolean>>) =>
+    call<{ items: ModuleInfo[] }>("PUT", "/tenant/modules", { modules }),
 };
 
 /** Percorsi (e sottopercorsi) che appartengono a ciascun modulo. */
 const MODULE_PATHS: Record<ModuleKey, string[]> = {
   demand: [
-    "/richieste", "/cruscotto", "/roadmap", "/graduatoria", "/cabina", "/campagne", "/governance", "/approvazioni", "/valutazioni", "/requisiti", "/finanza", "/budget",
-    "/portale", "/configurazione/avanzamento", "/configurazione/valutazioni", "/configurazione/requisiti", "/elenco/impatti", "/configurazione/azioni/domanda",
+    "/richieste",
+    "/cruscotto",
+    "/roadmap",
+    "/graduatoria",
+    "/cabina",
+    "/campagne",
+    "/governance",
+    "/approvazioni",
+    "/valutazioni",
+    "/requisiti",
+    "/finanza",
+    "/budget",
+    "/portale",
+    "/configurazione/avanzamento",
+    "/configurazione/valutazioni",
+    "/configurazione/requisiti",
+    "/elenco/impatti",
+    "/configurazione/azioni/domanda",
   ],
   projects: ["/progetti", "/configurazione/progetti", "/configurazione/progetto"],
   work: ["/delivery", "/tempo"],
   knowledge: ["/documenti", "/elenco/documenti"],
-  devsecops: ["/devsecops", "/rilasci", "/change", "/configurazione/devsecops", "/configurazione/collegamenti", "/configurazione/gate", "/configurazione/vulnerabilita", "/configurazione/integrazioni", "/configurazione/azioni/sla", "/configurazione/fornitori", "/configurazione/change", "/sicurezza/test", "/configurazione/sicurezza-test"],
-  grc: ["/conformita", "/audit-spazio", "/privacy", "/rischi", "/crisi", "/elenco/rischi", "/elenco/incidenti", "/elenco/controlli", "/configurazione/azioni/norma"],
+  devsecops: [
+    "/devsecops",
+    "/rilasci",
+    "/change",
+    "/configurazione/devsecops",
+    "/configurazione/collegamenti",
+    "/configurazione/gate",
+    "/configurazione/vulnerabilita",
+    "/configurazione/integrazioni",
+    "/configurazione/azioni/sla",
+    "/configurazione/fornitori",
+    "/configurazione/change",
+    "/sicurezza/test",
+    "/configurazione/sicurezza-test",
+  ],
+  grc: [
+    "/conformita",
+    "/audit-spazio",
+    "/privacy",
+    "/rischi",
+    "/crisi",
+    "/elenco/rischi",
+    "/elenco/incidenti",
+    "/elenco/controlli",
+    "/configurazione/azioni/norma",
+  ],
   architecture: ["/architettura", "/elenco/applicazioni", "/elenco/asset"],
   // Continuità operativa: sta dentro Architettura, quindi vince il percorso più specifico.
   continuity: ["/architettura/continuita", "/configurazione/continuita"],
@@ -90,7 +141,7 @@ export function enterpriseOn(me: Me | undefined | null): boolean {
 }
 
 export const cveChoices = ["inventory", "releases", "changes", "cab", "security_tests", "operations"] as const;
-export type CVEFeature = typeof cveChoices[number];
+export type CVEFeature = (typeof cveChoices)[number];
 export function featureOn(me: Me | undefined | null, feature: CVEFeature): boolean {
   if (!moduleOn(me, "devsecops")) return false;
   if (!cveOnly(me)) return true;
@@ -109,9 +160,17 @@ export function pathOn(me: Me | undefined | null, path: string): boolean {
       ["security_tests", ["/sicurezza/test", "/configurazione/sicurezza-test"]],
     ];
     for (const [feature, roots] of choices) {
-      if (roots.some(root => under(base, root))) return featureOn(me, feature);
+      if (roots.some((root) => under(base, root))) return featureOn(me, feature);
     }
-    return ["/devsecops/vulnerabilita", "/configurazione/collegamenti", "/configurazione/vulnerabilita", "/profilo", "/notifiche", "/aiuto", "/e"].some(prefix => under(base, prefix));
+    return [
+      "/devsecops/vulnerabilita",
+      "/configurazione/collegamenti",
+      "/configurazione/vulnerabilita",
+      "/profilo",
+      "/notifiche",
+      "/aiuto",
+      "/e",
+    ].some((prefix) => under(base, prefix));
   }
   const m = moduleOfPath(path);
   return !m || moduleOn(me, m);
@@ -131,9 +190,24 @@ export function pathAfterSwitch(me: Me | undefined | null, path: string): string
 /** Pagine del profilo di menu del revisore: i moduli di controllo, in sola lettura. */
 const AUDITOR_PATHS = [
   // Richieste, Portafoglio, Progetti e Finanza: il revisore legge tutto, in sola lettura (Voltaria, G17).
-  "/richieste", "/cabina", "/progetti", "/finanza", "/budget",
-  "/governance", "/conformita", "/audit-spazio", "/rischi", "/crisi", "/devsecops", "/rilasci", "/architettura", "/documenti", "/elenco",
-  "/configurazione/audit", "/notifiche", "/profilo",
+  "/richieste",
+  "/cabina",
+  "/progetti",
+  "/finanza",
+  "/budget",
+  "/governance",
+  "/conformita",
+  "/audit-spazio",
+  "/rischi",
+  "/crisi",
+  "/devsecops",
+  "/rilasci",
+  "/architettura",
+  "/documenti",
+  "/elenco",
+  "/configurazione/audit",
+  "/notifiche",
+  "/profilo",
 ];
 
 export function isAuditorProfile(me: Me | undefined | null): boolean {

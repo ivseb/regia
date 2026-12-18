@@ -7,7 +7,10 @@ const COLONNA = { name: "Fase, campi e persone" };
 
 test("caso di test: i dati si cambiano dalla colonna laterale", async ({ page }) => {
   await login(page, "admin");
-  const c = await call<{ key: string }>(page.request, "POST", "/api/v1/testing/cases", { space: "WEB", title: uniq("Caso da sistemare") });
+  const c = await call<{ key: string }>(page.request, "POST", "/api/v1/testing/cases", {
+    space: "WEB",
+    title: uniq("Caso da sistemare"),
+  });
   await page.goto(`/e/${c.key}`);
   const dati = page.getByRole("complementary", COLONNA).getByTestId("dati-del-caso");
   await expect(dati).toContainText("Responsabile");
@@ -37,10 +40,15 @@ test("ogni tipo di elemento: nessuna sezione vuota nella colonna laterale", asyn
   const scelti = new Map<string, { key: string; chiuso: boolean }>();
   let cursor = "";
   for (let i = 0; i < 30; i++) {
-    const l = await call<{ items: { key: string; type: string; state_category: string }[]; next?: string }>(page.request, "GET", `/api/v1/elements?q=&limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
+    const l = await call<{ items: { key: string; type: string; state_category: string }[]; next?: string }>(
+      page.request,
+      "GET",
+      `/api/v1/elements?q=&limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+    );
     for (const e of l.items) {
       const chiuso = ["done", "cancelled"].includes(e.state_category);
-      if (e.key && (!scelti.has(e.type) || (scelti.get(e.type)!.chiuso && !chiuso))) scelti.set(e.type, { key: e.key, chiuso });
+      if (e.key && (!scelti.has(e.type) || (scelti.get(e.type)!.chiuso && !chiuso)))
+        scelti.set(e.type, { key: e.key, chiuso });
     }
     if (!l.next) break;
     cursor = l.next;
@@ -54,13 +62,20 @@ test("ogni tipo di elemento: nessuna sezione vuota nella colonna laterale", asyn
     if ((await colonna.count()) === 0) continue; // pagina propria, senza colonna laterale
     await reteFerma(page, 3000);
     vuote.push(
-      ...(await colonna.locator(":scope > details").evaluateAll(
-        (ds, t) =>
-          ds
-            .filter((d) => !d.querySelector(":scope > div button, :scope > div a, :scope > div input, :scope > div select, :scope > div [role=combobox], :scope > div dd"))
-            .map((d) => `${t}: ${d.querySelector("summary")?.textContent}`),
-        tipo,
-      )),
+      ...(await colonna
+        .locator(":scope > details")
+        .evaluateAll(
+          (ds, t) =>
+            ds
+              .filter(
+                (d) =>
+                  !d.querySelector(
+                    ":scope > div button, :scope > div a, :scope > div input, :scope > div select, :scope > div [role=combobox], :scope > div dd",
+                  ),
+              )
+              .map((d) => `${t}: ${d.querySelector("summary")?.textContent}`),
+          tipo,
+        )),
     );
   }
   expect(vuote).toEqual([]);

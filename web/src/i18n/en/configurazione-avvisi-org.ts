@@ -5,9 +5,12 @@ export default {
   "configurazione.avvisi.title": "Organization notices",
   "configurazione.avvisi.path": "Configuration · Notices",
   "configurazione.avvisi.tab": "Notices",
-  "configurazione.avvisi.intro": "Choose who to notify when a request reaches a point someone cares about: a phase, for example, or an approval being opened. The notice reaches the people you chose in the app. People who can't read the request get nothing, and whoever takes the action doesn't notify themselves.",
-  "configurazione.avvisi.intro2": "People can't turn these notices off: they can only turn off the email, in their Profile. If someone is covered by several rules for the same event, they get a single notice.",
-  "configurazione.avvisi.empty": "No notice rules yet. Add one: for example “when a request enters Approval, notify the PMO group”.",
+  "configurazione.avvisi.intro":
+    "Choose who to notify when a request reaches a point someone cares about: a phase, for example, or an approval being opened. The notice reaches the people you chose in the app. People who can't read the request get nothing, and whoever takes the action doesn't notify themselves.",
+  "configurazione.avvisi.intro2":
+    "People can't turn these notices off: they can only turn off the email, in their Profile. If someone is covered by several rules for the same event, they get a single notice.",
+  "configurazione.avvisi.empty":
+    "No notice rules yet. Add one: for example “when a request enters Approval, notify the PMO group”.",
   "configurazione.avvisi.emptyAll": "No notice rules in the processes you can see.",
   "configurazione.avvisi.noProcess": "You don't manage any process: you can't create rules.",
   "configurazione.avvisi.new": "New rule",
@@ -31,7 +34,8 @@ export default {
   "configurazione.avvisi.s.phase_enter": "When a {process} item enters {stage}, notify {who} {channel}.",
   "configurazione.avvisi.s.created": "When a {process} item is created, notify {who} {channel}.",
   "configurazione.avvisi.s.approval_opened": "When an approval is opened for a {process} item, notify {who} {channel}.",
-  "configurazione.avvisi.s.approval_opened_stage": "When an approval is opened in {stage} for a {process} item, notify {who} {channel}.",
+  "configurazione.avvisi.s.approval_opened_stage":
+    "When an approval is opened in {stage} for a {process} item, notify {who} {channel}.",
   "configurazione.avvisi.s.channelApp": "in the app",
   "configurazione.avvisi.s.channelEmail": "in the app and by email",
   "configurazione.avvisi.s.when": "Only if {when}.",
@@ -78,7 +82,8 @@ export default {
   "configurazione.avvisi.f.missing": "Something is missing: choose the phase and at least one recipient.",
 
   "configurazione.avvisi.notif.label": "Organization notices",
-  "configurazione.avvisi.notif.hint": "The organization decides them (for example “notify the PMO when a request enters Approval”).",
+  "configurazione.avvisi.notif.hint":
+    "The organization decides them (for example “notify the PMO when a request enters Approval”).",
   "configurazione.avvisi.notif.always": "Always",
   "configurazione.avvisi.notif.mandatory": "In the app: always (the organization decides). You only choose the email.",
   "configurazione.avvisi.notif.phase_enter": "{key} entered the “{stage}” phase ({process}){message_suffix}",

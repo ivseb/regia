@@ -11,13 +11,16 @@ export default {
   "proof.confirm": "Confirm assignment",
   "proof.old": "Review assignment. The owner changed or a person is no longer active.",
   "proof.unknown": "Unassigned",
-  "proof.ownerHint": "Select two different people. The owner takes this finding. The backup does not take over automatically.",
+  "proof.ownerHint":
+    "Select two different people. The owner takes this finding. The backup does not take over automatically.",
   "proof.exclude": "Choose a backup other than the owner.",
-  "proof.refHint": "Enter codes or HTTPS links without credentials, parameters or fragments. External systems remain unchanged.",
+  "proof.refHint":
+    "Enter codes or HTTPS links without credentials, parameters or fragments. External systems remain unchanged.",
   "proof.revision": "Assignment {n} · {who} · {at}",
   "proof.history": "Latest 25 recovery checks",
   "proof.recovery": "Compare sources and receipts",
-  "proof.scope": "Regia compares declared IDs with events received after resumption and dated within the gap. Check unseen sources and undated events separately. Regia does not query external systems.",
+  "proof.scope":
+    "Regia compares declared IDs with events received after resumption and dated within the gap. Check unseen sources and undated events separately. Regia does not query external systems.",
   "proof.retention": "Retention at the source (days)",
   "proof.replay": "Replay mode",
   "proof.select": "Choose",
@@ -37,9 +40,11 @@ export default {
   "proof.checked": "Checked on {at} · {who}",
   "proof.receipt": "Receipt {id} · {attempts} deliveries",
   "proof.eventTime": "Event {event} · received {received}",
-  "proof.headers": "To reconcile after suspension, set stable X-Regia-Source and X-Regia-Event-ID. If the payload lacks a date, set X-Regia-Event-At in RFC 3339 format. Keep the receipt and original payload for replay.",
+  "proof.headers":
+    "To reconcile after suspension, set stable X-Regia-Source and X-Regia-Event-ID. If the payload lacks a date, set X-Regia-Event-At in RFC 3339 format. Keep the receipt and original payload for replay.",
   "proof.title": "Artifact evidence and API checks",
-  "proof.description": "A receipt confirms a document was delivered. Check results at the source. API simulations leave release gates unchanged.",
+  "proof.description":
+    "A receipt confirms a document was delivered. Check results at the source. API simulations leave release gates unchanged.",
   "proof.summary": "Valid {valid} · review {review} · blocking {blocked} · missing {missing}",
   "proof.missing": "Still needed",
   "proof.truncated": "Counts cover the latest 500 records. Check the full history at the source.",
@@ -72,9 +77,11 @@ export default {
   "proof.rule": "Rule",
   "proof.v1": "v1 · warnings",
   "proof.v2": "v2 · simulated blocks",
-  "proof.rules": "OpenAPI 3 with paths and unique operationId values. Responses are required from validation onward. At delivery v2 also requires operation summaries. Repeat checks after a specification or rule change.",
+  "proof.rules":
+    "OpenAPI 3 with paths and unique operationId values. Responses are required from validation onward. At delivery v2 also requires operation summaries. Repeat checks after a specification or rule change.",
   "proof.specification": "OpenAPI specification in JSON (max 256 KiB)",
-  "proof.privacy": "Only send specifications without secrets. Regia stores the hash, result and reference. The version in info.version must match the selected version.",
+  "proof.privacy":
+    "Only send specifications without secrets. Regia stores the hash, result and reference. The version in info.version must match the selected version.",
   "proof.sample": "Complete example",
   "proof.invalidSample": "Example without responses",
   "proof.badJson": "Check the JSON syntax.",
@@ -102,8 +109,9 @@ export default {
   "proof.evidenceId": "Evidence ID",
   "proof.added": "Evidence recorded. Review the result below.",
   "proof.exposure": "Latest successful deployments and open CVEs",
-  "proof.exposureHint": "Includes exceptions. CVEs refer to the displayed environment version. The first 25 per environment are listed.",
+  "proof.exposureHint":
+    "Includes exceptions. CVEs refer to the displayed environment version. The first 25 per environment are listed.",
   "proof.stale": "Check the scans. Some sources are stale.",
   "proof.noScan": "No scan with the same version and fingerprint.",
-  "proof.differentVersion": "Different version or fingerprint"
+  "proof.differentVersion": "Different version or fingerprint",
 } satisfies Source;

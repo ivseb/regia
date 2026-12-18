@@ -30,7 +30,9 @@ function iniziale(kind: string): Sistema {
   try {
     const s = window.localStorage.getItem(CHIAVE);
     if (SISTEMI.some((x) => x.k === s)) return s as Sistema;
-  } catch { /* localStorage non disponibile: si usa il predefinito */ }
+  } catch {
+    /* localStorage non disponibile: si usa il predefinito */
+  }
   return kind === "gitea" || kind === "gitlab" ? kind : "github";
 }
 
@@ -136,11 +138,16 @@ export function PezzoPipeline({ kind, servizio }: { kind: string; servizio: stri
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const url = window.location.origin;
   const codice = pezzo(k, url, servizio);
-  const nome = (s: { k: Sistema; nome: string | null }) => s.nome ?? tr(s.k === "altro" ? "prepara.pezzo.sistema.altro" : "prepara.pezzo.sistema.curl");
+  const nome = (s: { k: Sistema; nome: string | null }) =>
+    s.nome ?? tr(s.k === "altro" ? "prepara.pezzo.sistema.altro" : "prepara.pezzo.sistema.curl");
   const scelto = SISTEMI.find((s) => s.k === k)!;
   const cambia = (v: Sistema) => {
     setK(v);
-    try { window.localStorage.setItem(CHIAVE, v); } catch { /* si ricorda solo in questa pagina */ }
+    try {
+      window.localStorage.setItem(CHIAVE, v);
+    } catch {
+      /* si ricorda solo in questa pagina */
+    }
   };
   const copia = () => {
     void navigator.clipboard?.writeText(codice).then(() => {
@@ -156,18 +163,41 @@ export function PezzoPipeline({ kind, servizio }: { kind: string; servizio: stri
       <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
         <label className="flex min-w-[220px] flex-col gap-1">
           <span className="label text-muted">{tr("prepara.pezzo.sistema")}</span>
-          <Select className="field min-h-11 py-1.5" value={k} onChange={(e) => cambia(e.target.value as Sistema)} data-testid="pezzo-sistema">
-            {SISTEMI.map((s) => <option key={s.k} value={s.k}>{nome(s)}</option>)}
+          <Select
+            className="field min-h-11 py-1.5"
+            value={k}
+            onChange={(e) => cambia(e.target.value as Sistema)}
+            data-testid="pezzo-sistema"
+          >
+            {SISTEMI.map((s) => (
+              <option key={s.k} value={s.k}>
+                {nome(s)}
+              </option>
+            ))}
           </Select>
         </label>
-        <button type="button" className="btn min-h-11" onClick={copia} data-testid="pezzo-copia">{tr("prepara.pezzo.copia")}</button>
-        <span role="status" aria-live="polite" className="text-[12.5px] text-muted">{copiato ? tr("prepara.pezzo.copiato") : ""}</span>
+        <button type="button" className="btn min-h-11" onClick={copia} data-testid="pezzo-copia">
+          {tr("prepara.pezzo.copia")}
+        </button>
+        <span role="status" aria-live="polite" className="text-[12.5px] text-muted">
+          {copiato ? tr("prepara.pezzo.copiato") : ""}
+        </span>
       </div>
-      <pre className="m-0 max-w-full overflow-x-auto border border-hair px-2 py-1.5 font-mono text-[11.5px]" tabIndex={0} data-testid="pezzo-codice">{codice}</pre>
-      {!PROVATI.includes(k) && k !== "curl" && <p className="m-0 text-muted">{tr("prepara.pezzo.non_provato", { sistema: nome(scelto) })}</p>}
+      <pre
+        className="m-0 max-w-full overflow-x-auto border border-hair px-2 py-1.5 font-mono text-[11.5px]"
+        tabIndex={0}
+        data-testid="pezzo-codice"
+      >
+        {codice}
+      </pre>
+      {!PROVATI.includes(k) && k !== "curl" && (
+        <p className="m-0 text-muted">{tr("prepara.pezzo.non_provato", { sistema: nome(scelto) })}</p>
+      )}
       <p className="m-0 text-muted">{tr("prepara.pezzo.token")}</p>
       <p className="m-0">
-        <a href={DOCS_PIPELINE} target="_blank" rel="noreferrer noopener" className="text-accent underline">{tr("prepara.pezzo.guida")}</a>
+        <a href={DOCS_PIPELINE} target="_blank" rel="noreferrer noopener" className="text-accent underline">
+          {tr("prepara.pezzo.guida")}
+        </a>
       </p>
     </div>
   );

@@ -9,7 +9,13 @@ async function nuovoProcesso(page: Page) {
   const name = uniq("Processo automazioni");
   const key = name.toLowerCase().replaceAll(/[^a-z0-9]+/g, "_");
   // Priorità bassa: il processo non prende le richieste degli altri test.
-  await call(page.request, "POST", "/api/v1/processes", { key, name, type: "business_request", priority: 950, copy_from: "demand_standard" });
+  await call(page.request, "POST", "/api/v1/processes", {
+    key,
+    name,
+    type: "business_request",
+    priority: 950,
+    copy_from: "demand_standard",
+  });
   return key;
 }
 
@@ -32,7 +38,9 @@ test("regola a tempo: 30 giorni prima della scadenza aggiungi un commento, con l
   await frase.getByLabel("Quanti giorni").fill("30");
   await scegli(frase.getByLabel("Prima o dopo"), "giorni prima di");
   await scegli(frase.getByLabel("Data dell'elemento"), "Scadenza");
-  await expect(frase.getByTestId("regola-anteprima")).toContainText("Nei prossimi 30 giorni questa regola scatterebbe su");
+  await expect(frase.getByTestId("regola-anteprima")).toContainText(
+    "Nei prossimi 30 giorni questa regola scatterebbe su",
+  );
 
   await scegli(frase.getByLabel("Aggiungi un'azione…"), "Aggiungi un commento");
   await frase.getByLabel("Testo del commento").fill("Scade presto: ");
@@ -81,10 +89,15 @@ test("su cambio del titolo avvisa chi segue; ogni lunedì, solo se…, la frase 
   await page.getByRole("button", { name: "Salva bozza" }).click();
   // Il processo di partenza può già terminare con una regola del lunedì.
   // Attendiamo entrambe le nuove regole nella stessa lettura della bozza.
-  await expect.poll(async () => (await regole(page, key)).slice(ereditate), { timeout: 15000 }).toMatchObject([
-    { on: "change:titolo", actions: [{ kind: "notify", params: { message: "Prima era: {{prima.titolo}}", followers: "true" } }] },
-    { on: "every:week:1", actions: [{ kind: "add_comment", params: { text: "Giro settimanale" } }] },
-  ]);
+  await expect
+    .poll(async () => (await regole(page, key)).slice(ereditate), { timeout: 15000 })
+    .toMatchObject([
+      {
+        on: "change:titolo",
+        actions: [{ kind: "notify", params: { message: "Prima era: {{prima.titolo}}", followers: "true" } }],
+      },
+      { on: "every:week:1", actions: [{ kind: "add_comment", params: { text: "Giro settimanale" } }] },
+    ]);
   await call(page.request, "POST", `/api/v1/processes/${key}/publish`, { notes: "automazioni" });
 });
 
@@ -102,12 +115,16 @@ test("cambia fase: la fase di arrivo dal menu, la motivazione da modello, la fra
   await frase.getByLabel("Motivazione (se il passaggio la chiede)").fill("Titolo cambiato: ");
   await scegli(frase.getByLabel("Inserisci un dato"), { value: "titolo" });
   const elenco = page.getByTestId("regola-frase-elenco").last();
-  await expect(elenco).toContainText("porta l'elemento nella fase «Bozza» con la motivazione «Titolo cambiato: {{titolo}}»");
+  await expect(elenco).toContainText(
+    "porta l'elemento nella fase «Bozza» con la motivazione «Titolo cambiato: {{titolo}}»",
+  );
   await expect(elenco).not.toContainText("set_phase");
 
   await page.getByRole("button", { name: "Salva bozza" }).click();
   await expect.poll(async () => (await regole(page, key)).at(-1)?.on, { timeout: 15000 }).toBe("change:titolo");
-  expect((await regole(page, key)).at(-1)!.actions).toEqual([{ kind: "set_phase", params: { phase: "Bozza", comment: "Titolo cambiato: {{titolo}}" } }]);
+  expect((await regole(page, key)).at(-1)!.actions).toEqual([
+    { kind: "set_phase", params: { phase: "Bozza", comment: "Titolo cambiato: {{titolo}}" } },
+  ]);
   await call(page.request, "POST", `/api/v1/processes/${key}/publish`, { notes: "cambia fase" });
   // Le esecuzioni di tutte le regole sono a un clic dalla pagina delle automazioni.
   await page.goto(`/configurazione/automazioni?processo=${key}`);

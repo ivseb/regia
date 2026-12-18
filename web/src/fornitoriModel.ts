@@ -2,9 +2,7 @@
 // tempo rimasto in parole, azioni possibili per stadio, date «AAAA-MM-GG» nel giorno locale.
 // Niente import: le prove (web/test/fornitori.test.ts) le usano così come sono.
 
-export type TempoRimasto =
-  | { kind: "none" }
-  | { kind: "overdue" | "left"; unit: "now" | "hours" | "days"; n: number };
+export type TempoRimasto = { kind: "none" } | { kind: "overdue" | "left"; unit: "now" | "hours" | "days"; n: number };
 
 const HOUR = 3_600_000;
 
@@ -34,7 +32,13 @@ export type AzionePortale = "take" | "start" | "resolve";
  */
 export function azioniPer(stage: string, severity: string): AzionePortale[] {
   const out: AzionePortale[] =
-    stage === "open" ? ["take", "start"] : stage === "taken" ? ["start", "resolve"] : stage === "in_progress" ? ["resolve"] : [];
+    stage === "open"
+      ? ["take", "start"]
+      : stage === "taken"
+        ? ["start", "resolve"]
+        : stage === "in_progress"
+          ? ["resolve"]
+          : [];
   return severity === "critical" ? out.filter((a) => a !== "resolve") : out;
 }
 

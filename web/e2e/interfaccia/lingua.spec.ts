@@ -8,9 +8,19 @@ import { PASSWORD, apiAs, call, scegli, uniq } from "../fixtures";
 async function freshMember(playwright: Playwright, baseURL: string) {
   const { req } = await apiAs(playwright, baseURL, "admin");
   const email = `${uniq("lingua").replace(" ", "-")}@demo.test`;
-  const added = await call(req, "POST", "/api/v1/admin/members", { email, display_name: "Prova lingua", member_type: "standard", mode: "invite", role_ids: [], group_ids: [] });
+  const added = await call(req, "POST", "/api/v1/admin/members", {
+    email,
+    display_name: "Prova lingua",
+    member_type: "standard",
+    mode: "invite",
+    role_ids: [],
+    group_ids: [],
+  });
   const token = added.link.path.split("/").pop();
-  await call(req, "POST", `/api/v1/auth/invitations/${token}/accept`, { display_name: "Prova lingua", password: PASSWORD });
+  await call(req, "POST", `/api/v1/auth/invitations/${token}/accept`, {
+    display_name: "Prova lingua",
+    password: PASSWORD,
+  });
   await req.dispose();
   return email;
 }
@@ -24,7 +34,11 @@ async function signIn(page: Page, email: string, password: string, button: strin
 test.describe("prima visita con il browser in inglese", () => {
   test.use({ locale: "en-US" });
 
-  test("l'accesso è in inglese, l'errore è tradotto dal code e vale Accept-Language", async ({ page, playwright, baseURL }) => {
+  test("l'accesso è in inglese, l'errore è tradotto dal code e vale Accept-Language", async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
     const email = await freshMember(playwright, baseURL!);
     await page.goto("/profilo");
     await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
@@ -44,7 +58,11 @@ test.describe("prima visita con il browser in inglese", () => {
     expect(me.language).toMatchObject({ effective: "en", source: "browser", member: null, tenant: null });
 
     // Profilo in inglese; le date seguono la lingua (mese per primo).
-    const tok = await call(page.request, "POST", "/api/v1/me/tokens", { name: "Weekly report", expires_in_days: 90, scopes: [] });
+    const tok = await call(page.request, "POST", "/api/v1/me/tokens", {
+      name: "Weekly report",
+      expires_in_days: 90,
+      scopes: [],
+    });
     await page.reload();
     await expect(page.getByRole("heading", { name: "Language" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "API tokens" })).toBeVisible();
@@ -60,7 +78,11 @@ test("il cambio dal Profilo è immediato, senza ricaricare, e resta", async ({ p
   await signIn(page, email, PASSWORD, "Accedi");
   await expect(page.getByRole("heading", { name: "Lingua", exact: true })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "it");
-  const tok = await call(page.request, "POST", "/api/v1/me/tokens", { name: "Report", expires_in_days: 30, scopes: [] });
+  const tok = await call(page.request, "POST", "/api/v1/me/tokens", {
+    name: "Report",
+    expires_in_days: 30,
+    scopes: [],
+  });
   await page.reload();
   const expiresIt = new Date(tok.item.expires_at).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" });
   await expect(page.getByText(new RegExp(`Scade (il |l')${expiresIt}`))).toBeVisible();
@@ -72,7 +94,11 @@ test("il cambio dal Profilo è immediato, senza ricaricare, e resta", async ({ p
 
   await expect(page.getByRole("heading", { name: "API tokens" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page.getByText(`Expires on ${new Date(tok.item.expires_at).toLocaleDateString("en-US", { timeZone: "Europe/Rome" })}`)).toBeVisible();
+  await expect(
+    page.getByText(
+      `Expires on ${new Date(tok.item.expires_at).toLocaleDateString("en-US", { timeZone: "Europe/Rome" })}`,
+    ),
+  ).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __segno?: number }).__segno)).toBe(1);
   await names; // i nomi dei tipi si chiedono nella lingua della persona
   const me = await call(page.request, "GET", "/api/v1/me");
@@ -89,7 +115,11 @@ test("il cambio dal Profilo è immediato, senza ricaricare, e resta", async ({ p
   await expect(page.locator("html")).toHaveAttribute("lang", "it");
 });
 
-test("pagina non trovata e stato dell'accesso: in inglese con la lingua scelta", async ({ page, playwright, baseURL }) => {
+test("pagina non trovata e stato dell'accesso: in inglese con la lingua scelta", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const email = await freshMember(playwright, baseURL!);
   await page.goto("/profilo");
   await signIn(page, email, PASSWORD, "Accedi");

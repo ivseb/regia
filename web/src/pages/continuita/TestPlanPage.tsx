@@ -34,11 +34,21 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
       <ContinuityNav active="test" />
       <p className="m-0 max-w-3xl text-muted">{t("continuita.tests.intro")}</p>
       <div className="flex items-center gap-2" role="group" aria-label={t("continuita.tests.year")}>
-        <button type="button" className="btn touch-44 px-2.5 py-1" aria-label={t("continuita.tests.prevYear")} onClick={() => go(year - 1)}>
+        <button
+          type="button"
+          className="btn touch-44 px-2.5 py-1"
+          aria-label={t("continuita.tests.prevYear")}
+          onClick={() => go(year - 1)}
+        >
           ‹
         </button>
         <span className="font-mono text-[16px] font-bold tabular">{year}</span>
-        <button type="button" className="btn touch-44 px-2.5 py-1" aria-label={t("continuita.tests.nextYear")} onClick={() => go(year + 1)}>
+        <button
+          type="button"
+          className="btn touch-44 px-2.5 py-1"
+          aria-label={t("continuita.tests.nextYear")}
+          onClick={() => go(year + 1)}
+        >
           ›
         </button>
       </div>
@@ -46,7 +56,13 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
       <ContinuityError error={plan.error} />
       {d && (
         <section className="flex flex-col gap-2" aria-label={t("continuita.tests.title")}>
-          <SectionTitle aside={<span className="text-[12px] text-muted tabular">{t("continuita.tests.withoutTest", { count: missing })}</span>}>
+          <SectionTitle
+            aside={
+              <span className="text-[12px] text-muted tabular">
+                {t("continuita.tests.withoutTest", { count: missing })}
+              </span>
+            }
+          >
             {t("continuita.tests.rows", { count: rows.length })}
           </SectionTitle>
           {rows.length === 0 && <p className="m-0 text-muted">{t("continuita.tests.empty")}</p>}
@@ -57,7 +73,9 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
               <table className="w-full min-w-[900px] border-collapse text-[12.5px]">
                 <thead>
                   <tr className="border-b border-rule text-left">
-                    <th scope="col" className="w-[16rem] px-2 py-1.5 font-semibold">{t("continuita.tests.subject")}</th>
+                    <th scope="col" className="w-[16rem] px-2 py-1.5 font-semibold">
+                      {t("continuita.tests.subject")}
+                    </th>
                     {MONTHS.map((m) => (
                       <th key={m} scope="col" className="px-1 py-1.5 font-semibold capitalize">
                         {monthName(m, year)}
@@ -68,7 +86,14 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
                 </thead>
                 <tbody>
                   {rows.map((r) => (
-                    <PlanTableRow key={r.subject.id} row={r} year={year} highlight={isRow(r)} canWrite={d.can.write} onPlan={() => setPlanning(r)} />
+                    <PlanTableRow
+                      key={r.subject.id}
+                      row={r}
+                      year={year}
+                      highlight={isRow(r)}
+                      canWrite={d.can.write}
+                      onPlan={() => setPlanning(r)}
+                    />
                   ))}
                 </tbody>
               </table>
@@ -78,7 +103,10 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
           {/* Telefono: elenco. */}
           <ul className="m-0 flex list-none flex-col p-0 md:hidden">
             {rows.map((r) => (
-              <li key={r.subject.id} className={`flex flex-col gap-1 border-b border-hair py-2.5 ${!r.planned_in_year ? "border-l-4 border-l-flag pl-2" : ""} ${isRow(r) ? "bg-sel" : ""}`}>
+              <li
+                key={r.subject.id}
+                className={`flex flex-col gap-1 border-b border-hair py-2.5 ${!r.planned_in_year ? "border-l-4 border-l-flag pl-2" : ""} ${isRow(r) ? "bg-sel" : ""}`}
+              >
                 <SubjectCell row={r} />
                 {r.tests.length === 0 ? (
                   <span className="text-[12.5px] text-flag">{t("continuita.tests.noneInYear")}</span>
@@ -106,7 +134,19 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
   );
 }
 
-function PlanTableRow({ row, year, highlight, canWrite, onPlan }: { row: TestPlanRow; year: number; highlight: boolean; canWrite: boolean; onPlan: () => void }) {
+function PlanTableRow({
+  row,
+  year,
+  highlight,
+  canWrite,
+  onPlan,
+}: {
+  row: TestPlanRow;
+  year: number;
+  highlight: boolean;
+  canWrite: boolean;
+  onPlan: () => void;
+}) {
   const t = useT();
   const ref = useRef<HTMLTableRowElement>(null);
   useEffect(() => {
@@ -119,9 +159,14 @@ function PlanTableRow({ row, year, highlight, canWrite, onPlan }: { row: TestPla
   }
   return (
     <tr ref={ref} className={`border-b border-hair align-top ${highlight ? "bg-sel" : ""}`}>
-      <th scope="row" className={`px-2 py-1.5 text-left font-normal ${!row.planned_in_year ? "border-l-4 border-l-flag" : ""}`}>
+      <th
+        scope="row"
+        className={`px-2 py-1.5 text-left font-normal ${!row.planned_in_year ? "border-l-4 border-l-flag" : ""}`}
+      >
         <SubjectCell row={row} />
-        {!row.planned_in_year && <span className="block text-[11.5px] text-flag">{t("continuita.tests.noneInYear")}</span>}
+        {!row.planned_in_year && (
+          <span className="block text-[11.5px] text-flag">{t("continuita.tests.noneInYear")}</span>
+        )}
       </th>
       {MONTHS.map((m) => (
         <td key={m} className="px-1 py-1.5">
@@ -148,15 +193,30 @@ function SubjectCell({ row }: { row: TestPlanRow }) {
   return (
     <span className="flex min-w-0 flex-col">
       <span className="flex flex-wrap items-baseline gap-x-2">
-        <Link to="/e/$key" params={{ key: row.subject.key }} className="font-medium text-fg no-underline hover:underline">
+        <Link
+          to="/e/$key"
+          params={{ key: row.subject.key }}
+          className="font-medium text-fg no-underline hover:underline"
+        >
           {row.subject.title}
         </Link>
-        <span className="text-[11.5px] text-muted">{row.subject.kind === "application" ? t("continuita.kind.application") : t("continuita.kind.capability")}</span>
-        {row.critical && <span className="border border-flag px-1 text-[10.5px] font-semibold text-flag">{t("continuita.bia.critical")}</span>}
+        <span className="text-[11.5px] text-muted">
+          {row.subject.kind === "application" ? t("continuita.kind.application") : t("continuita.kind.capability")}
+        </span>
+        {row.critical && (
+          <span className="border border-flag px-1 text-[10.5px] font-semibold text-flag">
+            {t("continuita.bia.critical")}
+          </span>
+        )}
       </span>
       <span className="text-[11.5px] text-muted">
         {t("continuita.tests.requiredRto")} <Minutes m={row.required_rto} />
-        {row.last_done && <> · {t("continuita.tests.lastDone", { date: date(row.last_done.executed_on ?? row.last_done.planned_on) })}</>}
+        {row.last_done && (
+          <>
+            {" "}
+            · {t("continuita.tests.lastDone", { date: date(row.last_done.executed_on ?? row.last_done.planned_on) })}
+          </>
+        )}
       </span>
     </span>
   );
@@ -166,10 +226,25 @@ function SubjectCell({ row }: { row: TestPlanRow }) {
 function TestChip({ test, long }: { test: TestBrief; long?: boolean }) {
   const t = useT();
   const cls =
-    test.outcome === "failed" ? "border-danger text-danger" : test.outcome === "passed_with_findings" ? "border-flag" : test.outcome === "passed" ? "border-ok" : "border-hair border-dashed";
-  const status = test.outcome ? t(`continuita.outcome.${test.outcome}`) : test.state_category === "cancelled" ? t("continuita.tests.cancelled") : t("continuita.tests.planned");
+    test.outcome === "failed"
+      ? "border-danger text-danger"
+      : test.outcome === "passed_with_findings"
+        ? "border-flag"
+        : test.outcome === "passed"
+          ? "border-ok"
+          : "border-hair border-dashed";
+  const status = test.outcome
+    ? t(`continuita.outcome.${test.outcome}`)
+    : test.state_category === "cancelled"
+      ? t("continuita.tests.cancelled")
+      : t("continuita.tests.planned");
   return (
-    <Link to="/e/$key" params={{ key: test.key }} className={`inline-flex flex-col border-l-2 ${cls} pl-1.5 text-[11.5px] leading-tight text-fg no-underline hover:underline`} title={test.title}>
+    <Link
+      to="/e/$key"
+      params={{ key: test.key }}
+      className={`inline-flex flex-col border-l-2 ${cls} pl-1.5 text-[11.5px] leading-tight text-fg no-underline hover:underline`}
+      title={test.title}
+    >
       <span className="font-mono">{test.key}</span>
       <span className={test.outcome === "failed" ? "font-semibold text-danger" : "text-muted"}>{status}</span>
       {long && <span className="text-muted">{date(test.executed_on ?? test.planned_on)}</span>}
@@ -177,7 +252,17 @@ function TestChip({ test, long }: { test: TestBrief; long?: boolean }) {
   );
 }
 
-function PlanDialog({ row, year, types, onClose }: { row: TestPlanRow; year: number; types: TestType[]; onClose: () => void }) {
+function PlanDialog({
+  row,
+  year,
+  types,
+  onClose,
+}: {
+  row: TestPlanRow;
+  year: number;
+  types: TestType[];
+  onClose: () => void;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const today = new Date().toISOString().slice(0, 10);

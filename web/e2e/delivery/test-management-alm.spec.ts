@@ -50,7 +50,12 @@ test("migrazione da ALM: anteprima, persone, avanzamento, casi con i passi, annu
   await login(page, "admin");
   const name = uniq("ALM da migrare");
   await call(page.request, "POST", "/api/v1/devsecops/alm/integrations", {
-    name, base_url: server, auth: "apikey", client_id: "regia-finto", client_secret: "finto-segreto-sviluppo", private_network: true,
+    name,
+    base_url: server,
+    auth: "apikey",
+    client_id: "regia-finto",
+    client_secret: "finto-segreto-sviluppo",
+    private_network: true,
     projects: [{ domain: "QUALITA", project: "Pagamenti" }],
   });
   await page.goto("/test/migrazione");

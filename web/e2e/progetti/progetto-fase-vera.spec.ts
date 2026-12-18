@@ -6,9 +6,16 @@
 import { test, expect } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, memberId, uniq } from "../fixtures";
 
-test("testata e piano del progetto: la fase del piano, il cancello solo dove serve, il perché per spegnerlo", async ({ page, playwright, baseURL }) => {
+test("testata e piano del progetto: la fase del piano, il cancello solo dove serve, il perché per spegnerlo", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", { title: uniq("Fase vera"), template: "waterfall" });
+  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", {
+    title: uniq("Fase vera"),
+    template: "waterfall",
+  });
   await login(page, "admin");
 
   // P1: la fase del piano in testata, il ciclo di vita come etichetta, «Avvia l'esecuzione» non in evidenza.
@@ -34,8 +41,12 @@ test("testata e piano del progetto: la fase del piano, il cancello solo dove ser
 
   // P3: il pulsante solo sulla fase corrente; le altre dicono quando.
   await expect(fasi.getByRole("button", { name: "Chiedi l'approvazione del cancello" })).toHaveCount(1);
-  await expect(fasi.getByRole("listitem", { name: "Analisi" }).getByRole("button", { name: "Chiedi l'approvazione del cancello" })).toBeVisible();
-  await expect(fasi.getByRole("listitem", { name: "Disegno" })).toContainText("Si chiede dopo l'approvazione di «Analisi»");
+  await expect(
+    fasi.getByRole("listitem", { name: "Analisi" }).getByRole("button", { name: "Chiedi l'approvazione del cancello" }),
+  ).toBeVisible();
+  await expect(fasi.getByRole("listitem", { name: "Disegno" })).toContainText(
+    "Si chiede dopo l'approvazione di «Analisi»",
+  );
 
   // P4: il cancello voluto dal modello si spegne solo con il perché.
   const analisi = fasi.getByRole("listitem", { name: "Analisi" });
@@ -53,10 +64,20 @@ test("testata e piano del progetto: la fase del piano, il cancello solo dove ser
   await req.dispose();
 });
 
-test("fasi con il nome lungo: nel Gantt si leggono per intero; sul telefono una lista sola", async ({ page, playwright, baseURL }) => {
+test("fasi con il nome lungo: nel Gantt si leggono per intero; sul telefono una lista sola", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", { title: uniq("Nomi lunghi"), template: "waterfall" });
-  await call(req, "POST", `/api/v1/projects/${p.key}/phases`, { name: "Analisi funzionale dei processi", gate_enabled: true });
+  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", {
+    title: uniq("Nomi lunghi"),
+    template: "waterfall",
+  });
+  await call(req, "POST", `/api/v1/projects/${p.key}/phases`, {
+    name: "Analisi funzionale dei processi",
+    gate_enabled: true,
+  });
   await login(page, "admin");
   await page.goto(`/e/${p.key}?scheda=piano`);
   // L6: l'etichetta della fase non è tagliata (più righe, nome intero anche nel title).
@@ -78,10 +99,20 @@ test("fasi con il nome lungo: nel Gantt si leggono per intero; sul telefono una 
   await req.dispose();
 });
 
-test("cancello in approvazione: da quando, chi decide, e l'elenco dei progetti lo dice sotto il semaforo", async ({ page, playwright, baseURL }) => {
+test("cancello in approvazione: da quando, chi decide, e l'elenco dei progetti lo dice sotto il semaforo", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", { title: uniq("Cancello fermo"), template: "waterfall" });
-  await call(req, "PUT", `/api/v1/elements/${p.key}/stakeholders/sponsor`, { reason: "prova", member_id: await memberId(req, "Marta Ferri") });
+  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", {
+    title: uniq("Cancello fermo"),
+    template: "waterfall",
+  });
+  await call(req, "PUT", `/api/v1/elements/${p.key}/stakeholders/sponsor`, {
+    reason: "prova",
+    member_id: await memberId(req, "Marta Ferri"),
+  });
   const piano = await call<{ phases: { id: string; name: string }[] }>(req, "GET", `/api/v1/projects/${p.key}/plan`);
   await call(req, "POST", `/api/v1/plan-phases/${piano.phases[0].id}/gate`);
 

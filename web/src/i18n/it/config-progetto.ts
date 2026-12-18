@@ -5,7 +5,8 @@ import type { Source } from "../types";
 export default {
   "config.progetto.path": "Configurazione",
   "config.progetto.title": "Progetto",
-  "config.progetto.intro": "Come funziona un progetto in questa organizzazione, tutto in un posto. Qui si legge soltanto: per cambiare qualcosa usa «Modifica» accanto al blocco.",
+  "config.progetto.intro":
+    "Come funziona un progetto in questa organizzazione, tutto in un posto. Qui si legge soltanto: per cambiare qualcosa usa «Modifica» accanto al blocco.",
   "config.progetto.indice": "Blocchi della pagina",
   "config.progetto.modifica": "Modifica",
   "config.progetto.apri": "Apri (sola lettura)",
@@ -17,18 +18,30 @@ export default {
   "config.progetto.fasi.nessuno": "Nessun modello di piano: i progetti partono senza fasi.",
   "config.progetto.fasi.sistema": "di sistema",
   "config.progetto.fasi.conCancello": "con cancello",
-  "config.progetto.fasi.legenda": "◆ = alla fine di questa fase c'è un cancello: il progetto passa alla successiva solo se è approvato.",
+  "config.progetto.fasi.legenda":
+    "◆ = alla fine di questa fase c'è un cancello: il progetto passa alla successiva solo se è approvato.",
   "config.progetto.fasi.daRichiesta.si": "Il progetto nasce da solo quando la richiesta è approvata.",
   "config.progetto.fasi.daRichiesta.no": "Il progetto si crea a mano: l'approvazione della richiesta non lo crea.",
-  "config.progetto.fasi.tolleranze": "Una modifica al piano oltre {days} giorni lavorativi, o oltre il {pct}% del budget, apre una change request.",
+  "config.progetto.fasi.tolleranze":
+    "Una modifica al piano oltre {days} giorni lavorativi, o oltre il {pct}% del budget, apre una change request.",
   "config.progetto.fasi.impostazioni": "Impostazioni dei progetti",
   "config.progetto.approva.title": "Chi approva",
-  "config.progetto.approva.nessuna": "Nessuna regola di approvazione per i cancelli di fase e le change request dei progetti.",
-  "config.progetto.approva.cancelloNota": "La prima regola applicabile alla fase e al progetto determina l’ordine delle firme. Le decisioni già aperte mantengono il proprio iter.",
+  "config.progetto.approva.nessuna":
+    "Nessuna regola di approvazione per i cancelli di fase e le change request dei progetti.",
+  "config.progetto.approva.cancelloNota":
+    "La prima regola applicabile alla fase e al progetto determina l’ordine delle firme. Le decisioni già aperte mantengono il proprio iter.",
   "config.progetto.approva.passo": "Passo {n}",
-  "config.progetto.approva.entro": { zero: "Senza scadenza", one: "Si decide entro 1 giorno lavorativo", other: "Si decide entro {count} giorni lavorativi" },
+  "config.progetto.approva.entro": {
+    zero: "Senza scadenza",
+    one: "Si decide entro 1 giorno lavorativo",
+    other: "Si decide entro {count} giorni lavorativi",
+  },
   "config.progetto.approva.senzaScadenza": "Nessuna scadenza per decidere",
-  "config.progetto.approva.inAttesa": { zero: "nessuna richiesta in attesa", one: "1 richiesta in attesa", other: "{count} richieste in attesa" },
+  "config.progetto.approva.inAttesa": {
+    zero: "nessuna richiesta in attesa",
+    one: "1 richiesta in attesa",
+    other: "{count} richieste in attesa",
+  },
   "config.progetto.approva.loGestisce": "lo gestisce: {names}",
   "config.progetto.documenti.title": "Documenti richiesti",
   "config.progetto.documenti.nessuno": "Il piano documentale è vuoto: a un progetto non si chiede nessun documento.",
@@ -50,7 +63,8 @@ export default {
   "config.progetto.valutazioni.facoltativa": "facoltativa",
   "config.progetto.valutazioni.team": "team: {team}",
   "config.progetto.organi.title": "Organi",
-  "config.progetto.organi.nessuno": "Nessun organo interviene nei cancelli di fase o nelle change request dei progetti.",
+  "config.progetto.organi.nessuno":
+    "Nessun organo interviene nei cancelli di fase o nelle change request dei progetti.",
   "config.progetto.organi.decide": "Decide in: {where}",
   "config.progetto.organi.dove.gate": "cancello di fase",
   "config.progetto.organi.dove.change_request": "change request",
@@ -59,16 +73,23 @@ export default {
   "config.progetto.report.title": "Status report",
   "config.progetto.report.periodicita": "Periodicità",
   "config.progetto.report.promemoria": "Promemoria al PM",
-  "config.progetto.report.giorniPrima": { zero: "Il giorno della scadenza", one: "1 giorno prima della scadenza", other: "{count} giorni prima della scadenza" },
+  "config.progetto.report.giorniPrima": {
+    zero: "Il giorno della scadenza",
+    one: "1 giorno prima della scadenza",
+    other: "{count} giorni prima della scadenza",
+  },
   "config.progetto.report.fasi": "Si compila nelle fasi",
   "config.progetto.report.tutteLeFasi": "Tutte",
   "config.progetto.report.visione": "Chi ne prende visione",
   "config.progetto.report.visioneChi": "Lo sponsor o il PMO del progetto.",
   "config.progetto.report.indicatori": "Indicatori normativi",
   "config.progetto.domanda": "Capire come funziona un progetto qui",
-  "config.progetto.domanda.h": "Fasi, cancelli, chi approva, documenti, valutazioni, organi e status report in una pagina sola, da leggere.",
-  "config.progetto.indice.d": "Come funziona un progetto qui, in sola lettura: fasi e cancelli, chi approva, documenti, valutazioni, organi, status report.",
-  "config.progetto.indice.k": "progetto progetti come funziona fasi cancello cancelli piano documenti documentale valutazioni organi comitato status report avanzamento sdlc panoramica",
+  "config.progetto.domanda.h":
+    "Fasi, cancelli, chi approva, documenti, valutazioni, organi e status report in una pagina sola, da leggere.",
+  "config.progetto.indice.d":
+    "Come funziona un progetto qui, in sola lettura: fasi e cancelli, chi approva, documenti, valutazioni, organi, status report.",
+  "config.progetto.indice.k":
+    "progetto progetti come funziona fasi cancello cancelli piano documenti documentale valutazioni organi comitato status report avanzamento sdlc panoramica",
   "config.progetto.indice.t": "Progetto",
 
   // Ricerca nei contenuti.
@@ -99,5 +120,9 @@ export default {
   "config.cerca.scope.work_package": "sui work package",
   "config.cerca.scope.request": "sulla richiesta",
   "config.cerca.scope.impact": "sugli impatti",
-  "config.progetto.documenti.nDocumenti": { zero: "nessun documento", one: "{count} documento", other: "{count} documenti" },
+  "config.progetto.documenti.nDocumenti": {
+    zero: "nessun documento",
+    one: "{count} documento",
+    other: "{count} documenti",
+  },
 } satisfies Source;

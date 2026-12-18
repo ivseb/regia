@@ -13,10 +13,19 @@ const PROD = "prod-e2e";
 const ALTRO = "aaa-collaudo-e2e";
 const regola = { kind: "change_approved", enabled: true, level: "block", params: { phases: [], require_change: true } };
 
-test("la pagina del gate si apre sulla produzione, con la vista d'insieme, le versioni e «Torna a questa»", async ({ page, playwright, baseURL }) => {
+test("la pagina del gate si apre sulla produzione, con la vista d'insieme, le versioni e «Torna a questa»", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   const salva = (env: string, mode: string, ore: number) =>
-    call(admin.req, "PUT", `/api/v1/devsecops/gate/policies/${env}`, { mode, rules: [regola], override_enabled: true, override_hours: ore });
+    call(admin.req, "PUT", `/api/v1/devsecops/gate/policies/${env}`, {
+      mode,
+      rules: [regola],
+      override_enabled: true,
+      override_hours: ore,
+    });
   try {
     await salva(ALTRO, "warn", 24);
     await salva(PROD, "block", 24);
@@ -29,7 +38,9 @@ test("la pagina del gate si apre sulla produzione, con la vista d'insieme, le ve
     const aperta = page.getByRole("tab", { selected: true });
     await expect(aperta).toHaveCount(1);
     await expect(aperta).toContainText(/blocco/i);
-    await expect(page.getByRole("tab", { name: new RegExp(`^${ALTRO.charAt(0).toUpperCase()}${ALTRO.slice(1)}`) })).toHaveAttribute("aria-selected", "false");
+    await expect(
+      page.getByRole("tab", { name: new RegExp(`^${ALTRO.charAt(0).toUpperCase()}${ALTRO.slice(1)}`) }),
+    ).toHaveAttribute("aria-selected", "false");
     await page.getByRole("tab", { name: /^Prod-e2e/ }).click();
 
     // La vista «che cosa controlla»: regole, pipeline, vulnerabilità, chi approva; un nome solo per la regola.
@@ -76,12 +87,19 @@ test("la pagina del gate si apre sulla produzione, con la vista d'insieme, le ve
 test("a 375 px la pagina del gate non scorre in orizzontale", async ({ page, playwright, baseURL }) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   try {
-    await call(admin.req, "PUT", `/api/v1/devsecops/gate/policies/${PROD}`, { mode: "block", rules: [regola], override_enabled: true, override_hours: 24 });
+    await call(admin.req, "PUT", `/api/v1/devsecops/gate/policies/${PROD}`, {
+      mode: "block",
+      rules: [regola],
+      override_enabled: true,
+      override_hours: 24,
+    });
     await login(page, "admin");
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto("/configurazione/gate");
     await expect(page.getByTestId("gate-vista")).toBeVisible();
-    const largo = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const largo = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
     expect(largo).toBeLessThanOrEqual(1);
     await page.screenshot({ path: "test-results/gate-configurazione-375.png", fullPage: true });
   } finally {
@@ -89,14 +107,33 @@ test("a 375 px la pagina del gate non scorre in orizzontale", async ({ page, pla
   }
 });
 
-test("un rilascio pianificato fermato dal gate dice «Bloccato dal gate di produzione: perché»", async ({ page, playwright, baseURL }) => {
+test("un rilascio pianificato fermato dal gate dice «Bloccato dal gate di produzione: perché»", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
-  const rnd = Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 5).padEnd(5, "x");
+  const rnd = Math.random()
+    .toString(36)
+    .replace(/[^a-z]/g, "")
+    .slice(0, 5)
+    .padEnd(5, "x");
   const code = `GR${rnd}`.toUpperCase();
   try {
-    await call(admin.req, "PUT", `/api/v1/devsecops/gate/policies/${PROD}`, { mode: "block", rules: [regola], override_enabled: true, override_hours: 24 });
-    await call(admin.req, "POST", "/api/v1/architecture/applications/import", { csv: `codice;nome;criticita\n${code};Portale gate ${rnd};alta\n` });
-    const piano = await call(admin.req, "POST", "/api/v1/devsecops/release-plans", { version: "9.9.0", application: code, environment: PROD });
+    await call(admin.req, "PUT", `/api/v1/devsecops/gate/policies/${PROD}`, {
+      mode: "block",
+      rules: [regola],
+      override_enabled: true,
+      override_hours: 24,
+    });
+    await call(admin.req, "POST", "/api/v1/architecture/applications/import", {
+      csv: `codice;nome;criticita\n${code};Portale gate ${rnd};alta\n`,
+    });
+    const piano = await call(admin.req, "POST", "/api/v1/devsecops/release-plans", {
+      version: "9.9.0",
+      application: code,
+      environment: PROD,
+    });
     await login(page, "admin");
     await page.goto(`/rilasci/${piano.plan?.id ?? piano.release.id}`);
     const box = page.getByTestId("gate-bloccato");
@@ -105,7 +142,12 @@ test("un rilascio pianificato fermato dal gate dice «Bloccato dal gate di produ
     await expect(box.getByTestId("gate-apri-regola")).toBeVisible();
     await page.screenshot({ path: "test-results/gate-rilascio-bloccato.png", fullPage: true });
     // Con la regola in avviso il rilascio resta pianificato.
-    await call(admin.req, "PUT", `/api/v1/devsecops/gate/policies/${PROD}`, { mode: "warn", rules: [regola], override_enabled: true, override_hours: 24 });
+    await call(admin.req, "PUT", `/api/v1/devsecops/gate/policies/${PROD}`, {
+      mode: "warn",
+      rules: [regola],
+      override_enabled: true,
+      override_hours: 24,
+    });
     await page.reload();
     await expect(page.getByTestId("gate-anteprima")).toContainText("Change autorizzato");
     await expect(page.getByTestId("gate-andato-avanti")).toHaveCount(0);

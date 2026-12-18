@@ -51,7 +51,8 @@ function keywordAt(toks: Tok[], i: number, ctx: BulkContext): Kw | null {
   for (const f of ctx.fields) {
     for (const name of [f.name, f.key]) {
       const words = norm(name).split(/\s+/);
-      if (words.every((w, k) => toks[i + k] && norm(toks[i + k].text) === w)) return { kind: "field", field: f.key, len: words.length };
+      if (words.every((w, k) => toks[i + k] && norm(toks[i + k].text) === w))
+        return { kind: "field", field: f.key, len: words.length };
     }
   }
   return null;
@@ -68,12 +69,30 @@ function valueTokens(toks: Tok[], i: number, ctx: BulkContext): Tok[] {
 }
 
 /** La corrispondenza più lunga fra i token (uniti da spazi) e un elenco di candidati. */
-function longest<T>(vals: Tok[], items: T[], names: (x: T) => string[]): { item: T | null; used: number; ambiguous: T[] } {
+function longest<T>(
+  vals: Tok[],
+  items: T[],
+  names: (x: T) => string[],
+): { item: T | null; used: number; ambiguous: T[] } {
   for (let n = vals.length; n >= 1; n--) {
-    const joined = norm(vals.slice(0, n).map((v) => v.text).join(" ").replace(/^@/, ""));
+    const joined = norm(
+      vals
+        .slice(0, n)
+        .map((v) => v.text)
+        .join(" ")
+        .replace(/^@/, ""),
+    );
     const exact = items.filter((x) => names(x).some((nm) => norm(nm) === joined));
     if (exact.length === 1) return { item: exact[0], used: n, ambiguous: [] };
-    const pref = items.filter((x) => names(x).some((nm) => norm(nm).startsWith(joined) || norm(nm).split(/\s+/).some((w) => w.startsWith(joined))));
+    const pref = items.filter((x) =>
+      names(x).some(
+        (nm) =>
+          norm(nm).startsWith(joined) ||
+          norm(nm)
+            .split(/\s+/)
+            .some((w) => w.startsWith(joined)),
+      ),
+    );
     if (exact.length === 0 && pref.length === 1) return { item: pref[0], used: n, ambiguous: [] };
     if (exact.length > 1 || pref.length > 1) return { item: null, used: n, ambiguous: exact.length > 1 ? exact : pref };
   }
@@ -83,7 +102,8 @@ function longest<T>(vals: Tok[], items: T[], names: (x: T) => string[]): { item:
 function parseDate(s: string): string | null {
   const t = norm(s);
   const today = new Date();
-  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const iso = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   if (t === "oggi") return iso(today);
   if (t === "domani") return iso(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1));
   if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
@@ -114,7 +134,17 @@ export function parseCommand(text: string, ctx: BulkContext, meId?: string): Par
     }
     const r = longest(vals, people, (p) => [p.name]);
     if (r.item) return { id: r.item.id, name: r.item.name };
-    errors.push(r.ambiguous.length ? tr("lavoro.bulkparse.personAmbiguous", { text: vals.map((v) => v.text).join(" "), options: r.ambiguous.slice(0, 4).map((p) => p.name).join(", ") }) : tr("lavoro.bulkparse.noPerson", { text: vals.map((v) => v.text).join(" ") }));
+    errors.push(
+      r.ambiguous.length
+        ? tr("lavoro.bulkparse.personAmbiguous", {
+            text: vals.map((v) => v.text).join(" "),
+            options: r.ambiguous
+              .slice(0, 4)
+              .map((p) => p.name)
+              .join(", "),
+          })
+        : tr("lavoro.bulkparse.noPerson", { text: vals.map((v) => v.text).join(" ") }),
+    );
     return null;
   };
   while (i < toks.length) {
@@ -173,20 +203,36 @@ export function parseCommand(text: string, ctx: BulkContext, meId?: string): Par
             i = start + r.used;
             continue;
           }
-          errors.push(r.ambiguous.length ? tr("lavoro.bulkparse.phaseAmbiguous", { options: r.ambiguous.slice(0, 4).join(", ") }) : tr("lavoro.bulkparse.noPhase", { text: vals.map((v) => v.text).join(" ") }));
+          errors.push(
+            r.ambiguous.length
+              ? tr("lavoro.bulkparse.phaseAmbiguous", { options: r.ambiguous.slice(0, 4).join(", ") })
+              : tr("lavoro.bulkparse.noPhase", { text: vals.map((v) => v.text).join(" ") }),
+          );
         }
         break;
       }
       case "sprint": {
         const v = norm(vals.map((x) => x.text).join(" "));
         if (!v) errors.push(tr("lavoro.bulkparse.whoSprint"));
-        else if (v === "backlog" || v === "nessuno" || v === "-") commands.push({ kind: "sprint", value: "", label: "backlog" });
+        else if (v === "backlog" || v === "nessuno" || v === "-")
+          commands.push({ kind: "sprint", value: "", label: "backlog" });
         else {
           let hit = ctx.sprints.filter((s) => norm(s.key) === v || norm(s.title) === v);
-          if (hit.length === 0 && /^\d+$/.test(v)) hit = ctx.sprints.filter((s) => norm(s.key).endsWith("-" + v) || norm(s.title).split(/\s+/).includes(v));
+          if (hit.length === 0 && /^\d+$/.test(v))
+            hit = ctx.sprints.filter((s) => norm(s.key).endsWith("-" + v) || norm(s.title).split(/\s+/).includes(v));
           if (hit.length === 0) hit = ctx.sprints.filter((s) => norm(s.title).includes(v));
           if (hit.length === 1) commands.push({ kind: "sprint", value: hit[0].key, label: hit[0].title });
-          else errors.push(hit.length ? tr("lavoro.bulkparse.sprintAmbiguous", { options: hit.slice(0, 4).map((s) => s.title).join(", ") }) : tr("lavoro.bulkparse.noSprint", { text: vals.map((x) => x.text).join(" ") }));
+          else
+            errors.push(
+              hit.length
+                ? tr("lavoro.bulkparse.sprintAmbiguous", {
+                    options: hit
+                      .slice(0, 4)
+                      .map((s) => s.title)
+                      .join(", "),
+                  })
+                : tr("lavoro.bulkparse.noSprint", { text: vals.map((x) => x.text).join(" ") }),
+            );
         }
         break;
       }
@@ -224,7 +270,18 @@ export function parseCommand(text: string, ctx: BulkContext, meId?: string): Par
             one(r.item.name, r.used);
             continue;
           }
-          errors.push(r.ambiguous.length ? tr("lavoro.bulkparse.valueAmbiguous", { name: f.name }) : tr("lavoro.bulkparse.notInOptions", { name: f.name, text: raw, options: (f.options ?? []).slice(0, 6).map((o) => o.name).join(", ") }));
+          errors.push(
+            r.ambiguous.length
+              ? tr("lavoro.bulkparse.valueAmbiguous", { name: f.name })
+              : tr("lavoro.bulkparse.notInOptions", {
+                  name: f.name,
+                  text: raw,
+                  options: (f.options ?? [])
+                    .slice(0, 6)
+                    .map((o) => o.name)
+                    .join(", "),
+                }),
+          );
         } else if (f.data_type === "member") {
           const p = resolvePerson(vals);
           if (p) {
@@ -295,38 +352,69 @@ export function suggest(text: string, ctx: BulkContext): Suggestion[] {
   const from = valToks[0]?.start ?? partial?.start ?? text.length;
   const q = norm(typed.replace(/^@/, ""));
   const out: Suggestion[] = [];
-  const match = (s: string) => !q || norm(s).startsWith(q) || norm(s).split(/\s+/).some((w) => w.startsWith(q));
+  const match = (s: string) =>
+    !q ||
+    norm(s).startsWith(q) ||
+    norm(s)
+      .split(/\s+/)
+      .some((w) => w.startsWith(q));
   const fullMatch = (s: string) => norm(s) === q;
   const quote = (s: string) => s;
-  const wantsValue = active && (active.kind !== "delete") && (valToks.length === 0 || !!partial);
+  const wantsValue = active && active.kind !== "delete" && (valToks.length === 0 || !!partial);
   if (partial?.text.startsWith("@") || (active?.kind === "assign" && wantsValue)) {
-    for (const p of ctx.members.filter((m) => match(m.name) && !fullMatch(m.name)).slice(0, 8)) out.push({ label: p.name, hint: tr("lavoro.bulkparse.person"), insert: `@${quote(p.name)}`, from });
-    if (active?.kind === "assign" && !q) out.unshift({ label: tr("lavoro.bulkparse.nobody"), hint: tr("lavoro.bulkparse.unassigned"), insert: "nessuno", from });
+    for (const p of ctx.members.filter((m) => match(m.name) && !fullMatch(m.name)).slice(0, 8))
+      out.push({ label: p.name, hint: tr("lavoro.bulkparse.person"), insert: `@${quote(p.name)}`, from });
+    if (active?.kind === "assign" && !q)
+      out.unshift({
+        label: tr("lavoro.bulkparse.nobody"),
+        hint: tr("lavoro.bulkparse.unassigned"),
+        insert: "nessuno",
+        from,
+      });
   } else if (active?.kind === "phase" && wantsValue) {
-    for (const p of ctx.phases.filter((x) => match(x) && !fullMatch(x))) out.push({ label: p, hint: tr("lavoro.bulkparse.phase"), insert: p, from });
+    for (const p of ctx.phases.filter((x) => match(x) && !fullMatch(x)))
+      out.push({ label: p, hint: tr("lavoro.bulkparse.phase"), insert: p, from });
   } else if (active?.kind === "sprint" && wantsValue) {
-    if (match("backlog")) out.push({ label: "backlog", hint: tr("lavoro.bulkparse.removeFromSprint"), insert: "backlog", from });
-    for (const s of ctx.sprints.filter((x) => match(x.title) || match(x.key))) out.push({ label: s.title, hint: s.key, insert: s.key, from });
+    if (match("backlog"))
+      out.push({ label: "backlog", hint: tr("lavoro.bulkparse.removeFromSprint"), insert: "backlog", from });
+    for (const s of ctx.sprints.filter((x) => match(x.title) || match(x.key)))
+      out.push({ label: s.title, hint: s.key, insert: s.key, from });
   } else if (active?.kind === "labels" && (partial || valToks.length === 0)) {
     const last = partial?.text ?? "";
     const sign = last.startsWith("-") ? "-" : last.startsWith("+") ? "+" : "+";
     const word = norm(last.replace(/^[+\-#]/, ""));
-    for (const l of ctx.labels.filter((x) => !word || norm(x).startsWith(word)).slice(0, 8)) out.push({ label: l, hint: sign === "-" ? tr("lavoro.bulkparse.remove") : tr("lavoro.bulkparse.add"), insert: sign + l, from: partial ? partial.start : text.length });
+    for (const l of ctx.labels.filter((x) => !word || norm(x).startsWith(word)).slice(0, 8))
+      out.push({
+        label: l,
+        hint: sign === "-" ? tr("lavoro.bulkparse.remove") : tr("lavoro.bulkparse.add"),
+        insert: sign + l,
+        from: partial ? partial.start : text.length,
+      });
   } else if (active?.kind === "field" && wantsValue) {
     const f = ctx.fields.find((x) => x.key === active!.field);
-    if (f?.options) for (const o of f.options.filter((x) => match(x.name) && !fullMatch(x.name))) out.push({ label: o.name, hint: f.name, insert: o.name, from });
-    else if (f?.data_type === "member") for (const p of ctx.members.filter((m) => match(m.name) && !fullMatch(m.name)).slice(0, 8)) out.push({ label: p.name, hint: f.name, insert: `@${p.name}`, from });
-    else if (f?.data_type === "boolean") for (const v of ["sì", "no"]) out.push({ label: v, hint: f.name, insert: v, from });
-    else if (f?.data_type === "date") for (const v of ["oggi", "domani"]) out.push({ label: v, hint: f.name, insert: v, from });
+    if (f?.options)
+      for (const o of f.options.filter((x) => match(x.name) && !fullMatch(x.name)))
+        out.push({ label: o.name, hint: f.name, insert: o.name, from });
+    else if (f?.data_type === "member")
+      for (const p of ctx.members.filter((m) => match(m.name) && !fullMatch(m.name)).slice(0, 8))
+        out.push({ label: p.name, hint: f.name, insert: `@${p.name}`, from });
+    else if (f?.data_type === "boolean")
+      for (const v of ["sì", "no"]) out.push({ label: v, hint: f.name, insert: v, from });
+    else if (f?.data_type === "date")
+      for (const v of ["oggi", "domani"]) out.push({ label: v, hint: f.name, insert: v, from });
   }
   // Parole chiave: all'inizio, dopo un comando completo, o mentre se ne scrive una.
   const kwFrom = partial ? partial.start : text.length;
   const typedKw = partial ? norm(partial.text) : "";
   const showKw = !active || !wantsValue || valToks.length > 0 || partial;
   if (showKw && !(partial && partial.text.startsWith("@"))) {
-    const kws: [string, string][] = [...KEYWORD_HINTS.map(([k, h]) => [k, h()] as [string, string]), ...ctx.fields.map((f) => [f.name, tr("lavoro.bulkparse.field")] as [string, string])];
+    const kws: [string, string][] = [
+      ...KEYWORD_HINTS.map(([k, h]) => [k, h()] as [string, string]),
+      ...ctx.fields.map((f) => [f.name, tr("lavoro.bulkparse.field")] as [string, string]),
+    ];
     for (const [k, h] of kws) {
-      if ((!typedKw || norm(k).startsWith(typedKw)) && norm(k) !== typedKw && (partial || out.length === 0 || !active)) out.push({ label: k, hint: h, insert: k, from: kwFrom });
+      if ((!typedKw || norm(k).startsWith(typedKw)) && norm(k) !== typedKw && (partial || out.length === 0 || !active))
+        out.push({ label: k, hint: h, insert: k, from: kwFrom });
     }
   }
   return out.slice(0, 10);

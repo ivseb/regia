@@ -15,8 +15,16 @@ async function axeSerious(page: Page): Promise<Violation[]> {
   await page.addScriptTag({ path: axePath });
   const all = await page.evaluate(async () => {
     // @ts-expect-error axe è globale dopo addScriptTag
-    const r = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
-    return r.violations.map((v: Violation) => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.slice(0, 5).map((n) => ({ target: n.target })) }));
+    const r = await window.axe.run(document, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      resultTypes: ["violations"],
+    });
+    return r.violations.map((v: Violation) => ({
+      id: v.id,
+      impact: v.impact,
+      help: v.help,
+      nodes: v.nodes.slice(0, 5).map((n) => ({ target: n.target })),
+    }));
   });
   return (all as Violation[]).filter((v) => v.impact === "serious" || v.impact === "critical");
 }
@@ -25,7 +33,10 @@ async function axeSerious(page: Page): Promise<Violation[]> {
  * Un'organizzazione nuova con due regole sulla creazione delle richieste: un commento (applicata) e
  * «Cambia fase» verso Approvazione, che dalla Bozza non ha un passaggio (non applicata).
  */
-async function orgWithRuns(playwright: Parameters<typeof apiAs>[0], baseURL: string): Promise<{ slug: string; key: string }> {
+async function orgWithRuns(
+  playwright: Parameters<typeof apiAs>[0],
+  baseURL: string,
+): Promise<{ slug: string; key: string }> {
   const root = await apiAs(playwright, baseURL, "admin");
   const slug = `auto-${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`;
   await createTenant(root.req, "Org automazioni " + slug, slug);
@@ -35,12 +46,25 @@ async function orgWithRuns(playwright: Parameters<typeof apiAs>[0], baseURL: str
   const def = p.current;
   def.rules = [
     ...(def.rules ?? []),
-    { key: "benvenuto", name: "Benvenuto", on: "create", actions: [{ kind: "add_comment", params: { text: "Benvenuta {{chiave}}" } }] },
-    { key: "salto", name: "Salto in approvazione", on: "create", actions: [{ kind: "set_phase", params: { phase: "Approvazione" } }] },
+    {
+      key: "benvenuto",
+      name: "Benvenuto",
+      on: "create",
+      actions: [{ kind: "add_comment", params: { text: "Benvenuta {{chiave}}" } }],
+    },
+    {
+      key: "salto",
+      name: "Salto in approvazione",
+      on: "create",
+      actions: [{ kind: "set_phase", params: { phase: "Approvazione" } }],
+    },
   ];
   await call(req, "PUT", "/api/v1/processes/demand_standard/draft", { definition: def, notes: "Automazioni e2e" });
   await call(req, "POST", "/api/v1/processes/demand_standard/publish", { notes: "Automazioni e2e" });
-  const r = await call<{ key: string }>(req, "POST", "/api/v1/demand/requests", { title: "Richiesta delle automazioni", driver: "regulatory" });
+  const r = await call<{ key: string }>(req, "POST", "/api/v1/demand/requests", {
+    title: "Richiesta delle automazioni",
+    driver: "regulatory",
+  });
   await req.dispose();
   return { slug, key: r.key };
 }
@@ -49,7 +73,11 @@ async function settings(req: APIRequestContext) {
   return call<{ enabled: boolean; run_hour: number; max_per_run: number }>(req, "GET", "/api/v1/automation/settings");
 }
 
-test("esecuzioni con esito e filtri, link all'elemento, impostazioni salvate", async ({ page, playwright, baseURL }) => {
+test("esecuzioni con esito e filtri, link all'elemento, impostazioni salvate", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { slug, key } = await orgWithRuns(playwright, baseURL!);
   await login(page, "admin", slug);
   await page.goto("/configurazione/automazioni");
@@ -111,7 +139,11 @@ test("ingressi dalla configurazione, dai processi e dall'editor delle regole", a
   await expect(page.getByRole("link", { name: /Apri Automazioni/ })).toHaveCount(0);
 });
 
-test("sul telefono: nessuno scorrimento laterale e nessuna violazione axe grave", async ({ page, playwright, baseURL }) => {
+test("sul telefono: nessuno scorrimento laterale e nessuna violazione axe grave", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { slug } = await orgWithRuns(playwright, baseURL!);
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "admin", slug);

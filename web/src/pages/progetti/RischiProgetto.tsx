@@ -41,12 +41,25 @@ export function RiskAdd({ refKey }: { refKey: string }) {
   return (
     <div className="flex flex-col gap-2" data-testid="rischi-aggiungi">
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn touch-44" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-testid="rischi-collega">
+        <button
+          type="button"
+          className="btn touch-44"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+          data-testid="rischi-collega"
+        >
           {t("progetti.gestibili.risk.link")}
         </button>
-        {canCreate && <Link to="/rischi" search={{ tab: "rischi", segnala: true, per: refKey }} className="btn touch-44 no-underline" data-testid="rischi-nuovo">
-          {t("progetti.gestibili.risk.new")}
-        </Link>}
+        {canCreate && (
+          <Link
+            to="/rischi"
+            search={{ tab: "rischi", segnala: true, per: refKey }}
+            className="btn touch-44 no-underline"
+            data-testid="rischi-nuovo"
+          >
+            {t("progetti.gestibili.risk.new")}
+          </Link>
+        )}
       </div>
       {open && (
         <form
@@ -56,7 +69,15 @@ export function RiskAdd({ refKey }: { refKey: string }) {
             if (pick) link.mutate(pick);
           }}
         >
-          <EntitySelect kind="risk" className="field max-w-sm" aria-label={t("progetti.gestibili.risk.search")} placeholder={t("progetti.gestibili.risk.search")} value={pick} onChange={setPick} data-testid="rischi-cerca" />
+          <EntitySelect
+            kind="risk"
+            className="field max-w-sm"
+            aria-label={t("progetti.gestibili.risk.search")}
+            placeholder={t("progetti.gestibili.risk.search")}
+            value={pick}
+            onChange={setPick}
+            data-testid="rischi-cerca"
+          />
           <button className="btn btn-primary touch-44" disabled={!pick || link.isPending}>
             {t("progetti.gestibili.risk.attach")}
           </button>
@@ -68,7 +89,17 @@ export function RiskAdd({ refKey }: { refKey: string }) {
 }
 
 /** Contenuto del riquadro quando ci sono rischi (o quando è vuoto ma chi guarda può aggiungerne). */
-export function RisksList({ refKey, risks, canManage, canLink }: { refKey: string; risks: ItemRef[]; canManage: boolean; canLink: boolean }) {
+export function RisksList({
+  refKey,
+  risks,
+  canManage,
+  canLink,
+}: {
+  refKey: string;
+  risks: ItemRef[];
+  canManage: boolean;
+  canLink: boolean;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const unlink = useMutation({
@@ -86,7 +117,12 @@ export function RisksList({ refKey, risks, canManage, canLink }: { refKey: strin
                 <ConfirmStep
                   primary={false}
                   label={t("progetti.gestibili.risk.remove")}
-                  question={t(r.via && r.via !== refKey ? "progetti.gestibili.risk.removeAskRequest" : "progetti.gestibili.risk.removeAsk", { key: r.key, via: r.via ?? refKey })}
+                  question={t(
+                    r.via && r.via !== refKey
+                      ? "progetti.gestibili.risk.removeAskRequest"
+                      : "progetti.gestibili.risk.removeAsk",
+                    { key: r.key, via: r.via ?? refKey },
+                  )}
                   confirmLabel={t("progetti.gestibili.risk.removeYes")}
                   onConfirm={() => unlink.mutate(r)}
                   disabled={unlink.isPending}

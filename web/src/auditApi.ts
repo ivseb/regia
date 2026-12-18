@@ -120,7 +120,14 @@ export type Finding = {
   can_close: boolean;
 };
 
-export type AuditComment = { id: string; evidence: Brief | null; body: string; author: string; author_id: string; created_at: string };
+export type AuditComment = {
+  id: string;
+  evidence: Brief | null;
+  body: string;
+  author: string;
+  author_id: string;
+  created_at: string;
+};
 
 export type AuditHome = {
   engagements: Engagement[];
@@ -147,25 +154,39 @@ export const auditApi = {
   home: (engagement = "") => call<AuditHome>("GET", `${B}/home${engagement ? `?engagement=${q(engagement)}` : ""}`),
   create: (b: EngagementInput) => call<EngagementDetail>("POST", `${B}/engagements`, b),
   close: (id: string) => call<EngagementDetail>("POST", `${B}/engagements/${id}/close`),
-  update: (id: string, b: { title?: string; period_from?: string; period_to?: string; note?: string; controls?: string[]; apps?: string[] }) =>
-    call<EngagementDetail>("PATCH", `${B}/engagements/${id}`, b),
-  updateRequest: (id: string, b: { title?: string; body?: string; due?: string }) => call<AuditRequest>("PATCH", `${B}/requests/${id}`, b),
-  updateFinding: (id: string, b: { title?: string; description?: string; severity?: Severity }) => call<Finding>("PATCH", `${B}/findings/${id}`, b),
+  update: (
+    id: string,
+    b: {
+      title?: string;
+      period_from?: string;
+      period_to?: string;
+      note?: string;
+      controls?: string[];
+      apps?: string[];
+    },
+  ) => call<EngagementDetail>("PATCH", `${B}/engagements/${id}`, b),
+  updateRequest: (id: string, b: { title?: string; body?: string; due?: string }) =>
+    call<AuditRequest>("PATCH", `${B}/requests/${id}`, b),
+  updateFinding: (id: string, b: { title?: string; description?: string; severity?: Severity }) =>
+    call<Finding>("PATCH", `${B}/findings/${id}`, b),
   packUrl: (id: string) => `/api/v1${B}/engagements/${id}/pack`,
   review: (id: string, control: string, conclusion: string, note: string) =>
     call<EngagementDetail>("PUT", `${B}/engagements/${id}/controls/${q(control)}/review`, { conclusion, note }),
   draw: (id: string, control: string, size: number, seed?: number) =>
     call<Sample>("POST", `${B}/engagements/${id}/samples`, { control, size, ...(seed === undefined ? {} : { seed }) }),
   sample: (id: string) => call<Sample>("GET", `${B}/samples/${id}`),
-  assess: (id: string, pos: number, outcome: Outcome, note: string) => call<Sample>("PUT", `${B}/samples/${id}/items/${pos}`, { outcome, note }),
+  assess: (id: string, pos: number, outcome: Outcome, note: string) =>
+    call<Sample>("PUT", `${B}/samples/${id}/items/${pos}`, { outcome, note }),
   request: (id: string, b: { control: string; title: string; body: string; due: string; evidence?: string }) =>
     call<AuditRequest>("POST", `${B}/engagements/${id}/requests`, b),
-  answer: (id: string, b: { response: string; url: string; evidence: string }) => call<AuditRequest>("POST", `${B}/requests/${id}/answer`, b),
+  answer: (id: string, b: { response: string; url: string; evidence: string }) =>
+    call<AuditRequest>("POST", `${B}/requests/${id}/answer`, b),
   closeRequest: (id: string) => call<AuditRequest>("POST", `${B}/requests/${id}/close`),
   mine: () => call<{ items: AuditRequest[] }>("GET", `${B}/requests/mine`),
   openFinding: (id: string, b: { control: string; severity: Severity; title: string; description: string }) =>
     call<Finding>("POST", `${B}/engagements/${id}/findings`, b),
-  plan: (id: string, b: { action_plan: string; action_due: string }) => call<Finding>("POST", `${B}/findings/${id}/plan`, b),
+  plan: (id: string, b: { action_plan: string; action_due: string }) =>
+    call<Finding>("POST", `${B}/findings/${id}/plan`, b),
   closeFinding: (id: string, note: string) => call<Finding>("POST", `${B}/findings/${id}/close`, { note }),
   control: (ref: string) => call<ControlAudit>("GET", `/grc/controls/${q(ref)}/audit`),
   comment: (ref: string, b: { body: string; evidence?: string; engagement?: string }) =>

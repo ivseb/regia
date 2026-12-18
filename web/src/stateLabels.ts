@@ -11,7 +11,11 @@ type StateLabelMap = Record<string, Record<string, string>>;
 /** `const stateName = useStateName(); stateName(el.state)`: il nome della fase nella lingua corrente. */
 export function useStateName(): (name: string, labels?: Record<string, string> | null) => string {
   const lang = useLang();
-  const q = useQuery({ queryKey: ["state-labels"], queryFn: () => call<{ items: StateLabelMap }>("GET", "/state-labels"), staleTime: 60_000 });
+  const q = useQuery({
+    queryKey: ["state-labels"],
+    queryFn: () => call<{ items: StateLabelMap }>("GET", "/state-labels"),
+    staleTime: 60_000,
+  });
   const map = q.data?.items;
   return useCallback((name, labels) => localName(name, labels ?? map?.[name], lang), [map, lang]);
 }

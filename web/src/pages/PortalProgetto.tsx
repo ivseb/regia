@@ -45,13 +45,17 @@ export function PortalProgetto({ r }: { r: PortalRequest }) {
         </div>
         <div className={row}>
           <dt className="text-muted">{t("portale.progetto.state")}</dt>
-          <dd className="m-0 break-words font-semibold" data-testid="portale-progetto-stato">{phaseName(p.state)}</dd>
+          <dd className="m-0 break-words font-semibold" data-testid="portale-progetto-stato">
+            {phaseName(p.state)}
+          </dd>
         </div>
         {phases.length > 0 && (
           <div className={row}>
             <dt className="text-muted">{t("portale.progetto.phase")}</dt>
             <dd className="m-0 break-words" data-testid="portale-progetto-fase">
-              {cur ? t("portale.progetto.phaseOf", { name: cur.name, n: phases.indexOf(cur) + 1, total: phases.length }) : t("portale.progetto.phaseDone")}
+              {cur
+                ? t("portale.progetto.phaseOf", { name: cur.name, n: phases.indexOf(cur) + 1, total: phases.length })
+                : t("portale.progetto.phaseDone")}
             </dd>
           </div>
         )}
@@ -65,14 +69,21 @@ export function PortalProgetto({ r }: { r: PortalRequest }) {
               </span>
             </dd>
           ) : (
-            <dd className="m-0 text-muted" data-testid="portale-progetto-avanzamento">{t("portale.progetto.noPlan")}</dd>
+            <dd className="m-0 text-muted" data-testid="portale-progetto-avanzamento">
+              {t("portale.progetto.noPlan")}
+            </dd>
           )}
         </div>
         {p.next_milestone && (
           <div className={row}>
             <dt className="text-muted">{t("portale.progetto.milestone")}</dt>
             <dd className="m-0 break-words" data-testid="portale-progetto-milestone">
-              {p.next_milestone.date ? t("portale.progetto.milestoneOn", { title: p.next_milestone.title, date: date(p.next_milestone.date) }) : p.next_milestone.title}
+              {p.next_milestone.date
+                ? t("portale.progetto.milestoneOn", {
+                    title: p.next_milestone.title,
+                    date: date(p.next_milestone.date),
+                  })
+                : p.next_milestone.title}
             </dd>
           </div>
         )}
@@ -93,8 +104,12 @@ export function PortalProgetto({ r }: { r: PortalRequest }) {
         {p.coordinators.length > 0 && (
           <div className={row}>
             <dt className="text-muted">{t("portale.progetto.who")}</dt>
-            <dd className="m-0 break-words">{/* Un gruppo che si chiama come il suo ruolo si dice una volta sola. */}
-              {coordinators(p.coordinators).map((c) => (c.roles ? t("portale.progetto.whoRole", { name: c.name, role: c.roles }) : c.name)).join(", ")}</dd>
+            <dd className="m-0 break-words">
+              {/* Un gruppo che si chiama come il suo ruolo si dice una volta sola. */}
+              {coordinators(p.coordinators)
+                .map((c) => (c.roles ? t("portale.progetto.whoRole", { name: c.name, role: c.roles }) : c.name))
+                .join(", ")}
+            </dd>
           </div>
         )}
       </dl>

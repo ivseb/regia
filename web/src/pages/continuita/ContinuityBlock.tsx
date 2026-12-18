@@ -25,8 +25,18 @@ import { IssueRow, Minutes, OkMark } from "./ui";
 export function ContinuityBlock({ kind, refKey }: { kind: "application" | "capability"; refKey: string }) {
   const me = useMe().data;
   const on = moduleOn(me, "continuity");
-  const app = useQuery({ queryKey: ["continuity", "application", refKey], queryFn: () => continuityApi.application(refKey), enabled: on && kind === "application", retry: false });
-  const cap = useQuery({ queryKey: ["continuity", "capability", refKey], queryFn: () => continuityApi.capability(refKey), enabled: on && kind === "capability", retry: false });
+  const app = useQuery({
+    queryKey: ["continuity", "application", refKey],
+    queryFn: () => continuityApi.application(refKey),
+    enabled: on && kind === "application",
+    retry: false,
+  });
+  const cap = useQuery({
+    queryKey: ["continuity", "capability", refKey],
+    queryFn: () => continuityApi.capability(refKey),
+    enabled: on && kind === "capability",
+    retry: false,
+  });
   if (!on) return null;
   // Errori (modulo non preparato, oggetto fuori dal grafo): il blocco semplicemente non c'è.
   if (kind === "application") return app.data ? <ApplicationBlock d={app.data} /> : null;
@@ -63,23 +73,37 @@ function ApplicationBlock({ d }: { d: ApplicationContinuity }) {
             <th scope="col" className="pr-4 font-normal">
               <span className="sr-only">{t("continuita.block.value")}</span>
             </th>
-            <th scope="col" className="pr-4 font-normal">{t("continuita.block.declared")}</th>
-            <th scope="col" className="pr-4 font-normal">{t("continuita.block.required")}</th>
+            <th scope="col" className="pr-4 font-normal">
+              {t("continuita.block.declared")}
+            </th>
+            <th scope="col" className="pr-4 font-normal">
+              {t("continuita.block.required")}
+            </th>
             <th scope="col" className="font-normal">
               <span className="sr-only">{t("continuita.test.result")}</span>
             </th>
           </tr>
         </thead>
         <tbody>
-          {([
-            [t("continuita.field.rto"), d.declared.rto, d.required.rto],
-            [t("continuita.field.rpo"), d.declared.rpo, d.required.rpo],
-          ] as const).map(([label, declared, required]) => (
+          {(
+            [
+              [t("continuita.field.rto"), d.declared.rto, d.required.rto],
+              [t("continuita.field.rpo"), d.declared.rpo, d.required.rpo],
+            ] as const
+          ).map(([label, declared, required]) => (
             <tr key={label}>
-              <th scope="row" className="pr-4 text-left font-normal text-muted">{label}</th>
-              <td className="pr-4"><Minutes m={declared} /></td>
-              <td className="pr-4"><Minutes m={required} /></td>
-              <td><OkMark ok={withinLimit(declared, required)} /></td>
+              <th scope="row" className="pr-4 text-left font-normal text-muted">
+                {label}
+              </th>
+              <td className="pr-4">
+                <Minutes m={declared} />
+              </td>
+              <td className="pr-4">
+                <Minutes m={required} />
+              </td>
+              <td>
+                <OkMark ok={withinLimit(declared, required)} />
+              </td>
             </tr>
           ))}
         </tbody>
@@ -102,7 +126,9 @@ function ApplicationBlock({ d }: { d: ApplicationContinuity }) {
           declared: d.critical_declared ? t("continuita.common.yes") : t("continuita.common.no"),
           required: d.critical_required ? t("continuita.common.yes") : t("continuita.common.no"),
         })}
-        {d.critical_required && !d.critical_declared && <span className="ml-2 font-semibold text-danger">{t("continuita.ok.no")}</span>}
+        {d.critical_required && !d.critical_declared && (
+          <span className="ml-2 font-semibold text-danger">{t("continuita.ok.no")}</span>
+        )}
       </p>
       {deps.length > 0 && (
         <div className="flex flex-col gap-1">
@@ -110,10 +136,16 @@ function ApplicationBlock({ d }: { d: ApplicationContinuity }) {
           <ul className="m-0 flex list-none flex-col p-0">
             {deps.map((x) => (
               <li key={x.id} className="flex flex-wrap items-baseline gap-x-3 border-b border-hair py-1 text-[12.5px]">
-                <Link to="/e/$key" params={{ key: x.key }} className="min-w-0 flex-[1_1_180px] text-fg no-underline hover:underline">
+                <Link
+                  to="/e/$key"
+                  params={{ key: x.key }}
+                  className="min-w-0 flex-[1_1_180px] text-fg no-underline hover:underline"
+                >
                   {x.title}
                 </Link>
-                <span className="text-[11.5px] text-muted">{x.kind === "provider" ? t("continuita.kind.provider") : t("continuita.kind.application")}</span>
+                <span className="text-[11.5px] text-muted">
+                  {x.kind === "provider" ? t("continuita.kind.provider") : t("continuita.kind.application")}
+                </span>
                 <span>
                   <span className="text-muted">{t("continuita.field.rto")} </span>
                   <Minutes m={x.rto_minutes} />
@@ -152,8 +184,15 @@ function ServedCapabilities({ d }: { d: ApplicationContinuity }) {
       )}
       <ul className="m-0 flex list-none flex-col p-0">
         {caps.map((c) => (
-          <li key={c.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair py-1 text-[12.5px]">
-            <Link to="/e/$key" params={{ key: c.key }} className="min-w-0 flex-[1_1_180px] text-fg no-underline hover:underline">
+          <li
+            key={c.id}
+            className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair py-1 text-[12.5px]"
+          >
+            <Link
+              to="/e/$key"
+              params={{ key: c.key }}
+              className="min-w-0 flex-[1_1_180px] text-fg no-underline hover:underline"
+            >
               {c.title}
             </Link>
             {c.bia ? (
@@ -174,7 +213,11 @@ function ServedCapabilities({ d }: { d: ApplicationContinuity }) {
             ) : (
               <>
                 <span className="text-flag">{t("ondata2.b.cont.senzaBia")}</span>
-                {d.can.write ? <StartBia capability={c} /> : <span className="text-muted">{t("ondata2.b.cont.chiAvvia")}</span>}
+                {d.can.write ? (
+                  <StartBia capability={c} />
+                ) : (
+                  <span className="text-muted">{t("ondata2.b.cont.chiAvvia")}</span>
+                )}
               </>
             )}
           </li>
@@ -198,7 +241,13 @@ function StartBia({ capability }: { capability: { id: string; key: string; title
   });
   return (
     <>
-      <button type="button" className="btn py-0.5 text-[12.5px]" aria-label={t("ondata2.b.cont.avviaAria", { name: capability.title })} disabled={start.isPending} onClick={() => start.mutate()}>
+      <button
+        type="button"
+        className="btn py-0.5 text-[12.5px]"
+        aria-label={t("ondata2.b.cont.avviaAria", { name: capability.title })}
+        disabled={start.isPending}
+        onClick={() => start.mutate()}
+      >
         {t("ondata2.b.cont.avvia")}
       </button>
       <ErrorNote error={start.error} />
@@ -219,8 +268,16 @@ function CapabilityBlock({ d }: { d: CapabilityContinuity }) {
               {b.key}
             </Link>
             <span>{stateName(b.state)}</span>
-            {b.critical && <span className="border border-flag px-1 text-[10.5px] font-semibold text-flag">{t("continuita.bia.critical")}</span>}
-            {b.approved_version != null && <span className="text-muted">{t("continuita.block.approvedOn", { v: b.approved_version, date: date(b.approved_at) })}</span>}
+            {b.critical && (
+              <span className="border border-flag px-1 text-[10.5px] font-semibold text-flag">
+                {t("continuita.bia.critical")}
+              </span>
+            )}
+            {b.approved_version != null && (
+              <span className="text-muted">
+                {t("continuita.block.approvedOn", { v: b.approved_version, date: date(b.approved_at) })}
+              </span>
+            )}
           </p>
           <p className="m-0 flex flex-wrap gap-x-4 tabular">
             <span>
@@ -236,7 +293,9 @@ function CapabilityBlock({ d }: { d: CapabilityContinuity }) {
               <Minutes m={b.rpo_minutes} />
             </span>
           </p>
-          {b.review_due && <span className="text-muted">{t("continuita.bia.reviewDue", { date: date(b.review_due) })}</span>}
+          {b.review_due && (
+            <span className="text-muted">{t("continuita.bia.reviewDue", { date: date(b.review_due) })}</span>
+          )}
         </div>
       ) : (
         <p className="m-0 text-[12.5px]">
@@ -252,18 +311,30 @@ function CapabilityBlock({ d }: { d: CapabilityContinuity }) {
           <ul className="m-0 flex list-none flex-col p-0">
             {d.applications.map((a) => (
               <li key={a.id} className="flex flex-wrap items-baseline gap-x-3 border-b border-hair py-1 text-[12.5px]">
-                <Link to="/e/$key" params={{ key: a.key }} className="min-w-0 flex-[1_1_180px] text-fg no-underline hover:underline">
+                <Link
+                  to="/e/$key"
+                  params={{ key: a.key }}
+                  className="min-w-0 flex-[1_1_180px] text-fg no-underline hover:underline"
+                >
                   {a.title}
                 </Link>
                 <span>
                   <span className="text-muted">{t("continuita.field.rto")} </span>
                   <Minutes m={a.rto_minutes} />
-                  {b && <span className="ml-1.5"><OkMark ok={withinLimit(a.rto_minutes, b.rto_minutes)} /></span>}
+                  {b && (
+                    <span className="ml-1.5">
+                      <OkMark ok={withinLimit(a.rto_minutes, b.rto_minutes)} />
+                    </span>
+                  )}
                 </span>
                 <span>
                   <span className="text-muted">{t("continuita.field.rpo")} </span>
                   <Minutes m={a.rpo_minutes} />
-                  {b && <span className="ml-1.5"><OkMark ok={withinLimit(a.rpo_minutes, b.rpo_minutes)} /></span>}
+                  {b && (
+                    <span className="ml-1.5">
+                      <OkMark ok={withinLimit(a.rpo_minutes, b.rpo_minutes)} />
+                    </span>
+                  )}
                 </span>
               </li>
             ))}
@@ -286,7 +357,10 @@ function Plans({ plans, can, target }: { plans: PlanRef[]; can: Can; target: str
     void qc.invalidateQueries({ queryKey: ["continuity"] });
   };
   const add = useInvioUnico({ mutationFn: () => continuityApi.addPlan(page, target), onSuccess: done });
-  const remove = useMutation({ mutationFn: (p: PlanRef) => continuityApi.removePlan(p.page.id, p.target.id), onSuccess: done });
+  const remove = useMutation({
+    mutationFn: (p: PlanRef) => continuityApi.removePlan(p.page.id, p.target.id),
+    onSuccess: done,
+  });
   return (
     <div className="flex flex-col gap-1">
       <span className="label">{t("continuita.block.plans")}</span>
@@ -307,7 +381,12 @@ function Plans({ plans, can, target }: { plans: PlanRef[]; can: Can; target: str
               <span className="font-semibold text-flag">{t("continuita.block.planNotApproved")}</span>
             )}
             {can.write && p.page.key && (
-              <button type="button" className="bg-transparent p-0 text-[12px] text-muted underline hover:text-danger" disabled={remove.isPending} onClick={() => remove.mutate(p)}>
+              <button
+                type="button"
+                className="bg-transparent p-0 text-[12px] text-muted underline hover:text-danger"
+                disabled={remove.isPending}
+                onClick={() => remove.mutate(p)}
+              >
                 {t("continuita.block.unlinkPlan")}
               </button>
             )}
@@ -352,7 +431,11 @@ function LastTest({ test }: { test: TestBrief | null }) {
             {test.key}
           </Link>{" "}
           <span>{date(test.executed_on ?? test.planned_on)}</span>
-          {test.outcome && <span className={`ml-2 ${test.outcome === "failed" ? "font-semibold text-danger" : ""}`}>{t(`continuita.outcome.${test.outcome}`)}</span>}
+          {test.outcome && (
+            <span className={`ml-2 ${test.outcome === "failed" ? "font-semibold text-danger" : ""}`}>
+              {t(`continuita.outcome.${test.outcome}`)}
+            </span>
+          )}
         </>
       ) : (
         <span className="text-muted">{t("continuita.block.noTest")}</span>

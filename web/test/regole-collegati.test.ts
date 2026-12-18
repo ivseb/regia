@@ -7,12 +7,24 @@ import { setLang, tr } from "../src/i18n/core.ts";
 await setLang("it", false);
 import { fromGroups, phrase, toGroups } from "../src/casa/gruppi.ts";
 import { conditionError, refOf } from "../src/pages/processEditor/model.ts";
-import { actionFits, actionPhrase, eventPhrase, formatEvent, parseEvent } from "../src/pages/processEditor/rulePhrases.ts";
+import {
+  actionFits,
+  actionPhrase,
+  eventPhrase,
+  formatEvent,
+  parseEvent,
+} from "../src/pages/processEditor/rulePhrases.ts";
 
 const refs = { reviewTypes: [], catalogs: [], loaded: true };
 
 test("un altro dato tra graffe: valido, e torna uguale dopo testo → gruppi → testo", () => {
-  for (const src of ["stima_max: <={budget_approvato}", "costo: >{budget_approvato}", "fine: >={inizio}", "a: {b}", "-a: {b}"]) {
+  for (const src of [
+    "stima_max: <={budget_approvato}",
+    "costo: >{budget_approvato}",
+    "fine: >={inizio}",
+    "a: {b}",
+    "-a: {b}",
+  ]) {
     assert.equal(conditionError(src), null, src);
     const g = toGroups(src);
     assert.ok(g, src);
@@ -36,14 +48,25 @@ test("il confronto tra due dati si legge a parole, con i nomi dei dati", () => {
 });
 
 test("evento «un elemento collegato entra in…»: si legge, si scrive e torna uguale", () => {
-  for (const on of ["linked:enter:significato:esecuzione", "linked:enter:categoria:done", "linked:enter:In esecuzione"]) {
+  for (const on of [
+    "linked:enter:significato:esecuzione",
+    "linked:enter:categoria:done",
+    "linked:enter:In esecuzione",
+  ]) {
     assert.equal(formatEvent(parseEvent(on)), on);
   }
-  assert.deepEqual(parseEvent("linked:enter:significato:esecuzione"), { kind: "linked", mode: "meaning", value: "esecuzione" });
+  assert.deepEqual(parseEvent("linked:enter:significato:esecuzione"), {
+    kind: "linked",
+    mode: "meaning",
+    value: "esecuzione",
+  });
   assert.deepEqual(parseEvent("linked:enter:In esecuzione"), { kind: "linked", mode: "phase", value: "In esecuzione" });
   assert.equal(parseEvent("linked:exit:x").kind, "unknown");
   assert.equal(parseEvent("linked:enter:").kind, "unknown");
-  assert.equal(eventPhrase(tr, "linked:enter:significato:esecuzione"), "un elemento collegato entra in una fase con il significato «In esecuzione»");
+  assert.equal(
+    eventPhrase(tr, "linked:enter:significato:esecuzione"),
+    "un elemento collegato entra in una fase con il significato «In esecuzione»",
+  );
   assert.equal(eventPhrase(tr, "linked:enter:categoria:done"), "un elemento collegato entra in una fase «conclusa»");
   assert.equal(eventPhrase(tr, "linked:enter:Approvata"), "un elemento collegato entra nella fase «Approvata»");
 });
@@ -51,8 +74,14 @@ test("evento «un elemento collegato entra in…»: si legge, si scrive e torna 
 test("azioni sul collegato: frasi e tipi di elemento per cui valgono", () => {
   assert.equal(actionPhrase(tr, { kind: "create_project" }, refs), "crea il progetto dalla richiesta");
   assert.equal(actionPhrase(tr, { kind: "register_in_portfolio" }, refs), "registra il progetto nel portafoglio");
-  assert.equal(actionPhrase(tr, { kind: "set_linked_phase", params: { phase: "significato:chiusura" } }, refs), "porta gli elementi collegati in una fase con il significato «In chiusura»");
-  assert.equal(actionPhrase(tr, { kind: "set_linked_phase", params: { phase: "Chiusa" } }, refs), "porta gli elementi collegati nella fase «Chiusa»");
+  assert.equal(
+    actionPhrase(tr, { kind: "set_linked_phase", params: { phase: "significato:chiusura" } }, refs),
+    "porta gli elementi collegati in una fase con il significato «In chiusura»",
+  );
+  assert.equal(
+    actionPhrase(tr, { kind: "set_linked_phase", params: { phase: "Chiusa" } }, refs),
+    "porta gli elementi collegati nella fase «Chiusa»",
+  );
   assert.ok(actionFits("create_project", "business_request") && !actionFits("create_project", "project"));
   assert.ok(actionFits("register_in_portfolio", "project") && !actionFits("register_in_portfolio", "business_request"));
   assert.ok(actionFits("set_linked_phase", "project") && !actionFits("set_linked_phase", "risk"));

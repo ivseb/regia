@@ -20,7 +20,9 @@ export function FirmaInAttesa({ request, onDone }: { request: ApprovalRequestMor
   return (
     <div className="flex flex-col gap-1.5 border-l-2 border-hair pl-3 text-[12.5px]" data-testid="firma-in-attesa">
       <p className="m-0 text-muted">
-        {request.requested_by ? t("firma.chiesta", { name: request.requested_by, when }) : t("firma.chiestaSenzaNome", { when })}
+        {request.requested_by
+          ? t("firma.chiesta", { name: request.requested_by, when })
+          : t("firma.chiestaSenzaNome", { when })}
       </p>
       <RemindApproval request={request} onDone={onDone} noDueText={t("firma.senzaScadenza")} />
       {open.length > 0 && !open.some((s) => s.can_reassign) && (
@@ -36,11 +38,13 @@ export function FirmaInAttesa({ request, onDone }: { request: ApprovalRequestMor
         {request.can_withdraw && <WithdrawApproval requestId={request.id} kind="stage" onDone={onDone} />}
       </div>
       {/* L9: «Scala a…» dice di chi è il passo e che la persona la sceglie chi scala. */}
-      {open.filter((s) => s.can_reassign).map((s) => (
-        <p key={s.id} className="m-0 text-muted" data-testid="firma-scala-a">
-          {t("firma.scalaA", { approver: s.approver })}
-        </p>
-      ))}
+      {open
+        .filter((s) => s.can_reassign)
+        .map((s) => (
+          <p key={s.id} className="m-0 text-muted" data-testid="firma-scala-a">
+            {t("firma.scalaA", { approver: s.approver })}
+          </p>
+        ))}
     </div>
   );
 }

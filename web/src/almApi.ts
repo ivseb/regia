@@ -92,9 +92,22 @@ export type ALMIntegrationInput = {
   ca_certificate: string;
 };
 
-export type ALMCollectionTest = { collection: string; label: string; readable: boolean; sample: number; error?: string };
+export type ALMCollectionTest = {
+  collection: string;
+  label: string;
+  readable: boolean;
+  sample: number;
+  error?: string;
+};
 export type ALMProjectTest = { project: string; readable: boolean; error?: string; collections: ALMCollectionTest[] };
-export type ALMTestResult = { ok: boolean; message: string; method?: string; details: string[]; warnings: string[]; projects: ALMProjectTest[] };
+export type ALMTestResult = {
+  ok: boolean;
+  message: string;
+  method?: string;
+  details: string[];
+  warnings: string[];
+  projects: ALMProjectTest[];
+};
 
 export type ALMAppRef = { id: string; key: string; name: string; code: string };
 
@@ -142,7 +155,15 @@ export type ALMRun = {
   finished_at: string | null;
 };
 
-export type ALMCounts = { planned: number; passed: number; failed: number; blocked: number; not_completed: number; no_run: number; na: number };
+export type ALMCounts = {
+  planned: number;
+  passed: number;
+  failed: number;
+  blocked: number;
+  not_completed: number;
+  no_run: number;
+  na: number;
+};
 export type ALMTestSet = {
   id: string;
   integration_id: string;
@@ -181,7 +202,8 @@ export const almApi = {
   units: (id: string) => call<{ items: ALMUnit[] }>("GET", `${S}/integrations/${q(id)}/units`),
   mapUnit: (id: string, unit: string, body: { status: "confirmed" | "ignored" | "none"; application_id?: string }) =>
     call<ALMUnit>("PUT", `${S}/integrations/${q(id)}/units/${q(unit)}`, body),
-  accept: (id: string, ids: string[]) => call<{ confirmed: number }>("POST", `${S}/integrations/${q(id)}/units/accept`, { ids }),
+  accept: (id: string, ids: string[]) =>
+    call<{ confirmed: number }>("POST", `${S}/integrations/${q(id)}/units/accept`, { ids }),
   discover: (id: string) => call<ALMDiscoverResult>("POST", `${S}/integrations/${q(id)}/discover`),
   sync: (id: string, full = false) => call<{ run_id: string }>("POST", `${S}/integrations/${q(id)}/sync?full=${full}`),
   runs: (id: string) => call<{ items: ALMRun[] }>("GET", `${S}/integrations/${q(id)}/runs`),

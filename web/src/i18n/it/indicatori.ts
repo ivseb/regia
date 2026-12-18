@@ -5,9 +5,11 @@ export default {
   "indicatori.nav": "Indicatori",
   "indicatori.path": "Governo / Indicatori",
   "indicatori.title": "Indicatori",
-  "indicatori.intro": "I numeri che l'organizzazione ha scelto di tenere d'occhio, ricalcolati ogni ora. Ognuno dice com'è calcolato, qual è l'obiettivo e come va nel tempo. Quando manca un dato lo dice, senza far finta che vada bene.",
+  "indicatori.intro":
+    "I numeri che l'organizzazione ha scelto di tenere d'occhio, ricalcolati ogni ora. Ognuno dice com'è calcolato, qual è l'obiettivo e come va nel tempo. Quando manca un dato lo dice, senza far finta che vada bene.",
   "indicatori.vuoto.title": "Nessun indicatore",
-  "indicatori.vuoto.text": "Parti dal pacchetto di partenza: dieci indicatori su requisiti, rilasci, vulnerabilità e progetti, con soglie ragionevoli da adattare.",
+  "indicatori.vuoto.text":
+    "Parti dal pacchetto di partenza: dieci indicatori su requisiti, rilasci, vulnerabilità e progetti, con soglie ragionevoli da adattare.",
   "indicatori.aggiungiPacchetto": "Aggiungi il pacchetto di partenza",
   "indicatori.pacchettoAggiunto": { one: "Aggiunto {count} indicatore.", other: "Aggiunti {count} indicatori." },
   "indicatori.pacchettoNiente": "Il pacchetto di partenza è già tutto presente.",
@@ -85,9 +87,11 @@ export default {
   // Configurazione → Indicatori
   "indicatori.cfg.path": "Configurazione / Indicatori",
   "indicatori.cfg.title": "Indicatori",
-  "indicatori.cfg.intro": "Scegli cosa misurare, come si calcola e da quando un valore preoccupa. Una misura è un conteggio già pronto (requisiti, rilasci, vulnerabilità, progetti, una ricerca); un rapporto divide due misure.",
+  "indicatori.cfg.intro":
+    "Scegli cosa misurare, come si calcola e da quando un valore preoccupa. Una misura è un conteggio già pronto (requisiti, rilasci, vulnerabilità, progetti, una ricerca); un rapporto divide due misure.",
   "indicatori.cfg.indice.t": "Indicatori e soglie",
-  "indicatori.cfg.indice.d": "Pacchetto di partenza, misure, obiettivi e soglie degli indicatori, e la soglia del semaforo di qualità dei progetti.",
+  "indicatori.cfg.indice.d":
+    "Pacchetto di partenza, misure, obiettivi e soglie degli indicatori, e la soglia del semaforo di qualità dei progetti.",
   "indicatori.cfg.indice.k": "indicatori misure soglie obiettivo semaforo qualità monitoraggio metriche KPI",
   "indicatori.cfg.nuovo": "Nuovo indicatore",
   "indicatori.cfg.crea": "Crea l'indicatore",
@@ -135,7 +139,8 @@ export default {
   "indicatori.cfg.scomposizione": "Scomponi per il campo",
   "indicatori.cfg.nessunCampo": "Nessuna scomposizione",
   "indicatori.cfg.param.query": "Ricerca",
-  "indicatori.cfg.param.query.aiuto": "Con lo stesso linguaggio della barra di ricerca, per esempio: tipo: bug AND fase: aperto",
+  "indicatori.cfg.param.query.aiuto":
+    "Con lo stesso linguaggio della barra di ricerca, per esempio: tipo: bug AND fase: aperto",
   "indicatori.cfg.param.field": "Campo",
   "indicatori.cfg.param.review_type": "Tipo di valutazione",
   "indicatori.cfg.param.giorni": "Entro quanti giorni",
@@ -151,9 +156,11 @@ export default {
   "indicatori.cfg.param.filtro": "Creati o risolti nel periodo",
   "indicatori.cfg.param.altro": "{key}",
   "indicatori.cfg.pacchetto.title": "Pacchetto di partenza",
-  "indicatori.cfg.pacchetto.text": "Rimette gli indicatori del pacchetto che mancano, senza toccare quelli che hai cambiato.",
+  "indicatori.cfg.pacchetto.text":
+    "Rimette gli indicatori del pacchetto che mancano, senza toccare quelli che hai cambiato.",
   "indicatori.cfg.qualita.title": "Semaforo di qualità dei progetti",
-  "indicatori.cfg.qualita.text": "Un progetto è rosso sulla qualità se le sue applicazioni hanno vulnerabilità critiche aperte, o più difetti bloccanti aperti della soglia che scegli qui. Con vulnerabilità alte aperte è giallo.",
+  "indicatori.cfg.qualita.text":
+    "Un progetto è rosso sulla qualità se le sue applicazioni hanno vulnerabilità critiche aperte, o più difetti bloccanti aperti della soglia che scegli qui. Con vulnerabilità alte aperte è giallo.",
   "indicatori.cfg.qualita.soglia": "Difetti bloccanti aperti tollerati",
   "indicatori.cfg.qualita.salva": "Salva la soglia",
   "indicatori.cfg.soloLettura": "Puoi vedere la configurazione ma non cambiarla.",

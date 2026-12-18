@@ -27,7 +27,8 @@ export default {
   "progetti.voci.epic.title": "Epic sulla board del team",
   "progetti.voci.epic.none": "Nessuna epic.",
   "progetti.voci.epic.needTeam": "Scegli il team per poter creare l'epic sulla sua board.",
-  "progetti.voci.epic.where": "Il lavoro del team si fa sull'epic: aprila per aggiungere le story e seguirle sulla board del team.",
+  "progetti.voci.epic.where":
+    "Il lavoro del team si fa sull'epic: aprila per aggiungere le story e seguirle sulla board del team.",
   "progetti.voci.epic.create": "Crea l'epic sulla board del team",
   "progetti.voci.activities.title": "Attività",
   "progetti.voci.activities.none": "Nessuna attività.",
@@ -39,7 +40,8 @@ export default {
   "progetti.voci.declared.notePlaceholder": "Che cosa è cambiato",
   "progetti.voci.declared.record": "Registra l'avanzamento",
   // Con un fornitore l'avanzamento viene dai SAL: il modulo a mano non c'è (PlanItemPanel).
-  "progetti.voci.declared.viaClaims": "Con il fornitore l'avanzamento sale dai {names} e dai deliverable accettati: per aggiornarlo usa «Dichiara un {name}» nel pannello Fornitore qui sopra.",
+  "progetti.voci.declared.viaClaims":
+    "Con il fornitore l'avanzamento sale dai {names} e dai deliverable accettati: per aggiornarlo usa «Dichiara un {name}» nel pannello Fornitore qui sopra.",
   "progetti.voci.history.title": "Storico dell'avanzamento",
   "progetti.voci.history.empty": "Nessuna registrazione.",
   "progetti.voci.history.date": "Data",
@@ -79,7 +81,8 @@ export default {
   "progetti.voci.settings.programs": "Programmi",
   "progetti.voci.settings.programsHelp": "Raggruppano più progetti con un obiettivo comune. Spenti, non si vedono.",
   "progetti.voci.settings.roles": "Ruoli del progetto",
-  "progetti.voci.settings.rolesHelp": "L'ordine è quello in cui compaiono nel progetto. Un ruolo obbligatorio mancante accende il semaforo giallo.",
+  "progetti.voci.settings.rolesHelp":
+    "L'ordine è quello in cui compaiono nel progetto. Un ruolo obbligatorio mancante accende il semaforo giallo.",
   "progetti.voci.settings.role": "Ruolo",
   "progetti.voci.settings.required": "Obbligatorio",
   "progetti.voci.settings.inherit": "Dalla richiesta",

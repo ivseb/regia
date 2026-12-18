@@ -8,7 +8,10 @@ import { apiAs, call, expectNoHorizontalScroll, login, memberId, uniq } from "..
 type Item = { id: string; key: string };
 
 async function foto(page: Page, nome: string) {
-  for (const [w, h, tag] of [[1400, 1000, "1400"], [375, 900, "375"]] as const) {
+  for (const [w, h, tag] of [
+    [1400, 1000, "1400"],
+    [375, 900, "375"],
+  ] as const) {
     await page.setViewportSize({ width: w, height: h });
     await expectNoHorizontalScroll(page);
     await page.screenshot({ path: test.info().outputPath(`${nome}-${tag}.png`), fullPage: true });
@@ -18,22 +21,48 @@ async function foto(page: Page, nome: string) {
 
 test("scadenza passata senza date di piano: rosso, con i giorni di ritardo", async ({ page, playwright, baseURL }) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", { title: uniq("Scaduto"), template: "agile", no_phases: true, deadline: "2026-01-15" });
-  await call(req, "POST", `/api/v1/projects/${p.key}/items`, { kind: "work_package", title: "Da pianificare", delivery_mode: "agile" });
+  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", {
+    title: uniq("Scaduto"),
+    template: "agile",
+    no_phases: true,
+    deadline: "2026-01-15",
+  });
+  await call(req, "POST", `/api/v1/projects/${p.key}/items`, {
+    kind: "work_package",
+    title: "Da pianificare",
+    delivery_mode: "agile",
+  });
   await login(page, "admin");
   await page.goto(`/e/${p.key}?scheda=panoramica`);
   const semaforo = page.getByTestId("semaforo");
   await expect(semaforo).toContainText("Rosso");
-  await expect(page.getByTestId("motivo-scadenza-passata")).toContainText("La scadenza è già passata e il piano non ha date");
+  await expect(page.getByTestId("motivo-scadenza-passata")).toContainText(
+    "La scadenza è già passata e il piano non ha date",
+  );
   await expect(page.getByText(/giorni? lavorativ[oi] oltre|oltre la scadenza/i).first()).toBeVisible();
   await foto(page, "scadenza-passata");
   await req.dispose();
 });
 
-test("la change request chiede nuova scadenza e nuovo budget; il motivo si legge in Panoramica", async ({ page, playwright, baseURL }) => {
+test("la change request chiede nuova scadenza e nuovo budget; il motivo si legge in Panoramica", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", { title: uniq("Variazione"), template: "agile", no_phases: true, deadline: "2031-11-28" });
-  await call(req, "POST", `/api/v1/projects/${p.key}/items`, { kind: "work_package", title: "Sviluppo", delivery_mode: "agile", start: "2031-11-03", end: "2031-11-14" });
+  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", {
+    title: uniq("Variazione"),
+    template: "agile",
+    no_phases: true,
+    deadline: "2031-11-28",
+  });
+  await call(req, "POST", `/api/v1/projects/${p.key}/items`, {
+    kind: "work_package",
+    title: "Sviluppo",
+    delivery_mode: "agile",
+    start: "2031-11-03",
+    end: "2031-11-14",
+  });
   await call(req, "POST", `/api/v1/projects/${p.key}/baselines`, { note: "e2e" });
   await login(page, "admin");
   await page.goto(`/progetti/${p.key}/piano`);
@@ -54,17 +83,35 @@ test("la change request chiede nuova scadenza e nuovo budget; il motivo si legge
 
   await page.goto(`/e/${p.key}?scheda=panoramica`);
   const box = page.getByTestId("panoramica-change-request");
-  await expect(box.getByTestId("panoramica-cr-motivo")).toContainText("Seconda finanziaria e fine lavori al 22 gennaio");
+  await expect(box.getByTestId("panoramica-cr-motivo")).toContainText(
+    "Seconda finanziaria e fine lavori al 22 gennaio",
+  );
   await expect(box.getByTestId("cr-scadenza")).toContainText("Scadenza");
   await foto(page, "cr-panoramica");
   await req.dispose();
 });
 
-test("date del work package scritte a mano, anche nel passato; «Pianifica» chiede conferma", async ({ page, playwright, baseURL }) => {
+test("date del work package scritte a mano, anche nel passato; «Pianifica» chiede conferma", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", { title: uniq("Date a mano"), template: "agile", no_phases: true });
-  const a = await call<Item>(req, "POST", `/api/v1/projects/${p.key}/items`, { kind: "work_package", title: "Analisi", delivery_mode: "agile" });
-  await call(req, "POST", `/api/v1/projects/${p.key}/items`, { kind: "work_package", title: "Sviluppo", delivery_mode: "agile" });
+  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", {
+    title: uniq("Date a mano"),
+    template: "agile",
+    no_phases: true,
+  });
+  const a = await call<Item>(req, "POST", `/api/v1/projects/${p.key}/items`, {
+    kind: "work_package",
+    title: "Analisi",
+    delivery_mode: "agile",
+  });
+  await call(req, "POST", `/api/v1/projects/${p.key}/items`, {
+    kind: "work_package",
+    title: "Sviluppo",
+    delivery_mode: "agile",
+  });
   await login(page, "admin");
 
   // Le date della parte stanno nel suo piano.
@@ -75,7 +122,11 @@ test("date del work package scritte a mano, anche nel passato; «Pianifica» chi
   await dates.getByRole("button", { name: "Salva le date" }).click();
   await expect
     .poll(async () => {
-      const plan = await call<{ items: { key: string; start: string | null; end: string | null }[] }>(req, "GET", `/api/v1/projects/${p.key}/plan`);
+      const plan = await call<{ items: { key: string; start: string | null; end: string | null }[] }>(
+        req,
+        "GET",
+        `/api/v1/projects/${p.key}/plan`,
+      );
       const got = plan.items.find((i) => i.key === a.key)!;
       return [got.start, got.end];
     })
@@ -98,8 +149,18 @@ test("date del work package scritte a mano, anche nel passato; «Pianifica» chi
 
 test("«Fissa la baseline» chiede conferma e si può annullare", async ({ page, playwright, baseURL }) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", { title: uniq("Conferma baseline"), template: "agile", no_phases: true });
-  await call(req, "POST", `/api/v1/projects/${p.key}/items`, { kind: "work_package", title: "Sviluppo", delivery_mode: "agile", start: "2031-11-03", end: "2031-11-14" });
+  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", {
+    title: uniq("Conferma baseline"),
+    template: "agile",
+    no_phases: true,
+  });
+  await call(req, "POST", `/api/v1/projects/${p.key}/items`, {
+    kind: "work_package",
+    title: "Sviluppo",
+    delivery_mode: "agile",
+    start: "2031-11-03",
+    end: "2031-11-14",
+  });
   await login(page, "admin");
   await page.goto(`/progetti/${p.key}/piano`);
   const panel = page.getByRole("region", { name: "Baseline e change request" });
@@ -115,9 +176,22 @@ test("«Fissa la baseline» chiede conferma e si può annullare", async ({ page,
 
 test("lo sponsor con la sola lettura non vede il link alle tolleranze", async ({ page, playwright, baseURL }) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", { title: uniq("Solo lettura"), template: "agile", no_phases: true });
-  await call(req, "POST", `/api/v1/projects/${p.key}/items`, { kind: "work_package", title: "Sviluppo", delivery_mode: "agile", start: "2031-11-03", end: "2031-11-14" });
-  await call(req, "PUT", `/api/v1/elements/${p.key}/stakeholders/sponsor`, { reason: "prova", member_id: await memberId(req, "Marta Ferri") });
+  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", {
+    title: uniq("Solo lettura"),
+    template: "agile",
+    no_phases: true,
+  });
+  await call(req, "POST", `/api/v1/projects/${p.key}/items`, {
+    kind: "work_package",
+    title: "Sviluppo",
+    delivery_mode: "agile",
+    start: "2031-11-03",
+    end: "2031-11-14",
+  });
+  await call(req, "PUT", `/api/v1/elements/${p.key}/stakeholders/sponsor`, {
+    reason: "prova",
+    member_id: await memberId(req, "Marta Ferri"),
+  });
   await login(page, "sponsor");
   await page.goto(`/progetti/${p.key}/piano`);
   await expect(page.getByTestId("tolleranze-progetto")).toBeVisible();

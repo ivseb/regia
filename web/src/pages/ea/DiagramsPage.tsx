@@ -66,7 +66,11 @@ const KINDS = {
 
 // I tipi C4 non si disegnano a mano: Regia li calcola da un elemento (c4.go). Per ciascun
 // livello, i tipi di elemento da cui si parte.
-const C4_LEVEL: Record<string, C4Level> = { c4_context: "context", c4_container: "container", c4_component: "component" };
+const C4_LEVEL: Record<string, C4Level> = {
+  c4_context: "context",
+  c4_container: "container",
+  c4_component: "component",
+};
 const C4_ROOTS: Record<C4Level, string[]> = {
   context: ["application", "logical_asset"],
   container: ["application"],
@@ -113,8 +117,16 @@ export function DiagramsPage() {
   });
   const LEVEL_TEXT: Record<C4Level, { name: string; shows: string; only: string }> = {
     context: { name: t("altro.c4g.gen.levelContext"), shows: t("altro.c4g.gen.showContext"), only: "" },
-    container: { name: t("altro.c4g.gen.levelContainer"), shows: t("altro.c4g.gen.showContainer"), only: t("altro.c4g.gen.onlyApp") },
-    component: { name: t("altro.c4g.gen.levelComponent"), shows: t("altro.c4g.gen.showComponent"), only: t("altro.c4g.gen.onlyAsset") },
+    container: {
+      name: t("altro.c4g.gen.levelContainer"),
+      shows: t("altro.c4g.gen.showContainer"),
+      only: t("altro.c4g.gen.onlyApp"),
+    },
+    component: {
+      name: t("altro.c4g.gen.levelComponent"),
+      shows: t("altro.c4g.gen.showComponent"),
+      only: t("altro.c4g.gen.onlyAsset"),
+    },
   };
   return (
     <EaPage active="diagrammi" title={t("altro.ea.diag.title")}>
@@ -164,7 +176,10 @@ export function DiagramsPage() {
               {(["context", "container", "component"] as C4Level[]).map((l) => {
                 const ok = allowed(l);
                 return (
-                  <label key={l} className={`flex items-start gap-2 ${ok ? "cursor-pointer" : "cursor-not-allowed text-muted"}`}>
+                  <label
+                    key={l}
+                    className={`flex items-start gap-2 ${ok ? "cursor-pointer" : "cursor-not-allowed text-muted"}`}
+                  >
                     <input
                       type="radio"
                       name="c4-livello"
@@ -185,7 +200,12 @@ export function DiagramsPage() {
             </fieldset>
             <label className="flex min-w-0 flex-col gap-1">
               <span className="label">{t("altro.c4g.gen.name")}</span>
-              <input className="field" value={genName} onChange={(e) => setGenName(e.target.value)} placeholder={t("altro.c4g.gen.namePh")} />
+              <input
+                className="field"
+                value={genName}
+                onChange={(e) => setGenName(e.target.value)}
+                placeholder={t("altro.c4g.gen.namePh")}
+              />
             </label>
             <div className="flex flex-col gap-2">
               <button className="btn btn-primary self-start" disabled={generate.isPending}>
@@ -259,13 +279,21 @@ export function DiagramsPage() {
           {list.data?.items.map((d) => (
             <tr key={d.id} className="border-b border-hair hover:bg-sel/50">
               <td className="intera py-2 pr-3">
-                <Link to="/architettura/diagrammi/$id" params={{ id: d.id }} className="font-medium text-fg no-underline hover:underline max-md:text-[15px] max-md:font-semibold max-md:text-accent">
+                <Link
+                  to="/architettura/diagrammi/$id"
+                  params={{ id: d.id }}
+                  className="font-medium text-fg no-underline hover:underline max-md:text-[15px] max-md:font-semibold max-md:text-accent"
+                >
                   {d.name}
                 </Link>
                 {d.description && <span className="block text-[12px] text-muted">{short(d.description, 120)}</span>}
               </td>
-              <td data-l={t("altro.ea.diag.kind")} className="px-3 py-2 text-[12.5px]">{KINDS[d.kind] ?? d.kind}</td>
-              <td data-l={t("altro.ea.diag.colItems")} className="px-3 py-2 md:text-right font-mono text-[12px]">{d.layout.c4 ? t("altro.ea.diag.fromData") : d.node_count}</td>
+              <td data-l={t("altro.ea.diag.kind")} className="px-3 py-2 text-[12.5px]">
+                {KINDS[d.kind] ?? d.kind}
+              </td>
+              <td data-l={t("altro.ea.diag.colItems")} className="px-3 py-2 md:text-right font-mono text-[12px]">
+                {d.layout.c4 ? t("altro.ea.diag.fromData") : d.node_count}
+              </td>
               <td data-l={t("altro.ea.diag.colUpdated")} className="py-2 pl-3 text-[12.5px] text-muted">
                 {ago(d.updated_at)}
                 {d.updated_by && ` · ${d.updated_by}`}
@@ -322,13 +350,26 @@ export function DiagramPage({ id }: { id: string }) {
   );
 }
 
-export function DiagramEditor({ diagram, onReload, pictureOnly = false }: { diagram: DiagramView; onReload: () => void; pictureOnly?: boolean }) {
+export function DiagramEditor({
+  diagram,
+  onReload,
+  pictureOnly = false,
+}: {
+  diagram: DiagramView;
+  onReload: () => void;
+  pictureOnly?: boolean;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const nav = useNavigate();
   const perms = useMe().data?.active_tenant?.permissions ?? [];
   const canWrite = !pictureOnly && canWriteEA(perms);
-  const graphQuery = useQuery({ queryKey: ["ea", "graph"], queryFn: eaApi.graph, staleTime: 30_000, enabled: canWrite });
+  const graphQuery = useQuery({
+    queryKey: ["ea", "graph"],
+    queryFn: eaApi.graph,
+    staleTime: 30_000,
+    enabled: canWrite,
+  });
   const graph = pictureOnly ? { data: undefined } : graphQuery;
   const [draft, setDraft] = useState<Draft>({
     layout: diagram.layout,
@@ -344,7 +385,9 @@ export function DiagramEditor({ diagram, onReload, pictureOnly = false }: { diag
   const [adding, setAdding] = useState("");
   const [version, setVersion] = useState(diagram.version);
   const [mode, setMode] = useState(
-    diagram.layout.nodes.length && !diagram.layout.proposals?.length && !diagram.layout.nodes.some((n) => n.shape) ? "catalog" : "draft",
+    diagram.layout.nodes.length && !diagram.layout.proposals?.length && !diagram.layout.nodes.some((n) => n.shape)
+      ? "catalog"
+      : "draft",
   );
   const action = useDiagramAction(diagram, version, onReload);
   const shownNodes = draft.layout.nodes.filter((n) => mode !== "catalog" || !n.shape);
@@ -364,14 +407,19 @@ export function DiagramEditor({ diagram, onReload, pictureOnly = false }: { diag
   const shownTypes = draft.layout.edge_types ?? [];
   const edges = useMemo(() => {
     const src = graph.data?.edges ?? diagram.edges;
-    return src.filter((e) => pos.has(e.source) && pos.has(e.target) && (shownTypes.length === 0 || shownTypes.includes(e.type)));
+    return src.filter(
+      (e) => pos.has(e.source) && pos.has(e.target) && (shownTypes.length === 0 || shownTypes.includes(e.type)),
+    );
   }, [graph.data, diagram.edges, pos, shownTypes]);
 
   const update = (fn: (l: DiagramLayout) => DiagramLayout) => {
     setDraft((d) => {
       const layout = fn(d.layout);
       const ids = new Set(layout.nodes.map((n) => n.id));
-      return { ...d, layout: { ...layout, proposals: layout.proposals?.filter((e) => ids.has(e.source) && ids.has(e.target)) } };
+      return {
+        ...d,
+        layout: { ...layout, proposals: layout.proposals?.filter((e) => ids.has(e.source) && ids.has(e.target)) },
+      };
     });
     setDirty(true);
   };
@@ -458,166 +506,170 @@ export function DiagramEditor({ diagram, onReload, pictureOnly = false }: { diag
     requestAnimationFrame(() => vp.fit(p.values(), 1.2));
   };
   const selNode = selected && !selected.startsWith("nota:") ? nodeData.get(selected) : undefined;
-  const selNote = selected?.startsWith("nota:") ? draft.layout.notes.find((n) => n.id === selected.slice(5)) : undefined;
+  const selNote = selected?.startsWith("nota:")
+    ? draft.layout.notes.find((n) => n.id === selected.slice(5))
+    : undefined;
   const missing = draft.layout.nodes.filter((n) => !n.shape && !nodeData.has(n.id)).length;
 
   const surface = (
-          <svg
-            ref={vp.svgRef}
-            className="block h-full w-full touch-none select-none bg-bg font-sans"
-            role="img"
-            aria-label={t("altro.ea.diag.ariaDiagram", { name: draft.name, count: shownNodes.length })}
-            {...vp.bind}
-          >
-            <g ref={vp.gRef}>
-              {edges.map((e) => {
-                const a = posOf(e.source);
-                const b = posOf(e.target);
-                if (!a || !b) return null;
-                const et = edgeTypes.get(e.type);
-                const dx = b.x - a.x;
-                const dy = b.y - a.y;
-                const len = Math.hypot(dx, dy) || 1;
-                const ex = b.x - (dx / len) * (NODE_R + 6);
-                const ey = b.y - (dy / len) * (NODE_R + 6);
-                const hot = selected === e.source || selected === e.target;
-                const label = e.type === "_parent" ? t("altro.ea.diag.partOf") : (et?.outward_name ?? e.type);
-                return (
-                  <g key={e.id}>
-                    <line
-                      x1={a.x}
-                      y1={a.y}
-                      x2={ex}
-                      y2={ey}
-                      className={hot ? "stroke-accent" : "stroke-muted"}
-                      strokeWidth={hot ? 2 : 1.2}
-                      strokeDasharray={edgeDash(et?.category)}
-                    />
-                    <polygon
-                      points={`${ex},${ey} ${ex - (dx / len) * 9 - (dy / len) * 4.5},${ey - (dy / len) * 9 + (dx / len) * 4.5} ${ex - (dx / len) * 9 + (dy / len) * 4.5},${ey - (dy / len) * 9 - (dx / len) * 4.5}`}
-                      className={hot ? "fill-accent" : "fill-muted"}
-                    />
-                    {vp.labels && len > 120 && (
-                      <text x={(a.x + ex) / 2} y={(a.y + ey) / 2 - 4} textAnchor="middle" className="fill-muted text-[10px]">
-                        {short(label, 24)}
-                      </text>
-                    )}
-                  </g>
-                );
-              })}
-              {proposals.map((e) => {
-                const a = posOf(e.source),
-                  b = posOf(e.target);
-                if (!a || !b) return null;
-                const theta = Math.atan2(b.y - a.y, b.x - a.x);
-                const end = e.target.startsWith("p-") ? Math.min(65 / Math.abs(Math.cos(theta)), 30 / Math.abs(Math.sin(theta))) : NODE_R + 6;
-                const len = Math.max(0, Math.hypot(b.x - a.x, b.y - a.y) - end);
-                return (
-                  <g key={e.source + "-" + e.target}>
-                    <g transform={`translate(${a.x} ${a.y}) rotate(${(theta * 180) / Math.PI})`}>
-                      <line x2={len} strokeWidth={2} strokeDasharray="7 4" className="stroke-flag" />
-                      <path d={`M${len} 0 l-10 -5 v10 Z`} className="fill-flag" />
-                    </g>
-                    <text
-                      x={(a.x + b.x) / 2 + (Math.abs(b.x - a.x) < 145 ? 9 : 0)}
-                      y={(a.y + b.y) / 2 - 7}
-                      textAnchor={Math.abs(b.x - a.x) < 145 ? "start" : "middle"}
-                      className="fill-flag text-[12px] font-semibold"
-                    >
-                      {short(e.label, 25)}
-                    </text>
-                  </g>
-                );
-              })}
-              {shownNodes.map((dn) => {
-                const n = nodeData.get(dn.id);
-                const p = posOf(dn.id)!;
-                const isSel = selected === dn.id;
-                if (dn.shape)
-                  return (
-                    <g
-                      key={dn.id}
-                      data-id={dn.id}
-                      data-pos={`${p.x},${p.y}`}
-                      transform={`translate(${p.x} ${p.y})`}
-                      className={canWrite ? "cursor-move" : "cursor-pointer"}
-                    >
-                      <title>{dn.title}</title>
-                      <rect
-                        x={-64}
-                        y={-29}
-                        width={128}
-                        height={58}
-                        rx={dn.shape === "actor" ? 29 : dn.shape === "service" ? 16 : 6}
-                        strokeWidth={isSel ? 3 : 2}
-                        strokeDasharray="6 3"
-                        className={isSel ? "fill-bg stroke-accent" : "fill-bg stroke-flag"}
-                      />
-                      {dn.shape === "database" && <path d="M-61 -20 Q0 -10 61 -20" className="fill-none stroke-flag" />}
-                      <text textAnchor="middle" y={-2} className="fill-fg text-[12px] font-semibold">
-                        {short(dn.title ?? "", 18)}
-                      </text>
-                      <text textAnchor="middle" y={15} className="fill-muted text-[10px]">
-                        {short(
-                          dn.group ||
-                            t(
-                              dn.shape === "actor"
-                                ? "altro.regia.role"
-                                : dn.shape === "service"
-                                  ? "altro.regia.service"
-                                  : dn.shape === "process"
-                                    ? "altro.regia.process"
-                                    : dn.shape === "database"
-                                      ? "altro.regia.db"
-                                      : "altro.regia.app",
-                            ),
-                          21,
-                        )}
-                      </text>
-                    </g>
-                  );
-                return (
-                  <g
-                    key={dn.id}
-                    data-id={dn.id}
-                    data-pos={`${p.x},${p.y}`}
-                    transform={`translate(${p.x} ${p.y})`}
-                    className={canWrite ? "cursor-move" : "cursor-pointer"}
-                  >
-                    <circle r={NODE_R * 2} className="fill-transparent" />
-                    {n?.dora && <path d={shapePath(n.type, NODE_R + 4)} className="fill-none stroke-flag" strokeWidth={2} />}
-                    <path
-                      d={shapePath(n?.type ?? "other")}
-                      className={`${n ? nodeFill(n, colorMode) : "fill-hair"} ${isSel ? "stroke-accent" : "stroke-bg"}`}
-                      strokeWidth={isSel ? 4 : 1.5}
-                    />
-                    <text
-                      y={NODE_R + 15}
-                      textAnchor="middle"
-                      className={`text-[12px] ${n ? "fill-fg" : "fill-danger"} ${isSel ? "font-bold" : "font-medium"}`}
-                    >
-                      {n ? short(n.name, 30) : t("altro.ea.diag.gone")}
-                    </text>
-                    {n && (
-                      <text y={NODE_R + 28} textAnchor="middle" className="fill-muted text-[10px]">
-                        {n.code ?? n.key}
-                        {n.team ? ` · ${n.team}` : ""}
-                      </text>
-                    )}
-                  </g>
-                );
-              })}
-              {draft.layout.notes.map((nt) => (
-                <NoteShape
-                  key={nt.id}
-                  note={nt}
-                  pos={posOf(`nota:${nt.id}`) ?? nt}
-                  selected={selected === `nota:${nt.id}`}
-                  canWrite={canWrite}
-                />
-              ))}
+    <svg
+      ref={vp.svgRef}
+      className="block h-full w-full touch-none select-none bg-bg font-sans"
+      role="img"
+      aria-label={t("altro.ea.diag.ariaDiagram", { name: draft.name, count: shownNodes.length })}
+      {...vp.bind}
+    >
+      <g ref={vp.gRef}>
+        {edges.map((e) => {
+          const a = posOf(e.source);
+          const b = posOf(e.target);
+          if (!a || !b) return null;
+          const et = edgeTypes.get(e.type);
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const len = Math.hypot(dx, dy) || 1;
+          const ex = b.x - (dx / len) * (NODE_R + 6);
+          const ey = b.y - (dy / len) * (NODE_R + 6);
+          const hot = selected === e.source || selected === e.target;
+          const label = e.type === "_parent" ? t("altro.ea.diag.partOf") : (et?.outward_name ?? e.type);
+          return (
+            <g key={e.id}>
+              <line
+                x1={a.x}
+                y1={a.y}
+                x2={ex}
+                y2={ey}
+                className={hot ? "stroke-accent" : "stroke-muted"}
+                strokeWidth={hot ? 2 : 1.2}
+                strokeDasharray={edgeDash(et?.category)}
+              />
+              <polygon
+                points={`${ex},${ey} ${ex - (dx / len) * 9 - (dy / len) * 4.5},${ey - (dy / len) * 9 + (dx / len) * 4.5} ${ex - (dx / len) * 9 + (dy / len) * 4.5},${ey - (dy / len) * 9 - (dx / len) * 4.5}`}
+                className={hot ? "fill-accent" : "fill-muted"}
+              />
+              {vp.labels && len > 120 && (
+                <text x={(a.x + ex) / 2} y={(a.y + ey) / 2 - 4} textAnchor="middle" className="fill-muted text-[10px]">
+                  {short(label, 24)}
+                </text>
+              )}
             </g>
-          </svg>
+          );
+        })}
+        {proposals.map((e) => {
+          const a = posOf(e.source),
+            b = posOf(e.target);
+          if (!a || !b) return null;
+          const theta = Math.atan2(b.y - a.y, b.x - a.x);
+          const end = e.target.startsWith("p-")
+            ? Math.min(65 / Math.abs(Math.cos(theta)), 30 / Math.abs(Math.sin(theta)))
+            : NODE_R + 6;
+          const len = Math.max(0, Math.hypot(b.x - a.x, b.y - a.y) - end);
+          return (
+            <g key={e.source + "-" + e.target}>
+              <g transform={`translate(${a.x} ${a.y}) rotate(${(theta * 180) / Math.PI})`}>
+                <line x2={len} strokeWidth={2} strokeDasharray="7 4" className="stroke-flag" />
+                <path d={`M${len} 0 l-10 -5 v10 Z`} className="fill-flag" />
+              </g>
+              <text
+                x={(a.x + b.x) / 2 + (Math.abs(b.x - a.x) < 145 ? 9 : 0)}
+                y={(a.y + b.y) / 2 - 7}
+                textAnchor={Math.abs(b.x - a.x) < 145 ? "start" : "middle"}
+                className="fill-flag text-[12px] font-semibold"
+              >
+                {short(e.label, 25)}
+              </text>
+            </g>
+          );
+        })}
+        {shownNodes.map((dn) => {
+          const n = nodeData.get(dn.id);
+          const p = posOf(dn.id)!;
+          const isSel = selected === dn.id;
+          if (dn.shape)
+            return (
+              <g
+                key={dn.id}
+                data-id={dn.id}
+                data-pos={`${p.x},${p.y}`}
+                transform={`translate(${p.x} ${p.y})`}
+                className={canWrite ? "cursor-move" : "cursor-pointer"}
+              >
+                <title>{dn.title}</title>
+                <rect
+                  x={-64}
+                  y={-29}
+                  width={128}
+                  height={58}
+                  rx={dn.shape === "actor" ? 29 : dn.shape === "service" ? 16 : 6}
+                  strokeWidth={isSel ? 3 : 2}
+                  strokeDasharray="6 3"
+                  className={isSel ? "fill-bg stroke-accent" : "fill-bg stroke-flag"}
+                />
+                {dn.shape === "database" && <path d="M-61 -20 Q0 -10 61 -20" className="fill-none stroke-flag" />}
+                <text textAnchor="middle" y={-2} className="fill-fg text-[12px] font-semibold">
+                  {short(dn.title ?? "", 18)}
+                </text>
+                <text textAnchor="middle" y={15} className="fill-muted text-[10px]">
+                  {short(
+                    dn.group ||
+                      t(
+                        dn.shape === "actor"
+                          ? "altro.regia.role"
+                          : dn.shape === "service"
+                            ? "altro.regia.service"
+                            : dn.shape === "process"
+                              ? "altro.regia.process"
+                              : dn.shape === "database"
+                                ? "altro.regia.db"
+                                : "altro.regia.app",
+                      ),
+                    21,
+                  )}
+                </text>
+              </g>
+            );
+          return (
+            <g
+              key={dn.id}
+              data-id={dn.id}
+              data-pos={`${p.x},${p.y}`}
+              transform={`translate(${p.x} ${p.y})`}
+              className={canWrite ? "cursor-move" : "cursor-pointer"}
+            >
+              <circle r={NODE_R * 2} className="fill-transparent" />
+              {n?.dora && <path d={shapePath(n.type, NODE_R + 4)} className="fill-none stroke-flag" strokeWidth={2} />}
+              <path
+                d={shapePath(n?.type ?? "other")}
+                className={`${n ? nodeFill(n, colorMode) : "fill-hair"} ${isSel ? "stroke-accent" : "stroke-bg"}`}
+                strokeWidth={isSel ? 4 : 1.5}
+              />
+              <text
+                y={NODE_R + 15}
+                textAnchor="middle"
+                className={`text-[12px] ${n ? "fill-fg" : "fill-danger"} ${isSel ? "font-bold" : "font-medium"}`}
+              >
+                {n ? short(n.name, 30) : t("altro.ea.diag.gone")}
+              </text>
+              {n && (
+                <text y={NODE_R + 28} textAnchor="middle" className="fill-muted text-[10px]">
+                  {n.code ?? n.key}
+                  {n.team ? ` · ${n.team}` : ""}
+                </text>
+              )}
+            </g>
+          );
+        })}
+        {draft.layout.notes.map((nt) => (
+          <NoteShape
+            key={nt.id}
+            note={nt}
+            pos={posOf(`nota:${nt.id}`) ?? nt}
+            selected={selected === `nota:${nt.id}`}
+            canWrite={canWrite}
+          />
+        ))}
+      </g>
+    </svg>
   );
   if (pictureOnly) return surface;
   return (
@@ -629,7 +681,11 @@ export function DiagramEditor({ diagram, onReload, pictureOnly = false }: { diag
           </Link>
           <label className="flex items-center gap-1.5 text-[12.5px]">
             <span className="text-muted">{t("altro.ea.diag.color")}</span>
-            <Select className="field w-auto py-0.5" value={colorMode} onChange={(e) => setColorMode(e.target.value as ColorMode)}>
+            <Select
+              className="field w-auto py-0.5"
+              value={colorMode}
+              onChange={(e) => setColorMode(e.target.value as ColorMode)}
+            >
               {Object.entries(COLOR_MODES).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
@@ -641,7 +697,11 @@ export function DiagramEditor({ diagram, onReload, pictureOnly = false }: { diag
             <button className="btn px-2.5 py-1" aria-label={t("altro.ea.diag.zoomIn")} onClick={() => vp.zoomAt(1.3)}>
               +
             </button>
-            <button className="btn px-2.5 py-1" aria-label={t("altro.ea.diag.zoomOut")} onClick={() => vp.zoomAt(1 / 1.3)}>
+            <button
+              className="btn px-2.5 py-1"
+              aria-label={t("altro.ea.diag.zoomOut")}
+              onClick={() => vp.zoomAt(1 / 1.3)}
+            >
               −
             </button>
             <button className="btn px-2.5 py-1" onClick={() => vp.fit(extent(pos, draft.layout.notes), 1.2)}>
@@ -649,13 +709,21 @@ export function DiagramEditor({ diagram, onReload, pictureOnly = false }: { diag
             </button>
             <button
               className="btn px-2.5 py-1"
-              onClick={() => vp.svgRef.current && vp.gRef.current && exportSVG(vp.svgRef.current, vp.gRef.current, fileName(draft.name))}
+              onClick={() =>
+                vp.svgRef.current &&
+                vp.gRef.current &&
+                exportSVG(vp.svgRef.current, vp.gRef.current, fileName(draft.name))
+              }
             >
               SVG
             </button>
             <button
               className="btn px-2.5 py-1"
-              onClick={() => vp.svgRef.current && vp.gRef.current && exportPNG(vp.svgRef.current, vp.gRef.current, fileName(draft.name))}
+              onClick={() =>
+                vp.svgRef.current &&
+                vp.gRef.current &&
+                exportPNG(vp.svgRef.current, vp.gRef.current, fileName(draft.name))
+              }
             >
               PNG
             </button>
@@ -697,12 +765,20 @@ export function DiagramEditor({ diagram, onReload, pictureOnly = false }: { diag
                   setMode(m);
                 }}
               >
-                {t(m === "catalog" ? "altro.regia.catalog" : m === "draft" ? "altro.regia.draft" : "altro.regia.compare")}
+                {t(
+                  m === "catalog" ? "altro.regia.catalog" : m === "draft" ? "altro.regia.draft" : "altro.regia.compare",
+                )}
               </button>
             ))}
           </div>
           <p className="mb-0 mt-1 text-[13px] text-muted">
-            {t(mode === "catalog" ? "altro.regia.liveExplain" : mode === "draft" ? "altro.regia.designExplain" : "altro.regia.compareExplain")}
+            {t(
+              mode === "catalog"
+                ? "altro.regia.liveExplain"
+                : mode === "draft"
+                  ? "altro.regia.designExplain"
+                  : "altro.regia.compareExplain",
+            )}
           </p>
         </div>
         <div className="relative h-[60vh] min-h-[360px] border-y border-hair lg:h-[calc(100vh-240px)]">
@@ -720,7 +796,11 @@ export function DiagramEditor({ diagram, onReload, pictureOnly = false }: { diag
         </div>
         {shownNodes.length === 0 && (
           <p className="m-0 px-4 py-2 text-muted md:px-7">
-            {mode === "catalog" ? t("altro.regia.noSaved") : canWrite ? t("altro.regia.emptyManual") : t("altro.ea.diag.emptyDiagramNoPerm")}
+            {mode === "catalog"
+              ? t("altro.regia.noSaved")
+              : canWrite
+                ? t("altro.regia.emptyManual")
+                : t("altro.ea.diag.emptyDiagramNoPerm")}
           </p>
         )}
         {(missing > 0 || diagram.missing > 0) && (
@@ -836,7 +916,10 @@ export function DiagramEditor({ diagram, onReload, pictureOnly = false }: { diag
                   const id = `n${Date.now().toString(36)}`;
                   update((l) => ({
                     ...l,
-                    notes: [...l.notes, { id, x: Math.round(c.x), y: Math.round(c.y), w: 200, text: t("altro.ea.diag.defaultNote") }],
+                    notes: [
+                      ...l.notes,
+                      { id, x: Math.round(c.x), y: Math.round(c.y), w: 200, text: t("altro.ea.diag.defaultNote") },
+                    ],
                   }));
                   setSelected(`nota:${id}`);
                 }}
@@ -888,7 +971,11 @@ export function DiagramEditor({ diagram, onReload, pictureOnly = false }: { diag
         )}
         {selNode && (
           <section className="flex flex-col gap-2 border-t-2 border-rule pt-3">
-            <Link to="/e/$key" params={{ key: selNode.key }} className="text-[12px] text-accent no-underline hover:underline">
+            <Link
+              to="/e/$key"
+              params={{ key: selNode.key }}
+              className="text-[12px] text-accent no-underline hover:underline"
+            >
               <CatalogId code={selNode.code} itemKey={selNode.key} />
             </Link>
             <h2 className="m-0 text-[18px] leading-tight font-bold">{selNode.name}</h2>
@@ -938,7 +1025,10 @@ export function DiagramEditor({ diagram, onReload, pictureOnly = false }: { diag
                 className="field min-h-20"
                 value={selNote.text}
                 onChange={(e) =>
-                  update((l) => ({ ...l, notes: l.notes.map((n) => (n.id === selNote.id ? { ...n, text: e.target.value } : n)) }))
+                  update((l) => ({
+                    ...l,
+                    notes: l.notes.map((n) => (n.id === selNote.id ? { ...n, text: e.target.value } : n)),
+                  }))
                 }
               />
             </label>
@@ -978,7 +1068,17 @@ function extent(pos: Map<string, Pos>, notes: DiagramNote[]): Pos[] {
   return out;
 }
 
-function NoteShape({ note, pos, selected, canWrite }: { note: DiagramNote; pos: Pos; selected: boolean; canWrite: boolean }) {
+function NoteShape({
+  note,
+  pos,
+  selected,
+  canWrite,
+}: {
+  note: DiagramNote;
+  pos: Pos;
+  selected: boolean;
+  canWrite: boolean;
+}) {
   const w = note.w ?? 200;
   // A capo semplice per parole, al massimo 8 righe.
   const lines: string[] = [];
@@ -1001,7 +1101,12 @@ function NoteShape({ note, pos, selected, canWrite }: { note: DiagramNote; pos: 
       transform={`translate(${pos.x} ${pos.y})`}
       className={canWrite ? "cursor-move" : ""}
     >
-      <rect width={w} height={h} className={`fill-sel ${selected ? "stroke-accent" : "stroke-hair"}`} strokeWidth={selected ? 2 : 1} />
+      <rect
+        width={w}
+        height={h}
+        className={`fill-sel ${selected ? "stroke-accent" : "stroke-hair"}`}
+        strokeWidth={selected ? 2 : 1}
+      />
       <rect width={3} height={h} className="fill-flag" />
       {shown.map((l, i) => (
         <text key={i} x={10} y={20 + i * 15} className="fill-fg text-[12px]">

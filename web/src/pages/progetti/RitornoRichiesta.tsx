@@ -45,14 +45,26 @@ export function RitornoRichiesta({ refKey, part = "resto" }: { refKey: string; p
       {!d.waiting && d.project_open && d.can_return && !form && d.proposals.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-0 p-0" data-testid="ritorno-proposte">
           {d.proposals.map((p) => (
-            <li key={p.review_id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-l-4 border-flag py-2 pl-3">
+            <li
+              key={p.review_id}
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 border-l-4 border-flag py-2 pl-3"
+            >
               <span className="flex min-w-0 flex-1 basis-64 flex-col gap-0.5">
                 <span className="font-semibold">
                   <span className="font-mono text-[12.5px] text-muted">{p.key}</span> {p.title}
                 </span>
-                <span className="text-[13px] text-muted">{t(p.work_package ? "ritorno.proposal.wp" : "ritorno.proposal.project", { outcome: p.outcome_label || t("ritorno.proposal.negative") })}</span>
+                <span className="text-[13px] text-muted">
+                  {t(p.work_package ? "ritorno.proposal.wp" : "ritorno.proposal.project", {
+                    outcome: p.outcome_label || t("ritorno.proposal.negative"),
+                  })}
+                </span>
               </span>
-              <button type="button" className="btn touch-44" disabled={!d.configured || !hasOpenRequest} onClick={() => setForm({ reviewId: p.review_id })}>
+              <button
+                type="button"
+                className="btn touch-44"
+                disabled={!d.configured || !hasOpenRequest}
+                onClick={() => setForm({ reviewId: p.review_id })}
+              >
                 {t("ritorno.action.fromReview")}
               </button>
             </li>
@@ -63,17 +75,29 @@ export function RitornoRichiesta({ refKey, part = "resto" }: { refKey: string; p
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap gap-2">
             {d.can_return && !returnBlocked && (
-              <button type="button" className="btn touch-44" onClick={() => setForm({ reviewId: "" })} data-testid="ritorno-apri">
+              <button
+                type="button"
+                className="btn touch-44"
+                onClick={() => setForm({ reviewId: "" })}
+                data-testid="ritorno-apri"
+              >
                 {t("ritorno.action.open")}
               </button>
             )}
             {d.can_close && (
-              <button type="button" className="btn touch-44" onClick={() => setClosing(true)} data-testid="ritorno-chiudi">
+              <button
+                type="button"
+                className="btn touch-44"
+                onClick={() => setClosing(true)}
+                data-testid="ritorno-chiudi"
+              >
                 {t("ritorno.action.close")}
               </button>
             )}
           </div>
-          {d.can_return && !returnBlocked && <p className="m-0 text-[13px] text-muted">{t("ritorno.action.hint", { phase: d.return_phase })}</p>}
+          {d.can_return && !returnBlocked && (
+            <p className="m-0 text-[13px] text-muted">{t("ritorno.action.hint", { phase: d.return_phase })}</p>
+          )}
           {returnBlocked && (
             <details className="text-[13px]" data-testid="ritorno-altre-azioni">
               <summary className="cursor-pointer text-accent underline">{t("ritorno.action.others")}</summary>
@@ -82,7 +106,9 @@ export function RitornoRichiesta({ refKey, part = "resto" }: { refKey: string; p
                   {t("ritorno.action.open")}
                 </button>
                 {!d.configured ? (
-                  <p className="m-0 text-flag" data-testid="ritorno-non-configurato">{t("ritorno.notConfigured")}</p>
+                  <p className="m-0 text-flag" data-testid="ritorno-non-configurato">
+                    {t("ritorno.notConfigured")}
+                  </p>
                 ) : (
                   <p className="m-0 text-muted">{t("ritorno.noOpenRequest")}</p>
                 )}
@@ -91,9 +117,7 @@ export function RitornoRichiesta({ refKey, part = "resto" }: { refKey: string; p
           )}
         </div>
       )}
-      {adminHint && (
-        <p className="m-0 text-[13px] text-muted">{t("ritorno.waiting.adminHint")}</p>
-      )}
+      {adminHint && <p className="m-0 text-[13px] text-muted">{t("ritorno.waiting.adminHint")}</p>}
       {form && <ReturnForm refKey={refKey} data={d} reviewId={form.reviewId} onDone={() => setForm(null)} />}
       {closing && <RestituzioneBudget refKey={refKey} onDone={() => setClosing(false)} />}
       {d.budget_returns.length > 0 && (
@@ -110,9 +134,15 @@ export function RitornoRichiesta({ refKey, part = "resto" }: { refKey: string; p
         <ul className="m-0 flex list-none flex-col gap-2 p-0" data-testid="ritorno-storia">
           {d.history.map((r) => (
             <li key={r.id} className="flex flex-col gap-0.5 border-t border-hair pt-2 text-[13.5px]">
-              <span className="font-semibold">{t(`ritorno.status.${r.status}` as Key, { request: r.request_key })}</span>
+              <span className="font-semibold">
+                {t(`ritorno.status.${r.status}` as Key, { request: r.request_key })}
+              </span>
               <span className="text-muted">{t("ritorno.history.reason", { reason: r.reason })}</span>
-              {r.decision_note && <span className="text-muted">{t("ritorno.history.note", { who: r.decided_by ?? "", note: r.decision_note })}</span>}
+              {r.decision_note && (
+                <span className="text-muted">
+                  {t("ritorno.history.note", { who: r.decided_by ?? "", note: r.decision_note })}
+                </span>
+              )}
             </li>
           ))}
         </ul>
@@ -124,14 +154,26 @@ export function RitornoRichiesta({ refKey, part = "resto" }: { refKey: string; p
 function Waiting({ r }: { r: RitornoRecord }) {
   const t = useT();
   return (
-    <div className="flex flex-col gap-1.5 border-l-4 border-flag bg-sel/40 py-2.5 pr-3 pl-4" role="status" data-testid="ritorno-attesa">
+    <div
+      className="flex flex-col gap-1.5 border-l-4 border-flag bg-sel/40 py-2.5 pr-3 pl-4"
+      role="status"
+      data-testid="ritorno-attesa"
+    >
       <p className="m-0 font-semibold">{t("ritorno.waiting.title")}</p>
-      <p className="m-0 text-[13.5px]">{t("ritorno.waiting.text", { request: r.request_key, day: date(r.created_at), who: r.created_by })}</p>
-      <p className="m-0 text-[13.5px]"><span className="text-muted">{t("ritorno.reason")}:</span> {r.reason}</p>
+      <p className="m-0 text-[13.5px]">
+        {t("ritorno.waiting.text", { request: r.request_key, day: date(r.created_at), who: r.created_by })}
+      </p>
+      <p className="m-0 text-[13.5px]">
+        <span className="text-muted">{t("ritorno.reason")}:</span> {r.reason}
+      </p>
       {r.alternatives.length > 0 && (
         <ol className="m-0 pl-5 text-[13.5px]">
           {r.alternatives.map((a, i) => (
-            <li key={i}>{a.text}{a.cost_cents != null && <span className="text-muted"> · {moneyExact(a.cost_cents)}</span>}{a.days != null && <span className="text-muted"> · {t("ritorno.days", { count: a.days })}</span>}</li>
+            <li key={i}>
+              {a.text}
+              {a.cost_cents != null && <span className="text-muted"> · {moneyExact(a.cost_cents)}</span>}
+              {a.days != null && <span className="text-muted"> · {t("ritorno.days", { count: a.days })}</span>}
+            </li>
           ))}
         </ol>
       )}
@@ -139,7 +181,17 @@ function Waiting({ r }: { r: RitornoRecord }) {
   );
 }
 
-function ReturnForm({ refKey, data, reviewId, onDone }: { refKey: string; data: RitornoProject; reviewId: string; onDone: () => void }) {
+function ReturnForm({
+  refKey,
+  data,
+  reviewId,
+  onDone,
+}: {
+  refKey: string;
+  data: RitornoProject;
+  reviewId: string;
+  onDone: () => void;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const open = data.requests.filter((r) => r.open);
@@ -157,10 +209,23 @@ function ReturnForm({ refKey, data, reviewId, onDone }: { refKey: string; data: 
         review_id: review || undefined,
         reason: reason.trim(),
         constraints: constraints.trim(),
-        alternatives: rows.filter((r) => r.text.trim()).map((r) => ({ text: r.text.trim(), cost_cents: toCents(r.cost), days: r.days.trim() ? Number(r.days) : null })),
+        alternatives: rows
+          .filter((r) => r.text.trim())
+          .map((r) => ({
+            text: r.text.trim(),
+            cost_cents: toCents(r.cost),
+            days: r.days.trim() ? Number(r.days) : null,
+          })),
       }),
     onSuccess: () => {
-      for (const k of [ritornoKeys.project(refKey), ["project-overview", refKey], ["project-plan", refKey], ["element"], ["notifications"]]) void qc.invalidateQueries({ queryKey: k });
+      for (const k of [
+        ritornoKeys.project(refKey),
+        ["project-overview", refKey],
+        ["project-plan", refKey],
+        ["element"],
+        ["notifications"],
+      ])
+        void qc.invalidateQueries({ queryKey: k });
       onDone();
     },
   });
@@ -169,7 +234,12 @@ function ReturnForm({ refKey, data, reviewId, onDone }: { refKey: string; data: 
     if (reason.trim() && !create.isPending) create.mutate();
   };
   return (
-    <form onSubmit={submit} className="flex max-w-[720px] flex-col gap-3 border border-hair p-3" data-testid="ritorno-form" aria-label={t("ritorno.form.title")}>
+    <form
+      onSubmit={submit}
+      className="flex max-w-[720px] flex-col gap-3 border border-hair p-3"
+      data-testid="ritorno-form"
+      aria-label={t("ritorno.form.title")}
+    >
       <h4 className="m-0 text-[15px] font-bold">{t("ritorno.form.title")}</h4>
       <p className="m-0 text-[13px] text-muted">{t("ritorno.form.intro", { phase: data.return_phase })}</p>
       {open.length > 1 && (
@@ -177,7 +247,9 @@ function ReturnForm({ refKey, data, reviewId, onDone }: { refKey: string; data: 
           <span className="label text-muted">{t("ritorno.form.request")}</span>
           <Select className="field" value={request} onChange={(e) => setRequest(e.target.value)}>
             {open.map((r) => (
-              <option key={r.id} value={r.id}>{r.key} {r.title}</option>
+              <option key={r.id} value={r.id}>
+                {r.key} {r.title}
+              </option>
             ))}
           </Select>
         </label>
@@ -188,18 +260,32 @@ function ReturnForm({ refKey, data, reviewId, onDone }: { refKey: string; data: 
           <Select className="field" value={review} onChange={(e) => setReview(e.target.value)}>
             <option value="">{t("ritorno.form.noReview")}</option>
             {data.proposals.map((p) => (
-              <option key={p.review_id} value={p.review_id}>{p.key} {p.title}</option>
+              <option key={p.review_id} value={p.review_id}>
+                {p.key} {p.title}
+              </option>
             ))}
           </Select>
         </label>
       )}
       <label className="flex flex-col gap-1">
         <span className="label text-muted">{t("ritorno.form.reason")}</span>
-        <textarea className="field min-h-20" required maxLength={4000} value={reason} onChange={(e) => setReason(e.target.value)} data-testid="ritorno-motivo" />
+        <textarea
+          className="field min-h-20"
+          required
+          maxLength={4000}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          data-testid="ritorno-motivo"
+        />
       </label>
       <label className="flex flex-col gap-1">
         <span className="label text-muted">{t("ritorno.form.constraints")}</span>
-        <textarea className="field min-h-14" maxLength={4000} value={constraints} onChange={(e) => setConstraints(e.target.value)} />
+        <textarea
+          className="field min-h-14"
+          maxLength={4000}
+          value={constraints}
+          onChange={(e) => setConstraints(e.target.value)}
+        />
       </label>
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
         <legend className="label p-0 text-muted">{t("ritorno.form.alternatives")}</legend>
@@ -208,32 +294,60 @@ function ReturnForm({ refKey, data, reviewId, onDone }: { refKey: string; data: 
           <div key={i} className="flex flex-wrap items-end gap-2" data-testid="ritorno-alternativa">
             <label className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
               <span className="sr-only">{t("ritorno.form.altText", { n: i + 1 })}</span>
-              <input className="field" maxLength={500} placeholder={t("ritorno.form.altPlaceholder")} value={r.text} onChange={(e) => set(i, { text: e.target.value })} />
+              <input
+                className="field"
+                maxLength={500}
+                placeholder={t("ritorno.form.altPlaceholder")}
+                value={r.text}
+                onChange={(e) => set(i, { text: e.target.value })}
+              />
             </label>
             <label className="flex w-28 flex-col gap-1">
               <span className="label text-muted">{t("ritorno.form.cost")}</span>
-              <input className="field tabular" inputMode="decimal" value={r.cost} onChange={(e) => set(i, { cost: e.target.value })} />
+              <input
+                className="field tabular"
+                inputMode="decimal"
+                value={r.cost}
+                onChange={(e) => set(i, { cost: e.target.value })}
+              />
             </label>
             <label className="flex w-20 flex-col gap-1">
               <span className="label text-muted">{t("ritorno.form.time")}</span>
-              <input className="field tabular" inputMode="numeric" value={r.days} onChange={(e) => set(i, { days: e.target.value.replace(/\D/g, "") })} />
+              <input
+                className="field tabular"
+                inputMode="numeric"
+                value={r.days}
+                onChange={(e) => set(i, { days: e.target.value.replace(/\D/g, "") })}
+              />
             </label>
             {rows.length > 1 && (
-              <button type="button" className="btn btn-quiet touch-44" onClick={() => setRows(rows.filter((_, j) => j !== i))}>
+              <button
+                type="button"
+                className="btn btn-quiet touch-44"
+                onClick={() => setRows(rows.filter((_, j) => j !== i))}
+              >
                 {t("ritorno.form.removeAlt", { n: i + 1 })}
               </button>
             )}
           </div>
         ))}
         {rows.length < 10 && (
-          <button type="button" className="btn btn-quiet touch-44 self-start" onClick={() => setRows([...rows, { text: "", cost: "", days: "" }])}>
+          <button
+            type="button"
+            className="btn btn-quiet touch-44 self-start"
+            onClick={() => setRows([...rows, { text: "", cost: "", days: "" }])}
+          >
             {t("ritorno.form.addAlt")}
           </button>
         )}
       </fieldset>
       <ErrorNote error={create.error} />
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-primary touch-44" disabled={!reason.trim() || create.isPending} data-testid="ritorno-invia">
+        <button
+          className="btn btn-primary touch-44"
+          disabled={!reason.trim() || create.isPending}
+          data-testid="ritorno-invia"
+        >
           {t("ritorno.form.submit")}
         </button>
         <button type="button" className="btn btn-quiet touch-44" onClick={onDone}>

@@ -67,7 +67,9 @@ export function ReassignStep({ step, onDone, escalate }: { step: Step; onDone: (
           >
             <p className="m-0 text-[13.5px]">{t("riassegna.intro", { approver: step.approver })}</p>
             <div className="flex flex-col gap-1">
-              <span className="label" aria-hidden="true">{t("riassegna.who")}</span>
+              <span className="label" aria-hidden="true">
+                {t("riassegna.who")}
+              </span>
               <EntitySelect
                 kind="member"
                 aria-label={t("riassegna.who")}
@@ -79,7 +81,12 @@ export function ReassignStep({ step, onDone, escalate }: { step: Step; onDone: (
             </div>
             <label className="flex flex-col gap-1">
               <span className="label">{t("riassegna.reason")}</span>
-              <textarea className="field min-h-20" required value={reason} onChange={(e) => setReason(e.target.value)} />
+              <textarea
+                className="field min-h-20"
+                required
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
               <span className="text-[12px] text-muted">{t("riassegna.reasonHelp")}</span>
             </label>
             <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5 text-[12.5px] text-muted">

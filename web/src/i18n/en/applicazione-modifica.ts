@@ -14,15 +14,18 @@ export default {
   "applicazione.unit.min": "minutes",
   "applicazione.unit.h": "hours",
   "applicazione.unit.d": "days",
-  "applicazione.codeHint": "The code identifies the application in CSV imports. If it's wrong, fix it here: an import with the same name updates this application, with no duplicates.",
+  "applicazione.codeHint":
+    "The code identifies the application in CSV imports. If it's wrong, fix it here: an import with the same name updates this application, with no duplicates.",
   "applicazione.origin": "Origin",
   "applicazione.origin.internal": "Built by us",
   "applicazione.origin.third_party": "Third-party",
-  "applicazione.originHint": "Third-party software (Gitea, Traefik...) is something we run but did not write: views mark it as «Third-party» and it can be isolated or hidden.",
+  "applicazione.originHint":
+    "Third-party software (Gitea, Traefik...) is something we run but did not write: views mark it as «Third-party» and it can be isolated or hidden.",
   "applicazione.hosting": "Hosting",
   "applicazione.hostingHint": "Where it runs: for example on-premise, EU cloud, non-EU cloud, SaaS.",
   "applicazione.critical": "Supports a critical or important function (DORA)",
-  "applicazione.continuityOnly": "You can change RTO, RPO and the critical function. Code, team, criticality, data and hosting are changed by whoever manages the architecture.",
+  "applicazione.continuityOnly":
+    "You can change RTO, RPO and the critical function. Code, team, criticality, data and hosting are changed by whoever manages the architecture.",
   "applicazione.save": "Save",
   "applicazione.cancel": "Cancel",
   "applicazione.saved": "Changes saved.",
@@ -32,7 +35,8 @@ export default {
   "applicazione.badDuration": "Write a number (decimals are fine), or leave it empty.",
 
   "applicazione.data.legend": "Data handled",
-  "applicazione.data.hint": "Choose every kind the application stores or processes. Privacy uses them to recognise personal data breaches: financial data and credentials count as personal too, unless they belong only to the company.",
+  "applicazione.data.hint":
+    "Choose every kind the application stores or processes. Privacy uses them to recognise personal data breaches: financial data and credentials count as personal too, unless they belong only to the company.",
   "applicazione.data.personali": "Personal",
   "applicazione.data.personali.hint": "names, contacts, personal records, identifiers",
   "applicazione.data.particolari": "Special categories",

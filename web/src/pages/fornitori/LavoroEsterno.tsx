@@ -10,8 +10,12 @@ export function SupplierWork({ member }: { member: string }) {
   const t = useT();
   const [tick, setTick] = useState(0);
   const work = useQuery({
-    queryKey: ["supplier-security-work", member], queryFn: securityWork.portal, refetchInterval: 30_000,
-    gcTime: 0, retry: false, refetchOnWindowFocus: "always",
+    queryKey: ["supplier-security-work", member],
+    queryFn: securityWork.portal,
+    refetchInterval: 30_000,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: "always",
   });
   // Il server decide l'accesso a ogni richiesta. Anche una scheda rimasta aperta
   // toglie i testi alla scadenza, usando l'orologio del server come riferimento.
@@ -27,10 +31,16 @@ export function SupplierWork({ member }: { member: string }) {
   if (work.error) return <ErrorNote error={work.error} />;
   if (!rows.length) return null;
   return (
-    <section className="flex flex-col gap-3 px-4 md:px-7" data-testid="supplier-security-work" aria-label={t("fornitori.work.mine")}>
+    <section
+      className="flex flex-col gap-3 px-4 md:px-7"
+      data-testid="supplier-security-work"
+      aria-label={t("fornitori.work.mine")}
+    >
       <SectionTitle>{t("fornitori.work.mine")}</SectionTitle>
       <p className="m-0 max-w-3xl text-sm text-muted">{t("fornitori.work.externalHint")}</p>
-      {rows.map((row) => <ExternalRecord key={row.id} row={row} refresh={() => work.refetch()} />)}
+      {rows.map((row) => (
+        <ExternalRecord key={row.id} row={row} refresh={() => work.refetch()} />
+      ))}
     </section>
   );
 }
@@ -39,25 +49,60 @@ function ExternalRecord({ row, refresh }: { row: WorkSummary; refresh: () => Pro
   const t = useT();
   const [report, setReport] = useState("");
   const action = useMutation({
-    mutationFn: () => row.taken_at ? securityWork.deliver(row.id, report) : securityWork.take(row.id),
+    mutationFn: () => (row.taken_at ? securityWork.deliver(row.id, report) : securityWork.take(row.id)),
     onSettled: refresh,
   });
   return (
     <article className="flex min-w-0 max-w-3xl flex-col gap-2 border-l-2 border-hair pl-3 [overflow-wrap:anywhere]">
       <strong>{t("fornitori.work.until", { date: fmtDateTime(row.expires_at) })}</strong>
       <p className="m-0 whitespace-pre-wrap">{row.scope}</p>
-      {row.materials && <div><span className="label">{t("fornitori.work.shared")}</span><p className="my-1 whitespace-pre-wrap">{row.materials}</p></div>}
+      {row.materials && (
+        <div>
+          <span className="label">{t("fornitori.work.shared")}</span>
+          <p className="my-1 whitespace-pre-wrap">{row.materials}</p>
+        </div>
+      )}
       {row.submitted_at ? (
-        <details><summary className="cursor-pointer">{t("fornitori.work.received", { date: fmtDateTime(row.submitted_at) })}</summary><p className="whitespace-pre-wrap">{row.report}</p></details>
+        <details>
+          <summary className="cursor-pointer">
+            {t("fornitori.work.received", { date: fmtDateTime(row.submitted_at) })}
+          </summary>
+          <p className="whitespace-pre-wrap">{row.report}</p>
+        </details>
       ) : row.taken_at ? (
         <>
           <label className="flex flex-col gap-1">
             <span className="label">{t("fornitori.work.report")}</span>
-            <textarea className="field" maxLength={30000} rows={6} value={report} onChange={(e) => setReport(e.target.value)} />
+            <textarea
+              className="field"
+              maxLength={30000}
+              rows={6}
+              value={report}
+              onChange={(e) => setReport(e.target.value)}
+            />
           </label>
-          <div><ConfirmButton label={t("fornitori.work.deliver")} confirm={t("fornitori.work.confirmReturn")} onConfirm={() => { if (report.trim()) action.mutate(); }} pending={action.isPending || !report.trim()} disabled={action.isPending || !report.trim()} /></div>
+          <div>
+            <ConfirmButton
+              label={t("fornitori.work.deliver")}
+              confirm={t("fornitori.work.confirmReturn")}
+              onConfirm={() => {
+                if (report.trim()) action.mutate();
+              }}
+              pending={action.isPending || !report.trim()}
+              disabled={action.isPending || !report.trim()}
+            />
+          </div>
         </>
-      ) : <button type="button" className="btn btn-primary self-start" disabled={action.isPending} onClick={() => action.mutate()}>{t("fornitori.work.take")}</button>}
+      ) : (
+        <button
+          type="button"
+          className="btn btn-primary self-start"
+          disabled={action.isPending}
+          onClick={() => action.mutate()}
+        >
+          {t("fornitori.work.take")}
+        </button>
+      )}
       <ErrorNote error={action.error} />
     </article>
   );

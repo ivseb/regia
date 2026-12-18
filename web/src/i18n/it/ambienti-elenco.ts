@@ -15,7 +15,8 @@ export default {
   "ambienti.elenco.azioni": "Azioni",
   "ambienti.elenco.senza_applicazione": "senza applicazione",
   "ambienti.elenco.modifica_nome": "Modifica {service} in {environment}",
-  "ambienti.elenco.vuoto": "Nessuna installazione finora. Nascono dai deploy dichiarati dalle pipeline, o si aggiungono dalla scheda «Servizi e rilasci» di un'applicazione.",
+  "ambienti.elenco.vuoto":
+    "Nessuna installazione finora. Nascono dai deploy dichiarati dalle pipeline, o si aggiungono dalla scheda «Servizi e rilasci» di un'applicazione.",
   "ambienti.elenco.vuoto_filtri": "Nessuna installazione con questi filtri.",
   "ambienti.elenco.troncato": "Sono mostrate le prime {n}: restringi con i filtri.",
 } satisfies Source;

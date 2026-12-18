@@ -25,7 +25,11 @@ const OUTCOME: Record<AutomationOutcome, Key> = {
   not_applied: "configurazione.automazioni.esito.not_applied",
   error: "configurazione.automazioni.esito.error",
 };
-const OUTCOME_CLASS: Record<AutomationOutcome, string> = { applied: "text-ok", not_applied: "font-semibold", error: "font-semibold text-danger" };
+const OUTCOME_CLASS: Record<AutomationOutcome, string> = {
+  applied: "text-ok",
+  not_applied: "font-semibold",
+  error: "font-semibold text-danger",
+};
 
 export function AutomazioniPage({ search }: { search: AutomazioniSearch }) {
   const t = useT();
@@ -56,7 +60,11 @@ function Impostazioni() {
   const t = useT();
   const q = useQuery({ queryKey: ["automation-settings"], queryFn: processEditorApi.automationSettings, retry: false });
   return (
-    <section className="flex min-w-0 flex-col gap-4" aria-labelledby="automazioni-impostazioni" data-testid="automazioni-impostazioni">
+    <section
+      className="flex min-w-0 flex-col gap-4"
+      aria-labelledby="automazioni-impostazioni"
+      data-testid="automazioni-impostazioni"
+    >
       <SectionTitle>
         <span id="automazioni-impostazioni">{t("configurazione.automazioni.impostazioni")}</span>
       </SectionTitle>
@@ -76,7 +84,8 @@ function ImpostazioniForm({ s }: { s: AutomationSettings }) {
   const [hour, setHour] = useState(s.run_hour);
   const [max, setMax] = useState(String(s.max_per_run));
   const save = useMutation({
-    mutationFn: () => processEditorApi.setAutomationSettings({ enabled, run_hour: hour, max_per_run: Number.parseInt(max, 10) || 0 }),
+    mutationFn: () =>
+      processEditorApi.setAutomationSettings({ enabled, run_hour: hour, max_per_run: Number.parseInt(max, 10) || 0 }),
     onSuccess: (res) => qc.setQueryData(["automation-settings"], res),
   });
   return (
@@ -88,7 +97,13 @@ function ImpostazioniForm({ s }: { s: AutomationSettings }) {
       }}
     >
       <label className="flex items-start gap-3">
-        <input type="checkbox" role="switch" className="mt-0.5 size-5 shrink-0 accent-[var(--accent)]" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+        <input
+          type="checkbox"
+          role="switch"
+          className="mt-0.5 size-5 shrink-0 accent-[var(--accent)]"
+          checked={enabled}
+          onChange={(e) => setEnabled(e.target.checked)}
+        />
         <span className="flex min-w-0 flex-col">
           <span className="font-semibold">{t("configurazione.automazioni.accese")}</span>
           <span className="text-[12px] text-muted">{t("configurazione.automazioni.acceseAiuto")}</span>
@@ -102,7 +117,12 @@ function ImpostazioniForm({ s }: { s: AutomationSettings }) {
       <div className="flex flex-wrap gap-4">
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label">{t("configurazione.automazioni.ora")}</span>
-          <Select aria-label={t("configurazione.automazioni.ora")} className="field w-32" value={String(hour)} onChange={(e) => setHour(Number(e.target.value))}>
+          <Select
+            aria-label={t("configurazione.automazioni.ora")}
+            className="field w-32"
+            value={String(hour)}
+            onChange={(e) => setHour(Number(e.target.value))}
+          >
             {ORE.map((h) => (
               <option key={h} value={String(h)}>
                 {`${String(h).padStart(2, "0")}:00`}
@@ -112,7 +132,15 @@ function ImpostazioniForm({ s }: { s: AutomationSettings }) {
         </label>
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label">{t("configurazione.automazioni.tetto")}</span>
-          <input type="number" min={1} max={5000} step={1} className="field w-32" value={max} onChange={(e) => setMax(e.target.value)} />
+          <input
+            type="number"
+            min={1}
+            max={5000}
+            step={1}
+            className="field w-32"
+            value={max}
+            onChange={(e) => setMax(e.target.value)}
+          />
         </label>
       </div>
       <p className="m-0 text-[12px] text-muted">{t("configurazione.automazioni.oraAiuto")}</p>
@@ -155,7 +183,14 @@ function Esecuzioni({ search }: { search: AutomazioniSearch }) {
   const processes = useQuery({ queryKey: ["processes"], queryFn: api.processes, retry: false });
   const list = useInfiniteQuery({
     queryKey: ["automation-runs", esito, processo, giorni],
-    queryFn: ({ pageParam }) => processEditorApi.automationRuns({ status: esito || undefined, process: processo || undefined, days: giorni, before: pageParam, limit: 50 }),
+    queryFn: ({ pageParam }) =>
+      processEditorApi.automationRuns({
+        status: esito || undefined,
+        process: processo || undefined,
+        days: giorni,
+        before: pageParam,
+        limit: 50,
+      }),
     initialPageParam: undefined as number | undefined,
     getNextPageParam: (last) => (last.more ? last.items.at(-1)?.id : undefined),
     retry: false,
@@ -163,14 +198,23 @@ function Esecuzioni({ search }: { search: AutomazioniSearch }) {
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   const procs = processes.data?.items ?? [];
   return (
-    <section className="flex min-w-0 flex-col gap-4" aria-labelledby="automazioni-esecuzioni" data-testid="automazioni-esecuzioni">
+    <section
+      className="flex min-w-0 flex-col gap-4"
+      aria-labelledby="automazioni-esecuzioni"
+      data-testid="automazioni-esecuzioni"
+    >
       <SectionTitle>
         <span id="automazioni-esecuzioni">{t("configurazione.automazioni.esecuzioni")}</span>
       </SectionTitle>
       <div className="flex flex-wrap gap-3" role="group" aria-label={t("configurazione.automazioni.filtri")}>
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label">{t("configurazione.automazioni.filtroEsito")}</span>
-          <Select aria-label={t("configurazione.automazioni.filtroEsito")} className="field w-56 max-w-full" value={esito} onChange={(e) => set({ esito: (e.target.value || undefined) as Esito | undefined })}>
+          <Select
+            aria-label={t("configurazione.automazioni.filtroEsito")}
+            className="field w-56 max-w-full"
+            value={esito}
+            onChange={(e) => set({ esito: (e.target.value || undefined) as Esito | undefined })}
+          >
             <option value="">{t("configurazione.automazioni.tutti")}</option>
             {ESITI.map((x) => (
               <option key={x} value={x}>
@@ -181,7 +225,12 @@ function Esecuzioni({ search }: { search: AutomazioniSearch }) {
         </label>
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label">{t("configurazione.automazioni.filtroProcesso")}</span>
-          <Select aria-label={t("configurazione.automazioni.filtroProcesso")} className="field w-64 max-w-full" value={processo} onChange={(e) => set({ processo: e.target.value || undefined })}>
+          <Select
+            aria-label={t("configurazione.automazioni.filtroProcesso")}
+            className="field w-64 max-w-full"
+            value={processo}
+            onChange={(e) => set({ processo: e.target.value || undefined })}
+          >
             <option value="">{t("configurazione.automazioni.tutti")}</option>
             {!!processo && !procs.some((p) => p.key === processo) && <option value={processo}>{processo}</option>}
             {procs.map((p) => (
@@ -193,10 +242,17 @@ function Esecuzioni({ search }: { search: AutomazioniSearch }) {
         </label>
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label">{t("configurazione.automazioni.filtroPeriodo")}</span>
-          <Select aria-label={t("configurazione.automazioni.filtroPeriodo")} className="field w-48 max-w-full" value={String(giorni)} onChange={(e) => set({ giorni: Number(e.target.value) })}>
+          <Select
+            aria-label={t("configurazione.automazioni.filtroPeriodo")}
+            className="field w-48 max-w-full"
+            value={String(giorni)}
+            onChange={(e) => set({ giorni: Number(e.target.value) })}
+          >
             {PERIODI.map((d) => (
               <option key={d} value={String(d)}>
-                {d === 0 ? t("configurazione.automazioni.periodoSempre") : t("configurazione.automazioni.periodo", { count: d })}
+                {d === 0
+                  ? t("configurazione.automazioni.periodoSempre")
+                  : t("configurazione.automazioni.periodo", { count: d })}
               </option>
             ))}
           </Select>
@@ -217,7 +273,12 @@ function Esecuzioni({ search }: { search: AutomazioniSearch }) {
         </ul>
       )}
       {list.hasNextPage && (
-        <button type="button" className="btn self-start" disabled={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>
+        <button
+          type="button"
+          className="btn self-start"
+          disabled={list.isFetchingNextPage}
+          onClick={() => list.fetchNextPage()}
+        >
           {t("configurazione.automazioni.altre")}
         </button>
       )}
@@ -227,7 +288,11 @@ function Esecuzioni({ search }: { search: AutomazioniSearch }) {
 
 function Riga({ r }: { r: AutomationRun }) {
   const t = useT();
-  const chi = r.system ? t("configurazione.automazioni.giro") : r.actor ? t("configurazione.automazioni.causataDa", { name: r.actor }) : "";
+  const chi = r.system
+    ? t("configurazione.automazioni.giro")
+    : r.actor
+      ? t("configurazione.automazioni.causataDa", { name: r.actor })
+      : "";
   return (
     <li className="flex min-w-0 flex-col gap-1 border-b border-hair py-2.5" data-testid="automazioni-esecuzione">
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
@@ -236,20 +301,31 @@ function Riga({ r }: { r: AutomationRun }) {
         </span>
         <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{r.rule_name || r.rule_key}</span>
         {r.process_key && (
-          <Link to="/processi/$key" params={{ key: r.process_key }} search={{ regola: r.rule_key }} className="min-w-0 text-[12.5px] text-accent [overflow-wrap:anywhere]">
+          <Link
+            to="/processi/$key"
+            params={{ key: r.process_key }}
+            search={{ regola: r.rule_key }}
+            className="min-w-0 text-[12.5px] text-accent [overflow-wrap:anywhere]"
+          >
             {r.process_name || r.process_key}
           </Link>
         )}
       </span>
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-        <Link to="/e/$key" params={{ key: r.element_key }} className="inline-flex min-w-0 items-center font-mono text-[12.5px] text-accent max-md:min-h-10">
+        <Link
+          to="/e/$key"
+          params={{ key: r.element_key }}
+          className="inline-flex min-w-0 items-center font-mono text-[12.5px] text-accent max-md:min-h-10"
+        >
           {r.element_key}
         </Link>
         <span className="min-w-0 [overflow-wrap:anywhere]">{r.element_title}</span>
       </span>
       <span className="flex min-w-0 flex-wrap gap-x-3 text-[12px] text-muted">
         <span>{fmtDateTime(r.at)}</span>
-        <span className="[overflow-wrap:anywhere]">{t("configurazione.automazioni.quando", { event: eventPhrase(t, r.event) })}</span>
+        <span className="[overflow-wrap:anywhere]">
+          {t("configurazione.automazioni.quando", { event: eventPhrase(t, r.event) })}
+        </span>
         {r.occurrence && <span>{t("configurazione.automazioni.occorrenza", { date: r.occurrence })}</span>}
         {chi && <span className="[overflow-wrap:anywhere]">{chi}</span>}
       </span>

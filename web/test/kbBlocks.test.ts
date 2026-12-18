@@ -3,7 +3,19 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { convertBlock, duplicateBlock, moveBlock, newBlock, parseBlocks, removeBlock, render, renumber, toMarkdown, insertBlocks, shortcut } from "../src/kbBlocks.ts";
+import {
+  convertBlock,
+  duplicateBlock,
+  moveBlock,
+  newBlock,
+  parseBlocks,
+  removeBlock,
+  render,
+  renumber,
+  toMarkdown,
+  insertBlocks,
+  shortcut,
+} from "../src/kbBlocks.ts";
 
 const roundtrip = (md: string) => toMarkdown(parseBlocks(md));
 /** Riscrittura canonica: ogni blocco perde il testo originale e le distanze tornano automatiche. */
@@ -13,7 +25,12 @@ const canonical = (md: string) => {
 };
 
 // Pagine di esempio: i modelli del Knowledge (internal/modules/knowledge/templates.go) e testi scritti per la prova.
-const templates = [...readFileSync(resolve(import.meta.dirname, "..", "..", "internal", "modules", "knowledge", "templates.go"), "utf8").matchAll(/Body: `([^`]*)`/g)].map((m) => m[1]);
+const templates = [
+  ...readFileSync(
+    resolve(import.meta.dirname, "..", "..", "internal", "modules", "knowledge", "templates.go"),
+    "utf8",
+  ).matchAll(/Body: `([^`]*)`/g),
+].map((m) => m[1]);
 
 const SAMPLES = [
   "# Titolo\n\nUn paragrafo con **grassetto**, *corsivo*, `codice` e [un link](https://esempio.it).\nSeconda riga dello stesso paragrafo.\n\n## Sezione\n\n- uno\n- due\n  - annidato\n- tre\n\n1. primo\n2. secondo\n\n- [ ] da fare\n- [x] fatto\n\n> citazione\n> su due righe\n\n> [!ATTENZIONE] Fermare **prima** il job\n> seconda riga\n\n```sh\nmake build\n```\n\n| a | b |\n|---|---|\n| DEM-12 | [link](https://x.it) |\n\n![schema](/api/v1/attachments/0a1b2c3d-0000-4000-8000-0123456789ab/content)\n\n[contratto.pdf](/api/v1/attachments/0a1b2c3d-0000-4000-8000-0123456789ab/content?download=1)\n\nDEM-12\n\n---\n\nFine.\n",
@@ -48,7 +65,28 @@ test("le pagine già in forma canonica si riscrivono uguali anche senza il testo
 
 test("tipi di blocco riconosciuti", () => {
   const kinds = parseBlocks(SAMPLES[0]).blocks.map((b) => b.kind);
-  assert.deepEqual(kinds, ["heading", "paragraph", "heading", "bullet", "bullet", "bullet", "bullet", "number", "number", "task", "task", "quote", "callout", "code", "table", "image", "file", "ref", "divider", "paragraph"]);
+  assert.deepEqual(kinds, [
+    "heading",
+    "paragraph",
+    "heading",
+    "bullet",
+    "bullet",
+    "bullet",
+    "bullet",
+    "number",
+    "number",
+    "task",
+    "task",
+    "quote",
+    "callout",
+    "code",
+    "table",
+    "image",
+    "file",
+    "ref",
+    "divider",
+    "paragraph",
+  ]);
   const nested = parseBlocks("> citazione con elenco\n> - voce");
   assert.equal(nested.blocks[0].kind, "raw");
 });
@@ -80,7 +118,10 @@ test("una voce numerata inserita rinumera solo ciò che cambia", () => {
 
 test("tabella: celle con barra verticale e righe corte", () => {
   const d = parseBlocks("| a | b |\n|---|---|\n| x \\| y |\n");
-  assert.deepEqual(d.blocks[0].rows, [["a", "b"], ["x | y", ""]]);
+  assert.deepEqual(d.blocks[0].rows, [
+    ["a", "b"],
+    ["x | y", ""],
+  ]);
   assert.equal(render({ ...d.blocks[0], src: undefined }), "| a | b |\n|---|---|\n| x \\| y |  |");
 });
 

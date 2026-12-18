@@ -13,10 +13,13 @@ export default {
 
   // Segni accanto a una vulnerabilità.
   "vulnerabilita.kev.label": "Usata in attacchi nel mondo",
-  "vulnerabilita.kev.title": "Nel catalogo KEV (Known Exploited Vulnerabilities) della CISA: qualcuno l'ha già usata in attacchi reali. Non vuol dire che sia successo a voi.",
-  "vulnerabilita.kev.spiega": "Usata in attacchi nel mondo: è nel catalogo KEV della CISA, quindi qualcuno l'ha già usata contro altri sistemi. Non vuol dire che sia successo a voi. Va corretta prima delle altre, anche se la gravità sembra più bassa.",
+  "vulnerabilita.kev.title":
+    "Nel catalogo KEV (Known Exploited Vulnerabilities) della CISA: qualcuno l'ha già usata in attacchi reali. Non vuol dire che sia successo a voi.",
+  "vulnerabilita.kev.spiega":
+    "Usata in attacchi nel mondo: è nel catalogo KEV della CISA, quindi qualcuno l'ha già usata contro altri sistemi. Non vuol dire che sia successo a voi. Va corretta prima delle altre, anche se la gravità sembra più bassa.",
   "vulnerabilita.epss.etichetta": "Probabilità di attacco (EPSS)",
-  "vulnerabilita.epss.title": "Probabilità di attacco (EPSS): quanto è probabile che venga sfruttata nei prossimi 30 giorni, secondo il modello EPSS di FIRST.",
+  "vulnerabilita.epss.title":
+    "Probabilità di attacco (EPSS): quanto è probabile che venga sfruttata nei prossimi 30 giorni, secondo il modello EPSS di FIRST.",
   "vulnerabilita.epss.breve": "Probabilità di attacco {p}",
   "vulnerabilita.epss.valore": "{n}%",
   "vulnerabilita.epss.meno": "meno di {n}%",
@@ -43,7 +46,8 @@ export default {
   "vulnerabilita.fasi.nessun_tempo": "Appena rilevata: nessun tempo da mostrare.",
   "vulnerabilita.fasi.mediane_titolo": "Tempo per fase (ultimi {days} giorni)",
   "vulnerabilita.fasi.chiuse": { one: "{count} chiusa", other: "{count} chiuse" },
-  "vulnerabilita.fasi.spiega": "Valori tipici (mediane) delle vulnerabilità chiuse. Smistamento: dalla scoperta alla prima decisione. Correzione: fino a «risolta», senza le attese di firma. Approvazione: le attese di una firma. Rilascio: da «risolta» a quando sparisce dalla produzione.",
+  "vulnerabilita.fasi.spiega":
+    "Valori tipici (mediane) delle vulnerabilità chiuse. Smistamento: dalla scoperta alla prima decisione. Correzione: fino a «risolta», senza le attese di firma. Approvazione: le attese di una firma. Rilascio: da «risolta» a quando sparisce dalla produzione.",
   "vulnerabilita.fasi.critiche48": "Critiche chiuse entro 48 ore:",
   "vulnerabilita.fasi.x_su_y": "{x} su {y}",
   "vulnerabilita.fasi.in_tutto": "In tutto",
@@ -62,14 +66,28 @@ export default {
   "vulnerabilita.cve.ordina_epss": "Per probabilità di attacco",
   "vulnerabilita.cve.n_cve": { one: "{count} CVE diversa", other: "{count} CVE diverse" },
   "vulnerabilita.cve.nessuna": "Nessuna CVE con questi filtri.",
-  "vulnerabilita.cve.da_correggere": { zero: "Nulla da correggere", one: "{count} da correggere", other: "{count} da correggere" },
-  "vulnerabilita.cve.pronte": { one: "{count} già corretta, aspetta il rilascio", other: "{count} già corrette, aspettano il rilascio" },
+  "vulnerabilita.cve.da_correggere": {
+    zero: "Nulla da correggere",
+    one: "{count} da correggere",
+    other: "{count} da correggere",
+  },
+  "vulnerabilita.cve.pronte": {
+    one: "{count} già corretta, aspetta il rilascio",
+    other: "{count} già corrette, aspettano il rilascio",
+  },
   "vulnerabilita.cve.in_applicazioni": { one: "in {count} applicazione", other: "in {count} applicazioni" },
   "vulnerabilita.cve.non_ci_riguardano": { one: "{count} non ci riguarda", other: "{count} non ci riguardano" },
   "vulnerabilita.cve.in_eccezione": { one: "{count} in eccezione", other: "{count} in eccezione" },
   "vulnerabilita.cve.chiuse": { one: "{count} chiusa", other: "{count} chiuse" },
-  "vulnerabilita.cve.dichiarazioni": { one: "{count} dichiarazione in vigore", other: "{count} dichiarazioni in vigore" },
-  "vulnerabilita.cve.scadute": { zero: "oltre la scadenza", one: "{count} oltre la scadenza", other: "{count} oltre la scadenza" },
+  "vulnerabilita.cve.dichiarazioni": {
+    one: "{count} dichiarazione in vigore",
+    other: "{count} dichiarazioni in vigore",
+  },
+  "vulnerabilita.cve.scadute": {
+    zero: "oltre la scadenza",
+    one: "{count} oltre la scadenza",
+    other: "{count} oltre la scadenza",
+  },
   "vulnerabilita.cve.la_prima": "la prima il {day}",
   "vulnerabilita.cve.colpite": "Applicazioni colpite",
   "vulnerabilita.cve.col_pacchetto": "Pacchetto",
@@ -81,9 +99,14 @@ export default {
   "vulnerabilita.triage.non_serve": "Non c'è più nulla di aperto: il triage non serve.",
   // La CVE come si chiude: pagina della CVE (pages/vulnerabilita/PerCVE.tsx).
   "vulnerabilita.cve.come.titolo": "Come si chiude",
-  "vulnerabilita.cve.come.spiega": "Si chiude da sola quando la produzione non ha più la versione che la contiene: basta rilasciare la versione corretta. Qui sotto, le correzioni e le richieste che ci portano.",
-  "vulnerabilita.cve.come.nessuna": "Nessuna correzione né richiesta per ora: «Prepara la correzione» sulla riga dell'applicazione la chiede al CI.",
-  "vulnerabilita.cve.come.ritirate": { one: "{count} correzione ritirata non è mostrata.", other: "{count} correzioni ritirate non sono mostrate." },
+  "vulnerabilita.cve.come.spiega":
+    "Si chiude da sola quando la produzione non ha più la versione che la contiene: basta rilasciare la versione corretta. Qui sotto, le correzioni e le richieste che ci portano.",
+  "vulnerabilita.cve.come.nessuna":
+    "Nessuna correzione né richiesta per ora: «Prepara la correzione» sulla riga dell'applicazione la chiede al CI.",
+  "vulnerabilita.cve.come.ritirate": {
+    one: "{count} correzione ritirata non è mostrata.",
+    other: "{count} correzioni ritirate non sono mostrate.",
+  },
   "vulnerabilita.cve.come.richieste": "Richieste «Prepara la correzione»",
   "vulnerabilita.cve.vedi_correzione": "Vedi la correzione {code}",
   "vulnerabilita.cve.vedi_richiesta": "Vedi la richiesta {code}",
@@ -93,7 +116,8 @@ export default {
 
   // Modulo di triage.
   "vulnerabilita.triage.titolo": "Triage: ci riguarda?",
-  "vulnerabilita.triage.spiega": "La risposta vale per questa CVE anche nei report che arriveranno, fino alla scadenza. «Non ci riguarda» la toglie dal lavoro da fare; «ci riguarda» conferma che va corretta.",
+  "vulnerabilita.triage.spiega":
+    "La risposta vale per questa CVE anche nei report che arriveranno, fino alla scadenza. «Non ci riguarda» la toglie dal lavoro da fare; «ci riguarda» conferma che va corretta.",
   "vulnerabilita.triage.risposta": "La risposta",
   "vulnerabilita.triage.non_ci_riguarda": "Non ci riguarda",
   "vulnerabilita.triage.ci_riguarda": "Ci riguarda: va corretta",
@@ -105,7 +129,8 @@ export default {
   "vulnerabilita.triage.motivo": "Perché non ci riguarda",
   "vulnerabilita.triage.scegli_motivo": "Scegli il motivo…",
   "vulnerabilita.triage.nota": "Come lo sai",
-  "vulnerabilita.triage.nota_esempio_na": "Per esempio: la funzione vulnerabile non viene mai chiamata, verificato sul codice il…",
+  "vulnerabilita.triage.nota_esempio_na":
+    "Per esempio: la funzione vulnerabile non viene mai chiamata, verificato sul codice il…",
   "vulnerabilita.triage.nota_esempio_a": "Per esempio: il servizio espone la funzione vulnerabile su internet",
   "vulnerabilita.triage.fino_al": "Vale fino al",
   "vulnerabilita.triage.al_massimo": "Al massimo {days} giorni, poi si rivede.",
@@ -120,10 +145,17 @@ export default {
   "vulnerabilita.ambito.allPkg": "tutte le applicazioni, solo il pacchetto {pkg}",
   "vulnerabilita.ambito.app": "{app}",
   "vulnerabilita.ambito.appPkg": "{app}, solo il pacchetto {pkg}",
-  "vulnerabilita.esito.uscite": { one: "{code}: una vulnerabilità è uscita dal lavoro da fare.", other: "{code}: {count} vulnerabilità sono uscite dal lavoro da fare." },
-  "vulnerabilita.esito.nessuna": "{code}: dichiarazione registrata. Nessuna vulnerabilità da correggere cambia ora; varrà per i prossimi report.",
+  "vulnerabilita.esito.uscite": {
+    one: "{code}: una vulnerabilità è uscita dal lavoro da fare.",
+    other: "{code}: {count} vulnerabilità sono uscite dal lavoro da fare.",
+  },
+  "vulnerabilita.esito.nessuna":
+    "{code}: dichiarazione registrata. Nessuna vulnerabilità da correggere cambia ora; varrà per i prossimi report.",
   "vulnerabilita.esito.affected": "{code}: registrato che ci riguarda. Le vulnerabilità restano da correggere.",
-  "vulnerabilita.esito.tornate": { one: "{code} ritirata: una vulnerabilità è tornata da correggere.", other: "{code} ritirata: {count} vulnerabilità sono tornate da correggere." },
+  "vulnerabilita.esito.tornate": {
+    one: "{code} ritirata: una vulnerabilità è tornata da correggere.",
+    other: "{code} ritirata: {count} vulnerabilità sono tornate da correggere.",
+  },
   "vulnerabilita.esito.ritirata": "{code} ritirata.",
 
   // Dichiarazioni.
@@ -131,14 +163,22 @@ export default {
   "vulnerabilita.dichiarazioni.nessuna": "Nessuna dichiarazione per questa CVE.",
   "vulnerabilita.dichiarazione.da": "Scritta da {who} {when}",
   "vulnerabilita.dichiarazione.fino_al": "fino al {day}",
-  "vulnerabilita.dichiarazione.segue": { zero: "nessuna vulnerabilità la segue ora", one: "la segue {count} vulnerabilità", other: "la seguono {count} vulnerabilità" },
+  "vulnerabilita.dichiarazione.segue": {
+    zero: "nessuna vulnerabilità la segue ora",
+    one: "la segue {count} vulnerabilità",
+    other: "la seguono {count} vulnerabilità",
+  },
   "vulnerabilita.dichiarazione.ritirata_da": "Ritirata da {who} il {day}",
   "vulnerabilita.dichiarazione.ritira": "Ritira",
   "vulnerabilita.stato.active": "In vigore",
   "vulnerabilita.stato.expired": "Scaduta",
   "vulnerabilita.stato.revoked": "Ritirata",
   "vulnerabilita.ritiro.titolo": "Ritira {code}",
-  "vulnerabilita.ritiro.spiega": { zero: "Nessuna vulnerabilità segue questa dichiarazione: ritirarla non cambia il lavoro da fare.", one: "La vulnerabilità che la segue torna da correggere, con la sua scadenza.", other: "Le {count} vulnerabilità che la seguono tornano da correggere, con le loro scadenze." },
+  "vulnerabilita.ritiro.spiega": {
+    zero: "Nessuna vulnerabilità segue questa dichiarazione: ritirarla non cambia il lavoro da fare.",
+    one: "La vulnerabilità che la segue torna da correggere, con la sua scadenza.",
+    other: "Le {count} vulnerabilità che la seguono tornano da correggere, con le loro scadenze.",
+  },
   "vulnerabilita.ritiro.perche": "Perché la ritiri",
   "vulnerabilita.ritiro.conferma": "Ritira la dichiarazione",
   "vulnerabilita.registro.titolo": "Dichiarazioni di triage",

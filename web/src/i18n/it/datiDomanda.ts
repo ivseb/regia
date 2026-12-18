@@ -22,7 +22,9 @@ export default {
   "datiDomanda.lockedUntil": "Si modifica fino a «{until}»",
   "datiDomanda.over": "La nuova stima supera l'approvato ({approved}) di {amount}: serve una nuova approvazione.",
   "datiDomanda.reason": "Perché cambi i dati (facoltativo, resta nella storia)",
-  "datiDomanda.reasonRequired": "Perché cambi i dati (obbligatorio: cambia l'obbligo normativo o la stima di una richiesta approvata)",
+  "datiDomanda.reasonRequired":
+    "Perché cambi i dati (obbligatorio: cambia l'obbligo normativo o la stima di una richiesta approvata)",
   "datiDomanda.history": "ha modificato i dati della domanda, motivo «{reason}»",
-  "datiDomanda.historyOver": "ha portato la stima a {estimate}, oltre l'approvato di {excess}: serve una nuova approvazione. Motivo «{reason}»",
+  "datiDomanda.historyOver":
+    "ha portato la stima a {estimate}, oltre l'approvato di {excess}: serve una nuova approvazione. Motivo «{reason}»",
 } satisfies Source;

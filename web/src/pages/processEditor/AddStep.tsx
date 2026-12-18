@@ -27,8 +27,11 @@ export function AddStep({
 }) {
   const t = useT();
   const main = def.phases.filter((p) => !p.off_path);
-  const fallback = [...main].reverse().find((p) => p.category !== "done" && p.category !== "cancelled") ?? main[main.length - 1];
-  const [after, setAfter] = useState(initialAfter && main.some((p) => p.name === initialAfter) ? initialAfter : (fallback?.name ?? ""));
+  const fallback =
+    [...main].reverse().find((p) => p.category !== "done" && p.category !== "cancelled") ?? main[main.length - 1];
+  const [after, setAfter] = useState(
+    initialAfter && main.some((p) => p.name === initialAfter) ? initialAfter : (fallback?.name ?? ""),
+  );
   const [name, setName] = useState("");
   const [roles, setRoles] = useState<string[]>([]);
   const [needWhen, setNeedWhen] = useState(false);
@@ -47,7 +50,13 @@ export function AddStep({
       onSubmit={(e) => {
         e.preventDefault();
         if (!ready) return;
-        onAdd({ after, name, roles, when: needWhen ? when : "", gate: needGate ? { ...gate, name: gate.name.trim() || name.trim() } : null });
+        onAdd({
+          after,
+          name,
+          roles,
+          when: needWhen ? when : "",
+          gate: needGate ? { ...gate, name: gate.name.trim() || name.trim() } : null,
+        });
       }}
     >
       <h3 className="label m-0">{t("configurazione.passo.titolo")}</h3>
@@ -64,12 +73,19 @@ export function AddStep({
         </label>
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label">{t("configurazione.passo.nome")}</span>
-          <input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("configurazione.passo.nomeEsempio")} />
+          <input
+            className="field"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={t("configurazione.passo.nomeEsempio")}
+          />
         </label>
       </div>
       {after && (
         <p className="m-0 text-[12.5px] text-muted" data-testid="passo-sintesi">
-          {next ? t("configurazione.passo.sintesiTra", { after, next: next.name }) : t("configurazione.passo.sintesiInFondo", { after })}
+          {next
+            ? t("configurazione.passo.sintesiTra", { after, next: next.name })
+            : t("configurazione.passo.sintesiInFondo", { after })}
         </p>
       )}
 
@@ -82,7 +98,12 @@ export function AddStep({
             {roles.map((k) => (
               <li key={k} className="inline-flex items-center gap-1.5 border border-hair px-2 py-1 text-[13px]">
                 {roleName(k)}
-                <button type="button" className="touch-44 inline-flex items-center px-1 text-muted underline hover:text-danger" aria-label={t("configurazione.passo.togliRuolo", { name: roleName(k) })} onClick={() => setRoles(roles.filter((x) => x !== k))}>
+                <button
+                  type="button"
+                  className="touch-44 inline-flex items-center px-1 text-muted underline hover:text-danger"
+                  aria-label={t("configurazione.passo.togliRuolo", { name: roleName(k) })}
+                  onClick={() => setRoles(roles.filter((x) => x !== k))}
+                >
                   ×
                 </button>
               </li>
@@ -90,7 +111,12 @@ export function AddStep({
           </ul>
         )}
         {free.length > 0 && (
-          <Select className="field w-full sm:w-72" aria-label={t("configurazione.passo.aggiungiRuolo")} value="" onChange={(e) => e.target.value && setRoles([...roles, e.target.value])}>
+          <Select
+            className="field w-full sm:w-72"
+            aria-label={t("configurazione.passo.aggiungiRuolo")}
+            value=""
+            onChange={(e) => e.target.value && setRoles([...roles, e.target.value])}
+          >
             <option value="">{t("configurazione.passo.aggiungiRuolo")}</option>
             {free.map((r) => (
               <option key={r.key} value={r.key}>
@@ -107,7 +133,16 @@ export function AddStep({
           {t("configurazione.passo.serveCondizione")}
         </label>
         {needWhen && (
-          <ConditionBuilder label={t("configurazione.processEditor.soloSe")} value={when} onChange={setWhen} facts={meta.facts} type={meta.type.key} sample={meta.sample} empty={t("configurazione.passo.sempre")} extraValues={extraValues} />
+          <ConditionBuilder
+            label={t("configurazione.processEditor.soloSe")}
+            value={when}
+            onChange={setWhen}
+            facts={meta.facts}
+            type={meta.type.key}
+            sample={meta.sample}
+            empty={t("configurazione.passo.sempre")}
+            extraValues={extraValues}
+          />
         )}
       </div>
 
@@ -121,7 +156,12 @@ export function AddStep({
             <legend className="label px-1">{t("configurazione.passo.gate")}</legend>
             <label className="flex min-w-0 flex-col gap-1">
               <span className="label">{t("configurazione.passo.gateNome")}</span>
-              <input className="field" value={gate.name} placeholder={name.trim() || t("configurazione.passo.gateNomeEsempio")} onChange={(e) => setGate({ ...gate, name: e.target.value })} />
+              <input
+                className="field"
+                value={gate.name}
+                placeholder={name.trim() || t("configurazione.passo.gateNomeEsempio")}
+                onChange={(e) => setGate({ ...gate, name: e.target.value })}
+              />
             </label>
             <ConditionBuilder
               label={t("configurazione.processEditor.deveValere")}
@@ -135,7 +175,12 @@ export function AddStep({
             />
             <label className="flex min-w-0 flex-col gap-1">
               <span className="label">{t("configurazione.processEditor.messaggioQuandoNonE")}</span>
-              <input className="field" value={gate.message} placeholder={t("configurazione.processEditor.esServeUnaStima")} onChange={(e) => setGate({ ...gate, message: e.target.value })} />
+              <input
+                className="field"
+                value={gate.message}
+                placeholder={t("configurazione.processEditor.esServeUnaStima")}
+                onChange={(e) => setGate({ ...gate, message: e.target.value })}
+              />
             </label>
           </fieldset>
         )}

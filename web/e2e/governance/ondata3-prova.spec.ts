@@ -13,11 +13,23 @@ test("crea la prova, entra, cambia un processo e promuovi: il principale ha la f
   // Un processo pubblicato nel principale, da cambiare nella prova.
   const name = uniq("Processo da provare");
   const key = name.toLowerCase().replaceAll(/[^a-z0-9]+/g, "_");
-  await call(page.request, "POST", "/api/v1/processes", { key, name, type: "business_request", priority: 950, copy_from: "demand_standard" });
+  await call(page.request, "POST", "/api/v1/processes", {
+    key,
+    name,
+    type: "business_request",
+    priority: 950,
+    copy_from: "demand_standard",
+  });
   await call(page.request, "POST", `/api/v1/processes/${key}/publish`, { notes: "Per la prova" });
   // Il blocco per fase della stima massima nel principale, da cambiare nella prova.
   const lockOf = async () =>
-    (await call<{ items: { key: string; until: string }[] }>(page.request, "GET", "/api/v1/types/business_request/locks")).items.find((i) => i.key === "stima_max")!.until;
+    (
+      await call<{ items: { key: string; until: string }[] }>(
+        page.request,
+        "GET",
+        "/api/v1/types/business_request/locks",
+      )
+    ).items.find((i) => i.key === "stima_max")!.until;
   const until = (await lockOf()) === "Triage" ? "Valutazione" : "Triage";
 
   await page.goto("/configurazione/prova");
@@ -78,7 +90,11 @@ test("crea la prova, entra, cambia un processo e promuovi: il principale ha la f
   // Si torna al principale: niente barra, e il processo ha la fase nuova in una versione nuova pubblicata.
   await page.getByTestId("prova-barra").getByRole("button", { name: "Torna al principale" }).click();
   await expect(page.getByTestId("prova-barra")).toHaveCount(0);
-  const p = await call<{ versions: { number: number; status: string }[]; current: unknown }>(page.request, "GET", `/api/v1/processes/${key}`);
+  const p = await call<{ versions: { number: number; status: string }[]; current: unknown }>(
+    page.request,
+    "GET",
+    `/api/v1/processes/${key}`,
+  );
   expect(JSON.stringify(p.current)).toContain("Collaudo in prova");
   expect(p.versions.filter((v) => v.status === "published")).toHaveLength(1);
   expect(p.versions.length).toBeGreaterThanOrEqual(2);
@@ -99,7 +115,10 @@ test("telefono a 375 px: pagina e barra senza scorrimento orizzontale, bersagli 
   const bar = page.getByTestId("prova-barra");
   await expect(bar).toBeVisible();
   await expectNoHorizontalScroll(page);
-  for (const target of [bar.getByRole("link", { name: "Promuovi nel principale" }), bar.getByRole("button", { name: "Torna al principale" })]) {
+  for (const target of [
+    bar.getByRole("link", { name: "Promuovi nel principale" }),
+    bar.getByRole("button", { name: "Torna al principale" }),
+  ]) {
     const box = await target.boundingBox();
     expect(box!.height, "bersaglio alto almeno 44 px").toBeGreaterThanOrEqual(43.5);
   }

@@ -76,10 +76,7 @@ export function Benefici({ detail }: { detail: ElementDetail }) {
     detail.stakeholders.find((s) => s.role === "business_owner")?.member_id ||
     me;
   const lead = x?.production
-    ? Math.floor(
-        (Date.parse(x.production) - Date.parse(x.created.slice(0, 10))) /
-          86400000,
-      )
+    ? Math.floor((Date.parse(x.production) - Date.parse(x.created.slice(0, 10))) / 86400000)
     : null;
   return (
     <details
@@ -89,9 +86,7 @@ export function Benefici({ detail }: { detail: ElementDetail }) {
       open={visible}
       onToggle={(e) => show(e.currentTarget.open)}
     >
-      <summary className="cursor-pointer text-sm font-bold text-accent">
-        {t("dafare.value.title")}
-      </summary>
+      <summary className="cursor-pointer text-sm font-bold text-accent">{t("dafare.value.title")}</summary>
       <p className="my-2 text-sm text-muted">{t("dafare.value.intro")}</p>
       {x && (
         <p className="text-sm">
@@ -106,9 +101,7 @@ export function Benefici({ detail }: { detail: ElementDetail }) {
       )}
       {q.isPending && <progress />}
       {q.error && <ErrorNote error={q.error} />}
-      {x && !v && !editing && (
-        <p className="my-2 text-sm">{t("dafare.value.empty")}</p>
-      )}
+      {x && !v && !editing && <p className="my-2 text-sm">{t("dafare.value.empty")}</p>}
       {v && !editing && (
         <>
           <div className="my-2 rounded-md bg-sel/50 p-3 text-sm [overflow-wrap:anywhere]">
@@ -119,27 +112,15 @@ export function Benefici({ detail }: { detail: ElementDetail }) {
               {v.owner_name} · {v.source}
             </div>
             <div className="text-muted">
-              {t(
-                v.origin === "manual"
-                  ? "dafare.value.manual"
-                  : "dafare.value.auto",
-              )}{" "}
-              · {v.start || "—"}
+              {t(v.origin === "manual" ? "dafare.value.manual" : "dafare.value.auto")} · {v.start || "—"}
             </div>
           </div>
           <div className="grid gap-2 xl:grid-cols-3">
             {v.steps.map((c) => {
-              const due =
-                c.ready && c.actual === null && (v.owner === me || x?.admin);
+              const due = c.ready && c.actual === null && (v.owner === me || x?.admin);
               const decide =
-                c.actual !== null &&
-                !c.decision &&
-                !c.approval_id &&
-                (!c.mine || x?.office) &&
-                x?.can_decide;
-              const goal =
-                c.actual !== null &&
-                (v.target - v.baseline) * (c.actual - v.target) >= 0;
+                c.actual !== null && !c.decision && !c.approval_id && (!c.mine || x?.office) && x?.can_decide;
+              const goal = c.actual !== null && (v.target - v.baseline) * (c.actual - v.target) >= 0;
               return (
                 <section
                   key={c.day}
@@ -151,8 +132,7 @@ export function Benefici({ detail }: { detail: ElementDetail }) {
                   {c.actual !== null ? (
                     <>
                       <div className="my-1 font-semibold">
-                        {c.actual} {v.unit} ·{" "}
-                        {t(goal ? "dafare.value.hit" : "dafare.value.gap")}
+                        {c.actual} {v.unit} · {t(goal ? "dafare.value.hit" : "dafare.value.gap")}
                       </div>
                       <p>
                         {c.evidence} · {c.author}
@@ -164,10 +144,7 @@ export function Benefici({ detail }: { detail: ElementDetail }) {
                       ) : (
                         <p className="my-1 text-muted">
                           {c.approval_id ? (
-                            <Link
-                              to="/approvazioni"
-                              className="text-accent underline"
-                            >
+                            <Link to="/approvazioni" className="text-accent underline">
                               {t("progetti.governance.approval")}
                             </Link>
                           ) : c.mine && !x?.office ? (
@@ -179,9 +156,7 @@ export function Benefici({ detail }: { detail: ElementDetail }) {
                       )}
                     </>
                   ) : (
-                    <p className="my-1 text-muted">
-                      {t(c.ready ? "dafare.value.due" : "dafare.value.later")}
-                    </p>
+                    <p className="my-1 text-muted">{t(c.ready ? "dafare.value.due" : "dafare.value.later")}</p>
                   )}
                   {(due || decide) && (
                     <form
@@ -205,30 +180,15 @@ export function Benefici({ detail }: { detail: ElementDetail }) {
                       {due && (
                         <label className={field}>
                           {t("dafare.value.actual")}
-                          <input
-                            type="number"
-                            step="any"
-                            name="actual"
-                            className="field"
-                            required
-                          />
+                          <input type="number" step="any" name="actual" className="field" required />
                         </label>
                       )}
                       <label className={field}>
-                        {t(
-                          due ? "dafare.value.proof" : "dafare.value.decision",
-                        )}
-                        <textarea
-                          className="field"
-                          required
-                          maxLength={500}
-                          name={due ? "evidence" : "decision"}
-                        />
+                        {t(due ? "dafare.value.proof" : "dafare.value.decision")}
+                        <textarea className="field" required maxLength={500} name={due ? "evidence" : "decision"} />
                       </label>
                       <button className={button} disabled={save.isPending}>
-                        {t(
-                          due ? "dafare.value.measure" : "dafare.value.decide",
-                        )}
+                        {t(due ? "dafare.value.measure" : "dafare.value.decide")}
                       </button>
                     </form>
                   )}
@@ -262,27 +222,23 @@ export function Benefici({ detail }: { detail: ElementDetail }) {
             });
           }}
         >
-          {(["metric", "source", "unit", "baseline", "target"] as const).map(
-            (n) => (
-              <label key={n} className={field}>
-                {t(`dafare.value.${n}`)}
-                <input
-                  name={n}
-                  required
-                  maxLength={500}
-                  className="field"
-                  type={n === "baseline" || n === "target" ? "number" : "text"}
-                  step="any"
-                  defaultValue={v?.[n]}
-                />
-              </label>
-            ),
-          )}
+          {(["metric", "source", "unit", "baseline", "target"] as const).map((n) => (
+            <label key={n} className={field}>
+              {t(`dafare.value.${n}`)}
+              <input
+                name={n}
+                required
+                maxLength={500}
+                className="field"
+                type={n === "baseline" || n === "target" ? "number" : "text"}
+                step="any"
+                defaultValue={v?.[n]}
+              />
+            </label>
+          ))}
           <label className={field}>
             {t("dafare.value.owner")}
-            <span className="text-xs text-muted">
-              {t("progetti.governance.author")}
-            </span>
+            <span className="text-xs text-muted">{t("progetti.governance.author")}</span>
             <EntitySelect kind="member" value={responsible} onChange={pick} />
           </label>
           <label className={field}>
@@ -296,10 +252,7 @@ export function Benefici({ detail }: { detail: ElementDetail }) {
             <span className="text-muted">{t("dafare.value.hint")}</span>
           </label>
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              className={button}
-              disabled={save.isPending || !responsible}
-            >
+            <button className={button} disabled={save.isPending || !responsible}>
               {t("dafare.value.save")}
             </button>
             <button
@@ -349,9 +302,7 @@ export function ScadenzeBenefici() {
           search={{ scheda: "sintesi" }}
           hash="benefici"
         >
-          {i.due} · {i.key} ·{" "}
-          {t(i.review ? "dafare.value.decision" : "dafare.value.due")} ·{" "}
-          {i.metric} (+{i.day})
+          {i.due} · {i.key} · {t(i.review ? "dafare.value.decision" : "dafare.value.due")} · {i.metric} (+{i.day})
         </Link>
       ))}
     </details>

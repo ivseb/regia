@@ -48,7 +48,10 @@ export function useViewport(h: Handlers) {
     frame.current = requestAnimationFrame(() => {
       frame.current = 0;
       const v = view.current;
-      gRef.current?.setAttribute("transform", `translate(${v.x.toFixed(1)} ${v.y.toFixed(1)}) scale(${v.k.toFixed(4)})`);
+      gRef.current?.setAttribute(
+        "transform",
+        `translate(${v.x.toFixed(1)} ${v.y.toFixed(1)}) scale(${v.k.toFixed(4)})`,
+      );
       // Lo zoom corrente, per tenere i nomi dei nodi a una dimensione leggibile sullo schermo.
       svgRef.current?.style.setProperty("--k", v.k.toFixed(4));
       const lk = handlers.current.labelK ?? LABEL_K;
@@ -159,17 +162,27 @@ export function useViewport(h: Handlers) {
         ...(gesture.current ?? { startX: p.x, startY: p.y, node: null, drag: false, offset: { x: 0, y: 0 } }),
         moved: true,
         view: view.current,
-        pinch: { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, view: view.current },
+        pinch: {
+          d: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+          cx: (a.x + b.x) / 2,
+          cy: (a.y + b.y) / 2,
+          view: view.current,
+        },
       };
       return;
     }
     const node =
-      (e.target as Element).closest?.("[data-id]")?.getAttribute("data-id") ?? handlers.current.pick?.(toWorld(e.clientX, e.clientY), view.current.k) ?? null;
+      (e.target as Element).closest?.("[data-id]")?.getAttribute("data-id") ??
+      handlers.current.pick?.(toWorld(e.clientX, e.clientY), view.current.k) ??
+      null;
     const drag = !!node && !!handlers.current.canDrag?.(node);
     let offset = { x: 0, y: 0 };
     if (drag) {
       const w = toWorld(e.clientX, e.clientY);
-      const t = (e.target as Element).closest("[data-id]")!.getAttribute("data-pos")?.split(",").map(Number) ?? [w.x, w.y];
+      const t = (e.target as Element).closest("[data-id]")!.getAttribute("data-pos")?.split(",").map(Number) ?? [
+        w.x,
+        w.y,
+      ];
       offset = { x: w.x - t[0], y: w.y - t[1] };
     }
     gesture.current = { startX: p.x, startY: p.y, view: view.current, moved: false, node, drag, offset };
@@ -229,7 +242,17 @@ export function useViewport(h: Handlers) {
     if (pointers.current.size === 0) gesture.current = null;
   };
 
-  return { svgRef, gRef, view, labels, fit, center, zoomAt, toWorld, bind: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel } };
+  return {
+    svgRef,
+    gRef,
+    view,
+    labels,
+    fit,
+    center,
+    zoomAt,
+    toWorld,
+    bind: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel },
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -300,8 +323,18 @@ export const COLOR_MODES = {
   },
 } as Record<ColorMode, string>;
 
-const CRIT_FILL: Record<Crit, string> = { critical: "fill-danger", high: "fill-flag", medium: "fill-accent", low: "fill-muted" };
-const TIME_FILL: Record<TimeRating, string> = { invest: "fill-ok", tolerate: "fill-accent", migrate: "fill-flag", eliminate: "fill-danger" };
+const CRIT_FILL: Record<Crit, string> = {
+  critical: "fill-danger",
+  high: "fill-flag",
+  medium: "fill-accent",
+  low: "fill-muted",
+};
+const TIME_FILL: Record<TimeRating, string> = {
+  invest: "fill-ok",
+  tolerate: "fill-accent",
+  migrate: "fill-flag",
+  eliminate: "fill-danger",
+};
 
 export function daysTo(date?: string | null): number | null {
   if (!date) return null;
@@ -373,7 +406,18 @@ export function edgeDash(category: string | undefined): string | undefined {
 // ---------------------------------------------------------------------------
 // Export
 
-const STYLE_PROPS = ["fill", "stroke", "stroke-width", "stroke-dasharray", "opacity", "font-size", "font-weight", "font-family", "text-anchor", "dominant-baseline"];
+const STYLE_PROPS = [
+  "fill",
+  "stroke",
+  "stroke-width",
+  "stroke-dasharray",
+  "opacity",
+  "font-size",
+  "font-weight",
+  "font-family",
+  "text-anchor",
+  "dominant-baseline",
+];
 
 /**
  * Copia autonoma di un SVG: gli stili calcolati (colori del tema compresi) diventano
@@ -428,10 +472,10 @@ export function exportSVG(svg: SVGSVGElement, content: SVGGElement, name: string
 }
 
 export function exportPNG(svg: SVGSVGElement, content: SVGGElement, name: string): Promise<void> {
-  return diagramPNG(svg,content).then(blob => download(blob, `${name}.png`));
+  return diagramPNG(svg, content).then((blob) => download(blob, `${name}.png`));
 }
 
-export function diagramPNG(svg:SVGSVGElement,content:SVGGElement,maxSide=8000):Promise<Blob>{
+export function diagramPNG(svg: SVGSVGElement, content: SVGGElement, maxSide = 8000): Promise<Blob> {
   const { text, w, h } = standaloneSVG(svg, content);
   const scale = Math.min(2, maxSide / Math.max(w, h));
   return new Promise((resolve, reject) => {

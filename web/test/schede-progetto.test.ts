@@ -4,7 +4,20 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GRUPPI_PROGETTO, gruppoDi, raggruppa } from "../src/pages/schedeGruppi.ts";
 
-const TUTTE = ["panoramica", "attivita", "valutazioni", "requisiti", "piano", "wp", "milestone", "stato", "approvazioni", "documenti", "tracciabilita", "allegati"];
+const TUTTE = [
+  "panoramica",
+  "attivita",
+  "valutazioni",
+  "requisiti",
+  "piano",
+  "wp",
+  "milestone",
+  "stato",
+  "approvazioni",
+  "documenti",
+  "tracciabilita",
+  "allegati",
+];
 const tabs = TUTTE.map((key) => ({ key }));
 
 test("ogni scheda del progetto sta in un solo gruppo", () => {
@@ -28,7 +41,10 @@ test("i vecchi indirizzi portano al gruppo giusto", () => {
 
 test("senza una scheda il gruppo sparisce; una scheda sconosciuta finisce nell'ultimo", () => {
   const poche = raggruppa("project", [{ key: "panoramica" }, { key: "attivita" }, { key: "nuova" }])!;
-  assert.deepEqual(poche.map((g) => g.key), ["avanzamento", "storia"]);
+  assert.deepEqual(
+    poche.map((g) => g.key),
+    ["avanzamento", "storia"],
+  );
   assert.equal(gruppoDi(poche, "nuova")?.key, "storia");
 });
 

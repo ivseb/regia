@@ -23,7 +23,15 @@ export type Recipe = {
 };
 export type RecipeInput = { package: string; safe_version: string; strategy: string; parent: string; notes: string };
 
-export type CampaignSummary = { total: number; done: number; percent: number; counts: Record<string, number>; late: number; worse: number; complete: boolean };
+export type CampaignSummary = {
+  total: number;
+  done: number;
+  percent: number;
+  counts: Record<string, number>;
+  late: number;
+  worse: number;
+  complete: boolean;
+};
 
 export type CampaignItem = {
   id: string;
@@ -55,7 +63,17 @@ export type CampaignItem = {
   summary: CampaignSummary;
 };
 
-export type TargetFix = { id: string; code: string; status: string; verdict: string; pending: boolean; rejected: boolean; strategy: string; url: string | null; worse: boolean };
+export type TargetFix = {
+  id: string;
+  code: string;
+  status: string;
+  verdict: string;
+  pending: boolean;
+  rejected: boolean;
+  strategy: string;
+  url: string | null;
+  worse: boolean;
+};
 
 export type CampaignTarget = {
   service_id: string;
@@ -79,9 +97,21 @@ export type CampaignTarget = {
   finding_id?: string;
 };
 
-export type UpstreamView = { service_id: string; service: string; package: string; version: string; released: boolean; released_at: string | null; dependents: number };
+export type UpstreamView = {
+  service_id: string;
+  service: string;
+  package: string;
+  version: string;
+  released: boolean;
+  released_at: string | null;
+  dependents: number;
+};
 
-export type CampaignDetail = CampaignItem & { targets: CampaignTarget[]; upstream: UpstreamView | null; can_manage: boolean };
+export type CampaignDetail = CampaignItem & {
+  targets: CampaignTarget[];
+  upstream: UpstreamView | null;
+  can_manage: boolean;
+};
 
 export type CampaignInput = {
   title: string;
@@ -174,9 +204,17 @@ export type RenovateServiceView = {
   dependabot: boolean;
   comparison: RenovateComparison;
   updates: DependencyUpdate[];
-  proposals: { repository: string; path: string; branch: string; number: number | null; url: string | null; by: string | null; at: string;
+  proposals: {
+    repository: string;
+    path: string;
+    branch: string;
+    number: number | null;
+    url: string | null;
+    by: string | null;
+    at: string;
     /** La sincronizzazione del connettore non la trova più tra le aperte (unita o chiusa). */
-    closed_at: string | null }[];
+    closed_at: string | null;
+  }[];
   pull_request_repository: string | null;
   /** Il connettore che apre la pull request (vuoto: nessuno, si copia il file). */
   pull_request_via: "github" | "gitea" | "";
@@ -195,17 +233,29 @@ function qs(f: Record<string, string | number | boolean | undefined>): string {
 
 export const campaignApi = {
   campaigns: (status: "open" | "closed" | "all" = "open", cve = "", page?: WindowParams) =>
-    call<{ items: CampaignItem[]; can_manage: boolean; page: { total: number } }>("GET", `/devsecops/vuln/campaigns${qs({ status, cve, ...page })}`),
+    call<{ items: CampaignItem[]; can_manage: boolean; page: { total: number } }>(
+      "GET",
+      `/devsecops/vuln/campaigns${qs({ status, cve, ...page })}`,
+    ),
   campaign: (id: string) => call<CampaignDetail>("GET", `/devsecops/vuln/campaigns/${q(id)}`),
   open: (b: CampaignInput) => call<CampaignDetail>("POST", "/devsecops/vuln/campaigns", b),
-  close: (id: string, note: string) => call<CampaignDetail>("POST", `/devsecops/vuln/campaigns/${q(id)}/close`, { note }),
-  update: (id: string, b: { title?: string; due_at?: string; owner?: string }) => call<CampaignDetail>("PATCH", `/devsecops/vuln/campaigns/${q(id)}`, b),
+  close: (id: string, note: string) =>
+    call<CampaignDetail>("POST", `/devsecops/vuln/campaigns/${q(id)}/close`, { note }),
+  update: (id: string, b: { title?: string; due_at?: string; owner?: string }) =>
+    call<CampaignDetail>("PATCH", `/devsecops/vuln/campaigns/${q(id)}`, b),
   deleteRecipe: (id: string) => call<{ campaigns: number }>("DELETE", `/devsecops/vuln/recipes/${q(id)}`),
-  recipes: (pkg = "") => call<{ items: Recipe[]; strategies: string[]; can_manage: boolean }>("GET", `/devsecops/vuln/recipes${qs({ package: pkg })}`),
+  recipes: (pkg = "") =>
+    call<{ items: Recipe[]; strategies: string[]; can_manage: boolean }>(
+      "GET",
+      `/devsecops/vuln/recipes${qs({ package: pkg })}`,
+    ),
   saveRecipe: (id: string, r: RecipeInput) =>
-    id ? call<Recipe>("PUT", `/devsecops/vuln/recipes/${q(id)}`, r) : call<Recipe>("POST", "/devsecops/vuln/recipes", r),
+    id
+      ? call<Recipe>("PUT", `/devsecops/vuln/recipes/${q(id)}`, r)
+      : call<Recipe>("POST", "/devsecops/vuln/recipes", r),
   renovatePolicy: () => call<RenovatePolicyView>("GET", "/devsecops/vuln/config/renovate-policy"),
-  saveRenovatePolicy: (p: RenovatePolicy) => call<RenovatePolicyView>("PUT", "/devsecops/vuln/config/renovate-policy", p),
+  saveRenovatePolicy: (p: RenovatePolicy) =>
+    call<RenovatePolicyView>("PUT", "/devsecops/vuln/config/renovate-policy", p),
   renovateService: (id: string) => call<RenovateServiceView>("GET", `/devsecops/renovate/services/${q(id)}`),
   readRenovate: (id: string) => call<RenovateServiceView>("POST", `/devsecops/renovate/services/${q(id)}/read`),
   proposeRenovate: (id: string) => call<RenovateServiceView>("POST", `/devsecops/renovate/services/${q(id)}/propose`),

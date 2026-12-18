@@ -17,7 +17,22 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   for (const name of ["Portafoglio", "Finanza", "DevSecOps", "Rischi e conformità", "Elenchi", "Configurazione"]) {
     await expect(nav.getByRole("link", { name, exact: true }), name).toBeVisible();
   }
-  for (const name of ["Campagne", "Monitoraggio", "Indicatori", "Graduatoria", "Cabina di portafoglio", "Persone e accessi", "Webhook", "Nuova richiesta", "Nuovo progetto", "Metriche di consegna", "Vulnerabilità", "Conformità", "Privacy (DPO)", "Spazio dell'auditor"]) {
+  for (const name of [
+    "Campagne",
+    "Monitoraggio",
+    "Indicatori",
+    "Graduatoria",
+    "Cabina di portafoglio",
+    "Persone e accessi",
+    "Webhook",
+    "Nuova richiesta",
+    "Nuovo progetto",
+    "Metriche di consegna",
+    "Vulnerabilità",
+    "Conformità",
+    "Privacy (DPO)",
+    "Spazio dell'auditor",
+  ]) {
     await expect(nav.getByRole("link", { name, exact: true }), name).toHaveCount(0);
   }
   // Le azioni sono nella testata delle pagine.
@@ -53,7 +68,10 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   // Finanza: due schede.
   await nav.getByRole("link", { name: "Finanza", exact: true }).click();
   await expect(page).toHaveURL(/\/finanza/);
-  await page.getByRole("navigation", { name: "Finanza" }).getByRole("link", { name: "Budget per area", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Finanza" })
+    .getByRole("link", { name: "Budget per area", exact: true })
+    .click();
   await expect(page).toHaveURL(/\/budget/);
   await expect(nav.getByRole("link", { name: "Finanza", exact: true })).toHaveAttribute("aria-current", "page");
 
@@ -71,7 +89,15 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   await nav.getByRole("link", { name: "DevSecOps", exact: true }).click();
   await expect(page).toHaveURL(/\/devsecops$/);
   const dso = page.getByRole("navigation", { name: "DevSecOps" });
-  await expect(dso.getByRole("link")).toHaveText(["Vista d'insieme", "Cruscotto", "Pipeline", "Sviluppo", "Ambienti", "Vulnerabilità", "Test di sicurezza"]);
+  await expect(dso.getByRole("link")).toHaveText([
+    "Vista d'insieme",
+    "Cruscotto",
+    "Pipeline",
+    "Sviluppo",
+    "Ambienti",
+    "Vulnerabilità",
+    "Test di sicurezza",
+  ]);
   await expect(dso.getByRole("link", { name: "Vista d'insieme" })).toHaveAttribute("aria-current", "page");
   await dso.getByRole("link", { name: "Pipeline", exact: true }).click();
   await expect(page.getByTestId("pannello-pipeline")).toBeVisible();
@@ -95,7 +121,10 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   if (!(await privacy.isVisible())) await grc.getByTestId("schede-altro").locator("summary").click();
   await privacy.click();
   await expect(page).toHaveURL(/\/privacy/);
-  await expect(nav.getByRole("link", { name: "Rischi e conformità", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "Rischi e conformità", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
 
   // Configurazione: l'indice porta alle pagine uscite dal menu; la voce resta attiva dentro.
   await nav.getByRole("link", { name: "Configurazione", exact: true }).click();
@@ -132,11 +161,16 @@ test("«g» + lettera e ⌘K raggiungono anche le pagine fuori dal menu", async 
   await input.fill("persone e accessi");
   await expect(dialog.getByRole("option", { name: /Persone e accessi/ })).toBeVisible();
   await input.fill("elenchi");
-  await dialog.getByRole("option", { name: /Elenchi/ }).first().click();
+  await dialog
+    .getByRole("option", { name: /Elenchi/ })
+    .first()
+    .click();
   await expect(page).toHaveURL(/\/elenco$/);
 });
 
-test("le sezioni si chiudono, restano chiuse dopo il ricaricamento e quella attiva è sempre aperta", async ({ page }) => {
+test("le sezioni si chiudono, restano chiuse dopo il ricaricamento e quella attiva è sempre aperta", async ({
+  page,
+}) => {
   await login(page, "admin");
   await page.goto("/richieste");
   const nav = page.getByRole("navigation", { name: NAV });

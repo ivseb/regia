@@ -11,7 +11,8 @@ export default {
   "configurazione.avvio.tab.modelli": "Templates",
   "configurazione.avvio.tab.applicato": "What is applied",
 
-  "configurazione.avvio.intro": "The steps to set the organization up. The system works out the status of each step from what is really there: there is nothing to tick.",
+  "configurazione.avvio.intro":
+    "The steps to set the organization up. The system works out the status of each step from what is really there: there is nothing to tick.",
   "configurazione.avvio.progress": "{done} of {total} steps done",
   "configurazione.avvio.stato.fatto": "done",
   "configurazione.avvio.stato.dafare": "to do",
@@ -31,49 +32,61 @@ export default {
   "configurazione.avvio.striscia.apri": "Open",
 
   "configurazione.avvio.step.organizzazione.title": "Organization and language",
-  "configurazione.avvio.step.organizzazione.text": "Choose the organization's language: the names of types, phases and processes are created in it.",
+  "configurazione.avvio.step.organizzazione.text":
+    "Choose the organization's language: the names of types, phases and processes are created in it.",
   "configurazione.avvio.step.organizzazione.done": "The organization's language is chosen.",
   "configurazione.avvio.step.organizzazione.todo": "Not chosen yet: for now it is Italian.",
   "configurazione.avvio.step.moduli.title": "Modules chosen",
-  "configurazione.avvio.step.moduli.text": "Keep on only the parts of the product you use: the others disappear from menus and search.",
+  "configurazione.avvio.step.moduli.text":
+    "Keep on only the parts of the product you use: the others disappear from menus and search.",
   "configurazione.avvio.step.moduli.done": "The modules have been chosen.",
   "configurazione.avvio.step.moduli.todo": "For now every module is on.",
   "configurazione.avvio.step.persone.title": "People invited",
   "configurazione.avvio.step.persone.text": "Invite your colleagues and give each one the right role.",
-  "configurazione.avvio.step.persone.done": {"one": "{count} person besides you.", "other": "{count} people besides you."},
+  "configurazione.avvio.step.persone.done": {
+    one: "{count} person besides you.",
+    other: "{count} people besides you.",
+  },
   "configurazione.avvio.step.persone.gaps": {
     one: "{count} person besides you, but {gaps} actions still have nobody to do them: give the role in “Who does what”.",
-    other: "{count} people besides you, but {gaps} actions still have nobody to do them: give the role in “Who does what”.",
+    other:
+      "{count} people besides you, but {gaps} actions still have nobody to do them: give the role in “Who does what”.",
   },
   "configurazione.avvio.step.persone.todo": "For now it is just you.",
   "configurazione.avvio.step.team.title": "Teams",
   "configurazione.avvio.step.team.text": "Create the teams that do the work: each one has its own board.",
-  "configurazione.avvio.step.team.done": {"one": "{count} team.", "other": "{count} teams."},
+  "configurazione.avvio.step.team.done": { one: "{count} team.", other: "{count} teams." },
   "configurazione.avvio.step.team.todo": "No team: the board has nowhere to show the work.",
   "configurazione.avvio.step.processo.title": "Request process",
-  "configurazione.avvio.step.processo.text": "Look at the phases a request goes through to reach a decision and adapt them to the way you work.",
+  "configurazione.avvio.step.processo.text":
+    "Look at the phases a request goes through to reach a decision and adapt them to the way you work.",
   "configurazione.avvio.step.processo.done": "The process has been adapted or confirmed.",
-  "configurazione.avvio.step.processo.todo": "You are using the starting process: review it, adapt it or start from a template.",
+  "configurazione.avvio.step.processo.todo":
+    "You are using the starting process: review it, adapt it or start from a template.",
   "configurazione.avvio.step.organi.title": "Governance bodies",
   "configurazione.avvio.step.organi.text": "The committees that decide: who sits on them and what they answer for.",
-  "configurazione.avvio.step.organi.done": {"one": "{count} governance body.", "other": "{count} governance bodies."},
+  "configurazione.avvio.step.organi.done": { one: "{count} governance body.", other: "{count} governance bodies." },
   "configurazione.avvio.step.organi.todo": "There is only the investment committee, with you in it.",
   "configurazione.avvio.step.norme.title": "Applicable regulations",
-  "configurazione.avvio.step.norme.text": "Load the regulatory catalogs that concern you and decide which requirements apply to you.",
-  "configurazione.avvio.step.norme.done": {"one": "{count} regulation loaded.", "other": "{count} regulations loaded."},
+  "configurazione.avvio.step.norme.text":
+    "Load the regulatory catalogs that concern you and decide which requirements apply to you.",
+  "configurazione.avvio.step.norme.done": { one: "{count} regulation loaded.", other: "{count} regulations loaded." },
   "configurazione.avvio.step.norme.todo": "No regulation loaded.",
   "configurazione.avvio.step.codice.title": "Code and vulnerabilities",
-  "configurazione.avvio.step.codice.text": "Connect GitHub, Gitea or GitLab: Regia reads releases and scans, and “Get vulnerabilities ready” tells you, application by application, what is missing.",
-  "configurazione.avvio.step.codice.done": {"one": "{count} code integration.", "other": "{count} code integrations."},
+  "configurazione.avvio.step.codice.text":
+    "Connect GitHub, Gitea or GitLab: Regia reads releases and scans, and “Get vulnerabilities ready” tells you, application by application, what is missing.",
+  "configurazione.avvio.step.codice.done": { one: "{count} code integration.", other: "{count} code integrations." },
   "configurazione.avvio.step.codice.todo": "No repository connected yet.",
   "configurazione.avvio.step.richiesta.title": "First request",
   "configurazione.avvio.step.richiesta.text": "Enter a real request to try the path from submission to decision.",
-  "configurazione.avvio.step.richiesta.done": {"one": "{count} request entered.", "other": "{count} requests entered."},
+  "configurazione.avvio.step.richiesta.done": { one: "{count} request entered.", other: "{count} requests entered." },
   "configurazione.avvio.step.richiesta.todo": "No request yet.",
 
-  "configurazione.avvio.modelli.intro": "A template brings in, in one go, what a type of company needs: modules, processes, governance bodies and regulations. Before applying it you see exactly what it creates; it deletes and overwrites nothing that is already there.",
+  "configurazione.avvio.modelli.intro":
+    "A template brings in, in one go, what a type of company needs: modules, processes, governance bodies and regulations. Before applying it you see exactly what it creates; it deletes and overwrites nothing that is already there.",
   "configurazione.avvio.modello.banca_assicurazione.nome": "Bank or insurer",
-  "configurazione.avvio.modello.banca_assicurazione.testo": "DORA, NIS2, committees and IT risks. Uses compliance, DevSecOps and architecture together.",
+  "configurazione.avvio.modello.banca_assicurazione.testo":
+    "DORA, NIS2, committees and IT risks. Uses compliance, DevSecOps and architecture together.",
   "configurazione.avvio.modello.software_house.nome": "Software house",
   "configurazione.avvio.modello.software_house.testo": "Product, releases and pipeline security. Available soon.",
   "configurazione.avvio.modello.pmi.nome": "Small business",
@@ -94,9 +107,11 @@ export default {
   "configurazione.avvio.creera": "Applying it creates {new} objects; {present} are already there and stay as they are.",
   "configurazione.avvio.fatto": "Done: {new} objects created, {present} were already there.",
   "configurazione.avvio.daVerificare": "To be verified",
-  "configurazione.avvio.usaOrgano": "Uses \"{name}\", which already exists with the same type: it does not create a second one.",
-  "configurazione.avvio.notaNormativa": "The regulatory texts in the starting catalogs are summaries written by Regia and no person has verified them yet: they are not authoritative. Compare them with the official source, then mark them as verified.",
-  "configurazione.avvio.voci": {"one": "{count} item", "other": "{count} items"},
+  "configurazione.avvio.usaOrgano":
+    'Uses "{name}", which already exists with the same type: it does not create a second one.',
+  "configurazione.avvio.notaNormativa":
+    "The regulatory texts in the starting catalogs are summaries written by Regia and no person has verified them yet: they are not authoritative. Compare them with the official source, then mark them as verified.",
+  "configurazione.avvio.voci": { one: "{count} item", other: "{count} items" },
   "configurazione.avvio.kind.module": "Modules turned on",
   "configurazione.avvio.kind.type": "Element types",
   "configurazione.avvio.kind.process": "Processes",
@@ -121,7 +136,8 @@ export default {
   "configurazione.avvio.modello.sdlc_regolato.testo":
     "Annual demand, reviews on the project, a document plan by project size, change and CAB only when needed, security by class. Sample content: import your own questionnaires and catalog.",
 
-  "configurazione.avvio.applicato.intro": "Everything that came from a template or from the starting package, and its state now. A modified process can be put back to its original: you first see what changes.",
+  "configurazione.avvio.applicato.intro":
+    "Everything that came from a template or from the starting package, and its state now. A modified process can be put back to its original: you first see what changes.",
   "configurazione.avvio.applicato.modelli": "Templates applied",
   "configurazione.avvio.applicato.nessunModello": "No template applied.",
   "configurazione.avvio.applicato.il": "applied on {date} by {by}",
@@ -143,12 +159,16 @@ export default {
   "configurazione.avvio.gestisciModuli": "Manage modules",
 
   "configurazione.avvio.cosaCambia": "What changes",
-  "configurazione.avvio.ripristinoSpiega": "«{name}» goes back to the starting version and is published as a new version (it is now version {version}). The history stays: you can always go back.",
+  "configurazione.avvio.ripristinoSpiega":
+    "«{name}» goes back to the starting version and is published as a new version (it is now version {version}). The history stays: you can always go back.",
   "configurazione.avvio.nessunaDifferenza": "No difference found.",
   "configurazione.avvio.ora": "Now",
   "configurazione.avvio.dopo": "After",
   "configurazione.avvio.bozzaSostituita": "There is an unpublished draft: it will be replaced.",
-  "configurazione.avvio.elementiRestano": {"one": "{count} item already started stays on its version; move it from the Processes page.", "other": "{count} items already started stay on their version; move them from the Processes page."},
+  "configurazione.avvio.elementiRestano": {
+    one: "{count} item already started stays on its version; move it from the Processes page.",
+    other: "{count} items already started stay on their version; move them from the Processes page.",
+  },
   "configurazione.avvio.versioneCambiata": "Someone has published a new version in the meantime: reopen the preview.",
   "configurazione.avvio.ripristino": "Restoring…",
   "configurazione.avvio.confermaRipristino": "Confirm the restore",
@@ -158,31 +178,47 @@ export default {
   "configurazione.avvio.gate": "Checks",
   "configurazione.avvio.regola": "Rule",
   "configurazione.avvio.stato.dipartenza": "starter content, to review",
-  "configurazione.avvio.step.starter": "Starter content, to review: something is already there, brought by a template or created with the organisation, and nobody has looked at it yet.",
-  "configurazione.avvio.step.organi.starter": {"one": "Starter content, to review: {count} body, but nobody is in it apart from you.", "other": "Starter content, to review: {count} bodies, but nobody is in them apart from you."},
+  "configurazione.avvio.step.starter":
+    "Starter content, to review: something is already there, brought by a template or created with the organisation, and nobody has looked at it yet.",
+  "configurazione.avvio.step.organi.starter": {
+    one: "Starter content, to review: {count} body, but nobody is in it apart from you.",
+    other: "Starter content, to review: {count} bodies, but nobody is in them apart from you.",
+  },
   "configurazione.avvio.vaBeneCosi": "It's fine as it is",
   "configurazione.avvio.vaBeneCosiPer": "It's fine as it is: {name}",
   "configurazione.avvio.zero.title": "Start from a template or from scratch",
-  "configurazione.avvio.zero.text": "A template brings modules, processes, bodies and standards for a type of company in one go, and you adapt it afterwards. Or start from scratch and do the steps below one by one.",
+  "configurazione.avvio.zero.text":
+    "A template brings modules, processes, bodies and standards for a type of company in one go, and you adapt it afterwards. Or start from scratch and do the steps below one by one.",
   "configurazione.avvio.zero.fatto": "You applied “{name}”: the steps below are the ones left to complete.",
   "configurazione.avvio.zero.scegli": "Choose a template",
   "configurazione.avvio.ora.title": "Do this now",
-  "configurazione.avvio.ora.intro": "In this order: first the people in roles and teams, then spaces, processes and reviews.",
+  "configurazione.avvio.ora.intro":
+    "In this order: first the people in roles and teams, then spaces, processes and reviews.",
   "configurazione.avvio.gruppoConteggio": "{new} new · {present} already there",
   "configurazione.avvio.riga.cambia": "In your work",
   "configurazione.avvio.riga.somma": "With other templates",
   "configurazione.avvio.riga.indietro": "Going back",
-  "configurazione.avvio.indietro": "There is no “Undo” button: a template deletes and overwrites nothing, but what it creates stays. New objects can be archived or edited by hand; a changed process can be restored to the original from “What is applied”.",
-  "configurazione.avvio.modello.banca_assicurazione.cambia": "Turns on compliance, DevSecOps and architecture, loads DORA and NIS2 (texts to be checked) and creates four committees: ICT risk, information security, architecture and change (CAB).",
-  "configurazione.avvio.modello.banca_assicurazione.somma": "It adds up with the others: what is already there stays as it is. It is the template for the sector's standards and committees; the development process comes with “Regulated SDLC”. The shared change committee (CAB) is not duplicated.",
-  "configurazione.avvio.modello.demand_snello.cambia": "Moves the security, architecture, privacy and compliance reviews from the request to the project, with new process versions: requests already started stay on their path.",
-  "configurazione.avvio.modello.demand_snello.somma": "It is the base of “Regulated SDLC”, which includes it: you do not need both.",
-  "configurazione.avvio.modello.sdlc_regolato.cambia": "Brings the complete regulated process: fields, requirements, questionnaires, document plan by size, release gates, waivers, change and CAB, with sample content to replace with your own.",
-  "configurazione.avvio.modello.sdlc_regolato.somma": "It includes “Lean demand”. “Bank or insurer” does not replace it: it adds the sector's standards and committees, and the two can be applied one after the other.",
-  "configurazione.avvio.modello.persona_sola.cambia": "Creates a team, a kanban board and a To do, In progress, Done flow; turns off demand and compliance.",
-  "configurazione.avvio.modello.persona_sola.somma": "It is for people working alone: it turns off modules other templates turn on, so it does not add up with them.",
+  "configurazione.avvio.indietro":
+    "There is no “Undo” button: a template deletes and overwrites nothing, but what it creates stays. New objects can be archived or edited by hand; a changed process can be restored to the original from “What is applied”.",
+  "configurazione.avvio.modello.banca_assicurazione.cambia":
+    "Turns on compliance, DevSecOps and architecture, loads DORA and NIS2 (texts to be checked) and creates four committees: ICT risk, information security, architecture and change (CAB).",
+  "configurazione.avvio.modello.banca_assicurazione.somma":
+    "It adds up with the others: what is already there stays as it is. It is the template for the sector's standards and committees; the development process comes with “Regulated SDLC”. The shared change committee (CAB) is not duplicated.",
+  "configurazione.avvio.modello.demand_snello.cambia":
+    "Moves the security, architecture, privacy and compliance reviews from the request to the project, with new process versions: requests already started stay on their path.",
+  "configurazione.avvio.modello.demand_snello.somma":
+    "It is the base of “Regulated SDLC”, which includes it: you do not need both.",
+  "configurazione.avvio.modello.sdlc_regolato.cambia":
+    "Brings the complete regulated process: fields, requirements, questionnaires, document plan by size, release gates, waivers, change and CAB, with sample content to replace with your own.",
+  "configurazione.avvio.modello.sdlc_regolato.somma":
+    "It includes “Lean demand”. “Bank or insurer” does not replace it: it adds the sector's standards and committees, and the two can be applied one after the other.",
+  "configurazione.avvio.modello.persona_sola.cambia":
+    "Creates a team, a kanban board and a To do, In progress, Done flow; turns off demand and compliance.",
+  "configurazione.avvio.modello.persona_sola.somma":
+    "It is for people working alone: it turns off modules other templates turn on, so it does not add up with them.",
   "configurazione.avvio.conferma.titolo": "Apply “{name}”?",
-  "configurazione.avvio.conferma.testo": "{new} new objects are created; {present} are already there and stay as they are. It cannot be undone with a button: do you want to go ahead?",
+  "configurazione.avvio.conferma.testo":
+    "{new} new objects are created; {present} are already there and stay as they are. It cannot be undone with a button: do you want to go ahead?",
   "configurazione.avvio.conferma.si": "Yes, apply the template",
   "configurazione.avvio.applicato.ilSistema": "applied on {date} from the command line",
   "configurazione.avvio.portatoDal": "brought by the “{name}” template",

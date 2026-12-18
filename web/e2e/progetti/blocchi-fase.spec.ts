@@ -6,19 +6,31 @@ import { test, expect } from "@playwright/test";
 import { advance, apiAs, call, login, newRequest, uniq, valoreScelto } from "../fixtures";
 import { budgetApprovato } from "../budget";
 
-test("stima bloccata dall'Approvazione: motivo, «Correggi la fase» e sblocco", async ({ page, playwright, baseURL }) => {
+test("stima bloccata dall'Approvazione: motivo, «Correggi la fase» e sblocco", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const dm = await apiAs(playwright, baseURL!, "dm");
   const { id, key } = await newRequest(dm.req, uniq("Archiviazione delle email"));
   await advance(dm.req, id, "Triage", "Valutazione");
-  await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, { estimate_low_cents: 2_000_000, estimate_high_cents: 3_000_000 });
+  await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, {
+    estimate_low_cents: 2_000_000,
+    estimate_high_cents: 3_000_000,
+  });
   await advance(dm.req, id, "Prioritizzazione");
   await budgetApprovato(playwright, baseURL!, key);
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
-  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" } });
+  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
+    version: el.element.version,
+    fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
+  });
   await advance(dm.req, id, "Approvazione");
 
   // Il server rifiuta: con l'approvazione in attesa la richiesta è in sola lettura (si ritira prima la richiesta di approvazione).
-  const res = await dm.req.patch(`/api/v1/demand/requests/${id}`, { data: { estimate_high_cents: 4_000_000, reason: "x" } });
+  const res = await dm.req.patch(`/api/v1/demand/requests/${id}`, {
+    data: { estimate_high_cents: 4_000_000, reason: "x" },
+  });
   expect(res.status()).toBe(422);
   const body = await res.json();
   expect(body.code).toBe("validation.element.in_approval");

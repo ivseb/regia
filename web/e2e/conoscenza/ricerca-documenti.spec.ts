@@ -2,7 +2,11 @@ import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { call, login, expectNoHorizontalScroll } from "../fixtures";
 
-test("bozza privata ripresa da un altro browser, pubblicazione e ricerca per contenuto", async ({ page, browser, baseURL }) => {
+test("bozza privata ripresa da un altro browser, pubblicazione e ricerca per contenuto", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
   await login(page, "admin");
   const token = "testoverbale" + Date.now();
   const title = "Verbale " + Date.now();
@@ -16,7 +20,9 @@ test("bozza privata ripresa da un altro browser, pubblicazione e ricerca per con
   await bar.getByRole("button", { name: "Annulla modifica" }).click();
   await expect(editor.getByRole("textbox", { name: "Paragrafo" }).first()).toHaveText(token);
   await bar.getByRole("button", { name: "Ripeti modifica" }).click();
-  await expect.poll(async () => (await call(page.request, "GET", "/api/v1/kb/drafts/" + draft.id)).body).toContain("## " + token);
+  await expect
+    .poll(async () => (await call(page.request, "GET", "/api/v1/kb/drafts/" + draft.id)).body)
+    .toContain("## " + token);
   expect((await call(page.request, "GET", "/api/v1/elements?q=" + token)).items).toHaveLength(0);
   const second = await browser.newPage({ baseURL });
   try {
@@ -52,7 +58,10 @@ test("pagina con tabella e accenti esportata in PDF e DOCX", async ({ page }) =>
     body: "## Sintesi\n\nQualità e **conformità**. [Cicli](/test/cicli)\n\n| Prova | Stato |\n| --- | --- |\n| Login | Superata |\n\n- [x] Fatto",
   });
   await page.goto("/documenti/" + doc.key);
-  await expect(page.locator(".kb-page").getByRole("link", { name: "Cicli", exact: true })).toHaveAttribute("href", "/test/cicli");
+  await expect(page.locator(".kb-page").getByRole("link", { name: "Cicli", exact: true })).toHaveAttribute(
+    "href",
+    "/test/cicli",
+  );
   for (const format of ["PDF", "DOCX"]) {
     await page.getByRole("button", { name: "Esporta", exact: true }).click();
     await page.getByRole("menuitem", { name: "Scarica " + format }).click();
@@ -78,7 +87,11 @@ test("inserisce nel testo le versioni del change e distingue l’anteprima dalla
   const url = "/documenti/" + doc.key;
   await page.goto(url + "?vista=modifica");
   await page.getByRole("button", { name: /Inserisci nota di rilascio/ }).click();
-  const board = await call<{ groups: { change: string; components: unknown[] }[] }>(page.request, "GET", "/api/v1/devsecops/release-board");
+  const board = await call<{ groups: { change: string; components: unknown[] }[] }>(
+    page.request,
+    "GET",
+    "/api/v1/devsecops/release-board",
+  );
   const change = board.groups.find((g) => g.change && g.components.length)?.change;
   expect(change).toBeTruthy();
   await page.getByLabel("Codice del change").fill(change!);

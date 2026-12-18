@@ -7,7 +7,9 @@ export type Step = { approvers: Approver[] };
 
 /** «risk_owner + organo:cda → membro:…» (vista avanzata). */
 export function stepsText(steps: Step[]): string {
-  return steps.map((s) => s.approvers.map((a) => a.role ?? (a.body ? `organo:${a.body}` : `membro:${a.member}`)).join(" + ")).join(" → ");
+  return steps
+    .map((s) => s.approvers.map((a) => a.role ?? (a.body ? `organo:${a.body}` : `membro:${a.member}`)).join(" + "))
+    .join(" → ");
 }
 
 export function parseSteps(s: string): PolicyRule["steps"] {
@@ -20,12 +22,19 @@ export function parseSteps(s: string): PolicyRule["steps"] {
         .split("+")
         .map((a) => a.trim())
         .filter(Boolean)
-        .map((a) => (a.startsWith("organo:") ? { body: a.slice(7) } : a.startsWith("membro:") ? { member: a.slice(7) } : { role: a })),
+        .map((a) =>
+          a.startsWith("organo:")
+            ? { body: a.slice(7) }
+            : a.startsWith("membro:")
+              ? { member: a.slice(7) }
+              : { role: a },
+        ),
     }));
 }
 
 export type ApproverKind = "role" | "body" | "member";
-export const approverKind = (a: Approver): ApproverKind => (a.body !== undefined ? "body" : a.member !== undefined ? "member" : "role");
+export const approverKind = (a: Approver): ApproverKind =>
+  a.body !== undefined ? "body" : a.member !== undefined ? "member" : "role";
 
 /** L'approvatore dello stesso tipo con il valore dato (gli altri campi si azzerano). */
 export function approverOf(kind: ApproverKind, value = ""): Approver {
@@ -66,7 +75,11 @@ export function dueOf(from: string, amount: number, unit: DueUnit): Due {
 }
 export const dueHours = (d: Due): number => (d.days ? d.days * 24 : (d.hours ?? 0));
 
-export type Tick = { key: string; name: string; /** Ore dal rilevamento (il termine più vicino), null se non si calcola. */ hours: number | null };
+export type Tick = {
+  key: string;
+  name: string;
+  /** Ore dal rilevamento (il termine più vicino), null se non si calcola. */ hours: number | null;
+};
 
 /**
  * Quando scade ogni tappa contando dal rilevamento: vince il termine più vicino (come nel server).
@@ -91,4 +104,5 @@ export function timeline(stages: Stage[]): Tick[] {
 }
 
 /** Le tappe in ordine di scadenza, senza quelle non calcolabili. */
-export const ordered = (ticks: Tick[]): Tick[] => ticks.filter((t) => t.hours !== null).sort((a, b) => a.hours! - b.hours!);
+export const ordered = (ticks: Tick[]): Tick[] =>
+  ticks.filter((t) => t.hours !== null).sort((a, b) => a.hours! - b.hours!);

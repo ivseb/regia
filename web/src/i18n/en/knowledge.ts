@@ -21,7 +21,8 @@ export default {
   "knowledge.figure.add": "Add value",
   "knowledge.figure.remove": "Remove value",
   "knowledge.figure.hint": "Enter 2 to 8 numbers.",
-  "knowledge.figure.save": "Readers can see the figure and its data. Edit it in the block editor. Earlier versions keep their own copy.",
+  "knowledge.figure.save":
+    "Readers can see the figure and its data. Edit it in the block editor. Earlier versions keep their own copy.",
   "knowledge.figure.edit": "Edit figure",
   "knowledge.figure.preview": "Figure preview",
   "knowledge.figure.update": "Update figure",
@@ -34,8 +35,10 @@ export default {
   "knowledge.diag.loading": "Loading diagram…",
   "knowledge.diag.fallback": "Live view unavailable. Saved copy",
   "knowledge.diag.control": "Controlled documents keep a fixed copy for review and approval.",
-  "knowledge.diag.export": "History, PDF and DOCX keep the saved copy. Edit the block and save a new document version to refresh it.",
-  "knowledge.diag.liveInfo": "Show the latest data to readers with Architecture access. Other readers see the saved copy.",
+  "knowledge.diag.export":
+    "History, PDF and DOCX keep the saved copy. Edit the block and save a new document version to refresh it.",
+  "knowledge.diag.liveInfo":
+    "Show the latest data to readers with Architecture access. Other readers see the saved copy.",
   "knowledge.diag.live": "Live view",
   "knowledge.diag.fixedInfo": "Keep the drawing shown here even if the catalogue changes.",
   "knowledge.diag.fixed": "Saved copy",
@@ -43,7 +46,8 @@ export default {
   "knowledge.diag.new": "Open Architecture to draw or edit",
   "knowledge.diag.open": "Open in Architecture",
   "knowledge.diag.empty": "No diagrams found.",
-  "knowledge.diag.share": "The image will be attached to the document and visible to all readers. Check that the content is suitable for the audience.",
+  "knowledge.diag.share":
+    "The image will be attached to the document and visible to all readers. Check that the content is suitable for the audience.",
   "knowledge.diag.select": "Select a diagram to preview it.",
   "knowledge.diag.find": "Find a diagram",
   "knowledge.diag.title": "Insert an architecture diagram",
@@ -55,7 +59,8 @@ export default {
   "knowledge.release.insert": "Insert release data",
   "knowledge.release.preview": "Release preview",
   "knowledge.release.saved": "Certification v{n}",
-  "knowledge.release.scope": "Reported versions {n} · Planned {p}. Check that the readers of this document may see this information.",
+  "knowledge.release.scope":
+    "Reported versions {n} · Planned {p}. Check that the readers of this document may see this information.",
   "knowledge.release.warning": "You are using current change data. The text will be marked as a preview.",
   "knowledge.release.reported": "Reported",
   "knowledge.release.planned": "Planned",
@@ -71,7 +76,8 @@ export default {
   "knowledge.source.shared": "Shared version",
 
   "knowledge.source.add": "Insert test results · {key}",
-  "knowledge.source.hint": "The dated summary and links are appended to the text. They stay unchanged when results change.",
+  "knowledge.source.hint":
+    "The dated summary and links are appended to the text. They stay unchanged when results change.",
   "knowledge.source.record": "Cycle results",
   "knowledge.source.time": "As of {date}",
   "knowledge.source.counts": "{total} planned · {passed} passed · {failed} failed · {blocked} blocked",
@@ -95,7 +101,8 @@ export default {
   "knowledge.file.docx": "Download DOCX",
   "knowledge.file.fixed": "A4 PDF for distribution.",
   "knowledge.file.editable": "Editable Word copy. File edits do not update Regia.",
-  "knowledge.file.scope": "Includes text, tables, embedded images and links. Excludes comments, private drafts and separate attachments.",
+  "knowledge.file.scope":
+    "Includes text, tables, embedded images and links. Excludes comments, private drafts and separate attachments.",
   "knowledge.file.warning": "This version is unapproved. Each page is marked accordingly.",
   "knowledge.file.busy": "Preparing file…",
 
@@ -126,13 +133,15 @@ export default {
   "knowledge.private.exit": "Save and exit",
   "knowledge.private.delete": "Delete draft",
   "knowledge.private.check": "Delete this private draft? The shared page stays unchanged.",
-  "knowledge.private.changed": "The shared version has changed. Compare both texts and transfer the changes you want to keep.",
+  "knowledge.private.changed":
+    "The shared version has changed. Compare both texts and transfer the changes you want to keep.",
   "knowledge.private.compare": "Compare with shared page",
   "knowledge.private.attachment": "Share this page before attaching files.",
   "knowledge.private.server": "Saved in Regia",
   "knowledge.private.untitled": "Untitled",
   "knowledge.private.offline": "Retry saving",
-  "knowledge.private.hint": "Sharing creates the page in the space. Controlled documents then follow the approval process.",
+  "knowledge.private.hint":
+    "Sharing creates the page in the space. Controlled documents then follow the approval process.",
 
   "knowledge.main.restricted.title": "Only people with a role on the space",
   "knowledge.main.restricted.badge": "RESTRICTED",
@@ -141,16 +150,19 @@ export default {
   "knowledge.main.home.newSpace": "New space",
   "knowledge.main.home.spaces": "Spaces",
   "knowledge.main.home.noSpaces": "No documentation spaces.",
-  "knowledge.main.home.noSpacesCreate": " Create the first one: runbooks, architecture decisions, and policies already have their templates.",
+  "knowledge.main.home.noSpacesCreate":
+    " Create the first one: runbooks, architecture decisions, and policies already have their templates.",
   "knowledge.main.home.pages": { one: "{count} page", other: "{count} pages" },
   "knowledge.main.home.adminOnly": "administration only",
   "knowledge.main.home.toReview": "To review or approve",
-  "knowledge.chiFirma.fromPlan": "Set by the document plan of project {project}, row «{row}»: who signs depends on the roles on the project.",
+  "knowledge.chiFirma.fromPlan":
+    "Set by the document plan of project {project}, row «{row}»: who signs depends on the roles on the project.",
   "knowledge.chiFirma.rule": "Open the rule",
   "knowledge.chiFirma.manual": "Chosen by whoever manages the document, from «More → Controlled document».",
   "knowledge.send.title": "«{label}»: confirm?",
   "knowledge.send.empty": "The document is empty: reviewers would receive a blank page.",
-  "knowledge.send.untouched": "Nobody has written this document yet: it only holds the template outline. Whoever receives it would have nothing to read.",
+  "knowledge.send.untouched":
+    "Nobody has written this document yet: it only holds the template outline. Whoever receives it would have nothing to read.",
   "knowledge.send.who": "They receive it for review and signature: {who}.",
   "knowledge.send.whoRule": "The people set in «Who approves» for controlled documents receive it.",
   "knowledge.send.go": "Yes, send",
@@ -188,7 +200,8 @@ export default {
   "knowledge.main.newSpace.description": "Description",
   "knowledge.main.newSpace.access": "Access",
   "knowledge.main.newSpace.open": "Open",
-  "knowledge.main.newSpace.openHelp": "Anyone who can read the organization's items can read; anyone who can edit them can write.",
+  "knowledge.main.newSpace.openHelp":
+    "Anyone who can read the organization's items can read; anyone who can edit them can write.",
   "knowledge.main.newSpace.restricted": "Restricted",
   "knowledge.main.newSpace.restrictedHelp": "Only the people and groups you give a role on the space.",
   "knowledge.main.cancel": "Cancel",
@@ -318,14 +331,19 @@ export default {
   "knowledge.main.doc.label": "Documented items",
   "knowledge.main.doc.link": "Link",
   "knowledge.main.doc.title": "Documents",
-  "knowledge.main.doc.empty": "Link the page to the requests, applications, or assets it describes: they will see it under “Linked documents”.",
+  "knowledge.main.doc.empty":
+    "Link the page to the requests, applications, or assets it describes: they will see it under “Linked documents”.",
   "knowledge.main.link.title": "Link to an item",
   "knowledge.main.link.field": "Key or title",
   "knowledge.main.link.placeholder": "DEM-12, Customer portal…",
   "knowledge.move.space": "Space",
-  "knowledge.move.avviso": { one: "You are changing space: the page moves to “{space}”, with a new key.", other: "You are changing space: the page and its subpages ({count} in all) move to “{space}”, with new keys." },
+  "knowledge.move.avviso": {
+    one: "You are changing space: the page moves to “{space}”, with a new key.",
+    other: "You are changing space: the page and its subpages ({count} in all) move to “{space}”, with new keys.",
+  },
   "knowledge.move.conferma": "Move “{title}” to “{space}”?",
-  "knowledge.move.conferma2": "The key changes, but {key} keeps working in links and in texts that cite it. Who can see the page becomes who can see the new space.",
+  "knowledge.move.conferma2":
+    "The key changes, but {key} keeps working in links and in texts that cite it. Who can see the page becomes who can see the new space.",
   "knowledge.move.si": "Yes, move",
   "knowledge.main.move.title": "Move “{title}”",
   "knowledge.main.move.inside": "Inside",
@@ -334,14 +352,18 @@ export default {
   "knowledge.main.move.end": "At the end",
   "knowledge.main.move.before": "Before “{title}”",
   "knowledge.main.move.submit": "Move",
-  "knowledge.main.control.help": "A controlled document counts as evidence: it goes through reviewers and approvers (whoever sends it for review can't approve it), the approved version stays in effect while the next one is written, and the periodic review has a reminder 14 days ahead.",
+  "knowledge.main.control.help":
+    "A controlled document counts as evidence: it goes through reviewers and approvers (whoever sends it for review can't approve it), the approved version stays in effect while the next one is written, and the periodic review has a reminder 14 days ahead.",
   "knowledge.main.control.page": "Controlled page",
   "knowledge.main.control.periodic": "Periodic review",
   "knowledge.main.control.none": "None",
   "knowledge.main.control.everyMonths": { one: "Every {count} month", other: "Every {count} months" },
   "knowledge.main.delete.title": "Delete page",
   "knowledge.main.delete.body": "“{title}” will no longer be visible; {children}History and audit stay.",
-  "knowledge.main.delete.children": { one: "its {count} subpage moves up one level. ", other: "its {count} subpages move up one level. " },
+  "knowledge.main.delete.children": {
+    one: "its {count} subpage moves up one level. ",
+    other: "its {count} subpages move up one level. ",
+  },
   "knowledge.main.delete.submit": "Delete",
   "knowledge.main.history.versions": "Versions",
   "knowledge.main.history.colVersion": "Version",
@@ -379,7 +401,8 @@ export default {
   "knowledge.sections.cited": "cited in the text",
   "knowledge.sections.inForce": "in force v{version}",
   "knowledge.transfer.exportTitle": "Export to Markdown",
-  "knowledge.transfer.exportIntro": "You get a zip: one .md file per page (with title, key, version, and status at the top), a folder for each page with subpages, attachments in {dir}, and links between pages rewritten as relative. You can import it again, here or elsewhere, in the same format.",
+  "knowledge.transfer.exportIntro":
+    "You get a zip: one .md file per page (with title, key, version, and status at the top), a folder for each page with subpages, attachments in {dir}, and links between pages rewritten as relative. You can import it again, here or elsewhere, in the same format.",
   "knowledge.transfer.scope": "What to export",
   "knowledge.transfer.scopePage": "“{title}” and its subpages",
   "knowledge.transfer.scopeSpace": "The whole {space} space",
@@ -390,7 +413,8 @@ export default {
   "knowledge.transfer.cancel": "Cancel",
   "knowledge.transfer.download": "Download the zip",
   "knowledge.transfer.importTitle": "Import from Markdown",
-  "knowledge.transfer.importIntro": "Choose a zip of Markdown files: one exported from Regia or a folder written elsewhere. .md files become pages, folders become subpages, and relative links and images come along. New pages are always created: nothing is overwritten. You see a preview first.",
+  "knowledge.transfer.importIntro":
+    "Choose a zip of Markdown files: one exported from Regia or a folder written elsewhere. .md files become pages, folders become subpages, and relative links and images come along. New pages are always created: nothing is overwritten. You see a preview first.",
   "knowledge.transfer.zipLabel": "Zip file to import",
   "knowledge.transfer.pickOther": "Choose another file",
   "knowledge.transfer.pickZip": "Choose the zip…",
@@ -453,7 +477,8 @@ export default {
   "knowledge.readings.goConfirm": "Go to the confirmation at the end of the text",
   "knowledge.readings.title": "Reading confirmation",
   "knowledge.readings.newCampaign": "New campaign",
-  "knowledge.readings.empty": "No campaigns. With a campaign you choose who must read this document, by when, and which version: everyone confirms with “I have read and understood” and the proof is kept for the audit.",
+  "knowledge.readings.empty":
+    "No campaigns. With a campaign you choose who must read this document, by when, and which version: everyone confirms with “I have read and understood” and the proof is kept for the audit.",
   "knowledge.readings.mustConfirmVersion": "You need to confirm that you've read version {version}",
   "knowledge.readings.dueBy": "by",
   "knowledge.readings.readOlder": "you read an earlier version",
@@ -500,12 +525,16 @@ export default {
   "knowledge.readings.deadline": "Due by",
   "knowledge.readings.plusDays": { one: "+{count} day", other: "+{count} days" },
   "knowledge.readings.noDeadline": "no deadline",
-  "knowledge.readings.otherVersion": "The version in force is v{version}: you're asking people to read a different one.",
+  "knowledge.readings.otherVersion":
+    "The version in force is v{version}: you're asking people to read a different one.",
   "knowledge.readings.computing": "Working out who will receive the request…",
   "knowledge.readings.willReceive": { one: "{count} person will receive", other: "{count} people will receive" },
   "knowledge.readings.theRequest": "the request",
   "knowledge.readings.andOthers": "… and {count} more",
-  "knowledge.readings.excluded": { one: "{count} can't read the space and is left out", other: "{count} can't read the space and are left out" },
+  "knowledge.readings.excluded": {
+    one: "{count} can't read the space and is left out",
+    other: "{count} can't read the space and are left out",
+  },
   "knowledge.readings.remindersTitle": "Reminders and new versions",
   "knowledge.readings.reminder": "Reminder",
   "knowledge.readings.reminderDays": "Days before the due date for the reminder",
@@ -513,7 +542,8 @@ export default {
   "knowledge.readings.daysBefore": { one: "{count} day before", other: "{count} days before" },
   "knowledge.readings.weeklyAfter": "and, once overdue, every week",
   "knowledge.readings.reopenOnApproval": "Reopen the campaign when a new version is approved",
-  "knowledge.readings.reopenHint": "Anyone who already confirmed must read again; the new due date counts from the approval.",
+  "knowledge.readings.reopenHint":
+    "Anyone who already confirmed must read again; the new due date counts from the approval.",
   "knowledge.readings.newDeadlineAfter": "New due date after",
   "knowledge.readings.days": { one: "{count} day", other: "{count} days" },
   "knowledge.readings.cancel": "Cancel",
@@ -580,7 +610,8 @@ export default {
   "knowledge.editor.keyOrTitle": "Key or title",
   "knowledge.editor.close": "Close",
   "knowledge.editor.uploading": "Uploading {name}…",
-  "knowledge.editor.help": "Markdown: # headings, **bold**, lists, tables, ``` code, > [!NOTE] callouts. Keys like DEM-12 become links with their status; @ mentions. Drag or paste images. Ctrl+S saves.",
+  "knowledge.editor.help":
+    "Markdown: # headings, **bold**, lists, tables, ``` code, > [!NOTE] callouts. Keys like DEM-12 become links with their status; @ mentions. Drag or paste images. Ctrl+S saves.",
   "knowledge.editor.sections": { one: "{count} section", other: "{count} sections" },
   "knowledge.editor.previewEmpty": "The preview appears as you write.",
   "knowledge.editor.versionNote": "Version note",

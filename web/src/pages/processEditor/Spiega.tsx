@@ -17,7 +17,10 @@ export function Spiega({ children }: { children: ReactNode }) {
         title={t("regole.spiega")}
         onClick={() => setOpen(!open)}
       >
-        <span className="inline-flex size-5 items-center justify-center rounded-full border border-rule font-mono text-[11px] font-bold text-muted" aria-hidden="true">
+        <span
+          className="inline-flex size-5 items-center justify-center rounded-full border border-rule font-mono text-[11px] font-bold text-muted"
+          aria-hidden="true"
+        >
           ?
         </span>
       </button>

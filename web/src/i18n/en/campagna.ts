@@ -4,11 +4,13 @@ import type it from "../it/campagna";
 export default {
   "campagna.crumb": "Demand",
   "campagna.title": "Campaigns",
-  "campagna.intro": "The yearly demand cycle for a fiscal year: phases with dates, deadlines per program, portal invitations, the census up to the envelope and, at closing, the portfolio baseline.",
+  "campagna.intro":
+    "The yearly demand cycle for a fiscal year: phases with dates, deadlines per program, portal invitations, the census up to the envelope and, at closing, the portfolio baseline.",
   "campagna.nuova": "New campaign",
   "campagna.tutte": "All campaigns",
   "campagna.vuoto.title": "No campaigns",
-  "campagna.vuoto.text": "A campaign gathers the requests of a fiscal year and lines them up against the envelope. Create it from the year, invite the business people and open it.",
+  "campagna.vuoto.text":
+    "A campaign gathers the requests of a fiscal year and lines them up against the envelope. Create it from the year, invite the business people and open it.",
   "campagna.esercizio": "Fiscal year {year}",
   "campagna.richieste": { one: "{count} request", other: "{count} requests" },
   "campagna.faseCorrente": "Current phase",
@@ -55,7 +57,8 @@ export default {
   "campagna.fasi.salva": "Save the phases",
 
   "campagna.scad.titolo": "Deadlines per group",
-  "campagna.scad.aiuto": "The deadline of a phase for a program or stream. Seven days and one day before, whoever was invited for that group and demand management get a reminder if requests are still incomplete.",
+  "campagna.scad.aiuto":
+    "The deadline of a phase for a program or stream. Seven days and one day before, whoever was invited for that group and demand management get a reminder if requests are still incomplete.",
   "campagna.scad.nessuna": "No deadline set.",
   "campagna.scad.tutti": "All groups",
   "campagna.scad.late": {
@@ -64,7 +67,10 @@ export default {
   },
   "campagna.scad.met": "Past, nothing incomplete",
   "campagna.scad.upcoming": "Coming up",
-  "campagna.scad.upcomingIncomplete": { one: "Coming up: {count} request incomplete", other: "Coming up: {count} requests incomplete" },
+  "campagna.scad.upcomingIncomplete": {
+    one: "Coming up: {count} request incomplete",
+    other: "Coming up: {count} requests incomplete",
+  },
   "campagna.scad.rimuovi": "Remove",
   "campagna.scad.togli": "Remove the deadline of {name}",
   "campagna.scad.nuova": "Set a deadline",
@@ -76,13 +82,15 @@ export default {
   "campagna.scad.fissa": "Set the deadline",
 
   "campagna.cand.titolo": "Candidates per group",
-  "campagna.cand.nessuna": "No requests in the campaign: bring them in from the section below, or open the campaign so that portal requests join on their own.",
+  "campagna.cand.nessuna":
+    "No requests in the campaign: bring them in from the section below, or open the campaign so that portal requests join on their own.",
   "campagna.cand.senzaGruppo": "No group",
   "campagna.cand.dentroOltre": "{inside} inside the envelope, {over} over",
   "campagna.cand.senzaStima": { one: "{count} without an estimate", other: "{count} without an estimate" },
 
   "campagna.inv.titolo": "People invited to the portal",
-  "campagna.inv.aiuto": "Whoever is invited gets a notice and sees the campaign strip in the portal with their group's deadline. \"New request\" prefills the group.",
+  "campagna.inv.aiuto":
+    'Whoever is invited gets a notice and sees the campaign strip in the portal with their group\'s deadline. "New request" prefills the group.',
   "campagna.inv.aiutoBozza": "Invitations can be prepared now: the notice goes out when the campaign opens.",
   "campagna.inv.nessuno": "Nobody has been invited.",
   "campagna.inv.tutti": "No particular group",
@@ -94,20 +102,29 @@ export default {
   "campagna.inv.invita": "Invite",
 
   "campagna.port.titolo": "Requests to bring into the campaign",
-  "campagna.port.aiuto": "Live requests of the fiscal year that are not part of the campaign, for example those in triage, and those of another campaign, which move here.",
+  "campagna.port.aiuto":
+    "Live requests of the fiscal year that are not part of the campaign, for example those in triage, and those of another campaign, which move here.",
   "campagna.togli.titolo": "Requests in the campaign",
   "campagna.togli.bottone": "Remove from campaign",
   "campagna.togli.apri": "Remove {key} from the campaign",
-  "campagna.togli.conferma": "Remove {key} from the campaign? The request stays in the portfolio but no longer counts in the census or in this campaign's deadlines. You can bring it back below.",
+  "campagna.togli.conferma":
+    "Remove {key} from the campaign? The request stays in the portfolio but no longer counts in the census or in this campaign's deadlines. You can bring it back below.",
   "campagna.togli.si": "Yes, remove",
   "campagna.togli.annulla": "Cancel",
   "campagna.port.nessuna": "There are no requests outside the campaign.",
   "campagna.port.sposta": "now in {name}",
-  "campagna.port.portaScelte": { one: "Bring the {count} selected request", other: "Bring the {count} selected requests" },
-  "campagna.port.portaTutte": { one: "Bring the request without a campaign", other: "Bring all {count} requests without a campaign" },
+  "campagna.port.portaScelte": {
+    one: "Bring the {count} selected request",
+    other: "Bring the {count} selected requests",
+  },
+  "campagna.port.portaTutte": {
+    one: "Bring the request without a campaign",
+    other: "Bring all {count} requests without a campaign",
+  },
 
   "campagna.ws.titolo": "Workshop",
-  "campagna.ws.aiuto": "Puts the requests of a group on a meeting's agenda as information items: these are the refinement workshops. The Design Authority assessment is configured as an assessment type on the request.",
+  "campagna.ws.aiuto":
+    "Puts the requests of a group on a meeting's agenda as information items: these are the refinement workshops. The Design Authority assessment is configured as an assessment type on the request.",
   "campagna.ws.seduta": "Meeting",
   "campagna.ws.scegli": "Pick the meeting",
   "campagna.ws.gruppo": "Requests of the group",
@@ -123,10 +140,14 @@ export default {
   "campagna.cens.resta": "Remaining",
   "campagna.cens.senzaStima": "No estimate",
   "campagna.cens.senzaStimaAiuto": "count as zero",
-  "campagna.cens.superate": { one: "{count} overdue deadline with incomplete requests", other: "{count} overdue deadlines with incomplete requests" },
+  "campagna.cens.superate": {
+    one: "{count} overdue deadline with incomplete requests",
+    other: "{count} overdue deadlines with incomplete requests",
+  },
   "campagna.cens.elenco": "Requests in ranking order",
   "campagna.cens.ordine": "Mandatory first, then by score",
-  "campagna.cens.vuoto": "No requests in the ranking: bring requests into the campaign from the Candidates section and move them out of Draft.",
+  "campagna.cens.vuoto":
+    "No requests in the ranking: bring requests into the campaign from the Candidates section and move them out of Draft.",
   "campagna.cens.richiesta": "Request",
   "campagna.cens.gruppo": "Group",
   "campagna.cens.importo": "Amount",
@@ -141,11 +162,16 @@ export default {
   "campagna.cens.dentroTag": "Inside",
   "campagna.cens.oltreTag": "Over",
   "campagna.cens.linea": "Envelope line: {plafond}. Below it, requests stay out.",
-  "campagna.cens.fuori": { one: "{count} request not yet in the ranking", other: "{count} requests not yet in the ranking" },
-  "campagna.cens.fuoriAiuto": "They are still in Draft or in a phase the ranking ignores: they do not count against the envelope.",
+  "campagna.cens.fuori": {
+    one: "{count} request not yet in the ranking",
+    other: "{count} requests not yet in the ranking",
+  },
+  "campagna.cens.fuoriAiuto":
+    "They are still in Draft or in a phase the ranking ignores: they do not count against the envelope.",
 
   "campagna.base.titolo": "Portfolio baseline",
-  "campagna.base.aiuto": "The snapshot of the census: requests, position, amount and whether they were inside the line. It never changes: a new snapshot is a new baseline and the old one stays.",
+  "campagna.base.aiuto":
+    "The snapshot of the census: requests, position, amount and whether they were inside the line. It never changes: a new snapshot is a new baseline and the old one stays.",
   "campagna.base.nessuna": "No baselines.",
   "campagna.base.nessunaAperta": "No baseline yet: the first is written at closing, or from here.",
   "campagna.base.da": "by {name}",
@@ -158,21 +184,24 @@ export default {
   "campagna.base.scrivi": "Take a new baseline",
 
   "campagna.chiudi.titolo": "Close the campaign",
-  "campagna.chiudi.testo": "Closing writes the baseline, the snapshot of today's census, and cannot be undone. Requests do not move on their own.",
+  "campagna.chiudi.testo":
+    "Closing writes the baseline, the snapshot of today's census, and cannot be undone. Requests do not move on their own.",
   "campagna.chiudi.nota": "Baseline note (optional)",
   "campagna.chiudi.sposta": "Requests over the envelope move to",
   "campagna.chiudi.restano": "They stay where they are",
-  "campagna.chiudi.spostaAiuto": "Only requests for which the process has a valid transition move, with the reason \"Over the envelope of the {year} campaign\".",
+  "campagna.chiudi.spostaAiuto":
+    'Only requests for which the process has a valid transition move, with the reason "Over the envelope of the {year} campaign".',
   "campagna.chiudi.conferma": "Close and take the baseline",
 
   "campagna.fascia.etichetta": "Demand campaign",
   "campagna.fascia.titolo": "{title}",
   "campagna.fascia.faseFino": "{phase} until {until}",
-  "campagna.fascia.scadenza": "Deadline \"{phase}\": {due}",
-  "campagna.fascia.scadenzaGruppo": "Deadline \"{phase}\" for {group}: {due}",
+  "campagna.fascia.scadenza": 'Deadline "{phase}": {due}',
+  "campagna.fascia.scadenzaGruppo": 'Deadline "{phase}" for {group}: {due}',
   "campagna.fascia.gruppo": "Your new request will be assigned to {group}.",
 
   "campagna.notif.open": "“{campaign}” is open: bring your group's requests to the portal",
   "campagna.notif.invite": "You are invited to “{campaign}”: bring your group's requests to the portal",
-  "campagna.notif.reminder": "“{campaign}”: the \"{phase}\" deadline is {due}, {incomplete} requests are still to be completed",
+  "campagna.notif.reminder":
+    '“{campaign}”: the "{phase}" deadline is {due}, {incomplete} requests are still to be completed',
 } satisfies Translation<typeof it>;

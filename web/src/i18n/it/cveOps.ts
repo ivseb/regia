@@ -11,8 +11,10 @@ export default {
   "cveOps.missing": "Da verificare · {n}",
   "cveOps.critical": "Rilievi critici aperti · {n}",
   "cveOps.overview": "Confronto 48 h · {soon} in scadenza · {late} in ritardo",
-  "cveOps.scope": "Dati al {at}. Valgono i filtri di origine e applicazione. Le viste del lavoro qui sotto hanno conteggi propri.",
-  "cveOps.origin": "Ogni riga mostra l’ultimo deploy riuscito per servizio e ambiente. Per ogni scanner mostriamo l’ultima analisi della stessa versione, il numero di rilievi e il ritardo di ricezione. La soglia operativa è {days} giorni.",
+  "cveOps.scope":
+    "Dati al {at}. Valgono i filtri di origine e applicazione. Le viste del lavoro qui sotto hanno conteggi propri.",
+  "cveOps.origin":
+    "Ogni riga mostra l’ultimo deploy riuscito per servizio e ambiente. Per ogni scanner mostriamo l’ultima analisi della stessa versione, il numero di rilievi e il ritardo di ricezione. La soglia operativa è {days} giorni.",
   "cveOps.onlyGaps": "Solo installazioni da verificare",
   "cveOps.prod": "Produzione",
   "cveOps.installed": "Dal {at}",
@@ -26,8 +28,10 @@ export default {
   "cveOps.delay": "Ritardo · {n} min",
   "cveOps.clock": "Verificare gli orologi delle fonti",
   "cveOps.old48": "Analisi precedente alle ultime 48 ore",
-  "cveOps.explain": "Simulazione con 48 ore consecutive dalla prima rilevazione. Le ultime 12 ore sono in scadenza. Lo SLA configurato resta separato. Negli ultimi {days} giorni, {met} su {total} chiuse o risolte entro 48 ore.",
-  "cveOps.proof": "I rilievi aperti senza prova recente sono già inclusi nelle fasce orarie. Manca una produzione nota o un’analisi dello scanner di origine negli ultimi {days} giorni su almeno una versione in produzione. Le deroghe restano separate. La copertura odierna può differire dalla situazione alla chiusura.",
+  "cveOps.explain":
+    "Simulazione con 48 ore consecutive dalla prima rilevazione. Le ultime 12 ore sono in scadenza. Lo SLA configurato resta separato. Negli ultimi {days} giorni, {met} su {total} chiuse o risolte entro 48 ore.",
+  "cveOps.proof":
+    "I rilievi aperti senza prova recente sono già inclusi nelle fasce orarie. Manca una produzione nota o un’analisi dello scanner di origine negli ultimi {days} giorni su almeno una versione in produzione. Le deroghe restano separate. La copertura odierna può differire dalla situazione alla chiusura.",
   "cveOps.time.open": "Aperti",
   "cveOps.time.inTime": "In termine",
   "cveOps.time.soon": "In scadenza",
@@ -47,20 +51,27 @@ export default {
   "cveOps.exception": "Riferimento deroga · {day}",
   "cveOps.observed": "Analisi recenti in produzione · {n} su {total}. Rilievo presente in {exposed}.",
   "cveOps.noProd": "Nessuna installazione di produzione nota",
-  "cveOps.noData": "Non ci sono installazioni o rilievi critici in questo perimetro. Verifica le fonti prima di valutare la copertura.",
+  "cveOps.noData":
+    "Non ci sono installazioni o rilievi critici in questo perimetro. Verifica le fonti prima di valutare la copertura.",
   "cveOps.change": "Change · {key}",
   "cveOps.executor": "Esecutore · {who}",
   "cveOps.backup": "Sostituto · {who}",
-  "cveOps.window": "Rilascio previsto oltre lo SLA o il riferimento di 48 ore. Verifica la finestra con il responsabile.",
+  "cveOps.window":
+    "Rilascio previsto oltre lo SLA o il riferimento di 48 ore. Verifica la finestra con il responsabile.",
   "cveOps.waiting": "In attesa del rilascio · {n}.",
   "cveOps.ready": "Correzione disponibile, rilascio in attesa",
   "cveOps.readyShort": "in attesa di rilascio",
-  "cveOps.readyNote": "Il report della versione indicata non riporta il rilievo. Verifica l’installazione e l’esito in ogni produzione.",
+  "cveOps.readyNote":
+    "Il report della versione indicata non riporta il rilievo. Verifica l’installazione e l’esito in ogni produzione.",
   "cveOps.groups": "Gruppi nella vista · {n} su {total}.",
-  "cveOps.counts": "Il lavoro conta ogni CVE una volta per servizio, anche se compare in più pacchetti. I rilievi del codice si contano singolarmente.",
-  "cveOps.priority": "Oltre ad alte e critiche, includiamo sempre correzioni disponibili, vulnerabilità sfruttate e rilievi del codice, anche di gravità media o bassa.",
-  "cveOps.navigation": "Le altre viste hanno filtri propri. Aprendo una CVE si vedono tutti i servizi e gli ambienti interessati.",
-  "cveOps.cveScope": "Dettaglio della CVE per tutti i servizi. Gli ambienti riportano le versioni in cui il rilievo compare ancora, anche dopo una decisione.",
+  "cveOps.counts":
+    "Il lavoro conta ogni CVE una volta per servizio, anche se compare in più pacchetti. I rilievi del codice si contano singolarmente.",
+  "cveOps.priority":
+    "Oltre ad alte e critiche, includiamo sempre correzioni disponibili, vulnerabilità sfruttate e rilievi del codice, anche di gravità media o bassa.",
+  "cveOps.navigation":
+    "Le altre viste hanno filtri propri. Aprendo una CVE si vedono tutti i servizi e gli ambienti interessati.",
+  "cveOps.cveScope":
+    "Dettaglio della CVE per tutti i servizi. Gli ambienti riportano le versioni in cui il rilievo compare ancora, anche dopo una decisione.",
   "cveOps.present": "Presente in {env} · {version}",
   "cveOps.rule.sla": "Prima rilevazione del caso con lo SLA più vicino · {at}. Termine SLA · {day}.",
   "cveOps.rule.sample48": "Proposta indicativa di 48 ore dalla prima rilevazione critica del {at}. Termine · {day}.",
@@ -70,5 +81,6 @@ export default {
   "cveOps.initial": "Termine iniziale della campagna · {day}",
   "cveOps.overBy": "Ritardo di {hours} h e {minutes} min.",
   "cveOps.timeLeft": "Restano {hours} h e {minutes} min.",
-  "cveOps.fullScope": "La campagna coordina tutti i servizi interessati dalla CVE e dal pacchetto scelto. L’ora è locale. Puoi cambiare il termine della campagna lasciando invariato lo SLA dei singoli rilievi."
+  "cveOps.fullScope":
+    "La campagna coordina tutti i servizi interessati dalla CVE e dal pacchetto scelto. L’ora è locale. Puoi cambiare il termine della campagna lasciando invariato lo SLA dei singoli rilievi.",
 } satisfies Source;

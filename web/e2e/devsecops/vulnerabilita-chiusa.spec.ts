@@ -4,7 +4,11 @@
 import { test, expect } from "@playwright/test";
 import { apiAs, call, login, uniq } from "../fixtures";
 
-test("vulnerabilità: gravità nel «Da fare», CVE chiusa senza triage e con la versione che l'ha chiusa", async ({ page, playwright, baseURL }) => {
+test("vulnerabilità: gravità nel «Da fare», CVE chiusa senza triage e con la versione che l'ha chiusa", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   test.setTimeout(120_000);
   const tag = Date.now().toString(36).toUpperCase().slice(-5) + Math.floor(Math.random() * 100);
   const digits = tag.replace(/\D/g, "").padEnd(5, "5").slice(0, 5);
@@ -18,32 +22,54 @@ test("vulnerabilità: gravità nel «Da fare», CVE chiusa senza triage e con la
   await call(req, "POST", "/api/v1/architecture/applications/import", {
     csv: `codice;nome;criticita;funzione_critica;classificazione_dati;team;asset\n${code};${name};alta;no;personali;Team ${code};\n`,
   });
-  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", { name: `CI ${code}`, scopes: ["devsecops.write"] });
+  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", {
+    name: `CI ${code}`,
+    scopes: ["devsecops.write"],
+  });
   const ci = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${token}` } });
   const service = { name: svc, repository: `shop/${svc}`, application: code };
   const a = (giorni: number) => new Date(Date.now() - giorni * 86_400_000).toISOString();
-  await call(ci, "POST", "/api/v1/devsecops/releases", { format: "regia.devsecops/v1", service, version: "1.0.0", environment: "prod", at: a(5) });
+  await call(ci, "POST", "/api/v1/devsecops/releases", {
+    format: "regia.devsecops/v1",
+    service,
+    version: "1.0.0",
+    environment: "prod",
+    at: a(5),
+  });
   const trovata = (id: string, severity: string) => ({
     vulnerability: { id, severity, fix: { versions: ["9.9.9"], state: "fixed" } },
     artifact: { name: `lib-${id.slice(-3)}`, version: "1.0.0", type: "npm", purl: `pkg:npm/lib-${id.slice(-3)}@1.0.0` },
   });
   // Prima rilevazione: due CVE, una critica e una alta; poi un nuovo report della stessa versione senza la seconda.
   await call(ci, "POST", "/api/v1/devsecops/vuln-reports", {
-    format: "regia.devsecops/v1", service, version: "1.0.0", scanned_at: a(4),
+    format: "regia.devsecops/v1",
+    service,
+    version: "1.0.0",
+    scanned_at: a(4),
     report: { matches: [trovata(cveAperta, "Critical"), trovata(cveChiusa, "High")] },
   });
   await call(ci, "POST", "/api/v1/devsecops/vuln-reports", {
-    format: "regia.devsecops/v1", service, version: "1.0.0", scanned_at: a(1),
+    format: "regia.devsecops/v1",
+    service,
+    version: "1.0.0",
+    scanned_at: a(1),
     report: { matches: [trovata(cveAperta, "Critical")] },
   });
   await ci.dispose();
   const apps = await call<{ items: { code: string; key: string }[] }>(req, "GET", "/api/v1/architecture/applications");
   const chiave = apps.items.find((x) => x.code === code)!.key;
   await expect
-    .poll(async () => {
-      const r = await call<{ items: { cve: string; stage: string }[] }>(req, "GET", `/api/v1/devsecops/vuln/items?q=${svc}&stage=all`);
-      return r.items.map((i) => `${i.cve}:${i.stage}`).sort();
-    }, { timeout: 20_000 })
+    .poll(
+      async () => {
+        const r = await call<{ items: { cve: string; stage: string }[] }>(
+          req,
+          "GET",
+          `/api/v1/devsecops/vuln/items?q=${svc}&stage=all`,
+        );
+        return r.items.map((i) => `${i.cve}:${i.stage}`).sort();
+      },
+      { timeout: 20_000 },
+    )
     .toEqual([`${cveAperta}:open`, `${cveChiusa}:closed`].sort());
   await req.dispose();
 
@@ -71,7 +97,9 @@ test("vulnerabilità: gravità nel «Da fare», CVE chiusa senza triage e con la
   // --- La CVE ancora aperta dice come si chiude, anche senza correzioni.
   await page.goto(`/devsecops/vulnerabilita?vista=cve&cve=${cveAperta}`);
   const dettaglio = page.getByTestId("dettaglio-cve");
-  await expect(dettaglio.getByTestId("come-si-chiude")).toContainText("Si chiude da sola quando la produzione non ha più la versione");
+  await expect(dettaglio.getByTestId("come-si-chiude")).toContainText(
+    "Si chiude da sola quando la produzione non ha più la versione",
+  );
   await expect(dettaglio.getByTestId("come-si-chiude")).toContainText("Nessuna correzione né richiesta");
   await page.screenshot({ path: "test-results/vuln-cve-aperta.png", fullPage: true });
   await page.setViewportSize({ width: 375, height: 800 });

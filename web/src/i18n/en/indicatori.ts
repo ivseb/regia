@@ -5,9 +5,11 @@ export default {
   "indicatori.nav": "Indicators",
   "indicatori.path": "Governance / Indicators",
   "indicatori.title": "Indicators",
-  "indicatori.intro": "The numbers the organisation chose to keep an eye on, recalculated every hour. Each one says how it is calculated, what the target is and how it trends. When data is missing it says so, instead of pretending all is well.",
+  "indicatori.intro":
+    "The numbers the organisation chose to keep an eye on, recalculated every hour. Each one says how it is calculated, what the target is and how it trends. When data is missing it says so, instead of pretending all is well.",
   "indicatori.vuoto.title": "No indicators",
-  "indicatori.vuoto.text": "Start from the starter pack: ten indicators on requirements, releases, vulnerabilities and projects, with reasonable thresholds to adapt.",
+  "indicatori.vuoto.text":
+    "Start from the starter pack: ten indicators on requirements, releases, vulnerabilities and projects, with reasonable thresholds to adapt.",
   "indicatori.aggiungiPacchetto": "Add the starter pack",
   "indicatori.pacchettoAggiunto": { one: "Added {count} indicator.", other: "Added {count} indicators." },
   "indicatori.pacchettoNiente": "The starter pack is already complete.",
@@ -84,9 +86,11 @@ export default {
 
   "indicatori.cfg.path": "Configuration / Indicators",
   "indicatori.cfg.title": "Indicators",
-  "indicatori.cfg.intro": "Choose what to measure, how it is calculated and when a value becomes a worry. A measure is a ready-made count (requirements, releases, vulnerabilities, projects, a search); a ratio divides two measures.",
+  "indicatori.cfg.intro":
+    "Choose what to measure, how it is calculated and when a value becomes a worry. A measure is a ready-made count (requirements, releases, vulnerabilities, projects, a search); a ratio divides two measures.",
   "indicatori.cfg.indice.t": "Indicators and thresholds",
-  "indicatori.cfg.indice.d": "Starter pack, measures, targets and thresholds of the indicators, and the threshold of the project quality traffic light.",
+  "indicatori.cfg.indice.d":
+    "Starter pack, measures, targets and thresholds of the indicators, and the threshold of the project quality traffic light.",
   "indicatori.cfg.indice.k": "indicators measures thresholds target traffic light quality monitoring metrics KPI",
   "indicatori.cfg.nuovo": "New indicator",
   "indicatori.cfg.crea": "Create the indicator",
@@ -152,7 +156,8 @@ export default {
   "indicatori.cfg.pacchetto.title": "Starter pack",
   "indicatori.cfg.pacchetto.text": "Puts back the missing starter indicators, without touching the ones you changed.",
   "indicatori.cfg.qualita.title": "Project quality traffic light",
-  "indicatori.cfg.qualita.text": "A project is red on quality if its applications have open critical vulnerabilities, or more open blocking defects than the threshold you choose here. With open high vulnerabilities it is amber.",
+  "indicatori.cfg.qualita.text":
+    "A project is red on quality if its applications have open critical vulnerabilities, or more open blocking defects than the threshold you choose here. With open high vulnerabilities it is amber.",
   "indicatori.cfg.qualita.soglia": "Open blocking defects tolerated",
   "indicatori.cfg.qualita.salva": "Save the threshold",
   "indicatori.cfg.soloLettura": "You can see the configuration but not change it.",

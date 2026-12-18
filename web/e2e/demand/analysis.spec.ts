@@ -10,7 +10,10 @@ test("analisi tecnica: cita un asset e apri un impatto", async ({ page, playwrig
   await req.dispose();
   const dm = await apiAs(playwright, baseURL!, "dm");
   await advance(dm.req, id, "Triage", "Valutazione");
-  await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, { estimate_low_cents: 1_000_000, estimate_high_cents: 2_000_000 });
+  await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, {
+    estimate_low_cents: 1_000_000,
+    estimate_high_cents: 2_000_000,
+  });
   await dm.req.dispose();
 
   await login(page, "dm");

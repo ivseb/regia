@@ -46,15 +46,25 @@ export function RunPage({ id }: { id: string }) {
             <RunHeader d={d} done={done} />
             {d.variant && <strong className="break-words bg-sel/40 p-3">{d.variant}</strong>}
             {d.cycle && check.length > 0 && (
-              <div role="status" className="flex max-w-3xl flex-wrap gap-2 border-l-4 border-flag pl-3" data-testid="ambiente-passi">
+              <div
+                role="status"
+                className="flex max-w-3xl flex-wrap gap-2 border-l-4 border-flag pl-3"
+                data-testid="ambiente-passi"
+              >
                 {t("testing.context.mismatch", { env: nomeAmbiente(d.cycle.environment), steps: check.join(", ") })}
-                {d.case && <Link to="/e/$key" params={{ key: d.case.key }} className="text-accent underline">{t("testing.context.review", { key: d.case.key })}</Link>}
+                {d.case && (
+                  <Link to="/e/$key" params={{ key: d.case.key }} className="text-accent underline">
+                    {t("testing.context.review", { key: d.case.key })}
+                  </Link>
+                )}
               </div>
             )}
             {d.preconditions && (
               <div className="flex max-w-3xl items-baseline gap-2 border-l-4 border-rule pl-3">
                 <span className="label">{t("testing.steps.preconditions")}</span>
-                <div className="min-w-0 flex-1"><Markdown text={d.preconditions} /></div>
+                <div className="min-w-0 flex-1">
+                  <Markdown text={d.preconditions} />
+                </div>
               </div>
             )}
             <ol className="m-0 flex max-w-3xl list-none flex-col gap-3 p-0" aria-label={t("testing.steps.title")}>
@@ -94,7 +104,9 @@ function RunHeader({ d, done }: { d: RunView; done: number }) {
             {d.case.key}
           </Link>
         )}
-        {d.case_version != null && <span className="text-[12px] text-muted">{t("testing.steps.version", { n: d.case_version })}</span>}
+        {d.case_version != null && (
+          <span className="text-[12px] text-muted">{t("testing.steps.version", { n: d.case_version })}</span>
+        )}
         <OutcomeTag outcome={d.in_progress ? runOutcome(d.steps) : d.status} />
       </span>
       {d.cycle && (
@@ -102,7 +114,12 @@ function RunHeader({ d, done }: { d: RunView; done: number }) {
           <Link to="/test/cicli/$id" params={{ id: d.cycle.id }}>
             {d.cycle.name}
           </Link>
-          {[d.cycle.application, d.cycle.version && t("testing.cycle.versionShort", { v: d.cycle.version }), d.cycle.environment && nomeAmbiente(d.cycle.environment), d.cycle.change_number]
+          {[
+            d.cycle.application,
+            d.cycle.version && t("testing.cycle.versionShort", { v: d.cycle.version }),
+            d.cycle.environment && nomeAmbiente(d.cycle.environment),
+            d.cycle.change_number,
+          ]
             .filter(Boolean)
             .map((x) => ` · ${x}`)
             .join("")}
@@ -117,7 +134,21 @@ function RunHeader({ d, done }: { d: RunView; done: number }) {
   );
 }
 
-function StepCard({ run, st, focused, onSaved, onBug, onChanged }: { run: RunView; st: RunStep; focused: boolean; onSaved: (r: RunView, next: boolean) => void; onBug: () => void; onChanged: (r: RunView) => void }) {
+function StepCard({
+  run,
+  st,
+  focused,
+  onSaved,
+  onBug,
+  onChanged,
+}: {
+  run: RunView;
+  st: RunStep;
+  focused: boolean;
+  onSaved: (r: RunView, next: boolean) => void;
+  onBug: () => void;
+  onChanged: (r: RunView) => void;
+}) {
   const t = useT();
   const ref = useRef<HTMLLIElement>(null);
   const [actual, setActual] = useState(st.actual);
@@ -131,10 +162,23 @@ function StepCard({ run, st, focused, onSaved, onBug, onChanged }: { run: RunVie
     onSuccess: (r, s) => onSaved(r, !!s.status && s.status !== "failed"),
   });
   const can = run.can.execute;
-  const showActual = can ? open || st.status === "failed" || st.status === "blocked" || actual !== "" : st.actual !== "";
-  const border = st.status === "passed" ? "border-l-ok" : st.status === "failed" ? "border-l-danger" : st.status === "blocked" ? "border-l-flag" : "border-l-hair";
+  const showActual = can
+    ? open || st.status === "failed" || st.status === "blocked" || actual !== ""
+    : st.actual !== "";
+  const border =
+    st.status === "passed"
+      ? "border-l-ok"
+      : st.status === "failed"
+        ? "border-l-danger"
+        : st.status === "blocked"
+          ? "border-l-flag"
+          : "border-l-hair";
   return (
-    <li ref={ref} className={`flex scroll-mt-20 flex-col gap-2 border border-hair border-l-4 p-3 ${border}`} aria-label={t("testing.steps.n", { n: st.position })}>
+    <li
+      ref={ref}
+      className={`flex scroll-mt-20 flex-col gap-2 border border-hair border-l-4 p-3 ${border}`}
+      aria-label={t("testing.steps.n", { n: st.position })}
+    >
       <div className="flex items-baseline gap-2">
         <span className="font-mono text-[12px] font-bold">{t("testing.steps.n", { n: st.position })}</span>
         <span className="ml-auto">
@@ -155,7 +199,11 @@ function StepCard({ run, st, focused, onSaved, onBug, onChanged }: { run: RunVie
         </p>
       )}
       {can && (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label={t("testing.run.stepOutcome", { n: st.position })}>
+        <div
+          className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+          role="group"
+          aria-label={t("testing.run.stepOutcome", { n: st.position })}
+        >
           {BUTTONS.map((b) => (
             <button
               key={b.s}
@@ -203,7 +251,17 @@ function StepCard({ run, st, focused, onSaved, onBug, onChanged }: { run: RunVie
  * Il bug del passo: quello collegato (con «Stacca» se è sbagliato), oppure «Crea il bug» e «Collega un bug che c'è».
  * Vale anche a esecuzione conclusa (è una registrazione in più, non cambia l'esito): lì si offre sui passi falliti o bloccati.
  */
-function BugLine({ run, st, onBug, onChanged }: { run: RunView; st: RunStep; onBug: () => void; onChanged: (r: RunView) => void }) {
+function BugLine({
+  run,
+  st,
+  onBug,
+  onChanged,
+}: {
+  run: RunView;
+  st: RunStep;
+  onBug: () => void;
+  onChanged: (r: RunView) => void;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const [linking, setLinking] = useState(false);
@@ -229,7 +287,12 @@ function BugLine({ run, st, onBug, onChanged }: { run: RunView; st: RunStep; onB
             {st.bug.title}
           </span>
           {run.can.bug && (
-            <button type="button" className="touch-44 text-muted underline hover:text-danger" disabled={unlink.isPending} onClick={() => unlink.mutate()}>
+            <button
+              type="button"
+              className="touch-44 text-muted underline hover:text-danger"
+              disabled={unlink.isPending}
+              onClick={() => unlink.mutate()}
+            >
               {t("testing.run.unlinkBug")}
             </button>
           )}
@@ -255,7 +318,15 @@ function BugLine({ run, st, onBug, onChanged }: { run: RunView; st: RunStep; onB
         >
           <label className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
             <span className="label">{t("testing.run.linkBugPick")}</span>
-            <EntitySelect kind="element" types={["bug"]} className="field" aria-label={t("testing.run.linkBugPick")} value={bug} onChange={setBug} noneLabel={t("testing.run.linkBugNone")} />
+            <EntitySelect
+              kind="element"
+              types={["bug"]}
+              className="field"
+              aria-label={t("testing.run.linkBugPick")}
+              value={bug}
+              onChange={setBug}
+              noneLabel={t("testing.run.linkBugNone")}
+            />
           </label>
           <button className="btn btn-primary min-h-[44px]" disabled={!bug || link.isPending}>
             {t("testing.run.linkBugGo")}
@@ -294,12 +365,17 @@ function Finish({ d, onDone }: { d: RunView; onDone: (r: RunView) => void }) {
     },
   });
   return (
-    <section className="flex max-w-3xl flex-col gap-3 border-t-2 border-rule pt-3" aria-label={t("testing.run.finishTitle")}>
+    <section
+      className="flex max-w-3xl flex-col gap-3 border-t-2 border-rule pt-3"
+      aria-label={t("testing.run.finishTitle")}
+    >
       <SectionTitle>{t("testing.run.finishTitle")}</SectionTitle>
       {d.steps.length > 0 ? (
         <p className="m-0">
           {t("testing.run.computed")} <OutcomeTag outcome={computed} />
-          {pending > 0 && <span className="ml-2 text-[12.5px] text-flag">{t("testing.run.pending", { count: pending })}</span>}
+          {pending > 0 && (
+            <span className="ml-2 text-[12.5px] text-flag">{t("testing.run.pending", { count: pending })}</span>
+          )}
         </p>
       ) : (
         <label className="flex max-w-xs flex-col gap-1">
@@ -316,11 +392,21 @@ function Finish({ d, onDone }: { d: RunView; onDone: (r: RunView) => void }) {
       )}
       <label className="flex flex-col gap-1">
         <span className="label">{t("testing.run.notes")}</span>
-        <textarea className="field min-h-[3rem]" maxLength={20000} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <textarea
+          className="field min-h-[3rem]"
+          maxLength={20000}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+        />
       </label>
       <ErrorNote error={finish.error ?? abort.error} />
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn btn-primary min-h-[44px]" disabled={finish.isPending || (d.steps.length === 0 && !status)} onClick={() => finish.mutate()}>
+        <button
+          type="button"
+          className="btn btn-primary min-h-[44px]"
+          disabled={finish.isPending || (d.steps.length === 0 && !status)}
+          onClick={() => finish.mutate()}
+        >
           {t("testing.run.finish")}
         </button>
         <button type="button" className="btn min-h-[44px]" disabled={abort.isPending} onClick={() => abort.mutate()}>
@@ -334,12 +420,20 @@ function Finish({ d, onDone }: { d: RunView; onDone: (r: RunView) => void }) {
 function Concluded({ d }: { d: RunView }) {
   const t = useT();
   return (
-    <section className="flex max-w-3xl flex-col gap-1 border-t-2 border-rule pt-3" aria-label={t("testing.run.concluded")}>
+    <section
+      className="flex max-w-3xl flex-col gap-1 border-t-2 border-rule pt-3"
+      aria-label={t("testing.run.concluded")}
+    >
       <SectionTitle>{t("testing.run.concluded")}</SectionTitle>
       <p className="m-0">
         <OutcomeTag outcome={d.status} />{" "}
         <span className="text-[12.5px] text-muted">
-          {[d.tester, d.executed_at && date(d.executed_at), d.duration_seconds != null && t("testing.run.duration", { m: Math.max(1, Math.round(d.duration_seconds / 60)) })]
+          {[
+            d.tester,
+            d.executed_at && date(d.executed_at),
+            d.duration_seconds != null &&
+              t("testing.run.duration", { m: Math.max(1, Math.round(d.duration_seconds / 60)) }),
+          ]
             .filter(Boolean)
             .join(" · ")}
         </span>
@@ -373,14 +467,18 @@ function AfterRun({ d, cycleId }: { d: RunView; cycleId: string }) {
   const c = useQuery({ queryKey: ["testing", "cycle", cycleId], queryFn: () => testingApi.cycle(cycleId) });
   const items = c.data?.items ?? [];
   const here = items.findIndex((it) => it.id === d.item_id);
-  const todo = (it: (typeof items)[number]) => !!it.case_id && it.id !== d.item_id && (it.status === "no_run" || it.status === "not_completed" || !!it.open_run_id);
+  const todo = (it: (typeof items)[number]) =>
+    !!it.case_id &&
+    it.id !== d.item_id &&
+    (it.status === "no_run" || it.status === "not_completed" || !!it.open_run_id);
   const next = items.slice(here + 1).find(todo) ?? items.slice(0, Math.max(here, 0)).find(todo);
   return (
     <div className="mt-2 flex flex-wrap items-center gap-3" data-testid="dopo-esecuzione">
       {c.data?.can.execute && c.data.status === "open" && next && (
         <span className="flex flex-wrap items-center gap-2">
           <span className="text-[13px]">
-            {t("testing.run.nextCase")} <span className="font-mono">{next.case_key}</span> {next.case_title} {next.variant}
+            {t("testing.run.nextCase")} <span className="font-mono">{next.case_key}</span> {next.case_title}{" "}
+            {next.variant}
           </span>
           <StartButton itemId={next.id} resume={!!next.open_run_id} small={false} />
         </span>
@@ -393,15 +491,33 @@ function AfterRun({ d, cycleId }: { d: RunView; cycleId: string }) {
   );
 }
 
-function BugDialog({ run, st, onClose, onDone }: { run: RunView; st: RunStep; onClose: () => void; onDone: (r: RunView) => void }) {
+function BugDialog({
+  run,
+  st,
+  onClose,
+  onDone,
+}: {
+  run: RunView;
+  st: RunStep;
+  onClose: () => void;
+  onDone: (r: RunView) => void;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const [space, setSpace] = useState(run.bug_spaces[0] ?? "");
-  const [priority, setPriority] = useState(run.bug_priorities.find((p) => /alta|high/i.test(p)) ?? run.bug_priorities[0] ?? "");
+  const [priority, setPriority] = useState(
+    run.bug_priorities.find((p) => /alta|high/i.test(p)) ?? run.bug_priorities[0] ?? "",
+  );
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
   const m = useMutation({
-    mutationFn: () => testingApi.bugFromStep(run.id, st.position, { space, priority: priority || undefined, title: title.trim() || undefined, notes: notes.trim() || undefined }),
+    mutationFn: () =>
+      testingApi.bugFromStep(run.id, st.position, {
+        space,
+        priority: priority || undefined,
+        title: title.trim() || undefined,
+        notes: notes.trim() || undefined,
+      }),
     onSuccess: (r) => {
       onDone(r);
       void qc.invalidateQueries({ queryKey: ["testing", "cycle"] });
@@ -434,7 +550,13 @@ function BugDialog({ run, st, onClose, onDone }: { run: RunView; st: RunStep; on
         )}
         <label className="flex flex-col gap-1">
           <span className="label">{t("testing.bugDialog.titleField")}</span>
-          <input className="field" maxLength={500} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("testing.bugDialog.titleHint", { case: run.case?.title ?? "", n: st.position })} />
+          <input
+            className="field"
+            maxLength={500}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder={t("testing.bugDialog.titleHint", { case: run.case?.title ?? "", n: st.position })}
+          />
         </label>
         {run.bug_priorities.length > 0 && (
           <label className="flex flex-col gap-1">

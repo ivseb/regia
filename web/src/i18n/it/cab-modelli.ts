@@ -5,7 +5,8 @@ export default {
   "cab.nav": "Modelli standard",
   "cab.path": "Configurazione · Change",
   "cab.indice.t": "Modelli di change standard",
-  "cab.indice.d": "Quando un change è standard e si autorizza da solo: condizione, finestra, scadenza e campione, approvati dal CAB.",
+  "cab.indice.d":
+    "Quando un change è standard e si autorizza da solo: condizione, finestra, scadenza e campione, approvati dal CAB.",
   "cab.indice.k": "change standard modello CAB autorizzazione finestra scadenza campione",
   "cab.fascicolo": "Fascicolo del change",
   "cab.scopo.decisione": "Da decidere",
@@ -37,11 +38,13 @@ export default {
   "cab.azione.revoca.rejected": "Mantieni il modello",
   "cab.azione.revoca.deferred": "Rinvia",
   "cab.organo.automatico": "Ordine del giorno composto da Regia",
-  "cab.organo.automaticoAiuto": "Ogni passo in attesa dell'organo entra nella prossima seduta; alla convocazione si aggiungono revisioni, revoche e campione.",
+  "cab.organo.automaticoAiuto":
+    "Ogni passo in attesa dell'organo entra nella prossima seduta; alla convocazione si aggiungono revisioni, revoche e campione.",
   "cab.organo.campione": "Change a campione per seduta",
   "cab.organo.campioneAiuto": "Da 0 a 50: quanti change autorizzati da un modello si controllano a ogni seduta.",
   "cab.modelli.title": "Modelli di change standard",
-  "cab.modelli.intro": "Un modello dice quando un change è standard: una condizione sui suoi dati, una finestra, una scadenza e quanti change rivedere a campione. Lo approva il CAB; finché è approvato e non scaduto, i change che lo rispettano si autorizzano senza riunione.",
+  "cab.modelli.intro":
+    "Un modello dice quando un change è standard: una condizione sui suoi dati, una finestra, una scadenza e quanti change rivedere a campione. Lo approva il CAB; finché è approvato e non scaduto, i change che lo rispettano si autorizzano senza riunione.",
   "cab.modelli.nuovo": "Nuovo modello",
   "cab.modelli.vuoto.title": "Nessun modello",
   "cab.modelli.vuoto.text": "Crea il primo modello standard: lo scrivi in bozza e poi lo mandi al CAB.",

@@ -2,7 +2,8 @@
 import type { Source } from "../types";
 
 export default {
-  "pannelli.ril.intro": "A release gathers what goes out together, even a single component. Approved and installed are two different moments.",
+  "pannelli.ril.intro":
+    "A release gathers what goes out together, even a single component. Approved and installed are two different moments.",
   "pannelli.ril.vuoto": "No release in preparation. They show up on their own when a pipeline reports a new version.",
   "pannelli.ril.componenti": { one: "one component", other: "{count} components" },
   "pannelli.ril.change": "Change",
@@ -50,8 +51,14 @@ export default {
   "pannelli.ril.stato.approvare.breve": "to approve",
   "pannelli.ril.stato.installare": "Approved, to install in production.",
   "pannelli.ril.stato.installare.breve": "to install",
-  "pannelli.ril.att.indietro": { one: "Goes back to a version older than the one in production: {names}.", other: "Go back to versions older than the ones in production: {names}." },
-  "pannelli.ril.att.gravi": { one: "Brings more serious vulnerabilities than before: {names}.", other: "Bring more serious vulnerabilities than before: {names}." },
+  "pannelli.ril.att.indietro": {
+    one: "Goes back to a version older than the one in production: {names}.",
+    other: "Go back to versions older than the ones in production: {names}.",
+  },
+  "pannelli.ril.att.gravi": {
+    one: "Brings more serious vulnerabilities than before: {names}.",
+    other: "Bring more serious vulnerabilities than before: {names}.",
+  },
   "pannelli.ril.indietro": "Goes back: production runs {from}",
   "pannelli.ril.piu_gravi": { one: "one more serious", other: "{count} more serious" },
   "pannelli.ril.certificato_per": "Certified on {day}{by} for {versions}",
@@ -72,10 +79,12 @@ export default {
   "pannelli.ril.asset.che_cosa": "What goes out",
   "pannelli.ril.asset.una": "A single application",
   "pannelli.ril.asset.piu": "Several applications together (an asset)",
-  "pannelli.ril.asset.aiuto": "One change number and one date for all of them. Each has its own version; the ones that do not go out stay on record. Regia ticks those that already have a version ready.",
+  "pannelli.ril.asset.aiuto":
+    "One change number and one date for all of them. Each has its own version; the ones that do not go out stay on record. Regia ticks those that already have a version ready.",
   "pannelli.ril.asset.asset": "Asset: the group of applications released together",
   "pannelli.ril.asset.cerca": "Search the asset by name…",
-  "pannelli.ril.asset.change_o": "The change number or the request is needed. With the request alone, the number is its key.",
+  "pannelli.ril.asset.change_o":
+    "The change number or the request is needed. With the request alone, the number is its key.",
   "pannelli.ril.asset.vuoto": "This asset has no applications yet. They are added from its page.",
   "pannelli.ril.asset.col.esce": "Goes out",
   "pannelli.ril.asset.col.gira": "Running now",
@@ -86,13 +95,18 @@ export default {
   "pannelli.ril.asset.condivisa": "Shared with other assets",
   "pannelli.ril.asset.resta_fuori": "Left out",
   "pannelli.ril.asset.arrivata": "Already arrived from the pipeline",
-  "pannelli.ril.asset.escono": { zero: "Nothing goes out", one: "One component goes out", other: "{count} components go out" },
+  "pannelli.ril.asset.escono": {
+    zero: "Nothing goes out",
+    one: "One component goes out",
+    other: "{count} components go out",
+  },
   "pannelli.ril.asset.fuori": { zero: "none left out", one: "one left out", other: "{count} left out" },
   "pannelli.ril.asset.manca_versione": "The version of {names} is missing. If it does not go out, untick it.",
   "pannelli.ril.asset.salva": "Save changes",
   "pannelli.ril.asset.tolta": "Removed from the release",
   "pannelli.ril.asset.annulla": "Cancel this release",
-  "pannelli.ril.asset.annulla_nota": "Versions that already arrived stay where they are. The others are no longer expected.",
+  "pannelli.ril.asset.annulla_nota":
+    "Versions that already arrived stay where they are. The others are no longer expected.",
   "pannelli.ril.certificato": "Certified on {day}{by}",
   "pannelli.ril.certificato_da": " by {by}",
   "pannelli.ril.prove_accettate": "It went ahead anyway: certified on {day}{by}.",
@@ -110,7 +124,8 @@ export default {
   "pannelli.ril.fermo.commit": "Changes waiting",
   "pannelli.ril.fermo.del": "of {day}",
   "pannelli.ril.certificazioni": "Signed certifications",
-  "pannelli.ril.certificazioni.nota": "They state what evidence there was on the day of signing. They no longer change.",
+  "pannelli.ril.certificazioni.nota":
+    "They state what evidence there was on the day of signing. They no longer change.",
   "pannelli.ril.certificazioni.pianificata": "(planned)",
   "pannelli.ril.certificazioni.vuoto": "No signed certifications.",
   "pannelli.ril.certificazioni.versioni": "Versions",

@@ -34,9 +34,17 @@ function inline(text: string, mentions: Mention[], k: string): ReactNode[] {
     const key = `${k}-${i++}`;
     const [all, mention, code, bold, italic, link, url, elKey] = m;
     if (mention) {
-      out.push(<span key={key} className="font-semibold text-accent">{mention}</span>);
+      out.push(
+        <span key={key} className="font-semibold text-accent">
+          {mention}
+        </span>,
+      );
     } else if (code) {
-      out.push(<code key={key} className="bg-sel px-1 font-mono text-[12.5px]">{code.slice(1, -1)}</code>);
+      out.push(
+        <code key={key} className="bg-sel px-1 font-mono text-[12.5px]">
+          {code.slice(1, -1)}
+        </code>,
+      );
     } else if (bold) {
       out.push(<strong key={key}>{inline(bold.slice(2, -2), mentions, key)}</strong>);
     } else if (italic) {
@@ -56,7 +64,13 @@ function inline(text: string, mentions: Mention[], k: string): ReactNode[] {
       );
     } else if (url) {
       out.push(
-        <a key={key} href={url} target="_blank" rel="noopener noreferrer nofollow" className="break-all text-accent underline">
+        <a
+          key={key}
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer nofollow"
+          className="break-all text-accent underline"
+        >
           {url}
         </a>,
       );
@@ -100,7 +114,10 @@ export function Markdown({ text, mentions = [] }: { text: string; mentions?: Men
       while (i < lines.length && !/^```/.test(lines[i])) code.push(lines[i++]);
       i++;
       blocks.push(
-        <pre key={k} className="m-0 overflow-x-auto border-l-2 border-rule py-1 pl-3 font-mono text-[12.5px] leading-relaxed">
+        <pre
+          key={k}
+          className="m-0 overflow-x-auto border-l-2 border-rule py-1 pl-3 font-mono text-[12.5px] leading-relaxed"
+        >
           <code>{code.join("\n")}</code>
         </pre>,
       );
@@ -118,7 +135,17 @@ export function Markdown({ text, mentions = [] }: { text: string; mentions?: Men
       }
       const cls = `m-0 flex flex-col gap-0.5 pl-5 ${ordered ? "list-decimal" : "list-disc"}`;
       const lis = items.map((it, j) => <li key={j}>{inline(it, mentions, `${k}-${j}`)}</li>);
-      blocks.push(ordered ? <ol key={k} className={cls}>{lis}</ol> : <ul key={k} className={cls}>{lis}</ul>);
+      blocks.push(
+        ordered ? (
+          <ol key={k} className={cls}>
+            {lis}
+          </ol>
+        ) : (
+          <ul key={k} className={cls}>
+            {lis}
+          </ul>
+        ),
+      );
       continue;
     }
     if (/^>\s?/.test(line)) {
@@ -136,7 +163,13 @@ export function Markdown({ text, mentions = [] }: { text: string; mentions?: Men
       continue;
     }
     const para: string[] = [];
-    while (i < lines.length && lines[i].trim() !== "" && !/^```/.test(lines[i]) && !LIST.test(lines[i]) && !/^>\s?/.test(lines[i])) {
+    while (
+      i < lines.length &&
+      lines[i].trim() !== "" &&
+      !/^```/.test(lines[i]) &&
+      !LIST.test(lines[i]) &&
+      !/^>\s?/.test(lines[i])
+    ) {
       para.push(lines[i++]);
     }
     blocks.push(

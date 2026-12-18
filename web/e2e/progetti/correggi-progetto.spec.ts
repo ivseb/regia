@@ -5,9 +5,16 @@
 import { test, expect } from "@playwright/test";
 import { apiAs, call, login, uniq } from "../fixtures";
 
-test("progetto avviato per errore: conferma dell'avvio, correzione da «Altro», ripresa dalla fase giusta", async ({ page, playwright, baseURL }) => {
+test("progetto avviato per errore: conferma dell'avvio, correzione da «Altro», ripresa dalla fase giusta", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const prj = await call<{ key: string }>(req, "POST", "/api/v1/projects", { title: uniq("Avviato per errore"), template: "mixed" });
+  const prj = await call<{ key: string }>(req, "POST", "/api/v1/projects", {
+    title: uniq("Avviato per errore"),
+    template: "mixed",
+  });
 
   await login(page, "admin");
   await page.goto(`/e/${prj.key}`);

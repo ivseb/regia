@@ -14,12 +14,34 @@ test("regola «requisito»: proposto nella valutazione, vero alla chiusura", asy
   const reqTitle = uniq("Autenticazione a più fattori");
   const definition = {
     name: `Modello ${sfx}`,
-    sections: [{ key: "generale", title: "Generale", questions: [{ key: "mfa", label: "MFA attiva per gli accessi?", type: "yes_no", required: true }] }],
-    derivations: [{ key: "r_mfa", when: "mfa: no", kind: "requirement", title: reqTitle, text: "Attivare la MFA per tutti gli accessi amministrativi.", category: "Identità" }],
+    sections: [
+      {
+        key: "generale",
+        title: "Generale",
+        questions: [{ key: "mfa", label: "MFA attiva per gli accessi?", type: "yes_no", required: true }],
+      },
+    ],
+    derivations: [
+      {
+        key: "r_mfa",
+        when: "mfa: no",
+        kind: "requirement",
+        title: reqTitle,
+        text: "Attivare la MFA per tutti gli accessi amministrativi.",
+        category: "Identità",
+      },
+    ],
   };
   await call(admin, "PUT", `/api/v1/review-config/templates/${tplKey}/draft`, { definition, notes: "e2e" });
   await call(admin, "POST", `/api/v1/review-config/templates/${tplKey}/publish`, { notes: "v1" });
-  const type = await call(admin, "POST", "/api/v1/review-config/types", { key: typeKey, name: typeName, team: "compliance", scope: "request", template_key: tplKey, mandatory: false });
+  const type = await call(admin, "POST", "/api/v1/review-config/types", {
+    key: typeKey,
+    name: typeName,
+    team: "compliance",
+    scope: "request",
+    template_key: tplKey,
+    mandatory: false,
+  });
   await admin.dispose();
 
   const { req } = await apiAs(playwright, baseURL!, "richiedente");
@@ -34,7 +56,10 @@ test("regola «requisito»: proposto nella valutazione, vero alla chiusura", asy
   await login(page, "dm");
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto(`/valutazioni/${rk}`);
-  await page.getByRole("radiogroup", { name: /MFA attiva/ }).getByRole("radio", { name: "No" }).click();
+  await page
+    .getByRole("radiogroup", { name: /MFA attiva/ })
+    .getByRole("radio", { name: "No" })
+    .click();
   const proposals = page.getByTestId("requirement-proposals");
   await expect(proposals).toBeVisible();
   await expect(proposals.getByText("Requisiti proposti dalle risposte")).toBeVisible();

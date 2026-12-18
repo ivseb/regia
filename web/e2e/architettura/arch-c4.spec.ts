@@ -10,7 +10,10 @@ const SHOTS = "test-results/schermate/arch-c4";
 let TENANT = "";
 
 async function foto(page: Page, nome: string) {
-  for (const [w, h] of [[1400, 900], [375, 800]] as const) {
+  for (const [w, h] of [
+    [1400, 900],
+    [375, 800],
+  ] as const) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${SHOTS}/${nome}-${w}.png`, fullPage: true });
@@ -29,7 +32,9 @@ test.describe("Diagrammi C4", () => {
     await platform.dispose();
     const { req } = await apiAs(playwright, baseURL!, "admin", TENANT);
     await call(req, "PUT", "/api/v1/tenant/modules", { modules: { architecture: true, demand: true } });
-    const mod = ["Anagrafe", "Fatture", "Ordini", "Magazzino", "Spedizioni", "Resi", "Contabilità"].map((n, i) => `M${i};${n};media;no;Web;Piattaforma vendite`);
+    const mod = ["Anagrafe", "Fatture", "Ordini", "Magazzino", "Spedizioni", "Resi", "Contabilità"].map(
+      (n, i) => `M${i};${n};media;no;Web;Piattaforma vendite`,
+    );
     await call(req, "POST", "/api/v1/architecture/applications/import", {
       csv:
         "codice;nome;criticita;funzione_critica;team;asset\n" +
@@ -38,11 +43,17 @@ test.describe("Diagrammi C4", () => {
         mod.join("\n") +
         "\n",
     });
-    await call(req, "POST", "/api/v1/architecture/technologies", { name: "PostgreSQL", version: "16", category: "Database" });
+    await call(req, "POST", "/api/v1/architecture/technologies", {
+      name: "PostgreSQL",
+      version: "16",
+      category: "Database",
+    });
     await req.dispose();
   });
 
-  test("modulo a due strade: livelli non ammessi disattivati, genera il container dell'applicazione", async ({ page }) => {
+  test("modulo a due strade: livelli non ammessi disattivati, genera il container dell'applicazione", async ({
+    page,
+  }) => {
     await login(page, "admin", TENANT);
     await page.goto("/architettura/diagrammi");
     await expect(page.getByRole("heading", { name: "Genera da un'applicazione o da un asset" })).toBeVisible();
@@ -72,13 +83,17 @@ test.describe("Diagrammi C4", () => {
     await page.goto("/architettura/diagrammi");
     await page.getByRole("button", { name: "Genera il diagramma" }).click();
     await expect(page.getByText("Scegli un'applicazione o un asset logico dall'elenco.")).toBeVisible();
-    await scegli(page.getByRole("combobox", { name: "Applicazione o asset" }), /Piattaforma vendite/, { cerca: "Piattaforma" });
+    await scegli(page.getByRole("combobox", { name: "Applicazione o asset" }), /Piattaforma vendite/, {
+      cerca: "Piattaforma",
+    });
     await expect(page.getByRole("radio", { name: /Container/ })).toBeDisabled();
     await expect(page.getByText(/si genera da un'applicazione/)).toBeVisible();
     await expect(page.getByRole("radio", { name: /Componenti/ })).toBeEnabled();
   });
 
-  test("diagramma povero: il riquadro dice cosa manca; si aggiunge un sistema collegato e compare la freccia", async ({ page }) => {
+  test("diagramma povero: il riquadro dice cosa manca; si aggiunge un sistema collegato e compare la freccia", async ({
+    page,
+  }) => {
     await login(page, "admin", TENANT);
     await page.goto("/architettura/diagrammi");
     await scegli(page.getByRole("combobox", { name: "Applicazione o asset" }), /Applicazione sola/, { cerca: "sola" });
@@ -88,9 +103,14 @@ test.describe("Diagrammi C4", () => {
 
     const fonti = page.getByTestId("c4-fonti");
     await expect(fonti).toHaveAttribute("open", "");
-    await expect(fonti.getByText(/Il diagramma è povero perché nel catalogo mancano questi dati, non perché è rotto/)).toBeVisible();
-    for (const f of ["deps", "services", "databases", "assets"]) await expect(fonti.locator(`[data-fonte=${f}]`)).toHaveAttribute("data-count", "0");
-    await expect(fonti.getByText("Nessun database: si indicano tra le tecnologie dell'applicazione, con categoria database.")).toBeVisible();
+    await expect(
+      fonti.getByText(/Il diagramma è povero perché nel catalogo mancano questi dati, non perché è rotto/),
+    ).toBeVisible();
+    for (const f of ["deps", "services", "databases", "assets"])
+      await expect(fonti.locator(`[data-fonte=${f}]`)).toHaveAttribute("data-count", "0");
+    await expect(
+      fonti.getByText("Nessun database: si indicano tra le tecnologie dell'applicazione, con categoria database."),
+    ).toBeVisible();
     await expect(page.getByRole("img", { name: /2 riquadri, 1 frecce/ })).toBeVisible();
     await foto(page, "povero");
 
@@ -111,7 +131,11 @@ test.describe("Diagrammi C4", () => {
     await foto(page, "dopo-aggiunta");
 
     // La dipendenza è nel catalogo, non solo nel disegno.
-    const deps = await call<{ items: { source: string; target: string }[] }>(page.request, "GET", "/api/v1/architecture/relations?category=dependency");
+    const deps = await call<{ items: { source: string; target: string }[] }>(
+      page.request,
+      "GET",
+      "/api/v1/architecture/relations?category=dependency",
+    );
     expect(deps.items.length).toBeGreaterThanOrEqual(1);
 
     // Un database dal catalogo delle tecnologie.
@@ -127,7 +151,9 @@ test.describe("Diagrammi C4", () => {
   test("componenti: i moduli stanno su più righe, mai più di tre per riga", async ({ page }) => {
     await login(page, "admin", TENANT);
     await page.goto("/architettura/diagrammi");
-    await scegli(page.getByRole("combobox", { name: "Applicazione o asset" }), /Piattaforma vendite/, { cerca: "Piattaforma" });
+    await scegli(page.getByRole("combobox", { name: "Applicazione o asset" }), /Piattaforma vendite/, {
+      cerca: "Piattaforma",
+    });
     await page.getByRole("radio", { name: /Componenti/ }).check();
     await page.getByRole("button", { name: "Genera il diagramma" }).click();
     await expect(page.getByRole("img", { name: /Diagramma C4 Componenti/ })).toBeVisible();

@@ -5,7 +5,8 @@ import type { Source } from "../types";
 export default {
   "usabilita.c5.modelli.path": "Impostazioni / Organizzazione",
   "usabilita.c5.modelli.title": "Modelli comuni dei documenti",
-  "usabilita.c5.modelli.intro": "I modelli di pagina che valgono in tutti gli spazi. Ogni spazio può aggiungerne di suoi dalle sue impostazioni.",
+  "usabilita.c5.modelli.intro":
+    "I modelli di pagina che valgono in tutti gli spazi. Ogni spazio può aggiungerne di suoi dalle sue impostazioni.",
   "usabilita.c5.req.sceltaControllo": "Scegli il controllo della pipeline",
   "usabilita.c5.audit.tipo.approval_step": "Passo di approvazione",
   "usabilita.c5.audit.tipo.approval_request": "Approvazione",
@@ -145,8 +146,10 @@ export default {
   "usabilita.c5.audit.campo.four_eyes": "Quattro occhi",
   "usabilita.c5.audit.si": "sì",
   "usabilita.c5.audit.no": "no",
-  "usabilita.c5.cosaFare.approva.h": "Soglie, passi ed esiti di tutti gli iter in un posto solo: richieste, progetti, budget, trasferimenti, eccezioni.",
-  "usabilita.c5.cosaFare.azDomanda.h": "In poche domande, con l'anteprima. I modelli interi stanno in Valutazioni → Modelli.",
+  "usabilita.c5.cosaFare.approva.h":
+    "Soglie, passi ed esiti di tutti gli iter in un posto solo: richieste, progetti, budget, trasferimenti, eccezioni.",
+  "usabilita.c5.cosaFare.azDomanda.h":
+    "In poche domande, con l'anteprima. I modelli interi stanno in Valutazioni → Modelli.",
   "usabilita.c5.cosaFare.azCampo.h": "In poche domande, con l'anteprima. Si fa anche da Campi, aprendo il campo.",
   "usabilita.c5.cosaFare.azNorma.h": "Per una regola che vale per più applicazioni: Conformità → Regole.",
 } satisfies Source;

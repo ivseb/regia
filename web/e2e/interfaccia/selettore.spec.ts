@@ -19,7 +19,14 @@ test.beforeAll(async ({ playwright, baseURL }) => {
         .filter((i) => i <= N)
         .map(async (i) => {
           const r = await req.post("/api/v1/admin/members", {
-            data: { email: `${nome(i).toLowerCase().replace(/\s+/g, ".")}@selettore.test`, display_name: nome(i), member_type: "standard", mode: "create", role_ids: [], group_ids: [] },
+            data: {
+              email: `${nome(i).toLowerCase().replace(/\s+/g, ".")}@selettore.test`,
+              display_name: nome(i),
+              member_type: "standard",
+              mode: "create",
+              role_ids: [],
+              group_ids: [],
+            },
           });
           expect([201, 409], `creazione di ${nome(i)}: ${r.status()}`).toContain(r.status());
         }),
@@ -38,7 +45,9 @@ function spiaMembri(page: Page) {
   return urls;
 }
 
-test("persona tra molte: niente richieste finché non si apre, ricerca sul server con limite, tastiera e recenti", async ({ page }) => {
+test("persona tra molte: niente richieste finché non si apre, ricerca sul server con limite, tastiera e recenti", async ({
+  page,
+}) => {
   await login(page, "dm");
   const urls = spiaMembri(page);
   await page.goto("/richieste/nuova");
@@ -115,7 +124,11 @@ test("persona tra molte: nessun risultato e ricerca per parte del nome", async (
   await expect(page.getByRole("option")).toHaveCount(10); // 050..059
 });
 
-test("scelta multipla a chip: aggiunge dalla ricerca, toglie con la ×, salva", async ({ page, playwright, baseURL }) => {
+test("scelta multipla a chip: aggiunge dalla ricerca, toglie con la ×, salva", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const fname = uniq("Revisori");
   const fkey = fname.toLowerCase().replace(/[^a-z0-9]+/g, "_");
@@ -128,7 +141,10 @@ test("scelta multipla a chip: aggiunge dalla ricerca, toglie con la ×, salva", 
   await login(page, "admin");
   await page.goto(`/e/${key}`);
   await page.getByRole("button", { name: `Modifica ${fname}` }).click();
-  const form = page.locator("form").filter({ has: page.getByRole("button", { name: "Salva", exact: true }) }).first();
+  const form = page
+    .locator("form")
+    .filter({ has: page.getByRole("button", { name: "Salva", exact: true }) })
+    .first();
   const scelta = form.getByRole("combobox");
   for (const i of [12, 34]) {
     await scelta.click();

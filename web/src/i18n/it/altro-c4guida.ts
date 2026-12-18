@@ -4,21 +4,34 @@ import type { Source } from "../types";
 
 export default {
   "altro.c4g.src.title": "Da dove vengono i riquadri",
-  "altro.c4g.src.intro": "Il diagramma non si disegna: Regia lo ricava dal catalogo. Ogni riga dice quanti dati ha trovato per questo livello.",
-  "altro.c4g.src.poor": "Il diagramma è povero perché nel catalogo mancano questi dati, non perché è rotto. Aggiungili e i riquadri compaiono da soli.",
+  "altro.c4g.src.intro":
+    "Il diagramma non si disegna: Regia lo ricava dal catalogo. Ogni riga dice quanti dati ha trovato per questo livello.",
+  "altro.c4g.src.poor":
+    "Il diagramma è povero perché nel catalogo mancano questi dati, non perché è rotto. Aggiungili e i riquadri compaiono da soli.",
   "altro.c4g.src.summary": "{count} fonti vuote su {total}",
   "altro.c4g.src.summaryOk": "tutte le fonti hanno dati",
-  "altro.c4g.src.deps": {"one": "{count} dipendenza con altri sistemi", "other": "{count} dipendenze con altri sistemi"},
-  "altro.c4g.src.depsComp": {"one": "{count} dipendenza tra i componenti o con altri sistemi", "other": "{count} dipendenze tra i componenti o con altri sistemi"},
-  "altro.c4g.src.services": {"one": "{count} servizio DevSecOps", "other": "{count} servizi DevSecOps"},
-  "altro.c4g.src.databases": {"one": "{count} database", "other": "{count} database"},
-  "altro.c4g.src.tech": {"one": "{count} altra tecnologia", "other": "{count} altre tecnologie"},
-  "altro.c4g.src.assets": {"one": "{count} asset logico di cui fa parte", "other": "{count} asset logici di cui fa parte"},
-  "altro.c4g.src.modules": {"one": "{count} applicazione che compone l'asset", "other": "{count} applicazioni che compongono l'asset"},
+  "altro.c4g.src.deps": { one: "{count} dipendenza con altri sistemi", other: "{count} dipendenze con altri sistemi" },
+  "altro.c4g.src.depsComp": {
+    one: "{count} dipendenza tra i componenti o con altri sistemi",
+    other: "{count} dipendenze tra i componenti o con altri sistemi",
+  },
+  "altro.c4g.src.services": { one: "{count} servizio DevSecOps", other: "{count} servizi DevSecOps" },
+  "altro.c4g.src.databases": { one: "{count} database", other: "{count} database" },
+  "altro.c4g.src.tech": { one: "{count} altra tecnologia", other: "{count} altre tecnologie" },
+  "altro.c4g.src.assets": {
+    one: "{count} asset logico di cui fa parte",
+    other: "{count} asset logici di cui fa parte",
+  },
+  "altro.c4g.src.modules": {
+    one: "{count} applicazione che compone l'asset",
+    other: "{count} applicazioni che compongono l'asset",
+  },
   "altro.c4g.src.zeroDeps": "Nessuna dipendenza: senza, il diagramma non ha sistemi esterni né frecce tra i sistemi.",
   "altro.c4g.src.zeroDepsComp": "Nessuna dipendenza: i componenti restano senza frecce.",
-  "altro.c4g.src.zeroServices": "Nessun servizio: i repository e le pipeline dell'applicazione non compaiono come riquadri.",
-  "altro.c4g.src.zeroDatabases": "Nessun database: si indicano tra le tecnologie dell'applicazione, con categoria database.",
+  "altro.c4g.src.zeroServices":
+    "Nessun servizio: i repository e le pipeline dell'applicazione non compaiono come riquadri.",
+  "altro.c4g.src.zeroDatabases":
+    "Nessun database: si indicano tra le tecnologie dell'applicazione, con categoria database.",
   "altro.c4g.src.zeroTech": "Nessuna tecnologia: non si legge sul riquadro con che cosa è fatta.",
   "altro.c4g.src.zeroAssets": "Non fa parte di alcun asset logico.",
   "altro.c4g.src.zeroModules": "L'asset non ha applicazioni: senza non ci sono componenti da disegnare.",
@@ -27,7 +40,8 @@ export default {
   "altro.c4g.src.goTech": "Catalogo delle tecnologie",
   "altro.c4g.src.goElement": "Apri la scheda",
   "altro.c4g.add.title": "Aggiungi dal catalogo",
-  "altro.c4g.add.help": "Quello che aggiungi qui entra nel catalogo, non solo in questo disegno: il diagramma si ricalcola subito.",
+  "altro.c4g.add.help":
+    "Quello che aggiungi qui entra nel catalogo, non solo in questo disegno: il diagramma si ricalcola subito.",
   "altro.c4g.add.openLink": "Aggiungi un sistema collegato",
   "altro.c4g.add.openTech": "Aggiungi un database o una tecnologia",
   "altro.c4g.add.close": "Chiudi",
@@ -53,11 +67,13 @@ export default {
   "altro.c4g.tech.help": "I database sono le tecnologie di categoria «database»: compaiono come riquadro a parte.",
   "altro.c4g.tech.submit": "Aggiungi all'applicazione",
   "altro.c4g.tech.done": "Tecnologia aggiunta: il diagramma è stato ricalcolato.",
-  "altro.c4g.tech.empty": "Il catalogo delle tecnologie è vuoto. Crea prima la tecnologia (per esempio un database, con categoria «database»).",
+  "altro.c4g.tech.empty":
+    "Il catalogo delle tecnologie è vuoto. Crea prima la tecnologia (per esempio un database, con categoria «database»).",
   "altro.c4g.tech.allUsed": "Tutte le tecnologie del catalogo sono già assegnate a questa applicazione.",
   "altro.c4g.tech.goCatalog": "Apri il catalogo delle tecnologie",
   "altro.c4g.gen.title": "Genera da un'applicazione o da un asset",
-  "altro.c4g.gen.intro": "Regia calcola il diagramma dal catalogo e lo tiene aggiornato. Se esiste già, si apre quello.",
+  "altro.c4g.gen.intro":
+    "Regia calcola il diagramma dal catalogo e lo tiene aggiornato. Se esiste già, si apre quello.",
   "altro.c4g.gen.element": "Applicazione o asset",
   "altro.c4g.gen.elementPh": "scegli: nome, chiave o codice",
   "altro.c4g.gen.level": "Livello",

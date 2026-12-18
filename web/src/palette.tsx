@@ -123,7 +123,11 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
   const pageKey = useCurrentKey();
   const current = start?.key ?? pageKey;
   const detail = useQuery({ queryKey: ["element", current], queryFn: () => api.element(current!), enabled: !!current });
-  const watch = useQuery({ queryKey: ["watch", current], queryFn: () => collab.watch(current!), enabled: !!current && !only });
+  const watch = useQuery({
+    queryKey: ["watch", current],
+    queryFn: () => collab.watch(current!),
+    enabled: !!current && !only,
+  });
 
   const dq = useDebounced(text, 110);
   const pq = paletteQuery(dq, types);
@@ -177,7 +181,8 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
     qc.invalidateQueries({ queryKey: ["activity"] });
   };
   const move = useMutation({
-    mutationFn: ({ el, t, note }: { el: Element; t: TransitionView; note?: string }) => api.transition(el.id, t.to, note),
+    mutationFn: ({ el, t, note }: { el: Element; t: TransitionView; note?: string }) =>
+      api.transition(el.id, t.to, note),
     onSuccess: (_, v) => {
       refresh(v.el.key);
       onClose();
@@ -241,94 +246,193 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
             group: t("palette.group.actions"),
             label: tr.label,
             keyText: key,
-            detail: blocked ? tr.blocked.join("; ") : t(tr.comment_required ? "palette.detail.moveToComment" : "palette.detail.moveTo", { to: tr.to }),
+            detail: blocked
+              ? tr.blocked.join("; ")
+              : t(tr.comment_required ? "palette.detail.moveToComment" : "palette.detail.moveTo", { to: tr.to }),
             disabled: blocked,
-            run: () => (tr.comment_required ? setPending({ el: d.element, t: tr }) : move.mutate({ el: d.element, t: tr })),
+            run: () =>
+              tr.comment_required ? setPending({ el: d.element, t: tr }) : move.mutate({ el: d.element, t: tr }),
           });
         }
       }
       if (only === "phase") return out;
       if (workTypes.isWork(d.element.type) && canWrite && match(t("tastiera.cmd.assignMe"), t("tastiera.kw.assign"))) {
-        out.push({ id: "assign-me", group: t("palette.group.actions"), label: t("tastiera.cmd.assignMe"), keyText: key, run: () => void assign(key) });
+        out.push({
+          id: "assign-me",
+          group: t("palette.group.actions"),
+          label: t("tastiera.cmd.assignMe"),
+          keyText: key,
+          run: () => void assign(key),
+        });
       }
       if (match(t("tastiera.cmd.copyLink"), t("tastiera.kw.copy"))) {
-        out.push({ id: "copy-link", group: t("palette.group.actions"), label: t("tastiera.cmd.copyLink"), keyText: key, run: () => void copyKeyLink(key) });
+        out.push({
+          id: "copy-link",
+          group: t("palette.group.actions"),
+          label: t("tastiera.cmd.copyLink"),
+          keyText: key,
+          run: () => void copyKeyLink(key),
+        });
       }
       if (watch.data && match(t("palette.kw.follow"))) {
         const on = !watch.data.following;
-        out.push({ id: "watch", group: t("palette.group.actions"), label: on ? t("palette.act.follow") : t("palette.act.unfollow"), keyText: key, detail: t("palette.detail.watchers", { count: watch.data.followers }), run: () => follow.mutate({ key, on }) });
+        out.push({
+          id: "watch",
+          group: t("palette.group.actions"),
+          label: on ? t("palette.act.follow") : t("palette.act.unfollow"),
+          keyText: key,
+          detail: t("palette.detail.watchers", { count: watch.data.followers }),
+          run: () => follow.mutate({ key, on }),
+        });
       }
       if (d.element.type === "business_request" && match(t("palette.kw.plan"))) {
-        out.push({ id: "plan", group: t("palette.group.actions"), label: t("palette.act.openPlan"), keyText: key, run: () => go(`/richieste/${encodeURIComponent(key)}/piano`) });
+        out.push({
+          id: "plan",
+          group: t("palette.group.actions"),
+          label: t("palette.act.openPlan"),
+          keyText: key,
+          run: () => go(`/richieste/${encodeURIComponent(key)}/piano`),
+        });
       }
     }
     if (only === "phase") return out;
     const canCreate = (perms.includes("*") || perms.includes("element.write")) && pathVisible(me, "/richieste/nuova");
     const newReq = tn.create("business_request", "Richiesta");
     if (canCreate && match(newReq.toLowerCase(), t("palette.kw.new"))) {
-      out.push({ id: "new", group: t("palette.group.actions"), label: newReq, detail: t("palette.act.opensForm"), run: () => go("/richieste/nuova") });
+      out.push({
+        id: "new",
+        group: t("palette.group.actions"),
+        label: newReq,
+        detail: t("palette.act.opensForm"),
+        run: () => go("/richieste/nuova"),
+      });
     }
     // «Nuovo change»: il riquadro si apre nel calendario dei change; lo vede chi può registrarlo (change/create.go).
     const canNewChange = (canWrite || perms.includes("release.manage")) && pathVisible(me, "/change/calendario");
     if (canNewChange && match(t("palette.act.newChange").toLowerCase(), t("palette.kw.newChange"))) {
-      out.push({ id: "new-change", group: t("palette.group.actions"), label: t("palette.act.newChange"), detail: t("palette.act.opensForm"), run: () => go("/change/calendario", { nuovo: "1" }) });
+      out.push({
+        id: "new-change",
+        group: t("palette.group.actions"),
+        label: t("palette.act.newChange"),
+        detail: t("palette.act.opensForm"),
+        run: () => go("/change/calendario", { nuovo: "1" }),
+      });
     }
     // «Nuovo progetto»: fuori dal menu, resta qui e nella testata dei progetti.
-    const canNewProject = canWrite && perms.some((p) => p === "*" || p === "element.read") && pathVisible(me, "/progetti/nuovo");
+    const canNewProject =
+      canWrite && perms.some((p) => p === "*" || p === "element.read") && pathVisible(me, "/progetti/nuovo");
     const newProject = tn.create("project", "Progetto");
     if (canNewProject && match(newProject.toLowerCase(), t("palette.kw.new"))) {
-      out.push({ id: "new-project", group: t("palette.group.actions"), label: newProject, detail: t("shell.menu.newProject"), run: () => go("/progetti/nuovo") });
+      out.push({
+        id: "new-project",
+        group: t("palette.group.actions"),
+        label: newProject,
+        detail: t("shell.menu.newProject"),
+        run: () => go("/progetti/nuovo"),
+      });
     }
     // Comandi: «+ Crea» per ogni tipo permesso e l'elenco delle scorciatoie.
     const cmd = t("tastiera.group.commands");
     const kinds = createKinds(me, workTypes.creatable);
     if (onCreate && kinds.length > 0) {
       if (match(t("tastiera.cmd.create"), t("tastiera.kw.create"))) {
-        out.push({ id: "cmd-create", group: cmd, label: t("tastiera.cmd.create"), detail: t("tastiera.cmd.createDetail"), run: () => { onCreate(); onClose(); } });
+        out.push({
+          id: "cmd-create",
+          group: cmd,
+          label: t("tastiera.cmd.create"),
+          detail: t("tastiera.cmd.createDetail"),
+          run: () => {
+            onCreate();
+            onClose();
+          },
+        });
       }
       if (q) {
         for (const k of kinds) {
           const name = kindLabel(k);
           if (match(t("tastiera.cmd.createKind", { name }), t("tastiera.kw.create"))) {
-            out.push({ id: `cmd-create-${k}`, group: cmd, label: t("tastiera.cmd.createKind", { name }), detail: t("tastiera.cmd.createDetail"), run: () => { onCreate(k); onClose(); } });
+            out.push({
+              id: `cmd-create-${k}`,
+              group: cmd,
+              label: t("tastiera.cmd.createKind", { name }),
+              detail: t("tastiera.cmd.createDetail"),
+              run: () => {
+                onCreate(k);
+                onClose();
+              },
+            });
           }
         }
       }
     }
     if (onHelp && match(t("tastiera.cmd.help"), t("tastiera.kw.help"))) {
-      out.push({ id: "cmd-help", group: cmd, label: t("tastiera.cmd.help"), keyText: "?", run: () => { onHelp(); onClose(); } });
+      out.push({
+        id: "cmd-help",
+        group: cmd,
+        label: t("tastiera.cmd.help"),
+        keyText: "?",
+        run: () => {
+          onHelp();
+          onClose();
+        },
+      });
     }
     if (match(t("visita.start"), t("visita.keywords"))) {
-      out.push({ id: "cmd-visita", group: cmd, label: t("visita.start"), detail: t("visita.title"), run: () => { onClose(); startVisita(); } });
+      out.push({
+        id: "cmd-visita",
+        group: cmd,
+        label: t("visita.start"),
+        detail: t("visita.title"),
+        run: () => {
+          onClose();
+          startVisita();
+        },
+      });
     }
     // Elementi trovati, con le azioni dirette.
     if (dq === text && q.length >= 2) {
       for (const el of found.data?.items ?? []) {
         const more: Act[] = [];
-        if (workTypes.isWork(el.type) && canWrite) more.push({ id: "assign", label: t("tastiera.act.assign"), run: () => void assign(el.key) });
+        if (workTypes.isWork(el.type) && canWrite)
+          more.push({ id: "assign", label: t("tastiera.act.assign"), run: () => void assign(el.key) });
         more.push({ id: "copy", label: t("tastiera.act.copy"), run: () => void copyKeyLink(el.key) });
         out.push({
           id: `el-${el.id}`,
           group: tn.byKey.has(el.type) ? tn.plural(el.type) : t("palette.group.otherItems"),
           label: titleParts(el.type, el.title).main,
           keyText: `${cap(tn.name(el.type, el.type_name))} · ${el.key}`,
-          detail: [el.state, titleParts(el.type, el.title).context && t("palette.detail.context", { type: tn.lower("business_request", t("palette.requestFallback")), context: titleParts(el.type, el.title).context ?? "" })].filter(Boolean).join(" · "),
+          detail: [
+            el.state,
+            titleParts(el.type, el.title).context &&
+              t("palette.detail.context", {
+                type: tn.lower("business_request", t("palette.requestFallback")),
+                context: titleParts(el.type, el.title).context ?? "",
+              }),
+          ]
+            .filter(Boolean)
+            .join(" · "),
           run: () => openElement(el),
           more,
         });
       }
     }
     if (dq === text && q.length >= 2) {
-      for (const c of related.cycles.slice(0, 4)) out.push({
-        id: "cycle-" + c.id, label: c.name, group: t("palette.group.cycles"),
-        detail: [c.version, c.environment, c.change_number].filter(Boolean).join(" · "),
-        run: () => go("/test/cicli/" + c.id),
-      });
-      for (const g of related.groups.slice(0, 4)) out.push({
-        id: "rel-" + g.key, label: g.title || g.change || g.key, group: t("palette.group.releases"),
-        detail: [g.change, ...g.components.map(c => c.to)].filter(Boolean).join(" · "),
-        run: () => go("/rilasci", { rilascio: g.key }),
-      });
+      for (const c of related.cycles.slice(0, 4))
+        out.push({
+          id: "cycle-" + c.id,
+          label: c.name,
+          group: t("palette.group.cycles"),
+          detail: [c.version, c.environment, c.change_number].filter(Boolean).join(" · "),
+          run: () => go("/test/cicli/" + c.id),
+        });
+      for (const g of related.groups.slice(0, 4))
+        out.push({
+          id: "rel-" + g.key,
+          label: g.title || g.change || g.key,
+          group: t("palette.group.releases"),
+          detail: [g.change, ...g.components.map((c) => c.to)].filter(Boolean).join(" · "),
+          run: () => go("/rilasci", { rilascio: g.key }),
+        });
     }
     if (dq === text && q.length >= 3) {
       for (const v of vulns.data?.items ?? []) {
@@ -343,7 +447,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
       }
     }
     // Persone (con la lista del loro lavoro) e unità (con le loro richieste).
-    if (dq===text && q.length >= 2 && listTarget) {
+    if (dq === text && q.length >= 2 && listTarget) {
       for (const p of people.data ?? []) {
         const name = p.label.replace(/"/g, "");
         out.push({
@@ -353,7 +457,13 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
           keyText: t("tastiera.person"),
           detail: p.detail,
           run: () => go(listTarget, { q: `assegnatario: "${name}"` }),
-          more: [{ id: "reported", label: t("tastiera.act.openedBy"), run: () => go(listTarget, { q: `autore: "${name}"` }) }],
+          more: [
+            {
+              id: "reported",
+              label: t("tastiera.act.openedBy"),
+              run: () => go(listTarget, { q: `autore: "${name}"` }),
+            },
+          ],
         });
       }
       for (const u of units.data?.items ?? []) {
@@ -372,7 +482,11 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
     const pages: [string, string, Record<string, string>?][] = [
       [tr("dafare.nav.todo"), "/da-fare"],
       [tn.plural("business_request", "Richieste"), "/richieste"],
-      [t("palette.page.requestsTable", { type: tn.plural("business_request", "Richieste").toLowerCase() }), "/richieste", { vista: "tabella" }],
+      [
+        t("palette.page.requestsTable", { type: tn.plural("business_request", "Richieste").toLowerCase() }),
+        "/richieste",
+        { vista: "tabella" },
+      ],
       [t("palette.page.dashboard"), "/cruscotto"],
       [t("palette.page.roadmap"), "/roadmap"],
       [t("shell.menu.portfolio"), "/cabina"],
@@ -393,15 +507,24 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
       [t("palette.page.deps"), "/architettura/dipendenze"],
       [t("palette.page.rationalization"), "/architettura/razionalizzazione"],
       [t("palette.page.diagrams"), "/architettura/diagrammi"],
-      ...(seesRiskArea(perms) || me?.active_tenant?.own_risks ? ([[t("palette.page.risks"), "/rischi"], [t("palette.page.incidents"), "/rischi", { tab: "incidenti" }]] as typeof pages) : []),
-      ...(reads(perms, "provider.read") ? ([[t("palette.page.providers"), "/rischi", { tab: "fornitori" }]] as typeof pages) : []),
+      ...(seesRiskArea(perms) || me?.active_tenant?.own_risks
+        ? ([
+            [t("palette.page.risks"), "/rischi"],
+            [t("palette.page.incidents"), "/rischi", { tab: "incidenti" }],
+          ] as typeof pages)
+        : []),
+      ...(reads(perms, "provider.read")
+        ? ([[t("palette.page.providers"), "/rischi", { tab: "fornitori" }]] as typeof pages)
+        : []),
       [t("palette.page.devsecops"), "/devsecops"],
       [t("pannelli.cru.palette"), "/devsecops/cruscotto"],
       [t("pannelli.sviluppo"), "/devsecops/sviluppo"],
       [t("ambienti.palette"), "/devsecops/ambienti"],
       [t("ambienti.elenco.palette"), "/devsecops/ambienti", { vista: "installazioni" }],
       [t("palette.page.dora"), "/devsecops/metriche"],
-      ...(reads(perms, "vuln.read") || me?.active_tenant?.leads_team ? ([[t("palette.page.vulns"), "/devsecops/vulnerabilita"]] as typeof pages) : []),
+      ...(reads(perms, "vuln.read") || me?.active_tenant?.leads_team
+        ? ([[t("palette.page.vulns"), "/devsecops/vulnerabilita"]] as typeof pages)
+        : []),
       [t("palette.page.adherence"), "/configurazione/devsecops/politica", { tab: "aderenza" }],
       [t("palette.page.profile"), "/profilo"],
       [t("palette.page.timesheet"), "/tempo"],
@@ -415,14 +538,21 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
     if (has("portal.submit", "element.write")) pages.push([t("palette.page.portal"), "/portale"]);
     if (hasLists) pages.push([t("shell.menu.lists.title"), "/elenco"]);
     for (const [label, to, search] of pages) {
-      if (match(label) && pathVisible(me, to)) out.push({ id: `p-${label}`, group: t("palette.group.pages"), label, detail: to, run: () => go(to, search) });
+      if (match(label) && pathVisible(me, to))
+        out.push({ id: `p-${label}`, group: t("palette.group.pages"), label, detail: to, run: () => go(to, search) });
     }
     // Pagine della configurazione: le stesse del menu, con gli stessi permessi.
     const shown = new Set<string>();
     for (const it of navConfig) {
       if (match(it.label, it.to) && pathVisible(me, it.to!)) {
         shown.add(it.to!);
-        out.push({ id: `cfg-${it.to}`, group: t("tastiera.group.config"), label: it.label, detail: it.to, run: () => go(it.to!) });
+        out.push({
+          id: `cfg-${it.to}`,
+          group: t("tastiera.group.config"),
+          label: it.label,
+          detail: it.to,
+          run: () => go(it.to!),
+        });
       }
     }
     // Poi le voci dell'indice trovate per titolo, descrizione o sinonimi, senza ripetere le pagine già elencate.
@@ -431,15 +561,43 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
         const href = entryHref(e);
         if (shown.has(href)) continue;
         shown.add(href);
-        out.push({ id: `idx-${e.id}`, group: t("tastiera.group.config"), label: e.title, detail: href, run: () => go(e.to, e.search) });
+        out.push({
+          id: `idx-${e.id}`,
+          group: t("tastiera.group.config"),
+          label: e.title,
+          detail: href,
+          run: () => go(e.to, e.search),
+        });
       }
     }
     if (!q) {
-      for (const r of recent) out.push({ id: `r-${r}`, group: t("palette.group.recent"), label: r, run: () => setText(r) });
+      for (const r of recent)
+        out.push({ id: `r-${r}`, group: t("palette.group.recent"), label: r, run: () => setText(r) });
     }
     return out;
     // go, move, follow, assign e openElement dipendono solo da valori già elencati.
-  }, [text, dq, related.cycles, related.groups, detail.data, watch.data, found.data, vulns.data, people.data, units.data, current, recent, perms.join(","), me, tn.byKey, workTypes, navConfig, configIndex, hasLists, only]);
+  }, [
+    text,
+    dq,
+    related.cycles,
+    related.groups,
+    detail.data,
+    watch.data,
+    found.data,
+    vulns.data,
+    people.data,
+    units.data,
+    current,
+    recent,
+    perms.join(","),
+    me,
+    tn.byKey,
+    workTypes,
+    navConfig,
+    configIndex,
+    hasLists,
+    only,
+  ]);
 
   const enabled = items.filter((i) => !i.disabled);
   const cur = enabled.length ? enabled[Math.min(active, enabled.length - 1)] : undefined;
@@ -457,9 +615,14 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
   const groups = [
     t("palette.group.actions"),
     t("tastiera.group.commands"),
-    ...[...new Set([...TYPE_ORDER, ...tn.items.map((t) => t.key)].filter((k) => tn.byKey.has(k)).map((k) => tn.plural(k)))],
+    ...[
+      ...new Set(
+        [...TYPE_ORDER, ...tn.items.map((t) => t.key)].filter((k) => tn.byKey.has(k)).map((k) => tn.plural(k)),
+      ),
+    ],
     t("palette.group.otherItems"),
-    t("palette.group.cycles"), t("palette.group.releases"),
+    t("palette.group.cycles"),
+    t("palette.group.releases"),
     t("palette.group.vulns"),
     t("tastiera.group.people"),
     t("tastiera.group.units"),
@@ -467,14 +630,20 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
     t("palette.group.pages"),
     t("tastiera.group.config"),
   ];
-  const loading = (related.loading || found.isFetching || people.isFetching || units.isFetching) && text.trim().length >= 2;
+  const loading =
+    (related.loading || found.isFetching || people.isFetching || units.isFetching) && text.trim().length >= 2;
 
   return (
     <div
       className="fixed inset-0 z-[70] flex items-start justify-center bg-black/40 md:px-4 md:pt-[12vh]"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div role="dialog" aria-modal="true" aria-label={t("palette.dialog")} className="flex w-full flex-col border-rule bg-bg max-md:h-dvh md:max-h-[70vh] md:max-w-[640px] md:border-[1.5px]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("palette.dialog")}
+        className="flex w-full flex-col border-rule bg-bg max-md:h-dvh md:max-h-[70vh] md:max-w-[640px] md:border-[1.5px]"
+      >
         {pending ? (
           <form
             className="flex flex-col gap-3 p-4"
@@ -509,14 +678,20 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
             </label>
             <ErrorNote error={move.error} />
             <div className="flex gap-2">
-              <button className="btn btn-primary" disabled={move.isPending || !comment.trim()}>{t("palette.confirm")}</button>
-              <button type="button" className="btn" onClick={() => setPending(null)}>{t("palette.back")}</button>
+              <button className="btn btn-primary" disabled={move.isPending || !comment.trim()}>
+                {t("palette.confirm")}
+              </button>
+              <button type="button" className="btn" onClick={() => setPending(null)}>
+                {t("palette.back")}
+              </button>
             </div>
           </form>
         ) : (
           <>
             <div className="flex items-center border-b-2 border-rule">
-              <span className="self-stretch bg-rule px-3 font-mono text-[11.5px] leading-[44px] text-bg">{t("palette.search.label")}</span>
+              <span className="self-stretch bg-rule px-3 font-mono text-[11.5px] leading-[44px] text-bg">
+                {t("palette.search.label")}
+              </span>
               <input
                 ref={input}
                 value={text}
@@ -539,10 +714,15 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
                       break;
                     case "ArrowUp":
                       e.preventDefault();
-                      if (enabled.length) setActive((a) => (Math.min(a, enabled.length - 1) - 1 + enabled.length) % enabled.length);
+                      if (enabled.length)
+                        setActive((a) => (Math.min(a, enabled.length - 1) - 1 + enabled.length) % enabled.length);
                       break;
                     case "Enter": {
-                      if (!only && (e.shiftKey || !cur || dq!==text) && text.trim().length >= 2) { e.preventDefault(); showResults(); break; }
+                      if (!only && (e.shiftKey || !cur || dq !== text) && text.trim().length >= 2) {
+                        e.preventDefault();
+                        showResults();
+                        break;
+                      }
                       e.preventDefault();
                       const list = cur ? acts(cur) : [];
                       (list[Math.min(actIdx, list.length - 1)] ?? cur)?.run();
@@ -565,14 +745,26 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
               <span className="px-3 font-mono text-[11px] text-muted tabular" aria-live="polite">
                 {loading ? "…" : ""}
               </span>
-              <button type="button" className="btn mr-1 border-transparent md:hidden" onClick={onClose}>{t("tastiera.close")}</button>
+              <button type="button" className="btn mr-1 border-transparent md:hidden" onClick={onClose}>
+                {t("tastiera.close")}
+              </button>
             </div>
             {!only && text.trim().length >= 2 && (
-              <button type="button" className="flex items-center justify-between border-b border-hair px-4 py-2 text-sm font-bold text-accent hover:underline" onClick={showResults}>
+              <button
+                type="button"
+                className="flex items-center justify-between border-b border-hair px-4 py-2 text-sm font-bold text-accent hover:underline"
+                onClick={showResults}
+              >
                 {t("palette.expand")} <kbd className="text-xs">⇧ ↵</kbd>
               </button>
             )}
-            <ul id="palette-risultati" ref={list} role="listbox" aria-label={t("palette.results")} className="m-0 min-h-0 flex-1 list-none overflow-y-auto p-0">
+            <ul
+              id="palette-risultati"
+              ref={list}
+              role="listbox"
+              aria-label={t("palette.results")}
+              className="m-0 min-h-0 flex-1 list-none overflow-y-auto p-0"
+            >
               {groups.map((g) => {
                 const rows = items.filter((i) => i.group === g);
                 if (!rows.length) return null;
@@ -622,10 +814,22 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
                             className={`flex flex-col border-b border-hair px-3 py-2 ${it.disabled ? "cursor-not-allowed text-muted" : "cursor-pointer"} ${sel ? "bg-sel" : ""}`}
                           >
                             <span className="flex items-baseline gap-3">
-                              {it.keyText && <span className="shrink-0 font-mono text-[12px] font-medium text-accent">{it.keyText}</span>}
-                              <span className={`min-w-0 flex-1 [overflow-wrap:anywhere] ${sel ? "font-semibold" : ""}`}>{it.label}</span>
-                              {it.detail && <span className="hidden max-w-[40%] text-right text-[12px] [overflow-wrap:anywhere] text-muted sm:inline">{it.detail}</span>}
-                              {!!it.more?.length && sel && <span className="hidden shrink-0 md:inline-flex">{chips(false)}</span>}
+                              {it.keyText && (
+                                <span className="shrink-0 font-mono text-[12px] font-medium text-accent">
+                                  {it.keyText}
+                                </span>
+                              )}
+                              <span className={`min-w-0 flex-1 [overflow-wrap:anywhere] ${sel ? "font-semibold" : ""}`}>
+                                {it.label}
+                              </span>
+                              {it.detail && (
+                                <span className="hidden max-w-[40%] text-right text-[12px] [overflow-wrap:anywhere] text-muted sm:inline">
+                                  {it.detail}
+                                </span>
+                              )}
+                              {!!it.more?.length && sel && (
+                                <span className="hidden shrink-0 md:inline-flex">{chips(false)}</span>
+                              )}
                             </span>
                             {!!it.more?.length && <span className="mt-1 flex md:hidden">{chips(true)}</span>}
                           </li>
@@ -635,10 +839,16 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
                   </li>
                 );
               })}
-              {text.trim().length >= 2 && !loading && found.data && found.data.items.length === 0 && !items.some((i) => i.group !== t("palette.group.pages")) && (
-                <li className="px-3 py-4 text-muted">{t("palette.noResults", { text: text.trim() })}</li>
+              {text.trim().length >= 2 &&
+                !loading &&
+                found.data &&
+                found.data.items.length === 0 &&
+                !items.some((i) => i.group !== t("palette.group.pages")) && (
+                  <li className="px-3 py-4 text-muted">{t("palette.noResults", { text: text.trim() })}</li>
+                )}
+              {only === "phase" && items.length === 0 && (
+                <li className="px-3 py-4 text-muted">{t("tastiera.noPhase")}</li>
               )}
-              {only === "phase" && items.length === 0 && <li className="px-3 py-4 text-muted">{t("tastiera.noPhase")}</li>}
             </ul>
             {(move.error || follow.error || found.error) && (
               <div className="border-t border-hair px-3 py-2">

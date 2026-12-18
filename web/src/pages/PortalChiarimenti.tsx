@@ -25,7 +25,11 @@ export function OpenQuestions({ r }: { r: PortalRequest }) {
   const open = r.clarifications.filter((c) => c.kind === "ask" && !c.answered_at);
   if (open.length === 0) return null;
   return (
-    <section aria-label={t("portale.chiarimento.open.title", { count: open.length })} className="flex flex-col gap-4 border-l-4 border-flag bg-sel/40 py-3 pr-3 pl-4" data-testid="portale-domande">
+    <section
+      aria-label={t("portale.chiarimento.open.title", { count: open.length })}
+      className="flex flex-col gap-4 border-l-4 border-flag bg-sel/40 py-3 pr-3 pl-4"
+      data-testid="portale-domande"
+    >
       <div>
         {r.can_answer && <span className="label text-muted">{t("portale.chiarimento.nextAsk")}</span>}
         <h2 className="m-0 text-[17px] font-bold">{t("portale.chiarimento.open.title", { count: open.length })}</h2>
@@ -40,7 +44,13 @@ export function OpenQuestions({ r }: { r: PortalRequest }) {
 function Question({ c, canAnswer, onDone }: { c: Clarification; canAnswer: boolean; onDone: () => void }) {
   const t = useT();
   const [text, setText] = useState("");
-  const m = useMutation({ mutationFn: () => reportApi.answerClarification(c.id, text.trim()), onSuccess: () => { setText(""); onDone(); } });
+  const m = useMutation({
+    mutationFn: () => reportApi.answerClarification(c.id, text.trim()),
+    onSuccess: () => {
+      setText("");
+      onDone();
+    },
+  });
   return (
     <form
       className="flex max-w-2xl flex-col gap-2"
@@ -51,15 +61,25 @@ function Question({ c, canAnswer, onDone }: { c: Clarification; canAnswer: boole
     >
       <blockquote className="m-0 text-[15px] whitespace-pre-wrap">{c.question}</blockquote>
       <span className="text-[12.5px] text-muted">
-        {c.asked_by ? t("portale.chiarimento.open.by", { name: c.asked_by, when: ago(c.asked_at) }) : t("portale.chiarimento.open.byNobody", { when: ago(c.asked_at) })}
+        {c.asked_by
+          ? t("portale.chiarimento.open.by", { name: c.asked_by, when: ago(c.asked_at) })
+          : t("portale.chiarimento.open.byNobody", { when: ago(c.asked_at) })}
       </span>
       {canAnswer ? (
         <>
           <label className="flex flex-col gap-1">
             <span className="label text-muted">{t("portale.chiarimento.open.label")}</span>
-            <textarea className="field min-h-20" required maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} />
+            <textarea
+              className="field min-h-20"
+              required
+              maxLength={2000}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
           </label>
-          <span className="text-[12.5px] text-muted">{c.asked_by ? t("portale.chiarimento.open.to", { name: c.asked_by }) : t("portale.chiarimento.open.toTeam")}</span>
+          <span className="text-[12.5px] text-muted">
+            {c.asked_by ? t("portale.chiarimento.open.to", { name: c.asked_by }) : t("portale.chiarimento.open.toTeam")}
+          </span>
           <div>
             <button className="btn btn-primary min-h-[44px] md:min-h-0" disabled={m.isPending || !text.trim()}>
               {t("portale.chiarimento.open.send")}
@@ -80,7 +100,11 @@ export function QuestionHistory({ items }: { items: Clarification[] }) {
   const done = items.filter((c) => !!c.answered_at);
   if (done.length === 0) return null;
   return (
-    <section className="flex flex-col gap-2" aria-label={t("portale.chiarimento.history.title")} data-testid="portale-domande-storia">
+    <section
+      className="flex flex-col gap-2"
+      aria-label={t("portale.chiarimento.history.title")}
+      data-testid="portale-domande-storia"
+    >
       <SectionTitle>{t("portale.chiarimento.history.title")}</SectionTitle>
       <ol className="m-0 flex list-none flex-col gap-3 p-0">
         {done.map((c) => (
@@ -136,9 +160,19 @@ export function ReturnReply({ r, sendTo, onDone }: { r: PortalRequest; sendTo: s
       <p className="m-0 text-[13px] text-muted">{t("portale.chiarimento.return.hint")}</p>
       <label className="flex flex-col gap-1">
         <span className="label text-muted">{t("portale.chiarimento.return.label")}</span>
-        <textarea className="field min-h-20" required maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} />
+        <textarea
+          className="field min-h-20"
+          required
+          maxLength={2000}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
       </label>
-      {!text.trim() && <p role="status" className="m-0 text-[13px] text-muted">{t("portale.chiarimento.return.needed")}</p>}
+      {!text.trim() && (
+        <p role="status" className="m-0 text-[13px] text-muted">
+          {t("portale.chiarimento.return.needed")}
+        </p>
+      )}
       <div>
         <button className="btn btn-primary min-h-[44px] md:min-h-0" disabled={m.isPending || !text.trim()}>
           {t("portale.chiarimento.return.send")}
@@ -157,32 +191,50 @@ export function DocsToDo({ asks }: { asks: DocAsk[] }) {
   const title = t(ready ? "portale.azione.documenti" : "portale.chiarimento.docs.title");
   const status = (d: DocAsk) => {
     if (d.status === "accepted") return t("portale.chiarimento.docs.status.approved");
-    if (d.status === "delivered" || d.page_category === "in_progress") return d.author ? t("portale.chiarimento.docs.status.inReview") : t("portale.chiarimento.docs.status.toApprove");
+    if (d.status === "delivered" || d.page_category === "in_progress")
+      return d.author ? t("portale.chiarimento.docs.status.inReview") : t("portale.chiarimento.docs.status.toApprove");
     return d.author ? t("portale.chiarimento.docs.status.toWrite") : t("portale.chiarimento.docs.status.notReady");
   };
   return (
     <section className="flex flex-col gap-2" aria-label={title} data-testid="portale-cosa-chiederemo">
       <SectionTitle>{title}</SectionTitle>
-      <p className="m-0 max-w-[70ch] text-[13px] text-muted">{t(ready ? "portale.azione.ora" : "portale.chiarimento.docs.intro")}</p>
+      <p className="m-0 max-w-[70ch] text-[13px] text-muted">
+        {t(ready ? "portale.azione.ora" : "portale.chiarimento.docs.intro")}
+      </p>
       <ul className="m-0 flex list-none flex-col p-0">
-        {[...asks].sort((a, b) => Number(daScrivere(b)) - Number(daScrivere(a))).map((d, i) => (
-          <li key={i} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-hair py-2.5">
-            <span className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
-              <span className="font-semibold break-words">{d.name}</span>
-              <span className="text-[13px] text-muted">
-                {d.phase ? t("portale.chiarimento.docs.phase", { phase: d.phase }) : d.project}
-                {" · "}
-                {d.author && d.approver ? t("portale.chiarimento.docs.role.both") : d.author ? t("portale.chiarimento.docs.role.author") : t("portale.chiarimento.docs.role.approver")}
+        {[...asks]
+          .sort((a, b) => Number(daScrivere(b)) - Number(daScrivere(a)))
+          .map((d, i) => (
+            <li key={i} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-hair py-2.5">
+              <span className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
+                <span className="font-semibold break-words">{d.name}</span>
+                <span className="text-[13px] text-muted">
+                  {d.phase ? t("portale.chiarimento.docs.phase", { phase: d.phase }) : d.project}
+                  {" · "}
+                  {d.author && d.approver
+                    ? t("portale.chiarimento.docs.role.both")
+                    : d.author
+                      ? t("portale.chiarimento.docs.role.author")
+                      : t("portale.chiarimento.docs.role.approver")}
+                </span>
+                <span
+                  className={`text-[13px] font-semibold ${d.status === "accepted" ? "text-ok" : daScrivere(d) ? "text-flag" : ""}`}
+                >
+                  {status(d)}
+                </span>
               </span>
-              <span className={`text-[13px] font-semibold ${d.status === "accepted" ? "text-ok" : daScrivere(d) ? "text-flag" : ""}`}>{status(d)}</span>
-            </span>
-            {d.page_key && d.status !== "accepted" && (
-              <Link to="/portale/documenti/$key" params={{ key: d.page_key }} className={daScrivere(d) ? "btn btn-primary touch-44 no-underline" : "btn touch-44 no-underline"} aria-label={t("portale.chiarimento.docs.openNamed", { name: d.name })}>
-                {t(daScrivere(d) ? "portale.azione.scrivi" : "portale.chiarimento.docs.open")}
-              </Link>
-            )}
-          </li>
-        ))}
+              {d.page_key && d.status !== "accepted" && (
+                <Link
+                  to="/portale/documenti/$key"
+                  params={{ key: d.page_key }}
+                  className={daScrivere(d) ? "btn btn-primary touch-44 no-underline" : "btn touch-44 no-underline"}
+                  aria-label={t("portale.chiarimento.docs.openNamed", { name: d.name })}
+                >
+                  {t(daScrivere(d) ? "portale.azione.scrivi" : "portale.chiarimento.docs.open")}
+                </Link>
+              )}
+            </li>
+          ))}
       </ul>
     </section>
   );
@@ -213,7 +265,12 @@ export function CorrectionBox({ r }: { r: PortalRequest }) {
   }
   if (!open) {
     return (
-      <button type="button" className="btn min-h-[44px] self-start md:min-h-0" onClick={() => setOpen(true)} data-testid="correzione-apri">
+      <button
+        type="button"
+        className="btn min-h-[44px] self-start md:min-h-0"
+        onClick={() => setOpen(true)}
+        data-testid="correzione-apri"
+      >
         {t("portale.correggi.signal.open")}
       </button>
     );
@@ -230,7 +287,13 @@ export function CorrectionBox({ r }: { r: PortalRequest }) {
       <p className="m-0 text-[13px]">{t("portale.correggi.signal.hint")}</p>
       <label className="flex flex-col gap-1">
         <span className="label text-muted">{t("portale.correggi.signal.label")}</span>
-        <textarea className="field min-h-16" required maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} />
+        <textarea
+          className="field min-h-16"
+          required
+          maxLength={2000}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
       </label>
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary min-h-[44px] md:min-h-0" disabled={m.isPending || !text.trim()}>
@@ -249,7 +312,10 @@ export function CorrectionBox({ r }: { r: PortalRequest }) {
 export function FromRegia({ refKey }: { refKey: string }) {
   const t = useT();
   return (
-    <section className="flex max-w-[70ch] flex-col gap-2 border-l-4 border-accent py-1 pl-4" data-testid="portale-da-regia">
+    <section
+      className="flex max-w-[70ch] flex-col gap-2 border-l-4 border-accent py-1 pl-4"
+      data-testid="portale-da-regia"
+    >
       <h2 className="m-0 text-[17px] font-bold">{t("portale.chiarimento.fromRegia.title")}</h2>
       <p className="m-0 text-muted">{t("portale.chiarimento.fromRegia.text")}</p>
       <Link to="/e/$key" params={{ key: refKey }} className="btn btn-primary touch-44 self-start no-underline">

@@ -14,12 +14,20 @@ export function StatoIndicatore({ status, size = 10 }: { status: IndStatus; size
   const t = useT();
   const mark =
     status === "nodata" ? (
-      <span aria-hidden="true" className="inline-block shrink-0 border-2 border-dashed border-muted" style={{ width: size, height: size }} />
+      <span
+        aria-hidden="true"
+        className="inline-block shrink-0 border-2 border-dashed border-muted"
+        style={{ width: size, height: size }}
+      />
     ) : (
       <RagMark value={status === "ok" ? "green" : status === "warn" ? "amber" : "red"} size={size} />
     );
   return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap" data-testid="stato-indicatore" data-status={status}>
+    <span
+      className="inline-flex items-center gap-1.5 whitespace-nowrap"
+      data-testid="stato-indicatore"
+      data-status={status}
+    >
       {mark}
       <span className={status === "ok" ? "" : "font-semibold"}>{t(`indicatori.stato.${status}`)}</span>
     </span>
@@ -45,7 +53,13 @@ export function misuraInParole(ref: MeasureRef, aggregate?: string): string {
     .filter(Boolean)
     .map((g) => dyn(`indicatori.gravita.${g}`) ?? g)
     .join(", ");
-  const v = { query: asList(p.query), ruolo: asList(p.con_ruolo), tipo: asList(p.review_type) || "…", giorni: asList(p.giorni), gravita };
+  const v = {
+    query: asList(p.query),
+    ruolo: asList(p.con_ruolo),
+    tipo: asList(p.review_type) || "…",
+    giorni: asList(p.giorni),
+    gravita,
+  };
   let suffix = "base";
   switch (ref.measure) {
     case "celle_requisiti":
@@ -70,7 +84,9 @@ export function misuraInParole(ref: MeasureRef, aggregate?: string): string {
       suffix = on("tutti") ? "tutti" : "base";
       break;
   }
-  return dyn(`indicatori.misura.${ref.measure}.${suffix}`, v) ?? dyn(`indicatori.cfg.misura.${ref.measure}`) ?? ref.measure;
+  return (
+    dyn(`indicatori.misura.${ref.measure}.${suffix}`, v) ?? dyn(`indicatori.cfg.misura.${ref.measure}`) ?? ref.measure
+  );
 }
 
 /** La formula in parole: «Verifiche respinte su verifiche dei requisiti, trimestre in corso». */
@@ -137,19 +153,43 @@ export function Andamento({ values, unit, target }: { values: IndValue[]; unit: 
         width="100%"
         height={h}
         role="img"
-        aria-label={t("indicatori.andamentoAria", { n: values.length, da: fmtValue(first.value, unit, t), a: fmtValue(end.value, unit, t) })}
+        aria-label={t("indicatori.andamentoAria", {
+          n: values.length,
+          da: fmtValue(first.value, unit, t),
+          a: fmtValue(end.value, unit, t),
+        })}
         className="max-w-[200px] overflow-visible"
       >
-        {target != null && <line x1="0" x2={w} y1={y(target)} y2={y(target)} stroke="currentColor" strokeDasharray="3 3" className="text-muted" strokeWidth="1" />}
+        {target != null && (
+          <line
+            x1="0"
+            x2={w}
+            y1={y(target)}
+            y2={y(target)}
+            stroke="currentColor"
+            strokeDasharray="3 3"
+            className="text-muted"
+            strokeWidth="1"
+          />
+        )}
         <polyline points={line} fill="none" stroke="currentColor" strokeWidth="1.5" className="text-accent" />
         {values.map((v, i) =>
           v.value == null ? null : (
-            <circle key={v.period_start} cx={x(i)} cy={y(v.value)} r={i === last ? 3 : 2} className={i === last ? "fill-current text-accent" : "fill-bg text-accent"} stroke="currentColor" strokeWidth="1.5" />
+            <circle
+              key={v.period_start}
+              cx={x(i)}
+              cy={y(v.value)}
+              r={i === last ? 3 : 2}
+              className={i === last ? "fill-current text-accent" : "fill-bg text-accent"}
+              stroke="currentColor"
+              strokeWidth="1.5"
+            />
           ),
         )}
       </svg>
       <figcaption className="text-[11px] text-muted">
-        {t("indicatori.andamento", { count: values.length })} · {fmtDate(values[0].period_start)} – {fmtDate(values[last].period_start)}
+        {t("indicatori.andamento", { count: values.length })} · {fmtDate(values[0].period_start)} –{" "}
+        {fmtDate(values[last].period_start)}
       </figcaption>
     </figure>
   );

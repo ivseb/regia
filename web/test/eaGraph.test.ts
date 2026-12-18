@@ -4,15 +4,33 @@ import assert from "node:assert/strict";
 import { adjacency, bounds, forceLayout, layeredLayout, reach, toCSV } from "../src/pages/ea/graphModel.ts";
 
 const types = [
-  { key: "calls_api", outward_name: "chiama le API di", inward_name: "espone API a", category: "dependency", impact_direction: "forward" as const },
-  { key: "supports", outward_name: "supporta", inward_name: "è supportata da", category: "capability", impact_direction: "reverse" as const },
+  {
+    key: "calls_api",
+    outward_name: "chiama le API di",
+    inward_name: "espone API a",
+    category: "dependency",
+    impact_direction: "forward" as const,
+  },
+  {
+    key: "supports",
+    outward_name: "supporta",
+    inward_name: "è supportata da",
+    category: "capability",
+    impact_direction: "reverse" as const,
+  },
   { key: "note", outward_name: "nota", inward_name: "nota", category: "dependency", impact_direction: "none" as const },
 ];
 const edge = (id: string, type: string, source: string, target: string) => ({ id, type, source, target });
 
 test("dipendenze nei due versi, cicli e livelli", () => {
   // A chiama B, B chiama C, C chiama A (ciclo); A supporta la capability K.
-  const edges = [edge("1", "calls_api", "A", "B"), edge("2", "calls_api", "B", "C"), edge("3", "calls_api", "C", "A"), edge("4", "supports", "A", "K"), edge("5", "note", "A", "Z")];
+  const edges = [
+    edge("1", "calls_api", "A", "B"),
+    edge("2", "calls_api", "B", "C"),
+    edge("3", "calls_api", "C", "A"),
+    edge("4", "supports", "A", "K"),
+    edge("5", "note", "A", "Z"),
+  ];
   const adj = adjacency(edges, types);
   // Da A dipendono: C (chiama A), K (supportata da A), poi B.
   const dep = reach(adj.dependents, "A", 0);
@@ -35,17 +53,29 @@ test("layout a forze: deterministico, nodi separati, 600 nodi in fretta", () => 
   // Nessuna coppia sovrapposta tra i primi nodi.
   const ps = ids.slice(0, 80).map((id) => a.get(id)!);
   for (let i = 0; i < ps.length; i++)
-    for (let j = i + 1; j < ps.length; j++) assert.ok(Math.hypot(ps[i].x - ps[j].x, ps[i].y - ps[j].y) > 5, `n${i} e n${j} sovrapposti`);
+    for (let j = i + 1; j < ps.length; j++)
+      assert.ok(Math.hypot(ps[i].x - ps[j].x, ps[i].y - ps[j].y) > 5, `n${i} e n${j} sovrapposti`);
   // Ripartendo dalle posizioni precedenti il disegno resta riconoscibile.
   const warm = forceLayout(ids, links, { initial: a });
-  const moved = ids.filter((id) => Math.hypot(warm.get(id)!.x - a.get(id)!.x, warm.get(id)!.y - a.get(id)!.y) > 200).length;
+  const moved = ids.filter(
+    (id) => Math.hypot(warm.get(id)!.x - a.get(id)!.x, warm.get(id)!.y - a.get(id)!.y) > 200,
+  ).length;
   assert.ok(moved < ids.length / 4, `${moved} nodi spostati molto`);
 });
 
 test("layout a strati: capability sopra, applicazioni sotto", () => {
   const nodes = [
     { id: "K1", key: "ARC-1", name: "Pagamenti", type: "capability", type_name: "", state: "", state_category: "" },
-    { id: "K2", key: "ARC-2", name: "Bonifici", type: "capability", type_name: "", state: "", state_category: "", parent_id: "K1" },
+    {
+      id: "K2",
+      key: "ARC-2",
+      name: "Bonifici",
+      type: "capability",
+      type_name: "",
+      state: "",
+      state_category: "",
+      parent_id: "K1",
+    },
     { id: "A", key: "ARC-3", name: "Home banking", type: "application", type_name: "", state: "", state_category: "" },
     { id: "P", key: "GRC-1", name: "Fornitore", type: "ict_provider", type_name: "", state: "", state_category: "" },
   ];

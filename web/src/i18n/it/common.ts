@@ -23,7 +23,8 @@ export default {
 
   "common.notFound.title": "Pagina non trovata",
   "common.notFound.docTitle": "Pagina non trovata · Regia",
-  "common.notFound.body": "L'indirizzo {path} non esiste, o non è più qui. Può essere un collegamento vecchio o scritto a mano.",
+  "common.notFound.body":
+    "L'indirizzo {path} non esiste, o non è più qui. Può essere un collegamento vecchio o scritto a mano.",
   "common.notFound.hint": "Prova la ricerca con ⌘K (Ctrl K), oppure riparti da una di queste pagine.",
   "common.notFound.home": "Vai all'inizio",
   "common.notFound.requests": "Richieste",

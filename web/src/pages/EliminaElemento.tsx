@@ -9,7 +9,12 @@ import { call, type ElementDetail } from "../api";
 import { ErrorNote, useInvioUnico } from "../ui";
 import { tr } from "../i18n/core";
 
-type DeletionCheck = { allowed: boolean; can_delete: boolean; blockers: { code: string; count: number }[]; relations: number };
+type DeletionCheck = {
+  allowed: boolean;
+  can_delete: boolean;
+  blockers: { code: string; count: number }[];
+  relations: number;
+};
 
 const q = encodeURIComponent;
 
@@ -35,7 +40,10 @@ export default function EliminaElemento({ refKey }: { refKey: string }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [confirm, setConfirm] = useState(false);
-  const check = useQuery({ queryKey: ["element-deletion", refKey], queryFn: () => call<DeletionCheck>("GET", `/elements/${q(refKey)}/deletion`) });
+  const check = useQuery({
+    queryKey: ["element-deletion", refKey],
+    queryFn: () => call<DeletionCheck>("GET", `/elements/${q(refKey)}/deletion`),
+  });
   const del = useInvioUnico({
     mutationFn: () => call<void>("DELETE", `/elements/${q(refKey)}`),
     onSuccess: () => {
@@ -60,15 +68,21 @@ export default function EliminaElemento({ refKey }: { refKey: string }) {
         <div className="flex flex-col gap-2 text-[12.5px]">
           <span>{tr("usabilita.b4.del.conferma")}</span>
           <div className="flex flex-wrap gap-2">
-            <button className="btn btn-danger py-1" disabled={del.isPending} onClick={() => del.mutate()}>{tr("usabilita.b4.del.elimina")}</button>
-            <button className="btn py-1" onClick={() => setConfirm(false)}>{tr("governance.compliance.annulla")}</button>
+            <button className="btn btn-danger py-1" disabled={del.isPending} onClick={() => del.mutate()}>
+              {tr("usabilita.b4.del.elimina")}
+            </button>
+            <button className="btn py-1" onClick={() => setConfirm(false)}>
+              {tr("governance.compliance.annulla")}
+            </button>
           </div>
         </div>
       ) : (
         <>
           <span className="text-[12px] text-muted">{tr("usabilita.b4.del.aiuto")}</span>
           <div>
-            <button className="btn py-1" onClick={() => setConfirm(true)}>{tr("usabilita.b4.del.elimina")}</button>
+            <button className="btn py-1" onClick={() => setConfirm(true)}>
+              {tr("usabilita.b4.del.elimina")}
+            </button>
           </div>
         </>
       )}

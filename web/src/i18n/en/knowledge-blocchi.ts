@@ -6,7 +6,8 @@ export default {
   "knowledge.blocks.code.lang": "Language",
   "knowledge.blocks.editor": "Block editor",
   "knowledge.blocks.handle": "{block}: drag to move, press for the block menu",
-  "knowledge.blocks.help": "Type \"/\" to insert a block. Enter creates a new block, Backspace at the start merges it into the previous one, Alt+↑ and Alt+↓ move it. Select text to format it.",
+  "knowledge.blocks.help":
+    'Type "/" to insert a block. Enter creates a new block, Backspace at the start merges it into the previous one, Alt+↑ and Alt+↓ move it. Select text to format it.',
   "knowledge.blocks.image.alt": "Image description",
   "knowledge.blocks.level": "level {level}",
   "knowledge.blocks.mentionList": "People to mention",
@@ -23,7 +24,7 @@ export default {
   "knowledge.blocks.mode.markdown": "Markdown",
   "knowledge.blocks.ph.callout": "Callout text",
   "knowledge.blocks.ph.item": "Item",
-  "knowledge.blocks.ph.paragraph": "Write here, or type \"/\" to insert a block",
+  "knowledge.blocks.ph.paragraph": 'Write here, or type "/" to insert a block',
   "knowledge.blocks.ph.quote": "Quote",
   "knowledge.blocks.raw.hint": "This block has a form the block editor cannot edit: write it in Markdown.",
   "knowledge.blocks.raw.label": "Markdown of the block",
@@ -75,7 +76,8 @@ export default {
   "knowledge.blocks.type.task": "Checklist",
   "knowledge.blocks.type.tip": "Callout: tip",
   "knowledge.blocks.type.warning": "Callout: warning",
-  "knowledge.evidence.empty": "No links. Link the page to the controls, applications and risks it documents: whoever opens them will see this document under \"Linked documents\".",
+  "knowledge.evidence.empty":
+    'No links. Link the page to the controls, applications and risks it documents: whoever opens them will see this document under "Linked documents".',
   "knowledge.evidence.field": "Control, application, risk or other item",
   "knowledge.evidence.group.applications": "Applications",
   "knowledge.evidence.group.controls": "Controls",

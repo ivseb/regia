@@ -1,19 +1,11 @@
 import type { Cabina, RankItem, SavedSimulation } from "../api";
 
 const day = (d: string) => Date.parse(d + "T00:00:00Z") / 86400000;
-const plus = (date: string, weeks: number) =>
-  new Date((day(date) + 7 * weeks) * 86400000).toISOString().slice(0, 10);
+const plus = (date: string, weeks: number) => new Date((day(date) + 7 * weeks) * 86400000).toISOString().slice(0, 10);
 
 // Proiezione in settimane, senza scritture sulle richieste o modifica della graduatoria.
-export function simulate(
-  cab: Cabina,
-  inside: RankItem[],
-  item: RankItem,
-  offset: number,
-) {
-  const rows = inside.some((i) => i.id === item.id)
-    ? inside
-    : [...inside, item];
+export function simulate(cab: Cabina, inside: RankItem[], item: RankItem, offset: number) {
+  const rows = inside.some((i) => i.id === item.id) ? inside : [...inside, item];
   const ids = new Set(rows.map((i) => i.id)),
     shifts = new Map([[item.id, offset]]);
   const uncertain = new Set<string>(),
@@ -22,8 +14,7 @@ export function simulate(
   // Visita solo i successori raggiunti. Un ciclo è un'ipotesi da chiarire, non un rinvio infinito.
   const successors = new Map<string, string[]>();
   for (const i of rows)
-    for (const prev of deps[i.id] ?? [])
-      successors.set(prev, [...(successors.get(prev) ?? []), i.id]);
+    for (const prev of deps[i.id] ?? []) successors.set(prev, [...(successors.get(prev) ?? []), i.id]);
   const path = new Set<string>(),
     seen = new Set<string>(),
     order: string[] = [];
@@ -49,25 +40,17 @@ export function simulate(
         uncertain.add(id);
         continue;
       }
-      const required =
-        Math.ceil((day(prev.end) - day(w.start) + 1) / 7) +
-        (shifts.get(dep) ?? 0);
+      const required = Math.ceil((day(prev.end) - day(w.start) + 1) / 7) + (shifts.get(dep) ?? 0);
       if (id === item.id) {
         if (required > offset) conflicts.add(id);
         continue;
       }
-      if (required > 0 && (shifts.get(dep) ?? 0) !== 0)
-        shifts.set(id, Math.max(required, shifts.get(id) ?? 0));
+      if (required > 0 && (shifts.get(dep) ?? 0) !== 0) shifts.set(id, Math.max(required, shifts.get(id) ?? 0));
     }
   }
   const dates: Record<string, string> = {};
   let outside = 0;
-  const loads = new Map(
-    cab.teams.map((team) => [
-      team.id,
-      { base: team.base.slice(), next: team.base.slice(), team },
-    ]),
-  );
+  const loads = new Map(cab.teams.map((team) => [team.id, { base: team.base.slice(), next: team.base.slice(), team }]));
   for (const i of rows) {
     const w = cab.windows[i.id];
     const delta = shifts.get(i.id) ?? 0;
@@ -75,13 +58,7 @@ export function simulate(
       if (w?.end) {
         const end = plus(w.end, delta);
         dates[i.key] = end;
-        if (
-          [
-            i.regulatory_deadline,
-            i.desired_date,
-            cab.release_dates?.[i.id],
-          ].some((d) => d && end > d)
-        )
+        if ([i.regulatory_deadline, i.desired_date, cab.release_dates?.[i.id]].some((d) => d && end > d))
           conflicts.add(i.id);
       }
       if (!cab.rows[i.id]?.efforts.length) uncertain.add(i.id);
@@ -101,17 +78,12 @@ export function simulate(
           if (v > 0) uncertain.add(i.id);
         } else l.next[dest] += v;
       });
-      if (
-        shifts.has(i.id) &&
-        effort.days > effort.weeks.reduce((a, b) => a + b, 0) + 0.05
-      )
-        uncertain.add(i.id);
+      if (shifts.has(i.id) && effort.days > effort.weeks.reduce((a, b) => a + b, 0) + 0.05) uncertain.add(i.id);
     }
   }
   const teams = [...loads.values()]
     .map(({ base, next, team }) => {
-      const over = (values: number[]) =>
-        values.reduce((s, n, i) => s + Math.max(0, n - team.capacity[i]), 0);
+      const over = (values: number[]) => values.reduce((s, n, i) => s + Math.max(0, n - team.capacity[i]), 0);
       return {
         name: team.name,
         before: over(base),

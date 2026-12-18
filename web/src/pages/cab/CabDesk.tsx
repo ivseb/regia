@@ -18,7 +18,8 @@ export function CabDesk() {
   const meetings = useQuery({ queryKey: ["meetings", "cab"], queryFn: cabSession.meetings });
   const manageable = (bodies.data?.items ?? []).filter((b) => b.can_manage && !b.archived);
   const canCreate =
-    me.data?.active_tenant?.permissions.some((p) => p === "*" || p === "portfolio.admin") || managesAll(me.data, "governance");
+    me.data?.active_tenant?.permissions.some((p) => p === "*" || p === "portfolio.admin") ||
+    managesAll(me.data, "governance");
   const [creating, show] = useState(false);
   const [edit, setEdit] = useState<GovBody | "new">();
   const sessions = meetings.data?.items ?? [];
@@ -63,10 +64,18 @@ export function CabDesk() {
         <ErrorNote error={bodies.error || meetings.error} />
         {creating && <NewMeeting bodies={manageable} onDone={() => show(false)} />}
         {edit && (
-          <BodyForm key={edit === "new" ? "new" : edit.id} body={edit === "new" ? undefined : edit} onDone={() => setEdit(undefined)} />
+          <BodyForm
+            key={edit === "new" ? "new" : edit.id}
+            body={edit === "new" ? undefined : edit}
+            onDone={() => setEdit(undefined)}
+          />
         )}
         <p className="m-0 max-w-3xl text-muted">{t("scala.cabText")}</p>
-        <Link className="btn touch-44 self-start no-underline" to="/change/calendario" search={{ vista: "registro", filtro: "decisioni" }}>
+        <Link
+          className="btn touch-44 self-start no-underline"
+          to="/change/calendario"
+          search={{ vista: "registro", filtro: "decisioni" }}
+        >
           {t("scala.inbox")}
         </Link>
         <CabInbox />
@@ -83,7 +92,10 @@ export function CabDesk() {
         {(meetings.isPending || bodies.isPending) && <Loading />}
         <section className="grid gap-4 md:grid-cols-2">
           {bodies.data?.items.map((b) => (
-            <div key={b.id} className="flex min-w-0 flex-col gap-1 border-l-2 border-accent pl-3 [overflow-wrap:anywhere]">
+            <div
+              key={b.id}
+              className="flex min-w-0 flex-col gap-1 border-l-2 border-accent pl-3 [overflow-wrap:anywhere]"
+            >
               <strong>{b.name}</strong>
               <span>
                 {t("lavoro.governance.chair")} · {b.chair || t("scala.unspecified")}
@@ -112,9 +124,15 @@ export function CabDesk() {
         </section>
         {groups.map(({ items: group, controls, title, count, hint }, i) => (
           <section key={i} className="flex min-w-0 flex-col gap-2">
-            <h2 className="m-0 flex items-center gap-2 text-[17px] font-semibold" aria-label={title} aria-describedby={`cab-conta-${i}`}>
+            <h2
+              className="m-0 flex items-center gap-2 text-[17px] font-semibold"
+              aria-label={title}
+              aria-describedby={`cab-conta-${i}`}
+            >
               {title}
-              <span id={`cab-conta-${i}`} className="rounded-full bg-sel px-2 py-0.5 text-sm tabular">{count}</span>
+              <span id={`cab-conta-${i}`} className="rounded-full bg-sel px-2 py-0.5 text-sm tabular">
+                {count}
+              </span>
             </h2>
             {hint && count > 0 && <p className="m-0 text-sm text-muted">{hint}</p>}
             {controls}
@@ -127,12 +145,17 @@ export function CabDesk() {
                 params={{ id: m.id }}
               >
                 <span className="min-w-0 font-semibold">
-                  {!m.title || m.title === m.body || m.title.startsWith(`${m.body} `) || m.title.startsWith(`${m.body}:`)
+                  {!m.title ||
+                  m.title === m.body ||
+                  m.title.startsWith(`${m.body} `) ||
+                  m.title.startsWith(`${m.body}:`)
                     ? m.title || m.body
                     : `${m.body} · ${m.title}`}
                 </span>
                 <span className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted">
-                  <span>{dayTime(m.scheduled_at)} · {t(`lavoro.governance.status.${m.status}`)}</span>
+                  <span>
+                    {dayTime(m.scheduled_at)} · {t(`lavoro.governance.status.${m.status}`)}
+                  </span>
                   <span>{t("scala.scope.decided", { done: m.decided, total: m.items })}</span>
                 </span>
               </Link>

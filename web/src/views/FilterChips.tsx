@@ -68,10 +68,23 @@ function summary(c: Clause, name: (v: string) => string = (v) => v): string {
 }
 
 /** `typeKey`: il tipo della lista; i campi di quel tipo si propongono per primi (e quelli di altri tipi restano nascosti). */
-export function FilterChips({ query, onQuery, fields: all, typeKey }: { query: string; onQuery: (q: string) => void; fields: QueryField[]; typeKey?: string }) {
+export function FilterChips({
+  query,
+  onQuery,
+  fields: all,
+  typeKey,
+}: {
+  query: string;
+  onQuery: (q: string) => void;
+  fields: QueryField[];
+  typeKey?: string;
+}) {
   const t = useT();
   const fields: Titled[] = useMemo(
-    () => (typeKey === "business_request" ? all.map((f) => (f.key === "assignee" ? { ...f, title: t("altro.views.col.owner") } : f)) : all),
+    () =>
+      typeKey === "business_request"
+        ? all.map((f) => (f.key === "assignee" ? { ...f, title: t("altro.views.col.owner") } : f))
+        : all,
     [all, typeKey, t],
   );
   const clauses = useMemo(() => clausesOf(query), [query]);
@@ -84,7 +97,14 @@ export function FilterChips({ query, onQuery, fields: all, typeKey }: { query: s
       m.set(f.key.toLowerCase(), f);
     }
     // Sinonimi italiani e inglesi dei campi di sistema (come nel linguaggio di query).
-    for (const [alias, key] of [["stato", "state"], ["status", "state"], ["progetto", "space"], ["project", "space"], ["assignee", "assignee"], ["aggiornato", "updated"]] as const) {
+    for (const [alias, key] of [
+      ["stato", "state"],
+      ["status", "state"],
+      ["progetto", "space"],
+      ["project", "space"],
+      ["assignee", "assignee"],
+      ["aggiornato", "updated"],
+    ] as const) {
       const f = fields.find((x) => x.key === key);
       if (f && !m.has(alias)) m.set(alias, f);
     }
@@ -93,7 +113,11 @@ export function FilterChips({ query, onQuery, fields: all, typeKey }: { query: s
   const idOf = (c: Pick<Clause, "field" | "neg">) => `${c.neg ? "-" : ""}${c.field.toLowerCase()}`;
 
   return (
-    <div className="mx-4 mt-2 flex flex-wrap items-center gap-1.5 md:mx-7" role="group" aria-label={t("altro.views.filters")}>
+    <div
+      className="mx-4 mt-2 flex flex-wrap items-center gap-1.5 md:mx-7"
+      role="group"
+      aria-label={t("altro.views.filters")}
+    >
       {clauses.map((c) => (
         <Chip
           key={idOf(c)}
@@ -108,7 +132,13 @@ export function FilterChips({ query, onQuery, fields: all, typeKey }: { query: s
       <AddFilter
         fields={fields}
         typeKey={typeKey}
-        used={new Set(clauses.filter((c) => !c.neg).map((c) => byName.get(c.field.toLowerCase())?.name.toLowerCase() ?? c.field.toLowerCase()))}
+        used={
+          new Set(
+            clauses
+              .filter((c) => !c.neg)
+              .map((c) => byName.get(c.field.toLowerCase())?.name.toLowerCase() ?? c.field.toLowerCase()),
+          )
+        }
         onPick={(f) => {
           // Un campo già filtrato si modifica sul suo chip.
           const ex = clauses.find((c) => !c.neg && byName.get(c.field.toLowerCase()) === f);
@@ -132,13 +162,29 @@ export function FilterChips({ query, onQuery, fields: all, typeKey }: { query: s
   );
 }
 
-function Chip({ clause, field, query, open, onOpen, onQuery }: { clause: Clause; field?: QueryField; query: string; open: boolean; onOpen: (on: boolean) => void; onQuery: (q: string) => void }) {
+function Chip({
+  clause,
+  field,
+  query,
+  open,
+  onOpen,
+  onQuery,
+}: {
+  clause: Clause;
+  field?: QueryField;
+  query: string;
+  open: boolean;
+  onOpen: (on: boolean) => void;
+  onQuery: (q: string) => void;
+}) {
   const t = useT();
   const tn = useTypeNames();
   const title = field ? fieldTitle(field) : clause.field;
   const isType = ["tipo", "type"].includes(clause.field.toLowerCase());
   const remove = () => {
-    const i = clausesOf(query).findIndex((c) => c.field.toLowerCase() === clause.field.toLowerCase() && c.neg === clause.neg);
+    const i = clausesOf(query).findIndex(
+      (c) => c.field.toLowerCase() === clause.field.toLowerCase() && c.neg === clause.neg,
+    );
     onQuery(replaceClause(query, i, null));
     onOpen(false);
   };
@@ -153,18 +199,40 @@ function Chip({ clause, field, query, open, onOpen, onQuery }: { clause: Clause;
       >
         <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{title}</span>
         <span className="text-muted">{clause.neg ? t("altro.views.isNot") : t("altro.views.is")}</span>
-        <span className="min-w-0 [overflow-wrap:anywhere]">{summary(clause, isType ? (v) => tn.name(v, v) : undefined)}</span>
+        <span className="min-w-0 [overflow-wrap:anywhere]">
+          {summary(clause, isType ? (v) => tn.name(v, v) : undefined)}
+        </span>
       </button>
-      <button className="touch-44 shrink-0 border-l border-hair px-1.5 text-muted hover:bg-sel hover:text-fg" aria-label={t("altro.views.removeFilterOf", { title })} onClick={remove}>
+      <button
+        className="touch-44 shrink-0 border-l border-hair px-1.5 text-muted hover:bg-sel hover:text-fg"
+        aria-label={t("altro.views.removeFilterOf", { title })}
+        onClick={remove}
+      >
         ×
       </button>
-      {open && <Editor initial={clause} existing field={field} query={query} onQuery={onQuery} onClose={() => onOpen(false)} />}
+      {open && (
+        <Editor initial={clause} existing field={field} query={query} onQuery={onQuery} onClose={() => onOpen(false)} />
+      )}
     </span>
   );
 }
 
 /** Pannello di un chip: valori proposti dal server, valori liberi, date relative, esclusione. */
-function Editor({ initial, existing, field, query, onQuery, onClose }: { initial: Clause; existing: boolean; field?: QueryField; query: string; onQuery: (q: string) => void; onClose: () => void }) {
+function Editor({
+  initial,
+  existing,
+  field,
+  query,
+  onQuery,
+  onClose,
+}: {
+  initial: Clause;
+  existing: boolean;
+  field?: QueryField;
+  query: string;
+  onQuery: (q: string) => void;
+  onClose: () => void;
+}) {
   const t = useT();
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
@@ -187,7 +255,9 @@ function Editor({ initial, existing, field, query, onQuery, onClose }: { initial
 
   // La query senza questo chip: contesto per le proposte (le fasi dipendono dal tipo).
   const base = useMemo(() => {
-    const i = clausesOf(query).findIndex((c) => c.field.toLowerCase() === orig.current.field.toLowerCase() && c.neg === orig.current.neg);
+    const i = clausesOf(query).findIndex(
+      (c) => c.field.toLowerCase() === orig.current.field.toLowerCase() && c.neg === orig.current.neg,
+    );
     return i >= 0 ? replaceClause(query, i, null) : query;
   }, [query]);
   const fname = /[\s:,"]/.test(initial.field) ? `"${initial.field}"` : initial.field;
@@ -198,13 +268,17 @@ function Editor({ initial, existing, field, query, onQuery, onClose }: { initial
     staleTime: 30_000,
     placeholderData: (p) => p,
   });
-  const items: Suggestion[] = (sugg.data?.context === "value" ? sugg.data.items : []).filter((s) => s.kind === "value" || s.kind === "keyword");
+  const items: Suggestion[] = (sugg.data?.context === "value" ? sugg.data.items : []).filter(
+    (s) => s.kind === "value" || s.kind === "keyword",
+  );
 
   // Applica la clausola alla query. Un chip nuovo senza valori non cambia nulla.
   const apply = (next: Clause) => {
     setDraft(next);
     const cs = clausesOf(query);
-    const i = cs.findIndex((c) => c.field.toLowerCase() === orig.current.field.toLowerCase() && c.neg === orig.current.neg);
+    const i = cs.findIndex(
+      (c) => c.field.toLowerCase() === orig.current.field.toLowerCase() && c.neg === orig.current.neg,
+    );
     let q: string;
     if (i >= 0) q = replaceClause(query, i, next);
     else q = next.values.length ? addClause(query, next) : query;
@@ -214,7 +288,12 @@ function Editor({ initial, existing, field, query, onQuery, onClose }: { initial
   const has = (v: string) => draft.values.some((x) => unquote(x).toLowerCase() === unquote(v).toLowerCase());
   const toggle = (v: string) => {
     const raw = quoteValue(v);
-    apply({ ...draft, values: has(raw) ? draft.values.filter((x) => unquote(x).toLowerCase() !== unquote(raw).toLowerCase()) : [...draft.values, raw] });
+    apply({
+      ...draft,
+      values: has(raw)
+        ? draft.values.filter((x) => unquote(x).toLowerCase() !== unquote(raw).toLowerCase())
+        : [...draft.values, raw],
+    });
   };
   const addText = () => {
     const t = text.trim();
@@ -246,11 +325,20 @@ function Editor({ initial, existing, field, query, onQuery, onClose }: { initial
         </label>
       </div>
       {draft.values.length > 0 && (
-        <ul className="m-0 flex list-none flex-wrap gap-1 border-b border-hair p-2" aria-label={t("altro.views.chosenValues")}>
+        <ul
+          className="m-0 flex list-none flex-wrap gap-1 border-b border-hair p-2"
+          aria-label={t("altro.views.chosenValues")}
+        >
           {draft.values.map((v) => (
             <li key={v} className="inline-flex items-center border border-hair bg-sel/60 text-[12px]">
               <span className="px-1.5 py-0.5">{showValue(v)}</span>
-              <button className="px-1 text-muted hover:text-fg" aria-label={t("altro.views.removeValue", { value: showValue(v) })} onClick={() => toggle(v)}>×</button>
+              <button
+                className="px-1 text-muted hover:text-fg"
+                aria-label={t("altro.views.removeValue", { value: showValue(v) })}
+                onClick={() => toggle(v)}
+              >
+                ×
+              </button>
             </li>
           ))}
         </ul>
@@ -259,7 +347,12 @@ function Editor({ initial, existing, field, query, onQuery, onClose }: { initial
         <div className="flex flex-col gap-2 border-b border-hair p-2">
           <div className="flex flex-wrap gap-1">
             {DATE_PRESETS.map((p) => (
-              <button key={p.value} className={`border px-1.5 py-0.5 text-[12px] ${has(p.value) ? "border-accent text-accent" : "border-hair hover:border-rule"}`} aria-pressed={has(p.value)} onClick={() => apply({ ...draft, values: has(p.value) ? [] : [p.value] })}>
+              <button
+                key={p.value}
+                className={`border px-1.5 py-0.5 text-[12px] ${has(p.value) ? "border-accent text-accent" : "border-hair hover:border-rule"}`}
+                aria-pressed={has(p.value)}
+                onClick={() => apply({ ...draft, values: has(p.value) ? [] : [p.value] })}
+              >
                 {t(p.label)}
               </button>
             ))}
@@ -267,17 +360,31 @@ function Editor({ initial, existing, field, query, onQuery, onClose }: { initial
           <div className="flex items-end gap-2">
             <label className="flex min-w-0 flex-1 flex-col text-[11.5px] text-muted">
               {t("altro.views.from")}
-              <input type="date" className="field py-1 text-[12.5px]" value={from} onChange={(e) => setFrom(e.target.value)} onBlur={range} />
+              <input
+                type="date"
+                className="field py-1 text-[12.5px]"
+                value={from}
+                onChange={(e) => setFrom(e.target.value)}
+                onBlur={range}
+              />
             </label>
             <label className="flex min-w-0 flex-1 flex-col text-[11.5px] text-muted">
               {t("altro.views.to")}
-              <input type="date" className="field py-1 text-[12.5px]" value={to} onChange={(e) => setTo(e.target.value)} onBlur={range} />
+              <input
+                type="date"
+                className="field py-1 text-[12.5px]"
+                value={to}
+                onChange={(e) => setTo(e.target.value)}
+                onBlur={range}
+              />
             </label>
           </div>
         </div>
       )}
       <div className="border-b border-hair p-2">
-        <label htmlFor={`${id}-t`} className="sr-only">{t("altro.views.searchOrType")}</label>
+        <label htmlFor={`${id}-t`} className="sr-only">
+          {t("altro.views.searchOrType")}
+        </label>
         <input
           id={`${id}-t`}
           className="field w-full py-1 text-[12.5px]"
@@ -305,14 +412,22 @@ function Editor({ initial, existing, field, query, onQuery, onClose }: { initial
             <li key={s.kind + s.label}>
               <label className="flex cursor-pointer items-center gap-2 border-b border-hair px-3 py-1.5 last:border-b-0 hover:bg-sel/60">
                 <input type="checkbox" checked={has(v)} onChange={() => toggle(v)} />
-                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{isTypeField ? tn.name(unquote(v), s.label) : s.label}</span>
-                {s.detail && <span className="max-w-[40%] text-right text-[11.5px] [overflow-wrap:anywhere] text-muted">{s.detail}</span>}
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                  {isTypeField ? tn.name(unquote(v), s.label) : s.label}
+                </span>
+                {s.detail && (
+                  <span className="max-w-[40%] text-right text-[11.5px] [overflow-wrap:anywhere] text-muted">
+                    {s.detail}
+                  </span>
+                )}
               </label>
             </li>
           );
         })}
         {items.length === 0 && !sugg.isPending && (
-          <li className="px-3 py-2 text-[12.5px] text-muted">{text ? t("altro.views.noSuggestions") : t("altro.views.typeValue")}</li>
+          <li className="px-3 py-2 text-[12.5px] text-muted">
+            {text ? t("altro.views.noSuggestions") : t("altro.views.typeValue")}
+          </li>
         )}
       </ul>
       <div className="flex items-center justify-between gap-2 border-t border-hair px-3 py-1.5">
@@ -338,7 +453,17 @@ function Editor({ initial, existing, field, query, onQuery, onClose }: { initial
 }
 
 /** Menu "+ Filtro": cerca tra i campi e ne apre il chip. */
-function AddFilter({ fields, used, onPick, typeKey }: { fields: QueryField[]; used: Set<string>; onPick: (f: QueryField) => void; typeKey?: string }) {
+function AddFilter({
+  fields,
+  used,
+  onPick,
+  typeKey,
+}: {
+  fields: QueryField[];
+  used: Set<string>;
+  onPick: (f: QueryField) => void;
+  typeKey?: string;
+}) {
   const t = useT();
   const tn = useTypeNames();
   const [open, setOpen] = useState(false);
@@ -390,13 +515,25 @@ function AddFilter({ fields, used, onPick, typeKey }: { fields: QueryField[]; us
     );
   return (
     <div ref={box} className="relative" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
-      <button className="btn py-1 text-[12.5px]" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((o) => !o)}>
+      <button
+        className="btn py-1 text-[12.5px]"
+        aria-expanded={open}
+        aria-haspopup="true"
+        onClick={() => setOpen((o) => !o)}
+      >
         {t("altro.views.addFilter")}
       </button>
       {open && (
         <div className="z-40 mt-1 flex w-[320px] max-w-[calc(100vw-32px)] flex-col border-[1.5px] border-rule bg-bg max-md:fixed max-md:inset-x-4 md:absolute md:top-full md:left-0">
           <div className="border-b-2 border-rule p-2">
-            <input autoFocus className="field w-full py-1 text-[12.5px]" placeholder={t("altro.views.searchField")} aria-label={t("altro.views.searchFieldLabel")} value={text} onChange={(e) => setText(e.target.value)} />
+            <input
+              autoFocus
+              className="field w-full py-1 text-[12.5px]"
+              placeholder={t("altro.views.searchField")}
+              aria-label={t("altro.views.searchFieldLabel")}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
           </div>
           <ul className="m-0 max-h-72 list-none overflow-y-auto p-0">
             {typeKey && section(t("tastiera.filter.ofType", { type: tn.name(typeKey, typeKey) }), list.own)}
@@ -404,11 +541,12 @@ function AddFilter({ fields, used, onPick, typeKey }: { fields: QueryField[]; us
             {section(t("altro.views.customFields"), list.custom)}
             {section(t("altro.views.others"), list.rest)}
             {section(t("tastiera.filter.otherTypes"), list.other)}
-            {list.own.length + list.main.length + list.custom.length + list.rest.length + list.other.length === 0 && <li className="px-3 py-2 text-[12.5px] text-muted">{t("altro.views.noField")}</li>}
+            {list.own.length + list.main.length + list.custom.length + list.rest.length + list.other.length === 0 && (
+              <li className="px-3 py-2 text-[12.5px] text-muted">{t("altro.views.noField")}</li>
+            )}
           </ul>
         </div>
       )}
     </div>
   );
 }
-

@@ -28,7 +28,10 @@ test("persona sola: un passo da «Inizia da qui» alla board con Attività e Ide
   await expect(anteprima).toContainText("Home lab");
 
   // La chiave della board la sceglie chi applica (unica nell'organizzazione).
-  const chiave = `E${id.replace(/[^a-z0-9]/g, "").toUpperCase().slice(0, 8)}`;
+  const chiave = `E${id
+    .replace(/[^a-z0-9]/g, "")
+    .toUpperCase()
+    .slice(0, 8)}`;
   await campi.getByRole("textbox", { name: "Chiave della board" }).fill(chiave);
   await campi.getByRole("textbox", { name: "Nome del team" }).click(); // esce dal campo: l'anteprima si rilegge
   await expect(anteprima).toContainText(`${chiave} · Kanban`);
@@ -69,6 +72,10 @@ test("persona sola: un passo da «Inizia da qui» alla board con Attività e Ide
   await expect(page.getByRole("group", { name: "Da fare: 2 elementi" })).toBeVisible();
 
   // Riapplicarlo non duplica niente (via API: anteprima senza oggetti nuovi).
-  const dopo = await call(page.request, "GET", `/api/v1/avvio/modelli/persona_sola?board_key=${chiave}&team_name=${encodeURIComponent("Home lab")}`);
+  const dopo = await call(
+    page.request,
+    "GET",
+    `/api/v1/avvio/modelli/persona_sola?board_key=${chiave}&team_name=${encodeURIComponent("Home lab")}`,
+  );
   expect(dopo.new).toBe(0);
 });

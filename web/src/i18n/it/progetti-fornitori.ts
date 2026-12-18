@@ -24,7 +24,8 @@ export default {
   "progetti.fornitori.contactNone": "Nessun contatto",
   "progetti.fornitori.contactNoMembers": "Il fornitore non ha contatti tra i membri.",
   "progetti.fornitori.updates": "Il fornitore aggiorna da sé",
-  "progetti.fornitori.updatesHelp": "Se acceso, il contatto dichiara gli avanzamenti e consegna i lavori; se spento lo fa il PM.",
+  "progetti.fornitori.updatesHelp":
+    "Se acceso, il contatto dichiara gli avanzamenti e consegna i lavori; se spento lo fa il PM.",
   "progetti.fornitori.saveContract": "Salva il contratto",
   "progetti.fornitori.amountsHidden": "Gli importi non sono visibili con il tuo ruolo.",
   "progetti.fornitori.acceptedTotal": "Importi accettati: {amount}",
@@ -39,7 +40,8 @@ export default {
   "progetti.fornitori.claims.value": "Avanzamento",
   "progetti.fornitori.claims.status": "Stato",
   "progetti.fornitori.claims.declare": "Dichiara un {name}",
-  "progetti.fornitori.claims.declareHelp": "La percentuale è quella complessiva raggiunta: non può scendere sotto l'ultima accettata. Solo quelli accettati fanno salire l'avanzamento.",
+  "progetti.fornitori.claims.declareHelp":
+    "La percentuale è quella complessiva raggiunta: non può scendere sotto l'ultima accettata. Solo quelli accettati fanno salire l'avanzamento.",
   "progetti.fornitori.claims.percentLabel": "Percentuale complessiva (0-100)",
   "progetti.fornitori.claims.amountLabel": "Importo del periodo",
   "progetti.fornitori.claims.periodLabel": "Data di riferimento",
@@ -86,7 +88,10 @@ export default {
   "progetti.fornitori.conflict.restrictedUntil": "Anche un altro progetto modifica {application} fino al {date}",
   "progetti.fornitori.conflict.restrictedOpen": "Anche un altro progetto modifica {application} nello stesso periodo",
   "progetti.fornitori.conflict.mark": "Conflitto",
-  "progetti.fornitori.conflict.markTitle": { one: "{count} conflitto con un altro progetto", other: "{count} conflitti con altri progetti" },
+  "progetti.fornitori.conflict.markTitle": {
+    one: "{count} conflitto con un altro progetto",
+    other: "{count} conflitti con altri progetti",
+  },
   "progetti.fornitori.conflict.count": { one: "{count} conflitto", other: "{count} conflitti" },
   "progetti.fornitori.conflict.itemTitle": "Conflitti di questo work package",
 

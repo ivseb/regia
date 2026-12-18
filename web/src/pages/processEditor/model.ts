@@ -8,7 +8,12 @@ import { tr, type Key } from "../../i18n/core.ts";
 // ---------------------------------------------------------------------------
 // Linguaggio di condizioni (lo stesso di internal/engine/condition.go)
 
-type Matcher = { op: "eq" | "present" | "absent" | "bool" | "gt" | "ge" | "lt" | "le"; raw: string; b?: boolean; ref?: string };
+type Matcher = {
+  op: "eq" | "present" | "absent" | "bool" | "gt" | "ge" | "lt" | "le";
+  raw: string;
+  b?: boolean;
+  ref?: string;
+};
 type Clause = { key: string; negate: boolean; values: Matcher[] };
 
 const PRESENT = new Set(["presente", "present", "*", "esiste", "exists", "valorizzato"]);
@@ -50,7 +55,12 @@ function parseMatcher(s: string): Matcher {
   if (ABSENT.has(ls)) return { op: "absent", raw: s };
   if (TRUE.has(ls)) return { op: "bool", raw: s, b: true };
   if (FALSE.has(ls)) return { op: "bool", raw: s, b: false };
-  for (const [p, op] of [[">=", "ge"], ["<=", "le"], [">", "gt"], ["<", "lt"]] as const) {
+  for (const [p, op] of [
+    [">=", "ge"],
+    ["<=", "le"],
+    [">", "gt"],
+    ["<", "lt"],
+  ] as const) {
     if (s.startsWith(p)) {
       const v = s.slice(p.length).trim();
       if (!v) throw new Error(tr("configurazione.processEditor.cond.missingAfter", { op: p }));
@@ -59,7 +69,8 @@ function parseMatcher(s: string): Matcher {
         if (!k) throw new Error(tr("regole.cond.badRef", { value: v }));
         return { op, raw: v, ref: k };
       }
-      if (parseNumber(v) === null && !isDate(v)) throw new Error(tr("configurazione.processEditor.cond.notNumberOrDate", { value: v }));
+      if (parseNumber(v) === null && !isDate(v))
+        throw new Error(tr("configurazione.processEditor.cond.notNumberOrDate", { value: v }));
       return { op, raw: v };
     }
   }
@@ -102,7 +113,8 @@ export function parseClauses(src: string): Clause[][] {
       const lw = w.toLowerCase();
       if (quoted) throw new Error(tr("configurazione.processEditor.cond.valueNoField", { word: w }));
       if (lw === "oppure" || lw === "or") {
-        if (cur.length === 0 || neg) throw new Error(tr("configurazione.processEditor.cond.noConditionBefore", { word: w }));
+        if (cur.length === 0 || neg)
+          throw new Error(tr("configurazione.processEditor.cond.noConditionBefore", { word: w }));
         alts.push(cur);
         cur = [];
       } else if (lw === "e" || lw === "and") {
@@ -160,16 +172,76 @@ export type CondRow = { fact: string; op: Op; values: string[] };
 export type CondModel = { join: "all" | "any"; rows: CondRow[] };
 
 export const OPS: { op: Op; label: string; values: 0 | 1 | "n" }[] = [
-  { op: "is", get label() { return tr("configurazione.processEditor.op.is"); }, values: "n" },
-  { op: "isnot", get label() { return tr("configurazione.processEditor.op.isnot"); }, values: "n" },
-  { op: "present", get label() { return tr("configurazione.processEditor.op.present"); }, values: 0 },
-  { op: "absent", get label() { return tr("configurazione.processEditor.op.absent"); }, values: 0 },
-  { op: "gt", get label() { return tr("configurazione.processEditor.op.gt"); }, values: 1 },
-  { op: "ge", get label() { return tr("configurazione.processEditor.op.ge"); }, values: 1 },
-  { op: "lt", get label() { return tr("configurazione.processEditor.op.lt"); }, values: 1 },
-  { op: "le", get label() { return tr("configurazione.processEditor.op.le"); }, values: 1 },
-  { op: "yes", get label() { return tr("configurazione.processEditor.op.yes"); }, values: 0 },
-  { op: "no", get label() { return tr("configurazione.processEditor.op.no"); }, values: 0 },
+  {
+    op: "is",
+    get label() {
+      return tr("configurazione.processEditor.op.is");
+    },
+    values: "n",
+  },
+  {
+    op: "isnot",
+    get label() {
+      return tr("configurazione.processEditor.op.isnot");
+    },
+    values: "n",
+  },
+  {
+    op: "present",
+    get label() {
+      return tr("configurazione.processEditor.op.present");
+    },
+    values: 0,
+  },
+  {
+    op: "absent",
+    get label() {
+      return tr("configurazione.processEditor.op.absent");
+    },
+    values: 0,
+  },
+  {
+    op: "gt",
+    get label() {
+      return tr("configurazione.processEditor.op.gt");
+    },
+    values: 1,
+  },
+  {
+    op: "ge",
+    get label() {
+      return tr("configurazione.processEditor.op.ge");
+    },
+    values: 1,
+  },
+  {
+    op: "lt",
+    get label() {
+      return tr("configurazione.processEditor.op.lt");
+    },
+    values: 1,
+  },
+  {
+    op: "le",
+    get label() {
+      return tr("configurazione.processEditor.op.le");
+    },
+    values: 1,
+  },
+  {
+    op: "yes",
+    get label() {
+      return tr("configurazione.processEditor.op.yes");
+    },
+    values: 0,
+  },
+  {
+    op: "no",
+    get label() {
+      return tr("configurazione.processEditor.op.no");
+    },
+    values: 0,
+  },
 ];
 
 const CMP: Record<string, Op> = { gt: "gt", ge: "ge", lt: "lt", le: "le" };
@@ -221,7 +293,12 @@ const SPECIAL = (v: string) => {
 /** Un valore nel testo della condizione: tra virgolette se contiene spazi o separatori. */
 export function quoteValue(v: string): string {
   const clean = v.replaceAll('"', "").trim();
-  if (clean === "" || /[\s:,]/u.test(clean) || SPECIAL(clean) || ["oppure", "or", "e", "and", "non", "not"].includes(clean.toLowerCase())) {
+  if (
+    clean === "" ||
+    /[\s:,]/u.test(clean) ||
+    SPECIAL(clean) ||
+    ["oppure", "or", "e", "and", "non", "not"].includes(clean.toLowerCase())
+  ) {
     return `"${clean}"`;
   }
   return clean;
@@ -274,10 +351,30 @@ export function defaultOp(kind: string | undefined): Op {
 // Definizione
 
 export const CATEGORIES: { key: string; name: string }[] = [
-  { key: "todo", get name() { return tr("configurazione.processEditor.category.todo"); } },
-  { key: "in_progress", get name() { return tr("configurazione.processEditor.category.in_progress"); } },
-  { key: "done", get name() { return tr("configurazione.processEditor.category.done"); } },
-  { key: "cancelled", get name() { return tr("configurazione.processEditor.category.cancelled"); } },
+  {
+    key: "todo",
+    get name() {
+      return tr("configurazione.processEditor.category.todo");
+    },
+  },
+  {
+    key: "in_progress",
+    get name() {
+      return tr("configurazione.processEditor.category.in_progress");
+    },
+  },
+  {
+    key: "done",
+    get name() {
+      return tr("configurazione.processEditor.category.done");
+    },
+  },
+  {
+    key: "cancelled",
+    get name() {
+      return tr("configurazione.processEditor.category.cancelled");
+    },
+  },
 ];
 export const categoryName = (c: string) => CATEGORIES.find((x) => x.key === c)?.name ?? c;
 
@@ -293,7 +390,11 @@ export function normalize(d: Definition | undefined | null): Definition {
 
 /** Definizione da salvare: senza elenchi vuoti facoltativi né campi vuoti. */
 export function clean(d: Definition): Definition {
-  const out: Definition = { phases: d.phases.map((p) => strip(p)), initial: d.initial, transitions: d.transitions.map((t) => strip(t)) };
+  const out: Definition = {
+    phases: d.phases.map((p) => strip(p)),
+    initial: d.initial,
+    transitions: d.transitions.map((t) => strip(t)),
+  };
   if (d.gates?.length) out.gates = d.gates.map((g) => strip(g));
   if (d.rules?.length) out.rules = d.rules.map((r) => ({ ...strip(r), actions: r.actions.map((a) => strip(a)) }));
   return out;
@@ -302,7 +403,13 @@ export function clean(d: Definition): Definition {
 function strip<T extends object>(o: T): T {
   const out = {} as Record<string, unknown>;
   for (const [k, v] of Object.entries(o)) {
-    if (v === undefined || v === "" || v === false || (Array.isArray(v) && v.length === 0 && k !== "from" && k !== "actions")) continue;
+    if (
+      v === undefined ||
+      v === "" ||
+      v === false ||
+      (Array.isArray(v) && v.length === 0 && k !== "from" && k !== "actions")
+    )
+      continue;
     out[k] = v;
   }
   return out as T;
@@ -396,11 +503,23 @@ export function addStep(d: Definition, s: StepInput): string {
   d.gates ??= [];
   let gateKey: string | undefined;
   if (s.gate) {
-    gateKey = keyFrom(s.gate.name || name, d.gates.map((g) => g.key));
-    d.gates.push({ key: gateKey, name: s.gate.name.trim() || name, condition: s.gate.condition, message: s.gate.message });
+    gateKey = keyFrom(
+      s.gate.name || name,
+      d.gates.map((g) => g.key),
+    );
+    d.gates.push({
+      key: gateKey,
+      name: s.gate.name.trim() || name,
+      condition: s.gate.condition,
+      message: s.gate.message,
+    });
   }
   const from = after?.name ?? "";
-  const entering: ProcessTransition = { from: from ? [from] : [], to: name, label: tr("configurazione.processEditor.passTo", { to: name }) };
+  const entering: ProcessTransition = {
+    from: from ? [from] : [],
+    to: name,
+    label: tr("configurazione.processEditor.passTo", { to: name }),
+  };
   if (s.roles.length) entering.roles = [...s.roles];
   if (s.when.trim()) entering.when = s.when.trim();
   if (gateKey) entering.gates = [gateKey];
@@ -413,7 +532,8 @@ export function addStep(d: Definition, s: StepInput): string {
       const rest = t.from.filter((f) => !eq(f, after.name));
       return rest.length ? [{ ...t, from: rest }] : [];
     });
-    if (!moved.length) moved.push({ from: [name], to: next.name, label: tr("configurazione.processEditor.passTo", { to: next.name }) });
+    if (!moved.length)
+      moved.push({ from: [name], to: next.name, label: tr("configurazione.processEditor.passTo", { to: next.name }) });
   }
   if (entering.from.length) d.transitions.push(entering);
   d.transitions.push(...moved);
@@ -421,7 +541,14 @@ export function addStep(d: Definition, s: StepInput): string {
 }
 
 export type TieKind = "all" | "same" | "maybe";
-type TieCandidate = { key: string; name: string; type: string; priority: number; applies_when: string; archived: boolean };
+type TieCandidate = {
+  key: string;
+  name: string;
+  type: string;
+  priority: number;
+  applies_when: string;
+  archived: boolean;
+};
 
 /**
  * Altri processi dello stesso tipo con la stessa priorità: a parità, se valgono insieme per un
@@ -429,7 +556,10 @@ type TieCandidate = { key: string; name: string; type: string; priority: number;
  * `all`: l'altro vale per tutti gli elementi del tipo; `same`: stessa condizione; `maybe`: condizioni
  * diverse che possono valere insieme.
  */
-export function priorityTies(others: TieCandidate[], me: { key?: string; type: string; priority: number; when: string }): { name: string; kind: TieKind }[] {
+export function priorityTies(
+  others: TieCandidate[],
+  me: { key?: string; type: string; priority: number; when: string },
+): { name: string; kind: TieKind }[] {
   const mine = me.when.trim();
   return others
     .filter((o) => !o.archived && o.type === me.type && o.key !== me.key && o.priority === me.priority)
@@ -461,7 +591,8 @@ export function unreachable(d: Definition): Set<string> {
   const start = d.initial.toLowerCase();
   if (!byName.has(start)) return out;
   const reach = new Map<string, string[]>();
-  for (const t of d.transitions) for (const f of t.from) reach.set(f.toLowerCase(), [...(reach.get(f.toLowerCase()) ?? []), t.to.toLowerCase()]);
+  for (const t of d.transitions)
+    for (const f of t.from) reach.set(f.toLowerCase(), [...(reach.get(f.toLowerCase()) ?? []), t.to.toLowerCase()]);
   const seen = new Set([start]);
   const queue = [start];
   while (queue.length) {
@@ -483,7 +614,9 @@ export type Target =
 export function problemTarget(path: string): Target {
   const m = /^(phases|transitions|gates|rules)\[(\d+)\](?:\.(.+))?$/.exec(path);
   if (m) {
-    const kind = ({ phases: "phase", transitions: "transition", gates: "gate", rules: "rule" } as const)[m[1] as "phases"];
+    const kind = ({ phases: "phase", transitions: "transition", gates: "gate", rules: "rule" } as const)[
+      m[1] as "phases"
+    ];
     return { kind, index: Number(m[2]), field: m[3] ?? "" };
   }
   if (path === "initial" || path === "phases" || path === "gates") return { kind: path, index: -1, field: "" };
@@ -494,8 +627,16 @@ export function problemTarget(path: string): Target {
 // Differenze leggibili rispetto alla versione corrente
 
 const trName = (t: ProcessTransition) =>
-  t.system ? tr("configurazione.processEditor.diff.trSystem", { from: t.from.join(", "), to: t.to }) : tr("configurazione.processEditor.diff.trUser", { label: t.label || tr("configurazione.processEditor.senzaEtichetta"), to: t.to });
-const trId = (t: ProcessTransition) => (t.system ? `s|${[...t.from].sort().join(",").toLowerCase()}|${t.to.toLowerCase()}` : `u|${(t.label ?? "").toLowerCase()}|${t.to.toLowerCase()}`);
+  t.system
+    ? tr("configurazione.processEditor.diff.trSystem", { from: t.from.join(", "), to: t.to })
+    : tr("configurazione.processEditor.diff.trUser", {
+        label: t.label || tr("configurazione.processEditor.senzaEtichetta"),
+        to: t.to,
+      });
+const trId = (t: ProcessTransition) =>
+  t.system
+    ? `s|${[...t.from].sort().join(",").toLowerCase()}|${t.to.toLowerCase()}`
+    : `u|${(t.label ?? "").toLowerCase()}|${t.to.toLowerCase()}`;
 const list = (xs: string[]) => xs.map((x) => tr("configurazione.processEditor.quoted", { text: x })).join(", ");
 const added = (a: string[] = [], b: string[] = []) => b.filter((x) => !a.some((y) => eq(x, y)));
 
@@ -506,7 +647,8 @@ export function describeDiff(
   names: { role?: (k: string) => string; renames?: Map<string, string> } = {},
 ): string[] {
   const role = names.role ?? ((k) => k);
-  const gname = (k: string) => after.gates?.find((g) => g.key === k)?.name ?? before?.gates?.find((g) => g.key === k)?.name ?? k;
+  const gname = (k: string) =>
+    after.gates?.find((g) => g.key === k)?.name ?? before?.gates?.find((g) => g.key === k)?.name ?? k;
   if (!before) return [tr("configurazione.processEditor.diff.first")];
   const out: string[] = [];
   const bp = before.phases;
@@ -517,7 +659,8 @@ export function describeDiff(
   // le uniche con la stessa categoria e lo stesso posto (dentro o fuori percorso).
   const renamed = new Map<string, string>();
   for (const [o, n] of names.renames ?? []) {
-    if (removed.some((p) => eq(p.name, o)) && addedP.some((p) => eq(p.name, n))) renamed.set(removed.find((p) => eq(p.name, o))!.name, addedP.find((p) => eq(p.name, n))!.name);
+    if (removed.some((p) => eq(p.name, o)) && addedP.some((p) => eq(p.name, n)))
+      renamed.set(removed.find((p) => eq(p.name, o))!.name, addedP.find((p) => eq(p.name, n))!.name);
   }
   const sig = (p: Phase) => `${p.category}|${!!p.off_path}`;
   for (const r of removed) {
@@ -527,21 +670,48 @@ export function describeDiff(
     if (rs.length === 1 && as.length === 1) renamed.set(r.name, as[0].name);
   }
   for (const [o, n] of renamed) out.push(tr("configurazione.processEditor.diff.renamedStage", { from: o, to: n }));
-  for (const p of addedP) if (![...renamed.values()].includes(p.name)) out.push(p.off_path ? tr("configurazione.processEditor.diff.addedStageOff", { name: p.name }) : tr("configurazione.processEditor.diff.addedStage", { name: p.name }));
-  for (const p of removed) if (!renamed.has(p.name)) out.push(tr("configurazione.processEditor.diff.removedStage", { name: p.name }));
+  for (const p of addedP)
+    if (![...renamed.values()].includes(p.name))
+      out.push(
+        p.off_path
+          ? tr("configurazione.processEditor.diff.addedStageOff", { name: p.name })
+          : tr("configurazione.processEditor.diff.addedStage", { name: p.name }),
+      );
+  for (const p of removed)
+    if (!renamed.has(p.name)) out.push(tr("configurazione.processEditor.diff.removedStage", { name: p.name }));
   const rn = (n: string) => [...renamed.entries()].find(([, v]) => eq(v, n))?.[0] ?? n;
   for (const p of ap) {
     const o = bp.find((q) => eq(q.name, rn(p.name)));
     if (!o) continue;
-    if (o.category !== p.category) out.push(tr("configurazione.processEditor.diff.stageNowCategory", { name: p.name, now: categoryName(p.category), before: categoryName(o.category) }));
-    if (!!o.off_path !== !!p.off_path) out.push(p.off_path ? tr("configurazione.processEditor.diff.stageLeavesPath", { name: p.name }) : tr("configurazione.processEditor.diff.stageJoinsPath", { name: p.name }));
-    if ((o.description ?? "") !== (p.description ?? "")) out.push(tr("configurazione.processEditor.diff.stageDescription", { name: p.name }));
-    if ((o.color ?? "") !== (p.color ?? "")) out.push(tr("configurazione.processEditor.diff.stageColor", { name: p.name }));
+    if (o.category !== p.category)
+      out.push(
+        tr("configurazione.processEditor.diff.stageNowCategory", {
+          name: p.name,
+          now: categoryName(p.category),
+          before: categoryName(o.category),
+        }),
+      );
+    if (!!o.off_path !== !!p.off_path)
+      out.push(
+        p.off_path
+          ? tr("configurazione.processEditor.diff.stageLeavesPath", { name: p.name })
+          : tr("configurazione.processEditor.diff.stageJoinsPath", { name: p.name }),
+      );
+    if ((o.description ?? "") !== (p.description ?? ""))
+      out.push(tr("configurazione.processEditor.diff.stageDescription", { name: p.name }));
+    if ((o.color ?? "") !== (p.color ?? ""))
+      out.push(tr("configurazione.processEditor.diff.stageColor", { name: p.name }));
   }
-  const order = (ps: Phase[]) => ps.filter((p) => !p.off_path).map((p) => rn(p.name).toLowerCase()).join("|");
+  const order = (ps: Phase[]) =>
+    ps
+      .filter((p) => !p.off_path)
+      .map((p) => rn(p.name).toLowerCase())
+      .join("|");
   const common = (ps: Phase[]) => order(ps.filter((p) => bp.some((q) => eq(q.name, rn(p.name)))));
-  if (common(ap) !== order(bp.filter((p) => ap.some((q) => eq(rn(q.name), p.name))))) out.push(tr("configurazione.processEditor.diff.order"));
-  if (!eq(rn(after.initial), before.initial)) out.push(tr("configurazione.processEditor.diff.initial", { after: after.initial, before: before.initial }));
+  if (common(ap) !== order(bp.filter((p) => ap.some((q) => eq(rn(q.name), p.name)))))
+    out.push(tr("configurazione.processEditor.diff.order"));
+  if (!eq(rn(after.initial), before.initial))
+    out.push(tr("configurazione.processEditor.diff.initial", { after: after.initial, before: before.initial }));
 
   const norm = (t: ProcessTransition) => ({ ...t, from: t.from.map(rn), to: rn(t.to) });
   const bt = before.transitions;
@@ -552,53 +722,120 @@ export function describeDiff(
     const j = bt.findIndex((x, k) => !used.has(k) && trId(x) === trId(t));
     if (j < 0) {
       const extra = [
-        tr("configurazione.processEditor.diff.from", { list: shown.from.map((f) => (f === "*" ? tr("configurazione.processEditor.qualunqueFase") : f)).join(", ") }),
+        tr("configurazione.processEditor.diff.from", {
+          list: shown.from.map((f) => (f === "*" ? tr("configurazione.processEditor.qualunqueFase") : f)).join(", "),
+        }),
         shown.roles?.length && tr("configurazione.processEditor.diff.forRoles", { list: list(shown.roles.map(role)) }),
-        shown.gates?.length && tr("configurazione.processEditor.diff.withGates", { count: shown.gates.length, list: list(shown.gates.map(gname)) }),
+        shown.gates?.length &&
+          tr("configurazione.processEditor.diff.withGates", {
+            count: shown.gates.length,
+            list: list(shown.gates.map(gname)),
+          }),
         shown.when && tr("configurazione.processEditor.diff.onlyIf", { when: shown.when }),
         shown.approval && tr("configurazione.processEditor.diff.opensApproval"),
       ].filter(Boolean);
-      out.push(tr("configurazione.processEditor.diff.addedTransition", { name: trName(shown), details: extra.join("; ") }));
+      out.push(
+        tr("configurazione.processEditor.diff.addedTransition", { name: trName(shown), details: extra.join("; ") }),
+      );
       return;
     }
     used.add(j);
     const o = bt[j];
     const n = trName(shown);
-    const fa = added(o.from, t.from), fr = added(t.from, o.from);
-    if (fa.length) out.push(tr("configurazione.processEditor.diff.trAlsoFrom", { name: n, list: list(fa.map((f) => (f === "*" ? tr("configurazione.processEditor.qualunqueFase") : f))) }));
-    if (fr.length) out.push(tr("configurazione.processEditor.diff.trNoLongerFrom", { name: n, list: list(fr.map((f) => (f === "*" ? tr("configurazione.processEditor.qualunqueFase") : f))) }));
-    const ga = added(o.gates, t.gates), gr = added(t.gates, o.gates);
-    if (ga.length) out.push(tr("configurazione.processEditor.diff.trNowGates", { name: n, count: ga.length, list: list(ga.map(gname)) }));
-    if (gr.length) out.push(tr("configurazione.processEditor.diff.trNoLongerGates", { name: n, count: gr.length, list: list(gr.map(gname)) }));
-    const ra = added(o.roles, t.roles), rr = added(t.roles, o.roles);
+    const fa = added(o.from, t.from),
+      fr = added(t.from, o.from);
+    if (fa.length)
+      out.push(
+        tr("configurazione.processEditor.diff.trAlsoFrom", {
+          name: n,
+          list: list(fa.map((f) => (f === "*" ? tr("configurazione.processEditor.qualunqueFase") : f))),
+        }),
+      );
+    if (fr.length)
+      out.push(
+        tr("configurazione.processEditor.diff.trNoLongerFrom", {
+          name: n,
+          list: list(fr.map((f) => (f === "*" ? tr("configurazione.processEditor.qualunqueFase") : f))),
+        }),
+      );
+    const ga = added(o.gates, t.gates),
+      gr = added(t.gates, o.gates);
+    if (ga.length)
+      out.push(
+        tr("configurazione.processEditor.diff.trNowGates", { name: n, count: ga.length, list: list(ga.map(gname)) }),
+      );
+    if (gr.length)
+      out.push(
+        tr("configurazione.processEditor.diff.trNoLongerGates", {
+          name: n,
+          count: gr.length,
+          list: list(gr.map(gname)),
+        }),
+      );
+    const ra = added(o.roles, t.roles),
+      rr = added(t.roles, o.roles);
     if (ra.length) out.push(tr("configurazione.processEditor.diff.trNowRoles", { name: n, list: list(ra.map(role)) }));
-    if (rr.length) out.push(tr("configurazione.processEditor.diff.trNoLongerRoles", { name: n, list: list(rr.map(role)) }));
-    if ((o.when ?? "") !== (t.when ?? "")) out.push(t.when ? tr("configurazione.processEditor.diff.trNowWhen", { name: n, when: t.when }) : tr("configurazione.processEditor.diff.trNoLongerWhen", { name: n, when: o.when ?? "" }));
-    if ((o.approval ?? "") !== (t.approval ?? "")) out.push(t.approval ? tr("configurazione.processEditor.diff.trNowApproval", { name: n }) : tr("configurazione.processEditor.diff.trNoLongerApproval", { name: n }));
-    if (!!o.comment_required !== !!t.comment_required) out.push(t.comment_required ? tr("configurazione.processEditor.diff.trNowReason", { name: n }) : tr("configurazione.processEditor.diff.trNoLongerReason", { name: n }));
+    if (rr.length)
+      out.push(tr("configurazione.processEditor.diff.trNoLongerRoles", { name: n, list: list(rr.map(role)) }));
+    if ((o.when ?? "") !== (t.when ?? ""))
+      out.push(
+        t.when
+          ? tr("configurazione.processEditor.diff.trNowWhen", { name: n, when: t.when })
+          : tr("configurazione.processEditor.diff.trNoLongerWhen", { name: n, when: o.when ?? "" }),
+      );
+    if ((o.approval ?? "") !== (t.approval ?? ""))
+      out.push(
+        t.approval
+          ? tr("configurazione.processEditor.diff.trNowApproval", { name: n })
+          : tr("configurazione.processEditor.diff.trNoLongerApproval", { name: n }),
+      );
+    if (!!o.comment_required !== !!t.comment_required)
+      out.push(
+        t.comment_required
+          ? tr("configurazione.processEditor.diff.trNowReason", { name: n })
+          : tr("configurazione.processEditor.diff.trNoLongerReason", { name: n }),
+      );
   });
   bt.forEach((t, k) => {
     if (!used.has(k)) out.push(tr("configurazione.processEditor.diff.removedTransition", { name: trName(t) }));
   });
 
-  const bg = before.gates ?? [], ag = after.gates ?? [];
+  const bg = before.gates ?? [],
+    ag = after.gates ?? [];
   for (const g of ag) {
     const o = bg.find((x) => x.key === g.key);
     if (!o) out.push(tr("configurazione.processEditor.diff.newGate", { name: g.name }));
-    else if (o.name !== g.name || (o.condition ?? "") !== (g.condition ?? "") || (o.check ?? "") !== (g.check ?? "") || (o.message ?? "") !== (g.message ?? "")) {
-      out.push((o.condition ?? "") !== (g.condition ?? "") && g.condition ? tr("configurazione.processEditor.diff.changedGateNow", { name: g.name, condition: g.condition }) : tr("configurazione.processEditor.diff.changedGate", { name: g.name }));
+    else if (
+      o.name !== g.name ||
+      (o.condition ?? "") !== (g.condition ?? "") ||
+      (o.check ?? "") !== (g.check ?? "") ||
+      (o.message ?? "") !== (g.message ?? "")
+    ) {
+      out.push(
+        (o.condition ?? "") !== (g.condition ?? "") && g.condition
+          ? tr("configurazione.processEditor.diff.changedGateNow", { name: g.name, condition: g.condition })
+          : tr("configurazione.processEditor.diff.changedGate", { name: g.name }),
+      );
     }
   }
-  for (const g of bg) if (!ag.some((x) => x.key === g.key)) out.push(tr("configurazione.processEditor.diff.removedGate", { name: g.name }));
-  const br = before.rules ?? [], ar = after.rules ?? [];
+  for (const g of bg)
+    if (!ag.some((x) => x.key === g.key))
+      out.push(tr("configurazione.processEditor.diff.removedGate", { name: g.name }));
+  const br = before.rules ?? [],
+    ar = after.rules ?? [];
   for (const r of ar) {
     const o = br.find((x) => x.key === r.key);
     if (!o) out.push(tr("configurazione.processEditor.diff.newRule", { name: r.name }));
-    else if (JSON.stringify(clean({ phases: [], initial: "", transitions: [], rules: [o] }).rules) !== JSON.stringify(clean({ phases: [], initial: "", transitions: [], rules: [r] }).rules)) {
+    else if (
+      JSON.stringify(clean({ phases: [], initial: "", transitions: [], rules: [o] }).rules) !==
+      JSON.stringify(clean({ phases: [], initial: "", transitions: [], rules: [r] }).rules)
+    ) {
       out.push(tr("configurazione.processEditor.diff.changedRule", { name: r.name }));
     }
   }
-  for (const r of br) if (!ar.some((x) => x.key === r.key)) out.push(tr("configurazione.processEditor.diff.removedRule", { name: r.name }));
+  for (const r of br)
+    if (!ar.some((x) => x.key === r.key))
+      out.push(tr("configurazione.processEditor.diff.removedRule", { name: r.name }));
   return out;
 }
 
@@ -618,7 +855,14 @@ export type EdgeGroup = {
   label: { x: number; y: number; text: string; full: string };
   system: boolean;
 };
-export type Layout = { width: number; height: number; nodes: NodeBox[]; edges: EdgeGroup[]; mainY: number; offY: number };
+export type Layout = {
+  width: number;
+  height: number;
+  nodes: NodeBox[];
+  edges: EdgeGroup[];
+  mainY: number;
+  offY: number;
+};
 
 const short = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const labelWidth = (s: string) => s.length * 6.4 + 14;
@@ -680,7 +924,8 @@ export function layout(d: Definition): Layout {
   type Port = { node: string; side: "top" | "bottom"; key: string; toward: number };
   const ports: Port[] = [];
   const nodeX = (n: string) => (mainIdx.has(n) ? cx(mainIdx.get(n)!) : cx(slot.get(n) ?? 0));
-  const sideOf = (n: string, lane: "top" | "mid"): "top" | "bottom" => (lane === "top" ? "top" : mainIdx.has(n) ? "bottom" : "top");
+  const sideOf = (n: string, lane: "top" | "mid"): "top" | "bottom" =>
+    lane === "top" ? "top" : mainIdx.has(n) ? "bottom" : "top";
   for (const g of groups) {
     const tx = nodeX(g.target);
     const sx = g.sources.reduce((a, s) => a + nodeX(s), 0) / g.sources.length;
@@ -698,14 +943,30 @@ export function layout(d: Definition): Layout {
   }
 
   // Livelli: intervalli orizzontali (linee ed etichetta) che non si sovrappongono.
-  type Placed = { g: Group; xs: number[]; lo: number; hi: number; mid: number; text: string; full: string; level: number };
+  type Placed = {
+    g: Group;
+    xs: number[];
+    lo: number;
+    hi: number;
+    mid: number;
+    text: string;
+    full: string;
+    level: number;
+  };
   const placed: Placed[] = groups.map((g) => {
     const t = d.transitions[g.t];
     const xs = [portX.get(`${g.id}>`)!, ...g.sources.map((s) => portX.get(`${g.id}<${s}`)!)];
-    const lo = Math.min(...xs), hi = Math.max(...xs);
+    const lo = Math.min(...xs),
+      hi = Math.max(...xs);
     const noLabel = tr("configurazione.processEditor.senzaEtichetta");
-    const full = t.system ? tr("configurazione.processEditor.layout.outcomeSystem", { label: t.label || tr("configurazione.processEditor.layout.outcome") }) : t.label || noLabel;
-    const text = short(t.label || (t.system ? tr("configurazione.processEditor.layout.outcome") : noLabel), 22) + (t.gates?.length ? ` · ${t.gates.length}c` : "");
+    const full = t.system
+      ? tr("configurazione.processEditor.layout.outcomeSystem", {
+          label: t.label || tr("configurazione.processEditor.layout.outcome"),
+        })
+      : t.label || noLabel;
+    const text =
+      short(t.label || (t.system ? tr("configurazione.processEditor.layout.outcome") : noLabel), 22) +
+      (t.gates?.length ? ` · ${t.gates.length}c` : "");
     const mid = (lo + hi) / 2;
     const lw = labelWidth(text);
     return { g, xs, lo: Math.min(lo, mid - lw / 2), hi: Math.max(hi, mid + lw / 2), mid, text, full, level: 0 };
@@ -721,7 +982,8 @@ export function layout(d: Definition): Layout {
   const topN = levels.top.length;
   const midN = levels.mid.length;
   const mainY = topN ? 26 + (topN - 1) * LEVEL + 18 : 18;
-  const busY = (lane: "top" | "mid", k: number) => (lane === "top" ? mainY - 18 - k * LEVEL : mainY + H + 18 + k * LEVEL);
+  const busY = (lane: "top" | "mid", k: number) =>
+    lane === "top" ? mainY - 18 - k * LEVEL : mainY + H + 18 + k * LEVEL;
   const offY = midN ? busY("mid", midN - 1) + 26 : mainY + H + 44;
   const hasOffRow = offNames.length > 0;
   const height = (hasOffRow ? offY + H : midN ? busY("mid", midN - 1) + 14 : mainY + H) + 18;
@@ -748,7 +1010,8 @@ export function layout(d: Definition): Layout {
       const x = portX.get(`${g.id}<${s}`)!;
       segs.push(`M${x} ${portY(s, sideOf(s, g.lane))}V${by}`);
     }
-    const lo = Math.min(...p.xs), hi = Math.max(...p.xs);
+    const lo = Math.min(...p.xs),
+      hi = Math.max(...p.xs);
     if (hi > lo) segs.push(`M${lo} ${by}H${hi}`);
     const tx = portX.get(`${g.id}>`)!;
     const side = sideOf(g.target, g.lane);
@@ -771,7 +1034,10 @@ export function layout(d: Definition): Layout {
 
 /** Nome leggibile di un fatto che l'elenco dei dati non descrive: la chiave senza trattini bassi. */
 export function humanFact(key: string): string {
-  const k = key.replace(/^ruolo\./, "ruolo ").replaceAll("_", " ").replaceAll(".", " ");
+  const k = key
+    .replace(/^ruolo\./, "ruolo ")
+    .replaceAll("_", " ")
+    .replaceAll(".", " ");
   return k.charAt(0).toUpperCase() + k.slice(1);
 }
 
@@ -795,11 +1061,29 @@ export function describeCondition(src: string | undefined | null, names?: Record
     // Un valore può essere un altro dato, scritto tra graffe: in parole è il suo nome.
     const shown = (m: Matcher) => (m.ref ? (names?.[m.ref] ?? humanFact(m.ref)).replace(/ \(.*$/, "") : m.raw);
     const [m] = c.values;
-    if (c.values.length === 1 && m.op === "present") return tr(c.negate ? "configurazione.processEditor.describe.absent" : "configurazione.processEditor.describe.present", { name });
-    if (c.values.length === 1 && m.op === "absent") return tr(c.negate ? "configurazione.processEditor.describe.present" : "configurazione.processEditor.describe.absent", { name });
-    if (c.values.length === 1 && m.op === "bool") return tr(`configurazione.processEditor.describe.${m.b ? "yes" : "no"}${c.negate ? "Not" : ""}` as Key, { name });
-    if (c.values.length === 1 && (m.op === "gt" || m.op === "ge" || m.op === "lt" || m.op === "le")) return tr(`configurazione.processEditor.describe.${m.op}${c.negate ? "Not" : ""}` as Key, { name, value: shown(m) });
-    return tr(c.negate ? "configurazione.processEditor.describe.isNot" : "configurazione.processEditor.describe.is", { name, values: c.values.map(shown).join(", ") });
+    if (c.values.length === 1 && m.op === "present")
+      return tr(
+        c.negate ? "configurazione.processEditor.describe.absent" : "configurazione.processEditor.describe.present",
+        { name },
+      );
+    if (c.values.length === 1 && m.op === "absent")
+      return tr(
+        c.negate ? "configurazione.processEditor.describe.present" : "configurazione.processEditor.describe.absent",
+        { name },
+      );
+    if (c.values.length === 1 && m.op === "bool")
+      return tr(`configurazione.processEditor.describe.${m.b ? "yes" : "no"}${c.negate ? "Not" : ""}` as Key, { name });
+    if (c.values.length === 1 && (m.op === "gt" || m.op === "ge" || m.op === "lt" || m.op === "le"))
+      return tr(`configurazione.processEditor.describe.${m.op}${c.negate ? "Not" : ""}` as Key, {
+        name,
+        value: shown(m),
+      });
+    return tr(c.negate ? "configurazione.processEditor.describe.isNot" : "configurazione.processEditor.describe.is", {
+      name,
+      values: c.values.map(shown).join(", "),
+    });
   };
-  return alts.map((a) => a.map(clause).join(tr("configurazione.processEditor.describe.and"))).join(tr("configurazione.processEditor.describe.or"));
+  return alts
+    .map((a) => a.map(clause).join(tr("configurazione.processEditor.describe.and")))
+    .join(tr("configurazione.processEditor.describe.or"));
 }

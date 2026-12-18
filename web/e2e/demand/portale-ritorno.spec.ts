@@ -4,7 +4,11 @@
 import { test, expect } from "@playwright/test";
 import { apiAs, call, compilaUnita, login, newRequest, uniq } from "../fixtures";
 
-test("richiesta rimandata: perché è tornata, modifica con il modulo e nuovo invio", async ({ page, playwright, baseURL }) => {
+test("richiesta rimandata: perché è tornata, modifica con il modulo e nuovo invio", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const ric = await apiAs(playwright, baseURL!, "richiedente");
   const title = uniq("Archivio dei contratti");
   const { id, key } = await newRequest(ric.req, title);
@@ -36,7 +40,10 @@ test("richiesta rimandata: perché è tornata, modifica con il modulo e nuovo in
   await expect(page.getByText("Volume annuo: 4.000 contratti.")).toBeVisible();
   await salva.click();
   // Descrizione o unità mancanti: prima dell'invio il portale chiede conferma.
-  await page.getByRole("button", { name: "Invia lo stesso" }).click({ timeout: 2000 }).catch(() => undefined);
+  await page
+    .getByRole("button", { name: "Invia lo stesso" })
+    .click({ timeout: 2000 })
+    .catch(() => undefined);
 
   await expect(page.getByRole("status").filter({ hasText: "Modifiche salvate" })).toBeVisible();
   await expect(page.getByText("Volume annuo: 4.000 contratti.")).toBeVisible();
@@ -46,7 +53,10 @@ test("richiesta rimandata: perché è tornata, modifica con il modulo e nuovo in
   await risposta.getByRole("textbox").fill("Ho aggiunto il volume annuo nella descrizione.");
   await risposta.getByRole("button", { name: "Rispondi e reinvia" }).click();
   // Descrizione o unità mancanti: prima dell'invio il portale chiede conferma.
-  await page.getByRole("button", { name: "Invia lo stesso" }).click({ timeout: 2000 }).catch(() => undefined);
+  await page
+    .getByRole("button", { name: "Invia lo stesso" })
+    .click({ timeout: 2000 })
+    .catch(() => undefined);
   await expect(page.getByRole("region", { name: "Perché è tornata da te" })).toHaveCount(0);
   // La domanda e la risposta restano sulla richiesta (C13).
   const storia = page.getByTestId("portale-domande-storia");
@@ -60,10 +70,18 @@ test("richiesta rimandata: perché è tornata, modifica con il modulo e nuovo in
   await adm.req.dispose();
 });
 
-test("sponsor: la voce lo fa scegliere al richiedente, che lo cerca per nome", async ({ page, playwright, baseURL }) => {
+test("sponsor: la voce lo fa scegliere al richiedente, che lo cerca per nome", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   const label = uniq("Richiesta con sponsor");
-  const entry = await call<{ key: string }>(admin.req, "POST", "/api/v1/portal/catalog", { label, type: "business_request", category: "Prove" });
+  const entry = await call<{ key: string }>(admin.req, "POST", "/api/v1/portal/catalog", {
+    label,
+    type: "business_request",
+    category: "Prove",
+  });
 
   // L'amministratore sceglie «Lo indica il richiedente nel modulo» e pubblica.
   await login(page, "admin");
@@ -74,7 +92,9 @@ test("sponsor: la voce lo fa scegliere al richiedente, che lo cerca per nome", a
   await expect(sezione.getByRole("radio", { name: /Lo indica il demand manager/ })).toBeChecked();
   await sezione.getByRole("radio", { name: /Lo indica il richiedente nel modulo/ }).check();
   await page.getByRole("button", { name: "Pubblica" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Pubblicato: chi apre il portale vede già il modulo nuovo" })).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Pubblicato: chi apre il portale vede già il modulo nuovo" }),
+  ).toBeVisible();
 
   // Il richiedente cerca lo sponsor per nome nel primo passo e lo ritrova nel riepilogo.
   await page.context().clearCookies();
@@ -96,7 +116,10 @@ test("sponsor: la voce lo fa scegliere al richiedente, che lo cerca per nome", a
   await expect(page.getByRole("definition").filter({ hasText: "Marta Ferri" })).toBeVisible();
   await page.getByRole("button", { name: /^Invia/ }).click();
   // Descrizione o unità mancanti: prima dell'invio il portale chiede conferma.
-  await page.getByRole("button", { name: "Invia lo stesso" }).click({ timeout: 2000 }).catch(() => undefined);
+  await page
+    .getByRole("button", { name: "Invia lo stesso" })
+    .click({ timeout: 2000 })
+    .catch(() => undefined);
   await expect(page).toHaveURL(/\/portale\/richieste\/[A-Z]+-\d+/);
   const key = /[A-Z]+-\d+$/.exec(new URL(page.url()).pathname)![0];
   const chi = page.getByRole("complementary", { name: "Riepilogo" });
@@ -104,7 +127,9 @@ test("sponsor: la voce lo fa scegliere al richiedente, che lo cerca per nome", a
   await expect(page.getByTestId("sponsor-note")).toHaveCount(0);
 
   const d = await call(admin.req, "GET", `/api/v1/elements/${key}`);
-  const sponsors = (d.stakeholders as { role: string; member_name?: string; name?: string }[]).filter((s) => s.role === "sponsor");
+  const sponsors = (d.stakeholders as { role: string; member_name?: string; name?: string }[]).filter(
+    (s) => s.role === "sponsor",
+  );
   expect(sponsors).toHaveLength(1);
   // La voce di prova si spegne: non resta nel catalogo degli altri test.
   await call(admin.req, "PUT", `/api/v1/portal/catalog/${entry.key}`, { active: false });

@@ -22,7 +22,8 @@ export default {
   "knowledge.figure.add": "Aggiungi valore",
   "knowledge.figure.remove": "Rimuovi valore",
   "knowledge.figure.hint": "Da 2 a 8 valori numerici.",
-  "knowledge.figure.save": "La figura e i suoi dati saranno visibili ai lettori. Puoi modificarla a blocchi. Le versioni precedenti conservano la loro copia.",
+  "knowledge.figure.save":
+    "La figura e i suoi dati saranno visibili ai lettori. Puoi modificarla a blocchi. Le versioni precedenti conservano la loro copia.",
   "knowledge.figure.edit": "Modifica figura",
   "knowledge.figure.preview": "Anteprima della figura",
   "knowledge.figure.update": "Aggiorna figura",
@@ -34,9 +35,12 @@ export default {
   "knowledge.diag.insert": "Inserisci nel documento",
   "knowledge.diag.loading": "Caricamento della vista…",
   "knowledge.diag.fallback": "Vista non disponibile. Copia salvata",
-  "knowledge.diag.control": "Nei documenti controllati la copia è fissa per consentire la verifica e l’approvazione della versione.",
-  "knowledge.diag.export": "Storico, PDF e DOCX mantengono la copia salvata. Per aggiornarla, modifica il blocco e salva una nuova versione del documento.",
-  "knowledge.diag.liveInfo": "Alla lettura mostra i dati correnti a chi ha accesso ad Architettura. Gli altri lettori vedono la copia salvata.",
+  "knowledge.diag.control":
+    "Nei documenti controllati la copia è fissa per consentire la verifica e l’approvazione della versione.",
+  "knowledge.diag.export":
+    "Storico, PDF e DOCX mantengono la copia salvata. Per aggiornarla, modifica il blocco e salva una nuova versione del documento.",
+  "knowledge.diag.liveInfo":
+    "Alla lettura mostra i dati correnti a chi ha accesso ad Architettura. Gli altri lettori vedono la copia salvata.",
   "knowledge.diag.live": "Vista aggiornata",
   "knowledge.diag.fixedInfo": "Conserva il disegno mostrato qui, anche se il catalogo cambia.",
   "knowledge.diag.fixed": "Copia salvata",
@@ -44,7 +48,8 @@ export default {
   "knowledge.diag.new": "Apri Architettura per disegnare o modificare",
   "knowledge.diag.open": "Apri in Architettura",
   "knowledge.diag.empty": "Nessun diagramma trovato.",
-  "knowledge.diag.share": "L’immagine verrà salvata come allegato e sarà visibile a chi può leggere il documento. Controlla che il contenuto sia adatto ai destinatari.",
+  "knowledge.diag.share":
+    "L’immagine verrà salvata come allegato e sarà visibile a chi può leggere il documento. Controlla che il contenuto sia adatto ai destinatari.",
   "knowledge.diag.select": "Seleziona un diagramma per vedere l’anteprima.",
   "knowledge.diag.find": "Cerca un diagramma",
   "knowledge.diag.title": "Inserisci un diagramma di architettura",
@@ -56,7 +61,8 @@ export default {
   "knowledge.release.insert": "Inserisci dati del rilascio",
   "knowledge.release.preview": "Anteprima del rilascio",
   "knowledge.release.saved": "Certificazione v{n}",
-  "knowledge.release.scope": "Versioni dichiarate {n} · Pianificate {p}. Verifica che i destinatari del documento possano leggere questi dati.",
+  "knowledge.release.scope":
+    "Versioni dichiarate {n} · Pianificate {p}. Verifica che i destinatari del documento possano leggere questi dati.",
   "knowledge.release.warning": "Stai usando i dati attuali del change. Il testo verrà registrato come anteprima.",
   "knowledge.release.reported": "Dichiarata",
   "knowledge.release.planned": "Pianificata",
@@ -72,7 +78,8 @@ export default {
   "knowledge.source.shared": "Versione condivisa",
 
   "knowledge.source.add": "Inserisci esiti di test · {key}",
-  "knowledge.source.hint": "Il riepilogo viene aggiunto in fondo al testo con data e collegamenti. Resta invariato quando i risultati cambiano.",
+  "knowledge.source.hint":
+    "Il riepilogo viene aggiunto in fondo al testo con data e collegamenti. Resta invariato quando i risultati cambiano.",
   "knowledge.source.record": "Esiti del ciclo",
   "knowledge.source.time": "Situazione al {date}",
   "knowledge.source.counts": "Prove previste {total} · Superate {passed} · Fallite {failed} · Bloccate {blocked}",
@@ -96,7 +103,8 @@ export default {
   "knowledge.file.docx": "Scarica DOCX",
   "knowledge.file.fixed": "PDF impaginato in A4 per la distribuzione.",
   "knowledge.file.editable": "Copia modificabile in Word. Le modifiche al file non aggiornano Regia.",
-  "knowledge.file.scope": "Include testo, tabelle, immagini incorporate e link. Esclude commenti, bozze private e file allegati separatamente.",
+  "knowledge.file.scope":
+    "Include testo, tabelle, immagini incorporate e link. Esclude commenti, bozze private e file allegati separatamente.",
   "knowledge.file.warning": "Questa versione non è approvata. Il file lo indica su ogni pagina.",
   "knowledge.file.busy": "Preparazione del file…",
 
@@ -116,7 +124,8 @@ export default {
   "knowledge.desk.recent": "Aperti di recente",
   "knowledge.desk.similar": "Pagine simili nello spazio",
 
-  "knowledge.private.notice": "Solo tu puoi vedere la bozza. Quando la condividi verrà creata la prima versione in “{name}”.",
+  "knowledge.private.notice":
+    "Solo tu puoi vedere la bozza. Quando la condividi verrà creata la prima versione in “{name}”.",
   "knowledge.private.preview": "Anteprima del modello",
   "knowledge.private.mine": "Le mie bozze",
   "knowledge.private.only": "Bozza privata",
@@ -127,13 +136,15 @@ export default {
   "knowledge.private.exit": "Salva ed esci",
   "knowledge.private.delete": "Elimina bozza",
   "knowledge.private.check": "Eliminare questa bozza privata? La pagina condivisa rimane invariata.",
-  "knowledge.private.changed": "La versione condivisa è cambiata. Confronta le due stesure e riporta il testo necessario nella versione corrente.",
+  "knowledge.private.changed":
+    "La versione condivisa è cambiata. Confronta le due stesure e riporta il testo necessario nella versione corrente.",
   "knowledge.private.compare": "Confronta con la pagina condivisa",
   "knowledge.private.attachment": "Per allegare file serve una pagina condivisa. Condividi prima la pagina.",
   "knowledge.private.server": "Salvata su Regia",
   "knowledge.private.untitled": "Senza titolo",
   "knowledge.private.offline": "Riprova il salvataggio",
-  "knowledge.private.hint": "La condivisione crea la pagina nello spazio. I documenti controllati seguono poi il percorso di approvazione.",
+  "knowledge.private.hint":
+    "La condivisione crea la pagina nello spazio. I documenti controllati seguono poi il percorso di approvazione.",
 
   "knowledge.main.restricted.title": "Solo chi ha un ruolo sullo spazio",
   "knowledge.main.restricted.badge": "RISERVATO",
@@ -142,20 +153,24 @@ export default {
   "knowledge.main.home.newSpace": "Nuovo spazio",
   "knowledge.main.home.spaces": "Spazi",
   "knowledge.main.home.noSpaces": "Nessuno spazio di documentazione.",
-  "knowledge.main.home.noSpacesCreate": " Crea il primo: runbook, decisioni di architettura e policy hanno già i loro template.",
+  "knowledge.main.home.noSpacesCreate":
+    " Crea il primo: runbook, decisioni di architettura e policy hanno già i loro template.",
   "knowledge.main.home.pages": { one: "{count} pagina", other: "{count} pagine" },
   "knowledge.main.home.adminOnly": "solo amministrazione",
   "knowledge.main.home.toReview": "Da rivedere o approvare",
-  "knowledge.chiFirma.fromPlan": "Li indica il piano documentale del progetto {project}, riga «{row}»: chi firma dipende dai ruoli sul progetto.",
+  "knowledge.chiFirma.fromPlan":
+    "Li indica il piano documentale del progetto {project}, riga «{row}»: chi firma dipende dai ruoli sul progetto.",
   "knowledge.chiFirma.rule": "Apri la regola",
   "knowledge.chiFirma.manual": "Li ha scelti chi gestisce il documento, da «Altro → Documento controllato».",
   "knowledge.send.title": "«{label}»: confermi?",
   "knowledge.send.empty": "Il documento è vuoto: i revisori riceverebbero una pagina bianca.",
-  "knowledge.send.untouched": "Nessuno ha ancora scritto questo documento: c'è solo la traccia del modello. Chi lo riceve non avrebbe niente da leggere.",
+  "knowledge.send.untouched":
+    "Nessuno ha ancora scritto questo documento: c'è solo la traccia del modello. Chi lo riceve non avrebbe niente da leggere.",
   "knowledge.send.who": "Lo ricevono per la revisione e la firma: {who}.",
   "knowledge.send.whoRule": "Lo ricevono le persone indicate in «Chi approva» per i documenti controllati.",
   "knowledge.send.go": "Sì, invia",
-  "knowledge.send.done": "Inviato in revisione a {who}. Riceveranno la notifica; qui sotto vedi chi deve ancora firmare.",
+  "knowledge.send.done":
+    "Inviato in revisione a {who}. Riceveranno la notifica; qui sotto vedi chi deve ancora firmare.",
   "knowledge.send.chiApprova": "chi approva i documenti controllati",
   "knowledge.main.home.reviewDue": "Revisioni periodiche in scadenza",
   "knowledge.main.home.recent": "Pagine recenti",
@@ -230,7 +245,8 @@ export default {
   "knowledge.main.settings.path": "documenti / {space} / impostazioni",
   "knowledge.main.settings.title": "Impostazioni di {name}",
   "knowledge.main.settings.back": "Torna allo spazio",
-  "knowledge.main.settings.managerOnly": "Solo il responsabile dello spazio o un amministratore modifica queste impostazioni.",
+  "knowledge.main.settings.managerOnly":
+    "Solo il responsabile dello spazio o un amministratore modifica queste impostazioni.",
   "knowledge.main.settings.space": "Spazio",
   "knowledge.main.settings.openHelp": "Legge chi legge gli elementi; i ruoli qui sotto aggiungono lettura o scrittura.",
   "knowledge.main.settings.restrictedHelp": "Solo i ruoli qui sotto e gli amministratori.",
@@ -319,14 +335,19 @@ export default {
   "knowledge.main.doc.label": "Elementi documentati",
   "knowledge.main.doc.link": "Collega",
   "knowledge.main.doc.title": "Documenta",
-  "knowledge.main.doc.empty": "Collega la pagina alle richieste, applicazioni o asset che descrive: la vedranno nei «Documenti collegati».",
+  "knowledge.main.doc.empty":
+    "Collega la pagina alle richieste, applicazioni o asset che descrive: la vedranno nei «Documenti collegati».",
   "knowledge.main.link.title": "Collega a un elemento",
   "knowledge.main.link.field": "Chiave o titolo",
   "knowledge.main.link.placeholder": "DEM-12, Portale clienti…",
   "knowledge.move.space": "Spazio",
-  "knowledge.move.avviso": { one: "Cambi spazio: la pagina passa a «{space}», con la chiave nuova.", other: "Cambi spazio: la pagina e le sue sottopagine ({count} in tutto) passano a «{space}», con le chiavi nuove." },
+  "knowledge.move.avviso": {
+    one: "Cambi spazio: la pagina passa a «{space}», con la chiave nuova.",
+    other: "Cambi spazio: la pagina e le sue sottopagine ({count} in tutto) passano a «{space}», con le chiavi nuove.",
+  },
   "knowledge.move.conferma": "Spostare «{title}» in «{space}»?",
-  "knowledge.move.conferma2": "La chiave cambia, ma {key} continua a funzionare nei collegamenti e nei testi che la citano. Chi vede la pagina diventa chi vede il nuovo spazio.",
+  "knowledge.move.conferma2":
+    "La chiave cambia, ma {key} continua a funzionare nei collegamenti e nei testi che la citano. Chi vede la pagina diventa chi vede il nuovo spazio.",
   "knowledge.move.si": "Sì, sposta",
   "knowledge.main.move.title": "Sposta «{title}»",
   "knowledge.main.move.inside": "Dentro",
@@ -335,14 +356,18 @@ export default {
   "knowledge.main.move.end": "In fondo",
   "knowledge.main.move.before": "Prima di «{title}»",
   "knowledge.main.move.submit": "Sposta",
-  "knowledge.main.control.help": "Un documento controllato vale come evidenza: passa da revisori e approvatori (chi lo invia in revisione non approva), la versione approvata resta in vigore mentre si scrive la successiva, la revisione periodica ha un promemoria 14 giorni prima.",
+  "knowledge.main.control.help":
+    "Un documento controllato vale come evidenza: passa da revisori e approvatori (chi lo invia in revisione non approva), la versione approvata resta in vigore mentre si scrive la successiva, la revisione periodica ha un promemoria 14 giorni prima.",
   "knowledge.main.control.page": "Pagina controllata",
   "knowledge.main.control.periodic": "Revisione periodica",
   "knowledge.main.control.none": "Nessuna",
   "knowledge.main.control.everyMonths": { one: "Ogni {count} mesi", other: "Ogni {count} mesi" },
   "knowledge.main.delete.title": "Elimina la pagina",
   "knowledge.main.delete.body": "«{title}» non sarà più visibile; {children}Storia e audit restano.",
-  "knowledge.main.delete.children": { one: "le sue {count} sottopagine salgono di un livello. ", other: "le sue {count} sottopagine salgono di un livello. " },
+  "knowledge.main.delete.children": {
+    one: "le sue {count} sottopagine salgono di un livello. ",
+    other: "le sue {count} sottopagine salgono di un livello. ",
+  },
   "knowledge.main.delete.submit": "Elimina",
   "knowledge.main.history.versions": "Versioni",
   "knowledge.main.history.colVersion": "Versione",
@@ -380,7 +405,8 @@ export default {
   "knowledge.sections.cited": "citato nel testo",
   "knowledge.sections.inForce": "in vigore v{version}",
   "knowledge.transfer.exportTitle": "Esporta in Markdown",
-  "knowledge.transfer.exportIntro": "Ottieni uno zip: un file .md per pagina (con titolo, chiave, versione e stato in cima), una cartella per ogni pagina con sottopagine, gli allegati in {dir} e i collegamenti tra pagine riscritti come relativi. Si importa di nuovo, qui o altrove, dallo stesso formato.",
+  "knowledge.transfer.exportIntro":
+    "Ottieni uno zip: un file .md per pagina (con titolo, chiave, versione e stato in cima), una cartella per ogni pagina con sottopagine, gli allegati in {dir} e i collegamenti tra pagine riscritti come relativi. Si importa di nuovo, qui o altrove, dallo stesso formato.",
   "knowledge.transfer.scope": "Cosa esportare",
   "knowledge.transfer.scopePage": "«{title}» e le sue sottopagine",
   "knowledge.transfer.scopeSpace": "Tutto lo spazio {space}",
@@ -391,7 +417,8 @@ export default {
   "knowledge.transfer.cancel": "Annulla",
   "knowledge.transfer.download": "Scarica lo zip",
   "knowledge.transfer.importTitle": "Importa da Markdown",
-  "knowledge.transfer.importIntro": "Scegli uno zip di file Markdown: quello esportato da Regia o una cartella scritta altrove. I file .md diventano pagine, le cartelle sottopagine, i collegamenti relativi e le immagini si portano dietro. Si creano sempre pagine nuove: niente viene sovrascritto. Prima vedi l'anteprima.",
+  "knowledge.transfer.importIntro":
+    "Scegli uno zip di file Markdown: quello esportato da Regia o una cartella scritta altrove. I file .md diventano pagine, le cartelle sottopagine, i collegamenti relativi e le immagini si portano dietro. Si creano sempre pagine nuove: niente viene sovrascritto. Prima vedi l'anteprima.",
   "knowledge.transfer.zipLabel": "File zip da importare",
   "knowledge.transfer.pickOther": "Scegli un altro file",
   "knowledge.transfer.pickZip": "Scegli lo zip…",
@@ -454,7 +481,8 @@ export default {
   "knowledge.readings.goConfirm": "Vai alla conferma, in fondo al testo",
   "knowledge.readings.title": "Conferma di lettura",
   "knowledge.readings.newCampaign": "Nuova campagna",
-  "knowledge.readings.empty": "Nessuna campagna. Con una campagna scegli chi deve leggere questo documento, entro quando e quale versione: ognuno conferma con «Ho letto e compreso» e resta la prova per l'audit.",
+  "knowledge.readings.empty":
+    "Nessuna campagna. Con una campagna scegli chi deve leggere questo documento, entro quando e quale versione: ognuno conferma con «Ho letto e compreso» e resta la prova per l'audit.",
   "knowledge.readings.mustConfirmVersion": "Devi confermare la lettura della versione {version}",
   "knowledge.readings.dueBy": "entro il",
   "knowledge.readings.readOlder": "avevi letto una versione precedente",
@@ -506,7 +534,10 @@ export default {
   "knowledge.readings.willReceive": { one: "{count} persona riceverà", other: "{count} persone riceveranno" },
   "knowledge.readings.theRequest": "la richiesta",
   "knowledge.readings.andOthers": "… e altre {count}",
-  "knowledge.readings.excluded": { one: "{count} non può leggere lo spazio e resta fuori", other: "{count} non possono leggere lo spazio e restano fuori" },
+  "knowledge.readings.excluded": {
+    one: "{count} non può leggere lo spazio e resta fuori",
+    other: "{count} non possono leggere lo spazio e restano fuori",
+  },
   "knowledge.readings.remindersTitle": "Promemoria e nuove versioni",
   "knowledge.readings.reminder": "Promemoria",
   "knowledge.readings.reminderDays": "Giorni di anticipo del promemoria",
@@ -514,7 +545,8 @@ export default {
   "knowledge.readings.daysBefore": { one: "{count} giorno prima", other: "{count} giorni prima" },
   "knowledge.readings.weeklyAfter": "e, se scade, ogni settimana",
   "knowledge.readings.reopenOnApproval": "Riapri la campagna quando viene approvata una nuova versione",
-  "knowledge.readings.reopenHint": "Chi aveva già confermato deve rileggere; la nuova scadenza parte dall'approvazione.",
+  "knowledge.readings.reopenHint":
+    "Chi aveva già confermato deve rileggere; la nuova scadenza parte dall'approvazione.",
   "knowledge.readings.newDeadlineAfter": "Nuova scadenza dopo",
   "knowledge.readings.days": { one: "{count} giorno", other: "{count} giorni" },
   "knowledge.readings.cancel": "Annulla",
@@ -581,7 +613,8 @@ export default {
   "knowledge.editor.keyOrTitle": "Chiave o titolo",
   "knowledge.editor.close": "Chiudi",
   "knowledge.editor.uploading": "Caricamento di {name}…",
-  "knowledge.editor.help": "Markdown: # titoli, **grassetto**, elenchi, tabelle, ``` codice, > [!NOTA] avvisi. Le chiavi come DEM-12 diventano link con lo stato; @ menziona. Trascina o incolla le immagini. Ctrl+S salva.",
+  "knowledge.editor.help":
+    "Markdown: # titoli, **grassetto**, elenchi, tabelle, ``` codice, > [!NOTA] avvisi. Le chiavi come DEM-12 diventano link con lo stato; @ menziona. Trascina o incolla le immagini. Ctrl+S salva.",
   "knowledge.editor.sections": { one: "{count} sezione", other: "{count} sezioni" },
   "knowledge.editor.previewEmpty": "L'anteprima appare mentre scrivi.",
   "knowledge.editor.versionNote": "Nota della versione",

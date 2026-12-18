@@ -60,7 +60,9 @@ test("una responsabile prepara, l'altra la trova nel Da fare e approva", async (
 test.describe("telefono", () => {
   test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
 
-  test("375 px: l'elenco delle modifiche e l'elenco delle cose sensibili non scorrono in orizzontale", async ({ page }) => {
+  test("375 px: l'elenco delle modifiche e l'elenco delle cose sensibili non scorrono in orizzontale", async ({
+    page,
+  }) => {
     await login(page, "admin");
     await page.goto("/configurazione/modifiche");
     await expect(page.getByTestId("modifiche-pagina")).toBeVisible();

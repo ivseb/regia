@@ -18,7 +18,15 @@ export function personTint(name: string): UiModule {
 
 /** Iniziali per l'avatar (al massimo due). */
 export function initials(name: string): string {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((p) => p[0])
+      .join("")
+      .toUpperCase() || "?"
+  );
 }
 
 /** Colore del quadratino dell'unità organizzativa. */

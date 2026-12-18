@@ -12,7 +12,9 @@ export const DEFAULT_LANG: Lang = "it";
 export const isLang = (v: unknown): v is Lang => LANGUAGES.some((l) => l.key === v);
 
 /** Prima lingua supportata tra quelle del browser (come Accept-Language), altrimenti l'italiano. */
-export function browserLang(prefs: readonly string[] = typeof navigator === "undefined" ? [] : (navigator.languages ?? [navigator.language])): Lang {
+export function browserLang(
+  prefs: readonly string[] = typeof navigator === "undefined" ? [] : (navigator.languages ?? [navigator.language]),
+): Lang {
   for (const p of prefs) {
     const base = p.toLowerCase().split("-")[0];
     if (isLang(base)) return base;

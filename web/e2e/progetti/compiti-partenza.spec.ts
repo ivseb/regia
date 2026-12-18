@@ -16,11 +16,19 @@ async function entra(page: Page, who: string) {
   await page.getByRole("button", { name: "Accedi", exact: true }).click();
 }
 
-test("il risk manager entra, parte da «Da fare» e trova il rischio appena segnalato da valutare", async ({ page, playwright, baseURL }) => {
+test("il risk manager entra, parte da «Da fare» e trova il rischio appena segnalato da valutare", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   // Una sviluppatrice segnala un rischio: titolare e trattamento li decide il risk manager.
   const dev = await apiAs(playwright, baseURL!, "dev");
   const title = uniq("Certificato del portale in scadenza");
-  const risk = await call<{ key: string }>(dev.req, "POST", "/api/v1/risks", { title, description: "Il certificato scade tra due settimane.", category: "Sicurezza" });
+  const risk = await call<{ key: string }>(dev.req, "POST", "/api/v1/risks", {
+    title,
+    description: "Il certificato scade tra due settimane.",
+    category: "Sicurezza",
+  });
   await dev.req.dispose();
 
   await entra(page, "rischi");
@@ -28,7 +36,9 @@ test("il risk manager entra, parte da «Da fare» e trova il rischio appena segn
   const chi = await apriChiSei(page);
   await expect(chi.locator('[data-profile="risk"]')).toContainText("Risk manager.");
   await expect(chi.locator('[data-profile="assurance"]')).toHaveCount(0);
-  await expect(chi.locator('[data-profile="risk"]').getByRole("link", { name: "Apri il registro dei rischi" })).toHaveAttribute("href", "/rischi");
+  await expect(
+    chi.locator('[data-profile="risk"]').getByRole("link", { name: "Apri il registro dei rischi" }),
+  ).toHaveAttribute("href", "/rischi");
 
   const sec = page.getByRole("region", { name: /^Rischi da valutare o da trattare/ });
   const card = sec.getByRole("listitem", { name: risk.key, exact: true });
@@ -46,7 +56,8 @@ test("la pagina iniziale è «Da fare» per tutti: anche il demand manager parte
   await expect(page).toHaveURL(/\/da-fare$/);
   // Il timer di «Oggi» non si confonde con il passaggio di fase.
   const oggi = page.getByRole("region", { name: "Il tuo lavoro di oggi" });
-  if ((await oggi.getByRole("button", { name: /^Avvia il timer su/ }).count()) > 0) await expect(oggi.getByRole("button", { name: /^Avvia il timer su/ }).first()).toHaveText("Avvia il timer");
+  if ((await oggi.getByRole("button", { name: /^Avvia il timer su/ }).count()) > 0)
+    await expect(oggi.getByRole("button", { name: /^Avvia il timer su/ }).first()).toHaveText("Avvia il timer");
 });
 
 test("ogni ruolo specialistico ha il suo primo passo, e «Rischi e conformità» apre la sua scheda", async ({ page }) => {
@@ -67,27 +78,50 @@ test("ogni ruolo specialistico ha il suo primo passo, e «Rischi e conformità»
     await expect(page.getByTestId("chi-sei")).not.toContainText("Sicurezza e conformità");
   }
   // Il compliance officer e il DPO aprono «Rischi e conformità» sulla loro scheda, non sui rischi.
-  for (const [who, href] of [["conformita", "/conformita"], ["dpo", "/privacy"]]) {
+  for (const [who, href] of [
+    ["conformita", "/conformita"],
+    ["dpo", "/privacy"],
+  ]) {
     await page.context().clearCookies();
     await login(page, who);
     await page.goto("/da-fare");
     await mostraTutteDaFare(page);
-    await expect(page.getByRole("navigation", { name: NAV }).getByRole("link", { name: "Rischi e conformità", exact: true })).toHaveAttribute("href", href);
+    await expect(
+      page.getByRole("navigation", { name: NAV }).getByRole("link", { name: "Rischi e conformità", exact: true }),
+    ).toHaveAttribute("href", href);
   }
 });
 
-test("sedute: il segretario scrive il verbale, il presidente lo approva, e il menu ha «Organi e sedute»", async ({ page, playwright, baseURL }) => {
+test("sedute: il segretario scrive il verbale, il presidente lo approva, e il menu ha «Organi e sedute»", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const pmo = await apiAs(playwright, baseURL!, "pmo");
-  const bodies = await call<{ items: { id: string; kind: string; name: string }[] }>(pmo.req, "GET", "/api/v1/governance/bodies");
+  const bodies = await call<{ items: { id: string; kind: string; name: string }[] }>(
+    pmo.req,
+    "GET",
+    "/api/v1/governance/bodies",
+  );
   const body = bodies.items.find((b) => b.kind === "investment_committee")!;
   const svolta = uniq("Seduta straordinaria");
   const ieri = new Date(Date.now() - 86_400_000).toISOString();
-  const m = await call<{ id: string }>(pmo.req, "POST", "/api/v1/governance/meetings", { body_id: body.id, title: svolta, scheduled_at: ieri, propose: false });
+  const m = await call<{ id: string }>(pmo.req, "POST", "/api/v1/governance/meetings", {
+    body_id: body.id,
+    title: svolta,
+    scheduled_at: ieri,
+    propose: false,
+  });
   await call(pmo.req, "POST", `/api/v1/governance/meetings/${m.id}/status`, { status: "convened" });
   await call(pmo.req, "POST", `/api/v1/governance/meetings/${m.id}/status`, { status: "held" });
   const futura = uniq("Seduta di pianificazione");
   const tra = new Date(Date.now() + 2 * 86_400_000).toISOString(); // entro 3 giorni: le finestre lontane e vuote restano fuori da «Da fare»
-  const f = await call<{ id: string }>(pmo.req, "POST", "/api/v1/governance/meetings", { body_id: body.id, title: futura, scheduled_at: tra, propose: false });
+  const f = await call<{ id: string }>(pmo.req, "POST", "/api/v1/governance/meetings", {
+    body_id: body.id,
+    title: futura,
+    scheduled_at: tra,
+    propose: false,
+  });
   await pmo.req.dispose();
 
   // Il segretario (Davide Costa): il ruolo, la voce di menu, l'ordine del giorno e il verbale da scrivere.
@@ -95,11 +129,17 @@ test("sedute: il segretario scrive il verbale, il presidente lo approva, e il me
   await page.goto("/da-fare");
   await mostraTutteDaFare(page);
   await apriChiSei(page);
-  await expect(page.getByTestId("chi-sei").locator('[data-profile="committee"]')).toContainText(`Segretario di «${body.name}»`);
+  await expect(page.getByTestId("chi-sei").locator('[data-profile="committee"]')).toContainText(
+    `Segretario di «${body.name}»`,
+  );
   const nav = page.getByRole("navigation", { name: NAV });
   await expect(nav.getByRole("link", { name: "Organi e sedute", exact: true })).toHaveAttribute("href", "/governance");
   const sedute = page.getByRole("region", { name: /^Sedute/ });
-  await expect(sedute.getByRole("listitem", { name: futura, exact: true }).getByRole("link", { name: "Prepara l'ordine del giorno" })).toHaveAttribute("href", `/governance/sedute/${f.id}`);
+  await expect(
+    sedute
+      .getByRole("listitem", { name: futura, exact: true })
+      .getByRole("link", { name: "Prepara l'ordine del giorno" }),
+  ).toHaveAttribute("href", `/governance/sedute/${f.id}`);
   const card = sedute.getByRole("listitem", { name: svolta, exact: true });
   await expect(card.getByText("Verbale da scrivere")).toBeVisible();
   await card.getByRole("link", { name: "Scrivi il verbale" }).click();
@@ -112,19 +152,38 @@ test("sedute: il segretario scrive il verbale, il presidente lo approva, e il me
   await page.goto("/da-fare");
   await mostraTutteDaFare(page);
   const voce = page.getByRole("region", { name: /^Sedute/ }).getByRole("listitem", { name: svolta, exact: true });
-  await expect(voce.getByRole("link", { name: "Approva il verbale" })).toHaveAttribute("href", `/governance/sedute/${m.id}`);
+  await expect(voce.getByRole("link", { name: "Approva il verbale" })).toHaveAttribute(
+    "href",
+    `/governance/sedute/${m.id}`,
+  );
 });
 
-test("il team lead accetta il work package: la conferma porta all'epic nato, che si vede nel backlog", async ({ page, playwright, baseURL }) => {
+test("il team lead accetta il work package: la conferma porta all'epic nato, che si vede nel backlog", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const lead = await memberId(req, "Paolo Riva");
   const teamName = uniq("Team prenotazioni");
   await call(req, "POST", "/api/v1/teams", { name: teamName, lead_id: lead });
-  const teams = await call<{ items: { id: string; name: string; space_key: string | null }[] }>(req, "GET", "/api/v1/work/teams");
+  const teams = await call<{ items: { id: string; name: string; space_key: string | null }[] }>(
+    req,
+    "GET",
+    "/api/v1/work/teams",
+  );
   const team = teams.items.find((x) => x.name === teamName)!;
-  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", { title: uniq("Prenotazioni"), template: "agile", no_phases: true });
+  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", {
+    title: uniq("Prenotazioni"),
+    template: "agile",
+    no_phases: true,
+  });
   const wp = await call<{ id: string; key: string }>(req, "POST", `/api/v1/projects/${p.key}/items`, {
-    kind: "work_package", title: uniq("Agenda online"), delivery_mode: "agile", team_id: team.id, estimate_effort_days: 5,
+    kind: "work_package",
+    title: uniq("Agenda online"),
+    delivery_mode: "agile",
+    team_id: team.id,
+    estimate_effort_days: 5,
   });
   await call(req, "POST", `/api/v1/elements/${wp.id}/transitions`, { to: "Proposto" });
   await req.dispose();
@@ -157,6 +216,9 @@ test("la conferma di «Prendi in carico» porta alla richiesta", async ({ page, 
   await mostraTutteDaFare(page);
   const card = page.getByRole("listitem", { name: key, exact: true });
   await card.getByRole("button", { name: "Prendi in carico", exact: true }).click();
-  await page.getByTestId("dafare-fatto").getByRole("link", { name: `Apri ${key}` }).click();
+  await page
+    .getByTestId("dafare-fatto")
+    .getByRole("link", { name: `Apri ${key}` })
+    .click();
   await expect(page).toHaveURL(new RegExp(`/e/${key}$`));
 });

@@ -7,15 +7,31 @@ import { apiAs, apriSezione, call, login, uniq } from "../fixtures";
 type Item = { id: string; key: string; title: string };
 
 async function supplierWP(req: APIRequestContext) {
-  const p = await call<{ id: string; key: string }>(req, "POST", "/api/v1/projects", { title: uniq("Commessa rettifiche"), template: "contract", no_phases: true });
-  const wp = await call<Item>(req, "POST", `/api/v1/projects/${p.key}/items`, {
-    kind: "work_package", title: "Sviluppo esterno", delivery_mode: "supplier", estimate_effort_days: 10, start: "2032-03-01", end: "2032-03-26",
+  const p = await call<{ id: string; key: string }>(req, "POST", "/api/v1/projects", {
+    title: uniq("Commessa rettifiche"),
+    template: "contract",
+    no_phases: true,
   });
-  await call(req, "PUT", `/api/v1/plan-items/${wp.id}/supplier`, { contract_ref: "Ordine 32/1", contract_amount_cents: 1000000 });
+  const wp = await call<Item>(req, "POST", `/api/v1/projects/${p.key}/items`, {
+    kind: "work_package",
+    title: "Sviluppo esterno",
+    delivery_mode: "supplier",
+    estimate_effort_days: 10,
+    start: "2032-03-01",
+    end: "2032-03-26",
+  });
+  await call(req, "PUT", `/api/v1/plan-items/${wp.id}/supplier`, {
+    contract_ref: "Ordine 32/1",
+    contract_amount_cents: 1000000,
+  });
   return { p, wp };
 }
 
-test("SAL accettato per errore: si annulla con il motivo, torna respinto e non conta più", async ({ page, playwright, baseURL }) => {
+test("SAL accettato per errore: si annulla con il motivo, torna respinto e non conta più", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const { wp } = await supplierWP(req);
   await call(req, "POST", `/api/v1/plan-items/${wp.id}/claims`, { percent: 40, accept: true });
@@ -39,7 +55,11 @@ test("SAL accettato per errore: si annulla con il motivo, torna respinto e non c
   await req.dispose();
 });
 
-test("il PM invita il contatto del fornitore dal pannello: entra con il solo ruolo sul work package", async ({ page, playwright, baseURL }) => {
+test("il PM invita il contatto del fornitore dal pannello: entra con il solo ruolo sul work package", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const { wp } = await supplierWP(req);
   await login(page, "admin");
@@ -54,17 +74,28 @@ test("il PM invita il contatto del fornitore dal pannello: entra con il solo ruo
   await form.getByRole("button", { name: "Invita", exact: true }).click();
   await expect(box.getByTestId("invito-esito")).toBeVisible();
   await expect(box.getByTestId("contatto-invitato")).toContainText("Giada Esterna");
-  const sv = await call<{ contacts: { name: string; invited: boolean }[] }>(req, "GET", `/api/v1/plan-items/${wp.id}/supplier`);
+  const sv = await call<{ contacts: { name: string; invited: boolean }[] }>(
+    req,
+    "GET",
+    `/api/v1/plan-items/${wp.id}/supplier`,
+  );
   expect(sv.contacts).toEqual([expect.objectContaining({ name: "Giada Esterna", invited: true })]);
   await req.dispose();
 });
 
-test("chi pianifica ma non è PM né PMO non decide sui SAL e il pannello dice chi decide", async ({ page, playwright, baseURL }) => {
+test("chi pianifica ma non è PM né PMO non decide sui SAL e il pannello dice chi decide", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const arch = await apiAs(playwright, baseURL!, "arch");
   const { p, wp } = await supplierWP(req);
   // L'architetto (element.write) è sponsor del progetto: pianifica, ma i SAL li decide il PM.
-  await call(req, "PUT", `/api/v1/elements/${p.key}/stakeholders/sponsor`, { reason: "prova", member_id: arch.me.active_tenant!.member_id });
+  await call(req, "PUT", `/api/v1/elements/${p.key}/stakeholders/sponsor`, {
+    reason: "prova",
+    member_id: arch.me.active_tenant!.member_id,
+  });
   await call(req, "POST", `/api/v1/plan-items/${wp.id}/claims`, { percent: 20 });
   await login(page, "arch");
   await page.goto(`/e/${wp.key}?scheda=dettagli`);
@@ -77,7 +108,11 @@ test("chi pianifica ma non è PM né PMO non decide sui SAL e il pannello dice c
   await req.dispose();
 });
 
-test("un progetto nato da zero chiede la scadenza; la Panoramica la mostra, la cambia e dice cosa non torna", async ({ page, playwright, baseURL }) => {
+test("un progetto nato da zero chiede la scadenza; la Panoramica la mostra, la cambia e dice cosa non torna", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   await login(page, "admin");
   await page.goto("/progetti/nuovo");
   const title = uniq("Adeguamento normativo");
@@ -91,7 +126,11 @@ test("un progetto nato da zero chiede la scadenza; la Panoramica la mostra, la c
   // Un work package in corso con il progetto in pianificazione, oltre la scadenza.
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const wp = await call<Item>(req, "POST", `/api/v1/projects/${key}/items`, {
-    kind: "work_package", title: "Analisi", delivery_mode: "waterfall", start: "2032-03-01", end: "2032-04-30",
+    kind: "work_package",
+    title: "Analisi",
+    delivery_mode: "waterfall",
+    start: "2032-03-01",
+    end: "2032-04-30",
   });
   await call(req, "POST", `/api/v1/elements/${wp.id}/transitions`, { to: "In corso" });
   await page.goto(`/e/${key}?scheda=panoramica`);
@@ -113,6 +152,10 @@ test("un progetto nato da zero chiede la scadenza; la Panoramica la mostra, la c
   // Richieste: il progetto è nato da zero; chi pianifica ha «Collega una richiesta».
   const reqs = page.getByTestId("panoramica-richieste");
   await expect(reqs).toContainText("il progetto è nato da zero");
-  await expect(reqs.getByRole("combobox", { name: "Collega una richiesta" }).or(reqs.getByText("Nessuna richiesta approvata senza progetto"))).toBeVisible();
+  await expect(
+    reqs
+      .getByRole("combobox", { name: "Collega una richiesta" })
+      .or(reqs.getByText("Nessuna richiesta approvata senza progetto")),
+  ).toBeVisible();
   await req.dispose();
 });

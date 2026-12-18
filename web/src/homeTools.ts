@@ -22,16 +22,27 @@ const choices: Record<string, string[]> = {
   knowledge: ["/documenti", "/progetti", "/richieste"],
 };
 
-export const toolPaths = new Set([...Object.values(choices).flat(), "/delivery/backlog", "/tempo/report", "/configurazione/campi", "/monitoraggio"]);
+export const toolPaths = new Set([
+  ...Object.values(choices).flat(),
+  "/delivery/backlog",
+  "/tempo/report",
+  "/configurazione/campi",
+  "/monitoraggio",
+]);
 export const toolLimit = 3;
 
 export function availableTools(paths: unknown, allowed: ReadonlySet<string>): string[] {
   if (!Array.isArray(paths)) return [];
-  return [...new Set(paths.filter((p): p is string => typeof p === "string" && allowed.has(p) && toolPaths.has(p)))].slice(0, toolLimit);
+  return [
+    ...new Set(paths.filter((p): p is string => typeof p === "string" && allowed.has(p) && toolPaths.has(p))),
+  ].slice(0, toolLimit);
 }
 
 // Con più incarichi, prima la destinazione principale di ciascuno, poi le alternative.
 export function suggestedTools(profiles: string[], allowed: ReadonlySet<string>): string[] {
   const roles = profiles.filter((p) => Object.hasOwn(choices, p));
-  return availableTools([0, 1, 2].flatMap((i) => roles.map((p) => choices[p][i])), allowed);
+  return availableTools(
+    [0, 1, 2].flatMap((i) => roles.map((p) => choices[p][i])),
+    allowed,
+  );
 }

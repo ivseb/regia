@@ -18,7 +18,8 @@ export default {
   "ai.intake.discarded": "Scartata.",
   "ai.intake.current": "Valore attuale: {value}.",
   "ai.intake.riskNone": "Nessuna categoria di rischio adatta fra quelle configurate.",
-  "ai.intake.riskNoField": "Nessuna categoria di rischio proposta: la richiesta non ha il campo a elenco «categoria_rischio».",
+  "ai.intake.riskNoField":
+    "Nessuna categoria di rischio proposta: la richiesta non ha il campo a elenco «categoria_rischio».",
   "ai.intake.riskSet": "La categoria di rischio era già indicata nella richiesta.",
   "ai.intake.riskError": "Categoria di rischio non proposta: {reason}.",
   "ai.intake.impacts": {
@@ -39,5 +40,6 @@ export default {
   "ai.triage.discard": "Scarta",
   "ai.triage.discardField": "Scarta {name}: {value}",
   "ai.triage.discarded": "Scartata",
-  "ai.triage.afterSave": "Dopo il salvataggio Regia propone anche le applicazioni impattate: chi fa l'analisi le trova nella scheda Analisi della richiesta.",
+  "ai.triage.afterSave":
+    "Dopo il salvataggio Regia propone anche le applicazioni impattate: chi fa l'analisi le trova nella scheda Analisi della richiesta.",
 } satisfies Source;

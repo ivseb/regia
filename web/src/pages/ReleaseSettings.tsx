@@ -39,7 +39,9 @@ function SettingsForm({ s }: { s: ReleaseSettings }) {
   const qc = useQueryClient();
   const ro = !s.can_configure;
   const [close, setClose] = useState(s.close_on_keywords);
-  const [spaces, setSpaces] = useState<SpaceRow[]>(s.spaces.map((sp) => ({ key: sp.key, close: sp.close_on_keywords })));
+  const [spaces, setSpaces] = useState<SpaceRow[]>(
+    s.spaces.map((sp) => ({ key: sp.key, close: sp.close_on_keywords })),
+  );
   const [rows, setRows] = useState<SectionRow[]>(() => sectionRows(s.cert_sections, CERT_SECTIONS));
   const names = new Map(s.spaces.map((sp) => [sp.key.toUpperCase(), sp.name]));
   const save = useMutation({
@@ -49,7 +51,8 @@ function SettingsForm({ s }: { s: ReleaseSettings }) {
       qc.invalidateQueries({ queryKey: ["certification"] });
     },
   });
-  const setSpace = (i: number, patch: Partial<SpaceRow>) => setSpaces((l) => l.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const setSpace = (i: number, patch: Partial<SpaceRow>) =>
+    setSpaces((l) => l.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   return (
     <form
       className="flex min-w-0 flex-col gap-5"
@@ -61,7 +64,14 @@ function SettingsForm({ s }: { s: ReleaseSettings }) {
       {ro && <p className="m-0 text-[12.5px] text-muted">{t("rilasci.certificazione.impostazioni.solaLettura")}</p>}
 
       <label className="flex max-w-3xl items-start gap-3">
-        <input type="checkbox" role="switch" className="mt-0.5 size-5 shrink-0 accent-[var(--accent)]" disabled={ro} checked={close} onChange={(e) => setClose(e.target.checked)} />
+        <input
+          type="checkbox"
+          role="switch"
+          className="mt-0.5 size-5 shrink-0 accent-[var(--accent)]"
+          disabled={ro}
+          checked={close}
+          onChange={(e) => setClose(e.target.checked)}
+        />
         <span className="flex min-w-0 flex-col">
           <span className="font-semibold">{t("rilasci.certificazione.impostazioni.chiusura")}</span>
           <span className="text-[12px] text-muted">{t("rilasci.certificazione.impostazioni.chiusuraAiuto")}</span>
@@ -71,7 +81,9 @@ function SettingsForm({ s }: { s: ReleaseSettings }) {
       <div className="flex min-w-0 flex-col gap-1.5">
         <span className="label">{t("rilasci.certificazione.impostazioni.eccezioni")}</span>
         <span className="text-[12px] text-muted">{t("rilasci.certificazione.impostazioni.eccezioniAiuto")}</span>
-        {spaces.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t("rilasci.certificazione.impostazioni.nessunaEccezione")}</p>}
+        {spaces.length === 0 && (
+          <p className="m-0 text-[12.5px] text-muted">{t("rilasci.certificazione.impostazioni.nessunaEccezione")}</p>
+        )}
         <ul className="m-0 flex max-w-xl list-none flex-col gap-1.5 p-0">
           {spaces.map((sp, i) => {
             const k = spaceKey(sp.key);
@@ -115,7 +127,11 @@ function SettingsForm({ s }: { s: ReleaseSettings }) {
           })}
         </ul>
         {!ro && (
-          <button type="button" className="self-start text-[12.5px] text-accent underline" onClick={() => setSpaces((l) => [...l, { key: "", close: !close }])}>
+          <button
+            type="button"
+            className="self-start text-[12.5px] text-accent underline"
+            onClick={() => setSpaces((l) => [...l, { key: "", close: !close }])}
+          >
             {t("rilasci.certificazione.impostazioni.aggiungiSpazio")}
           </button>
         )}
@@ -140,7 +156,13 @@ function SettingsForm({ s }: { s: ReleaseSettings }) {
                 </label>
                 {!ro && (
                   <span className="flex shrink-0 gap-1">
-                    <button type="button" className="btn px-2 py-0.5" aria-label={t("rilasci.certificazione.impostazioni.su", { name })} disabled={i === 0} onClick={() => setRows((l) => moveRow(l, i, -1))}>
+                    <button
+                      type="button"
+                      className="btn px-2 py-0.5"
+                      aria-label={t("rilasci.certificazione.impostazioni.su", { name })}
+                      disabled={i === 0}
+                      onClick={() => setRows((l) => moveRow(l, i, -1))}
+                    >
                       ↑
                     </button>
                     <button
@@ -162,8 +184,14 @@ function SettingsForm({ s }: { s: ReleaseSettings }) {
 
       {!ro && (
         <span className="flex items-center gap-3">
-          <button className="btn btn-primary" disabled={save.isPending}>{t("rilasci.certificazione.impostazioni.salva")}</button>
-          {save.isSuccess && <span role="status" className="text-[12.5px] text-ok">{t("rilasci.certificazione.impostazioni.salvato")}</span>}
+          <button className="btn btn-primary" disabled={save.isPending}>
+            {t("rilasci.certificazione.impostazioni.salva")}
+          </button>
+          {save.isSuccess && (
+            <span role="status" className="text-[12.5px] text-ok">
+              {t("rilasci.certificazione.impostazioni.salvato")}
+            </span>
+          )}
         </span>
       )}
       <ErrorNote error={save.error} />

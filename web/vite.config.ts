@@ -42,7 +42,11 @@ export default defineConfig({
       output: {
         codeSplitting: {
           groups: [
-            { name: "runtime", test: /node_modules\/(?:react|react-dom|scheduler|@tanstack\/(?:react-query|query-core))\//, priority: 30 },
+            {
+              name: "runtime",
+              test: /node_modules\/(?:react|react-dom|scheduler|@tanstack\/(?:react-query|query-core))\//,
+              priority: 30,
+            },
             { name: "bootstrap", tags: ["$initial"], priority: 20 },
             { name: "controls", test: /src\/(select|brand|CopyBox)\.tsx$/, priority: 12 },
             { name: "login", test: /src\/pages\/Login\.tsx$/, priority: 10 },
@@ -55,8 +59,16 @@ export default defineConfig({
             { name: "lists", test: /\/(views\/|pages\/(Requests|Lists|BulkBar))/, priority: 8 },
             // Senza questi due gruppi basta importare un controllo per trascinare
             // la scheda completa, il budget e il portafoglio nel portale o nelle mappe.
-            { name: "process-ui", test: /\/(ConditionBuilder|UltimeModifiche|adminUi|ResponsabiliUi|DecisionPath|portafoglio-ui|timeline|ConfirmStep|ProblemActions|StatusReports|ProjectBaseline|Fascia|Benefici|BudgetChiDecide|BudgetSource)\.tsx$/, priority: 7 },
-            { name: "details", test: /\/(fields|ElementSections|Passaggi|Collaboration|LavoroInVista|Evaluation|Proposal)\.tsx$/, priority: 7 },
+            {
+              name: "process-ui",
+              test: /\/(ConditionBuilder|UltimeModifiche|adminUi|ResponsabiliUi|DecisionPath|portafoglio-ui|timeline|ConfirmStep|ProblemActions|StatusReports|ProjectBaseline|Fascia|Benefici|BudgetChiDecide|BudgetSource)\.tsx$/,
+              priority: 7,
+            },
+            {
+              name: "details",
+              test: /\/(fields|ElementSections|Passaggi|Collaboration|LavoroInVista|Evaluation|Proposal)\.tsx$/,
+              priority: 7,
+            },
             { name: "element", test: /src\/pages\/ElementPage\.tsx$/, priority: 6 },
             ...areas.map(([name, test]) => ({ name, test })),
           ],

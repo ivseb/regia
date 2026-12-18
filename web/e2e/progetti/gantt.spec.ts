@@ -11,9 +11,18 @@ test("Gantt: trascina una barra e verifica la cascata", async ({ page, playwrigh
   await req.dispose();
   const { req: dm } = await apiAs(playwright, baseURL!, "dm");
   await advance(dm, id, "Triage", "Valutazione");
-  const app = async (code: string) => (await call(dm, "GET", `/api/v1/architecture/applications?q=${code}`)).items[0].id as string;
-  await call(dm, "POST", `/api/v1/demand/requests/${id}/impacts`, { application_id: await app("IAM"), change_kind: "change", estimate_effort_days: 4 });
-  await call(dm, "POST", `/api/v1/demand/requests/${id}/impacts`, { application_id: await app("API-CLI"), change_kind: "change", estimate_effort_days: 6 });
+  const app = async (code: string) =>
+    (await call(dm, "GET", `/api/v1/architecture/applications?q=${code}`)).items[0].id as string;
+  await call(dm, "POST", `/api/v1/demand/requests/${id}/impacts`, {
+    application_id: await app("IAM"),
+    change_kind: "change",
+    estimate_effort_days: 4,
+  });
+  await call(dm, "POST", `/api/v1/demand/requests/${id}/impacts`, {
+    application_id: await app("API-CLI"),
+    change_kind: "change",
+    estimate_effort_days: 6,
+  });
   const plan0 = await call<{ tasks: Task[] }>(dm, "GET", `/api/v1/demand/requests/${id}/plan`);
   const iam = plan0.tasks.find((t) => t.application === "IAM / SSO")!;
   const api = plan0.tasks.find((t) => t.application === "Backend API clienti")!;
@@ -38,7 +47,8 @@ test("Gantt: trascina una barra e verifica la cascata", async ({ page, playwrigh
   const px = box.width / days;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
-  for (let i = 1; i <= 10; i++) await page.mouse.move(box.x + box.width / 2 + i * px, box.y + box.height / 2, { steps: 2 });
+  for (let i = 1; i <= 10; i++)
+    await page.mouse.move(box.x + box.width / 2 + i * px, box.y + box.height / 2, { steps: 2 });
   // Anteprima: durante il trascinamento la barra dipendente si è già spostata.
   await expect(apiBar).not.toHaveAttribute("aria-label", apiLabel0!);
   await page.mouse.up();

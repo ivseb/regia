@@ -46,7 +46,15 @@ test("dal primo avvio al collaudo con ripresa e codice monouso", async ({ page, 
     const password = randomBytes(24).toString("hex");
     const email = "it@aurora.example";
     const setup = base + "/api/v1/auth/setup";
-    const attempt = { code: "invalid", email, password, name: "Aurora", slug: "aurora", language: "it", currency: "EUR" };
+    const attempt = {
+      code: "invalid",
+      email,
+      password,
+      name: "Aurora",
+      slug: "aurora",
+      language: "it",
+      currency: "EUR",
+    };
     expect((await request.post(setup, { data: attempt })).status()).toBe(403);
     await page.goto(base);
     await page.locator('[name="code"]').fill(code);

@@ -11,7 +11,14 @@ import { NodeBar, mny, useCurrency } from "./budget-ui";
 /** Periodi da mostrare: quelli aperti o in chiusura e quelli non chiusi che contengono oggi. */
 function currentPeriods(periods: BudgetPeriod[]): BudgetPeriod[] {
   const today = new Date().toISOString().slice(0, 10);
-  return periods.filter((p) => p.status === "open" || p.status === "closing" || (p.status !== "closed" && p.start_date <= today && p.end_date >= today)).slice(0, 20);
+  return periods
+    .filter(
+      (p) =>
+        p.status === "open" ||
+        p.status === "closing" ||
+        (p.status !== "closed" && p.start_date <= today && p.end_date >= today),
+    )
+    .slice(0, 20);
 }
 
 export function MyBudget() {
@@ -28,7 +35,11 @@ export function MyBudget() {
 function MyBudgetPeriod({ period }: { period: BudgetPeriod }) {
   const t = useT();
   const cur = useCurrency();
-  const tree = useQuery({ queryKey: ["budget", "tree", period.id], queryFn: () => budgetApi.tree(period.id), retry: false });
+  const tree = useQuery({
+    queryKey: ["budget", "tree", period.id],
+    queryFn: () => budgetApi.tree(period.id),
+    retry: false,
+  });
   const items = tree.data?.items ?? [];
   const ids = new Set(items.map((n) => n.id));
   // I nodi più in alto tra quelli visibili: il mio sottoalbero parte da lì.
@@ -65,7 +76,11 @@ function MyBudgetPeriod({ period }: { period: BudgetPeriod }) {
               ).map(([id, label, v]) => (
                 <div key={id} className="flex flex-col">
                   <dt className="label text-muted">{label}</dt>
-                  <dd className={`m-0 font-mono text-[15px] font-semibold tabular ${id === "residual" && v < 0 ? "text-danger" : ""}`}>{mny(v, cur)}</dd>
+                  <dd
+                    className={`m-0 font-mono text-[15px] font-semibold tabular ${id === "residual" && v < 0 ? "text-danger" : ""}`}
+                  >
+                    {mny(v, cur)}
+                  </dd>
                 </div>
               ))}
             </dl>

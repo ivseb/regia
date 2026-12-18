@@ -4,7 +4,8 @@ import type { Source } from "../types";
 
 export default {
   "ai.feature.mancanze": "Cosa manca per decidere",
-  "ai.feature.mancanze.d": "Campi vuoti o incoerenti, relazioni attese e domande aperte nei commenti, sulla scheda di un elemento.",
+  "ai.feature.mancanze.d":
+    "Campi vuoti o incoerenti, relazioni attese e domande aperte nei commenti, sulla scheda di un elemento.",
 
   "ai.card.title": "Assistente",
   "ai.card.note": "Legge solo ciò che vedi. Rileggi sempre: nulla si scrive senza di te.",
@@ -40,7 +41,8 @@ export default {
   "ai.card.draftLabel.commento": "Bozza del commento",
   "ai.card.draftLabel.risposta": "Bozza della risposta al richiedente",
   "ai.card.draftLabel.descrizione": "Bozza della nuova descrizione",
-  "ai.card.draftReview": "Rileggila e cambiala come vuoi: si inserisce solo quando premi il pulsante, con i tuoi permessi.",
+  "ai.card.draftReview":
+    "Rileggila e cambiala come vuoi: si inserisce solo quando premi il pulsante, con i tuoi permessi.",
   "ai.card.insert.commento": "Pubblica come commento",
   "ai.card.insert.descrizione": "Sostituisci la descrizione",
   "ai.card.inserted.commento": "Commento pubblicato.",
@@ -49,7 +51,8 @@ export default {
 
   "ai.triage.title": "Assistente",
   "ai.triage.run": "Cerca duplicati e proponi i campi",
-  "ai.triage.help": "Cerca richieste simili che potrebbero essere la stessa e propone i valori dei campi: accetti tu, uno per uno.",
+  "ai.triage.help":
+    "Cerca richieste simili che potrebbero essere la stessa e propone i valori dei campi: accetti tu, uno per uno.",
   "ai.triage.none": {
     one: "Nessun duplicato probabile (un elemento simile esaminato) e nessuna proposta.",
     other: "Nessun duplicato probabile ({count} elementi simili esaminati) e nessuna proposta.",

@@ -1,4 +1,4 @@
-import type {Source} from "../types";
+import type { Source } from "../types";
 export default {
   "configurazione.audit.action.discovery.create": "Discovery creata",
   "configurazione.audit.action.discovery.settings": "Configurazione Discovery aggiornata",
@@ -21,5 +21,5 @@ export default {
   "configurazione.audit.action.discovery.ai.interview": "Intervista preparata con l’AI",
   "configurazione.audit.action.discovery.ai.analysis": "Analisi AI della Discovery",
   "configurazione.audit.action.discovery.ai.vision": "Vision proposta dall’AI",
-  "configurazione.audit.action.discovery.ai.candidate": "Iniziativa proposta dall’AI"
+  "configurazione.audit.action.discovery.ai.candidate": "Iniziativa proposta dall’AI",
 } satisfies Source;

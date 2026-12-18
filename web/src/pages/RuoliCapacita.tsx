@@ -14,7 +14,14 @@ function Aiuto({ label, children }: { label: string; children: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="ml-1.5 h-5 w-5 rounded-full border border-hair text-[11.5px] text-muted" aria-label={label} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+      <button
+        type="button"
+        className="ml-1.5 h-5 w-5 rounded-full border border-hair text-[11.5px] text-muted"
+        aria-label={label}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+      >
         ?
       </button>
       {open && (
@@ -26,7 +33,15 @@ function Aiuto({ label, children }: { label: string; children: string }) {
   );
 }
 
-export function RuoloCapacita({ role, roles, bodyKinds }: { role: StakeholderRole; roles: StakeholderRole[]; bodyKinds: string[] }) {
+export function RuoloCapacita({
+  role,
+  roles,
+  bodyKinds,
+}: {
+  role: StakeholderRole;
+  roles: StakeholderRole[];
+  bodyKinds: string[];
+}) {
   const t = useT();
   const qc = useQueryClient();
   const [caps, setCaps] = useState<RoleCapabilities>(role.capabilities);
@@ -131,7 +146,11 @@ export function RuoloCapacita({ role, roles, bodyKinds }: { role: StakeholderRol
         <button className="btn btn-primary py-1.5" disabled={save.isPending}>
           {t("ruoli.salva")}
         </button>
-        {done && !save.isPending && <span role="status" className="text-[12.5px] text-muted">{t("ruoli.salvato")}</span>}
+        {done && !save.isPending && (
+          <span role="status" className="text-[12.5px] text-muted">
+            {t("ruoli.salvato")}
+          </span>
+        )}
       </div>
       <ErrorNote error={save.error} />
     </form>

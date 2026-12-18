@@ -60,7 +60,14 @@ export type ContextRepo = {
 export type AppContext = {
   repositories: ContextRepo[];
   services: { id: string; name: string; repository: string | null }[];
-  last_release: { id: string; service: string; version: string; environment: string; production: boolean; at: string } | null;
+  last_release: {
+    id: string;
+    service: string;
+    version: string;
+    environment: string;
+    production: boolean;
+    at: string;
+  } | null;
   production: { service: string; environment: string; version: string; since: string }[];
   vulns: { critical: number; high: number };
 };

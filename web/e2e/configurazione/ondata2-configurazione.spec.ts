@@ -32,7 +32,9 @@ test("condizione costruita visivamente: righe, gruppi, frase e conteggio degli e
 
   // La sintassi testuale resta in «avanzato»: qui è conforme al linguaggio dei processi.
   await builder.getByRole("button", { name: "Scrivi come testo" }).click();
-  await expect(builder.getByRole("textbox", { name: /come testo/ })).toHaveValue(/driver: normativo oppure driver: strategico/);
+  await expect(builder.getByRole("textbox", { name: /come testo/ })).toHaveValue(
+    /driver: normativo oppure driver: strategico/,
+  );
   await builder.getByRole("button", { name: "Usa il costruttore" }).click();
   await expect(builder.getByRole("group", { name: "Gruppo 2" })).toBeVisible();
 
@@ -44,7 +46,9 @@ test("condizione costruita visivamente: righe, gruppi, frase e conteggio degli e
   await expect(bozza).toContainText("Nessuna modifica");
 });
 
-test("stessa condizione visuale in applicabilità GRC, filtro dei webhook e «Visibile se» dei campi", async ({ page }) => {
+test("stessa condizione visuale in applicabilità GRC, filtro dei webhook e «Visibile se» dei campi", async ({
+  page,
+}) => {
   await login(page, "admin");
   // Applicabilità delle norme: il conteggio dei perimetri sostituisce il pulsante «Prova».
   await page.goto("/conformita?tab=regole");
@@ -61,7 +65,11 @@ test("stessa condizione visuale in applicabilità GRC, filtro dei webhook e «Vi
   await expect(filtro.getByLabel("Dato").first()).toBeVisible();
 
   // Campi personalizzati: «Visibile se» con lo stesso costruttore.
-  const campi = await call<{ items: { key: string; name: string; archived: boolean; types: { type: string }[] }[] }>(page.request, "GET", "/api/v1/fields");
+  const campi = await call<{ items: { key: string; name: string; archived: boolean; types: { type: string }[] }[] }>(
+    page.request,
+    "GET",
+    "/api/v1/fields",
+  );
   const campo = campi.items.find((c) => !c.archived && c.types.length > 0)!;
   await page.goto(`/configurazione/campi?campo=${campo.key}`);
   await page.getByRole("button", { name: "Regole", exact: true }).first().click();
@@ -72,7 +80,18 @@ test("indice Configurazione: per obiettivo, con ricerca e pagine sparse", async 
   await login(page, "admin");
   await page.goto("/configurazione");
   await expect(page.getByRole("heading", { name: "Configurazione", level: 1 })).toBeVisible();
-  for (const g of ["people", "organization", "types", "processes", "governance", "finance", "devsecops", "compliance", "integrations", "language"]) {
+  for (const g of [
+    "people",
+    "organization",
+    "types",
+    "processes",
+    "governance",
+    "finance",
+    "devsecops",
+    "compliance",
+    "integrations",
+    "language",
+  ]) {
     await expect(page.getByTestId(`obiettivo-${g}`)).toBeVisible();
   }
   // Raccoglie anche le impostazioni che stanno nelle pagine operative (i gruppi oltre i primi quattro partono chiusi).
@@ -110,11 +129,21 @@ test("indice Configurazione: per obiettivo, con ricerca e pagine sparse", async 
 
 test("processo: bozza → differenze → pubblica (e scarta)", async ({ page }) => {
   await login(page, "admin");
-  const lista = await call<{ items: { key: string; name: string; type: string }[] }>(page.request, "GET", "/api/v1/processes");
+  const lista = await call<{ items: { key: string; name: string; type: string }[] }>(
+    page.request,
+    "GET",
+    "/api/v1/processes",
+  );
   const base = lista.items.find((p) => p.name === "Ciclo di vita del bug")!;
   const name = uniq("Bug con bozza");
   const key = name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
-  await call(page.request, "POST", "/api/v1/processes", { key, name, type: base.type, copy_from: base.key, priority: 900 });
+  await call(page.request, "POST", "/api/v1/processes", {
+    key,
+    name,
+    type: base.type,
+    copy_from: base.key,
+    priority: 900,
+  });
 
   await page.goto(`/processi/${key}`);
   const bozza = page.getByRole("region", { name: "Bozza e pubblicazione" });
@@ -142,7 +171,10 @@ test("processo: bozza → differenze → pubblica (e scarta)", async ({ page }) 
 test("tipo di elemento: bozza con «Cosa cambia» prima di pubblicare", async ({ page }) => {
   await login(page, "admin");
   await page.goto("/configurazione/tipi");
-  await page.getByRole("region", { name: "Architettura" }).getByRole("button", { name: /capability/ }).click();
+  await page
+    .getByRole("region", { name: "Architettura" })
+    .getByRole("button", { name: /capability/ })
+    .click();
   const scheda = page.getByRole("complementary", { name: "Scheda del tipo" });
   const nome = scheda.getByLabel("Nome", { exact: true });
   const prima = await nome.inputValue();
@@ -160,7 +192,10 @@ test("gate di rilascio: bozza dell'ambiente con «Cosa cambia»", async ({ page 
   const bozza = page.getByRole("region", { name: "Bozza e pubblicazione" });
   await expect(bozza).toBeVisible();
   await expect(bozza).toContainText("Nessuna modifica");
-  await page.getByRole("radio", { name: /^Spento|^Blocca|^Avvisa/ }).last().check();
+  await page
+    .getByRole("radio", { name: /^Spento|^Blocca|^Avvisa/ })
+    .last()
+    .check();
   await expect(bozza).toContainText(/modific[ah]e? non salvat[ae]/);
   await bozza.getByRole("button", { name: "Scarta le modifiche" }).click();
   await expect(bozza).toContainText("Nessuna modifica");
@@ -172,7 +207,12 @@ test("tipo di valutazione: «Quando si apre» con le regole dei processi, esiti 
   const quando = page.getByTestId("quando-si-apre").first();
   await expect(quando).toBeVisible();
   // Almeno un tipo ha una regola di apertura nel processo della domanda.
-  await expect(page.getByTestId("quando-si-apre").filter({ hasText: /entra nella fase/i }).first()).toBeVisible();
+  await expect(
+    page
+      .getByTestId("quando-si-apre")
+      .filter({ hasText: /entra nella fase/i })
+      .first(),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Modifica" }).first().click();
   const esiti = page.getByTestId("esiti");
@@ -201,7 +241,10 @@ test("import unificati: una pagina, modelli CSV scaricabili", async ({ page }) =
     await page.goto(cosa === "lavoro" ? "/configurazione/import" : `/configurazione/import?cosa=${cosa}`);
     const modello = page.getByTestId("modello-csv");
     await expect(modello).toContainText(colonne);
-    const [download] = await Promise.all([page.waitForEvent("download"), modello.getByRole("button", { name: `Scarica ${file}` }).click()]);
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      modello.getByRole("button", { name: `Scarica ${file}` }).click(),
+    ]);
     expect(download.suggestedFilename()).toBe(file);
     const stream = await download.createReadStream();
     const chunks: Buffer[] = [];
@@ -221,7 +264,9 @@ test("applicazioni da CSV: prova senza scrivere, poi conferma", async ({ page })
   await page.goto("/configurazione/import?cosa=applicazioni");
   const nome = uniq("App da modello");
   const csv = `codice;nome;criticita;team\n;${nome};alta;\n`;
-  await page.getByLabel("File CSV delle applicazioni").setInputFiles({ name: "app.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await page
+    .getByLabel("File CSV delle applicazioni")
+    .setInputFiles({ name: "app.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
   await expect(page.getByText("Prova: 1 nuove, 0 aggiornate.")).toBeVisible();
   await page.getByRole("button", { name: "Conferma l'import" }).click();
   await expect(page.getByText("Importate: 1 nuove, 0 aggiornate.")).toBeVisible();
@@ -248,7 +293,9 @@ test.describe("in inglese", () => {
     await builder.getByLabel("Add a value").first().fill("normativo");
     await builder.getByLabel("Add a value").first().press("Enter");
     await expect(builder.getByTestId("cond-frase")).toContainText(/^Only if/);
-    await expect(builder.getByTestId("cond-conteggio")).toContainText(/Today the condition is true for \d+ of \d+ items/);
+    await expect(builder.getByTestId("cond-conteggio")).toContainText(
+      /Today the condition is true for \d+ of \d+ items/,
+    );
     const bozza = page.getByTestId("bozza").first();
     await expect(bozza).toContainText("1 unsaved change");
     await expect(bozza.getByRole("button", { name: "Publish", exact: true })).toBeVisible();

@@ -18,16 +18,23 @@ export default {
   "portale.documenti.home.title": "Documenti da scrivere",
   "portale.documenti.home.count": "{open} da scrivere su {total}",
   "portale.documenti.home.showAll": "Mostra tutti ({count})",
-  "portale.documenti.home.intro": "Il progetto chiede questi documenti e sei tu a scriverli. Quando un documento è pronto, mandalo in revisione.",
+  "portale.documenti.home.intro":
+    "Il progetto chiede questi documenti e sei tu a scriverli. Quando un documento è pronto, mandalo in revisione.",
   "portale.documenti.home.write": "Scrivi",
   "portale.documenti.home.open": "Apri",
   "portale.documenti.home.openNamed": "Apri il documento {name}",
-  "portale.documenti.sit.daScrivere": "Scrivi il documento e, quando è pronto, mandalo in revisione. Lo approva: {approvers}.",
-  "portale.documenti.sit.inRevisione": "È in revisione. Lo approva: {approvers}. Finché non c'è la decisione non si modifica.",
-  "portale.documenti.sit.approvato": "Approvato: vale la versione {n}. Se lo modifichi si apre una nuova versione da approvare, e intanto resta in vigore quella approvata.",
-  "portale.documenti.sit.respinto": "Rimandato indietro da {who} il {date}. Correggilo e mandalo di nuovo in revisione.",
-  "portale.documenti.sit.senzaApprovatori": "Questo documento non ha chi lo approva: quando è pronto, segnalo completato.",
-  "portale.documenti.sit.nuovaVersione": "Stai scrivendo una nuova versione: intanto resta in vigore la versione {n} approvata. Quando è pronta, mandala in revisione. La approva: {approvers}.",
+  "portale.documenti.sit.daScrivere":
+    "Scrivi il documento e, quando è pronto, mandalo in revisione. Lo approva: {approvers}.",
+  "portale.documenti.sit.inRevisione":
+    "È in revisione. Lo approva: {approvers}. Finché non c'è la decisione non si modifica.",
+  "portale.documenti.sit.approvato":
+    "Approvato: vale la versione {n}. Se lo modifichi si apre una nuova versione da approvare, e intanto resta in vigore quella approvata.",
+  "portale.documenti.sit.respinto":
+    "Rimandato indietro da {who} il {date}. Correggilo e mandalo di nuovo in revisione.",
+  "portale.documenti.sit.senzaApprovatori":
+    "Questo documento non ha chi lo approva: quando è pronto, segnalo completato.",
+  "portale.documenti.sit.nuovaVersione":
+    "Stai scrivendo una nuova versione: intanto resta in vigore la versione {n} approvata. Quando è pronta, mandala in revisione. La approva: {approvers}.",
   "portale.documenti.sit.completato": "Completato.",
   "portale.documenti.lock.altro": "{name} sta modificando il documento (fino alle {time}).",
   "portale.documenti.lock.subentra": "Continua tu",
@@ -43,10 +50,12 @@ export default {
   "portale.documenti.commentoAiuto": "Per esempio cosa è cambiato rispetto alla versione precedente.",
   "portale.documenti.primaScrivi": "Prima scrivi e salva il testo: poi potrai mandarlo in revisione.",
   "portale.documenti.bloccato": "Perché non si può ancora mandare in revisione",
-  "portale.documenti.sentDone": "Mandato in revisione. Lo approva: {approvers}. Ti arriva una notifica quando decidono.",
+  "portale.documenti.sentDone":
+    "Mandato in revisione. Lo approva: {approvers}. Ti arriva una notifica quando decidono.",
   "portale.documenti.completedDone": "Documento completato.",
   "portale.documenti.editor.title": "Scrivi il documento",
-  "portale.documenti.editor.intro": "Scrivi a blocchi: con «/» inserisci un titolo, un elenco, una tabella o un avviso. Il testo si salva quando premi «Salva»; nel frattempo resta una bozza in questo browser.",
+  "portale.documenti.editor.intro":
+    "Scrivi a blocchi: con «/» inserisci un titolo, un elenco, una tabella o un avviso. Il testo si salva quando premi «Salva»; nel frattempo resta una bozza in questo browser.",
   "portale.documenti.editor.bozzaRipresa": "Ho ripreso il testo che non avevi salvato.",
   "portale.documenti.editor.nota": "Nota della versione (facoltativa)",
   "portale.documenti.editor.notaEsempio": "Per esempio: aggiunti i casi del cliente moroso",

@@ -5,7 +5,16 @@
 // creata apposta, così l'AI accesa e le richieste create non cambiano le pagine degli altri test.
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
-import { apiAs, call, createTenant, expectNoHorizontalScroll, login, mostraTutteDaFare, scegli, uniq } from "../fixtures";
+import {
+  apiAs,
+  call,
+  createTenant,
+  expectNoHorizontalScroll,
+  login,
+  mostraTutteDaFare,
+  scegli,
+  uniq,
+} from "../fixtures";
 import { reteFerma } from "../fixtures";
 
 // axe-core come in a11y.spec.ts: la CSP dell'app blocca lo script iniettato, solo nei test la si ignora.
@@ -16,10 +25,17 @@ async function seriousA11y(page: Page): Promise<unknown[]> {
   await page.addScriptTag({ path: axePath });
   return page.evaluate(async () => {
     // @ts-expect-error axe è globale dopo addScriptTag
-    const r = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
+    const r = await window.axe.run(document, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      resultTypes: ["violations"],
+    });
     return r.violations
       .filter((v: { impact: string }) => v.impact === "serious" || v.impact === "critical")
-      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({ id: v.id, help: v.help, targets: v.nodes.slice(0, 5).map((n) => n.target) }));
+      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({
+        id: v.id,
+        help: v.help,
+        targets: v.nodes.slice(0, 5).map((n) => n.target),
+      }));
   });
 }
 
@@ -35,11 +51,17 @@ async function resetAI(req: APIRequestContext) {
 async function enableFake(req: APIRequestContext) {
   await resetAI(req);
   const p = await call<{ id: string }>(req, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Finto e2e" });
-  await call(req, "PUT", "/api/v1/ai/settings", { enabled: true, deep: { provider_id: p.id, model: "finto-approfondito" } });
+  await call(req, "PUT", "/api/v1/ai/settings", {
+    enabled: true,
+    deep: { provider_id: p.id, model: "finto-approfondito" },
+  });
 }
 
 async function newRequest(req: APIRequestContext, title: string) {
-  const c = await call<{ id: string; key: string }>(req, "POST", "/api/v1/demand/requests", { title, description: "Richiesta per l'assistente." });
+  const c = await call<{ id: string; key: string }>(req, "POST", "/api/v1/demand/requests", {
+    title,
+    description: "Richiesta per l'assistente.",
+  });
   return c;
 }
 
@@ -101,7 +123,9 @@ test.describe("AI: fondamenta e assistente", () => {
     // Il consumo mostra le due chiamate (cerca, poi la risposta).
     await page.goto("/configurazione/ai/consumo");
     await expect(page.getByRole("heading", { name: "Consumo dell'AI" })).toBeVisible();
-    await expect(page.getByTestId("consumo-chiamate").getByRole("row").filter({ hasText: "finto-approfondito" }).first()).toBeVisible();
+    await expect(
+      page.getByTestId("consumo-chiamate").getByRole("row").filter({ hasText: "finto-approfondito" }).first(),
+    ).toBeVisible();
     // Resa delle proposte: l'assistente compare, il periodo si cambia.
     const resa = page.getByTestId("resa-proposte");
     await expect(resa.getByRole("heading", { name: "Resa delle proposte" })).toBeVisible();

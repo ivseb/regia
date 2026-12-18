@@ -41,7 +41,12 @@ export function DueRow({ detail, onDone }: { detail: ElementDetail; onDone: () =
               onChange={(e) => set.mutate(e.target.value)}
             />
             {cur && (
-              <button type="button" className="touch-44 text-[12.5px] text-muted underline hover:text-fg" disabled={set.isPending} onClick={() => set.mutate("")}>
+              <button
+                type="button"
+                className="touch-44 text-[12.5px] text-muted underline hover:text-fg"
+                disabled={set.isPending}
+                onClick={() => set.mutate("")}
+              >
                 {t("lavoro.gestibile.dueClear")}
               </button>
             )}
@@ -82,7 +87,11 @@ function LabelsBody({ refKey, canEdit }: { refKey: string; canEdit: boolean }) {
       {d.labels.length > 0 ? (
         <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0" aria-label={t("lavoro.gestibile.labels")}>
           {d.labels.map((l) => (
-            <li key={l.id} className="inline-flex max-w-full items-center border border-hair pl-1.5 text-[12.5px]" data-tag={l.name}>
+            <li
+              key={l.id}
+              className="inline-flex max-w-full items-center border border-hair pl-1.5 text-[12.5px]"
+              data-tag={l.name}
+            >
               <span className="min-w-0 break-words">{l.name}</span>
               {canEdit && (
                 <button
@@ -155,7 +164,13 @@ export function LabelsRow({ detail }: { detail: ElementDetail }) {
 }
 
 /** Le etichette di una richiesta, in una sezione della colonna laterale. */
-export function LabelsSide({ detail, Section }: { detail: ElementDetail; Section: ComponentType<{ title: string; open?: boolean; children: ReactNode }> }) {
+export function LabelsSide({
+  detail,
+  Section,
+}: {
+  detail: ElementDetail;
+  Section: ComponentType<{ title: string; open?: boolean; children: ReactNode }>;
+}) {
   const t = useT();
   const key = detail.element.key || detail.element.id;
   const canEdit = useCanWrite(detail);
@@ -185,14 +200,21 @@ export function FollowersList({ refKey }: { refKey: string }) {
   const remove = useMutation({ mutationFn: (id: string) => gestibileApi.removeWatcher(refKey, id), onSuccess: done });
   const d = q.data;
   if (!d) return q.error ? <ErrorNote error={q.error} /> : null;
-  const why = (f: Follower) => (f.reason === "reporter" ? t("lavoro.gestibile.whyReporter") : f.reason === "stakeholder" ? t("lavoro.gestibile.whyRole") : "");
+  const why = (f: Follower) =>
+    f.reason === "reporter"
+      ? t("lavoro.gestibile.whyReporter")
+      : f.reason === "stakeholder"
+        ? t("lavoro.gestibile.whyRole")
+        : "";
   return (
     <div className="flex flex-col gap-1.5">
       {d.items.length > 0 && (
         <ul className="m-0 flex list-none flex-col p-0 text-[13px]" aria-label={t("lavoro.elementpage.watchers")}>
           {d.items.map((f) => (
             <li key={f.member_id} className="flex flex-wrap items-baseline gap-x-2 border-b border-hair py-1">
-              <span className="min-w-0 break-words">{f.member_id === me ? t("lavoro.gestibile.you", { name: f.name }) : f.name}</span>
+              <span className="min-w-0 break-words">
+                {f.member_id === me ? t("lavoro.gestibile.you", { name: f.name }) : f.name}
+              </span>
               {why(f) && <span className="text-[12px] text-muted">{why(f)}</span>}
               {(d.can_manage || f.member_id === me) && (
                 <button
@@ -212,7 +234,14 @@ export function FollowersList({ refKey }: { refKey: string }) {
       {d.can_manage && (
         <label className="flex flex-col gap-1">
           <span className="text-[12.5px] text-muted">{t("lavoro.gestibile.followerAdd")}</span>
-          <EntitySelect kind="member" aria-label={t("lavoro.gestibile.followerAdd")} className="field py-1" value="" noneLabel={t("lavoro.gestibile.followerPick")} onChange={(v) => v && add.mutate(v)} />
+          <EntitySelect
+            kind="member"
+            aria-label={t("lavoro.gestibile.followerAdd")}
+            className="field py-1"
+            value=""
+            noneLabel={t("lavoro.gestibile.followerPick")}
+            onChange={(v) => v && add.mutate(v)}
+          />
         </label>
       )}
       <ErrorNote error={add.error ?? remove.error} />
@@ -236,7 +265,12 @@ export function useWorkActions(detail: ElementDetail): WorkAction[] {
 
 function Panel({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <section role="alertdialog" aria-labelledby={id} className="flex max-w-3xl flex-col gap-2 border-l-[3px] border-flag pl-3 text-[13px]" data-testid={id}>
+    <section
+      role="alertdialog"
+      aria-labelledby={id}
+      className="flex max-w-3xl flex-col gap-2 border-l-[3px] border-flag pl-3 text-[13px]"
+      data-testid={id}
+    >
       <h3 id={id} className="m-0 text-[13px] font-semibold">
         {title}
       </h3>
@@ -246,7 +280,15 @@ function Panel({ id, title, children }: { id: string; title: string; children: R
 }
 
 /** La conferma in pagina dell'azione scelta in «Altro». */
-export function WorkActionPanel({ detail, action, onClose }: { detail: ElementDetail; action: WorkAction; onClose: () => void }) {
+export function WorkActionPanel({
+  detail,
+  action,
+  onClose,
+}: {
+  detail: ElementDetail;
+  action: WorkAction;
+  onClose: () => void;
+}) {
   if (action === "delete") return <DeletePanel detail={detail} onClose={onClose} />;
   if (action === "move") return <MovePanel detail={detail} onClose={onClose} />;
   return <TypePanel detail={detail} onClose={onClose} />;
@@ -289,8 +331,12 @@ function DeletePanel({ detail, onClose }: { detail: ElementDetail; onClose: () =
     <Panel id="elimina-lavoro" title={t("lavoro.gestibile.deleteTitle", { key })}>
       {!d && <ErrorNote error={q.error} />}
       {d && !d.allowed && <p className="m-0">{t("lavoro.gestibile.deleteNotAllowed")}</p>}
-      {d?.blocker === "children" && <p className="m-0">{t("lavoro.gestibile.deleteChildren", { count: d.children })}</p>}
-      {d?.blocker === "logged" && <p className="m-0">{t("lavoro.gestibile.deleteLogged", { hours: Math.round((d.minutes / 60) * 10) / 10 })}</p>}
+      {d?.blocker === "children" && (
+        <p className="m-0">{t("lavoro.gestibile.deleteChildren", { count: d.children })}</p>
+      )}
+      {d?.blocker === "logged" && (
+        <p className="m-0">{t("lavoro.gestibile.deleteLogged", { hours: Math.round((d.minutes / 60) * 10) / 10 })}</p>
+      )}
       {d?.can_delete && (
         <>
           <p className="m-0">{t("lavoro.gestibile.deleteBody", { title: el.title })}</p>
@@ -302,7 +348,12 @@ function DeletePanel({ detail, onClose }: { detail: ElementDetail; onClose: () =
       <ErrorNote error={run.error} />
       <Buttons onClose={onClose} busy={run.isPending}>
         {d?.can_delete && (
-          <button type="button" className="btn btn-primary touch-44 text-danger" disabled={run.isPending} onClick={() => run.mutate()}>
+          <button
+            type="button"
+            className="btn btn-primary touch-44 text-danger"
+            disabled={run.isPending}
+            onClick={() => run.mutate()}
+          >
             {t("lavoro.gestibile.deleteGo")}
           </button>
         )}
@@ -357,7 +408,12 @@ function MovePanel({ detail, onClose }: { detail: ElementDetail; onClose: () => 
       <ErrorNote error={run.error} />
       <Buttons onClose={onClose} busy={run.isPending}>
         {d && d.targets.length > 0 && (
-          <button type="button" className="btn btn-primary touch-44" disabled={run.isPending || !target} onClick={() => run.mutate()}>
+          <button
+            type="button"
+            className="btn btn-primary touch-44"
+            disabled={run.isPending || !target}
+            onClick={() => run.mutate()}
+          >
             {t("lavoro.gestibile.moveGo")}
           </button>
         )}
@@ -399,11 +455,19 @@ function TypePanel({ detail, onClose }: { detail: ElementDetail; onClose: () => 
             </Select>
           </label>
           {sel.blocker ? (
-            <p className="m-0 text-flag">{errorText(sel.blocker, sel.blocker_message ?? "", sel.blocker_params as Record<string, string | number> | undefined)}</p>
+            <p className="m-0 text-flag">
+              {errorText(
+                sel.blocker,
+                sel.blocker_message ?? "",
+                sel.blocker_params as Record<string, string | number> | undefined,
+              )}
+            </p>
           ) : (
             <ul className="m-0 flex list-none flex-col gap-1 p-0 text-muted">
               <li>{t("lavoro.gestibile.typeProcess")}</li>
-              {sel.lost_fields.length > 0 && <li>{t("lavoro.gestibile.typeLost", { fields: sel.lost_fields.join(", ") })}</li>}
+              {sel.lost_fields.length > 0 && (
+                <li>{t("lavoro.gestibile.typeLost", { fields: sel.lost_fields.join(", ") })}</li>
+              )}
             </ul>
           )}
         </>
@@ -411,7 +475,12 @@ function TypePanel({ detail, onClose }: { detail: ElementDetail; onClose: () => 
       <ErrorNote error={run.error} />
       <Buttons onClose={onClose} busy={run.isPending}>
         {sel && (
-          <button type="button" className="btn btn-primary touch-44" disabled={run.isPending || !!sel.blocker} onClick={() => run.mutate()}>
+          <button
+            type="button"
+            className="btn btn-primary touch-44"
+            disabled={run.isPending || !!sel.blocker}
+            onClick={() => run.mutate()}
+          >
             {t("lavoro.gestibile.typeGo")}
           </button>
         )}

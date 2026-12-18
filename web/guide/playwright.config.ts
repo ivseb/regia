@@ -10,7 +10,15 @@ import { defineConfig } from "@playwright/test";
 const port = Number(process.env.E2E_PORT || 8149);
 const baseURL = process.env.E2E_URL || `http://e2e.localhost:${port}`;
 process.env.E2E_PORT = String(port);
-const use = { baseURL, channel: "chrome", viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2, timezoneId: "Europe/Rome", colorScheme: "light" as const, bypassCSP: true };
+const use = {
+  baseURL,
+  channel: "chrome",
+  viewport: { width: 1280, height: 720 },
+  deviceScaleFactor: 2,
+  timezoneId: "Europe/Rome",
+  colorScheme: "light" as const,
+  bypassCSP: true,
+};
 
 export default defineConfig({
   testDir: "capitoli",

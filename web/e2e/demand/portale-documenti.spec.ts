@@ -7,7 +7,10 @@ import { test, expect, type Page } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, memberId, mostraTuttoPortale, uniq } from "../fixtures";
 
 async function foto(page: Page, nome: string) {
-  for (const [w, h, tag] of [[1440, 1000, "1440"], [375, 900, "375"]] as const) {
+  for (const [w, h, tag] of [
+    [1440, 1000, "1440"],
+    [375, 900, "375"],
+  ] as const) {
     await page.setViewportSize({ width: w, height: h });
     await expectNoHorizontalScroll(page);
     await page.screenshot({ path: test.info().outputPath(`${nome}-${tag}.png`), fullPage: true });
@@ -17,33 +20,74 @@ async function foto(page: Page, nome: string) {
 
 type Item = { row_key: string; page_key: string; status: string };
 
-test("la referente di business scrive i requisiti di business dal portale e li manda in revisione", async ({ page, playwright, baseURL }) => {
+test("la referente di business scrive i requisiti di business dal portale e li manda in revisione", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const sfx = Math.random().toString(36).slice(2, 7);
   const campo = `taglia_${sfx}`;
   const nome = `Requisiti di business ${sfx}`;
-  await call(req, "POST", "/api/v1/fields", { key: campo, name: "Taglia", data_type: "enum", options: [{ name: "Piccola" }, { name: "Grande" }] });
+  await call(req, "POST", "/api/v1/fields", {
+    key: campo,
+    name: "Taglia",
+    data_type: "enum",
+    options: [{ name: "Piccola" }, { name: "Grande" }],
+  });
   await call(req, "PUT", `/api/v1/fields/${campo}/types/project`, {});
   // Una riga in più nel piano, con le impostazioni di adesso (lo spazio solo se manca).
-  const attuale = await call<{ rows: Record<string, unknown>[]; settings: { space_key?: string; gate_mode?: string } }>(req, "GET", "/api/v1/projects/document-plan");
+  const attuale = await call<{ rows: Record<string, unknown>[]; settings: { space_key?: string; gate_mode?: string } }>(
+    req,
+    "GET",
+    "/api/v1/projects/document-plan",
+  );
   const settings = { ...attuale.settings };
   if (!settings.space_key) {
     settings.space_key = "R" + sfx.toUpperCase();
     await call(req, "POST", "/api/v1/kb/spaces", { key: settings.space_key, name: uniq("Documenti dei progetti") });
   }
-  const riga = { key: `reqbiz_${sfx}`, name: nome, condition: `${campo}: Grande`, phase: "", author_role: "business_owner",
-    reviewer_role: "project_manager", approver_role: "sponsor", template: "", source: "Procedura di prova" };
+  const riga = {
+    key: `reqbiz_${sfx}`,
+    name: nome,
+    condition: `${campo}: Grande`,
+    phase: "",
+    author_role: "business_owner",
+    reviewer_role: "project_manager",
+    approver_role: "sponsor",
+    template: "",
+    source: "Procedura di prova",
+  };
   await call(req, "PUT", "/api/v1/projects/document-plan", { rows: [...attuale.rows, riga], settings });
 
-  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", { title: uniq("Disdetta online"), template: "agile", no_phases: true });
-  await call(req, "PUT", `/api/v1/elements/${p.key}/stakeholders/business_owner`, { reason: "prova", member_id: await memberId(req, "Luca Neri") });
+  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", {
+    title: uniq("Disdetta online"),
+    template: "agile",
+    no_phases: true,
+  });
+  await call(req, "PUT", `/api/v1/elements/${p.key}/stakeholders/business_owner`, {
+    reason: "prova",
+    member_id: await memberId(req, "Luca Neri"),
+  });
   const dm = await apiAs(playwright, baseURL!, "dm");
   const sponsor = await apiAs(playwright, baseURL!, "sponsor");
-  await call(req, "PUT", `/api/v1/elements/${p.key}/stakeholders/project_manager`, { reason: "prova", member_id: dm.me.active_tenant!.member_id });
-  await call(req, "PUT", `/api/v1/elements/${p.key}/stakeholders/sponsor`, { reason: "prova", member_id: sponsor.me.active_tenant!.member_id });
+  await call(req, "PUT", `/api/v1/elements/${p.key}/stakeholders/project_manager`, {
+    reason: "prova",
+    member_id: dm.me.active_tenant!.member_id,
+  });
+  await call(req, "PUT", `/api/v1/elements/${p.key}/stakeholders/sponsor`, {
+    reason: "prova",
+    member_id: sponsor.me.active_tenant!.member_id,
+  });
   const el = await call<{ element: { id: string; version: number } }>(req, "GET", `/api/v1/elements/${p.key}`);
-  await call(req, "PATCH", `/api/v1/elements/${el.element.id}`, { version: el.element.version, fields: { [campo]: "Grande" } });
-  const items = async () => (await call<{ items: Item[] }>(req, "GET", `/api/v1/projects/${p.key}/document-plan`)).items.find((i) => i.row_key === riga.key)!;
+  await call(req, "PATCH", `/api/v1/elements/${el.element.id}`, {
+    version: el.element.version,
+    fields: { [campo]: "Grande" },
+  });
+  const items = async () =>
+    (await call<{ items: Item[] }>(req, "GET", `/api/v1/projects/${p.key}/document-plan`)).items.find(
+      (i) => i.row_key === riga.key,
+    )!;
   const docKey = (await items()).page_key;
   expect(docKey).toBeTruthy();
 
@@ -87,13 +131,20 @@ test("la referente di business scrive i requisiti di business dal portale e li m
 
   // --- Il PM rivede, lo sponsor respinge con una nota: torna alla referente --------------------------------
   const passo = async (who: typeof dm) => {
-    const inbox = await call<{ items: { element_key: string; step_id: string }[] }>(who.req, "GET", "/api/v1/approvals/inbox");
+    const inbox = await call<{ items: { element_key: string; step_id: string }[] }>(
+      who.req,
+      "GET",
+      "/api/v1/approvals/inbox",
+    );
     return inbox.items.find((i) => i.element_key === docKey)?.step_id;
   };
   await expect.poll(() => passo(dm)).toBeTruthy();
   await call(dm.req, "POST", `/api/v1/approvals/steps/${await passo(dm)}/decision`, { decision: "approved" });
   await expect.poll(() => passo(sponsor)).toBeTruthy();
-  await call(sponsor.req, "POST", `/api/v1/approvals/steps/${await passo(sponsor)}/decision`, { decision: "rejected", comment: "Manca il caso del cliente moroso" });
+  await call(sponsor.req, "POST", `/api/v1/approvals/steps/${await passo(sponsor)}/decision`, {
+    decision: "rejected",
+    comment: "Manca il caso del cliente moroso",
+  });
   await page.reload();
   await expect(doc.getByTestId("stato-documento")).toHaveText("Da scrivere");
   await expect(doc.getByTestId("nota-respinto")).toContainText("cliente moroso");

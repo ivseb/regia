@@ -49,7 +49,9 @@ export function interpolate(text: string, params?: Params): string {
 
 /** In italiano l'articolo davanti a 8 e 11 si elide: «L'8 novembre», «dall'11 al 15». Solo dove un numero è entrato nel testo. */
 export function elidi(text: string): string {
-  return text.replace(/(?<![\p{L}\d])(il|dal|al|del|nel|sul) (?=8|11(?!\d))/giu, (_, a: string) => (a.toLowerCase() === "il" ? (a[0] === "I" ? "L'" : "l'") : `${a}l'`));
+  return text.replace(/(?<![\p{L}\d])(il|dal|al|del|nel|sul) (?=8|11(?!\d))/giu, (_, a: string) =>
+    a.toLowerCase() === "il" ? (a[0] === "I" ? "L'" : "l'") : `${a}l'`,
+  );
 }
 
 function pick(entry: Entry, params?: Params): string {
@@ -95,7 +97,9 @@ export function errorText(code: string, detail: string, params?: Params): string
   const v = lookup(`errors.${code}`, p);
   // Un segnaposto senza valore (l'errore non porta i parametri): meglio il detail del server.
   if (v === undefined || /\{\w+\}/.test(v)) return detail;
-  return COARSE.has(code) && detail ? `${v} ${interpolate(lookup("errors.detailSuffix") ?? "({detail})", { detail })}` : v;
+  return COARSE.has(code) && detail
+    ? `${v} ${interpolate(lookup("errors.detailSuffix") ?? "({detail})", { detail })}`
+    : v;
 }
 
 async function load(l: Lang): Promise<Catalog> {
@@ -107,18 +111,25 @@ async function load(l: Lang): Promise<Catalog> {
   let size: number;
   do {
     size = active.size;
-    await Promise.all([...active].map((pack) => {
-      const key = l + "/" + pack;
-      if (!pending.has(key)) {
-        pending.set(key, loaders[l][pack]().then((m) => {
-          Object.assign(target, m.default);
-        }).catch((error) => {
-          pending.delete(key);
-          throw error;
-        }));
-      }
-      return pending.get(key);
-    }));
+    await Promise.all(
+      [...active].map((pack) => {
+        const key = l + "/" + pack;
+        if (!pending.has(key)) {
+          pending.set(
+            key,
+            loaders[l][pack]()
+              .then((m) => {
+                Object.assign(target, m.default);
+              })
+              .catch((error) => {
+                pending.delete(key);
+                throw error;
+              }),
+          );
+        }
+        return pending.get(key);
+      }),
+    );
   } while (active.size !== size);
   return target;
 }

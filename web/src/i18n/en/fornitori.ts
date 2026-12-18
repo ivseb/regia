@@ -6,13 +6,15 @@ import type it from "../it/fornitori";
 export default {
   "fornitori.nav": "Suppliers and assignments",
   "fornitori.indice.title": "Suppliers and assignments",
-  "fornitori.indice.description": "External suppliers, their people and the applications assigned to them until a date.",
+  "fornitori.indice.description":
+    "External suppliers, their people and the applications assigned to them until a date.",
   "fornitori.indice.keywords": "supplier vendor external outsourcing assignment perimeter delegation vulnerability",
   "fornitori.memberType": "Supplier",
 
   "fornitori.gestione.path": "settings / suppliers",
   "fornitori.gestione.title": "Suppliers and assignments",
-  "fornitori.gestione.intro": "Supplier contacts use a second factor. They can work on vulnerabilities for applications assigned to their company and on personal assignments from security tests. Both types of access expire. Accountability stays with the internal team.",
+  "fornitori.gestione.intro":
+    "Supplier contacts use a second factor. They can work on vulnerabilities for applications assigned to their company and on personal assignments from security tests. Both types of access expire. Accountability stays with the internal team.",
   "fornitori.gestione.forbidden": "Managing suppliers requires permission to administer the organization or DevSecOps.",
   "fornitori.gestione.showArchived": "Show archived",
   "fornitori.gestione.add": "New supplier",
@@ -32,7 +34,8 @@ export default {
   "fornitori.gestione.save": "Save",
   "fornitori.gestione.archivedNote": "Archived on {date}: its people no longer see anything.",
   "fornitori.gestione.archive.title": "Archive",
-  "fornitori.gestione.archive.help": "The supplier's people lose access to the applications at once; the assignments stay in the history.",
+  "fornitori.gestione.archive.help":
+    "The supplier's people lose access to the applications at once; the assignments stay in the history.",
   "fornitori.gestione.archive.button": "Archive the supplier",
   "fornitori.gestione.archive.confirm": "Yes, archive",
   "fornitori.gestione.reactivate.title": "Reactivate",
@@ -45,7 +48,8 @@ export default {
   "fornitori.gestione.assign.open": "Assign an application",
   "fornitori.gestione.assign.application": "Catalog application",
   "fornitori.gestione.assign.endsOn": "End of the assignment",
-  "fornitori.gestione.assign.endsHelp": "At most one year from today. When it ends the supplier no longer sees the application; to continue, assign it again.",
+  "fornitori.gestione.assign.endsHelp":
+    "At most one year from today. When it ends the supplier no longer sees the application; to continue, assign it again.",
   "fornitori.gestione.assign.note": "Note (optional)",
   "fornitori.gestione.assign.save": "Assign",
   "fornitori.gestione.revoke.open": "Revoke",
@@ -55,7 +59,8 @@ export default {
   "fornitori.gestione.revokeNoteShown": "Reason: {note}",
 
   "fornitori.gestione.people": "Supplier's people",
-  "fornitori.gestione.people.help": "They get no roles or groups: they only see the applications assigned to the supplier.",
+  "fornitori.gestione.people.help":
+    "They get no roles or groups: they only see the applications assigned to the supplier.",
   "fornitori.gestione.people.none": "No people yet.",
   "fornitori.gestione.person.active": "active",
   "fornitori.gestione.person.invited": "invited",
@@ -64,13 +69,16 @@ export default {
   "fornitori.gestione.invite.email": "Email",
   "fornitori.gestione.invite.name": "Full name",
   "fornitori.gestione.invite.how": "How",
-  "fornitori.gestione.invite.modeInvite": "With an invitation link: the person chooses the password and turns on the second factor.",
+  "fornitori.gestione.invite.modeInvite":
+    "With an invitation link: the person chooses the password and turns on the second factor.",
   "fornitori.gestione.invite.modeCreate": "Create now: the person gets a link to choose the password.",
-  "fornitori.gestione.invite.mfa": "At the first sign-in Regia asks to turn on the second factor with an authenticator app.",
+  "fornitori.gestione.invite.mfa":
+    "At the first sign-in Regia asks to turn on the second factor with an authenticator app.",
   "fornitori.gestione.invite.send": "Invite",
   "fornitori.gestione.invite.create": "Create",
   "fornitori.gestione.invite.createdNoLink": "Person created: they will sign in with the company sign-in.",
-  "fornitori.gestione.invite.existingAccount": "The person already has an account: they sign in with the credentials they already use.",
+  "fornitori.gestione.invite.existingAccount":
+    "The person already has an account: they sign in with the credentials they already use.",
 
   "fornitori.state.active": "Active until {end}",
   "fornitori.state.scheduled": "Scheduled from {start} to {end}",
@@ -131,11 +139,13 @@ export default {
   "fornitori.action.take": "I'll take it",
   "fornitori.action.start": "Start",
   "fornitori.action.resolve": "Fixed",
-  "fornitori.criticalNote": "Critical flaws are closed by whoever is accountable in the company: when you are done, the internal team takes care of it.",
+  "fornitori.criticalNote":
+    "Critical flaws are closed by whoever is accountable in the company: when you are done, the internal team takes care of it.",
   "fornitori.result.take": "Done: it is now taken by you.",
   "fornitori.result.start": "Done: it is now being fixed.",
   "fornitori.result.resolve": "Done: marked as fixed.",
-  "fornitori.result.reserved": "This one is closed by whoever is accountable in the company: the supplier does not close critical flaws.",
+  "fornitori.result.reserved":
+    "This one is closed by whoever is accountable in the company: the supplier does not close critical flaws.",
   "fornitori.result.none": "No change: someone had already moved it. The list is up to date.",
 
   "fornitori.apps.title": "Assigned applications",
@@ -156,8 +166,10 @@ export default {
   "fornitori.detail.who": "Who is working on it",
   "fornitori.detail.severity": "Severity",
   "fornitori.detail.what": "What to do",
-  "fornitori.detail.whatUpdate": "Update {package} to version {version} (or later), then release: at the next scan Regia sees the fix.",
-  "fornitori.detail.whatManual": "No version fixes it by itself: it has to be fixed in the code or in the configuration. If needed, ask the internal team.",
+  "fornitori.detail.whatUpdate":
+    "Update {package} to version {version} (or later), then release: at the next scan Regia sees the fix.",
+  "fornitori.detail.whatManual":
+    "No version fixes it by itself: it has to be fixed in the code or in the configuration. If needed, ask the internal team.",
   "fornitori.detail.nothingToDo": "Nothing else to do: the problem is closed.",
   "fornitori.detail.tech": "Technical details",
   "fornitori.detail.id": "Identifier",
@@ -190,12 +202,15 @@ export default {
   "fornitori.notices.unreadSr": "Unread:",
   "fornitori.notices.more": "Show earlier ones",
   "fornitori.profile.title": "Profile",
-  "fornitori.profile.mfa": "For suppliers' people the second factor is always required: if you change phone, use a recovery code or ask the company to reset it.",
+  "fornitori.profile.mfa":
+    "For suppliers' people the second factor is always required: if you change phone, use a recovery code or ask the company to reset it.",
   "fornitori.work.title": "External assignments",
   "fornitori.work.new": "Assign the test to a supplier contact",
-  "fornitori.work.noPeople": "An active supplier contact is required. Supplier administrators can invite one in Settings → Suppliers and assignments.",
+  "fornitori.work.noPeople":
+    "An active supplier contact is required. Supplier administrators can invite one in Settings → Suppliers and assignments.",
   "fornitori.work.noChanges": "You need access to a change that covers at least one of the tested applications.",
-  "fornitori.work.hint": "The recipient will see only the scope, the materials provided here and the deadline. No additional application, document or change access is granted. The approved report will remain linked to the change.",
+  "fornitori.work.hint":
+    "The recipient will see only the scope, the materials provided here and the deadline. No additional application, document or change access is granted. The approved report will remain linked to the change.",
   "fornitori.work.person": "Supplier and recipient",
   "fornitori.work.change": "Change for the approved report",
   "fornitori.work.choose": "Choose…",
@@ -221,7 +236,8 @@ export default {
   "fornitori.work.confirmRevoke": "Confirm revocation",
   "fornitori.work.reports": "Approved security reports",
   "fornitori.work.mine": "My security tests",
-  "fornitori.work.externalHint": "Each assignment is personal. Access ends on expiry, revocation or closure. Reports cannot be edited once submitted.",
+  "fornitori.work.externalHint":
+    "Each assignment is personal. Access ends on expiry, revocation or closure. Reports cannot be edited once submitted.",
   "fornitori.work.report": "Report to submit",
   "fornitori.work.deliver": "Submit report",
   "fornitori.work.confirmReturn": "Confirm final submission",

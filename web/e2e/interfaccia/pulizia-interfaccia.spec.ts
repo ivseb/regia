@@ -44,7 +44,9 @@ test("board: il filtro propone al clic senza impegnare, e «Solo i miei» sta ne
   await expect(elenco).toBeVisible();
   const options = elenco.getByRole("option");
   await expect(options.first()).toBeVisible();
-  const misure = await options.evaluateAll((rows) => rows.map((r) => ({ width: r.clientWidth, height: r.offsetHeight })));
+  const misure = await options.evaluateAll((rows) =>
+    rows.map((r) => ({ width: r.clientWidth, height: r.offsetHeight })),
+  );
   expect(misure.every((r) => r.width > 280 && r.height >= 44 && r.height < 130)).toBe(true);
   await expectNoHorizontalScroll(page);
   await options.first().click();
@@ -53,7 +55,10 @@ test("board: il filtro propone al clic senza impegnare, e «Solo i miei» sta ne
 
 test("scheda di una story: la priorità si salva col clic, e «Lavoro» sta in cima alla colonna", async ({ page }) => {
   await login(page, "admin");
-  const story = await call<{ key: string }>(page.request, "POST", "/api/v1/work/spaces/WEB/items", { type: "story", title: uniq("Storia da ordinare") });
+  const story = await call<{ key: string }>(page.request, "POST", "/api/v1/work/spaces/WEB/items", {
+    type: "story",
+    title: uniq("Storia da ordinare"),
+  });
   await page.goto(`/e/${story.key}`);
   const colonna = page.getByRole("complementary", COLONNA);
   const apri = colonna.getByRole("button", { name: /^Modifica Priorità/ });

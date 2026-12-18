@@ -18,10 +18,16 @@ async function axeSerious(page: Page): Promise<{ id: string; targets: string[][]
   await page.addScriptTag({ path: axePath });
   return page.evaluate(async () => {
     // @ts-expect-error axe è globale dopo addScriptTag
-    const r = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
+    const r = await window.axe.run(document, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      resultTypes: ["violations"],
+    });
     return r.violations
       .filter((v: { impact: string }) => v.impact === "serious" || v.impact === "critical")
-      .map((v: { id: string; nodes: { target: string[] }[] }) => ({ id: v.id, targets: v.nodes.slice(0, 5).map((n) => n.target) }));
+      .map((v: { id: string; nodes: { target: string[] }[] }) => ({
+        id: v.id,
+        targets: v.nodes.slice(0, 5).map((n) => n.target),
+      }));
   });
 }
 
@@ -29,7 +35,8 @@ async function axeSerious(page: Page): Promise<{ id: string; targets: string[][]
 function totp(secretB32: string, step = Math.floor(Date.now() / 1000 / 30)) {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
   let bits = "";
-  for (const c of secretB32.replace(/[\s=]/g, "").toUpperCase()) bits += alphabet.indexOf(c).toString(2).padStart(5, "0");
+  for (const c of secretB32.replace(/[\s=]/g, "").toUpperCase())
+    bits += alphabet.indexOf(c).toString(2).padStart(5, "0");
   const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
   const msg = Buffer.alloc(8);
   msg.writeBigUInt64BE(BigInt(step));
@@ -38,7 +45,12 @@ function totp(secretB32: string, step = Math.floor(Date.now() / 1000 / 30)) {
   return String((h.readUInt32BE(off) & 0x7fffffff) % 1_000_000).padStart(6, "0");
 }
 
-test("fornitore delegato: affidamento, scheda dell'applicazione e portale del fornitore", async ({ page, browser, playwright, baseURL }) => {
+test("fornitore delegato: affidamento, scheda dell'applicazione e portale del fornitore", async ({
+  page,
+  browser,
+  playwright,
+  baseURL,
+}) => {
   test.setTimeout(120_000);
   const tag = Date.now().toString(36).toUpperCase().slice(-5) + Math.floor(Math.random() * 100);
   const code = `FN${tag}`;
@@ -52,24 +64,49 @@ test("fornitore delegato: affidamento, scheda dell'applicazione e portale del fo
   await call(req, "POST", "/api/v1/architecture/applications/import", {
     csv: `codice;nome;criticita;funzione_critica;classificazione_dati;team;asset\n${code};${appName};alta;no;personali;Team ${code};\n`,
   });
-  const apps = await call<{ items: { key: string; code: string }[] }>(req, "GET", `/api/v1/architecture/applications?q=${encodeURIComponent(appName)}`);
+  const apps = await call<{ items: { key: string; code: string }[] }>(
+    req,
+    "GET",
+    `/api/v1/architecture/applications?q=${encodeURIComponent(appName)}`,
+  );
   const appKey = apps.items.find((a) => a.code === code)!.key;
-  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", { name: `CI ${code}`, scopes: ["devsecops.write"] });
+  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", {
+    name: `CI ${code}`,
+    scopes: ["devsecops.write"],
+  });
   const ci = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${token}` } });
-  const service = { name: `svc-${code.toLowerCase()}`, repository: `fornitori/${code.toLowerCase()}`, application: code };
+  const service = {
+    name: `svc-${code.toLowerCase()}`,
+    repository: `fornitori/${code.toLowerCase()}`,
+    application: code,
+  };
   const now = new Date().toISOString();
-  await call(ci, "POST", "/api/v1/devsecops/releases", { format: "regia.devsecops/v1", service, version: "1.0.0", environment: "prod", at: now });
+  await call(ci, "POST", "/api/v1/devsecops/releases", {
+    format: "regia.devsecops/v1",
+    service,
+    version: "1.0.0",
+    environment: "prod",
+    at: now,
+  });
   const match = (id: string, severity: string, pkg: string) => ({
     vulnerability: { id, severity, fix: { versions: ["1.0.1"], state: "fixed" } },
     artifact: { name: pkg, version: "1.0.0", type: "npm", purl: `pkg:npm/${pkg}@1.0.0` },
   });
   await call(ci, "POST", "/api/v1/devsecops/vuln-reports", {
-    format: "regia.devsecops/v1", service, version: "1.0.0", scanned_at: now,
+    format: "regia.devsecops/v1",
+    service,
+    version: "1.0.0",
+    scanned_at: now,
     report: { matches: [match(cveHigh, "High", "express"), match(cveCrit, "Critical", "lodash")] },
   });
   await ci.dispose();
   await expect
-    .poll(async () => (await call<{ total: number }>(req, "GET", `/api/v1/devsecops/vuln/items?application=${appKey}&stage=all`)).total, { timeout: 20_000 })
+    .poll(
+      async () =>
+        (await call<{ total: number }>(req, "GET", `/api/v1/devsecops/vuln/items?application=${appKey}&stage=all`))
+          .total,
+      { timeout: 20_000 },
+    )
     .toBe(2);
 
   // --- L'amministratore crea il fornitore, affida l'applicazione e invita una persona.
@@ -83,14 +120,18 @@ test("fornitore delegato: affidamento, scheda dell'applicazione e portale del fo
   await expect(panel.getByRole("heading", { name: supplierName })).toBeVisible();
 
   await panel.getByRole("button", { name: "Affida un'applicazione" }).click();
-  await scegli(panel.getByRole("combobox", { name: "Applicazione del catalogo" }), new RegExp(code), { cerca: appName });
+  await scegli(panel.getByRole("combobox", { name: "Applicazione del catalogo" }), new RegExp(code), {
+    cerca: appName,
+  });
   const ends = panel.getByLabel("Fine dell'affidamento");
   const proposed = await ends.inputValue();
   expect(proposed).toMatch(/^\d{4}-\d{2}-\d{2}$/); // proposta: tra sei mesi
   await panel.getByRole("button", { name: "Affida", exact: true }).click();
   const [y, m, d] = proposed.split("-");
   const endIt = `${d}/${m}/${y}`;
-  await expect(panel.getByTestId("affidamento").filter({ hasText: appName })).toContainText(new RegExp(`In corso fino al(l'| )${endIt}`));
+  await expect(panel.getByTestId("affidamento").filter({ hasText: appName })).toContainText(
+    new RegExp(`In corso fino al(l'| )${endIt}`),
+  );
   await reteFerma(page);
   expect(await axeSerious(page), "accessibilità della gestione dei fornitori").toEqual([]);
 
@@ -103,7 +144,10 @@ test("fornitore delegato: affidamento, scheda dell'applicazione e portale del fo
   const link = await panel.locator("code.select-all").innerText();
   const inviteToken = link.trim().split("/").pop()!;
   const anon = await playwright.request.newContext({ baseURL });
-  await call(anon, "POST", `/api/v1/auth/invitations/${inviteToken}/accept`, { display_name: person, password: PASSWORD });
+  await call(anon, "POST", `/api/v1/auth/invitations/${inviteToken}/accept`, {
+    display_name: person,
+    password: PASSWORD,
+  });
   await anon.dispose();
 
   // --- Nella scheda dell'applicazione: «Affidata a … fino al …», con il collegamento alla gestione.
@@ -119,7 +163,8 @@ test("fornitore delegato: affidamento, scheda dell'applicazione e portale del fo
   const outside: string[] = [];
   sp.on("response", (r: Response) => {
     // 401 è la richiesta di /me prima dell'accesso; tutto il resto deve rispondere bene.
-    if (r.url().includes("/api/") && r.status() >= 400 && r.status() !== 401) outside.push(`${r.status()} ${r.request().method()} ${r.url()} @ ${sp.url()}`);
+    if (r.url().includes("/api/") && r.status() >= 400 && r.status() !== 401)
+      outside.push(`${r.status()} ${r.request().method()} ${r.url()} @ ${sp.url()}`);
   });
   await sp.goto("/");
   await sp.getByLabel("Email").fill(email);
@@ -136,7 +181,9 @@ test("fornitore delegato: affidamento, scheda dell'applicazione e portale del fo
   // Il suo portale: il nome del fornitore, la frase sul perimetro, solo l'applicazione affidata.
   await expect(sp).toHaveURL(/\/fornitore$/);
   await expect(sp.getByRole("heading", { name: supplierName, level: 1 })).toBeVisible();
-  await expect(sp.getByText("Qui trovate gli incarichi personali e le applicazioni affidate alla vostra azienda.")).toBeVisible();
+  await expect(
+    sp.getByText("Qui trovate gli incarichi personali e le applicazioni affidate alla vostra azienda."),
+  ).toBeVisible();
   const table = sp.getByTestId("applicazioni-affidate");
   await expect(table.locator("tbody tr")).toHaveCount(1);
   await expect(table).toContainText(appName);
@@ -200,14 +247,31 @@ test("incarico personale a termine, riconsegna e rapporto approvato sul change",
   const person = `Chiara ${tag}`;
   const email = `tester-${tag}@demo.test`;
   const supplier = await call(page.request, "POST", "/api/v1/suppliers", { name: `Laboratorio ${tag}` });
-  const inv = await call(page.request, "POST", `/api/v1/suppliers/${supplier.id}/members`, { email, display_name: person, mode: "invite" });
-  await call(page.request, "POST", "/api/v1/architecture/applications/import", { csv: `codice;nome;criticita\n${app};Contratti ${tag};alta\n` });
-  const change = await call(page.request, "POST", "/api/v1/changes", { class: "Normale", title: `Nuovo mandato ${tag}`, applications: [app] });
-  const security = await call(page.request, "POST", "/api/v1/security-tests", { kind: "audit", applications: [app], scope: "Istruzioni interne riservate" });
+  const inv = await call(page.request, "POST", `/api/v1/suppliers/${supplier.id}/members`, {
+    email,
+    display_name: person,
+    mode: "invite",
+  });
+  await call(page.request, "POST", "/api/v1/architecture/applications/import", {
+    csv: `codice;nome;criticita\n${app};Contratti ${tag};alta\n`,
+  });
+  const change = await call(page.request, "POST", "/api/v1/changes", {
+    class: "Normale",
+    title: `Nuovo mandato ${tag}`,
+    applications: [app],
+  });
+  const security = await call(page.request, "POST", "/api/v1/security-tests", {
+    kind: "audit",
+    applications: [app],
+    scope: "Istruzioni interne riservate",
+  });
   const ctx = await browser.newContext({ baseURL });
   try {
     const sp = await ctx.newPage();
-    await call(sp.request, "POST", `/api/v1/auth/invitations/${inv.link.path.split("/").pop()}/accept`, { display_name: person, password: PASSWORD });
+    await call(sp.request, "POST", `/api/v1/auth/invitations/${inv.link.path.split("/").pop()}/accept`, {
+      display_name: person,
+      password: PASSWORD,
+    });
     await call(sp.request, "POST", "/api/v1/auth/login", { email, password: PASSWORD });
     const mfa = await call(sp.request, "POST", "/api/v1/auth/mfa/setup");
     await call(sp.request, "POST", "/api/v1/auth/mfa/setup/confirm", { code: totp(mfa.secret) });
@@ -216,7 +280,9 @@ test("incarico personale a termine, riconsegna e rapporto approvato sul change",
     await work.getByText("Affida il test a una persona").click();
     await scegli(work.getByRole("combobox").first(), { value: inv.member_id });
     await scegli(work.getByRole("combobox").nth(1), new RegExp(change.key));
-    await work.locator("input[type=datetime-local]").fill(new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 16));
+    await work
+      .locator("input[type=datetime-local]")
+      .fill(new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 16));
     await work.getByLabel("Perimetro e attività richieste").fill("Controllo documentale dei mandati di prova");
     await work.getByLabel("Materiali autorizzati").fill("Estratto anonimizzato, campione 1–3");
     await expect(work.getByRole("button", { name: "Conferisci incarico" })).toBeDisabled();

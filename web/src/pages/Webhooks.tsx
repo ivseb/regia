@@ -18,9 +18,24 @@ import { Trans } from "../i18n/Trans";
 const NEW = "nuovo";
 
 const STATUS: Record<Delivery["status"], { label: string; tone: "ok" | "flag" | "danger" }> = {
-  delivered: { get label() { return tr("configurazione.webhooks.status.delivered"); }, tone: "ok" },
-  pending: { get label() { return tr("configurazione.webhooks.status.pending"); }, tone: "flag" },
-  failed: { get label() { return tr("configurazione.webhooks.status.failed"); }, tone: "danger" },
+  delivered: {
+    get label() {
+      return tr("configurazione.webhooks.status.delivered");
+    },
+    tone: "ok",
+  },
+  pending: {
+    get label() {
+      return tr("configurazione.webhooks.status.pending");
+    },
+    tone: "flag",
+  },
+  failed: {
+    get label() {
+      return tr("configurazione.webhooks.status.failed");
+    },
+    tone: "danger",
+  },
 };
 
 export function Webhooks({ selected }: { selected?: string }) {
@@ -53,13 +68,15 @@ export function Webhooks({ selected }: { selected?: string }) {
       <PageHeader
         path={t("configurazione.path.webhooks")}
         title={t("configurazione.webhooks.webhook")}
-        actions={<button className="btn btn-primary" onClick={() => select(NEW)}>{t("configurazione.webhooks.nuovoWebhook")}</button>}
+        actions={
+          <button className="btn btn-primary" onClick={() => select(NEW)}>
+            {t("configurazione.webhooks.nuovoWebhook")}
+          </button>
+        }
       />
       <div className="flex flex-wrap">
         <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-5 px-4 pb-8 md:px-7">
-          <p className="m-0 max-w-[680px] text-muted">
-            {t("configurazione.webhooks.regiaInviaUnaRichiesta")}
-          </p>
+          <p className="m-0 max-w-[680px] text-muted">{t("configurazione.webhooks.regiaInviaUnaRichiesta")}</p>
           {secret && (
             <CopyBox
               title={t("configurazione.webhooks.secretOf", { name: secret.name })}
@@ -73,7 +90,9 @@ export function Webhooks({ selected }: { selected?: string }) {
             {items.map((w) => (
               <HookRow key={w.id} w={w} events={events} on={w.id === selected} onSelect={() => select(w.id)} />
             ))}
-            {!list.isPending && items.length === 0 && <li className="py-8 text-muted">{t("configurazione.webhooks.nessunWebhookCreaneUno")}</li>}
+            {!list.isPending && items.length === 0 && (
+              <li className="py-8 text-muted">{t("configurazione.webhooks.nessunWebhookCreaneUno")}</li>
+            )}
           </ul>
           <SignatureHelp version={list.data?.version ?? 1} />
         </div>
@@ -91,7 +110,14 @@ export function Webhooks({ selected }: { selected?: string }) {
                   onCancel={() => select(undefined)}
                 />
               ) : hook ? (
-                <HookPanel key={hook.id} w={hook} events={events} allowPrivate={list.data.allow_private} onSecret={(v) => setSecret({ name: hook.name, value: v })} onDeleted={() => select(undefined)} />
+                <HookPanel
+                  key={hook.id}
+                  w={hook}
+                  events={events}
+                  allowPrivate={list.data.allow_private}
+                  onSecret={(v) => setSecret({ name: hook.name, value: v })}
+                  onDeleted={() => select(undefined)}
+                />
               ) : (
                 <p className="text-muted">{t("configurazione.webhooks.webhookInesistente")}</p>
               )}
@@ -103,23 +129,46 @@ export function Webhooks({ selected }: { selected?: string }) {
   );
 }
 
-function HookRow({ w, events, on, onSelect }: { w: Webhook; events: WebhookEvent[]; on: boolean; onSelect: () => void }) {
+function HookRow({
+  w,
+  events,
+  on,
+  onSelect,
+}: {
+  w: Webhook;
+  events: WebhookEvent[];
+  on: boolean;
+  onSelect: () => void;
+}) {
   const t = useT();
   return (
     <li className={`border-b border-hair py-2.5 ${on ? "bg-sel" : ""}`}>
-      <button className="flex w-full flex-wrap items-baseline gap-x-2 text-left" aria-current={on ? "true" : undefined} onClick={onSelect}>
+      <button
+        className="flex w-full flex-wrap items-baseline gap-x-2 text-left"
+        aria-current={on ? "true" : undefined}
+        onClick={onSelect}
+      >
         <span className="font-medium hover:underline">{w.name}</span>
         {!w.active && <Tag>{t("configurazione.webhooks.disattivato")}</Tag>}
         {w.failing > 0 && <Tag tone="danger">{t("configurazione.webhooks.failedIn24", { count: w.failing })}</Tag>}
         {w.pending > 0 && <Tag tone="flag">{t("configurazione.webhooks.pendingCount", { count: w.pending })}</Tag>}
         <span className="ml-auto text-[12px] text-muted">
-          {w.last_delivery_at ? `${STATUS[w.last_status ?? "pending"].label} ${ago(w.last_delivery_at)}` : t("configurazione.webhooks.nessunaConsegna")}
+          {w.last_delivery_at
+            ? `${STATUS[w.last_status ?? "pending"].label} ${ago(w.last_delivery_at)}`
+            : t("configurazione.webhooks.nessunaConsegna")}
         </span>
       </button>
-      <span className="block min-w-0 [overflow-wrap:anywhere] font-mono text-[11.5px] text-muted" title={w.url}>{w.url}</span>
+      <span className="block min-w-0 [overflow-wrap:anywhere] font-mono text-[11.5px] text-muted" title={w.url}>
+        {w.url}
+      </span>
       <span className="block text-[12px] text-muted">
         {w.events.map((e) => events.find((x) => x.key === e)?.name ?? e).join(", ")}
-        {w.filter && <Trans k="configurazione.webhooks.filterSuffix" slots={{ filter: <span className="font-mono">{w.filter}</span> }} />}
+        {w.filter && (
+          <Trans
+            k="configurazione.webhooks.filterSuffix"
+            slots={{ filter: <span className="font-mono">{w.filter}</span> }}
+          />
+        )}
       </span>
     </li>
   );
@@ -173,11 +222,25 @@ function HookForm({
       {!w && <SectionTitle>{t("configurazione.webhooks.nuovoWebhook")}</SectionTitle>}
       <label className="flex flex-col gap-1.5">
         <span className="label">{t("configurazione.common.nome")}</span>
-        <input className="field" required maxLength={80} placeholder={t("configurazione.webhooks.esOrchestratoreDeiRilasci")} value={name} onChange={(e) => setName(e.target.value)} />
+        <input
+          className="field"
+          required
+          maxLength={80}
+          placeholder={t("configurazione.webhooks.esOrchestratoreDeiRilasci")}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
       </label>
       <label className="flex flex-col gap-1.5">
         <span className="label">URL</span>
-        <input className="field font-mono" required type="url" value={url} aria-invalid={err?.field === "url"} onChange={(e) => setUrl(e.target.value)} />
+        <input
+          className="field font-mono"
+          required
+          type="url"
+          value={url}
+          aria-invalid={err?.field === "url"}
+          onChange={(e) => setUrl(e.target.value)}
+        />
         <span className="text-[12px] text-muted">
           {allowPrivate
             ? t("configurazione.webhooks.protezioneControLeRichieste")
@@ -195,7 +258,8 @@ function HookForm({
               onChange={(e) => setChosen((c) => (e.target.checked ? [...c, ev.key] : c.filter((x) => x !== ev.key)))}
             />
             <span>
-              <span className="font-medium">{ev.name}</span> <span className="font-mono text-[11px] text-muted">{ev.key}</span>
+              <span className="font-medium">{ev.name}</span>{" "}
+              <span className="font-mono text-[11px] text-muted">{ev.key}</span>
               <span className="block text-[12px] text-muted">{ev.description}</span>
             </span>
           </label>
@@ -206,11 +270,13 @@ function HookForm({
           <span className="label">{t("casa.webhooks.filterType")}</span>
           <Select className="field" value={filterType} onChange={(e) => setFilterType(e.target.value)}>
             <option value="">{t("casa.webhooks.allTypes")}</option>
-            {types.items.filter((x) => !x.archived).map((x) => (
-              <option key={x.key} value={x.key}>
-                {x.name}
-              </option>
-            ))}
+            {types.items
+              .filter((x) => !x.archived)
+              .map((x) => (
+                <option key={x.key} value={x.key}>
+                  {x.name}
+                </option>
+              ))}
           </Select>
         </label>
         <ConditionBuilder
@@ -228,8 +294,14 @@ function HookForm({
       </label>
       <ErrorNote error={save.error} />
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-primary" disabled={save.isPending || !name.trim() || chosen.length === 0}>{w ? t("configurazione.common.salva") : t("configurazione.webhooks.creaIlWebhook")}</button>
-        {onCancel && <button type="button" className="btn" onClick={onCancel}>{t("configurazione.common.annulla")}</button>}
+        <button className="btn btn-primary" disabled={save.isPending || !name.trim() || chosen.length === 0}>
+          {w ? t("configurazione.common.salva") : t("configurazione.webhooks.creaIlWebhook")}
+        </button>
+        {onCancel && (
+          <button type="button" className="btn" onClick={onCancel}>
+            {t("configurazione.common.annulla")}
+          </button>
+        )}
       </div>
     </form>
   );
@@ -258,47 +330,106 @@ function HookPanel({
 }) {
   const t = useT();
   const qc = useQueryClient();
-  const deliveries = useQuery({ queryKey: ["webhook-deliveries", w.id], queryFn: () => webhookApi.deliveries(w.id), refetchInterval: 5_000 });
+  const deliveries = useQuery({
+    queryKey: ["webhook-deliveries", w.id],
+    queryFn: () => webhookApi.deliveries(w.id),
+    refetchInterval: 5_000,
+  });
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["webhooks"] });
     qc.invalidateQueries({ queryKey: ["webhook-deliveries", w.id] });
   };
   const ping = useMutation({ mutationFn: () => webhookApi.ping(w.id), onSuccess: refresh });
-  const rotate = useMutation({ mutationFn: () => webhookApi.rotate(w.id), onSuccess: (r) => { onSecret(r.secret); refresh(); } });
-  const del = useMutation({ mutationFn: () => webhookApi.remove(w.id), onSuccess: () => { qc.invalidateQueries({ queryKey: ["webhooks"] }); onDeleted(); } });
+  const rotate = useMutation({
+    mutationFn: () => webhookApi.rotate(w.id),
+    onSuccess: (r) => {
+      onSecret(r.secret);
+      refresh();
+    },
+  });
+  const del = useMutation({
+    mutationFn: () => webhookApi.remove(w.id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["webhooks"] });
+      onDeleted();
+    },
+  });
   const redeliver = useMutation({ mutationFn: webhookApi.redeliver, onSuccess: refresh });
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
         <h2 className="m-0 text-[22px] font-bold">{w.name}</h2>
         <span className="text-[12px] text-muted">
-          <Trans k="configurazione.webhooks.secretCreated" slots={{ hint: <span className="font-mono">{w.secret_hint}…</span>, date: dateTime(w.created_at) }} />
+          <Trans
+            k="configurazione.webhooks.secretCreated"
+            slots={{ hint: <span className="font-mono">{w.secret_hint}…</span>, date: dateTime(w.created_at) }}
+          />
         </span>
       </div>
       <HookForm key={w.updated_at} w={w} events={events} allowPrivate={allowPrivate} onSaved={() => undefined} />
       <div className="flex flex-wrap gap-2">
-        <button className="btn py-1.5" disabled={ping.isPending || !w.active} title={w.active ? undefined : t("configurazione.webhooks.ilWebhookEDisattivato")} onClick={() => ping.mutate()}>
+        <button
+          className="btn py-1.5"
+          disabled={ping.isPending || !w.active}
+          title={w.active ? undefined : t("configurazione.webhooks.ilWebhookEDisattivato")}
+          onClick={() => ping.mutate()}
+        >
           {t("configurazione.webhooks.inviaUnaProva")}
         </button>
-        <ConfirmButton label={t("configurazione.webhooks.nuovoSegreto")} confirm={t("configurazione.webhooks.sostituisciIlSegreto")} pending={rotate.isPending} onConfirm={() => rotate.mutate()} />
-        <ConfirmButton label={t("configurazione.common.elimina")} confirm={t("configurazione.webhooks.eliminaConLeConsegne")} danger pending={del.isPending} onConfirm={() => del.mutate()} />
+        <ConfirmButton
+          label={t("configurazione.webhooks.nuovoSegreto")}
+          confirm={t("configurazione.webhooks.sostituisciIlSegreto")}
+          pending={rotate.isPending}
+          onConfirm={() => rotate.mutate()}
+        />
+        <ConfirmButton
+          label={t("configurazione.common.elimina")}
+          confirm={t("configurazione.webhooks.eliminaConLeConsegne")}
+          danger
+          pending={del.isPending}
+          onConfirm={() => del.mutate()}
+        />
       </div>
       <MutError errors={[ping.error, rotate.error, del.error, redeliver.error]} />
       <section className="flex flex-col gap-2">
-        <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{deliveries.data?.items.length ?? 0}</span>}>{t("configurazione.webhooks.ultimeConsegne")}</SectionTitle>
+        <SectionTitle
+          aside={
+            <span className="font-mono text-[11.5px] text-muted tabular">{deliveries.data?.items.length ?? 0}</span>
+          }
+        >
+          {t("configurazione.webhooks.ultimeConsegne")}
+        </SectionTitle>
         <ErrorNote error={deliveries.error} />
         <ul className="m-0 flex list-none flex-col p-0">
           {(deliveries.data?.items ?? []).map((d) => (
-            <DeliveryRow key={d.id} d={d} events={events} onRedeliver={() => redeliver.mutate(d.id)} pending={redeliver.isPending} />
+            <DeliveryRow
+              key={d.id}
+              d={d}
+              events={events}
+              onRedeliver={() => redeliver.mutate(d.id)}
+              pending={redeliver.isPending}
+            />
           ))}
-          {deliveries.data?.items.length === 0 && <li className="py-3 text-muted">{t("configurazione.webhooks.ancoraNessunaConsegnaProva")}</li>}
+          {deliveries.data?.items.length === 0 && (
+            <li className="py-3 text-muted">{t("configurazione.webhooks.ancoraNessunaConsegnaProva")}</li>
+          )}
         </ul>
       </section>
     </div>
   );
 }
 
-function DeliveryRow({ d, events, onRedeliver, pending }: { d: Delivery; events: WebhookEvent[]; onRedeliver: () => void; pending: boolean }) {
+function DeliveryRow({
+  d,
+  events,
+  onRedeliver,
+  pending,
+}: {
+  d: Delivery;
+  events: WebhookEvent[];
+  onRedeliver: () => void;
+  pending: boolean;
+}) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const st = STATUS[d.status];
@@ -312,26 +443,44 @@ function DeliveryRow({ d, events, onRedeliver, pending }: { d: Delivery; events:
     <li className="flex flex-col gap-0.5 border-b border-hair py-2">
       <div className="flex flex-wrap items-baseline gap-x-2">
         <Tag tone={st.tone}>{st.label}</Tag>
-        <span className="font-medium">{d.event === "ping" ? t("configurazione.common.prova") : events.find((e) => e.key === d.event)?.name ?? d.event}</span>
+        <span className="font-medium">
+          {d.event === "ping"
+            ? t("configurazione.common.prova")
+            : (events.find((e) => e.key === d.event)?.name ?? d.event)}
+        </span>
         {d.redelivery_of && <span className="text-[12px] text-muted">{t("configurazione.webhooks.reinvio")}</span>}
-        <span className="ml-auto font-mono text-[11.5px] text-muted tabular">{dateTime(d.last_attempt_at ?? d.created_at)}</span>
+        <span className="ml-auto font-mono text-[11.5px] text-muted tabular">
+          {dateTime(d.last_attempt_at ?? d.created_at)}
+        </span>
       </div>
       <span className="text-[12px] text-muted tabular">
-        {d.response_status ? `HTTP ${d.response_status}` : t("configurazione.webhooks.nessunaRisposta")} · {t("configurazione.webhooks.attempts", { count: d.attempts })}
+        {d.response_status ? `HTTP ${d.response_status}` : t("configurazione.webhooks.nessunaRisposta")} ·{" "}
+        {t("configurazione.webhooks.attempts", { count: d.attempts })}
         {/* i18n-ok: unità di misura, uguale in ogni lingua */}
         {d.duration_ms != null && <> · {d.duration_ms} ms</>}
         {d.next_attempt_at && <>{t("configurazione.webhooks.nextAttempt", { date: dateTime(d.next_attempt_at) })}</>}
       </span>
       {d.last_error && <span className="break-words text-[12px] text-danger">{d.last_error}</span>}
       <div className="flex flex-wrap gap-3">
-        <button type="button" className="text-[12px] text-muted underline" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <button
+          type="button"
+          className="text-[12px] text-muted underline"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+        >
           {open ? t("configurazione.webhooks.nascondiIlPayload") : "payload"}
         </button>
         {d.status !== "pending" && (
-          <button type="button" className="text-[12px] text-accent underline" disabled={pending} onClick={onRedeliver}>{t("configurazione.webhooks.reinvia")}</button>
+          <button type="button" className="text-[12px] text-accent underline" disabled={pending} onClick={onRedeliver}>
+            {t("configurazione.webhooks.reinvia")}
+          </button>
         )}
       </div>
-      {open && <pre className="m-0 max-h-[320px] overflow-auto border-l-2 border-hair pl-3 font-mono text-[11.5px] whitespace-pre-wrap break-all">{body}</pre>}
+      {open && (
+        <pre className="m-0 max-h-[320px] overflow-auto border-l-2 border-hair pl-3 font-mono text-[11.5px] whitespace-pre-wrap break-all">
+          {body}
+        </pre>
+      )}
     </li>
   );
 }

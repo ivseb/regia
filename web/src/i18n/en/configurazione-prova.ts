@@ -5,44 +5,58 @@ export default {
   "configurazione.prova.path": "configuration / test environment",
   "configurazione.prova.title": "Test environment",
   "configurazione.prova.nav": "Test environment",
-  "configurazione.prova.intro": "Before changing the processes, types, fields and release gates in use, try them in a test environment: a separate copy of the configuration. When it works, promote to the main one only what you choose.",
+  "configurazione.prova.intro":
+    "Before changing the processes, types, fields and release gates in use, try them in a test environment: a separate copy of the configuration. When it works, promote to the main one only what you choose.",
 
   "configurazione.prova.scope.title": "What is copied and what is promoted",
   "configurazione.prova.scope.copia": "Copied:",
-  "configurazione.prova.scope.copiaTesto": "types, fields and options, spaces, published processes, release gates, governance bodies, evaluation types, requirement catalogs and module settings. On request, also a small sample of items with generic titles and no texts, values or people.",
+  "configurazione.prova.scope.copiaTesto":
+    "types, fields and options, spaces, published processes, release gates, governance bodies, evaluation types, requirement catalogs and module settings. On request, also a small sample of items with generic titles and no texts, values or people.",
   "configurazione.prova.scope.promuovi": "Promoted:",
-  "configurazione.prova.scope.promuoviTesto": "fields (with options), types (with their fields), processes (as a new published version: requests already started stay on theirs, move them from the Processes page), release gates, governance bodies and requirement catalogs. Every promotion goes into the audit log of both environments.",
+  "configurazione.prova.scope.promuoviTesto":
+    "fields (with options), types (with their fields), processes (as a new published version: requests already started stay on theirs, move them from the Processes page), release gates, governance bodies and requirement catalogs. Every promotion goes into the audit log of both environments.",
   "configurazione.prova.scope.no": "Neither copied nor promoted:",
-  "configurazione.prova.scope.noTesto": "people, roles and permissions, real data and documents, amounts and budgets, control applicability and effectiveness rules, integrations and tokens.",
+  "configurazione.prova.scope.noTesto":
+    "people, roles and permissions, real data and documents, amounts and budgets, control applicability and effectiveness rules, integrations and tokens.",
 
   "configurazione.prova.none.title": "You do not have a test environment yet",
-  "configurazione.prova.none.text": "Creating it sets up a test organization linked to this one, of which you are the administrator. You find it in the organization menu; a bar at the top always reminds you where you are.",
+  "configurazione.prova.none.text":
+    "Creating it sets up a test organization linked to this one, of which you are the administrator. You find it in the organization menu; a bar at the top always reminds you where you are.",
   "configurazione.prova.none.sample": "Include an anonymized sample of items",
-  "configurazione.prova.none.sampleHelp": "A few items per type, with a generic title and no texts, field values or people.",
+  "configurazione.prova.none.sampleHelp":
+    "A few items per type, with a generic title and no texts, field values or people.",
   "configurazione.prova.none.create": "Create the test environment",
   "configurazione.prova.none.creating": "Creating the test environment…",
 
   "configurazione.prova.linked.title": "Linked test environment",
   "configurazione.prova.linked.inProva": "You are in the test environment",
   "configurazione.prova.linked.prova": "The test environment is “{name}”.",
-  "configurazione.prova.linked.principale": "The main one is “{name}”. Here you can change anything without touching it.",
+  "configurazione.prova.linked.principale":
+    "The main one is “{name}”. Here you can change anything without touching it.",
   "configurazione.prova.linked.date": "Created on {created} · refreshed on {refreshed}",
   "configurazione.prova.linked.campione": "with a sample of items",
   "configurazione.prova.linked.entra": "Enter the test environment",
   "configurazione.prova.linked.tornaPrincipale": "Back to the main one",
   "configurazione.prova.linked.ricrea": "Recreate the test environment",
-  "configurazione.prova.linked.ricreaSpiega": "The test environment starts over from a fresh copy of the main one: changes not promoted and items created in it are lost.",
+  "configurazione.prova.linked.ricreaSpiega":
+    "The test environment starts over from a fresh copy of the main one: changes not promoted and items created in it are lost.",
   "configurazione.prova.linked.ricreaConferma": "Yes, recreate it",
   "configurazione.prova.linked.ricreo": "Recreating…",
 
   "configurazione.prova.promuovi.title": "Promote to the main one",
-  "configurazione.prova.promuovi.dallaProva": "Here is what you changed here compared to the starting copy. Choose what to bring to the main one.",
-  "configurazione.prova.promuovi.dalPrincipale": "Here is what the test environment changed compared to the starting copy. To promote, choose what to bring to the main one.",
+  "configurazione.prova.promuovi.dallaProva":
+    "Here is what you changed here compared to the starting copy. Choose what to bring to the main one.",
+  "configurazione.prova.promuovi.dalPrincipale":
+    "Here is what the test environment changed compared to the starting copy. To promote, choose what to bring to the main one.",
   "configurazione.prova.promuovi.nessuna": "No differences: the test environment is the same as the main one.",
-  "configurazione.prova.promuovi.fatto": {"one": "Promoted {count} object to the main one.", "other": "Promoted {count} objects to the main one."},
-  "configurazione.prova.promuovi.bottone": {"one": "Promote {count} object", "other": "Promote {count} objects"},
+  "configurazione.prova.promuovi.fatto": {
+    one: "Promoted {count} object to the main one.",
+    other: "Promoted {count} objects to the main one.",
+  },
+  "configurazione.prova.promuovi.bottone": { one: "Promote {count} object", other: "Promote {count} objects" },
   "configurazione.prova.promuovi.promuovo": "Promoting…",
-  "configurazione.prova.promuovi.nota": "All or nothing: if an object is not valid in the main one, nothing changes. Processes become a new published version.",
+  "configurazione.prova.promuovi.nota":
+    "All or nothing: if an object is not valid in the main one, nothing changes. Processes become a new published version.",
   "configurazione.prova.promuovi.scegli": "Promote “{name}”",
 
   "configurazione.prova.kind.field": "Fields",
@@ -55,7 +69,8 @@ export default {
   "configurazione.prova.change.modified": "changed",
   "configurazione.prova.change.removed": "removed",
   "configurazione.prova.cosaCambia": "What changes",
-  "configurazione.prova.conflitto": "The main one also changed after the copy: promoting replaces its version. Not preselected.",
+  "configurazione.prova.conflitto":
+    "The main one also changed after the copy: promoting replaces its version. Not preselected.",
   "configurazione.prova.nessunDettaglio": "No further detail.",
   "configurazione.prova.nelPrincipale": "In the main one",
   "configurazione.prova.nellaProva": "In the test environment",
@@ -105,5 +120,8 @@ export default {
 
   "configurazione.prova.storico.title": "Promotions made",
   "configurazione.prova.storico.vuoto": "No promotions yet.",
-  "configurazione.prova.storico.riga": {"one": "{date} · {who} · {count} object", "other": "{date} · {who} · {count} objects"},
+  "configurazione.prova.storico.riga": {
+    one: "{date} · {who} · {count} object",
+    other: "{date} · {who} · {count} objects",
+  },
 } satisfies Translation<typeof it>;

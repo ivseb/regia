@@ -4,7 +4,8 @@ import type { Source } from "../types";
 
 export default {
   "configurazione.editorCommon.advanced": "Opzioni avanzate",
-  "configurazione.editorCommon.advancedHelp": "La definizione in JSON, per chi preferisce scriverla a mano. Le modifiche si applicano al modulo qui sopra; poi si salva la bozza come al solito.",
+  "configurazione.editorCommon.advancedHelp":
+    "La definizione in JSON, per chi preferisce scriverla a mano. Le modifiche si applicano al modulo qui sopra; poi si salva la bozza come al solito.",
   "configurazione.editorCommon.applyJson": "Applica al modulo",
   "configurazione.editorCommon.discardJson": "Annulla le modifiche al JSON",
   "configurazione.editorCommon.invalidJson": "JSON non valido: {error}",
@@ -13,13 +14,15 @@ export default {
   "configurazione.editorCommon.remove": "Togli: {name}",
 
   "configurazione.scorecardEditor.editor": "Editor della scorecard",
-  "configurazione.scorecardEditor.help": "Ogni criterio ha una scala di livelli e un peso: il punteggio finale è la media pesata. Le regole di proposta suggeriscono un livello quando la condizione è vera; chi valuta può sempre cambiarlo.",
+  "configurazione.scorecardEditor.help":
+    "Ogni criterio ha una scala di livelli e un peso: il punteggio finale è la media pesata. Le regole di proposta suggeriscono un livello quando la condizione è vera; chi valuta può sempre cambiarlo.",
   "configurazione.scorecardEditor.name": "Nome",
   "configurazione.scorecardEditor.description": "Descrizione",
   "configurazione.scorecardEditor.scorerRoles": "Ruoli che possono valutare",
   "configurazione.scorecardEditor.addRole": "Aggiungi un ruolo",
   "configurazione.scorecardEditor.totalWeight": "Peso totale: {total} su 100",
-  "configurazione.scorecardEditor.notHundred": "I pesi non fanno 100: contano solo in proporzione, ma conviene che sommino a 100.",
+  "configurazione.scorecardEditor.notHundred":
+    "I pesi non fanno 100: contano solo in proporzione, ma conviene che sommino a 100.",
   "configurazione.scorecardEditor.normalize": "Porta il totale a 100",
   "configurazione.scorecardEditor.addCriterion": "+ Aggiungi un criterio",
   "configurazione.scorecardEditor.criterionName": "Criterio",
@@ -46,7 +49,8 @@ export default {
   "configurazione.scorecardEditor.alwaysWhen": "sempre",
   "configurazione.scorecardEditor.suggestFact": "Dato da proporre direttamente (facoltativo)",
 
-  "configurazione.catalogEditor.help": "Le voci sono i requisiti del catalogo; le baseline dicono quali voci valgono per una applicazione o un progetto, e quando. Si salva la bozza, poi si pubblica: la nuova versione vale per le nuove applicazioni e richieste.",
+  "configurazione.catalogEditor.help":
+    "Le voci sono i requisiti del catalogo; le baseline dicono quali voci valgono per una applicazione o un progetto, e quando. Si salva la bozza, poi si pubblica: la nuova versione vale per le nuove applicazioni e richieste.",
   "configurazione.catalogEditor.addItem": "+ Aggiungi una voce",
   "configurazione.catalogEditor.importCsv": "Importa CSV",
   "configurazione.catalogEditor.searchItems": "Cerca tra le voci",
@@ -70,14 +74,19 @@ export default {
   "configurazione.catalogEditor.appliesWhen": "Si applica quando",
   "configurazione.catalogEditor.baselineItems": "Voci della baseline ({n})",
   "configurazione.catalogEditor.addItems": "Aggiungi voci",
-  "configurazione.catalogEditor.csvHelp": "Colonne: {cols}. La prima riga può essere l'intestazione. Il metodo è manual o evidence. Una chiave già presente aggiorna titolo, testo, categoria e metodo; le altre si aggiungono in coda. Nulla cambia finché non si applica.",
+  "configurazione.catalogEditor.csvHelp":
+    "Colonne: {cols}. La prima riga può essere l'intestazione. Il metodo è manual o evidence. Una chiave già presente aggiorna titolo, testo, categoria e metodo; le altre si aggiungono in coda. Nulla cambia finché non si applica.",
   "configurazione.catalogEditor.csvFile": "File CSV",
   "configurazione.catalogEditor.csvText": "Oppure incolla il contenuto",
-  "configurazione.catalogEditor.csvSummary": "{valid} righe valide su {total}, di cui {update} aggiornano voci già presenti.",
+  "configurazione.catalogEditor.csvSummary":
+    "{valid} righe valide su {total}, di cui {update} aggiornano voci già presenti.",
   "configurazione.catalogEditor.csvNew": "nuova",
   "configurazione.catalogEditor.csvUpdate": "aggiorna",
   "configurazione.catalogEditor.csvError.key": "manca la chiave",
   "configurazione.catalogEditor.csvError.title": "manca il titolo",
   "configurazione.catalogEditor.csvError.method": "metodo non ammesso",
-  "configurazione.catalogEditor.csvApply": { one: "Applica {count} voce alla bozza", other: "Applica {count} voci alla bozza" },
+  "configurazione.catalogEditor.csvApply": {
+    one: "Applica {count} voce alla bozza",
+    other: "Applica {count} voci alla bozza",
+  },
 } satisfies Source;

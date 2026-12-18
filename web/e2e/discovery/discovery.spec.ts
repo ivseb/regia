@@ -173,7 +173,10 @@ test("Discovery · consenso, memoria personale e analisi incrementale @leggibili
   await call(api, "PUT", "/api/v1/ai/settings", { enabled: false });
   expect((await call(api, "GET", target)).ai_reason).toBe("organisation");
   expect((await api.post(target + "/assist", { data })).status()).toBe(409);
-  await call(api, "PUT", "/api/v1/ai/settings", { enabled: true, deep: { provider_id: provider.id, model: "finto-approfondito" } });
+  await call(api, "PUT", "/api/v1/ai/settings", {
+    enabled: true,
+    deep: { provider_id: provider.id, model: "finto-approfondito" },
+  });
   await reject({ ...data, consent: false });
   await reject({ ...data, private: false });
   const assist = () => call(api, "POST", target + "/assist", data);

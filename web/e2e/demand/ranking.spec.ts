@@ -15,15 +15,30 @@ test("portafoglio: cursore del budget e linea di taglio", async ({ page, playwri
   const { req, me } = await apiAs(playwright, baseURL!, "admin", "altro");
   // L'unità richiedente serve per inviare nelle organizzazioni nuove.
   const unitId = await unitaRichiedente(req);
-  for (const [name, cents] of [["Prima", 10_000_000], ["Seconda", 25_000_000], ["Terza", 15_000_000]] as const) {
+  for (const [name, cents] of [
+    ["Prima", 10_000_000],
+    ["Seconda", 25_000_000],
+    ["Terza", 15_000_000],
+  ] as const) {
     const c = await call<{ id: string }>(req, "POST", "/api/v1/demand/requests", {
-      title: uniq(`${name} richiesta in classifica`), description: "Richiesta creata dai test end-to-end.", requesting_unit_id: unitId, sponsor_id: me.active_tenant!.member_id, fields: { urgenza: "Media" },
+      title: uniq(`${name} richiesta in classifica`),
+      description: "Richiesta creata dai test end-to-end.",
+      requesting_unit_id: unitId,
+      sponsor_id: me.active_tenant!.member_id,
+      fields: { urgenza: "Media" },
     });
-    await call(req, "PATCH", `/api/v1/demand/requests/${c.id}`, { estimate_low_cents: cents, estimate_high_cents: cents });
+    await call(req, "PATCH", `/api/v1/demand/requests/${c.id}`, {
+      estimate_low_cents: cents,
+      estimate_high_cents: cents,
+    });
     await call(req, "POST", `/api/v1/elements/${c.id}/transitions`, { to: "Inviata" });
   }
   // Cumulata delle prime due richieste, nell'ordine della classifica (k€).
-  const cab = await call<{ ranking: { items: { estimate_cents: number | null }[] } }>(req, "GET", "/api/v1/portfolio/cabina");
+  const cab = await call<{ ranking: { items: { estimate_cents: number | null }[] } }>(
+    req,
+    "GET",
+    "/api/v1/portfolio/cabina",
+  );
   const est = cab.ranking.items.map((i) => (i.estimate_cents ?? 0) / 100_000);
   const cum1 = est[0];
   const cum2 = est[0] + est[1];
@@ -75,7 +90,11 @@ test("portafoglio: sposta una richiesta di una posizione con motivazione", async
   const unitId = (await call<{ items: { id: string }[] }>(req, "GET", "/api/v1/org/units")).items[0]?.id;
   for (const name of ["Alfa", "Beta"]) {
     const c = await call<{ id: string }>(req, "POST", "/api/v1/demand/requests", {
-      title: uniq(`${name} da spostare`), description: "Richiesta creata dai test end-to-end.", requesting_unit_id: unitId, sponsor_id: me.active_tenant!.member_id, fields: { urgenza: "Media" },
+      title: uniq(`${name} da spostare`),
+      description: "Richiesta creata dai test end-to-end.",
+      requesting_unit_id: unitId,
+      sponsor_id: me.active_tenant!.member_id,
+      fields: { urgenza: "Media" },
     });
     await call(req, "POST", `/api/v1/elements/${c.id}/transitions`, { to: "Inviata" });
   }
@@ -94,21 +113,35 @@ test("portafoglio: sposta una richiesta di una posizione con motivazione", async
 
 // Riordino con il mouse: la riga si trascina dalla maniglia e porta allo stesso riquadro di conferma
 // delle frecce; un rilascio che non rispetta gli obblighi normativi non sposta nulla e dice perché.
-test("portafoglio: si riordina trascinando la riga, con gli stessi vincoli delle frecce", async ({ page, playwright, baseURL }) => {
+test("portafoglio: si riordina trascinando la riga, con gli stessi vincoli delle frecce", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req, me } = await apiAs(playwright, baseURL!, "admin", "altro");
   const unitId = await unitaRichiedente(req);
   const mk = async (title: string, mandatory = false) => {
     const c = await call<{ id: string }>(req, "POST", "/api/v1/demand/requests", {
-      title: uniq(title), description: "Richiesta creata dai test end-to-end.", requesting_unit_id: unitId, sponsor_id: me.active_tenant!.member_id, fields: { urgenza: "Media" },
+      title: uniq(title),
+      description: "Richiesta creata dai test end-to-end.",
+      requesting_unit_id: unitId,
+      sponsor_id: me.active_tenant!.member_id,
+      fields: { urgenza: "Media" },
     });
-    if (mandatory) await call(req, "PATCH", `/api/v1/demand/requests/${c.id}`, { driver: "regulatory", is_mandatory: true, reason: "Obbligo di legge per la prova" });
+    if (mandatory)
+      await call(req, "PATCH", `/api/v1/demand/requests/${c.id}`, {
+        driver: "regulatory",
+        is_mandatory: true,
+        reason: "Obbligo di legge per la prova",
+      });
     await call(req, "POST", `/api/v1/elements/${c.id}/transitions`, { to: "Inviata" });
   };
   await mk("Trascina obbligo normativo", true);
   await mk("Trascina libera uno");
   await mk("Trascina libera due");
   type Item = { key: string; is_mandatory: boolean };
-  const get = async () => (await call<{ ranking: { items: Item[] } }>(req, "GET", "/api/v1/portfolio/cabina")).ranking.items;
+  const get = async () =>
+    (await call<{ ranking: { items: Item[] } }>(req, "GET", "/api/v1/portfolio/cabina")).ranking.items;
   const before = await get();
   await req.dispose();
   const mandatory = before.filter((i) => i.is_mandatory);
@@ -123,7 +156,12 @@ test("portafoglio: si riordina trascinando la riga, con gli stessi vincoli delle
   await expect(rows.first()).toBeVisible();
   const tutte = page.getByTestId("graduatoria-tutte");
   if (await tutte.isVisible()) await tutte.click();
-  const order = async () => rows.evaluateAll((trs) => trs.map((r) => r.querySelector("a.font-medium")?.closest("td")?.querySelector("span.font-mono")?.textContent ?? ""));
+  const order = async () =>
+    rows.evaluateAll((trs) =>
+      trs.map(
+        (r) => r.querySelector("a.font-medium")?.closest("td")?.querySelector("span.font-mono")?.textContent ?? "",
+      ),
+    );
   const rowOf = (key: string) => rows.filter({ has: page.locator(`a[href="/e/${key}"]`) });
   const handleOf = (key: string) => rowOf(key).locator("[data-drag-handle]");
   await expect(rows).toHaveCount(before.length);

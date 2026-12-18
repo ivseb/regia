@@ -2,21 +2,42 @@
 // impatto accettato dal referente del team, campanello che conta solo ciò che chiede un'azione, avvisi
 // raggruppati per elemento con «Silenzia», stato vuoto, il telefono a 375 px e una vista in inglese.
 import { test, expect, type APIRequestContext } from "@playwright/test";
-import { advance, apiAs, call, expectNoHorizontalScroll, login, mostraTutteDaFare, newRequest, scegli, uniq } from "../fixtures";
+import {
+  advance,
+  apiAs,
+  call,
+  expectNoHorizontalScroll,
+  login,
+  mostraTutteDaFare,
+  newRequest,
+  scegli,
+  uniq,
+} from "../fixtures";
 import { budgetApprovato } from "../budget";
 
 /** Richiesta portata alla fase di approvazione: lo sponsor (sotto 50 k€ basta lui) ha una decisione in attesa. */
-async function requestInApproval(playwright: Parameters<typeof apiAs>[0], baseURL: string, label: string, amountK = 30) {
+async function requestInApproval(
+  playwright: Parameters<typeof apiAs>[0],
+  baseURL: string,
+  label: string,
+  amountK = 30,
+) {
   const { req } = await apiAs(playwright, baseURL, "richiedente");
   const title = uniq(label);
   const { id, key } = await newRequest(req, title);
   await req.dispose();
   const dm = await apiAs(playwright, baseURL, "dm");
   await advance(dm.req, id, "Triage", "Valutazione");
-  await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, { estimate_low_cents: amountK * 100_000 - 1_000_000, estimate_high_cents: amountK * 100_000 });
+  await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, {
+    estimate_low_cents: amountK * 100_000 - 1_000_000,
+    estimate_high_cents: amountK * 100_000,
+  });
   await advance(dm.req, id, "Prioritizzazione");
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
-  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" } });
+  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
+    version: el.element.version,
+    fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
+  });
   await budgetApprovato(playwright, baseURL!, key); // in Approvazione con il budget approvato (N2)
   await advance(dm.req, id, "Approvazione");
   await dm.req.dispose();
@@ -27,7 +48,11 @@ async function total(req: APIRequestContext): Promise<number> {
   return (await call(req, "GET", "/api/v1/todo/count")).total;
 }
 
-test("decisione in linea: motivazione e Invio, con il contesto della richiesta", async ({ page, playwright, baseURL }) => {
+test("decisione in linea: motivazione e Invio, con il contesto della richiesta", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { key, title } = await requestInApproval(playwright, baseURL!, "Archivio digitale delle delibere");
   await login(page, "sponsor");
   await page.goto("/da-fare");
@@ -67,7 +92,11 @@ test("decisione in linea: approva con una nota facoltativa", async ({ page, play
   expect(d.element.state).toBe("Pianificazione");
 });
 
-test("organo senza decisione in linea: «Apri il pacchetto» al posto dei pulsanti", async ({ page, playwright, baseURL }) => {
+test("organo senza decisione in linea: «Apri il pacchetto» al posto dei pulsanti", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   const bodies = await call(admin.req, "GET", "/api/v1/governance/bodies");
   const body = bodies.items.find((b: { kind: string }) => b.kind === "investment_committee");
@@ -77,8 +106,11 @@ test("organo senza decisione in linea: «Apri il pacchetto» al posto dei pulsan
   const { id, key } = await requestInApproval(playwright, baseURL!, "Migrazione del data warehouse", 300);
   const pmo = await apiAs(playwright, baseURL!, "pmo");
   const sponsor = await apiAs(playwright, baseURL!, "sponsor");
-  const steps = async () => (await call(admin.req, "GET", `/api/v1/elements/${id}`)).approvals[0].steps as { id: string; decision: string }[];
-  await call(sponsor.req, "POST", `/api/v1/approvals/steps/${(await steps())[0].id}/decision`, { decision: "approved" });
+  const steps = async () =>
+    (await call(admin.req, "GET", `/api/v1/elements/${id}`)).approvals[0].steps as { id: string; decision: string }[];
+  await call(sponsor.req, "POST", `/api/v1/approvals/steps/${(await steps())[0].id}/decision`, {
+    decision: "approved",
+  });
   await call(pmo.req, "POST", `/api/v1/approvals/steps/${(await steps())[1].id}/decision`, { decision: "approved" });
   await sponsor.req.dispose();
   await pmo.req.dispose();
@@ -97,7 +129,9 @@ test("organo senza decisione in linea: «Apri il pacchetto» al posto dei pulsan
     await patch(true);
     await page.goto("/da-fare");
     await mostraTutteDaFare(page);
-    await expect(page.getByRole("listitem", { name: key, exact: true }).getByRole("button", { name: "Approva", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("listitem", { name: key, exact: true }).getByRole("button", { name: "Approva", exact: true }),
+    ).toBeVisible();
   } finally {
     const restored = await patch(body.inline_decision);
     await admin.req.dispose();
@@ -120,7 +154,10 @@ test("impatti del mio team: il referente accetta il perimetro dalla pagina", asy
   const app = apps.items.find((a: { team: string | null }) => a.team === "Web");
   expect(app, "applicazione del team Web").toBeTruthy();
   await advance(dm.req, reqId, "Triage");
-  const impact = await call(dm.req, "POST", `/api/v1/demand/requests/${reqKey}/impacts`, { application_id: app.id, change_kind: "change" });
+  const impact = await call(dm.req, "POST", `/api/v1/demand/requests/${reqKey}/impacts`, {
+    application_id: app.id,
+    change_kind: "change",
+  });
   await call(dm.req, "POST", `/api/v1/elements/${impact.id}/transitions`, { to: "In analisi" });
   await call(dm.req, "PATCH", `/api/v1/impacts/${impact.id}`, { estimate_effort_days: 4 });
   await call(dm.req, "POST", `/api/v1/elements/${impact.id}/transitions`, { to: "Stimato" });
@@ -139,7 +176,11 @@ test("impatti del mio team: il referente accetta il perimetro dalla pagina", asy
   expect(after.impact.state).toBe("Accettato");
 });
 
-test("impatto: la stima si inserisce dalla riga e «Rifiuta» chiede il motivo", async ({ page, playwright, baseURL }) => {
+test("impatto: la stima si inserisce dalla riga e «Rifiuta» chiede il motivo", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const dm = await apiAs(playwright, baseURL!, "dm");
   const r = await apiAs(playwright, baseURL!, "richiedente");
   const { id: reqId, key: reqKey } = await newRequest(r.req, uniq("Portale fornitori"));
@@ -147,7 +188,10 @@ test("impatto: la stima si inserisce dalla riga e «Rifiuta» chiede il motivo",
   const apps = await call(dm.req, "GET", "/api/v1/architecture/applications?q=");
   const app = apps.items.find((a: { team: string | null }) => a.team === "Web");
   await advance(dm.req, reqId, "Triage");
-  const impact = await call(dm.req, "POST", `/api/v1/demand/requests/${reqKey}/impacts`, { application_id: app.id, change_kind: "change" });
+  const impact = await call(dm.req, "POST", `/api/v1/demand/requests/${reqKey}/impacts`, {
+    application_id: app.id,
+    change_kind: "change",
+  });
   await dm.req.dispose();
   await login(page, "lead");
   await page.goto("/da-fare");
@@ -162,7 +206,11 @@ test("impatto: la stima si inserisce dalla riga e «Rifiuta» chiede il motivo",
   expect(after.impact.estimate_effort_days).toBe(6.5);
 });
 
-test("campanello: conta solo ciò che chiede un'azione; gli avvisi stanno nelle Attività, raggruppati, con «Silenzia»", async ({ page, playwright, baseURL }) => {
+test("campanello: conta solo ciò che chiede un'azione; gli avvisi stanno nelle Attività, raggruppati, con «Silenzia»", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { key, id } = await requestInApproval(playwright, baseURL!, "Cruscotto per il collegio sindacale");
   const dm = await apiAs(playwright, baseURL!, "dm");
   // Una menzione (chiede una risposta) e due commenti senza menzioni (solo avvisi).
@@ -179,8 +227,23 @@ test("campanello: conta solo ciò che chiede un'azione; gli avvisi stanno nelle 
   expect(c.mentions).toBeGreaterThanOrEqual(1);
   // Il totale è la somma di tutte le sezioni (anche quelle aggiunte con la verifica di usabilità, G1).
   expect(c.total).toBe(
-    c.decisions + c.reviews + c.verifications + c.impacts + c.time + c.reports + c.mentions + c.config_changes +
-      c.requests + c.projects + c.tests + c.security + c.deadlines + c.audit + c.checks + c.readings + (c.conditions ?? 0),
+    c.decisions +
+      c.reviews +
+      c.verifications +
+      c.impacts +
+      c.time +
+      c.reports +
+      c.mentions +
+      c.config_changes +
+      c.requests +
+      c.projects +
+      c.tests +
+      c.security +
+      c.deadlines +
+      c.audit +
+      c.checks +
+      c.readings +
+      (c.conditions ?? 0),
   );
   expect(notes.unread).toBeGreaterThan(c.mentions);
   await me.req.dispose();
@@ -195,13 +258,20 @@ test("campanello: conta solo ciò che chiede un'azione; gli avvisi stanno nelle 
   // Attività: i commenti dello stesso elemento in una sola riga, silenziabile.
   await page.goto("/notifiche");
   await expect(page.getByRole("heading", { name: "Attività", level: 1 })).toBeVisible();
-  const group = page.getByRole("listitem").filter({ hasText: key }).filter({ hasText: /\d+ avvisi/ }).first();
+  const group = page
+    .getByRole("listitem")
+    .filter({ hasText: key })
+    .filter({ hasText: /\d+ avvisi/ })
+    .first();
   await expect(group).toBeVisible();
   await group.getByRole("button", { name: `Silenzia gli avvisi di ${key}` }).click();
   await expect(group.getByRole("button", { name: `Riattiva gli avvisi di ${key}` })).toBeVisible();
   // Da ora i commenti su quell'elemento non arrivano più.
   // Si contano gli avvisi di quell'elemento (il conteggio generale cambia anche per gli altri test).
-  const forKey = async () => (await call(page.request, "GET", "/api/v1/notifications?limit=200")).items.filter((n: { element_key: string }) => n.element_key === key).length;
+  const forKey = async () =>
+    (await call(page.request, "GET", "/api/v1/notifications?limit=200")).items.filter(
+      (n: { element_key: string }) => n.element_key === key,
+    ).length;
   const before = await forKey();
   const dm2 = await apiAs(playwright, baseURL!, "dm");
   await call(dm2.req, "POST", `/api/v1/elements/${id}/comments`, { body: "Commento dopo il silenzio." });
@@ -227,7 +297,9 @@ test("stato vuoto utile e vecchie code che rimandano a Da fare", async ({ page, 
   await login(page, who);
   await page.goto("/da-fare");
   await mostraTutteDaFare(page);
-  await expect(page.getByRole("heading", { name: /^(Hai finito|Hai del lavoro aperto|Niente è assegnato a te)\./ })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /^(Hai finito|Hai del lavoro aperto|Niente è assegnato a te)\./ }),
+  ).toBeVisible();
   await expect(page.getByText(/Prossima seduta di .*:|Nessuna seduta in programma\./)).toBeVisible();
   // Le vecchie code restano raggiungibili e rimandano qui.
   await page.goto("/approvazioni");
@@ -300,7 +372,11 @@ test.describe("in inglese", () => {
 // ---------------------------------------------------------------------
 // Quasi vittorie dell'area lavoro (ondata 2)
 
-test("richieste: «Prendi in carico» dalla riga e «Seguo io» in blocco sulla selezione multipla", async ({ page, playwright, baseURL }) => {
+test("richieste: «Prendi in carico» dalla riga e «Seguo io» in blocco sulla selezione multipla", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const r = await apiAs(playwright, baseURL!, "richiedente");
   const a = await newRequest(r.req, uniq("Cassetto fiscale aziendale"));
   const b = await newRequest(r.req, uniq("Archivio delle polizze"));
@@ -341,12 +417,20 @@ test("richieste: «Prendi in carico» dalla riga e «Seguo io» in blocco sulla 
   await dm.req.dispose();
 });
 
-test("portale: unità precompilata dal profilo, la bozza da riprendere e richieste simili mentre si scrive", async ({ page, playwright, baseURL }) => {
+test("portale: unità precompilata dal profilo, la bozza da riprendere e richieste simili mentre si scrive", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   const units = await call(admin.req, "GET", "/api/v1/org/units");
   const root = units.items.find((u: { parent_id: string | null }) => !u.parent_id);
   const unitName = uniq("Area sinistri");
-  const unit = await call(admin.req, "POST", "/api/v1/org/units", { name: unitName, parent_id: root.id, kind: "business_unit" });
+  const unit = await call(admin.req, "POST", "/api/v1/org/units", {
+    name: unitName,
+    parent_id: root.id,
+    kind: "business_unit",
+  });
   const who = await apiAs(playwright, baseURL!, "dev2");
   const memberId = who.me.active_tenant!.member_id;
   await call(admin.req, "PUT", `/api/v1/org/units/${unit.id}/members/${memberId}`, { role: "member" });
@@ -356,8 +440,16 @@ test("portale: unità precompilata dal profilo, la bozza da riprendere e richies
   const existing = await newRequest(who.req, uniq(`Modulo reclami ${word} clienti online`));
 
   // Due salvataggi senza id sono due bozze (la seconda non sovrascrive la prima).
-  const d1 = await call(who.req, "POST", "/api/v1/portal/drafts", { type: "business_request", title: "Prima stesura", step: 0 });
-  const d2 = await call(who.req, "POST", "/api/v1/portal/drafts", { type: "business_request", title: "Seconda stesura", step: 0 });
+  const d1 = await call(who.req, "POST", "/api/v1/portal/drafts", {
+    type: "business_request",
+    title: "Prima stesura",
+    step: 0,
+  });
+  const d2 = await call(who.req, "POST", "/api/v1/portal/drafts", {
+    type: "business_request",
+    title: "Seconda stesura",
+    step: 0,
+  });
   expect(d2.id).not.toBe(d1.id);
   const portal = await call(who.req, "GET", "/api/v1/portal");
   expect(portal.drafts.filter((d: { id: string }) => d.id === d1.id || d.id === d2.id)).toHaveLength(2);
@@ -382,7 +474,9 @@ test("portale: unità precompilata dal profilo, la bozza da riprendere e richies
     await page.getByRole("button", { name: "Avanti" }).click();
     await expect(page.getByRole("heading", { name: "Tempi e contesto", level: 2 })).toBeVisible();
     await expect(page.getByRole("combobox", { name: /Per quale unità/ })).toHaveAttribute("data-value", unit.id);
-    await expect(page.getByText("Già compilata con la tua unità: cambiala se la richiesta è per un'altra.")).toBeVisible();
+    await expect(
+      page.getByText("Già compilata con la tua unità: cambiala se la richiesta è per un'altra."),
+    ).toBeVisible();
   } finally {
     await call(who.req, "DELETE", `/api/v1/portal/drafts/${d1.id}`);
     await call(who.req, "DELETE", `/api/v1/portal/drafts/${d2.id}`);
@@ -390,13 +484,20 @@ test("portale: unità precompilata dal profilo, la bozza da riprendere e richies
   }
 });
 
-test("backlog: creazione rapida in fondo allo sprint e sprint scelto nel dialogo", async ({ page, playwright, baseURL }) => {
+test("backlog: creazione rapida in fondo allo sprint e sprint scelto nel dialogo", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const team = uniq("Team backlog rapido");
   await call(req, "POST", "/api/v1/teams", { name: team });
   const spaces = await call(req, "GET", "/api/v1/work/spaces");
   const space = spaces.items.find((s: { team: string }) => s.team === team).key as string;
-  await call(req, "POST", `/api/v1/work/spaces/${space}/sprints`, { title: "Sprint rapido", goal: "Provare la creazione in linea" });
+  await call(req, "POST", `/api/v1/work/spaces/${space}/sprints`, {
+    title: "Sprint rapido",
+    goal: "Provare la creazione in linea",
+  });
   await login(page, "admin");
   await page.goto(`/delivery/backlog?spazio=${space}`);
   await expect(page.getByRole("heading", { name: "Backlog e sprint" })).toBeVisible();

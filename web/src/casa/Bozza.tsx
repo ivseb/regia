@@ -100,11 +100,27 @@ type BarProps = {
   testId?: string;
 };
 
-export function BozzaBar({ changes, impact, onPublish, onDiscard, pending, error, blocked, publishLabel, published, version, testId = "bozza" }: BarProps) {
+export function BozzaBar({
+  changes,
+  impact,
+  onPublish,
+  onDiscard,
+  pending,
+  error,
+  blocked,
+  publishLabel,
+  published,
+  version,
+  testId = "bozza",
+}: BarProps) {
   const t = useT();
   const n = changes.length;
   return (
-    <section className="flex min-w-0 flex-col gap-2 border border-hair border-l-2 border-l-accent bg-sel/40 p-3" aria-label={t("casa.bozza.region")} data-testid={testId}>
+    <section
+      className="flex min-w-0 flex-col gap-2 border border-hair border-l-2 border-l-accent bg-sel/40 p-3"
+      aria-label={t("casa.bozza.region")}
+      data-testid={testId}
+    >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span className="text-[13px] font-semibold" aria-live="polite">
           {n > 0 ? t("casa.bozza.unsaved", { count: n }) : t("casa.bozza.clean")}
@@ -119,7 +135,12 @@ export function BozzaBar({ changes, impact, onPublish, onDiscard, pending, error
           <button type="button" className="btn" disabled={n === 0 || pending} onClick={onDiscard}>
             {t("casa.bozza.discard")}
           </button>
-          <button type="button" className="btn btn-primary" disabled={n === 0 || pending || blocked} onClick={onPublish}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={n === 0 || pending || blocked}
+            onClick={onPublish}
+          >
             {pending ? t("casa.bozza.publishing") : (publishLabel ?? t("casa.bozza.publish"))}
           </button>
         </span>

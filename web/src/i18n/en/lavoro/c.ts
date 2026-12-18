@@ -8,7 +8,8 @@ export default {
   "lavoro.roadmap.view": "View",
   "lavoro.roadmap.tabList": "List",
   "lavoro.roadmap.tabRoadmap": "Roadmap",
-  "lavoro.roadmap.help": "Each bar is a request: segments are the stage-gate phases, orange lines are regulatory deadlines. Drag a bar to move the whole request with its impacts; tap to open the plan.",
+  "lavoro.roadmap.help":
+    "Each bar is a request: segments are the stage-gate phases, orange lines are regulatory deadlines. Drag a bar to move the whole request with its impacts; tap to open the plan.",
   "lavoro.roadmap.deadline": "Regulatory deadline: {date}",
   "lavoro.roadmap.desired": "Desired go-live date: {date}",
   "lavoro.roadmap.barTitle": "{key} {title}\n{from} → {to}",
@@ -33,7 +34,8 @@ export default {
   "lavoro.timereport.only": "Only",
   "lavoro.timereport.removeFilter": "Remove filter",
   "lavoro.timereport.scopeTeam": "You see your own hours and those of the people on teams you lead.",
-  "lavoro.timereport.scopeSelf": "You only see your own hours. To see others, you need to be a team lead or have the finance permission.",
+  "lavoro.timereport.scopeSelf":
+    "You only see your own hours. To see others, you need to be a team lead or have the finance permission.",
   "lavoro.timereport.reversed": "The period is reversed: “From” comes after “To”.",
   "lavoro.timereport.recorded": "Logged",
   "lavoro.timereport.estimateTip": "Estimate of the items worked on in the period",
@@ -50,14 +52,16 @@ export default {
   "lavoro.timereport.filterOnThis": "Filter on this",
   "lavoro.timereport.total": "Total",
   "lavoro.timereport.allRecords": "All entries in the period",
-  "lavoro.timereport.footnote": "Each number opens the entries. The estimate is that of the items worked on in the period; variance is logged minus estimate.",
+  "lavoro.timereport.footnote":
+    "Each number opens the entries. The estimate is that of the items worked on in the period; variance is logged minus estimate.",
   "lavoro.timereport.openRecords": "{hours} hours: open the entries",
   "lavoro.timereport.usageLabel": "{label}: {minutes} of {capacity}",
   "lavoro.timereport.records": { one: "{count} entry", other: "{count} entries" },
   "lavoro.timereport.mostRecent": "showing the most recent",
   "lavoro.teamspage.path": "timesheet / teams and capacity",
   "lavoro.teamspage.title": "Teams and capacity",
-  "lavoro.teamspage.intro": "Teams are created and managed here: who is on each team, who leads it, how many hours a week and what share of their time, and each team’s board. Team capacity is the sum: team load in planning, the timesheet, and the time report all use it. Each team’s applications and delivery metrics are in {link}.",
+  "lavoro.teamspage.intro":
+    "Teams are created and managed here: who is on each team, who leads it, how many hours a week and what share of their time, and each team’s board. Team capacity is the sum: team load in planning, the timesheet, and the time report all use it. Each team’s applications and delivery metrics are in {link}.",
   "lavoro.teamspage.architecture": "Architecture",
   "lavoro.teamspage.noTeams": "No teams yet: create one above.",
   "lavoro.teamspage.newLead": "Lead",
@@ -87,7 +91,8 @@ export default {
   "lavoro.teamspage.removeFrom": "Remove {name} from the team",
   "lavoro.teamspage.remove": "Remove",
   "lavoro.teamspage.absences": "Absences",
-  "lavoro.teamspage.absencesHelp": "Vacation, sick leave, and time off reduce weekly capacity (team load and timesheet). Everyone enters their own; team leads enter their team's.",
+  "lavoro.teamspage.absencesHelp":
+    "Vacation, sick leave, and time off reduce weekly capacity (team load and timesheet). Everyone enters their own; team leads enter their team's.",
   "lavoro.teamspage.absPerson": "Person",
   "lavoro.teamspage.absMe": "Me",
   "lavoro.teamspage.absFrom": "From",
@@ -121,8 +126,10 @@ export default {
   "lavoro.plan.noTeam": "No team",
   "lavoro.plan.markerDeadline": "regulatory deadline",
   "lavoro.plan.markerDesired": "desired date",
-  "lavoro.plan.helpEdit": "Drag a bar to move it and pull its edges to change its duration: anything that depends on it shifts automatically. Dashed bars are proposals: drag them to schedule them.",
-  "lavoro.plan.helpReadOnly": "Read-only: scheduling is done by demand management, the PMO, analysts, and team contacts.",
+  "lavoro.plan.helpEdit":
+    "Drag a bar to move it and pull its edges to change its duration: anything that depends on it shifts automatically. Dashed bars are proposals: drag them to schedule them.",
+  "lavoro.plan.helpReadOnly":
+    "Read-only: scheduling is done by demand management, the PMO, analysts, and team contacts.",
   "lavoro.plan.helpCritical": "Full-contrast bars are the critical path.",
   "lavoro.plan.toPlan": "to schedule",
   "lavoro.plan.daysShort": "{count} d",
@@ -184,7 +191,8 @@ export default {
   "lavoro.dashboard.crossingTip": "Average time spent in the phase: completed stays",
   "lavoro.dashboard.inPhaseSince": "In phase for",
   "lavoro.dashboard.inPhaseSinceTip": "How long, on average, open requests have been in the phase",
-  "lavoro.dashboard.phaseNote": "Cycle time: average days spent in the phase, over completed stays. In phase for: average age of the requests currently open in the phase.",
+  "lavoro.dashboard.phaseNote":
+    "Cycle time: average days spent in the phase, over completed stays. In phase for: average age of the requests currently open in the phase.",
   "lavoro.dashboard.budgetCosts": "Budget and costs",
   "lavoro.dashboard.finance": "Finance",
   "lavoro.dashboard.approvedBudget": "Approved budget",
@@ -198,13 +206,15 @@ export default {
   "lavoro.dashboard.budget": "Budget",
   "lavoro.dashboard.consumption": "Spent",
   "lavoro.dashboard.byCategory": "By category: {list}",
-  "lavoro.dashboard.detailRestricted": "The breakdown by request and category is limited to people with the Finance role.",
+  "lavoro.dashboard.detailRestricted":
+    "The breakdown by request and category is limited to people with the Finance role.",
   "lavoro.dashboard.ragLatest": "Status of the latest status reports",
   "lavoro.dashboard.ragLight": "Status {color}",
   "lavoro.dashboard.reportLate": " · report late",
   "lavoro.dashboard.noReports": "No status reports sent on open requests.",
   "lavoro.dashboard.teamLoad": "Team load",
-  "lavoro.dashboard.teamLoadNote": "Next eight weeks, whole portfolio: estimate of scheduled impacts against team capacity. 100% = the team's full capacity (the sum of its members' weekly hours, see “Teams and capacity”); above 100% the team is overloaded.",
+  "lavoro.dashboard.teamLoadNote":
+    "Next eight weeks, whole portfolio: estimate of scheduled impacts against team capacity. 100% = the team's full capacity (the sum of its members' weekly hours, see “Teams and capacity”); above 100% the team is overloaded.",
   "lavoro.dashboard.noTeams": "No teams.",
   "lavoro.dashboard.openImpacts": "Open the impacts: {query}",
   "lavoro.dashboard.weekLoad": "Load by week: {list}",
@@ -241,7 +251,8 @@ export default {
   "lavoro.timesheet.rejectedHead": "Rejected:",
   "lavoro.timesheet.rejectedHeadBy": "Rejected by {name}:",
   "lavoro.timesheet.rejectedBody": "{head} {comment} — fix it and submit again.",
-  "lavoro.timesheet.waiting": "Waiting for {who}. Until they decide, this week’s hours can’t be changed. You can withdraw it.",
+  "lavoro.timesheet.waiting":
+    "Waiting for {who}. Until they decide, this week’s hours can’t be changed. You can withdraw it.",
   "lavoro.timesheet.waitingFallback": "approval",
   "lavoro.timesheet.approved": "Approved: the week is closed.",
   "lavoro.timesheet.approvedBy": "Approved by {name}: the week is closed.",
@@ -249,17 +260,24 @@ export default {
   "lavoro.timesheet.personMe": "Me",
   "lavoro.timesheet.keepClosed": "Keep closed",
   "lavoro.timesheet.askCorrection": "Ask for a correction",
-  "lavoro.timesheet.correctionHint": "Needs fixing? Use “Ask for a correction”: the request goes to whoever approved it, who can reopen it.",
-  "lavoro.timesheet.correctionMine": "You asked for a correction on {date}: “{reason}”. When the approver reopens the week, fix it and send it again.",
-  "lavoro.timesheet.correctionOther": "{name} asked for a correction on {date}: “{reason}”. Reopen it so they can fix it (then approve it again), or keep it closed and say why.",
-  "lavoro.timesheet.lockedWhy": "Hours up to {date} are closed by the time administrators (period closing) and can no longer be changed here. For a correction, ask {who}.",
-  "lavoro.timesheet.lockedWhyNobody": "Hours up to {date} are closed by the time administrators (period closing) and can no longer be changed here. For a correction, ask your administrators.",
+  "lavoro.timesheet.correctionHint":
+    "Needs fixing? Use “Ask for a correction”: the request goes to whoever approved it, who can reopen it.",
+  "lavoro.timesheet.correctionMine":
+    "You asked for a correction on {date}: “{reason}”. When the approver reopens the week, fix it and send it again.",
+  "lavoro.timesheet.correctionOther":
+    "{name} asked for a correction on {date}: “{reason}”. Reopen it so they can fix it (then approve it again), or keep it closed and say why.",
+  "lavoro.timesheet.lockedWhy":
+    "Hours up to {date} are closed by the time administrators (period closing) and can no longer be changed here. For a correction, ask {who}.",
+  "lavoro.timesheet.lockedWhyNobody":
+    "Hours up to {date} are closed by the time administrators (period closing) and can no longer be changed here. For a correction, ask your administrators.",
   "lavoro.timesheet.askTitle": "Ask for a correction",
-  "lavoro.timesheet.askIntro": "The week is approved. The request goes to {who}: if they reopen it, fix the hours and send it again for approval.",
+  "lavoro.timesheet.askIntro":
+    "The week is approved. The request goes to {who}: if they reopen it, fix the hours and send it again for approval.",
   "lavoro.timesheet.askLabel": "What needs fixing",
   "lavoro.timesheet.askSend": "Send the request",
   "lavoro.timesheet.reopenTitle": "Reopen {name}’s week",
-  "lavoro.timesheet.reopenIntro": "The week goes back to draft: the person fixes the hours and sends it again, so the correction goes through a new approval. The reopening stays in the audit log.",
+  "lavoro.timesheet.reopenIntro":
+    "The week goes back to draft: the person fixes the hours and sends it again, so the correction goes through a new approval. The reopening stays in the audit log.",
   "lavoro.timesheet.reopenLabel": "Reason (optional, the person will read it)",
   "lavoro.timesheet.keepClosedTitle": "Keep {name}’s week closed",
   "lavoro.timesheet.asksCorrection": "asks for a correction: “{reason}”",
@@ -268,7 +286,8 @@ export default {
   "lavoro.timesheet.absRange": "{kind} from {from} to {to}",
   "lavoro.timesheet.absFrom": "{kind} from {from}",
   "lavoro.timesheet.absHours": " ({hours} h a day)",
-  "lavoro.timesheet.autoSave": "Cells save on their own when you leave them or press Enter. These are the same hours you log from items.",
+  "lavoro.timesheet.autoSave":
+    "Cells save on their own when you leave them or press Enter. These are the same hours you log from items.",
   "lavoro.timesheet.rejectTitle": "Reject {name}’s week",
   "lavoro.timesheet.badDuration": "Invalid duration. Try 1h30, 1.5, or 45m.",
   "lavoro.timesheet.item": "Item",
@@ -314,14 +333,16 @@ export default {
   "lavoro.timesheet.rulesTitle": "Time rules",
   "lavoro.timesheet.approvalSection": "Timesheet approval",
   "lavoro.timesheet.requireApproval": "Every week must be submitted and approved",
-  "lavoro.timesheet.requireApprovalHint": "If off, hours are simply saved. A submitted or approved week can’t be edited anymore.",
+  "lavoro.timesheet.requireApprovalHint":
+    "If off, hours are simply saved. A submitted or approved week can’t be edited anymore.",
   "lavoro.timesheet.whoApproves": "Who approves",
   "lavoro.timesheet.modeTeamLead": "The person’s team lead",
   "lavoro.timesheet.modeMember": "A specific person",
   "lavoro.timesheet.modeAdmin": "An administrator",
   "lavoro.timesheet.person": "Person",
   "lavoro.timesheet.choose": "Choose…",
-  "lavoro.timesheet.approverNote": "Time administrators can always decide. Nobody approves their own timesheet, except the organization administrator, acting as administrator with a reason.",
+  "lavoro.timesheet.approverNote":
+    "Time administrators can always decide. Nobody approves their own timesheet, except the organization administrator, acting as administrator with a reason.",
   "lavoro.timesheet.closedPeriod": "Closed period",
   "lavoro.timesheet.noWriteUntil": "No entries allowed until",
   "lavoro.timesheet.endLastMonth": "End of last month",

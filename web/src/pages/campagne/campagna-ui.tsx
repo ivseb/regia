@@ -5,12 +5,21 @@ import { moneyShort } from "../../money";
 import { date } from "../../ui";
 import type { CampagnaFase, CampagnaStato, Scadenza } from "../../campagnaApi";
 
-const STATI: Record<CampagnaStato, Key> = { draft: "campagna.stato.draft", open: "campagna.stato.open", closed: "campagna.stato.closed" };
+const STATI: Record<CampagnaStato, Key> = {
+  draft: "campagna.stato.draft",
+  open: "campagna.stato.open",
+  closed: "campagna.stato.closed",
+};
 
 /** Lo stato della campagna come etichetta (il colore non è l'unico segno: c'è sempre il testo). */
 export function StatoChip({ status }: { status: CampagnaStato }) {
   const t = useT();
-  const tone = status === "open" ? "border-accent text-accent" : status === "closed" ? "border-hair text-muted" : "border-hair text-fg";
+  const tone =
+    status === "open"
+      ? "border-accent text-accent"
+      : status === "closed"
+        ? "border-hair text-muted"
+        : "border-hair text-fg";
   return (
     <span className={`inline-block border px-1.5 text-[11.5px] font-semibold ${tone}`} data-testid="stato-campagna">
       {t(STATI[status])}
@@ -56,5 +65,7 @@ export function intervallo(t: ReturnType<typeof useT>, f: Pick<CampagnaFase, "st
 export function statoScadenza(t: ReturnType<typeof useT>, s: Scadenza): string {
   if (s.status === "late") return t("campagna.scad.late", { days: s.days_late, count: s.incomplete });
   if (s.status === "met") return t("campagna.scad.met");
-  return s.incomplete > 0 ? t("campagna.scad.upcomingIncomplete", { count: s.incomplete }) : t("campagna.scad.upcoming");
+  return s.incomplete > 0
+    ? t("campagna.scad.upcomingIncomplete", { count: s.incomplete })
+    : t("campagna.scad.upcoming");
 }

@@ -25,10 +25,17 @@ export function Assenza({ away, role }: { away?: BodyAway; role: "chair" | "secr
   if (!away) return null;
   return (
     <span className="ml-1 text-[12px] font-semibold text-flag" data-testid={`assente-${role}`}>
-      {t(role === "chair" ? "organi.assente.presidente" : role === "secretary" ? "organi.assente.segretario" : "organi.assente.membro", {
-        date: dayOf(away.until, { day: "numeric", month: "short" }),
-        name: away.substitute,
-      })}
+      {t(
+        role === "chair"
+          ? "organi.assente.presidente"
+          : role === "secretary"
+            ? "organi.assente.segretario"
+            : "organi.assente.membro",
+        {
+          date: dayOf(away.until, { day: "numeric", month: "short" }),
+          name: away.substitute,
+        },
+      )}
     </span>
   );
 }
@@ -40,7 +47,9 @@ export function MembriAssenti({ body }: { body: GovBody }) {
   if (assenti.length === 0) return null;
   return (
     <span className="text-flag" data-testid="membri-assenti">
-      {t("organi.assente.elenco", { names: assenti.map((m) => `${m.name} (${dayOf(m.away!.until, { day: "numeric", month: "short" })})`).join(", ") })}
+      {t("organi.assente.elenco", {
+        names: assenti.map((m) => `${m.name} (${dayOf(m.away!.until, { day: "numeric", month: "short" })})`).join(", "),
+      })}
     </span>
   );
 }
@@ -51,23 +60,33 @@ export function DoveInterviene({ body }: { body: GovBody }) {
   const usage = useQuery({ queryKey: ["bodies", "usage", body.id], queryFn: () => portfolioApi.bodyUsage(body.id) });
   const u = usage.data;
   return (
-    <section className="flex flex-col gap-1.5 border-l-2 border-accent pl-3" aria-label={t("organi.dove.titolo")} data-testid="organo-dove">
+    <section
+      className="flex flex-col gap-1.5 border-l-2 border-accent pl-3"
+      aria-label={t("organi.dove.titolo")}
+      data-testid="organo-dove"
+    >
       <h4 className="label m-0">{t("organi.dove.titolo")}</h4>
       <ErrorNote error={usage.error} />
-      {u && u.policies.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t("organi.dove.nessuna", { name: body.name })}</p>}
+      {u && u.policies.length === 0 && (
+        <p className="m-0 text-[12.5px] text-muted">{t("organi.dove.nessuna", { name: body.name })}</p>
+      )}
       {u && u.policies.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-[12.5px]">
           {u.policies.map((p) => (
             <li key={p.policy_id} className="flex flex-wrap items-baseline gap-x-2">
               <span className="font-semibold">{p.name}</span>
-              <span className="text-muted">{[p.area === "process" ? p.type : "", doveSiApplica(t, p)].filter(Boolean).join(" · ")}</span>
+              <span className="text-muted">
+                {[p.area === "process" ? p.type : "", doveSiApplica(t, p)].filter(Boolean).join(" · ")}
+              </span>
               {p.by_kind && <Chip>{t("organi.dove.perTipo")}</Chip>}
               {p.ambiguous && <Chip tone="flag">{t("organi.dove.ambiguo")}</Chip>}
             </li>
           ))}
         </ul>
       )}
-      {u && u.open_steps > 0 && <p className="m-0 text-[12.5px]">{t("organi.dove.inAttesa", { count: u.open_steps })}</p>}
+      {u && u.open_steps > 0 && (
+        <p className="m-0 text-[12.5px]">{t("organi.dove.inAttesa", { count: u.open_steps })}</p>
+      )}
       <p className="m-0 text-[12.5px]">
         <Link to="/configurazione/chi-approva" className="text-accent underline" data-testid="organo-aggiungi-cancello">
           {t("organi.dove.aggiungi")}
@@ -129,7 +148,13 @@ function Riunisci({ group, onDone }: { group: GovBody[]; onDone: (message: strin
     <div className="flex flex-col gap-2 border-l-2 border-flag pl-3 text-[13px]">
       <p className="m-0">
         {t("organi.riunisci.doppi", { names: group.map((b) => `«${b.name}»`).join(", "), kind: group[0].kind_name })}{" "}
-        <button type="button" className="text-accent underline" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="organi-riunisci">
+        <button
+          type="button"
+          className="text-accent underline"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          data-testid="organi-riunisci"
+        >
           {t("organi.riunisci.apri")}
         </button>
       </p>
@@ -139,11 +164,13 @@ function Riunisci({ group, onDone }: { group: GovBody[]; onDone: (message: strin
             <label className="flex max-w-sm flex-col gap-1">
               <span className="label">{t("organi.riunisci.sposta")}</span>
               <Select className="field" value={source.id} onChange={(e) => setOther(e.target.value)}>
-                {group.filter((b) => b.id !== into).map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
+                {group
+                  .filter((b) => b.id !== into)
+                  .map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
               </Select>
             </label>
           )}
@@ -168,15 +195,34 @@ function Riunisci({ group, onDone }: { group: GovBody[]; onDone: (message: strin
           {p && (
             <div className="flex flex-col gap-1 text-[12.5px]" data-testid="riunisci-anteprima">
               <p className="m-0">
-                {t("organi.riunisci.anteprima", { from: source.name, into: target.name, members: p.members, groups: p.groups, meetings: p.meetings, bookings: p.bookings, proposals: p.proposals, steps: p.open_steps, rules: p.rules })}
+                {t("organi.riunisci.anteprima", {
+                  from: source.name,
+                  into: target.name,
+                  members: p.members,
+                  groups: p.groups,
+                  meetings: p.meetings,
+                  bookings: p.bookings,
+                  proposals: p.proposals,
+                  steps: p.open_steps,
+                  rules: p.rules,
+                })}
               </p>
-              {p.secretary && <p className="m-0 text-muted">{t("organi.riunisci.segretario", { into: target.name })}</p>}
-              {p.chair_instead && <p className="m-0 text-muted">{t("organi.riunisci.presidente", { name: p.chair_instead })}</p>}
+              {p.secretary && (
+                <p className="m-0 text-muted">{t("organi.riunisci.segretario", { into: target.name })}</p>
+              )}
+              {p.chair_instead && (
+                <p className="m-0 text-muted">{t("organi.riunisci.presidente", { name: p.chair_instead })}</p>
+              )}
               <p className="m-0 text-muted">{t("organi.riunisci.archivia", { from: source.name })}</p>
             </div>
           )}
           <div className="flex gap-2">
-            <button className="btn btn-primary touch-44" disabled={!p || run.isPending} onClick={() => run.mutate()} data-testid="riunisci-conferma">
+            <button
+              className="btn btn-primary touch-44"
+              disabled={!p || run.isPending}
+              onClick={() => run.mutate()}
+              data-testid="riunisci-conferma"
+            >
               {t("organi.riunisci.conferma")}
             </button>
             <button className="btn touch-44" onClick={() => setOpen(false)}>
@@ -195,7 +241,11 @@ export function ArchiviaOrgano({ body }: { body: GovBody }) {
   const t = useT();
   const qc = useQueryClient();
   const [ask, setAsk] = useState(false);
-  const usage = useQuery({ queryKey: ["bodies", "usage", body.id], queryFn: () => portfolioApi.bodyUsage(body.id), enabled: ask && !body.archived });
+  const usage = useQuery({
+    queryKey: ["bodies", "usage", body.id],
+    queryFn: () => portfolioApi.bodyUsage(body.id),
+    enabled: ask && !body.archived,
+  });
   const run = useMutation({
     mutationFn: () => portfolioApi.updateBody(body.id, { archived: !body.archived }),
     onSuccess: () => {
@@ -208,16 +258,30 @@ export function ArchiviaOrgano({ body }: { body: GovBody }) {
   return (
     <div className="flex flex-col gap-2" data-testid="organo-archivia">
       {!ask && (
-        <button type="button" className="touch-44 self-start text-[12.5px] text-accent underline" onClick={() => setAsk(true)} data-testid="organo-archivia-apri">
+        <button
+          type="button"
+          className="touch-44 self-start text-[12.5px] text-accent underline"
+          onClick={() => setAsk(true)}
+          data-testid="organo-archivia-apri"
+        >
           {body.archived ? t("organi.archivia.ripristina") : t("organi.archivia.archivia")}
         </button>
       )}
       {ask && (
-        <div role="alertdialog" aria-labelledby={`archivia-${body.id}`} className="flex max-w-2xl flex-col gap-2 border-l-[3px] border-flag pl-3" data-testid="organo-archivia-conferma">
+        <div
+          role="alertdialog"
+          aria-labelledby={`archivia-${body.id}`}
+          className="flex max-w-2xl flex-col gap-2 border-l-[3px] border-flag pl-3"
+          data-testid="organo-archivia-conferma"
+        >
           <p id={`archivia-${body.id}`} className="m-0 font-semibold">
-            {t(body.archived ? "organi.archivia.ripristinaTitolo" : "organi.archivia.archiviaTitolo", { name: body.name })}
+            {t(body.archived ? "organi.archivia.ripristinaTitolo" : "organi.archivia.archiviaTitolo", {
+              name: body.name,
+            })}
           </p>
-          <p className="m-0 text-[13px]">{t(body.archived ? "organi.archivia.ripristinaEffetto" : "organi.archivia.archiviaEffetto")}</p>
+          <p className="m-0 text-[13px]">
+            {t(body.archived ? "organi.archivia.ripristinaEffetto" : "organi.archivia.archiviaEffetto")}
+          </p>
           {!body.archived && rules.length > 0 && (
             <div className="text-[13px]" data-testid="organo-archivia-regole">
               <p className="m-0 font-semibold text-danger">{t("organi.archivia.regole", { count: rules.length })}</p>
@@ -233,7 +297,13 @@ export function ArchiviaOrgano({ body }: { body: GovBody }) {
           )}
           <ErrorNote error={run.error ?? usage.error} />
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn btn-primary touch-44" disabled={run.isPending} onClick={() => run.mutate()} data-testid="organo-archivia-conferma-si">
+            <button
+              type="button"
+              className="btn btn-primary touch-44"
+              disabled={run.isPending}
+              onClick={() => run.mutate()}
+              data-testid="organo-archivia-conferma-si"
+            >
               {body.archived ? t("organi.archivia.ripristina") : t("organi.archivia.archivia")}
             </button>
             <button type="button" className="btn touch-44" onClick={() => setAsk(false)}>

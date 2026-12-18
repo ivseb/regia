@@ -10,7 +10,8 @@ export default {
   "errors.access.self_review": "Nobody reviews their own access: the item goes to another reviewer.",
   "errors.access.already_applied": "The revocation has already taken effect: the decision can't change.",
   "errors.access.gone": "The access is already gone.",
-  "errors.validation.access.account_invalid": "The account at row {row} has no identifier or has fields that are too long.",
+  "errors.validation.access.account_invalid":
+    "The account at row {row} has no identifier or has fields that are too long.",
   "errors.validation.access.application": "No such application in the catalog.",
   "errors.validation.access.bad_date": "Invalid date: use YYYY-MM-DD.",
   "errors.validation.access.controls": "At most 50 controls.",
@@ -22,11 +23,13 @@ export default {
   "errors.validation.access.evidence_days": "Evidence validity goes from 1 to 1095 days.",
   "errors.validation.access.expiry_past": "The expiry must be in the future.",
   "errors.validation.access.expiry_too_far": "The expiry can be at most five years away.",
-  "errors.validation.access.import_empty": "An empty full import would remove every account: use “additions and changes only” or check the file.",
+  "errors.validation.access.import_empty":
+    "An empty full import would remove every account: use “additions and changes only” or check the file.",
   "errors.validation.access.import_mode": "Invalid import mode.",
   "errors.validation.access.items": "Choose between 1 and 5000 items.",
   "errors.validation.access.kind": "Choose what to review: Regia or the applications.",
-  "errors.validation.access.launched": "Scope and reviewers are chosen before launching: now reassign the items instead.",
+  "errors.validation.access.launched":
+    "Scope and reviewers are chosen before launching: now reassign the items instead.",
   "errors.validation.access.no_accounts": "The application {application} has no imported accounts: import them first.",
   "errors.validation.access.no_applications": "Choose at least one application.",
   "errors.validation.access.no_parts": "Choose what to review.",
@@ -48,7 +51,8 @@ export default {
   "errors.validation.audit.finding_closed": "The finding is already closed.",
   "errors.validation.audit.framework_unknown": "The framework does not exist.",
   "errors.validation.audit.no_assignee": "The control has no owner: say who to ask for the evidence.",
-  "errors.validation.audit.note_required": "Write a note: it is needed for a non-compliant or to-clarify outcome and to close a finding.",
+  "errors.validation.audit.note_required":
+    "Write a note: it is needed for a non-compliant or to-clarify outcome and to close a finding.",
   "errors.validation.audit.outcome_invalid": "Outcome not allowed: compliant, non-compliant or to clarify.",
   "errors.validation.audit.period_invalid": "The end of the period is before the start.",
   "errors.validation.audit.plan_required": "Write the action plan.",
@@ -59,24 +63,33 @@ export default {
   "errors.validation.audit.severity_invalid": "Severity not allowed: low, medium, high or critical.",
 
   "errors.validation.chi_approva.if_invalid": "Rule {rule} has a condition that cannot be understood: {error}",
-  "errors.validation.chi_approva.if_order": "Rule {rule} never applies: an earlier rule without a condition already covers every case. Put it last.",
+  "errors.validation.chi_approva.if_order":
+    "Rule {rule} never applies: an earlier rule without a condition already covers every case. Put it last.",
   "errors.validation.chi_approva.if_uncovered": "The last rule must apply to everything else: remove its condition.",
 
-  "errors.validation.chi_approva.independent": "For independent review choose a project phase step requiring one signature from people, groups or roles.",
-  "errors.approval.policy_changed": "Someone else changed who approves while you were working: reload the page and make your change again.",
+  "errors.validation.chi_approva.independent":
+    "For independent review choose a project phase step requiring one signature from people, groups or roles.",
+  "errors.approval.policy_changed":
+    "Someone else changed who approves while you were working: reload the page and make your change again.",
   "errors.validation.chi_approva.rules_count": "Between 1 and {max} thresholds are needed.",
   "errors.validation.chi_approva.no_thresholds": "No thresholds here: a single list of steps always applies.",
-  "errors.validation.chi_approva.threshold_kind": "Threshold {rule}: thresholds here are written on another value (the amount or the risk level).",
+  "errors.validation.chi_approva.threshold_kind":
+    "Threshold {rule}: thresholds here are written on another value (the amount or the risk level).",
   "errors.validation.chi_approva.threshold_empty": "Threshold {rule}: no value triggers it.",
   "errors.validation.chi_approva.no_steps": "Threshold {rule}: at least one approval step is needed.",
   "errors.validation.chi_approva.too_many_steps": "Threshold {rule}: at most {max} steps.",
-  "errors.validation.chi_approva.step_empty": "Threshold {rule}, step {step}: choose 1 to {max} people, roles or bodies.",
-  "errors.validation.chi_approva.approver_choice": "Threshold {rule}, step {step}: each approver is a person, a role or a body.",
+  "errors.validation.chi_approva.step_empty":
+    "Threshold {rule}, step {step}: choose 1 to {max} people, roles or bodies.",
+  "errors.validation.chi_approva.approver_choice":
+    "Threshold {rule}, step {step}: each approver is a person, a role or a body.",
   "errors.validation.chi_approva.role_unknown": "Threshold {rule}, step {step}: the role “{role}” no longer exists.",
   "errors.validation.chi_approva.body_unknown": "Threshold {rule}, step {step}: no active body “{body}”.",
-  "errors.validation.chi_approva.member_unknown": "Threshold {rule}, step {step}: the chosen person is missing or not active.",
-  "errors.validation.chi_approva.threshold_order": "Threshold {rule} never applies: the ones before already cover its values. Put them in increasing order.",
-  "errors.validation.chi_approva.uncovered": "Some values have no threshold: the last one must cover everything else (“Above”).",
+  "errors.validation.chi_approva.member_unknown":
+    "Threshold {rule}, step {step}: the chosen person is missing or not active.",
+  "errors.validation.chi_approva.threshold_order":
+    "Threshold {rule} never applies: the ones before already cover its values. Put them in increasing order.",
+  "errors.validation.chi_approva.uncovered":
+    "Some values have no threshold: the last one must cover everything else (“Above”).",
   "errors.validation.chi_approva.outcome_phase": "The stage “{phase}” does not exist in the process.",
   "errors.validation.chi_approva.stage_not_creatable": "This approval flow cannot be created here ({stage}).",
 
@@ -92,14 +105,21 @@ export default {
   "errors.validation.problems.already_linked": "This work is already linked to the problem.",
   "errors.validation.problems.unlink_not_work": "Only the link to a piece of work can be removed.",
   "errors.validation.grc.evidence_auto_locked": "Automatic evidence cannot be edited: whoever sends it sends it again.",
-  "errors.validation.grc.evidence_signed_locked": "The evidence is already approved and signed: revoke it and upload the right one.",
+  "errors.validation.grc.evidence_signed_locked":
+    "The evidence is already approved and signed: revoke it and upload the right one.",
   "errors.validation.grc.evidence_closed_locked": "Rejected or revoked evidence cannot be edited: upload new evidence.",
   "errors.validation.grc.evidence_nothing": "Nothing changed.",
-  "errors.validation.audit.control_has_work": { one: "{count} control already has samples, reviews, requests or findings: it cannot be removed from the engagement.", other: "{count} controls already have samples, reviews, requests or findings: they cannot be removed from the engagement." },
+  "errors.validation.audit.control_has_work": {
+    one: "{count} control already has samples, reviews, requests or findings: it cannot be removed from the engagement.",
+    other:
+      "{count} controls already have samples, reviews, requests or findings: they cannot be removed from the engagement.",
+  },
   "errors.validation.audit.nothing_changed": "Nothing changed.",
 
-  "errors.admin.escalation": "Not allowed: it needs permissions you don't have. You can only grant (and remove) roles you hold.",
-  "errors.group.idp_managed": "The group is governed by the company IdP: membership is changed in the IdP, not in Regia.",
+  "errors.admin.escalation":
+    "Not allowed: it needs permissions you don't have. You can only grant (and remove) roles you hold.",
+  "errors.group.idp_managed":
+    "The group is governed by the company IdP: membership is changed in the IdP, not in Regia.",
   "errors.idp.group_scim": "The group comes from SCIM: the IdP removes it.",
   "errors.idp.mapping_exists": "The mapping already exists.",
   "errors.scim.too_many_tokens": "At most 5 active SCIM tokens: revoke one.",
@@ -122,11 +142,15 @@ export default {
   "errors.validation.privacy.notified_future": "The notification can't be in the future.",
 
   // Errors of the manageable project pages: request removed, deliverable edited, epic linked, document author.
-  "errors.validation.projects.request_origin_started": "Request {request} started the project and {count} work packages created from its impacts are already under way: it cannot be removed.",
-  "errors.validation.projects.item_has_proofs": "There are progress claims or delivered deliverables: it cannot be deleted, cancel it from the header.",
-  "errors.validation.projects.deliverable_edit_status": "Only a deliverable that is still to be delivered can be edited.",
+  "errors.validation.projects.request_origin_started":
+    "Request {request} started the project and {count} work packages created from its impacts are already under way: it cannot be removed.",
+  "errors.validation.projects.item_has_proofs":
+    "There are progress claims or delivered deliverables: it cannot be deleted, cancel it from the header.",
+  "errors.validation.projects.deliverable_edit_status":
+    "Only a deliverable that is still to be delivered can be edited.",
   "errors.validation.work.epic_already_here": "Epic {epic} already belongs to this work package.",
-  "errors.validation.work.epic_other_wp": "Epic {epic} already belongs to work package {work_package}: detach it from there first.",
+  "errors.validation.work.epic_other_wp":
+    "Epic {epic} already belongs to work package {work_package}: detach it from there first.",
   "errors.validation.work.epic_has_parent": "Epic {epic} already depends on {parent}.",
   "errors.validation.work.epic_detach_impact": "Epic {epic} comes from the request's impact: it cannot be detached.",
   "errors.validation.work.epic_confidential": "A confidential item cannot be linked: ask the administrator.",
@@ -136,7 +160,8 @@ export default {
   "errors.validation.pianodoc.author_group": "The group does not exist.",
 
   "errors.quattro_occhi.closed": "The change has already been decided or withdrawn.",
-  "errors.quattro_occhi.stale": "The object changed after this change was prepared, so it is no longer valid. Prepare it again.",
+  "errors.quattro_occhi.stale":
+    "The object changed after this change was prepared, so it is no longer valid. Prepare it again.",
   "errors.validation.quattro_occhi.kind": "This sensitive change does not exist.",
   "errors.validation.quattro_occhi.payload": "The proposal cannot be read. Prepare it again.",
 
@@ -148,20 +173,26 @@ export default {
   "errors.validation.confidential_inherited": "The confidentiality comes from the parent request: change it there.",
   "errors.validation.group_not_found": "The group you chose doesn't exist.",
 
-  "errors.validation.stakeholders.not_appointer": "Only the people named in the role's configuration (and the administrator) can assign this role.",
+  "errors.validation.stakeholders.not_appointer":
+    "Only the people named in the role's configuration (and the administrator) can assign this role.",
 
   // Errors of the role editor on the card (internal/api/stakeholders.go).
   "errors.validation.stakeholder_holder": "Choose a person or a group.",
-  "errors.validation.stakeholder_confidential": "The request has restricted access and the person you chose does not see it: add them to «Who sees it» first.",
+  "errors.validation.stakeholder_confidential":
+    "The request has restricted access and the person you chose does not see it: add them to «Who sees it» first.",
 
   "errors.validation.delegation.self": "You can't be your own substitute: choose someone else.",
   "errors.validation.delegation.member_inactive": "{name} is not active in Regia: choose someone else.",
-  "errors.validation.delegation.not_eligible": "{name} can't be a substitute: they only use the portal, are an auditor or are a service account.",
+  "errors.validation.delegation.not_eligible":
+    "{name} can't be a substitute: they only use the portal, are an auditor or are a service account.",
   "errors.validation.delegation.dates": "The last day comes before the first: check the dates.",
   "errors.validation.delegation.past": "The period is already over: choose dates from today onwards.",
   "errors.validation.delegation.too_long": "The period is too long: one year at most ({max} days).",
-  "errors.validation.delegation.overlap": "There is already a substitute on those days: {name}, from {from} to {to}. Revoke it or change the dates.",
-  "errors.validation.delegation.cycle": "{name} is away from {from} to {to} and their substitute is the very person now going away: two people can't substitute for each other in the same period.",
-  "errors.validation.delegation.chain": "{name} is away from {from} to {to} ({substitute} substitutes for them): choose someone else or change the dates.",
+  "errors.validation.delegation.overlap":
+    "There is already a substitute on those days: {name}, from {from} to {to}. Revoke it or change the dates.",
+  "errors.validation.delegation.cycle":
+    "{name} is away from {from} to {to} and their substitute is the very person now going away: two people can't substitute for each other in the same period.",
+  "errors.validation.delegation.chain":
+    "{name} is away from {from} to {to} ({substitute} substitutes for them): choose someone else or change the dates.",
   "errors.validation.delegation.ended": "This substitution is already over: there is nothing to revoke.",
 } satisfies Translation<typeof it>;

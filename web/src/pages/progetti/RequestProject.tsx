@@ -20,7 +20,8 @@ export function RequestProjectBanner({ refKey }: { refKey: string }) {
   const q = useQuery({ queryKey: projectKeys.ofRequest(refKey), queryFn: () => projectsApi.ofRequest(refKey) });
   const [asking, setAsking] = useState(false);
   const create = useInvioUnico({
-    mutationFn: (roles: { manager_id?: string; business_owner_id?: string }) => ruoliApi.projectFromRequest(refKey, roles),
+    mutationFn: (roles: { manager_id?: string; business_owner_id?: string }) =>
+      ruoliApi.projectFromRequest(refKey, roles),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: projectKeys.ofRequest(refKey) });
       qc.invalidateQueries({ queryKey: projectKeys.list });
@@ -32,11 +33,25 @@ export function RequestProjectBanner({ refKey }: { refKey: string }) {
   if (project && q.data.cancelled) return <RequestProjectBorn refKey={refKey} />;
   if (project) {
     return (
-      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-l-2 border-accent pl-3" data-testid="progetto-della-richiesta">
+      <div
+        className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-l-2 border-accent pl-3"
+        data-testid="progetto-della-richiesta"
+      >
         <p className="m-0">
-          <Trans k="progetti.request.is" slots={{ key: <span className="font-mono text-[12px] font-semibold">{project.key}</span>, title: project.title }} />
+          <Trans
+            k="progetti.request.is"
+            slots={{
+              key: <span className="font-mono text-[12px] font-semibold">{project.key}</span>,
+              title: project.title,
+            }}
+          />
         </p>
-        <Link to="/e/$key" params={{ key: project.key }} search={{ scheda: "piano" }} className="touch-44 inline-flex items-center text-accent underline">
+        <Link
+          to="/e/$key"
+          params={{ key: project.key }}
+          search={{ scheda: "piano" }}
+          className="touch-44 inline-flex items-center text-accent underline"
+        >
           {t("progetti.request.open")}
         </Link>
       </div>
@@ -46,7 +61,12 @@ export function RequestProjectBanner({ refKey }: { refKey: string }) {
     return (
       <div className="mb-3 flex flex-wrap items-center gap-3 border-l-2 border-accent pl-3">
         {asking ? (
-          <CreateForm refKey={refKey} pending={create.isPending} onCancel={() => setAsking(false)} onCreate={(roles) => create.mutate(roles)} />
+          <CreateForm
+            refKey={refKey}
+            pending={create.isPending}
+            onCancel={() => setAsking(false)}
+            onCreate={(roles) => create.mutate(roles)}
+          />
         ) : (
           <>
             <button type="button" className="btn btn-primary" onClick={() => setAsking(true)}>
@@ -68,7 +88,11 @@ export function RequestProjectBanner({ refKey }: { refKey: string }) {
  */
 export function RequestProjectBorn({ refKey }: { refKey: string }) {
   const t = useT();
-  const q = useQuery({ queryKey: projectKeys.ofRequest(refKey), queryFn: () => projectsApi.ofRequest(refKey), retry: false });
+  const q = useQuery({
+    queryKey: projectKeys.ofRequest(refKey),
+    queryFn: () => projectsApi.ofRequest(refKey),
+    retry: false,
+  });
   const project = q.data?.project;
   if (!project) return null;
   // Annullato: non è più il progetto che porta avanti la richiesta. Una riga lo dice, senza il pulsante in evidenza.
@@ -76,7 +100,9 @@ export function RequestProjectBorn({ refKey }: { refKey: string }) {
     return (
       <p className="m-0 max-w-3xl text-[13px] text-muted" data-testid="progetto-annullato">
         {t("ondata.annullato.born", { key: project.key })}{" "}
-        <Link to="/e/$key" params={{ key: project.key }} className="text-accent underline">{t("ondata.compiti.c.request.openProject")}</Link>
+        <Link to="/e/$key" params={{ key: project.key }} className="text-accent underline">
+          {t("ondata.compiti.c.request.openProject")}
+        </Link>
       </p>
     );
   }
@@ -98,7 +124,17 @@ export function RequestProjectBorn({ refKey }: { refKey: string }) {
 }
 
 /** Il PM e il referente di business del nuovo progetto. */
-function CreateForm({ refKey, pending, onCancel, onCreate }: { refKey: string; pending: boolean; onCancel: () => void; onCreate: (r: { manager_id?: string; business_owner_id?: string }) => void }) {
+function CreateForm({
+  refKey,
+  pending,
+  onCancel,
+  onCreate,
+}: {
+  refKey: string;
+  pending: boolean;
+  onCancel: () => void;
+  onCreate: (r: { manager_id?: string; business_owner_id?: string }) => void;
+}) {
   const t = useT();
   const me = useMe();
   const meId = me.data?.active_tenant?.member_id ?? "";
@@ -122,7 +158,13 @@ function CreateForm({ refKey, pending, onCancel, onCreate }: { refKey: string; p
       <span className="font-semibold">{t("ruoli.create.title")}</span>
       <label className="flex flex-col gap-1">
         <span className="label">{t("ruoli.create.pm")}</span>
-        <EntitySelect kind="member" value={pmValue} hints={reqPM?.member_id ? { [reqPM.member_id]: reqPM.name } : undefined} aria-label={t("ruoli.create.pm")} onChange={(v: string) => setPm(v)} />
+        <EntitySelect
+          kind="member"
+          value={pmValue}
+          hints={reqPM?.member_id ? { [reqPM.member_id]: reqPM.name } : undefined}
+          aria-label={t("ruoli.create.pm")}
+          onChange={(v: string) => setPm(v)}
+        />
         <span className="text-[12px] text-muted">{t("ruoli.create.pmHelp")}</span>
       </label>
       <div className="flex flex-col gap-1">
@@ -131,7 +173,13 @@ function CreateForm({ refKey, pending, onCancel, onCreate }: { refKey: string; p
           <span className="text-[13px]">{t("ruoli.create.boInherited", { name: reqBO.name })}</span>
         ) : (
           <>
-            <EntitySelect kind="member" value={bo} noneLabel={t("ruoli.create.boNone")} aria-label={t("ruoli.create.bo")} onChange={(v: string) => setBo(v)} />
+            <EntitySelect
+              kind="member"
+              value={bo}
+              noneLabel={t("ruoli.create.boNone")}
+              aria-label={t("ruoli.create.bo")}
+              onChange={(v: string) => setBo(v)}
+            />
             <span className="text-[12px] text-muted">{t("ruoli.create.boHelp")}</span>
           </>
         )}

@@ -12,11 +12,13 @@ export default {
 
   "comitati.seduta.modifica": "Edit",
   "comitati.seduta.modificaTitolo": "Meeting date, time and place",
-  "comitati.seduta.modificaAiuto": "Agenda and attendance stay as they are. The requests on the agenda record the change in their history.",
+  "comitati.seduta.modificaAiuto":
+    "Agenda and attendance stay as they are. The requests on the agenda record the change in their history.",
   "comitati.seduta.salva": "Save changes",
   "comitati.seduta.lascia": "Leave as is",
   "comitati.seduta.inizia": "Start the meeting",
-  "comitati.seduta.iniziaDomanda": "Start the meeting now? From then on attendance and decisions are recorded, and the meeting cannot go back to scheduled.",
+  "comitati.seduta.iniziaDomanda":
+    "Start the meeting now? From then on attendance and decisions are recorded, and the meeting cannot go back to scheduled.",
   "comitati.seduta.iniziaConferma": "Yes, start the meeting",
   "comitati.seduta.nonOra": "Not now",
   "comitati.seduta.annulla": "Cancel the meeting…",
@@ -45,10 +47,12 @@ export default {
   "comitati.correggi.rettificata": "rectified",
   "comitati.correggi.storiaTitolo": "Corrections of the decision",
   "comitati.correggi.storia.correction": "Corrected by {by} on {when}: it was “{from}”, now “{to}”. Why: {reason}",
-  "comitati.correggi.storia.rectification": "Rectified after the minutes by {by} on {when}: now “{to}”, in the minutes “{from}”. Why: {reason}",
+  "comitati.correggi.storia.rectification":
+    "Rectified after the minutes by {by} on {when}: now “{to}”, in the minutes “{from}”. Why: {reason}",
 
   "comitati.condizioni.titolo": "Conditions",
-  "comitati.condizioni.aiuto": "Each one becomes an item to follow up, with who must meet it and the due date. Without an owner it goes to whoever asked for the approval.",
+  "comitati.condizioni.aiuto":
+    "Each one becomes an item to follow up, with who must meet it and the due date. Without an owner it goes to whoever asked for the approval.",
   "comitati.condizioni.testo": "Condition {n}",
   "comitati.condizioni.responsabile": "Who meets it",
   "comitati.condizioni.chiHaChiesto": "Whoever asked for the approval",
@@ -56,7 +60,8 @@ export default {
   "comitati.condizioni.aggiungi": "Add a condition",
   "comitati.condizioni.togli": "Remove",
   "comitati.condizioni.togliN": "Remove condition {n}",
-  "comitati.condizioni.unaPerRiga": "One condition per line: each one becomes an item to follow up, owned by whoever asked for the approval.",
+  "comitati.condizioni.unaPerRiga":
+    "One condition per line: each one becomes an item to follow up, owned by whoever asked for the approval.",
   "comitati.condizioni.elenco": "Conditions to meet",
   "comitati.condizioni.conteggio": { one: "{met} of {count} met", other: "{met} of {count} met" },
   "comitati.condizioni.di": "owned by {name}",
@@ -83,6 +88,8 @@ export default {
   "comitati.storia.condizioneRiaperta": "reopened the condition “{condition}”",
   "comitati.storia.sedutaSpostata": "moved the {body} meeting to {when}",
   "comitati.storia.sedutaAnnullata": "cancelled the {body} meeting of {when}, reason “{reason}”",
-  "comitati.storia.decisioneCorretta": "corrected the {body} decision in the meeting of {when}: now {outcome}, reason “{reason}”",
-  "comitati.storia.decisioneRettificata": "rectified after the minutes the {body} decision in the meeting of {when}: now {outcome}, reason “{reason}”",
+  "comitati.storia.decisioneCorretta":
+    "corrected the {body} decision in the meeting of {when}: now {outcome}, reason “{reason}”",
+  "comitati.storia.decisioneRettificata":
+    "rectified after the minutes the {body} decision in the meeting of {when}: now {outcome}, reason “{reason}”",
 } satisfies Translation<typeof it>;

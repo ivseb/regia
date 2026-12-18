@@ -23,7 +23,15 @@ export function parseFactValues(raw: string): unknown[] {
  * Il questionario come lo vede chi compila, con risposte e dati dell'elemento simulati:
  * mostra cosa compare, il punteggio, l'esito proposto e i requisiti generati. Nulla si salva.
  */
-export function Preview({ def, outcomes, facts: known }: { def: QDefinition; outcomes: ReviewOutcome[]; facts: FactInfo[] }) {
+export function Preview({
+  def,
+  outcomes,
+  facts: known,
+}: {
+  def: QDefinition;
+  outcomes: ReviewOutcome[];
+  facts: FactInfo[];
+}) {
   const t = useT();
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [factText, setFactText] = useState<Record<string, string>>({});
@@ -44,7 +52,12 @@ export function Preview({ def, outcomes, facts: known }: { def: QDefinition; out
       if (!fv?.length) continue;
       if (q.type === "yes_no" && typeof fv[0] === "boolean") out[q.key] = fv[0];
       else if (q.type === "single") {
-        const o = q.options?.find((o) => fv.some((x) => String(x).toLowerCase() === o.value.toLowerCase() || String(x).toLowerCase() === o.label.toLowerCase()));
+        const o = q.options?.find((o) =>
+          fv.some(
+            (x) =>
+              String(x).toLowerCase() === o.value.toLowerCase() || String(x).toLowerCase() === o.label.toLowerCase(),
+          ),
+        );
         if (o) out[q.key] = o.value;
       } else if ((q.type === "number" || q.type === "scale") && typeof fv[0] === "number") out[q.key] = fv[0];
       else if (q.type === "text") out[q.key] = fv.map(String).join(", ");
@@ -92,14 +105,26 @@ export function Preview({ def, outcomes, facts: known }: { def: QDefinition; out
       <div className="flex flex-col gap-2 border-t border-hair pt-4">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[12.5px]">
           <span className="tabular">
-            {t("configurazione.qEditor.preview.summary", { answered: evaluation.answered, total: evaluation.total, missing: evaluation.missing.length })}
+            {t("configurazione.qEditor.preview.summary", {
+              answered: evaluation.answered,
+              total: evaluation.total,
+              missing: evaluation.missing.length,
+            })}
             {hidden > 0 ? t("configurazione.qEditor.preview.hidden", { count: hidden }) : ""}
           </span>
           <span className="flex flex-wrap gap-x-3">
-            <button type="button" className="text-accent hover:underline" onClick={() => setAnswers(extremeAnswers(def))}>
+            <button
+              type="button"
+              className="text-accent hover:underline"
+              onClick={() => setAnswers(extremeAnswers(def))}
+            >
               {t("configurazione.qPreview.risposteMigliori")}
             </button>
-            <button type="button" className="text-accent hover:underline" onClick={() => setAnswers(extremeAnswers(def, true))}>
+            <button
+              type="button"
+              className="text-accent hover:underline"
+              onClick={() => setAnswers(extremeAnswers(def, true))}
+            >
               {t("configurazione.qPreview.rispostePeggiori")}
             </button>
             <button type="button" className="text-muted underline" onClick={() => setAnswers({})}>
@@ -126,10 +151,17 @@ export function Preview({ def, outcomes, facts: known }: { def: QDefinition; out
           meta={Object.fromEntries(
             Object.keys(values)
               .filter((k) => !(k in answers))
-              .map((k) => [k, { value: values[k], by: null, at: new Date().toISOString(), source: "prefill" as const }]),
+              .map((k) => [
+                k,
+                { value: values[k], by: null, at: new Date().toISOString(), source: "prefill" as const },
+              ]),
           )}
           canAnswer={() => true}
-          sectionAside={(s) => (s.filled_by === "team" ? <span className="text-[12.5px] text-muted">{t("configurazione.qPreview.laCompilaSoloIl")}</span> : null)}
+          sectionAside={(s) =>
+            s.filled_by === "team" ? (
+              <span className="text-[12.5px] text-muted">{t("configurazione.qPreview.laCompilaSoloIl")}</span>
+            ) : null
+          }
           onChange={(k, v) => setAnswers((a) => ({ ...a, [k]: v }))}
         />
       </div>

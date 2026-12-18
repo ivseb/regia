@@ -5,18 +5,23 @@ export default {
   "pianodoc.nav.plan": "Piano documentale",
   "pianodoc.nav.templates": "Modelli di piano",
   "pianodoc.indice.plan.t": "Piano documentale dei progetti",
-  "pianodoc.indice.plan.d": "Quali documenti servono a un progetto secondo i suoi dati, chi li scrive e chi li approva.",
-  "pianodoc.indice.plan.k": "documenti richiesti piano documentale progetto deliverable approvatore autore cancello fase fascicolo",
+  "pianodoc.indice.plan.d":
+    "Quali documenti servono a un progetto secondo i suoi dati, chi li scrive e chi li approva.",
+  "pianodoc.indice.plan.k":
+    "documenti richiesti piano documentale progetto deliverable approvatore autore cancello fase fascicolo",
   "pianodoc.indice.tpl.t": "Modelli di piano dei progetti",
-  "pianodoc.indice.tpl.d": "Le fasi di partenza di un progetto, con il cancello fase per fase: aggiungi quelle del tuo ciclo di vita.",
+  "pianodoc.indice.tpl.d":
+    "Le fasi di partenza di un progetto, con il cancello fase per fase: aggiungi quelle del tuo ciclo di vita.",
   "pianodoc.indice.tpl.k": "modelli piano fasi cancello ciclo di vita sdlc cascata progetto",
 
   "pianodoc.config.path": "Configurazione · Progetti",
   "pianodoc.config.title": "Piano documentale",
-  "pianodoc.config.intro": "Ogni riga è un documento che un progetto deve avere quando i suoi dati rispettano la condizione. Il progetto riceve da solo la pagina, con l'autore e, se c'è, l'approvatore; il cancello della fase aspetta i documenti.",
+  "pianodoc.config.intro":
+    "Ogni riga è un documento che un progetto deve avere quando i suoi dati rispettano la condizione. Il progetto riceve da solo la pagina, con l'autore e, se c'è, l'approvatore; il cancello della fase aspetta i documenti.",
   "pianodoc.config.rows": "Documenti richiesti",
   "pianodoc.config.emptyTitle": "Nessun documento richiesto",
-  "pianodoc.config.emptyText": "Aggiungi una riga o importa un pacchetto: i progetti non avranno documenti finché il piano è vuoto.",
+  "pianodoc.config.emptyText":
+    "Aggiungi una riga o importa un pacchetto: i progetti non avranno documenti finché il piano è vuoto.",
   "pianodoc.config.add": "Aggiungi un documento",
   "pianodoc.config.save": "Salva",
   "pianodoc.config.saved": "Salvato.",
@@ -29,7 +34,8 @@ export default {
   "pianodoc.settings.gate": "Cancello di fase",
   "pianodoc.settings.gateBlock": "Blocca finché mancano documenti",
   "pianodoc.settings.gateWarn": "Avvisa ma lascia passare",
-  "pianodoc.settings.gateHelp": "Con il blocco, il cancello di una fase non si chiude finché i documenti di quella fase e delle precedenti non sono pronti. Con l'avviso, il passaggio resta possibile e nello storico compare una nota.",
+  "pianodoc.settings.gateHelp":
+    "Con il blocco, il cancello di una fase non si chiude finché i documenti di quella fase e delle precedenti non sono pronti. Con l'avviso, il passaggio resta possibile e nello storico compare una nota.",
   "pianodoc.row.name": "Nome del documento",
   "pianodoc.row.key": "Chiave",
   "pianodoc.row.condition": "Serve quando",
@@ -41,11 +47,13 @@ export default {
   "pianodoc.row.reviewerRole": "Revisore: ruolo",
   "pianodoc.row.approverRole": "Approvatore: ruolo",
   "pianodoc.row.approverGroup": "Approvatore: gruppo",
-  "pianodoc.row.approverHelp": "L'approvatore è facoltativo: senza, il documento è finito quando l'autore lo segna completo.",
+  "pianodoc.row.approverHelp":
+    "L'approvatore è facoltativo: senza, il documento è finito quando l'autore lo segna completo.",
   "pianodoc.row.groupMissing": "{name} (gruppo che non esiste più)",
   "pianodoc.row.groupOf": "un membro del gruppo {name}",
   "pianodoc.row.and": " e ",
-  "pianodoc.row.signers": "Firmano: {who}. Ruolo e gruppo si sommano: diventano tutti approvatori del documento, e se basta una firma o servono tutte lo dice «Chi approva».",
+  "pianodoc.row.signers":
+    "Firmano: {who}. Ruolo e gruppo si sommano: diventano tutti approvatori del documento, e se basta una firma o servono tutte lo dice «Chi approva».",
   "pianodoc.row.archived": "Archiviata: non si applica più ai progetti",
   "pianodoc.row.none": "Nessuno",
   "pianodoc.row.up": "Sposta su {name}",
@@ -53,7 +61,8 @@ export default {
   "pianodoc.row.remove": "Togli {name}",
 
   "pianodoc.tpl.title": "Modelli di piano",
-  "pianodoc.tpl.intro": "Le fasi di partenza di un progetto nuovo. I quattro modelli di sistema non si cambiano; qui aggiungi i tuoi.",
+  "pianodoc.tpl.intro":
+    "Le fasi di partenza di un progetto nuovo. I quattro modelli di sistema non si cambiano; qui aggiungi i tuoi.",
   "pianodoc.tpl.system": "di sistema",
   "pianodoc.tpl.archived": "archiviato",
   "pianodoc.tpl.legend": "Il rombo indica una fase con il cancello.",
@@ -72,8 +81,12 @@ export default {
   "pianodoc.tpl.cancel": "Annulla",
 
   "pianodoc.scheda.title": "Piano documentale",
-  "pianodoc.scheda.noSpace": "Non c'è uno spazio di documentazione dove scrivere i documenti: chiedi a chi amministra di indicarne uno.",
-  "pianodoc.scheda.missing": { one: "Manca {count} documento da completare.", other: "Mancano {count} documenti da completare." },
+  "pianodoc.scheda.noSpace":
+    "Non c'è uno spazio di documentazione dove scrivere i documenti: chiedi a chi amministra di indicarne uno.",
+  "pianodoc.scheda.missing": {
+    one: "Manca {count} documento da completare.",
+    other: "Mancano {count} documenti da completare.",
+  },
   "pianodoc.scheda.allDone": "Tutti i documenti richiesti sono pronti.",
   "pianodoc.scheda.author": "autore {name}",
   "pianodoc.scheda.approvers": "approvano {names}",
@@ -88,8 +101,10 @@ export default {
   "pianodoc.status.approved": "Approvato",
   "pianodoc.status.completed": "Completo",
   "pianodoc.status.cancelled": "Non richiesto",
-  "pianodoc.variant.finished": "Il campo chiede il processo «{process}», ma il progetto è già concluso: resta nel processo di prima.",
-  "pianodoc.variant.noPhase": "Il campo chiede il processo «{process}», ma non ha una fase corrispondente a «{phase}»: il progetto resta nel processo di prima.",
+  "pianodoc.variant.finished":
+    "Il campo chiede il processo «{process}», ma il progetto è già concluso: resta nel processo di prima.",
+  "pianodoc.variant.noPhase":
+    "Il campo chiede il processo «{process}», ma non ha una fase corrispondente a «{phase}»: il progetto resta nel processo di prima.",
 
   "pianodoc.history.required": "Documento richiesto dal piano: {document}",
   "pianodoc.history.required_again": "Documento di nuovo richiesto dal piano: {document}",
@@ -126,5 +141,6 @@ export default {
   "pianodoc.scheda.remind": "Sollecita",
   "pianodoc.scheda.remindAria": "Sollecita l'autore di «{name}»",
   "pianodoc.scheda.reminded": "Avviso mandato a {who}: un nuovo sollecito si può fare tra un giorno.",
-  "pianodoc.scheda.remindedNone": "Nessun avviso è partito: {who} ha silenziato questo tipo di avvisi o non può leggere il documento.",
+  "pianodoc.scheda.remindedNone":
+    "Nessun avviso è partito: {who} ha silenziato questo tipo di avvisi o non può leggere il documento.",
 } satisfies Source;

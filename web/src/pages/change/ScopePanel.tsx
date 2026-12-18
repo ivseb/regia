@@ -6,7 +6,8 @@ import { useT } from "../../i18n/react";
 import { fmtDateTime } from "../../i18n/format";
 import { ErrorNote } from "../../ui";
 
-const key = (r: ScopeTarget) => [r.application, r.title, r.service, r.version, r.digest, r.environment].filter(Boolean).join(" · ");
+const key = (r: ScopeTarget) =>
+  [r.application, r.title, r.service, r.version, r.digest, r.environment].filter(Boolean).join(" · ");
 function Targets({ rows }: { rows: ScopeTarget[] }) {
   const t = useT();
   const page = useFilteredPages(rows, (r) => [key(r)], 5);
@@ -41,7 +42,9 @@ export function ScopePanel({ c, cab = false }: { c: ChangeView; cab?: boolean })
       cache.setQueryData(["change", c.key], v);
       void cache.invalidateQueries({
         predicate: (q) =>
-          ["element", "inbox", "change-calendar", "change-register", "cab-file", "approvals", "cab-inbox"].includes(String(q.queryKey[0])),
+          ["element", "inbox", "change-calendar", "change-register", "cab-file", "approvals", "cab-inbox"].includes(
+            String(q.queryKey[0]),
+          ),
       });
       choose(undefined);
       setReason("");
@@ -125,7 +128,13 @@ export function ScopePanel({ c, cab = false }: { c: ChangeView; cab?: boolean })
             <>
               <label className="flex w-full flex-col gap-1">
                 {t(confirm ? "scala.scope.confirm" : "scala.scope.reset")} · {t("scala.scope.reason")}
-                <textarea className="field" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+                <textarea
+                  className="field"
+                  rows={2}
+                  maxLength={500}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                />
               </label>
               <button
                 type="button"
@@ -135,7 +144,12 @@ export function ScopePanel({ c, cab = false }: { c: ChangeView; cab?: boolean })
               >
                 {t("scala.scope.save")}
               </button>
-              <button type="button" className="btn touch-44" disabled={save.isPending} onClick={() => choose(undefined)}>
+              <button
+                type="button"
+                className="btn touch-44"
+                disabled={save.isPending}
+                onClick={() => choose(undefined)}
+              >
                 {t("scala.scope.back")}
               </button>
               <ErrorNote error={save.error} />

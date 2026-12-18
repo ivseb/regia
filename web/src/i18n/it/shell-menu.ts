@@ -10,7 +10,8 @@ export default {
   "shell.menu.section": "Sezione {name}",
   "shell.menu.lists.path": "elenchi",
   "shell.menu.lists.title": "Elenchi",
-  "shell.menu.lists.intro": "Gli elenchi hanno filtri, viste salvate e raggruppamento. Le viste messe tra i preferiti compaiono anche in cima al menu.",
+  "shell.menu.lists.intro":
+    "Gli elenchi hanno filtri, viste salvate e raggruppamento. Le viste messe tra i preferiti compaiono anche in cima al menu.",
   "shell.menu.lists.views": "Viste salvate",
   "shell.menu.lists.noViews": "Nessuna vista salvata.",
   "shell.menu.lists.open": "Apri l'elenco",

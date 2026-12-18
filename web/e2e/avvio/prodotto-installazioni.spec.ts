@@ -4,21 +4,61 @@
 import { test, expect } from "@playwright/test";
 import { apiAs, call, login } from "../fixtures";
 
-test("software di terze parti: riunisce le copie dello stesso prodotto, con anteprima, versioni diverse e rimando", async ({ page, playwright, baseURL }) => {
+test("software di terze parti: riunisce le copie dello stesso prodotto, con anteprima, versioni diverse e rimando", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   test.setTimeout(120_000);
-  const tag = Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 5).padEnd(5, "x");
+  const tag = Math.random()
+    .toString(36)
+    .replace(/[^a-z]/g, "")
+    .slice(0, 5)
+    .padEnd(5, "x");
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", { name: `CI ${tag}`, scopes: ["devsecops.write"] });
+  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", {
+    name: `CI ${tag}`,
+    scopes: ["devsecops.write"],
+  });
   const ci = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${token}` } });
   const at = new Date(Date.now() - 2 * 86_400_000).toISOString();
-  const nodi = ["uno", "due", "tre"].map((n, i) => ({ code: `ND${tag}${i + 1}`.toUpperCase(), name: `Nodo ${n} ${tag}`, svc: `nodo-${n}-${tag}`, version: i < 2 ? "8.4.1" : "8.3.0", key: "" }));
+  const nodi = ["uno", "due", "tre"].map((n, i) => ({
+    code: `ND${tag}${i + 1}`.toUpperCase(),
+    name: `Nodo ${n} ${tag}`,
+    svc: `nodo-${n}-${tag}`,
+    version: i < 2 ? "8.4.1" : "8.3.0",
+    key: "",
+  }));
   for (const n of nodi) {
-    n.key = (await call<{ key: string }>(req, "POST", "/api/v1/architecture/applications", { name: n.name, code: n.code, origin: "third_party" })).key;
+    n.key = (
+      await call<{ key: string }>(req, "POST", "/api/v1/architecture/applications", {
+        name: n.name,
+        code: n.code,
+        origin: "third_party",
+      })
+    ).key;
     const service = { name: n.svc, application: n.code };
-    await call(ci, "POST", "/api/v1/devsecops/deployments", { format: "regia.devsecops/v1", service, version: n.version, environment: "prod", status: "succeeded", at });
+    await call(ci, "POST", "/api/v1/devsecops/deployments", {
+      format: "regia.devsecops/v1",
+      service,
+      version: n.version,
+      environment: "prod",
+      status: "succeeded",
+      at,
+    });
     await call(ci, "POST", "/api/v1/devsecops/vuln-reports", {
-      format: "regia.devsecops/v1", service, version: n.version, scanned_at: new Date().toISOString(),
-      report: { matches: [{ vulnerability: { id: "CVE-2026-71001", severity: "Critical", knownExploited: [{ cve: "CVE-2026-71001" }] }, artifact: { name: "hypervisor", version: "8", type: "go-module", purl: "pkg:github/esempio/hypervisor@8" } }] },
+      format: "regia.devsecops/v1",
+      service,
+      version: n.version,
+      scanned_at: new Date().toISOString(),
+      report: {
+        matches: [
+          {
+            vulnerability: { id: "CVE-2026-71001", severity: "Critical", knownExploited: [{ cve: "CVE-2026-71001" }] },
+            artifact: { name: "hypervisor", version: "8", type: "go-module", purl: "pkg:github/esempio/hypervisor@8" },
+          },
+        ],
+      },
     });
   }
 
@@ -39,13 +79,17 @@ test("software di terze parti: riunisce le copie dello stesso prodotto, con ante
     await page.setViewportSize({ width, height: 900 });
     await form.scrollIntoViewIfNeeded();
     await page.screenshot({ path: `test-results/prodotto-anteprima-${width}.png` });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    ).toBeLessThanOrEqual(0);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await conferma.click();
 
   // --- Un prodotto, tre installazioni: le versioni diverse si vedono, la stessa CVE è una riga sola.
-  await expect(page.getByTestId("terzeparti-versioni-diverse")).toContainText("8.4.1 su 2 installazioni, 8.3.0 su 1 installazione");
+  await expect(page.getByTestId("terzeparti-versioni-diverse")).toContainText(
+    "8.4.1 su 2 installazioni, 8.3.0 su 1 installazione",
+  );
   const prima = scheda.getByRole("listitem").filter({ hasText: "CVE-2026-71001" });
   await expect(prima).toHaveCount(1);
   await expect(prima).toContainText(nodi[1].svc);
@@ -53,7 +97,9 @@ test("software di terze parti: riunisce le copie dello stesso prodotto, con ante
     await page.setViewportSize({ width, height: 900 });
     await scheda.scrollIntoViewIfNeeded();
     await page.screenshot({ path: `test-results/prodotto-riunito-${width}.png`, fullPage: true });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    ).toBeLessThanOrEqual(0);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/e/${nodi[0].key}?scheda=produzione`);

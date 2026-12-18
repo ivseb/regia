@@ -51,12 +51,14 @@ export default {
   "entita.export.title": "Export del registro per entità",
   "entita.export.list": "Elenco delle entità",
   "entita.export.uses": "Entità e contratti usati",
-  "entita.export.hint": "Le colonne si scelgono nel registro delle informazioni, nella scheda dei fornitori ICT: lì ci sono anche le righe per entità.",
+  "entita.export.hint":
+    "Le colonne si scelgono nel registro delle informazioni, nella scheda dei fornitori ICT: lì ci sono anche le righe per entità.",
   "entita.grain.entity": "entità",
   "entita.grain.entity_contract": "entità e contratto",
 
   // Contratto
   "entita.contract.legend": "Entità che usano il contratto",
-  "entita.contract.none_defined": "Nessuna entità nel registro: si aggiungono nella scheda «Entità del gruppo» di Rischi e incidenti.",
+  "entita.contract.none_defined":
+    "Nessuna entità nel registro: si aggiungono nella scheda «Entità del gruppo» di Rischi e incidenti.",
   "entita.contract.fact": "Usato da",
 } satisfies Source;

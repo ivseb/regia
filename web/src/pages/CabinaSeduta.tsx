@@ -30,9 +30,15 @@ export function CabinaSeduta() {
   // Senza scelta: la prima seduta non ancora svolta, altrimenti l'ultima.
   const now = Date.now();
   const sorted = list.slice().sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
-  const fallback = (sorted.find((m) => Date.parse(m.scheduled_at) >= now && m.status !== "minuted") ?? sorted[sorted.length - 1])?.id ?? "";
+  const fallback =
+    (sorted.find((m) => Date.parse(m.scheduled_at) >= now && m.status !== "minuted") ?? sorted[sorted.length - 1])
+      ?.id ?? "";
   const id = picked || fallback;
-  const pk = useQuery({ queryKey: ["cabina", "seduta", id], queryFn: () => portfolioApi.sedutaPackage(id), enabled: !!id });
+  const pk = useQuery({
+    queryKey: ["cabina", "seduta", id],
+    queryFn: () => portfolioApi.sedutaPackage(id),
+    enabled: !!id,
+  });
   const verbale = useMutation({
     mutationFn: () => portfolioApi.generateVerbale(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["cabina", "seduta", id] }),
@@ -49,43 +55,62 @@ export function CabinaSeduta() {
   const d = pk.data;
   return (
     <section aria-label={t("lavoro.cabina.pack.title")} className="flex flex-col" data-cabina-pack>
-      <Gruppo id="portafoglio-pacchetto" title={t("lavoro.cabina.pack.title")} riepilogo={d ? `${d.title} · ${fmtDate(d.scheduled_at)}` : undefined}>
-      <ErrorNote error={meetings.error ?? pk.error} />
-      <div className="flex flex-wrap items-end gap-3">
-        <Field label={t("lavoro.cabina.pack.meeting")} className="w-80 max-w-full">
-          <OptionSelect
-            value={id}
-            onChange={setPicked}
-            options={sorted.map((m) => ({ value: m.id, label: `${m.title} · ${fmtDate(m.scheduled_at)}`, detail: m.body }))}
-          />
-        </Field>
-        {d && (
-          <>
-            <button type="button" className="btn touch-44" onClick={() => setPrinting(true)}>
-              {t("lavoro.cabina.pack.print")}
-            </button>
-            {d.can_manage && (
-              <button type="button" className="btn btn-primary touch-44" disabled={verbale.isPending} onClick={() => verbale.mutate()}>
-                {t("lavoro.cabina.pack.minutes")}
+      <Gruppo
+        id="portafoglio-pacchetto"
+        title={t("lavoro.cabina.pack.title")}
+        riepilogo={d ? `${d.title} · ${fmtDate(d.scheduled_at)}` : undefined}
+      >
+        <ErrorNote error={meetings.error ?? pk.error} />
+        <div className="flex flex-wrap items-end gap-3">
+          <Field label={t("lavoro.cabina.pack.meeting")} className="w-80 max-w-full">
+            <OptionSelect
+              value={id}
+              onChange={setPicked}
+              options={sorted.map((m) => ({
+                value: m.id,
+                label: `${m.title} · ${fmtDate(m.scheduled_at)}`,
+                detail: m.body,
+              }))}
+            />
+          </Field>
+          {d && (
+            <>
+              <button type="button" className="btn touch-44" onClick={() => setPrinting(true)}>
+                {t("lavoro.cabina.pack.print")}
               </button>
-            )}
-            <Link to="/governance/sedute/$id" params={{ id: d.id }} className="touch-44 flex items-center text-accent underline">
-              {t("lavoro.cabina.pack.open")}
+              {d.can_manage && (
+                <button
+                  type="button"
+                  className="btn btn-primary touch-44"
+                  disabled={verbale.isPending}
+                  onClick={() => verbale.mutate()}
+                >
+                  {t("lavoro.cabina.pack.minutes")}
+                </button>
+              )}
+              <Link
+                to="/governance/sedute/$id"
+                params={{ id: d.id }}
+                className="touch-44 flex items-center text-accent underline"
+              >
+                {t("lavoro.cabina.pack.open")}
+              </Link>
+            </>
+          )}
+        </div>
+        <ErrorNote error={verbale.error} />
+        {verbale.data && (
+          <p className="m-0 border-l-2 border-accent pl-3" role="status" data-verbale>
+            {t(verbale.data.created ? "lavoro.cabina.pack.minutesCreated" : "lavoro.cabina.pack.minutesExists", {
+              linked: verbale.data.linked,
+            })}{" "}
+            <Link to="/documenti/$key" params={{ key: verbale.data.key }} className="font-mono text-accent underline">
+              {verbale.data.key}
             </Link>
-          </>
+          </p>
         )}
-      </div>
-      <ErrorNote error={verbale.error} />
-      {verbale.data && (
-        <p className="m-0 border-l-2 border-accent pl-3" role="status" data-verbale>
-          {t(verbale.data.created ? "lavoro.cabina.pack.minutesCreated" : "lavoro.cabina.pack.minutesExists", { linked: verbale.data.linked })}{" "}
-          <Link to="/documenti/$key" params={{ key: verbale.data.key }} className="font-mono text-accent underline">
-            {verbale.data.key}
-          </Link>
-        </p>
-      )}
-      {d && <Agenda d={d} />}
-      {printing && <PrintPackage d={d!} onDone={() => setPrinting(false)} />}
+        {d && <Agenda d={d} />}
+        {printing && <PrintPackage d={d!} onDone={() => setPrinting(false)} />}
       </Gruppo>
     </section>
   );
@@ -119,64 +144,96 @@ function Agenda({ d }: { d: SedutaPackage }) {
         <caption className="sr-only">{t("lavoro.cabina.pack.caption", { title: d.title })}</caption>
         <thead>
           <tr className="label h-9 text-left">
-            <th scope="col" className="w-8 pr-2">#</th>
-            <th scope="col" className="px-2">{t("budget.rank.col.request")}</th>
-            <th scope="col" className="px-2 text-right">{t("lavoro.cabina.pack.amount")}</th>
-            <th scope="col" className="px-2 text-right">{t("budget.rank.col.score")}</th>
-            <th scope="col" className="px-2 text-right">{t("lavoro.cabina.pack.position")}</th>
-            <th scope="col" className="px-2">{t("lavoro.cabina.pack.reviews")}</th>
-            <th scope="col" className="px-2">{t("lavoro.cabina.pack.requirements")}</th>
-            <th scope="col" className="pl-2">{t("lavoro.cabina.pack.outcome")}</th>
+            <th scope="col" className="w-8 pr-2">
+              #
+            </th>
+            <th scope="col" className="px-2">
+              {t("budget.rank.col.request")}
+            </th>
+            <th scope="col" className="px-2 text-right">
+              {t("lavoro.cabina.pack.amount")}
+            </th>
+            <th scope="col" className="px-2 text-right">
+              {t("budget.rank.col.score")}
+            </th>
+            <th scope="col" className="px-2 text-right">
+              {t("lavoro.cabina.pack.position")}
+            </th>
+            <th scope="col" className="px-2">
+              {t("lavoro.cabina.pack.reviews")}
+            </th>
+            <th scope="col" className="px-2">
+              {t("lavoro.cabina.pack.requirements")}
+            </th>
+            <th scope="col" className="pl-2">
+              {t("lavoro.cabina.pack.outcome")}
+            </th>
           </tr>
         </thead>
         <tbody>
           {d.items.map((it, i) => (
             <Fragment key={it.element_id}>
-            <tr className={`align-top text-[13px] ${hasContext(it) ? "" : "border-b border-hair"}`}>
-              <td className="py-2 pr-2 font-mono">{i + 1}</td>
-              <td className="px-2 py-2">
-                <Link to="/e/$key" params={{ key: it.key }} className="font-medium text-fg no-underline hover:underline">
-                  {it.title}
-                </Link>
-                <span className="block font-mono text-[11.5px] text-accent">
-                  {it.key}
-                  {it.is_mandatory ? ` · ${t("budget.rank.row.mandatory")}` : ""}
-                </span>
-              </td>
-              <td className="px-2 py-2 text-right font-mono whitespace-nowrap">{moneyExact(it.amount_cents)}</td>
-              <td className="px-2 py-2 text-right font-mono">{score(it.score)}</td>
-              <td className="px-2 py-2 text-right font-mono">{it.position ?? "—"}</td>
-              <td className="px-2 py-2"><Reviews it={it} /></td>
-              <td className="px-2 py-2 font-mono whitespace-nowrap">
-                {it.requirements.total > 0 ? t("lavoro.cabina.pack.reqOf", { done: it.requirements.verified, total: it.requirements.total }) : "—"}
-              </td>
-              <td className="py-2 pl-2">
-                {it.outcome ? <span className="font-semibold">{t(`lavoro.governance.outcome.${it.outcome}` as Key)}</span> : <span className="text-muted">{t("lavoro.cabina.pack.pending")}</span>}
-              </td>
-            </tr>
-            {hasContext(it) && (
-              <tr className="border-b border-hair">
-                <td />
-                <td colSpan={7} className="pb-3">
-                  <div className="sticky left-0 -ml-9 flex max-w-[min(56rem,calc(100vw-2.5rem))] flex-col gap-2">
-                    <AvvisoConflitto it={it as unknown as AgendaItemMore} />
-                    <ContestoPunto it={it as unknown as AgendaItemMore} />
-                  </div>
+              <tr className={`align-top text-[13px] ${hasContext(it) ? "" : "border-b border-hair"}`}>
+                <td className="py-2 pr-2 font-mono">{i + 1}</td>
+                <td className="px-2 py-2">
+                  <Link
+                    to="/e/$key"
+                    params={{ key: it.key }}
+                    className="font-medium text-fg no-underline hover:underline"
+                  >
+                    {it.title}
+                  </Link>
+                  <span className="block font-mono text-[11.5px] text-accent">
+                    {it.key}
+                    {it.is_mandatory ? ` · ${t("budget.rank.row.mandatory")}` : ""}
+                  </span>
+                </td>
+                <td className="px-2 py-2 text-right font-mono whitespace-nowrap">{moneyExact(it.amount_cents)}</td>
+                <td className="px-2 py-2 text-right font-mono">{score(it.score)}</td>
+                <td className="px-2 py-2 text-right font-mono">{it.position ?? "—"}</td>
+                <td className="px-2 py-2">
+                  <Reviews it={it} />
+                </td>
+                <td className="px-2 py-2 font-mono whitespace-nowrap">
+                  {it.requirements.total > 0
+                    ? t("lavoro.cabina.pack.reqOf", { done: it.requirements.verified, total: it.requirements.total })
+                    : "—"}
+                </td>
+                <td className="py-2 pl-2">
+                  {it.outcome ? (
+                    <span className="font-semibold">{t(`lavoro.governance.outcome.${it.outcome}` as Key)}</span>
+                  ) : (
+                    <span className="text-muted">{t("lavoro.cabina.pack.pending")}</span>
+                  )}
                 </td>
               </tr>
-            )}
+              {hasContext(it) && (
+                <tr className="border-b border-hair">
+                  <td />
+                  <td colSpan={7} className="pb-3">
+                    <div className="sticky left-0 -ml-9 flex max-w-[min(56rem,calc(100vw-2.5rem))] flex-col gap-2">
+                      <AvvisoConflitto it={it as unknown as AgendaItemMore} />
+                      <ContestoPunto it={it as unknown as AgendaItemMore} />
+                    </div>
+                  </td>
+                </tr>
+              )}
             </Fragment>
           ))}
           {d.items.length === 0 && (
             <tr>
-              <td colSpan={8} className="py-3 text-muted">{t("lavoro.cabina.pack.emptyAgenda")}</td>
+              <td colSpan={8} className="py-3 text-muted">
+                {t("lavoro.cabina.pack.emptyAgenda")}
+              </td>
             </tr>
           )}
         </tbody>
         {d.items.length > 0 && (
           <tfoot>
             <tr className="text-[13px] font-semibold">
-              <td colSpan={2} className="py-2 pr-2">{t("lavoro.cabina.pack.total")}</td>
+              <td colSpan={2} className="py-2 pr-2">
+                {t("lavoro.cabina.pack.total")}
+              </td>
               <td className="px-2 py-2 text-right font-mono">{moneyExact(d.total_cents)}</td>
               <td colSpan={5} />
             </tr>
@@ -245,9 +302,19 @@ function PrintPackage({ d, onDone }: { d: SedutaPackage; onDone: () => void }) {
               <td>{moneyExact(it.amount_cents)}</td>
               <td>{score(it.score)}</td>
               <td>{it.position ?? "—"}</td>
-              <td>{it.reviews.length ? it.reviews.map((r) => `${r.type}: ${r.outcome ?? t("lavoro.cabina.pack.reviewOpen")}`).join("; ") : "—"}</td>
-              <td>{it.requirements.total > 0 ? t("lavoro.cabina.pack.reqOf", { done: it.requirements.verified, total: it.requirements.total }) : "—"}</td>
-              <td>{it.outcome ? t(`lavoro.governance.outcome.${it.outcome}` as Key) : t("lavoro.cabina.pack.pending")}</td>
+              <td>
+                {it.reviews.length
+                  ? it.reviews.map((r) => `${r.type}: ${r.outcome ?? t("lavoro.cabina.pack.reviewOpen")}`).join("; ")
+                  : "—"}
+              </td>
+              <td>
+                {it.requirements.total > 0
+                  ? t("lavoro.cabina.pack.reqOf", { done: it.requirements.verified, total: it.requirements.total })
+                  : "—"}
+              </td>
+              <td>
+                {it.outcome ? t(`lavoro.governance.outcome.${it.outcome}` as Key) : t("lavoro.cabina.pack.pending")}
+              </td>
             </tr>
           ))}
         </tbody>

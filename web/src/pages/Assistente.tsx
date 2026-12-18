@@ -6,7 +6,16 @@ import { AiMark } from "../AiMark";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { aiApi, askStream, type AskEvent, type AskResult, type ChatMessage, type GraphResult, type Proposal, type Ref } from "../aiApi";
+import {
+  aiApi,
+  askStream,
+  type AskEvent,
+  type AskResult,
+  type ChatMessage,
+  type GraphResult,
+  type Proposal,
+  type Ref,
+} from "../aiApi";
 import { api, type Me } from "../api";
 import { pathVisible } from "../modules";
 import { viewsApi } from "../views/viewsApi";
@@ -50,7 +59,10 @@ export function LinkedText({ text, refs }: { text: string; refs: Ref[] }) {
 /** La risposta dell'AI in Markdown (grassetto, elenchi, tabelle), con le chiavi e i codici
  * degli elementi citati come link. */
 export function AnswerText({ text, refs }: { text: string; refs: Ref[] }) {
-  const infos = useMemo<RefInfo[]>(() => refs.map((r) => ({ key: r.key, title: r.title, type: r.type, type_name: "", state: "", state_category: "" })), [refs]);
+  const infos = useMemo<RefInfo[]>(
+    () => refs.map((r) => ({ key: r.key, title: r.title, type: r.type, type_name: "", state: "", state_category: "" })),
+    [refs],
+  );
   const codes = useMemo(() => refs.map((r) => r.key), [refs]);
   return <PageMarkdown text={text} refs={infos} codes={codes} compact />;
 }
@@ -66,7 +78,10 @@ function ProposalCard({ p, onDecided }: { p: Proposal; onDecided: (p: Proposal) 
     <div className="flex flex-col gap-2 border border-hair p-3" data-testid="proposta">
       <span className="label">{t("ai.proposal.title")}</span>
       <span className="[overflow-wrap:anywhere]">{p.summary}</span>
-      <span className={`text-[12.5px] ${p.status === "applied" ? "text-ok" : p.status === "failed" ? "text-danger" : "text-muted"}`} role="status">
+      <span
+        className={`text-[12.5px] ${p.status === "applied" ? "text-ok" : p.status === "failed" ? "text-danger" : "text-muted"}`}
+        role="status"
+      >
         {status}
         {p.error ? ` · ${p.error}` : ""}
       </span>
@@ -89,7 +104,11 @@ function ProposalCard({ p, onDecided }: { p: Proposal; onDecided: (p: Proposal) 
 function Question({ text, pending }: { text: string; pending?: boolean }) {
   const t = useT();
   return (
-    <div className="ml-8 flex flex-col gap-1 self-end border border-hair bg-side px-3 py-2" data-testid="domanda" data-pending={pending ? "true" : undefined}>
+    <div
+      className="ml-8 flex flex-col gap-1 self-end border border-hair bg-side px-3 py-2"
+      data-testid="domanda"
+      data-pending={pending ? "true" : undefined}
+    >
       <span className="sr-only">{t("ai.panel.you")}</span>
       <p className="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</p>
     </div>
@@ -118,7 +137,9 @@ function Message({ m, onProposal }: { m: ChatMessage; onProposal: (p: Proposal) 
       {m.proposals.map((p) => (
         <ProposalCard key={p.id} p={p} onDecided={onProposal} />
       ))}
-      {tools.length > 0 && <span className="text-[12px] text-muted">{t("ai.panel.usedTools", { tools: tools.join(", ") })}</span>}
+      {tools.length > 0 && (
+        <span className="text-[12px] text-muted">{t("ai.panel.usedTools", { tools: tools.join(", ") })}</span>
+      )}
       {/* Wiki personale (ondata 4): la risposta si aggiunge a mano alla wiki. */}
       {m.text.trim() && <WikiAdd text={m.text} compact />}
     </div>
@@ -132,9 +153,22 @@ function GraphAnswer({ r }: { r: GraphResult }) {
   const [query, setQuery] = useState(r.query);
   const [run, setRun] = useState(r.valid ? r.query : "");
   const [name, setName] = useState(r.question.length > 80 ? `${r.question.slice(0, 79)}…` : r.question);
-  const found = useQuery({ queryKey: ["ai-graph-run", run], queryFn: () => api.search(run, undefined, 25), enabled: !!run, retry: false });
+  const found = useQuery({
+    queryKey: ["ai-graph-run", run],
+    queryFn: () => api.search(run, undefined, 25),
+    enabled: !!run,
+    retry: false,
+  });
   const save = useInvioUnico({
-    mutationFn: () => viewsApi.create({ page: "domande", name: name.trim(), kind: "table", query: run, settings: {}, scope: "private" }),
+    mutationFn: () =>
+      viewsApi.create({
+        page: "domande",
+        name: name.trim(),
+        kind: "table",
+        query: run,
+        settings: {},
+        scope: "private",
+      }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["views"] }),
   });
   const items = found.data?.items ?? [];
@@ -162,10 +196,18 @@ function GraphAnswer({ r }: { r: GraphResult }) {
       >
         <label className="flex flex-col gap-1">
           <span className="label">{t("ai.graph.query")}</span>
-          <textarea className="field min-h-[56px] font-mono text-[13px]" value={query} maxLength={1000} onChange={(e) => setQuery(e.target.value)} data-testid="query-grafo" />
+          <textarea
+            className="field min-h-[56px] font-mono text-[13px]"
+            value={query}
+            maxLength={1000}
+            onChange={(e) => setQuery(e.target.value)}
+            data-testid="query-grafo"
+          />
         </label>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="submit" className="btn py-1" disabled={!query.trim()}>{t("ai.graph.run")}</button>
+          <button type="submit" className="btn py-1" disabled={!query.trim()}>
+            {t("ai.graph.run")}
+          </button>
           {run && (
             <Link to="/elenco/$lista" params={{ lista: "domande" }} search={{ q: run }} className="text-[12.5px]">
               {t("ai.graph.openList")}
@@ -178,7 +220,9 @@ function GraphAnswer({ r }: { r: GraphResult }) {
       {run && found.data && (
         <>
           <span className="text-[12.5px] text-muted" role="status">
-            {items.length === 0 ? t("ai.graph.none") : t("ai.graph.count", { count: items.length, more: found.data.next ? "+" : "" })}
+            {items.length === 0
+              ? t("ai.graph.none")
+              : t("ai.graph.count", { count: items.length, more: found.data.next ? "+" : "" })}
           </span>
           {items.length > 0 && (
             <ul className="m-0 flex list-none flex-col gap-1 p-0" aria-label={t("ai.graph.results")}>
@@ -187,7 +231,10 @@ function GraphAnswer({ r }: { r: GraphResult }) {
                   <Link to="/e/$key" params={{ key: el.key }}>
                     <span className="font-mono">{el.key}</span> {el.title}
                   </Link>
-                  <span className="text-muted"> · {el.type_name} · {el.state}</span>
+                  <span className="text-muted">
+                    {" "}
+                    · {el.type_name} · {el.state}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -204,11 +251,15 @@ function GraphAnswer({ r }: { r: GraphResult }) {
               <input className="field py-1" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
             </label>
             <div className="flex flex-wrap items-center gap-2">
-              <button type="submit" className="btn py-1" disabled={!name.trim() || save.isPending || save.isSuccess}>{t("ai.graph.save")}</button>
+              <button type="submit" className="btn py-1" disabled={!name.trim() || save.isPending || save.isSuccess}>
+                {t("ai.graph.save")}
+              </button>
               {save.isSuccess && (
                 <span className="text-[12.5px] text-ok" role="status">
                   {t("ai.graph.saved")}{" "}
-                  <Link to="/elenco/$lista" params={{ lista: "domande" }} search={{ v: save.data.id }}>{t("ai.graph.openView")}</Link>
+                  <Link to="/elenco/$lista" params={{ lista: "domande" }} search={{ v: save.data.id }}>
+                    {t("ai.graph.openView")}
+                  </Link>
                 </span>
               )}
             </div>
@@ -255,7 +306,11 @@ function Progress({ d }: { d: Draft }) {
   return (
     <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-[12.5px] text-muted" data-testid="avanzamento">
       <span role="status">{text}</span>
-      {seconds > 0 && <span aria-hidden="true" className="font-mono tabular-nums">{t("ai.panel.elapsed", { seconds })}</span>}
+      {seconds > 0 && (
+        <span aria-hidden="true" className="font-mono tabular-nums">
+          {t("ai.panel.elapsed", { seconds })}
+        </span>
+      )}
     </p>
   );
 }
@@ -275,14 +330,25 @@ export function AssistantPanel(props: PanelProps) {
   }, [props.mount, props.onClose, general]);
   if (!props.mount || general) return <GeneralPanel {...props} />;
   return (
-    <aside role="dialog" aria-modal="false" aria-labelledby="assistente-titolo" data-testid="assistente"
-      className="fixed inset-y-0 right-0 z-[60] flex w-full flex-col border-l-2 border-rule bg-bg shadow-[-6px_0_0_var(--m-platform)] md:w-[490px]">
+    <aside
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby="assistente-titolo"
+      data-testid="assistente"
+      className="fixed inset-y-0 right-0 z-[60] flex w-full flex-col border-l-2 border-rule bg-bg shadow-[-6px_0_0_var(--m-platform)] md:w-[490px]"
+    >
       <div className="flex items-center gap-2 border-b border-rule px-4 py-3">
-        <h2 id="assistente-titolo" className="m-0 flex-1 text-[18px] font-bold"><AiMark /> {t("discovery.name")}</h2>
-        <button className="btn" onClick={props.onClose}>{t("ai.panel.close")}</button>
+        <h2 id="assistente-titolo" className="m-0 flex-1 text-[18px] font-bold">
+          <AiMark /> {t("discovery.name")}
+        </h2>
+        <button className="btn" onClick={props.onClose}>
+          {t("ai.panel.close")}
+        </button>
       </div>
       <div ref={props.mount} className="min-h-0 flex-1 overflow-y-auto" />
-      <button className="btn m-3" onClick={() => setGeneral(true)}>{t("discovery.generalChat")}</button>
+      <button className="btn m-3" onClick={() => setGeneral(true)}>
+        {t("discovery.generalChat")}
+      </button>
     </aside>
   );
 }
@@ -293,7 +359,11 @@ function GeneralPanel({ onClose, me }: PanelProps) {
   const status = useQuery({ queryKey: ["ai-status"], queryFn: aiApi.status });
   const convs = useQuery({ queryKey: ["ai-conversations"], queryFn: aiApi.conversations });
   const [convId, setConvId] = useState<string>("");
-  const conv = useQuery({ queryKey: ["ai-conversation", convId], queryFn: () => aiApi.conversation(convId), enabled: !!convId });
+  const conv = useQuery({
+    queryKey: ["ai-conversation", convId],
+    queryFn: () => aiApi.conversation(convId),
+    enabled: !!convId,
+  });
   const [question, setQuestion] = useState("");
   const [mode, setMode] = useState<"chat" | "graph">("chat");
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -389,8 +459,15 @@ function GeneralPanel({ onClose, me }: PanelProps) {
   }, [draft?.text, draft?.phase]);
 
   const onProposal = (p: Proposal) => {
-    qc.setQueryData(["ai-conversation", convId], (old: { conversation: unknown; messages: ChatMessage[] } | undefined) =>
-      old ? { ...old, messages: old.messages.map((m) => ({ ...m, proposals: m.proposals.map((x) => (x.id === p.id ? p : x)) })) } : old,
+    qc.setQueryData(
+      ["ai-conversation", convId],
+      (old: { conversation: unknown; messages: ChatMessage[] } | undefined) =>
+        old
+          ? {
+              ...old,
+              messages: old.messages.map((m) => ({ ...m, proposals: m.proposals.map((x) => (x.id === p.id ? p : x)) })),
+            }
+          : old,
     );
   };
 
@@ -413,8 +490,12 @@ function GeneralPanel({ onClose, me }: PanelProps) {
       data-testid="assistente"
     >
       <div className="flex items-center gap-2 border-b border-rule px-4 py-3">
-        <h2 id="assistente-titolo" className="m-0 flex-1 text-[18px] font-bold"><AiMark busy={ask.isPending || !!graphPending} /> {t("ai.panel.title")}</h2>
-        <button className="btn py-1" onClick={onClose}>{t("ai.panel.close")}</button>
+        <h2 id="assistente-titolo" className="m-0 flex-1 text-[18px] font-bold">
+          <AiMark busy={ask.isPending || !!graphPending} /> {t("ai.panel.title")}
+        </h2>
+        <button className="btn py-1" onClick={onClose}>
+          {t("ai.panel.close")}
+        </button>
       </div>
       <div className="flex flex-col gap-2 border-b border-hair px-4 py-2 text-[12.5px] text-muted">
         <details className="max-h-[36vh] overflow-y-auto" data-testid="ai-guide">
@@ -422,15 +503,25 @@ function GeneralPanel({ onClose, me }: PanelProps) {
           <p className="my-2">{t("ai.live.explain")}</p>
           <ul className="m-0 flex list-disc flex-col gap-2 pl-4 pb-2">
             {status.data?.features?.riassunti && <li>{t("ai.live.cards")}</li>}
-            {([
-              ["/richieste", "ai.live.demand", status.data?.features?.impatti],
-              ["/progetti", "ai.live.projects", status.data?.features?.piano],
-              ["/delivery/board", "ai.live.work", status.data?.features?.story],
-              ["/conformita", "ai.live.grc", status.data?.features?.grc],
-              ["/profilo/wiki", "ai.live.wiki", status.data?.features?.wiki],
-            ] as const).map(([to, label, on]) => on && pathVisible(me, to) && <li key={to}>
-              <Link to={to} onClick={onClose} className="text-accent underline">{t(label)}</Link>
-            </li>)}
+            {(
+              [
+                ["/richieste", "ai.live.demand", status.data?.features?.impatti],
+                ["/progetti", "ai.live.projects", status.data?.features?.piano],
+                ["/delivery/board", "ai.live.work", status.data?.features?.story],
+                ["/conformita", "ai.live.grc", status.data?.features?.grc],
+                ["/profilo/wiki", "ai.live.wiki", status.data?.features?.wiki],
+              ] as const
+            ).map(
+              ([to, label, on]) =>
+                on &&
+                pathVisible(me, to) && (
+                  <li key={to}>
+                    <Link to={to} onClick={onClose} className="text-accent underline">
+                      {t(label)}
+                    </Link>
+                  </li>
+                ),
+            )}
           </ul>
         </details>
         <div className="flex flex-wrap gap-1" role="radiogroup" aria-label={t("ai.graph.mode")}>
@@ -451,25 +542,27 @@ function GeneralPanel({ onClose, me }: PanelProps) {
           ))}
         </div>
         {mode === "chat" && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Select
-            aria-label={t("ai.panel.conversations")}
-            className="field min-w-0 flex-1 py-1"
-            value={convId}
-            disabled={ask.isPending}
-            onChange={(e) => setConvId(e.target.value)}
-          >
-            <option value="">{t("ai.panel.newConversation")}</option>
-            {(convs.data?.items ?? []).map((c) => (
-              <option key={c.id} value={c.id}>{c.title}</option>
-            ))}
-          </Select>
-          {convId && (
-            <button className="btn py-1" disabled={remove.isPending || ask.isPending} onClick={() => remove.mutate()}>
-              {t("ai.panel.delete")}
-            </button>
-          )}
-        </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              aria-label={t("ai.panel.conversations")}
+              className="field min-w-0 flex-1 py-1"
+              value={convId}
+              disabled={ask.isPending}
+              onChange={(e) => setConvId(e.target.value)}
+            >
+              <option value="">{t("ai.panel.newConversation")}</option>
+              {(convs.data?.items ?? []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.title}
+                </option>
+              ))}
+            </Select>
+            {convId && (
+              <button className="btn py-1" disabled={remove.isPending || ask.isPending} onClick={() => remove.mutate()}>
+                {t("ai.panel.delete")}
+              </button>
+            )}
+          </div>
         )}
         {st && (
           <span>
@@ -477,16 +570,36 @@ function GeneralPanel({ onClose, me }: PanelProps) {
             {st.masked ? ` ${t("ai.panel.masked")}` : ""}
           </span>
         )}
-        {st && !st.tools && <span className="text-fg" role="note">{t("ai.panel.noTools")}</span>}
-        {st?.budget.state === "warn" && <span className="text-fg" role="note">{t("ai.panel.budgetWarn", { percent: fmtNumber(Math.floor(st.budget.percent)) })}</span>}
-        {blocked && <span className="font-semibold text-danger" role="note">{t("ai.panel.budgetBlocked")}</span>}
+        {st && !st.tools && (
+          <span className="text-fg" role="note">
+            {t("ai.panel.noTools")}
+          </span>
+        )}
+        {st?.budget.state === "warn" && (
+          <span className="text-fg" role="note">
+            {t("ai.panel.budgetWarn", { percent: fmtNumber(Math.floor(st.budget.percent)) })}
+          </span>
+        )}
+        {blocked && (
+          <span className="font-semibold text-danger" role="note">
+            {t("ai.panel.budgetBlocked")}
+          </span>
+        )}
       </div>
-      <div ref={log} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4" role="log" aria-live="polite" aria-label={t("ai.panel.log")}>
+      <div
+        ref={log}
+        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4"
+        role="log"
+        aria-live="polite"
+        aria-label={t("ai.panel.log")}
+      >
         {mode === "chat" && (
           <>
             {convId && conv.isPending && <Loading rows={2} />}
             <ErrorNote error={conv.error} />
-            {messages.length === 0 && !conv.isPending && !draft && <p className="m-0 text-muted">{t("ai.panel.empty")}</p>}
+            {messages.length === 0 && !conv.isPending && !draft && (
+              <p className="m-0 text-muted">{t("ai.panel.empty")}</p>
+            )}
             {messages.map((m) => (
               <Message key={m.id} m={m} onProposal={onProposal} />
             ))}
@@ -514,7 +627,9 @@ function GeneralPanel({ onClose, me }: PanelProps) {
             {graphPending && (
               <div className="flex flex-col gap-3">
                 <Question text={graphPending} pending />
-                <p className="m-0 text-muted" role="status">{t("ai.graph.thinking")}</p>
+                <p className="m-0 text-muted" role="status">
+                  {t("ai.graph.thinking")}
+                </p>
               </div>
             )}
           </>
@@ -529,7 +644,9 @@ function GeneralPanel({ onClose, me }: PanelProps) {
         }}
       >
         <ErrorNote error={mode === "graph" ? askGraph.error : ask.error} />
-        {(mode === "graph" ? askGraph.isError : ask.isError) && <p className="m-0 text-[12.5px] text-muted">{t("ai.panel.restored")}</p>}
+        {(mode === "graph" ? askGraph.isError : ask.isError) && (
+          <p className="m-0 text-[12.5px] text-muted">{t("ai.panel.restored")}</p>
+        )}
         <label className="flex flex-col gap-1">
           <span className="label">{t(mode === "graph" ? "ai.graph.question" : "ai.panel.question")}</span>
           <textarea

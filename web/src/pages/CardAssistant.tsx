@@ -32,7 +32,11 @@ function GapLink({ g, onTab }: { g: CardGap; onTab: (t: TabKey) => void }) {
   const t = useT();
   if (g.ref)
     return (
-      <Link to="/e/$key" params={{ key: g.ref.key }} className="touch-44 inline-flex items-center font-mono text-[12.5px]">
+      <Link
+        to="/e/$key"
+        params={{ key: g.ref.key }}
+        className="touch-44 inline-flex items-center font-mono text-[12.5px]"
+      >
         {g.ref.key}
       </Link>
     );
@@ -51,13 +55,21 @@ function GapLink({ g, onTab }: { g: CardGap; onTab: (t: TabKey) => void }) {
     );
   if (g.field === "descrizione")
     return (
-      <button type="button" className="touch-44 text-[12.5px] text-accent underline" onClick={() => reveal("descrizione-scheda")}>
+      <button
+        type="button"
+        className="touch-44 text-[12.5px] text-accent underline"
+        onClick={() => reveal("descrizione-scheda")}
+      >
         {t("ai.card.gap.toDescription")}
       </button>
     );
   if (g.field)
     return (
-      <button type="button" className="touch-44 text-[12.5px] text-accent underline" onClick={() => reveal(`campo-vista-${g.field}`)}>
+      <button
+        type="button"
+        className="touch-44 text-[12.5px] text-accent underline"
+        onClick={() => reveal(`campo-vista-${g.field}`)}
+      >
         {t("ai.card.gap.toField", { name: g.field_name ?? g.field })}
       </button>
     );
@@ -67,7 +79,12 @@ function GapLink({ g, onTab }: { g: CardGap; onTab: (t: TabKey) => void }) {
 function Gaps({ r, onTab }: { r: CardResult; onTab: (t: TabKey) => void }) {
   const t = useT();
   const gaps = r.gaps ?? [];
-  if (gaps.length === 0) return <p className="m-0" role="status">{r.text || t("ai.card.gaps.none")}</p>;
+  if (gaps.length === 0)
+    return (
+      <p className="m-0" role="status">
+        {r.text || t("ai.card.gaps.none")}
+      </p>
+    );
   return (
     <>
       <ul className="m-0 flex list-none flex-col p-0" aria-label={t("ai.card.gaps.list")} data-testid="mancanze">
@@ -84,7 +101,9 @@ function Gaps({ r, onTab }: { r: CardResult; onTab: (t: TabKey) => void }) {
           </li>
         ))}
       </ul>
-      {(r.unverified ?? 0) > 0 && <p className="m-0 text-[12.5px] text-muted">{t("ai.card.unverified", { count: r.unverified ?? 0 })}</p>}
+      {(r.unverified ?? 0) > 0 && (
+        <p className="m-0 text-[12.5px] text-muted">{t("ai.card.unverified", { count: r.unverified ?? 0 })}</p>
+      )}
     </>
   );
 }
@@ -110,17 +129,30 @@ function DraftEditor({ refKey, r, onDone }: { refKey: string; r: CardResult; onD
       <label htmlFor={id} className="label">
         {lookup(`ai.card.draftLabel.${kind}`) ?? kind}
       </label>
-      <textarea id={id} className="field min-h-36 leading-relaxed" value={text} onChange={(e) => setText(e.target.value)} disabled={done} />
+      <textarea
+        id={id}
+        className="field min-h-36 leading-relaxed"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        disabled={done}
+      />
       <p className="m-0 text-[12px] text-muted">{t("ai.card.draftReview")}</p>
       <ErrorNote error={insert.error} />
-      {insert.data && insert.data.status !== "applied" && <p className="m-0 text-[12.5px] text-danger">{insert.data.error}</p>}
+      {insert.data && insert.data.status !== "applied" && (
+        <p className="m-0 text-[12.5px] text-danger">{insert.data.error}</p>
+      )}
       {done ? (
         <p className="m-0 text-ok" role="status">
           {t(kind === "descrizione" ? "ai.card.inserted.descrizione" : "ai.card.inserted.commento")}
         </p>
       ) : (
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn btn-primary touch-44" disabled={insert.isPending || !text.trim()} onClick={() => insert.mutate()}>
+          <button
+            type="button"
+            className="btn btn-primary touch-44"
+            disabled={insert.isPending || !text.trim()}
+            onClick={() => insert.mutate()}
+          >
             {t(kind === "descrizione" ? "ai.card.insert.descrizione" : "ai.card.insert.commento")}
           </button>
           <button type="button" className="btn touch-44" onClick={onDone}>
@@ -146,7 +178,8 @@ export function CardAssistant({ detail, onTab }: { detail: ElementDetail; onTab:
   const el = detail.element;
   const refKey = el.key || el.id;
   const run = useMutation({
-    mutationFn: (a: { action: "riassunto" | "mancanze" | "bozza"; draft?: DraftKind; hint?: string }) => aiApi.card(refKey, a.action, a.draft, a.hint),
+    mutationFn: (a: { action: "riassunto" | "mancanze" | "bozza"; draft?: DraftKind; hint?: string }) =>
+      aiApi.card(refKey, a.action, a.draft, a.hint),
     onMutate: () => setResult(null),
     onSuccess: (r) => {
       qc.setQueryData(["ai-status"], r.status);
@@ -161,7 +194,11 @@ export function CardAssistant({ detail, onTab }: { detail: ElementDetail; onTab:
   const blocked = st?.budget.state === "blocked";
   const kinds: DraftKind[] = el.reporter_id ? ["commento", "risposta", "descrizione"] : ["commento", "descrizione"];
   return (
-    <section aria-labelledby={`assistente-scheda-${refKey}`} className="flex min-w-0 flex-col gap-3" data-testid="assistente-scheda">
+    <section
+      aria-labelledby={`assistente-scheda-${refKey}`}
+      className="flex min-w-0 flex-col gap-3"
+      data-testid="assistente-scheda"
+    >
       {/* Titolo, pulsanti e nota su una riga sola: l'assistente c'è ma non spinge giù il lavoro. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h2 id={`assistente-scheda-${refKey}`} className="m-0 text-[13px] font-semibold text-muted">
@@ -172,17 +209,32 @@ export function CardAssistant({ detail, onTab }: { detail: ElementDetail; onTab:
         ) : (
           <div className="flex min-w-0 flex-wrap gap-2 max-sm:order-last max-sm:w-full max-sm:justify-between max-sm:gap-0 max-sm:[&>button]:px-1">
             {f.riassunti && (
-              <button type="button" className="btn btn-quiet touch-44" disabled={run.isPending} onClick={() => run.mutate({ action: "riassunto" })}>
+              <button
+                type="button"
+                className="btn btn-quiet touch-44"
+                disabled={run.isPending}
+                onClick={() => run.mutate({ action: "riassunto" })}
+              >
                 {t("ai.card.summary")}
               </button>
             )}
             {f.mancanze && (
-              <button type="button" className="btn btn-quiet touch-44" disabled={run.isPending} onClick={() => run.mutate({ action: "mancanze" })}>
+              <button
+                type="button"
+                className="btn btn-quiet touch-44"
+                disabled={run.isPending}
+                onClick={() => run.mutate({ action: "mancanze" })}
+              >
                 {t("ai.card.gaps")}
               </button>
             )}
             {f.bozze && (
-              <button type="button" className="btn btn-quiet touch-44" aria-expanded={draftOpen} onClick={() => setDraftOpen((o) => !o)}>
+              <button
+                type="button"
+                className="btn btn-quiet touch-44"
+                aria-expanded={draftOpen}
+                onClick={() => setDraftOpen((o) => !o)}
+              >
                 {t("ai.card.draft")}
               </button>
             )}
@@ -204,14 +256,26 @@ export function CardAssistant({ detail, onTab }: { detail: ElementDetail; onTab:
             <legend className="label mb-1 p-0">{t("ai.card.draftKind")}</legend>
             {kinds.map((k) => (
               <label key={k} className="touch-44 inline-flex items-center gap-2">
-                <input type="radio" name={`tipo-bozza-${refKey}`} className="size-4 accent-[var(--accent)]" checked={kind === k} onChange={() => setKind(k)} />
+                <input
+                  type="radio"
+                  name={`tipo-bozza-${refKey}`}
+                  className="size-4 accent-[var(--accent)]"
+                  checked={kind === k}
+                  onChange={() => setKind(k)}
+                />
                 {lookup(`ai.card.kindDraft.${k}`) ?? k}
               </label>
             ))}
           </fieldset>
           <label className="flex flex-col gap-1">
             <span className="label">{t("ai.card.hint")}</span>
-            <input className="field" maxLength={500} value={hint} onChange={(e) => setHint(e.target.value)} placeholder={t("ai.card.hintPh")} />
+            <input
+              className="field"
+              maxLength={500}
+              value={hint}
+              onChange={(e) => setHint(e.target.value)}
+              placeholder={t("ai.card.hintPh")}
+            />
           </label>
           <div>
             <button className="btn btn-primary touch-44" disabled={run.isPending}>
@@ -237,7 +301,9 @@ export function CardAssistant({ detail, onTab }: { detail: ElementDetail; onTab:
                 <Gaps r={result} onTab={onTab} />
               </>
             )}
-            {result.action === "bozza" && <DraftEditor key={result.text} refKey={refKey} r={result} onDone={() => setResult(null)} />}
+            {result.action === "bozza" && (
+              <DraftEditor key={result.text} refKey={refKey} r={result} onDone={() => setResult(null)} />
+            )}
           </div>
         )}
       </div>

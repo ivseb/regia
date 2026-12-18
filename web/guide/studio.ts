@@ -105,7 +105,11 @@ export class Studio {
   private x = 640;
   private y = 360;
   private dir: string;
-  constructor(readonly page: Page, readonly lang: Lang, readonly id: string) {
+  constructor(
+    readonly page: Page,
+    readonly lang: Lang,
+    readonly id: string,
+  ) {
     this.dir = join(TMP, `${id}.${lang}`);
   }
   /** Il testo nella lingua del video. */
@@ -117,7 +121,9 @@ export class Studio {
   }
   private js(fn: string, ...args: unknown[]) {
     if (check) return Promise.resolve();
-    return this.page.evaluate(([f, a]) => (window as any).__studio?.[f as string](...(a as unknown[])), [fn, args] as const).catch(() => {});
+    return this.page
+      .evaluate(([f, a]) => (window as any).__studio?.[f as string](...(a as unknown[])), [fn, args] as const)
+      .catch(() => {});
   }
 
   async start() {
@@ -195,7 +201,13 @@ export class Studio {
     if (!check || process.env.GUIDE_PHOTOS !== "1") return;
     const dir = join(OUT, "..", "img");
     mkdirSync(dir, { recursive: true });
-    await this.page.screenshot({ path: join(dir, `${this.id}${suffix}.${this.lang}.jpg`), quality: 87, scale: "css", animations: "disabled", style: "#studio { display:none !important }" });
+    await this.page.screenshot({
+      path: join(dir, `${this.id}${suffix}.${this.lang}.jpg`),
+      quality: 87,
+      scale: "css",
+      animations: "disabled",
+      style: "#studio { display:none !important }",
+    });
   }
 
   /** Porta il puntatore su un elemento con un movimento morbido (senza premere). */
@@ -268,27 +280,75 @@ export class Studio {
     const end = Date.now() + this.hold;
     if (this.frames.length < 2) throw new Error("nessun fotogramma ripreso");
     // Ogni fotogramma dura fino al successivo: il browser ne manda uno solo quando la pagina cambia.
-    const list = this.frames.map((f, i) => `file '${f.file}'\nduration ${(((this.frames[i + 1]?.at ?? end) - f.at) / 1000).toFixed(3)}`).join("\n") + `\nfile '${this.frames.at(-1)!.file}'\n`;
+    const list =
+      this.frames
+        .map((f, i) => `file '${f.file}'\nduration ${(((this.frames[i + 1]?.at ?? end) - f.at) / 1000).toFixed(3)}`)
+        .join("\n") + `\nfile '${this.frames.at(-1)!.file}'\n`;
     const concat = join(this.dir, "frames.txt");
     writeFileSync(concat, list);
     mkdirSync(OUT, { recursive: true });
     const base = join(OUT, `${this.id}.${this.lang}`);
-    execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", concat, "-vf", `scale=${W}:${H}:flags=lanczos,fps=25,format=yuv420p`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "30", "-tune", "animation", "-movflags", "+faststart", "-an", `${base}.mp4`]);
+    execFileSync("ffmpeg", [
+      "-y",
+      "-loglevel",
+      "error",
+      "-f",
+      "concat",
+      "-safe",
+      "0",
+      "-i",
+      concat,
+      "-vf",
+      `scale=${W}:${H}:flags=lanczos,fps=25,format=yuv420p`,
+      "-c:v",
+      "libx264",
+      "-preset",
+      "veryfast",
+      "-crf",
+      "30",
+      "-tune",
+      "animation",
+      "-movflags",
+      "+faststart",
+      "-an",
+      `${base}.mp4`,
+    ]);
     // Copertina: un fotogramma poco dopo il cartello d'apertura, quando si vede il prodotto.
     const poster = this.frames.find((f) => f.at - this.t0 > (this.cues[0]?.to ?? 0) + 1500) ?? this.frames.at(-1)!;
-    execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", poster.file, "-vf", "scale=1280:720:flags=lanczos", "-q:v", "3", `${base}.jpg`]);
+    execFileSync("ffmpeg", [
+      "-y",
+      "-loglevel",
+      "error",
+      "-i",
+      poster.file,
+      "-vf",
+      "scale=1280:720:flags=lanczos",
+      "-q:v",
+      "3",
+      `${base}.jpg`,
+    ]);
     const off = this.frames[0].at - this.t0; // il video comincia dal primo fotogramma
     const ts = (ms: number) => {
       const v = Math.max(0, ms - off);
       const p = (n: number, l = 2) => String(Math.floor(n)).padStart(l, "0");
       return `${p(v / 3600000)}:${p((v / 60000) % 60)}:${p((v / 1000) % 60)}.${p(v % 1000, 3)}`;
     };
-    writeFileSync(`${base}.vtt`, "WEBVTT\n\n" + this.cues.map((c, i) => `${i + 1}\n${ts(c.from)} --> ${ts(c.to)}\n${c.text}\n`).join("\n"));
+    writeFileSync(
+      `${base}.vtt`,
+      "WEBVTT\n\n" + this.cues.map((c, i) => `${i + 1}\n${ts(c.from)} --> ${ts(c.to)}\n${c.text}\n`).join("\n"),
+    );
     rmSync(this.dir, { recursive: true, force: true });
   }
 }
 
-export type Film = { id: string; chapter: number; title: Text; intro: Text; points: { en: string[]; it: string[] }; next?: Text };
+export type Film = {
+  id: string;
+  chapter: number;
+  title: Text;
+  intro: Text;
+  points: { en: string[]; it: string[] };
+  next?: Text;
+};
 
 /** Dichiara un capitolo: lo studio lo riprende una volta per lingua (i progetti «en» e «it»). */
 export function film(f: Film, run: (s: Studio) => Promise<void>) {
@@ -299,12 +359,28 @@ export function film(f: Film, run: (s: Studio) => Promise<void>) {
     (s as any).film = f;
     page.setDefaultTimeout(10_000);
     await run(s);
-    await s.card({ kicker: "Regia", title: s.t("That's it for this chapter.", "Fine del capitolo."), text: f.next?.[lang], foot: "github.com/ivseb/regia" }, 3200);
+    await s.card(
+      {
+        kicker: "Regia",
+        title: s.t("That's it for this chapter.", "Fine del capitolo."),
+        text: f.next?.[lang],
+        foot: "github.com/ivseb/regia",
+      },
+      3200,
+    );
     if (!check) await s.finish();
   });
 }
 
 /** Cartello d'apertura del capitolo, da chiamare dopo l'accesso. */
 export async function opening(s: Studio, f: Film) {
-  await s.card({ kicker: s.t(`Regia · Hands-on guides · Chapter ${f.chapter}`, `Regia · Guide pratiche · Capitolo ${f.chapter}`), title: f.title[s.lang], text: f.intro[s.lang], points: f.points[s.lang] }, 5200);
+  await s.card(
+    {
+      kicker: s.t(`Regia · Hands-on guides · Chapter ${f.chapter}`, `Regia · Guide pratiche · Capitolo ${f.chapter}`),
+      title: f.title[s.lang],
+      text: f.intro[s.lang],
+      points: f.points[s.lang],
+    },
+    5200,
+  );
 }

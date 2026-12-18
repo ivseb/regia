@@ -25,7 +25,11 @@ function render(content: ReactNode) {
 }
 
 function failed(error: unknown) {
-  render(<div className="p-8"><ErrorNote error={error} /></div>);
+  render(
+    <div className="p-8">
+      <ErrorNote error={error} />
+    </div>,
+  );
 }
 
 async function application(me?: Me) {
@@ -52,16 +56,26 @@ async function start() {
     // Configurazione e codice viaggiano in parallelo. Il primo render ha già il modulo
     // corretto (solo SSO, misto o password), senza un fallback Suspense intermedio.
     const [{ Login, safeNext }] = await Promise.all([
-      import("./pages/Login"), language, queryClient.prefetchQuery(oidcQuery),
+      import("./pages/Login"),
+      language,
+      queryClient.prefetchQuery(oidcQuery),
     ]);
-    render(<Login onLogin={(user) => {
-      if (window.location.pathname === "/login") {
-        const next = safeNext(params.get("next") ?? params.get("redirect"));
-        window.history.replaceState(null, "", next ?? "/");
-      }
-      render(<p role="status" className="p-8">{tr("common.loading")}</p>);
-      void application(user).catch(failed);
-    }} />);
+    render(
+      <Login
+        onLogin={(user) => {
+          if (window.location.pathname === "/login") {
+            const next = safeNext(params.get("next") ?? params.get("redirect"));
+            window.history.replaceState(null, "", next ?? "/");
+          }
+          render(
+            <p role="status" className="p-8">
+              {tr("common.loading")}
+            </p>,
+          );
+          void application(user).catch(failed);
+        }}
+      />,
+    );
     return;
   }
   await application(me);

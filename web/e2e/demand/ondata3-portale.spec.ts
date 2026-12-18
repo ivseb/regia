@@ -14,7 +14,10 @@ async function catalogoDa(playwright: Parameters<typeof apiAs>[0], baseURL: stri
   try {
     let have = (await call(rich.req, "GET", "/api/v1/portal")).entries.length as number;
     while (have < n) {
-      const e = await call(admin.req, "POST", "/api/v1/portal/catalog", { label: uniq("Voce di prova"), type: "business_request" });
+      await call(admin.req, "POST", "/api/v1/portal/catalog", {
+        label: uniq("Voce di prova"),
+        type: "business_request",
+      });
       have = (await call(rich.req, "GET", "/api/v1/portal")).entries.length;
     }
   } finally {
@@ -23,16 +26,34 @@ async function catalogoDa(playwright: Parameters<typeof apiAs>[0], baseURL: stri
   }
 }
 
-test("catalogo: voce «Accesso a un sistema» con due passi e campo condizionale, instradata al team", async ({ page, playwright, baseURL }) => {
+test("catalogo: voce «Accesso a un sistema» con due passi e campo condizionale, instradata al team", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const sfx = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e3).toString(36)}`;
   const typeKey = `accesso_${sfx}`;
   const typeName = `Accesso ${sfx}`;
   const sistemaKey = `sistema_${sfx}`;
   const motivoKey = `motivo_${sfx}`;
   const admin = await apiAs(playwright, baseURL!, "admin");
-  await call(admin.req, "POST", "/api/v1/types", { key: typeKey, name: typeName, from: "business_request", module: "strategy" });
-  await call(admin.req, "POST", "/api/v1/fields", { key: sistemaKey, name: "Sistema richiesto", data_type: "enum", options: [{ name: "ERP" }, { name: "CRM" }] });
-  await call(admin.req, "POST", "/api/v1/fields", { key: motivoKey, name: "Motivo della richiesta", data_type: "string" });
+  await call(admin.req, "POST", "/api/v1/types", {
+    key: typeKey,
+    name: typeName,
+    from: "business_request",
+    module: "strategy",
+  });
+  await call(admin.req, "POST", "/api/v1/fields", {
+    key: sistemaKey,
+    name: "Sistema richiesto",
+    data_type: "enum",
+    options: [{ name: "ERP" }, { name: "CRM" }],
+  });
+  await call(admin.req, "POST", "/api/v1/fields", {
+    key: motivoKey,
+    name: "Motivo della richiesta",
+    data_type: "string",
+  });
   for (const f of [sistemaKey, motivoKey]) await call(admin.req, "PUT", `/api/v1/fields/${f}/types/${typeKey}`, {});
   const lead = await memberId(admin.req, "Marta Ferri");
   const teamName = uniq("Accessi");
@@ -50,7 +71,9 @@ test("catalogo: voce «Accesso a un sistema» con due passi e campo condizionale
   // Il modulo nasce con tutti i campi del tipo: si tengono due campi, gli altri si tolgono.
   const step1 = page.getByRole("listitem", { name: "Passo 1" });
   for (;;) {
-    const names = await step1.getByRole("button", { name: /^Togli / }).evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label") ?? ""));
+    const names = await step1
+      .getByRole("button", { name: /^Togli / })
+      .evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label") ?? ""));
     const extra = names.find((n) => !/Togli il passo|Sistema richiesto|Motivo della richiesta/.test(n));
     if (!extra) break;
     await step1.getByRole("button", { name: extra, exact: true }).click();
@@ -84,7 +107,9 @@ test("catalogo: voce «Accesso a un sistema» con due passi e campo condizionale
   const before = await call(rich.req, "GET", "/api/v1/portal");
   expect(before.entries.find((e: { label: string }) => e.label === label)?.steps.length).toBe(1);
   await page.getByRole("button", { name: "Pubblica" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Pubblicato: chi apre il portale vede già il modulo nuovo" })).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Pubblicato: chi apre il portale vede già il modulo nuovo" }),
+  ).toBeVisible();
 
   // --- Il richiedente la trova nel catalogo e la compila.
   await login(page, "richiedente");
@@ -119,7 +144,10 @@ test("catalogo: voce «Accesso a un sistema» con due passi e campo condizionale
   await expect(page.getByRole("heading", { name: "Controlla e invia", level: 2 })).toBeVisible();
   await page.getByRole("button", { name: /^Invia/ }).click();
   // Descrizione o unità mancanti: prima dell'invio il portale chiede conferma.
-  await page.getByRole("button", { name: "Invia lo stesso" }).click({ timeout: 2000 }).catch(() => undefined);
+  await page
+    .getByRole("button", { name: "Invia lo stesso" })
+    .click({ timeout: 2000 })
+    .catch(() => undefined);
   await expect(page).toHaveURL(/\/portale\/richieste\/[A-Z]+-\d+/);
   const key = /[A-Z]+-\d+$/.exec(new URL(page.url()).pathname)![0];
 
@@ -146,7 +174,9 @@ test("portale: richieste simili con «È questa» e «No, è diversa»", async (
   try {
     await login(page, "dev");
     await page.goto("/portale/nuova");
-    await page.getByRole("textbox", { name: /In una riga, cosa ti serve/ }).fill(`Nuovo portale clienti ${word} per i sinistri`);
+    await page
+      .getByRole("textbox", { name: /In una riga, cosa ti serve/ })
+      .fill(`Nuovo portale clienti ${word} per i sinistri`);
     const simili = page.getByRole("region", { name: "Richieste simili già aperte" });
     await expect(simili).toBeVisible();
     await expect(simili.getByRole("button", { name: new RegExp(`No, è diversa ${a.key}`) })).toBeVisible();
@@ -182,7 +212,11 @@ test("catalogo: la ricerca compare da 6 voci in su e con poche voci non c'è", a
   await expect(search).toBeVisible();
 });
 
-test("catalogo a 375 px: carte, ricerca, editor a schede senza scorrimento orizzontale", async ({ page, playwright, baseURL }) => {
+test("catalogo a 375 px: carte, ricerca, editor a schede senza scorrimento orizzontale", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   await catalogoDa(playwright, baseURL!, SEARCH_FROM);
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "richiedente");
@@ -200,10 +234,14 @@ test("catalogo a 375 px: carte, ricerca, editor a schede senza scorrimento orizz
   await page.goto("/configurazione/portale");
   await expect(page.getByRole("heading", { name: "Voci del catalogo", level: 3 })).toBeVisible();
   await expectNoHorizontalScroll(page);
-  await page.getByRole("button", { name: /^Modifica / }).first().click();
+  await page
+    .getByRole("button", { name: /^Modifica / })
+    .first()
+    .click();
   await expect(page.getByRole("tab", { name: "Anteprima" })).toBeVisible();
   await expectNoHorizontalScroll(page);
-  for (const name of ["Pubblica", "Salva bozza"]) expect((await page.getByRole("button", { name }).boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+  for (const name of ["Pubblica", "Salva bozza"])
+    expect((await page.getByRole("button", { name }).boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
   await page.getByRole("tab", { name: "Anteprima" }).click();
   await expect(page.getByTestId("portal-preview")).toBeVisible();
   await expectNoHorizontalScroll(page);

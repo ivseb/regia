@@ -1,5 +1,5 @@
-import {DeliveryGuide} from "./change/DeliveryGuide";
-import {Pages} from "../components/Pages";
+import { DeliveryGuide } from "./change/DeliveryGuide";
+import { Pages } from "../components/Pages";
 // Elenco dei rilasci (/rilasci): quelli dichiarati dalla pipeline e quelli pianificati dal release
 // manager, con i filtri per change, ambiente e stato, e «Pianifica un rilascio» (verifica per
 // compiti, tema «Rilasci»; server: devsecops/plans.go, docs/rilasci.md). In testa si dice chi crea
@@ -8,7 +8,14 @@ import { nomeAmbiente } from "../ambienti";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { grantorNames, rilasciApi, type ReleaseFilter, type ReleaseList, type ReleaseRow, type ReleaseStatus } from "../rilasciApi";
+import {
+  grantorNames,
+  rilasciApi,
+  type ReleaseFilter,
+  type ReleaseList,
+  type ReleaseRow,
+  type ReleaseStatus,
+} from "../rilasciApi";
 import { PageHeader } from "../shell";
 import { ErrorNote, Loading, SectionTitle, date } from "../ui";
 import { EntitySelect, Select } from "../select";
@@ -26,8 +33,8 @@ import { ManualNote } from "./RilascioPianificato";
 import { BottoneNuovoChange, NuovoChange, useCanCreateChange } from "./change/NuovoChange";
 
 export type ReleasesSearch = {
-  pagina?:number;
-  q?:string;
+  pagina?: number;
+  q?: string;
   change?: string;
   ambiente?: string;
   stato?: ReleaseStatus;
@@ -55,7 +62,13 @@ const STATUS_TEXT: Record<ReleaseStatus, Key> = {
   production: "ondata.rilasci.stato.production",
   cancelled: "ondata.rilasci.stato.cancelled",
 };
-const STATUS_TONE: Record<ReleaseStatus, string> = { planned: "text-accent", published: "text-muted", released: "text-muted", production: "font-semibold", cancelled: "text-muted line-through" };
+const STATUS_TONE: Record<ReleaseStatus, string> = {
+  planned: "text-accent",
+  published: "text-muted",
+  released: "text-muted",
+  production: "font-semibold",
+  cancelled: "text-muted line-through",
+};
 
 /** «Mario Rossi, Anna Bianchi» oppure «l'amministratore dell'organizzazione». */
 function grantorsText(t: ReturnType<typeof useT>, names: string[] | undefined): string {
@@ -64,8 +77,16 @@ function grantorsText(t: ReturnType<typeof useT>, names: string[] | undefined): 
 
 export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onSearch: (s: ReleasesSearch) => void }) {
   const t = useT();
-  const page=(search.pagina??1)-1;
-  const f: ReleaseFilter = { limit:25,offset:page*25,q:search.q,change: search.change ?? "", environment: search.ambiente ?? "", status: search.stato ?? "", application: search.app ?? "" };
+  const page = (search.pagina ?? 1) - 1;
+  const f: ReleaseFilter = {
+    limit: 25,
+    offset: page * 25,
+    q: search.q,
+    change: search.change ?? "",
+    environment: search.ambiente ?? "",
+    status: search.stato ?? "",
+    application: search.app ?? "",
+  };
   const q = useQuery({ queryKey: ["releases", f], queryFn: () => rilasciApi.list(f), placeholderData: (prev) => prev });
   const d = q.data;
   const [planning, setPlanning] = useState(!!search.pianifica);
@@ -73,31 +94,62 @@ export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onS
   const [newChange, setNewChange] = useState(false);
   return (
     <>
-      <PageHeader
-        path={crumbs("delivery")}
-        title={t("ondata.rilasci.titolo")}
-      />
+      <PageHeader path={crumbs("delivery")} title={t("ondata.rilasci.titolo")} />
       <RilasciTabs />
       <div className="flex max-w-6xl min-w-0 flex-col gap-7 px-4 pt-5 pb-10 md:px-7">
-        <Link to="/rilasci" className="touch-44 max-md:inline-flex max-md:items-center self-start text-accent underline" data-testid="torna-pannello-rilasci">{t("pannelli.ril.torna")}</Link>
-        {d&&!newChange&&!planning&&<DeliveryGuide plan={<BottonePianifica canPlan={d.can_plan} grantors={d.grantors} onClick={()=>setPlanning(true)}/>} change={canCreate&&<BottoneNuovoChange onClick={()=>setNewChange(true)}/>}/>}
-        {d?.can_plan&&planning&&<p className="m-0 text-muted">{t("scala.planNotice")}</p>}
-        <details><summary className="touch-44 cursor-pointer text-sm text-accent max-md:py-3">{t("ondata.rilasci.chi.titolo")}</summary><WhoCreates d={d}/></details>
+        <Link
+          to="/rilasci"
+          className="touch-44 max-md:inline-flex max-md:items-center self-start text-accent underline"
+          data-testid="torna-pannello-rilasci"
+        >
+          {t("pannelli.ril.torna")}
+        </Link>
+        {d && !newChange && !planning && (
+          <DeliveryGuide
+            plan={<BottonePianifica canPlan={d.can_plan} grantors={d.grantors} onClick={() => setPlanning(true)} />}
+            change={canCreate && <BottoneNuovoChange onClick={() => setNewChange(true)} />}
+          />
+        )}
+        {d?.can_plan && planning && <p className="m-0 text-muted">{t("scala.planNotice")}</p>}
+        <details>
+          <summary className="touch-44 cursor-pointer text-sm text-accent max-md:py-3">
+            {t("ondata.rilasci.chi.titolo")}
+          </summary>
+          <WhoCreates d={d} />
+        </details>
         {canCreate && newChange && <NuovoChange onClose={() => setNewChange(false)} />}
         {d?.can_plan && planning && <Pianifica d={d} search={search} onClose={() => setPlanning(false)} />}
         <section className="flex min-w-0 flex-col gap-3" aria-label={t("ondata.rilasci.elenco")}>
-          <SectionTitle aside={d ? <span className="font-mono text-[12px] text-muted tabular">{t("ondata.rilasci.conteggio", { count: d.items.length })}</span> : undefined}>
+          <SectionTitle
+            aside={
+              d ? (
+                <span className="font-mono text-[12px] text-muted tabular">
+                  {t("ondata.rilasci.conteggio", { count: d.items.length })}
+                </span>
+              ) : undefined
+            }
+          >
             {t("ondata.rilasci.elenco")}
           </SectionTitle>
           <Filters d={d} search={search} onSearch={onSearch} />
-          <Pages page={page} busy={q.isFetching} more={!!d?.truncated} change={p=>onSearch({...search,pagina:p+1})}/>
+          <Pages
+            page={page}
+            busy={q.isFetching}
+            more={!!d?.truncated}
+            change={(p) => onSearch({ ...search, pagina: p + 1 })}
+          />
           <ErrorNote error={q.error} />
           {q.isPending && <Loading rows={4} />}
           {d && d.items.length === 0 && <p className="m-0 text-muted">{t("ondata.rilasci.vuoto")}</p>}
           {d && d.items.length > 0 && <Table rows={d.items} />}
-
         </section>
-        <Link to="/devsecops/gate" className="touch-44 max-md:inline-flex max-md:items-center self-start text-accent underline" data-testid="vai-decisioni-gate">{t("gate.decisioni.vaiPannello")}</Link>
+        <Link
+          to="/devsecops/gate"
+          className="touch-44 max-md:inline-flex max-md:items-center self-start text-accent underline"
+          data-testid="vai-decisioni-gate"
+        >
+          {t("gate.decisioni.vaiPannello")}
+        </Link>
       </div>
     </>
   );
@@ -106,22 +158,44 @@ export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onS
 function WhoCreates({ d }: { d?: ReleaseList }) {
   const t = useT();
   return (
-    <section className="flex max-w-3xl flex-col gap-1.5 border-l-2 border-rule pl-3 text-[13.5px]" data-testid="chi-crea-rilasci" aria-label={t("ondata.rilasci.chi.titolo")}>
+    <section
+      className="flex max-w-3xl flex-col gap-1.5 border-l-2 border-rule pl-3 text-[13.5px]"
+      data-testid="chi-crea-rilasci"
+      aria-label={t("ondata.rilasci.chi.titolo")}
+    >
       <p className="m-0 font-semibold">{t("ondata.rilasci.chi.titolo")}</p>
       <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
         <li>{t("ondata.rilasci.chi.pipeline")}</li>
         <li>{t("ondata.rilasci.chi.pianificato")}</li>
       </ul>
-      {d && !d.can_plan && <p className="m-0 text-muted">{t("ondata.rilasci.chi.senza_ruolo", { nomi: grantorsText(t, d.grantors) })}</p>}
+      {d && !d.can_plan && (
+        <p className="m-0 text-muted">{t("ondata.rilasci.chi.senza_ruolo", { nomi: grantorsText(t, d.grantors) })}</p>
+      )}
     </section>
   );
 }
 
-function Filters({ d, search, onSearch }: { d?: ReleaseList; search: ReleasesSearch; onSearch: (s: ReleasesSearch) => void }) {
+function Filters({
+  d,
+  search,
+  onSearch,
+}: {
+  d?: ReleaseList;
+  search: ReleasesSearch;
+  onSearch: (s: ReleasesSearch) => void;
+}) {
   const t = useT();
   const [change, setChange] = useState(search.change ?? "");
-  const [text,setText]=useState(search.q??"");
-  const set = (patch: Partial<ReleasesSearch>) => onSearch({ q:text.trim()||undefined, change: change.trim()||undefined, ambiente: search.ambiente, stato: search.stato, app: search.app, ...patch });
+  const [text, setText] = useState(search.q ?? "");
+  const set = (patch: Partial<ReleasesSearch>) =>
+    onSearch({
+      q: text.trim() || undefined,
+      change: change.trim() || undefined,
+      ambiente: search.ambiente,
+      stato: search.stato,
+      app: search.app,
+      ...patch,
+    });
   return (
     <form
       className="flex flex-wrap items-end gap-3"
@@ -133,34 +207,67 @@ function Filters({ d, search, onSearch }: { d?: ReleaseList; search: ReleasesSea
     >
       <label className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
         <span className="label">{t("scala.releaseQ")}</span>
-        <input className="field" type="search" maxLength={140} value={text} onChange={e=>setText(e.target.value)} />
+        <input className="field" type="search" maxLength={140} value={text} onChange={(e) => setText(e.target.value)} />
       </label>
       <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
         <span className="label">{t("ondata.rilasci.filtro.change")}</span>
-        <input className="field" value={change} onChange={(e) => setChange(e.target.value)} onBlur={() => set({ change: change.trim() || undefined })} placeholder={t("ondata.rilasci.filtro.change_esempio")} />
+        <input
+          className="field"
+          value={change}
+          onChange={(e) => setChange(e.target.value)}
+          onBlur={() => set({ change: change.trim() || undefined })}
+          placeholder={t("ondata.rilasci.filtro.change_esempio")}
+        />
       </label>
       <label className="flex min-w-0 flex-[0_1_200px] flex-col gap-1">
         <span className="label">{t("ondata.rilasci.filtro.ambiente")}</span>
-        <Select className="field" value={search.ambiente ?? ""} onChange={(e) => set({ ambiente: e.target.value || undefined })}>
+        <Select
+          className="field"
+          value={search.ambiente ?? ""}
+          onChange={(e) => set({ ambiente: e.target.value || undefined })}
+        >
           <option value="">{t("ondata.rilasci.filtro.tutti")}</option>
-          {(d?.environments ?? []).map((e) => <option key={e} value={e}>{nomeAmbiente(e)}</option>)}
+          {(d?.environments ?? []).map((e) => (
+            <option key={e} value={e}>
+              {nomeAmbiente(e)}
+            </option>
+          ))}
         </Select>
       </label>
       <label className="flex min-w-0 flex-[0_1_240px] flex-col gap-1">
         <span className="label">{t("contesto.filtro.applicazione")}</span>
-        <Select className="field" value={search.app ?? ""} onChange={(e) => set({ app: e.target.value || undefined })} data-testid="filtro-applicazione">
+        <Select
+          className="field"
+          value={search.app ?? ""}
+          onChange={(e) => set({ app: e.target.value || undefined })}
+          data-testid="filtro-applicazione"
+        >
           <option value="">{t("contesto.filtro.tutte")}</option>
-          {(d?.applications ?? []).map((a) => <option key={a.key} value={a.key}>{a.code ? `${a.name} · ${a.code}` : a.name}</option>)}
+          {(d?.applications ?? []).map((a) => (
+            <option key={a.key} value={a.key}>
+              {a.code ? `${a.name} · ${a.code}` : a.name}
+            </option>
+          ))}
         </Select>
       </label>
       <label className="flex min-w-0 flex-[0_1_220px] flex-col gap-1">
         <span className="label">{t("ondata.rilasci.filtro.stato")}</span>
-        <Select className="field" value={search.stato ?? ""} onChange={(e) => set({ stato: (e.target.value || undefined) as ReleaseStatus | undefined })}>
+        <Select
+          className="field"
+          value={search.stato ?? ""}
+          onChange={(e) => set({ stato: (e.target.value || undefined) as ReleaseStatus | undefined })}
+        >
           <option value="">{t("ondata.rilasci.filtro.tutti_attivi")}</option>
-          {RELEASE_STATUSES.map((s) => <option key={s} value={s}>{t(STATUS_TEXT[s])}</option>)}
+          {RELEASE_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {t(STATUS_TEXT[s])}
+            </option>
+          ))}
         </Select>
       </label>
-      <button className="btn" type="submit">{t("scala.submit")}</button>
+      <button className="btn" type="submit">
+        {t("scala.submit")}
+      </button>
     </form>
   );
 }
@@ -169,7 +276,9 @@ function Filters({ d, search, onSearch }: { d?: ReleaseList; search: ReleasesSea
 function whereText(t: ReturnType<typeof useT>, r: ReleaseRow): string {
   if (r.environment) return nomeAmbiente(r.environment);
   if (r.kind === "plan") return "—";
-  return r.running_in?.length ? t("ambienti.pubblicata.gira_in", { ambienti: r.running_in.map(nomeAmbiente).join(", ") }) : t("ambienti.pubblicata.non_installata");
+  return r.running_in?.length
+    ? t("ambienti.pubblicata.gira_in", { ambienti: r.running_in.map(nomeAmbiente).join(", ") })
+    : t("ambienti.pubblicata.non_installata");
 }
 
 function Table({ rows }: { rows: ReleaseRow[] }) {
@@ -179,20 +288,40 @@ function Table({ rows }: { rows: ReleaseRow[] }) {
       <table className="w-full min-w-[820px] border-collapse text-[13.5px]" data-testid="elenco-rilasci">
         <thead>
           <tr className="label h-9 text-left">
-            <th scope="col" className="border-b-2 border-rule pr-3">{t("ondata.rilasci.col.versione")}</th>
-            <th scope="col" className="border-b-2 border-rule px-3">{t("ondata.rilasci.col.applicazione")}</th>
-            <th scope="col" className="border-b-2 border-rule px-3">{t("ondata.rilasci.col.ambiente")}</th>
-            <th scope="col" className="border-b-2 border-rule px-3">{t("ondata.rilasci.col.stato")}</th>
-            <th scope="col" className="border-b-2 border-rule px-3">{t("ondata.rilasci.col.data")}</th>
-            <th scope="col" className="border-b-2 border-rule px-3">{t("ondata.rilasci.col.change")}</th>
-            <th scope="col" className="border-b-2 border-rule pl-3 text-right">{t("ondata.rilasci.col.a_mano")}</th>
+            <th scope="col" className="border-b-2 border-rule pr-3">
+              {t("ondata.rilasci.col.versione")}
+            </th>
+            <th scope="col" className="border-b-2 border-rule px-3">
+              {t("ondata.rilasci.col.applicazione")}
+            </th>
+            <th scope="col" className="border-b-2 border-rule px-3">
+              {t("ondata.rilasci.col.ambiente")}
+            </th>
+            <th scope="col" className="border-b-2 border-rule px-3">
+              {t("ondata.rilasci.col.stato")}
+            </th>
+            <th scope="col" className="border-b-2 border-rule px-3">
+              {t("ondata.rilasci.col.data")}
+            </th>
+            <th scope="col" className="border-b-2 border-rule px-3">
+              {t("ondata.rilasci.col.change")}
+            </th>
+            <th scope="col" className="border-b-2 border-rule pl-3 text-right">
+              {t("ondata.rilasci.col.a_mano")}
+            </th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.kind + r.id} className="border-b border-hair align-top">
               <td className="py-2 pr-3">
-                <Link to="/rilasci/$id" params={{ id: r.id }} className="touch-44 max-md:inline-flex max-md:items-center font-mono tabular">{r.version}</Link>
+                <Link
+                  to="/rilasci/$id"
+                  params={{ id: r.id }}
+                  className="touch-44 max-md:inline-flex max-md:items-center font-mono tabular"
+                >
+                  {r.version}
+                </Link>
               </td>
               <td className="px-3 py-2">
                 {r.application ? (
@@ -203,28 +332,44 @@ function Table({ rows }: { rows: ReleaseRow[] }) {
                 ) : (
                   <span className="text-muted">{r.space || "—"}</span>
                 )}
-                {r.service && r.service !== r.application && <span className="block text-[12px] text-muted">{r.service}</span>}
+                {r.service && r.service !== r.application && (
+                  <span className="block text-[12px] text-muted">{r.service}</span>
+                )}
               </td>
               <td className={`px-3 py-2 ${r.production ? "font-semibold" : "text-muted"}`}>{whereText(t, r)}</td>
               <td className={`px-3 py-2 ${STATUS_TONE[r.status]}`}>
                 {t(STATUS_TEXT[r.status])}
-                {r.manual && <ManualNote m={r.manual} className="block max-w-[260px] text-[12px] font-normal text-flag" testId="riga-a-mano" />}
+                {r.manual && (
+                  <ManualNote
+                    m={r.manual}
+                    className="block max-w-[260px] text-[12px] font-normal text-flag"
+                    testId="riga-a-mano"
+                  />
+                )}
               </td>
               <td className="px-3 py-2 tabular">
                 {r.at ? date(r.at) : r.planned_for ? t("ondata.rilasci.previsto", { data: date(r.planned_for) }) : "—"}
                 {r.finestra && <FinestraRilascio f={r.finestra} className="block text-[12px] text-muted" />}
               </td>
               <td className="px-3 py-2">
-                {r.change_number && r.change_number !== r.request_key && <span className="block font-mono text-[12.5px]">{r.change_number}</span>}
+                {r.change_number && r.change_number !== r.request_key && (
+                  <span className="block font-mono text-[12.5px]">{r.change_number}</span>
+                )}
                 {r.request_key ? (
-                  <Link to="/e/$key" params={{ key: r.request_key }} className="touch-44 max-md:inline-flex max-md:items-center no-underline">
+                  <Link
+                    to="/e/$key"
+                    params={{ key: r.request_key }}
+                    className="touch-44 max-md:inline-flex max-md:items-center no-underline"
+                  >
                     {r.request_title} <span className="font-mono text-[12px] text-muted">· {r.request_key}</span>
                   </Link>
                 ) : (
                   !r.change_number && <span className="text-muted">—</span>
                 )}
               </td>
-              <td className="py-2 pl-3 text-right font-mono tabular">{r.manual_items || <span className="text-muted">0</span>}</td>
+              <td className="py-2 pl-3 text-right font-mono tabular">
+                {r.manual_items || <span className="text-muted">0</span>}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -238,15 +383,33 @@ function Pianifica({ d, search, onClose }: { d: ReleaseList; search: ReleasesSea
   const t = useT();
   const [che, setChe] = useState<"una" | "asset">(search.asset || search.modifica ? "asset" : "una");
   return (
-    <section className="flex max-w-4xl flex-col gap-3 border border-hair p-4" aria-label={t("ondata.rilasci.pianifica")} data-testid="pianifica-rilascio">
-      <h2 className="m-0 text-[16px] font-bold">{t(search.modifica ? "pannelli.ril.modifica" : "ondata.rilasci.pianifica")}</h2>
+    <section
+      className="flex max-w-4xl flex-col gap-3 border border-hair p-4"
+      aria-label={t("ondata.rilasci.pianifica")}
+      data-testid="pianifica-rilascio"
+    >
+      <h2 className="m-0 text-[16px] font-bold">
+        {t(search.modifica ? "pannelli.ril.modifica" : "ondata.rilasci.pianifica")}
+      </h2>
       {!search.modifica && (
         <div>
-          <Scelta label={t("pannelli.ril.asset.che_cosa")} value={che} onChange={setChe} testid="che-cosa-esce"
-            options={[{ key: "una", label: t("pannelli.ril.asset.una") }, { key: "asset", label: t("pannelli.ril.asset.piu") }]} />
+          <Scelta
+            label={t("pannelli.ril.asset.che_cosa")}
+            value={che}
+            onChange={setChe}
+            testid="che-cosa-esce"
+            options={[
+              { key: "una", label: t("pannelli.ril.asset.una") },
+              { key: "asset", label: t("pannelli.ril.asset.piu") },
+            ]}
+          />
         </div>
       )}
-      {che === "asset" ? <FormAsset environments={d.environments} asset={search.asset} id={search.modifica} onClose={onClose} /> : <PlanForm d={d} search={search} onClose={onClose} />}
+      {che === "asset" ? (
+        <FormAsset environments={d.environments} asset={search.asset} id={search.modifica} onClose={onClose} />
+      ) : (
+        <PlanForm d={d} search={search} onClose={onClose} />
+      )}
     </section>
   );
 }
@@ -266,9 +429,17 @@ function PlanForm({ d, search, onClose }: { d: ReleaseList; search: ReleasesSear
   const [winEnd, setWinEnd] = useState("");
   const plan = useMutation({
     mutationFn: () =>
-      rilasciApi.plan({ version: version.trim(), application: app || undefined, space: space || undefined, environment: env || undefined,
-        change: change.trim() || undefined, request: request || undefined, planned_for: day || undefined,
-        window_start: localToIso(winStart), window_end: localToIso(winEnd) }),
+      rilasciApi.plan({
+        version: version.trim(),
+        application: app || undefined,
+        space: space || undefined,
+        environment: env || undefined,
+        change: change.trim() || undefined,
+        request: request || undefined,
+        planned_for: day || undefined,
+        window_start: localToIso(winStart),
+        window_end: localToIso(winEnd),
+      }),
     onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: ["scope"] });
       void qc.invalidateQueries({ queryKey: ["releases"] });
@@ -287,7 +458,14 @@ function PlanForm({ d, search, onClose }: { d: ReleaseList; search: ReleasesSear
       >
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label">{t("ondata.rilasci.piano.versione")}</span>
-          <input className="field" required maxLength={200} value={version} onChange={(e) => setVersion(e.target.value)} placeholder={t("ondata.rilasci.piano.versione_esempio")} />
+          <input
+            className="field"
+            required
+            maxLength={200}
+            value={version}
+            onChange={(e) => setVersion(e.target.value)}
+            placeholder={t("ondata.rilasci.piano.versione_esempio")}
+          />
         </label>
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label">{t("ondata.rilasci.piano.data")}</span>
@@ -296,36 +474,68 @@ function PlanForm({ d, search, onClose }: { d: ReleaseList; search: ReleasesSear
         <CampiFinestra start={winStart} end={winEnd} onStart={setWinStart} onEnd={setWinEnd} testId="piano-finestra" />
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label">{t("ondata.rilasci.piano.applicazione")}</span>
-          <EntitySelect kind="application" value={app} onChange={setApp} noneLabel={t("ondata.rilasci.piano.nessuna")} placeholder={t("ondata.rilasci.piano.cerca_applicazione")} />
+          <EntitySelect
+            kind="application"
+            value={app}
+            onChange={setApp}
+            noneLabel={t("ondata.rilasci.piano.nessuna")}
+            placeholder={t("ondata.rilasci.piano.cerca_applicazione")}
+          />
         </label>
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label">{t("ondata.rilasci.piano.spazio")}</span>
           <Select className="field" value={space} onChange={(e) => setSpace(e.target.value)}>
             <option value="">{t("ondata.rilasci.piano.nessuno")}</option>
-            {d.spaces.map((s) => <option key={s.key} value={s.key}>{s.name} · {s.key}</option>)}
+            {d.spaces.map((s) => (
+              <option key={s.key} value={s.key}>
+                {s.name} · {s.key}
+              </option>
+            ))}
           </Select>
         </label>
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label">{t("ondata.rilasci.piano.richiesta")}</span>
-          <EntitySelect kind="element" types={["business_request"]} memory="change-richiesta" value={request} onChange={setRequest} noneLabel={t("ondata.rilasci.piano.nessuna")} placeholder={t("selettori.change.cerca")} />
+          <EntitySelect
+            kind="element"
+            types={["business_request"]}
+            memory="change-richiesta"
+            value={request}
+            onChange={setRequest}
+            noneLabel={t("ondata.rilasci.piano.nessuna")}
+            placeholder={t("selettori.change.cerca")}
+          />
         </label>
         <CampoChange value={change} onChange={setChange} />
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label">{t("ondata.rilasci.piano.ambiente")}</span>
           <Select className="field" value={env} onChange={(e) => setEnv(e.target.value)}>
             <option value="">{t("ondata.rilasci.piano.ambiente_produzione")}</option>
-            {d.environments.map((e) => <option key={e} value={e}>{nomeAmbiente(e)}</option>)}
+            {d.environments.map((e) => (
+              <option key={e} value={e}>
+                {nomeAmbiente(e)}
+              </option>
+            ))}
           </Select>
         </label>
         <p className="m-0 self-end text-[12px] text-muted sm:col-span-1">{t("ondata.rilasci.piano.aggancio")}</p>
         <div className="flex flex-wrap gap-2 sm:col-span-2">
-          <button className="btn btn-primary" disabled={plan.isPending || !version.trim() || (!app && !space)} data-testid="conferma-pianifica">
+          <button
+            className="btn btn-primary"
+            disabled={plan.isPending || !version.trim() || (!app && !space)}
+            data-testid="conferma-pianifica"
+          >
             {plan.isPending ? t("ondata.rilasci.piano.in_corso") : t("ondata.rilasci.piano.conferma")}
           </button>
-          <button type="button" className="btn" onClick={onClose}>{t("selettori.annulla")}</button>
-          {!app && !space && <span className="self-center text-[12.5px] text-muted">{t("ondata.rilasci.piano.serve_ambito")}</span>}
+          <button type="button" className="btn" onClick={onClose}>
+            {t("selettori.annulla")}
+          </button>
+          {!app && !space && (
+            <span className="self-center text-[12.5px] text-muted">{t("ondata.rilasci.piano.serve_ambito")}</span>
+          )}
         </div>
-        <div className="sm:col-span-2"><ErrorNote error={plan.error} /></div>
+        <div className="sm:col-span-2">
+          <ErrorNote error={plan.error} />
+        </div>
       </form>
     </>
   );

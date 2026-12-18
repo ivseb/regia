@@ -19,7 +19,9 @@ function Frame({ title, children }: { title: string; children: ReactNode }) {
         <span className="font-mono text-[12px]">Regia</span>
       </header>
       <main className="mx-auto flex w-full max-w-[560px] flex-col gap-5 px-4 py-10">
-        <h1 className="m-0 border-b-2 border-rule pb-2 text-[26px] leading-tight font-bold [overflow-wrap:anywhere]">{title}</h1>
+        <h1 className="m-0 border-b-2 border-rule pb-2 text-[26px] leading-tight font-bold [overflow-wrap:anywhere]">
+          {title}
+        </h1>
         {children}
       </main>
     </div>
@@ -52,7 +54,12 @@ const REASONS: Record<string, Key> = {
 /** Pagina del consenso: /autorizza?richiesta=<id> (oppure ?errore=<codice> se la richiesta non è valida). */
 export function ConsentPage({ request, error, reason }: { request?: string; error?: string; reason?: string }) {
   const t = useT();
-  const info = useQuery({ queryKey: ["oauth-request", request], queryFn: () => oauthApi.request(request!), enabled: !!request && !error, retry: false });
+  const info = useQuery({
+    queryKey: ["oauth-request", request],
+    queryFn: () => oauthApi.request(request!),
+    enabled: !!request && !error,
+    retry: false,
+  });
   const v = info.data;
   const available = v?.organizations.filter((o) => o.available) ?? [];
   const [tenant, setTenant] = useState("");
@@ -69,7 +76,8 @@ export function ConsentPage({ request, error, reason }: { request?: string; erro
   // Si propone quello che chiede l'app: lettura e proposte solo se le chiede e la persona può scrivere.
   const ro = readOnly ?? !(v?.write_requested && writeAllowed);
   const decide = useMutation({
-    mutationFn: (approve: boolean) => oauthApi.decide(request!, { csrf: v!.csrf, approve, tenant_id: tenant, read_only: !writeAllowed || ro }),
+    mutationFn: (approve: boolean) =>
+      oauthApi.decide(request!, { csrf: v!.csrf, approve, tenant_id: tenant, read_only: !writeAllowed || ro }),
     onSuccess: (r, approve) => {
       setGoing(approve);
       window.location.assign(r.redirect);
@@ -85,9 +93,13 @@ export function ConsentPage({ request, error, reason }: { request?: string; erro
       <Frame title={t("oauth.consent.errorTitle")}>
         <p role="alert" className="m-0 border-l-2 border-danger pl-3">
           {t(PAGE_ERRORS[error ?? ""] ?? "oauth.consent.error.missing")}
-          {error === "richiesta" && <span className="mt-1 block">{t(REQUEST_REASONS[reason ?? ""] ?? "oauth.consent.motivo.other")}</span>}
+          {error === "richiesta" && (
+            <span className="mt-1 block">{t(REQUEST_REASONS[reason ?? ""] ?? "oauth.consent.motivo.other")}</span>
+          )}
         </p>
-        <a href="/" className="btn justify-center py-2.5 no-underline">{t("oauth.consent.backHome")}</a>
+        <a href="/" className="btn justify-center py-2.5 no-underline">
+          {t("oauth.consent.backHome")}
+        </a>
       </Frame>
     );
   }
@@ -102,14 +114,18 @@ export function ConsentPage({ request, error, reason }: { request?: string; erro
     return (
       <Frame title={t("oauth.consent.errorTitle")}>
         <ErrorNote error={info.error} />
-        <a href="/" className="btn justify-center py-2.5 no-underline">{t("oauth.consent.backHome")}</a>
+        <a href="/" className="btn justify-center py-2.5 no-underline">
+          {t("oauth.consent.backHome")}
+        </a>
       </Frame>
     );
   }
   if (going !== null) {
     return (
       <Frame title={going ? t("oauth.consent.goingTitle", { name: v.client.name }) : t("oauth.consent.deniedTitle")}>
-        <p role="status" className="m-0 border-l-2 border-ok pl-3">{going ? t("oauth.consent.going") : t("oauth.consent.denied")}</p>
+        <p role="status" className="m-0 border-l-2 border-ok pl-3">
+          {going ? t("oauth.consent.going") : t("oauth.consent.denied")}
+        </p>
       </Frame>
     );
   }
@@ -129,7 +145,9 @@ export function ConsentPage({ request, error, reason }: { request?: string; erro
             <dt className="text-muted">{t("oauth.consent.returnTo")}</dt>
             <dd className="m-0 min-w-0 font-mono text-[13px] [overflow-wrap:anywhere]">
               {v.redirect_host}
-              <span className="block font-sans text-[12.5px] text-muted">{v.redirect_loopback ? t("oauth.consent.loopback") : t("oauth.consent.remote")}</span>
+              <span className="block font-sans text-[12.5px] text-muted">
+                {v.redirect_loopback ? t("oauth.consent.loopback") : t("oauth.consent.remote")}
+              </span>
             </dd>
           </div>
           <div className="grid grid-cols-1 gap-0.5 border-b border-hair py-2 sm:grid-cols-[160px_minmax(0,1fr)] sm:gap-4">
@@ -139,13 +157,22 @@ export function ConsentPage({ request, error, reason }: { request?: string; erro
         </dl>
 
         {available.length === 0 ? (
-          <p role="alert" className="m-0 border-l-2 border-danger pl-3">{t("oauth.consent.noOrg")}</p>
+          <p role="alert" className="m-0 border-l-2 border-danger pl-3">
+            {t("oauth.consent.noOrg")}
+          </p>
         ) : (
           <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
             <legend className="label mb-1.5 p-0">{t("oauth.consent.organization")}</legend>
             {v.organizations.map((o) => (
               <label key={o.tenant_id} className={`flex items-start gap-3 ${o.available ? "" : "text-muted"}`}>
-                <input type="radio" name="org" className="mt-1" disabled={!o.available} checked={tenant === o.tenant_id} onChange={() => setTenant(o.tenant_id)} />
+                <input
+                  type="radio"
+                  name="org"
+                  className="mt-1"
+                  disabled={!o.available}
+                  checked={tenant === o.tenant_id}
+                  onChange={() => setTenant(o.tenant_id)}
+                />
                 <span className="flex flex-col">
                   <span className="font-semibold">{o.name}</span>
                   {!o.available && o.reason && <span className="text-[12.5px]">{t(REASONS[o.reason])}</span>}
@@ -159,18 +186,35 @@ export function ConsentPage({ request, error, reason }: { request?: string; erro
           <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
             <legend className="label mb-1.5 p-0">{t("oauth.consent.permissions")}</legend>
             <label className="flex items-start gap-3">
-              <input type="radio" name="perm" className="mt-1" checked={ro || !writeAllowed} onChange={() => setReadOnly(true)} />
+              <input
+                type="radio"
+                name="perm"
+                className="mt-1"
+                checked={ro || !writeAllowed}
+                onChange={() => setReadOnly(true)}
+              />
               <span className="flex flex-col">
                 <span className="font-semibold">{t("oauth.consent.readOnly")}</span>
                 <span className="text-[12.5px] text-muted">{t("oauth.consent.readOnlyHelp")}</span>
               </span>
             </label>
             <label className={`flex items-start gap-3 ${writeAllowed ? "" : "text-muted"}`}>
-              <input type="radio" name="perm" className="mt-1" disabled={!writeAllowed} checked={!ro && writeAllowed} onChange={() => setReadOnly(false)} />
+              <input
+                type="radio"
+                name="perm"
+                className="mt-1"
+                disabled={!writeAllowed}
+                checked={!ro && writeAllowed}
+                onChange={() => setReadOnly(false)}
+              />
               <span className="flex flex-col">
                 <span className="font-semibold">{t("oauth.consent.write")}</span>
                 <span className="text-[12.5px] text-muted">
-                  {v.read_only_requested ? t("oauth.consent.writeNotRequested") : org.can_write ? t("oauth.consent.writeHelp") : t("oauth.consent.writeNoPermission")}
+                  {v.read_only_requested
+                    ? t("oauth.consent.writeNotRequested")
+                    : org.can_write
+                      ? t("oauth.consent.writeHelp")
+                      : t("oauth.consent.writeNoPermission")}
                 </span>
               </span>
             </label>
@@ -194,7 +238,19 @@ export function ConsentPage({ request, error, reason }: { request?: string; erro
   );
 }
 
-function GrantRow({ g, showMember, onRevoke, pending, error }: { g: OAuthGrant; showMember: boolean; onRevoke: () => void; pending: boolean; error: unknown }) {
+function GrantRow({
+  g,
+  showMember,
+  onRevoke,
+  pending,
+  error,
+}: {
+  g: OAuthGrant;
+  showMember: boolean;
+  onRevoke: () => void;
+  pending: boolean;
+  error: unknown;
+}) {
   const t = useT();
   const [confirm, setConfirm] = useState(false);
   return (
@@ -206,11 +262,15 @@ function GrantRow({ g, showMember, onRevoke, pending, error }: { g: OAuthGrant; 
           {showMember && g.member_name ? ` · ${g.member_name}` : ""}
           {g.redirect_host ? ` · ${t("oauth.apps.returnTo", { host: g.redirect_host })}` : ""}
         </span>
-        {g.client_revoked && <span className="text-[12px] font-semibold text-danger">{t("oauth.apps.clientRevoked")}</span>}
+        {g.client_revoked && (
+          <span className="text-[12px] font-semibold text-danger">{t("oauth.apps.clientRevoked")}</span>
+        )}
       </div>
       <div className="flex flex-col text-[12px] tabular sm:items-end">
         <span>{t("oauth.apps.connected", { date: date(g.created_at) })}</span>
-        <span className="text-muted">{g.last_used_at ? t("oauth.apps.lastUsed", { when: ago(g.last_used_at) }) : t("oauth.apps.neverUsed")}</span>
+        <span className="text-muted">
+          {g.last_used_at ? t("oauth.apps.lastUsed", { when: ago(g.last_used_at) }) : t("oauth.apps.neverUsed")}
+        </span>
       </div>
       <div className="flex gap-2">
         {confirm ? (
@@ -218,15 +278,25 @@ function GrantRow({ g, showMember, onRevoke, pending, error }: { g: OAuthGrant; 
             <button className="btn btn-danger py-1" disabled={pending} onClick={onRevoke}>
               {t("oauth.apps.confirmRevoke")}
             </button>
-            <button className="btn py-1" onClick={() => setConfirm(false)}>{t("common.cancel")}</button>
+            <button className="btn py-1" onClick={() => setConfirm(false)}>
+              {t("common.cancel")}
+            </button>
           </>
         ) : (
-          <button className="btn py-1" onClick={() => setConfirm(true)} aria-label={t("oauth.apps.revokeLabel", { name: g.client_name })}>
+          <button
+            className="btn py-1"
+            onClick={() => setConfirm(true)}
+            aria-label={t("oauth.apps.revokeLabel", { name: g.client_name })}
+          >
             {t("oauth.apps.revoke")}
           </button>
         )}
       </div>
-      {error ? <div className="basis-full"><ErrorNote error={error} /></div> : null}
+      {error ? (
+        <div className="basis-full">
+          <ErrorNote error={error} />
+        </div>
+      ) : null}
     </li>
   );
 }
@@ -236,7 +306,10 @@ export function ConnectedApps({ tenantName }: { tenantName: string }) {
   const t = useT();
   const qc = useQueryClient();
   const list = useQuery({ queryKey: ["oauth-grants"], queryFn: oauthApi.myGrants });
-  const revoke = useMutation({ mutationFn: oauthApi.revokeMine, onSuccess: () => qc.invalidateQueries({ queryKey: ["oauth-grants"] }) });
+  const revoke = useMutation({
+    mutationFn: oauthApi.revokeMine,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["oauth-grants"] }),
+  });
   const items = list.data?.items ?? [];
   return (
     <section className="flex flex-col gap-3" aria-labelledby="app-collegate" data-testid="app-collegate">
@@ -244,18 +317,28 @@ export function ConnectedApps({ tenantName }: { tenantName: string }) {
         <span id="app-collegate">{t("oauth.apps.title")}</span>
       </SectionTitle>
       <p className="m-0 max-w-[640px] text-muted">{t("oauth.apps.text", { org: tenantName })}</p>
-      {list.data && !list.data.available && <p className="m-0 max-w-[640px] text-[13px]">{t("oauth.apps.unavailable")}</p>}
+      {list.data && !list.data.available && (
+        <p className="m-0 max-w-[640px] text-[13px]">{t("oauth.apps.unavailable")}</p>
+      )}
       <ErrorNote error={list.error} />
       <ul className="m-0 flex list-none flex-col p-0">
         {items.map((g) => (
-          <GrantRow key={g.id} g={g} showMember={false} onRevoke={() => revoke.mutate(g.id)} pending={revoke.isPending}
-            error={revoke.variables === g.id ? revoke.error : null} />
+          <GrantRow
+            key={g.id}
+            g={g}
+            showMember={false}
+            onRevoke={() => revoke.mutate(g.id)}
+            pending={revoke.isPending}
+            error={revoke.variables === g.id ? revoke.error : null}
+          />
         ))}
         {list.data && items.length === 0 && (
           <li className="py-4 text-muted">
             {list.data.available ? t("oauth.apps.empty") : t("oauth.apps.emptyOff")}
             {list.data.available && (
-              <code className="mt-1 block font-mono text-[12.5px] text-fg [overflow-wrap:anywhere]">{list.data.mcp_url}</code>
+              <code className="mt-1 block font-mono text-[12.5px] text-fg [overflow-wrap:anywhere]">
+                {list.data.mcp_url}
+              </code>
             )}
           </li>
         )}
@@ -270,31 +353,54 @@ export function TenantOAuthSection() {
   const qc = useQueryClient();
   const view = useQuery({ queryKey: ["oauth-tenant"], queryFn: oauthApi.tenant });
   const set = useMutation({ mutationFn: oauthApi.setTenant, onSuccess: (v) => qc.setQueryData(["oauth-tenant"], v) });
-  const revoke = useMutation({ mutationFn: oauthApi.revokeTenant, onSuccess: () => qc.invalidateQueries({ queryKey: ["oauth-tenant"] }) });
+  const revoke = useMutation({
+    mutationFn: oauthApi.revokeTenant,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["oauth-tenant"] }),
+  });
   const v = view.data;
   return (
     <section aria-labelledby="ai-mcp-oauth" className="flex flex-col gap-3" data-testid="mcp-oauth">
-      <SectionTitle><span id="ai-mcp-oauth">{t("oauth.tenant.title")}</span></SectionTitle>
+      <SectionTitle>
+        <span id="ai-mcp-oauth">{t("oauth.tenant.title")}</span>
+      </SectionTitle>
       <p className="m-0 text-[13px] text-muted">{t("oauth.tenant.intro")}</p>
       {view.isPending && <Loading rows={2} />}
       <ErrorNote error={view.error} />
       {v && (
         <>
-          {!v.instance.enabled && <p className="m-0 border-l-2 border-danger pl-3 text-[13px]">{t("oauth.tenant.instanceOff")}</p>}
-          {v.instance.enabled && !v.instance.registration_enabled && <p className="m-0 text-[13px]">{t("oauth.tenant.registrationOff")}</p>}
+          {!v.instance.enabled && (
+            <p className="m-0 border-l-2 border-danger pl-3 text-[13px]">{t("oauth.tenant.instanceOff")}</p>
+          )}
+          {v.instance.enabled && !v.instance.registration_enabled && (
+            <p className="m-0 text-[13px]">{t("oauth.tenant.registrationOff")}</p>
+          )}
           <label className="flex items-start gap-3">
-            <input type="checkbox" className="mt-1" checked={v.enabled} disabled={set.isPending} onChange={(e) => set.mutate(e.target.checked)} />
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={v.enabled}
+              disabled={set.isPending}
+              onChange={(e) => set.mutate(e.target.checked)}
+            />
             <span className="flex flex-col gap-1">
               <span className="font-semibold">{t("oauth.tenant.enable")}</span>
-              <span className="text-[13px] text-muted">{v.mcp_enabled ? t("oauth.tenant.enableHelp") : t("oauth.tenant.mcpOff")}</span>
+              <span className="text-[13px] text-muted">
+                {v.mcp_enabled ? t("oauth.tenant.enableHelp") : t("oauth.tenant.mcpOff")}
+              </span>
             </span>
           </label>
           <ErrorNote error={set.error} />
           <h4 className="label m-0 mt-2">{t("oauth.tenant.grants", { count: v.grants.length })}</h4>
           <ul className="m-0 flex list-none flex-col p-0">
             {v.grants.map((g) => (
-              <GrantRow key={g.id} g={g} showMember onRevoke={() => revoke.mutate(g.id)} pending={revoke.isPending}
-                error={revoke.variables === g.id ? revoke.error : null} />
+              <GrantRow
+                key={g.id}
+                g={g}
+                showMember
+                onRevoke={() => revoke.mutate(g.id)}
+                pending={revoke.isPending}
+                error={revoke.variables === g.id ? revoke.error : null}
+              />
             ))}
             {v.grants.length === 0 && <li className="py-3 text-muted">{t("oauth.tenant.noGrants")}</li>}
           </ul>
@@ -308,41 +414,61 @@ function ClientRow({ c }: { c: OAuthClient }) {
   const t = useT();
   const qc = useQueryClient();
   const [confirm, setConfirm] = useState(false);
-  const revoke = useMutation({ mutationFn: () => oauthApi.revokeClient(c.id), onSuccess: () => qc.invalidateQueries({ queryKey: ["oauth-platform"] }) });
-  const hosts = [...new Set(c.redirect_uris.map((u) => {
-    try {
-      return new URL(u).host;
-    } catch {
-      return u;
-    }
-  }))];
+  const revoke = useMutation({
+    mutationFn: () => oauthApi.revokeClient(c.id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["oauth-platform"] }),
+  });
+  const hosts = [
+    ...new Set(
+      c.redirect_uris.map((u) => {
+        try {
+          return new URL(u).host;
+        } catch {
+          return u;
+        }
+      }),
+    ),
+  ];
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-hair py-3" data-testid="client-oauth">
       <div className="flex min-w-0 flex-1 basis-[260px] flex-col gap-0.5">
         <span className="font-semibold [overflow-wrap:anywhere]">{c.name}</span>
         <span className="font-mono text-[12px] text-muted [overflow-wrap:anywhere]">{hosts.join(", ")}</span>
         <span className="text-[12px] text-muted">
-          {t("oauth.platform.registered", { date: date(c.created_at) })} · {c.last_used_at ? t("oauth.apps.lastUsed", { when: ago(c.last_used_at) }) : t("oauth.apps.neverUsed")} ·{" "}
+          {t("oauth.platform.registered", { date: date(c.created_at) })} ·{" "}
+          {c.last_used_at ? t("oauth.apps.lastUsed", { when: ago(c.last_used_at) }) : t("oauth.apps.neverUsed")} ·{" "}
           {t("oauth.platform.grants", { count: c.grants })}
         </span>
       </div>
       <div className="flex gap-2">
         {c.revoked_at ? (
-          <span className="text-[12px] font-semibold text-danger">{t("oauth.platform.revoked", { date: date(c.revoked_at) })}</span>
+          <span className="text-[12px] font-semibold text-danger">
+            {t("oauth.platform.revoked", { date: date(c.revoked_at) })}
+          </span>
         ) : confirm ? (
           <>
             <button className="btn btn-danger py-1" disabled={revoke.isPending} onClick={() => revoke.mutate()}>
               {t("oauth.platform.confirmRevoke")}
             </button>
-            <button className="btn py-1" onClick={() => setConfirm(false)}>{t("common.cancel")}</button>
+            <button className="btn py-1" onClick={() => setConfirm(false)}>
+              {t("common.cancel")}
+            </button>
           </>
         ) : (
-          <button className="btn py-1" onClick={() => setConfirm(true)} aria-label={t("oauth.platform.revokeLabel", { name: c.name })}>
+          <button
+            className="btn py-1"
+            onClick={() => setConfirm(true)}
+            aria-label={t("oauth.platform.revokeLabel", { name: c.name })}
+          >
             {t("oauth.platform.revoke")}
           </button>
         )}
       </div>
-      {revoke.error ? <div className="basis-full"><ErrorNote error={revoke.error} /></div> : null}
+      {revoke.error ? (
+        <div className="basis-full">
+          <ErrorNote error={revoke.error} />
+        </div>
+      ) : null}
     </li>
   );
 }
@@ -352,11 +478,16 @@ export function PlatformOAuthSection() {
   const t = useT();
   const qc = useQueryClient();
   const view = useQuery({ queryKey: ["oauth-platform"], queryFn: oauthApi.platform });
-  const set = useMutation({ mutationFn: oauthApi.setPlatform, onSuccess: (v) => qc.setQueryData(["oauth-platform"], v) });
+  const set = useMutation({
+    mutationFn: oauthApi.setPlatform,
+    onSuccess: (v) => qc.setQueryData(["oauth-platform"], v),
+  });
   const v = view.data;
   return (
     <section className="flex flex-col gap-3" aria-labelledby="oauth-istanza" data-testid="oauth-istanza">
-      <SectionTitle><span id="oauth-istanza">{t("oauth.platform.title")}</span></SectionTitle>
+      <SectionTitle>
+        <span id="oauth-istanza">{t("oauth.platform.title")}</span>
+      </SectionTitle>
       <p className="m-0 max-w-3xl text-muted">{t("oauth.platform.intro")}</p>
       {view.isPending && <Loading rows={2} />}
       <ErrorNote error={view.error} />
@@ -365,27 +496,45 @@ export function PlatformOAuthSection() {
           <p className="m-0 text-[13px]">
             {t("oauth.platform.issuer")} <code className="font-mono [overflow-wrap:anywhere]">{v.issuer}</code>
           </p>
-          {!v.base_url_set && <p className="m-0 border-l-2 border-danger pl-3 text-[13px]">{t("oauth.platform.noBaseURL")}</p>}
+          {!v.base_url_set && (
+            <p className="m-0 border-l-2 border-danger pl-3 text-[13px]">{t("oauth.platform.noBaseURL")}</p>
+          )}
           <label className="flex items-start gap-3">
-            <input type="checkbox" className="mt-1" checked={v.settings.enabled} disabled={set.isPending}
-              onChange={(e) => set.mutate({ enabled: e.target.checked, registration_enabled: v.settings.registration_enabled })} />
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={v.settings.enabled}
+              disabled={set.isPending}
+              onChange={(e) =>
+                set.mutate({ enabled: e.target.checked, registration_enabled: v.settings.registration_enabled })
+              }
+            />
             <span className="flex flex-col gap-1">
               <span className="font-semibold">{t("oauth.platform.enable")}</span>
               <span className="text-[13px] text-muted">{t("oauth.platform.enableHelp")}</span>
             </span>
           </label>
           <label className="flex items-start gap-3">
-            <input type="checkbox" className="mt-1" checked={v.settings.registration_enabled} disabled={set.isPending || !v.settings.enabled}
-              onChange={(e) => set.mutate({ enabled: v.settings.enabled, registration_enabled: e.target.checked })} />
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={v.settings.registration_enabled}
+              disabled={set.isPending || !v.settings.enabled}
+              onChange={(e) => set.mutate({ enabled: v.settings.enabled, registration_enabled: e.target.checked })}
+            />
             <span className="flex flex-col gap-1">
               <span className="font-semibold">{t("oauth.platform.registration")}</span>
-              <span className="text-[13px] text-muted">{t("oauth.platform.registrationHelp", { max: v.max_clients })}</span>
+              <span className="text-[13px] text-muted">
+                {t("oauth.platform.registrationHelp", { max: v.max_clients })}
+              </span>
             </span>
           </label>
           <ErrorNote error={set.error} />
           <h4 className="label m-0 mt-2">{t("oauth.platform.clients", { count: v.clients.length })}</h4>
           <ul className="m-0 flex list-none flex-col p-0">
-            {v.clients.map((c) => <ClientRow key={c.id} c={c} />)}
+            {v.clients.map((c) => (
+              <ClientRow key={c.id} c={c} />
+            ))}
             {v.clients.length === 0 && <li className="py-3 text-muted">{t("oauth.platform.noClients")}</li>}
           </ul>
         </>

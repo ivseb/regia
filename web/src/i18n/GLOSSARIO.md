@@ -4,25 +4,25 @@ Per chi traduce i testi (passo 2 di `replica/lingua.md`). L'italiano è la sorge
 
 ## Termini
 
-| italiano | inglese | note |
-| --- | --- | --- |
-| elemento | item | il termine generico per tutto ciò che si traccia; mai «card» né «object» |
-| richiesta | request | la domanda che entra nel portafoglio; mai «business request» |
-| Story, Epic | Story, Epic | restano uguali |
-| Governance | Governance | nome della sezione di menu e delle sue pagine |
-| organo | board (governance body) | «board» da solo è anche la lavagna del lavoro: nelle pagine di governance scrivere «governance board» al primo uso |
-| graduatoria | ranking | |
-| plafond dell'esercizio | fiscal-year budget | |
-| impatto | impact | solo per l'analisi d'impatto, non come nome di un elemento |
-| Solo se… | Only if… | condizioni di processi e regole |
-| fase | stage | del processo di un elemento; non «status» né «state» |
-| passaggio | transition | da una fase all'altra |
-| regola | rule | le regole dei processi e dell'applicabilità |
-| deroga | waiver | non «exception»; anche per il gate di rilascio, non «override» |
-| controllo (di un passaggio) | check | la condizione da superare per un passaggio di fase; non «gate» |
-| gate di rilascio | release gate | solo DevSecOps: il via libera della pipeline prima del deploy |
-| spostare le richieste alla versione nuova | move requests to the new version | non «migrare» |
-| prescrizione | directive | |
+| italiano                                  | inglese                          | note                                                                                                               |
+| ----------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| elemento                                  | item                             | il termine generico per tutto ciò che si traccia; mai «card» né «object»                                           |
+| richiesta                                 | request                          | la domanda che entra nel portafoglio; mai «business request»                                                       |
+| Story, Epic                               | Story, Epic                      | restano uguali                                                                                                     |
+| Governance                                | Governance                       | nome della sezione di menu e delle sue pagine                                                                      |
+| organo                                    | board (governance body)          | «board» da solo è anche la lavagna del lavoro: nelle pagine di governance scrivere «governance board» al primo uso |
+| graduatoria                               | ranking                          |                                                                                                                    |
+| plafond dell'esercizio                    | fiscal-year budget               |                                                                                                                    |
+| impatto                                   | impact                           | solo per l'analisi d'impatto, non come nome di un elemento                                                         |
+| Solo se…                                  | Only if…                         | condizioni di processi e regole                                                                                    |
+| fase                                      | stage                            | del processo di un elemento; non «status» né «state»                                                               |
+| passaggio                                 | transition                       | da una fase all'altra                                                                                              |
+| regola                                    | rule                             | le regole dei processi e dell'applicabilità                                                                        |
+| deroga                                    | waiver                           | non «exception»; anche per il gate di rilascio, non «override»                                                     |
+| controllo (di un passaggio)               | check                            | la condizione da superare per un passaggio di fase; non «gate»                                                     |
+| gate di rilascio                          | release gate                     | solo DevSecOps: il via libera della pipeline prima del deploy                                                      |
+| spostare le richieste alla versione nuova | move requests to the new version | non «migrare»                                                                                                      |
+| prescrizione                              | directive                        |                                                                                                                    |
 
 Un termine nuovo va aggiunto prima qui e nella tabella di `replica/design.md`, poi usato.
 
@@ -46,10 +46,10 @@ Sigle e nomi propri non si traducono: DORA, NIS2, ISO 27001, GDPR, TOTP, SSO, OI
 
 ## Esempi
 
-| italiano | inglese |
-| --- | --- |
-| Accedi | Sign in |
+| italiano                                             | inglese                                                      |
+| ---------------------------------------------------- | ------------------------------------------------------------ |
+| Accedi                                               | Sign in                                                      |
 | Il link non è valido, è scaduto o è già stato usato. | The link isn't valid, has expired, or has already been used. |
-| Nessun token in questa organizzazione. | No tokens in this organization. |
-| {count} giorni | `{ one: "{count} day", other: "{count} days" }` |
-| Salvataggio… | Saving… |
+| Nessun token in questa organizzazione.               | No tokens in this organization.                              |
+| {count} giorni                                       | `{ one: "{count} day", other: "{count} days" }`              |
+| Salvataggio…                                         | Saving…                                                      |

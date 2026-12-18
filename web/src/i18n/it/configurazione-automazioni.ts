@@ -29,7 +29,7 @@ export default {
   "configurazione.automazioni.filtro.applied": "Applicate",
   "configurazione.automazioni.filtro.not_applied": "Non applicate",
   "configurazione.automazioni.filtro.error": "Errori",
-  "configurazione.automazioni.periodo": { "one": "Ultimo giorno", "other": "Ultimi {count} giorni" },
+  "configurazione.automazioni.periodo": { one: "Ultimo giorno", other: "Ultimi {count} giorni" },
   "configurazione.automazioni.periodoSempre": "Sempre",
   "configurazione.automazioni.vuoto": "Nessuna esecuzione con questi filtri.",
   "configurazione.automazioni.altre": "Mostra altre esecuzioni",
@@ -40,6 +40,7 @@ export default {
   "configurazione.automazioni.causataDa": "causata da {name}",
   "configurazione.automazioni.quando": "quando {event}",
   "configurazione.automazioni.occorrenza": "occorrenza del {date}",
-  "configurazione.automazioni.linkPrima": "Le esecuzioni delle regole, con il loro esito, e le impostazioni dei giri a tempo stanno in",
+  "configurazione.automazioni.linkPrima":
+    "Le esecuzioni delle regole, con il loro esito, e le impostazioni dei giri a tempo stanno in",
   "configurazione.automazioni.link": "Automazioni",
 } satisfies Source;

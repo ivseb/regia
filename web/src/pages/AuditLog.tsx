@@ -19,18 +19,78 @@ import { useTypeNames } from "../typesApi";
 import { detailLines, entityText, type AuditEntities } from "../casa/auditFrasi";
 
 const ACTION_GROUPS: { v: string; label: string }[] = [
-  { v: "", get label() { return tr("configurazione.audit.group.all"); } },
-  { v: "member", get label() { return tr("configurazione.audit.group.member"); } },
-  { v: "role", get label() { return tr("configurazione.audit.group.role"); } },
-  { v: "group", get label() { return tr("configurazione.audit.group.group"); } },
-  { v: "tenant", get label() { return tr("configurazione.audit.group.tenant"); } },
-  { v: "webhook", get label() { return tr("configurazione.audit.group.webhook"); } },
-  { v: "api_token", get label() { return tr("configurazione.audit.group.api_token"); } },
-  { v: "element", get label() { return tr("configurazione.audit.group.element"); } },
-  { v: "approval", get label() { return tr("configurazione.audit.group.approval"); } },
-  { v: "delegation", get label() { return tr("configurazione.audit.group.delegation"); } },
-  { v: "process", get label() { return tr("configurazione.audit.group.process"); } },
-  { v: "finance", get label() { return tr("configurazione.audit.group.finance"); } },
+  {
+    v: "",
+    get label() {
+      return tr("configurazione.audit.group.all");
+    },
+  },
+  {
+    v: "member",
+    get label() {
+      return tr("configurazione.audit.group.member");
+    },
+  },
+  {
+    v: "role",
+    get label() {
+      return tr("configurazione.audit.group.role");
+    },
+  },
+  {
+    v: "group",
+    get label() {
+      return tr("configurazione.audit.group.group");
+    },
+  },
+  {
+    v: "tenant",
+    get label() {
+      return tr("configurazione.audit.group.tenant");
+    },
+  },
+  {
+    v: "webhook",
+    get label() {
+      return tr("configurazione.audit.group.webhook");
+    },
+  },
+  {
+    v: "api_token",
+    get label() {
+      return tr("configurazione.audit.group.api_token");
+    },
+  },
+  {
+    v: "element",
+    get label() {
+      return tr("configurazione.audit.group.element");
+    },
+  },
+  {
+    v: "approval",
+    get label() {
+      return tr("configurazione.audit.group.approval");
+    },
+  },
+  {
+    v: "delegation",
+    get label() {
+      return tr("configurazione.audit.group.delegation");
+    },
+  },
+  {
+    v: "process",
+    get label() {
+      return tr("configurazione.audit.group.process");
+    },
+  },
+  {
+    v: "finance",
+    get label() {
+      return tr("configurazione.audit.group.finance");
+    },
+  },
 ];
 
 export function AuditLog() {
@@ -73,16 +133,18 @@ export function AuditLog() {
       <div className="flex max-w-[1100px] flex-col gap-6 px-4 pb-10 md:px-7">
         <section className="flex flex-col gap-2">
           <SectionTitle>{t("configurazione.audit.integrita")}</SectionTitle>
-          <p className="m-0 max-w-[680px] text-muted">
-            {t("configurazione.audit.ogniEventoContieneL")}
-          </p>
+          <p className="m-0 max-w-[680px] text-muted">{t("configurazione.audit.ogniEventoContieneL")}</p>
           <div className="flex flex-wrap items-center gap-3">
             <button className="btn" disabled={verify.isPending} onClick={() => verify.mutate()}>
-              {verify.isPending ? t("configurazione.audit.verificaInCorso") : t("configurazione.audit.verificaLaCatena")}
+              {verify.isPending
+                ? t("configurazione.audit.verificaInCorso")
+                : t("configurazione.audit.verificaLaCatena")}
             </button>
             {v && (
               <span role="status" className={v.intact ? "font-semibold text-ok" : "font-semibold text-danger"}>
-                {v.intact ? t("configurazione.audit.chainOk", { count: v.entries }) : t("configurazione.audit.chainBroken", { seq: v.broken_seq ?? "" })}
+                {v.intact
+                  ? t("configurazione.audit.chainOk", { count: v.entries })
+                  : t("configurazione.audit.chainBroken", { seq: v.broken_seq ?? "" })}
               </span>
             )}
           </div>
@@ -94,12 +156,21 @@ export function AuditLog() {
           <ErrorNote error={verify.error} />
         </section>
 
-        <form onSubmit={submit} className="grid grid-cols-1 gap-3 border-b border-hair pb-4 sm:grid-cols-2 lg:grid-cols-3 lg:items-end 2xl:grid-cols-[1.2fr_1.2fr_1.2fr_1fr_1fr_auto]">
+        <form
+          onSubmit={submit}
+          className="grid grid-cols-1 gap-3 border-b border-hair pb-4 sm:grid-cols-2 lg:grid-cols-3 lg:items-end 2xl:grid-cols-[1.2fr_1.2fr_1.2fr_1fr_1fr_auto]"
+        >
           <label className="flex flex-col gap-1.5">
             <span className="label">{t("configurazione.audit.azione")}</span>
-            <Select className="field" value={draft.action ?? ""} onChange={(e) => setDraft({ ...draft, action: e.target.value || undefined })}>
+            <Select
+              className="field"
+              value={draft.action ?? ""}
+              onChange={(e) => setDraft({ ...draft, action: e.target.value || undefined })}
+            >
               {ACTION_GROUPS.map((a) => (
-                <option key={a.v} value={a.v}>{a.label}</option>
+                <option key={a.v} value={a.v}>
+                  {a.label}
+                </option>
               ))}
             </Select>
           </label>
@@ -116,15 +187,31 @@ export function AuditLog() {
           </label>
           <label className="flex flex-col gap-1.5">
             <span className="label">{t("configurazione.audit.autore")}</span>
-            <EntitySelect kind="member" noneLabel={t("configurazione.audit.chiunque")} className="field" value={draft.actor ?? ""} onChange={(v) => setDraft({ ...draft, actor: v || undefined })} />
+            <EntitySelect
+              kind="member"
+              noneLabel={t("configurazione.audit.chiunque")}
+              className="field"
+              value={draft.actor ?? ""}
+              onChange={(v) => setDraft({ ...draft, actor: v || undefined })}
+            />
           </label>
           <label className="flex flex-col gap-1.5">
             <span className="label">{t("configurazione.common.dal")}</span>
-            <input className="field" type="date" value={draft.from ?? ""} onChange={(e) => setDraft({ ...draft, from: e.target.value || undefined })} />
+            <input
+              className="field"
+              type="date"
+              value={draft.from ?? ""}
+              onChange={(e) => setDraft({ ...draft, from: e.target.value || undefined })}
+            />
           </label>
           <label className="flex flex-col gap-1.5">
             <span className="label">Al</span>
-            <input className="field" type="date" value={draft.to ?? ""} onChange={(e) => setDraft({ ...draft, to: e.target.value || undefined })} />
+            <input
+              className="field"
+              type="date"
+              value={draft.to ?? ""}
+              onChange={(e) => setDraft({ ...draft, to: e.target.value || undefined })}
+            />
           </label>
           <div className="flex gap-2">
             <button className="btn btn-primary">{t("configurazione.audit.filtra")}</button>
@@ -141,8 +228,19 @@ export function AuditLog() {
           </div>
           {filter.entity_id && (
             <p className="m-0 text-[12.5px] col-span-full">
-              <Trans k="configurazione.audit.onlyEntity" slots={{ id: <span className="font-mono">{filter.entity_id}</span> }} />{" "}
-              <button type="button" className="text-muted underline" onClick={() => { const f = { ...filter, entity_id: undefined, entity_type: undefined }; setFilter(f); setDraft(f); }}>
+              <Trans
+                k="configurazione.audit.onlyEntity"
+                slots={{ id: <span className="font-mono">{filter.entity_id}</span> }}
+              />{" "}
+              <button
+                type="button"
+                className="text-muted underline"
+                onClick={() => {
+                  const f = { ...filter, entity_id: undefined, entity_type: undefined };
+                  setFilter(f);
+                  setDraft(f);
+                }}
+              >
                 {t("configurazione.common.togli2")}
               </button>
             </p>
@@ -171,12 +269,16 @@ export function AuditLog() {
               }}
             />
           ))}
-          {!page.isPending && items.length === 0 && <li className="py-8 text-muted">{t("configurazione.audit.nessunEventoConQuesti")}</li>}
+          {!page.isPending && items.length === 0 && (
+            <li className="py-8 text-muted">{t("configurazione.audit.nessunEventoConQuesti")}</li>
+          )}
         </ol>
         {page.hasNextPage && (
           <div>
             <button className="btn" disabled={page.isFetchingNextPage} onClick={() => page.fetchNextPage()}>
-              {page.isFetchingNextPage ? t("configurazione.audit.caricamento") : t("configurazione.audit.eventiPrecedenti")}
+              {page.isFetchingNextPage
+                ? t("configurazione.audit.caricamento")
+                : t("configurazione.audit.eventiPrecedenti")}
             </button>
           </div>
         )}
@@ -185,7 +287,19 @@ export function AuditLog() {
   );
 }
 
-function AuditRow({ it, actor, onEntity, restorable, entities }: { it: AuditItem; actor?: string; onEntity: () => void; restorable?: boolean; entities: AuditEntities }) {
+function AuditRow({
+  it,
+  actor,
+  onEntity,
+  restorable,
+  entities,
+}: {
+  it: AuditItem;
+  actor?: string;
+  onEntity: () => void;
+  restorable?: boolean;
+  entities: AuditEntities;
+}) {
   const tn = useTypeNames();
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -198,20 +312,35 @@ function AuditRow({ it, actor, onEntity, restorable, entities }: { it: AuditItem
       <span className="min-w-0">
         <span className="font-medium">{actionLabel(it.action)}</span>{" "}
         <span className="font-mono text-[11.5px] text-muted">{it.action}</span>
-        {restoredNote(it.payload, t) && <span className="block text-[12.5px] text-muted">{restoredNote(it.payload, t)}</span>}
+        {restoredNote(it.payload, t) && (
+          <span className="block text-[12.5px] text-muted">{restoredNote(it.payload, t)}</span>
+        )}
         {it.entity_id && (
-          <button type="button" className="block max-w-full min-w-0 [overflow-wrap:anywhere] text-left font-mono text-[11.5px] text-muted hover:text-accent" title={t("configurazione.audit.mostraSoloQuestaEntita")} onClick={onEntity}>
+          <button
+            type="button"
+            className="block max-w-full min-w-0 [overflow-wrap:anywhere] text-left font-mono text-[11.5px] text-muted hover:text-accent"
+            title={t("configurazione.audit.mostraSoloQuestaEntita")}
+            onClick={onEntity}
+          >
             {entityText(it.entity_type, it.entity_id, entities)}
             <span className="text-muted/70"> · {tn.name(it.entity_type, it.entity_type)}</span>
           </button>
         )}
         {payload && (
           <>
-            <button type="button" className="text-[12px] text-muted underline" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+            <button
+              type="button"
+              className="text-[12px] text-muted underline"
+              aria-expanded={open}
+              onClick={() => setOpen((o) => !o)}
+            >
               {open ? t("configurazione.audit.nascondiIDettagli") : t("configurazione.audit.details")}
             </button>
             {open && (
-              <dl className="m-0 mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 border-l-2 border-hair pl-3 text-[12.5px]" data-testid="dettagli-audit">
+              <dl
+                className="m-0 mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 border-l-2 border-hair pl-3 text-[12.5px]"
+                data-testid="dettagli-audit"
+              >
                 {detailLines(it.payload, entities).map((l) => (
                   <div key={l.label} className="contents">
                     <dt className="text-muted">{l.label}</dt>
@@ -222,14 +351,21 @@ function AuditRow({ it, actor, onEntity, restorable, entities }: { it: AuditItem
             )}
           </>
         )}
-        {restorable && <span className="mt-1 block"><RipristinaValori seq={it.seq} /></span>}
+        {restorable && (
+          <span className="mt-1 block">
+            <RipristinaValori seq={it.seq} />
+          </span>
+        )}
       </span>
       <span className="text-[12.5px] sm:text-right">
-        {actor ?? (it.actor_member_id ? t("configurazione.audit.membroNonPiuPresente") : t("configurazione.audit.system"))}
+        {actor ??
+          (it.actor_member_id ? t("configurazione.audit.membroNonPiuPresente") : t("configurazione.audit.system"))}
         {/* Azione fatta da chi amministra mentre simulava la persona (simula.ts): si legge subito chi c'era davvero. */}
         {typeof it.payload?.impersonated_by === "string" && (
           <span className="block text-muted" data-testid="audit-simulata-da">
-            {t("simula.audit.by", { name: entities[it.payload.impersonated_by]?.name ?? t("configurazione.audit.membroNonPiuPresente") })}
+            {t("simula.audit.by", {
+              name: entities[it.payload.impersonated_by]?.name ?? t("configurazione.audit.membroNonPiuPresente"),
+            })}
           </span>
         )}
       </span>

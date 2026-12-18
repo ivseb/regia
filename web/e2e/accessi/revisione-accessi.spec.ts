@@ -6,7 +6,9 @@ import { call, login, scegli } from "../fixtures";
 
 async function newMember(page: import("@playwright/test").Page, tag: string, name: string) {
   const r = await call<{ member_id: string }>(page.request, "POST", "/api/v1/admin/members", {
-    email: `${name.toLowerCase()}-${tag}@demo.test`, display_name: `${name} ${tag}`, mode: "create",
+    email: `${name.toLowerCase()}-${tag}@demo.test`,
+    display_name: `${name} ${tag}`,
+    mode: "create",
   });
   return r.member_id;
 }
@@ -15,12 +17,18 @@ test("campagna su Regia: revoca, conferma dalle mie revisioni, chiusura con l'ev
   await login(page, "admin");
   const tag = Date.now().toString(36);
   const me = await call<{ active_tenant: { member_id: string } }>(page.request, "GET", "/api/v1/me");
-  const g = await call<{ id: string }>(page.request, "POST", "/api/v1/admin/groups", { name: `Consulenti ${tag}`, parent_id: null });
+  const g = await call<{ id: string }>(page.request, "POST", "/api/v1/admin/groups", {
+    name: `Consulenti ${tag}`,
+    parent_id: null,
+  });
   const a = await newMember(page, tag, "Primo");
   const b = await newMember(page, tag, "Secondo");
   for (const m of [a, b]) await call(page.request, "POST", `/api/v1/admin/groups/${g.id}/members`, { member_id: m });
   const c = await call<{ number: number }>(page.request, "POST", "/api/v1/access-reviews", {
-    kind: "regia", title: `Gruppo consulenti ${tag}`, default_reviewer_id: me.active_tenant.member_id, scope: { parts: ["groups"], groups: [g.id] },
+    kind: "regia",
+    title: `Gruppo consulenti ${tag}`,
+    default_reviewer_id: me.active_tenant.member_id,
+    scope: { parts: ["groups"], groups: [g.id] },
   });
 
   await page.goto(`/configurazione/revisioni-accessi/${c.number}`);
@@ -36,8 +44,17 @@ test("campagna su Regia: revoca, conferma dalle mie revisioni, chiusura con l'ev
   await primo.getByLabel("Perché revochi").fill("non lavora più con noi");
   await primo.getByRole("button", { name: "Revoca" }).click();
   await scegli(page.getByLabel("Decisione"), "Tutte le decisioni");
-  await expect(page.getByRole("listitem").filter({ hasText: `Primo ${tag}` }).getByText("Tolto in Regia")).toBeVisible();
-  const groups = await call<{ items: { id: string; members: { id: string }[] }[] }>(page.request, "GET", "/api/v1/admin/groups");
+  await expect(
+    page
+      .getByRole("listitem")
+      .filter({ hasText: `Primo ${tag}` })
+      .getByText("Tolto in Regia"),
+  ).toBeVisible();
+  const groups = await call<{ items: { id: string; members: { id: string }[] }[] }>(
+    page.request,
+    "GET",
+    "/api/v1/admin/groups",
+  );
   expect(groups.items.find((x) => x.id === g.id)?.members.map((m) => m.id)).toEqual([b]);
 
   // Il revisore conferma l'altra voce da «Le mie revisioni».
@@ -52,7 +69,11 @@ test("campagna su Regia: revoca, conferma dalle mie revisioni, chiusura con l'ev
   await page.getByRole("button", { name: "Chiudi la campagna" }).click();
   await page.getByRole("button", { name: "Chiudi e registra l'evidenza" }).click();
   await expect(page.getByText("Chiusa", { exact: true }).first()).toBeVisible();
-  const closed = await call<{ evidence: { key: string }[]; evidence_note: string }>(page.request, "GET", `/api/v1/access-reviews/${c.number}`);
+  const closed = await call<{ evidence: { key: string }[]; evidence_note: string }>(
+    page.request,
+    "GET",
+    `/api/v1/access-reviews/${c.number}`,
+  );
   expect(closed.evidence.length + (closed.evidence_note ? 1 : 0)).toBeGreaterThan(0);
   await expect(page.getByRole("link", { name: "Esporta CSV" })).toBeVisible();
   const csv = await page.request.get(`/api/v1/access-reviews/${c.number}/export.csv`);
@@ -63,19 +84,33 @@ test("accessi a un'applicazione: import da CSV e campagna dell'owner", async ({ 
   await login(page, "admin");
   const tag = Date.now().toString(36);
   const code = `REV${tag}`.toUpperCase();
-  await call(page.request, "POST", "/api/v1/architecture/applications/import", { csv: `codice;nome\n${code};Portale fornitori ${tag}\n` });
-  const apps = await call<{ items: { key: string; code: string }[] }>(page.request, "GET", "/api/v1/access/applications");
+  await call(page.request, "POST", "/api/v1/architecture/applications/import", {
+    csv: `codice;nome\n${code};Portale fornitori ${tag}\n`,
+  });
+  const apps = await call<{ items: { key: string; code: string }[] }>(
+    page.request,
+    "GET",
+    "/api/v1/access/applications",
+  );
   const app = apps.items.find((x) => x.code === code)!;
 
   await page.goto(`/configurazione/revisioni-accessi/applicazioni/${app.key}`);
   await expect(page.getByRole("heading", { name: `Portale fornitori ${tag}`, level: 1 })).toBeVisible();
-  const csv = "utente;email;nome;ruoli;privilegiato\n" +
+  const csv =
+    "utente;email;nome;ruoli;privilegiato\n" +
     `anna;dev@demo.test;Anna Moretti;operatore|amministratore;sì\n` +
     `ext-${tag};esterno-${tag}@altrove.test;Esterno ${tag};lettore;\n`;
-  await page.getByLabel("File CSV").setInputFiles({ name: "conti.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await page
+    .getByLabel("File CSV")
+    .setInputFiles({ name: "conti.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
   await page.getByRole("button", { name: "Importa", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "2 aggiunti" })).toBeVisible();
-  await expect(page.getByRole("listitem").filter({ hasText: `Esterno ${tag}` }).getByText("nessuna persona di Regia con questa email")).toBeVisible();
+  await expect(
+    page
+      .getByRole("listitem")
+      .filter({ hasText: `Esterno ${tag}` })
+      .getByText("nessuna persona di Regia con questa email"),
+  ).toBeVisible();
 
   // Nuova campagna dall'interfaccia, sull'applicazione appena importata.
   await page.goto("/configurazione/revisioni-accessi");

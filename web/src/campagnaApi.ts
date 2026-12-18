@@ -69,8 +69,6 @@ export type Invito = {
   reminded_at: string | null;
 };
 
-
-
 export type VoceCensimento = {
   /** 0: non è in graduatoria (per esempio è ancora in Bozza), non conta nel plafond. */
   position: number;
@@ -119,7 +117,15 @@ export type Censimento = {
   overdue: Scadenza[];
 };
 
-export type Candidata = { id: string; key: string; title: string; state: string; campaign: string | null; group: string | null; group_label: string };
+export type Candidata = {
+  id: string;
+  key: string;
+  title: string;
+  state: string;
+  campaign: string | null;
+  group: string | null;
+  group_label: string;
+};
 
 export type Baseline = {
   id: string;
@@ -163,9 +169,19 @@ export type Fascia = {
   group_label: string;
 };
 
-export type ScelteGruppo = { groups: { value: string; label: string }[]; subgroups: { value: string; label: string }[] };
+export type ScelteGruppo = {
+  groups: { value: string; label: string }[];
+  subgroups: { value: string; label: string }[];
+};
 
-export type Esercizio = { id: string; name: string; start_date: string; end_date: string; envelope_cents: number | null; campaign_id: string | null };
+export type Esercizio = {
+  id: string;
+  name: string;
+  start_date: string;
+  end_date: string;
+  envelope_cents: number | null;
+  campaign_id: string | null;
+};
 export type CampoRichiesta = { key: string; name: string; data_type: string };
 
 const base = "/demand/campaigns";
@@ -174,26 +190,49 @@ export const campagnaApi = {
   list: () => call<{ items: Campagna[] }>("GET", base),
   years: () => call<{ items: Esercizio[] }>("GET", `${base}/years`),
   fields: () => call<{ items: CampoRichiesta[] }>("GET", `${base}/fields`),
-  create: (b: { fiscal_year_id: string; title: string; group_field?: string; subgroup_field?: string; note?: string }) => call<Campagna>("POST", base, b),
+  create: (b: {
+    fiscal_year_id: string;
+    title: string;
+    group_field?: string;
+    subgroup_field?: string;
+    note?: string;
+  }) => call<Campagna>("POST", base, b),
   get: (id: string) => call<CampagnaPagina>("GET", `${base}/${q(id)}`),
-  update: (id: string, b: { title?: string; group_field?: string; subgroup_field?: string; note?: string; phases?: FaseInput[] }) =>
-    call<Campagna>("PATCH", `${base}/${q(id)}`, b),
+  update: (
+    id: string,
+    b: { title?: string; group_field?: string; subgroup_field?: string; note?: string; phases?: FaseInput[] },
+  ) => call<Campagna>("PATCH", `${base}/${q(id)}`, b),
   open: (id: string) => call<Campagna>("POST", `${base}/${q(id)}/open`),
   groups: (id: string) => call<ScelteGruppo>("GET", `${base}/${q(id)}/groups`),
-  setDeadline: (id: string, b: { phase_key: string; group_value?: string | null; subgroup_value?: string | null; due_on: string; note?: string }) =>
-    call<Scadenza>("POST", `${base}/${q(id)}/deadlines`, b),
+  setDeadline: (
+    id: string,
+    b: {
+      phase_key: string;
+      group_value?: string | null;
+      subgroup_value?: string | null;
+      due_on: string;
+      note?: string;
+    },
+  ) => call<Scadenza>("POST", `${base}/${q(id)}/deadlines`, b),
   deleteDeadline: (id: string, deadline: string) => call<void>("DELETE", `${base}/${q(id)}/deadlines/${q(deadline)}`),
-  invite: (id: string, b: { member_id: string; group_value?: string | null }) => call<Invito>("POST", `${base}/${q(id)}/invites`, b),
+  invite: (id: string, b: { member_id: string; group_value?: string | null }) =>
+    call<Invito>("POST", `${base}/${q(id)}/invites`, b),
   uninvite: (id: string, member: string) => call<void>("DELETE", `${base}/${q(id)}/invites/${q(member)}`),
   candidates: (id: string) => call<{ items: Candidata[] }>("GET", `${base}/${q(id)}/candidates`),
-  addRequests: (id: string, b: { refs?: string[]; all?: boolean }) => call<{ added: number }>("POST", `${base}/${q(id)}/candidates`, b),
+  addRequests: (id: string, b: { refs?: string[]; all?: boolean }) =>
+    call<{ added: number }>("POST", `${base}/${q(id)}/candidates`, b),
   removeRequest: (id: string, ref: string) => call<void>("DELETE", `${base}/${q(id)}/requests/${q(ref)}`),
   census: (id: string) => call<Censimento>("GET", `${base}/${q(id)}/census`),
   workshop: (id: string, b: { meeting_id: string; group_value?: string | null; subgroup_value?: string | null }) =>
     call<{ added: string[]; already: string[] }>("POST", `${base}/${q(id)}/workshop`, b),
   close: (id: string, b: { note?: string; move_over_to?: string }) =>
-    call<{ campaign: Campagna; baseline: Baseline; moved: string[]; skipped: string[] }>("POST", `${base}/${q(id)}/close`, b),
-  takeBaseline: (id: string, note?: string) => call<Baseline>("POST", `${base}/${q(id)}/baseline`, { note: note ?? "" }),
+    call<{ campaign: Campagna; baseline: Baseline; moved: string[]; skipped: string[] }>(
+      "POST",
+      `${base}/${q(id)}/close`,
+      b,
+    ),
+  takeBaseline: (id: string, note?: string) =>
+    call<Baseline>("POST", `${base}/${q(id)}/baseline`, { note: note ?? "" }),
   baselines: (id: string) => call<{ items: Baseline[] }>("GET", `${base}/${q(id)}/baselines`),
   baseline: (id: string, baseline: string) => call<Baseline>("GET", `${base}/${q(id)}/baselines/${q(baseline)}`),
   current: () => call<{ campaign: Fascia | null }>("GET", `${base}/current`),

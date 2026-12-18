@@ -63,7 +63,10 @@ test("«+ Crea» crea una richiesta e una story con un dialogo breve", async ({ 
 
   // Dal pulsante nella barra laterale: una richiesta.
   const titolo = uniq("Richiesta da Crea");
-  await page.getByRole("button", { name: /^\+ Crea/ }).first().click();
+  await page
+    .getByRole("button", { name: /^\+ Crea/ })
+    .first()
+    .click();
   const crea = page.getByRole("dialog", { name: "Crea" });
   await expect(crea).toBeVisible();
   await crea.getByLabel("Titolo").fill(titolo);
@@ -85,12 +88,21 @@ test("«+ Crea» crea una richiesta e una story con un dialogo breve", async ({ 
   await expect(page.getByRole("heading", { name: storia, level: 1 })).toBeVisible();
 });
 
-test("⌘K: persone, unità, pagine della configurazione ed elementi con «Assegna a me» e «Copia link»", async ({ page, playwright, baseURL }) => {
+test("⌘K: persone, unità, pagine della configurazione ed elementi con «Assegna a me» e «Copia link»", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const dev = await apiAs(playwright, baseURL!, "dev");
   const spaces = await call<{ items: { key: string }[] }>(dev.req, "GET", "/api/v1/work/spaces");
   expect(spaces.items.length, "uno spazio di lavoro nel demo").toBeGreaterThan(0);
   const parola = `tastiera${Date.now().toString(36)}`;
-  const item = await call<{ key: string; assignee_id: string | null }>(dev.req, "POST", `/api/v1/work/spaces/${spaces.items[0].key}/items`, { type: "story", title: `Story ${parola} da assegnare` });
+  const item = await call<{ key: string; assignee_id: string | null }>(
+    dev.req,
+    "POST",
+    `/api/v1/work/spaces/${spaces.items[0].key}/items`,
+    { type: "story", title: `Story ${parola} da assegnare` },
+  );
   expect(item.assignee_id).toBeNull();
   await dev.req.dispose();
 
@@ -103,7 +115,9 @@ test("⌘K: persone, unità, pagine della configurazione ed elementi con «Asseg
   // Una persona.
   await page.keyboard.press("ControlOrMeta+k");
   await input.fill("Marta");
-  const persona = palette(page).getByRole("group", { name: "Persone" }).getByRole("option", { name: /Marta Ferri/ });
+  const persona = palette(page)
+    .getByRole("group", { name: "Persone" })
+    .getByRole("option", { name: /Marta Ferri/ });
   await expect(persona).toBeVisible();
   await persona.click();
   await expect(page).toHaveURL(/\/richieste\?q=assegnatario/);
@@ -111,7 +125,9 @@ test("⌘K: persone, unità, pagine della configurazione ed elementi con «Asseg
   // Una pagina della configurazione.
   await page.keyboard.press("ControlOrMeta+k");
   await input.fill("persone e accessi");
-  const cfg = palette(page).getByRole("group", { name: "Configurazione" }).getByRole("option", { name: /Persone e accessi/ });
+  const cfg = palette(page)
+    .getByRole("group", { name: "Configurazione" })
+    .getByRole("option", { name: /Persone e accessi/ });
   await expect(cfg).toBeVisible();
   await cfg.click();
   await expect(page).toHaveURL(/\/configurazione\/persone/);
@@ -129,21 +145,33 @@ test("⌘K: persone, unità, pagine della configurazione ed elementi con «Asseg
   const conferma = `${item.key} è assegnato a te.`;
   await expect(page.getByRole("status").filter({ hasText: conferma })).toHaveText(conferma);
   await expect(palette(page)).toHaveCount(0);
-  const dopo = await call<{ element: { assignee_id: string | null } }>(page.request, "GET", `/api/v1/elements/${item.key}`);
+  const dopo = await call<{ element: { assignee_id: string | null } }>(
+    page.request,
+    "GET",
+    `/api/v1/elements/${item.key}`,
+  );
   const me = await call<{ active_tenant: { member_id: string } }>(page.request, "GET", "/api/v1/me");
   expect(dopo.element.assignee_id).toBe(me.active_tenant.member_id);
 
   // Comandi: «Crea…» apre il dialogo.
   await page.keyboard.press("ControlOrMeta+k");
   await input.fill("crea: rischio");
-  await palette(page).getByRole("option", { name: /Crea: Rischio/ }).click();
-  await expect(page.getByRole("dialog", { name: "Crea" }).getByRole("combobox", { name: "Che cosa" })).toContainText("Rischio");
+  await palette(page)
+    .getByRole("option", { name: /Crea: Rischio/ })
+    .click();
+  await expect(page.getByRole("dialog", { name: "Crea" }).getByRole("combobox", { name: "Che cosa" })).toContainText(
+    "Rischio",
+  );
 });
 
 test("con un modulo spento ⌘K e «+ Crea» non lo propongono", async ({ page }) => {
   // Si usa l'altra organizzazione: spegnere un modulo non tocca i test che girano sul demo.
   await login(page, "admin", "altro");
-  const prima = await call<{ items: { key: string; enabled: boolean }[] }>(page.request, "GET", "/api/v1/tenant/modules");
+  const prima = await call<{ items: { key: string; enabled: boolean }[] }>(
+    page.request,
+    "GET",
+    "/api/v1/tenant/modules",
+  );
   const acceso = prima.items.find((m) => m.key === "grc")!.enabled;
   try {
     await call(page.request, "PUT", "/api/v1/tenant/modules", { modules: { grc: true } });
@@ -161,7 +189,10 @@ test("con un modulo spento ⌘K e «+ Crea» non lo propongono", async ({ page }
     await palette(page).getByRole("combobox").fill("rischio");
     await expect(palette(page).getByRole("option", { name: /Rischio/ })).toHaveCount(0);
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: /^\+ Crea/ }).first().click();
+    await page
+      .getByRole("button", { name: /^\+ Crea/ })
+      .first()
+      .click();
     await page.getByRole("dialog", { name: "Crea" }).getByRole("combobox", { name: "Che cosa" }).click();
     await expect(page.getByRole("option", { name: "Rischio" })).toHaveCount(0);
     await expect(page.getByRole("option", { name: "Richiesta" })).toBeVisible();
@@ -182,7 +213,11 @@ test("il revisore non ha «+ Crea» né comandi di creazione", async ({ page }) 
   await expect(palette(page).getByRole("option", { name: /Crea/ })).toHaveCount(0);
 });
 
-test("filtro: i campi del tipo della lista in cima; la lista richieste ha le colonne utili", async ({ page, playwright, baseURL }) => {
+test("filtro: i campi del tipo della lista in cima; la lista richieste ha le colonne utili", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "richiedente");
   const { key } = await newRequest(req, uniq("Richiesta con colonne"));
   await req.dispose();
@@ -256,7 +291,10 @@ test.describe("in inglese", () => {
     expect(/\b(Vai|Crea|Cerca|Apri|Chiudi|Commenta|Assegna|Segui)\b/.exec(testo)).toBeNull();
     await page.keyboard.press("Escape");
 
-    await page.getByRole("button", { name: /^\+ Create/ }).first().click();
+    await page
+      .getByRole("button", { name: /^\+ Create/ })
+      .first()
+      .click();
     const crea = page.getByRole("dialog", { name: "Create" });
     await expect(crea.getByLabel("Title")).toBeVisible();
     await page.keyboard.press("Escape");

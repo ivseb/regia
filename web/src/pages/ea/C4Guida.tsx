@@ -10,7 +10,15 @@ import { ErrorNote, SectionTitle, useInvioUnico } from "../../ui";
 import { eaApi, type C4Model, type GraphNode, type RelationType } from "../../eaApi";
 import { useT } from "../../i18n/react";
 
-type Row = { id: string; label: string; count: number; zero: string; counts: boolean; action?: "link" | "tech"; to?: "deps" | "services" | "tech" | "element" };
+type Row = {
+  id: string;
+  label: string;
+  count: number;
+  zero: string;
+  counts: boolean;
+  action?: "link" | "tech";
+  to?: "deps" | "services" | "tech" | "element";
+};
 
 /** Le righe pertinenti al livello del diagramma. */
 function rowsOf(m: C4Model, t: ReturnType<typeof useT>): Row[] {
@@ -24,18 +32,58 @@ function rowsOf(m: C4Model, t: ReturnType<typeof useT>): Row[] {
     action: "link",
     to: "deps",
   };
-  const databases: Row = { id: "databases", label: t("altro.c4g.src.databases", { count: s.databases }), count: s.databases, zero: t("altro.c4g.src.zeroDatabases"), counts: true, action: m.level === "container" ? "tech" : undefined, to: m.level === "container" ? undefined : "element" };
+  const databases: Row = {
+    id: "databases",
+    label: t("altro.c4g.src.databases", { count: s.databases }),
+    count: s.databases,
+    zero: t("altro.c4g.src.zeroDatabases"),
+    counts: true,
+    action: m.level === "container" ? "tech" : undefined,
+    to: m.level === "container" ? undefined : "element",
+  };
   if (m.level === "context") return [deps];
   if (m.level === "container") {
     return [
       deps,
-      { id: "services", label: t("altro.c4g.src.services", { count: s.services }), count: s.services, zero: t("altro.c4g.src.zeroServices"), counts: true, to: "services" },
+      {
+        id: "services",
+        label: t("altro.c4g.src.services", { count: s.services }),
+        count: s.services,
+        zero: t("altro.c4g.src.zeroServices"),
+        counts: true,
+        to: "services",
+      },
       databases,
-      { id: "tech", label: t("altro.c4g.src.tech", { count: s.technologies }), count: s.technologies, zero: t("altro.c4g.src.zeroTech"), counts: false, action: "tech" },
-      { id: "assets", label: t("altro.c4g.src.assets", { count: s.assets }), count: s.assets, zero: t("altro.c4g.src.zeroAssets"), counts: true, to: "element" },
+      {
+        id: "tech",
+        label: t("altro.c4g.src.tech", { count: s.technologies }),
+        count: s.technologies,
+        zero: t("altro.c4g.src.zeroTech"),
+        counts: false,
+        action: "tech",
+      },
+      {
+        id: "assets",
+        label: t("altro.c4g.src.assets", { count: s.assets }),
+        count: s.assets,
+        zero: t("altro.c4g.src.zeroAssets"),
+        counts: true,
+        to: "element",
+      },
     ];
   }
-  return [{ id: "modules", label: t("altro.c4g.src.modules", { count: s.modules }), count: s.modules, zero: t("altro.c4g.src.zeroModules"), counts: true, to: "element" }, deps, databases];
+  return [
+    {
+      id: "modules",
+      label: t("altro.c4g.src.modules", { count: s.modules }),
+      count: s.modules,
+      zero: t("altro.c4g.src.zeroModules"),
+      counts: true,
+      to: "element",
+    },
+    deps,
+    databases,
+  ];
 }
 
 /** Il nodo del catalogo da cui parte il diagramma (serve per il link alla scheda e per i moduli). */
@@ -44,7 +92,15 @@ function useRoot(m: C4Model): GraphNode | undefined {
   return graph.data?.nodes.find((n) => n.id === m.root_id);
 }
 
-export function C4Fonti({ model, canWrite, onOpen }: { model: C4Model; canWrite: boolean; onOpen: (what: "link" | "tech") => void }) {
+export function C4Fonti({
+  model,
+  canWrite,
+  onOpen,
+}: {
+  model: C4Model;
+  canWrite: boolean;
+  onOpen: (what: "link" | "tech") => void;
+}) {
   const t = useT();
   const root = useRoot(model);
   const rows = rowsOf(model, t);
@@ -52,16 +108,39 @@ export function C4Fonti({ model, canWrite, onOpen }: { model: C4Model; canWrite:
   const empty = counted.filter((r) => r.count === 0).length;
   const poor = empty === counted.length;
   const goto = (r: Row) => {
-    if (r.to === "deps") return <Link to="/architettura/dipendenze" className="text-accent underline">{t("altro.c4g.src.goDeps")}</Link>;
-    if (r.to === "services") return <Link to="/devsecops/ambienti" className="text-accent underline">{t("altro.c4g.src.goServices")}</Link>;
-    if (r.to === "element" && root) return <Link to="/e/$key" params={{ key: root.key }} className="text-accent underline">{t("altro.c4g.src.goElement")}</Link>;
+    if (r.to === "deps")
+      return (
+        <Link to="/architettura/dipendenze" className="text-accent underline">
+          {t("altro.c4g.src.goDeps")}
+        </Link>
+      );
+    if (r.to === "services")
+      return (
+        <Link to="/devsecops/ambienti" className="text-accent underline">
+          {t("altro.c4g.src.goServices")}
+        </Link>
+      );
+    if (r.to === "element" && root)
+      return (
+        <Link to="/e/$key" params={{ key: root.key }} className="text-accent underline">
+          {t("altro.c4g.src.goElement")}
+        </Link>
+      );
     return null;
   };
   return (
-    <details open={poor} className={`mx-4 mb-2 border md:mx-7 ${poor ? "border-flag" : "border-hair"}`} data-testid="c4-fonti">
+    <details
+      open={poor}
+      className={`mx-4 mb-2 border md:mx-7 ${poor ? "border-flag" : "border-hair"}`}
+      data-testid="c4-fonti"
+    >
       <summary className="flex cursor-pointer flex-wrap items-baseline gap-x-3 px-3 py-2">
         <span className={`label ${poor ? "text-flag" : ""}`}>{t("altro.c4g.src.title")}</span>
-        <span className="text-[12.5px] text-muted">{empty === 0 ? t("altro.c4g.src.summaryOk") : t("altro.c4g.src.summary", { count: empty, total: counted.length })}</span>
+        <span className="text-[12.5px] text-muted">
+          {empty === 0
+            ? t("altro.c4g.src.summaryOk")
+            : t("altro.c4g.src.summary", { count: empty, total: counted.length })}
+        </span>
       </summary>
       <div className="flex flex-col gap-2 border-t border-hair px-3 py-2">
         <p className="m-0 text-[12.5px] text-muted">{t("altro.c4g.src.intro")}</p>
@@ -72,7 +151,12 @@ export function C4Fonti({ model, canWrite, onOpen }: { model: C4Model; canWrite:
         )}
         <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
           {rows.map((r) => (
-            <li key={r.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[13px]" data-fonte={r.id} data-count={r.count}>
+            <li
+              key={r.id}
+              className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[13px]"
+              data-fonte={r.id}
+              data-count={r.count}
+            >
               <span className="min-w-0 flex-[1_1_220px]">
                 <span className={r.count === 0 && r.counts ? "font-semibold" : ""}>{r.label}</span>
                 {r.count === 0 && <span className="block text-[12.5px] text-muted">{r.zero}</span>}
@@ -99,10 +183,24 @@ const fits = (keys: string[] | null | undefined, type: string) => !keys || keys.
 const label = (n: GraphNode) => `${n.name} · ${n.key}${n.code ? ` · ${n.code}` : ""} · ${n.type_name}`;
 
 /** Pannello di destra: i due moduli per aggiungere al catalogo. `open` dice quale è aperto. */
-export function C4Aggiungi({ model, open, onOpen, onChanged }: { model: C4Model; open: "link" | "tech" | null; onOpen: (w: "link" | "tech" | null) => void; onChanged: () => Promise<void> }) {
+export function C4Aggiungi({
+  model,
+  open,
+  onOpen,
+  onChanged,
+}: {
+  model: C4Model;
+  open: "link" | "tech" | null;
+  onOpen: (w: "link" | "tech" | null) => void;
+  onChanged: () => Promise<void>;
+}) {
   const t = useT();
   return (
-    <section className="flex flex-col gap-2 border-t border-hair pt-3" aria-label={t("altro.c4g.add.title")} id="c4-aggiungi">
+    <section
+      className="flex flex-col gap-2 border-t border-hair pt-3"
+      aria-label={t("altro.c4g.add.title")}
+      id="c4-aggiungi"
+    >
       <span className="label">{t("altro.c4g.add.title")}</span>
       <p className="m-0 text-[12.5px] text-muted">{t("altro.c4g.add.help")}</p>
       {open !== "link" && (
@@ -116,12 +214,22 @@ export function C4Aggiungi({ model, open, onOpen, onChanged }: { model: C4Model;
           {t("altro.c4g.add.openTech")}
         </button>
       )}
-      {model.level === "container" && open === "tech" && <AddTech model={model} onClose={() => onOpen(null)} onChanged={onChanged} />}
+      {model.level === "container" && open === "tech" && (
+        <AddTech model={model} onClose={() => onOpen(null)} onChanged={onChanged} />
+      )}
     </section>
   );
 }
 
-function AddLink({ model, onClose, onChanged }: { model: C4Model; onClose: () => void; onChanged: () => Promise<void> }) {
+function AddLink({
+  model,
+  onClose,
+  onChanged,
+}: {
+  model: C4Model;
+  onClose: () => void;
+  onChanged: () => Promise<void>;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const graph = useQuery({ queryKey: ["ea", "graph"], queryFn: eaApi.graph, staleTime: 30_000 });
@@ -151,7 +259,10 @@ function AddLink({ model, onClose, onChanged }: { model: C4Model; onClose: () =>
   const rt = typeOpts.find((x) => x.key === typeKey) ?? typeOpts[0];
   const has = (k: string) => !!rt?.attrs_schema?.fields.some((f) => f.key === k);
   const candidates = nodes
-    .filter((n) => n.state_category !== "done" && n.id !== subjectKey && (n.type === "application" || n.type === "logical_asset"))
+    .filter(
+      (n) =>
+        n.state_category !== "done" && n.id !== subjectKey && (n.type === "application" || n.type === "logical_asset"),
+    )
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const create = useInvioUnico({
@@ -197,7 +308,12 @@ function AddLink({ model, onClose, onChanged }: { model: C4Model; onClose: () =>
       )}
       <label className="flex flex-col gap-1">
         <span className="label">{t("altro.c4g.link.other")}</span>
-        <Select className="field" aria-label={t("altro.c4g.link.other")} value={otherId} onChange={(e) => (setOtherId(e.target.value), setDone(false))}>
+        <Select
+          className="field"
+          aria-label={t("altro.c4g.link.other")}
+          value={otherId}
+          onChange={(e) => (setOtherId(e.target.value), setDone(false))}
+        >
           <option value="">{t("altro.c4g.link.choose")}</option>
           {candidates.map((n) => (
             <option key={n.id} value={n.id}>
@@ -241,7 +357,11 @@ function AddLink({ model, onClose, onChanged }: { model: C4Model; onClose: () =>
       )}
       {rt && subject && other && (
         <p className="m-0 text-[12.5px] text-muted">
-          {t("altro.c4g.link.preview", { a: dir === "out" ? subject.name : other.name, rel: rt.outward_name, b: dir === "out" ? other.name : subject.name })}
+          {t("altro.c4g.link.preview", {
+            a: dir === "out" ? subject.name : other.name,
+            rel: rt.outward_name,
+            b: dir === "out" ? other.name : subject.name,
+          })}
         </p>
       )}
       <div className="flex flex-wrap gap-2">
@@ -262,14 +382,26 @@ function AddLink({ model, onClose, onChanged }: { model: C4Model; onClose: () =>
   );
 }
 
-function AddTech({ model, onClose, onChanged }: { model: C4Model; onClose: () => void; onChanged: () => Promise<void> }) {
+function AddTech({
+  model,
+  onClose,
+  onChanged,
+}: {
+  model: C4Model;
+  onClose: () => void;
+  onChanged: () => Promise<void>;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const root = useRoot(model);
   const techs = useQuery({ queryKey: ["ea", "technologies"], queryFn: eaApi.technologies });
   const [pick, setPick] = useState("");
   const [done, setDone] = useState(false);
-  const profile = useQuery({ queryKey: ["ea", "profile", root?.key], queryFn: () => eaApi.profile(root!.key), enabled: !!root });
+  const profile = useQuery({
+    queryKey: ["ea", "profile", root?.key],
+    queryFn: () => eaApi.profile(root!.key),
+    enabled: !!root,
+  });
   const have = new Set((profile.data?.technologies ?? []).map((x) => x.id));
   const free = (techs.data?.items ?? []).filter((x) => !have.has(x.id));
   const add = useInvioUnico({

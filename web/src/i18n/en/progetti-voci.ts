@@ -27,7 +27,8 @@ export default {
   "progetti.voci.epic.title": "Epic on the team's board",
   "progetti.voci.epic.none": "No epic.",
   "progetti.voci.epic.needTeam": "Choose the team to create the epic on its board.",
-  "progetti.voci.epic.where": "The team's work happens on the epic: open it to add stories and follow them on the team's board.",
+  "progetti.voci.epic.where":
+    "The team's work happens on the epic: open it to add stories and follow them on the team's board.",
   "progetti.voci.epic.create": "Create the epic on the team's board",
   "progetti.voci.activities.title": "Activities",
   "progetti.voci.activities.none": "No activities.",
@@ -39,7 +40,8 @@ export default {
   "progetti.voci.declared.notePlaceholder": "What has changed",
   "progetti.voci.declared.record": "Record progress",
   // Con un fornitore l'avanzamento viene dai SAL: il modulo a mano non c'è (PlanItemPanel).
-  "progetti.voci.declared.viaClaims": "With a supplier, progress comes from accepted {names} and deliverables: to update it, use “Submit a {name}” in the Supplier panel above.",
+  "progetti.voci.declared.viaClaims":
+    "With a supplier, progress comes from accepted {names} and deliverables: to update it, use “Submit a {name}” in the Supplier panel above.",
   "progetti.voci.history.title": "Progress history",
   "progetti.voci.history.empty": "No entries.",
   "progetti.voci.history.date": "Date",
@@ -79,7 +81,8 @@ export default {
   "progetti.voci.settings.programs": "Programs",
   "progetti.voci.settings.programsHelp": "They group several projects with a common goal. When off, they are hidden.",
   "progetti.voci.settings.roles": "Project roles",
-  "progetti.voci.settings.rolesHelp": "The order is the one in which they appear on the project. A missing required role turns the signal amber.",
+  "progetti.voci.settings.rolesHelp":
+    "The order is the one in which they appear on the project. A missing required role turns the signal amber.",
   "progetti.voci.settings.role": "Role",
   "progetti.voci.settings.required": "Required",
   "progetti.voci.settings.inherit": "From the request",

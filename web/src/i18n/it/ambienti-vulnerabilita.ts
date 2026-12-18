@@ -7,10 +7,6 @@ export default {
   "ambienti.vuln.numeri_di": "Numeri di: {env}",
   "ambienti.vuln.numeri_di_prod": "Numeri di: {env} (produzione)",
 
-
-
-
-
   "ambienti.vuln.riga.corretta_in_prod": "non è nella versione in produzione, qui gira",
   "ambienti.vuln.riga.corretta_altrove": "chiusa in una versione più nuova, ma qui gira ancora",
   "ambienti.vuln.riga.risolta_qui_gira": "segnata come risolta, qui gira ancora",

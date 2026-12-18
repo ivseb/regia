@@ -7,7 +7,8 @@ export default {
 
   "dafare.value.title": "Benefits and outcomes",
   "dafare.value.first": "First production arrival",
-  "dafare.value.intro": "Check progress against the business goal at 30, 60 and 90 days. The first linked delivery may be partial.",
+  "dafare.value.intro":
+    "Check progress against the business goal at 30, 60 and 90 days. The first linked delivery may be partial.",
   "dafare.value.lead": "days from request",
   "dafare.value.wait": "Awaiting a linked delivery",
   "dafare.value.empty": "The portfolio manager or sponsor can define a metric for this request.",
@@ -32,14 +33,16 @@ export default {
   "dafare.value.baseline": "Baseline",
   "dafare.value.target": "Target",
   "dafare.value.owner": "Measurement owner",
-  "dafare.value.hint": "Leave blank to use the first production arrival. The plan is locked after the first measurement.",
+  "dafare.value.hint":
+    "Leave blank to use the first production arrival. The plan is locked after the first measurement.",
   "dafare.value.save": "Save goal",
   "dafare.value.cancel": "Cancel",
   "dafare.value.todo": "Benefits to review",
 
   "dafare.focus.top": "Where to start",
   "dafare.focus.explain": "How we prioritise",
-  "dafare.focus.method": "Critical issues and overdue work come first, followed by today’s work, decisions and required steps. The nearest due date breaks a tie. Work waiting for others is excluded.",
+  "dafare.focus.method":
+    "Critical issues and overdue work come first, followed by today’s work, decisions and required steps. The nearest due date breaks a tie. Work waiting for others is excluded.",
   "dafare.focus.overdue": "Overdue",
   "dafare.focus.today": "Today",
   "dafare.focus.critical": "High impact",
@@ -51,7 +54,8 @@ export default {
   "dafare.focus.median": "Median",
   "dafare.focus.slow": "90th percentile",
   "dafare.focus.repeat": "Returns",
-  "dafare.focus.help": "Durations refer to completed stays. 90% finished within the P90 value. Returns count repeated stays of the same request in a phase. Elapsed time includes work and waiting.",
+  "dafare.focus.help":
+    "Durations refer to completed stays. 90% finished within the P90 value. Returns count repeated stays of the same request in a phase. Elapsed time includes work and waiting.",
   "dafare.focus.bottleneck": "Phase with longest P90",
   "dafare.focus.sim": "Simulate a shift",
   "dafare.focus.offset": "Weeks earlier (−) or later (+)",
@@ -62,7 +66,8 @@ export default {
   "dafare.focus.missing": "Work outside forecast or not estimated",
   "dafare.focus.safe": "No conflict in available data",
   "dafare.focus.lock": "Save simulation",
-  "dafare.focus.limits": "Estimate for available weeks. Successors move only when required. Check work with missing dates. The live plan is unchanged.",
+  "dafare.focus.limits":
+    "Estimate for available weeks. Successors move only when required. Check work with missing dates. The live plan is unchanged.",
   "dafare.focus.days": "Excess days",
   "dafare.focus.snapshot": "Saved assumptions",
   "dafare.focus.delta": "Forecast and current plan",
@@ -99,7 +104,10 @@ export default {
   "dafare.cancel": "Cancel",
   "dafare.empty.title": "You're done.",
   "dafare.empty.titleUnowned": "Nothing is assigned to you.",
-  "dafare.unowned.text": { one: "However, one vulnerability to handle has no owner.", other: "However, {count} vulnerabilities to handle have no owner." },
+  "dafare.unowned.text": {
+    one: "However, one vulnerability to handle has no owner.",
+    other: "However, {count} vulnerabilities to handle have no owner.",
+  },
   "dafare.unowned.critical": { one: "One is critical.", other: "{count} are critical." },
   "dafare.unowned.link": "Open Vulnerabilities",
   "dafare.empty.next": "Next {body} meeting: {when}.",
@@ -115,7 +123,8 @@ export default {
   "dafare.sec.time": "Timesheets and reports to send",
   "dafare.sec.mentions": "Mentions",
   "dafare.sec.today": "Today",
-  "dafare.hint.decisions": "Waiting for your decision. With the request's numbers in front of you, you can decide from here.",
+  "dafare.hint.decisions":
+    "Waiting for your decision. With the request's numbers in front of you, you can decide from here.",
   "dafare.hint.reviews": "Questionnaires to fill in or to examine for your team.",
   "dafare.hint.verify": "Requirements built by others, ready for your check.",
   "dafare.hint.impacts": "Your team's technical scope: estimate the days, then accept or send back to analysis.",
@@ -150,9 +159,14 @@ export default {
   "dafare.decision.whyRank": "Why: score and ranking position",
   "dafare.decision.scoreExplained": "Score {score}: the scorecard computes it from the assessment answers.",
   "dafare.decision.positionExplained": "Position {pos} of {total} in the requests ranking.",
-  "dafare.decision.cumExplained": "Adding up the requests ranked before it comes to {cum}; the budget still free this year is {budget}.",
-  "dafare.decision.cutExplained": "The cut line is the point in the ranking where this year's budget runs out: those above are in, those below are not.",
-  "dafare.decision.reviewsOpen": { one: "{count} mandatory assessment open", other: "{count} mandatory assessments open" },
+  "dafare.decision.cumExplained":
+    "Adding up the requests ranked before it comes to {cum}; the budget still free this year is {budget}.",
+  "dafare.decision.cutExplained":
+    "The cut line is the point in the ranking where this year's budget runs out: those above are in, those below are not.",
+  "dafare.decision.reviewsOpen": {
+    one: "{count} mandatory assessment open",
+    other: "{count} mandatory assessments open",
+  },
   "dafare.decision.requirementsOpen": { one: "{count} requirement to accept", other: "{count} requirements to accept" },
   "dafare.decision.group": "Decision on {key}",
   "dafare.decision.approved": "Approve",
@@ -266,7 +280,8 @@ export default {
   "dafare.req.release": "Release",
   "dafare.req.select": "Select {key}",
   "dafare.req.selectAll": "Select all the requests shown",
-  "dafare.req.selectHint": "Select several requests to act on all of them: take them over, assign them, change the stage.",
+  "dafare.req.selectHint":
+    "Select several requests to act on all of them: take them over, assign them, change the stage.",
   "dafare.req.takeMine": "Take over",
   "dafare.req.colOwner": "Owner",
 
@@ -274,7 +289,8 @@ export default {
   "dafare.portal.unitFromProfile": "Filled in with your unit: change it if the request is for another one.",
   "dafare.portal.resume": "You already have a draft: picked up where you left it.",
   "dafare.portal.similarTitle": "Similar requests already open",
-  "dafare.portal.similarHint": "Someone may have already asked for the same thing. Open it and add a comment instead of duplicating it.",
+  "dafare.portal.similarHint":
+    "Someone may have already asked for the same thing. Open it and add a comment instead of duplicating it.",
   "dafare.portal.similarOpen": "Open {key}",
 
   // Backlog: quick create and sprint
@@ -294,8 +310,16 @@ export default {
   "dafare.exc.by": "requested by {name}",
   "dafare.exc.compensating": "Compensating measures",
   "dafare.exc.noCompensating": "None given.",
-  "dafare.exc.findings": {"one": "{count} vulnerability that would not be fixed", "other": "{count} vulnerabilities that would not be fixed"},
-  "dafare.exc.more": {"one": "and {count} more: the full list is on the vulnerabilities page, under exceptions.", "other": "and {count} more: the full list is on the vulnerabilities page, under exceptions."},
-  "dafare.exc.rejectExplain": "“Reject” denies the exception: the vulnerabilities go back to be fixed, with the due date they had.",
-  "dafare.exc.deferExplain": "“Defer” does not decide: the exception stays pending and the requester receives your reason.",
+  "dafare.exc.findings": {
+    one: "{count} vulnerability that would not be fixed",
+    other: "{count} vulnerabilities that would not be fixed",
+  },
+  "dafare.exc.more": {
+    one: "and {count} more: the full list is on the vulnerabilities page, under exceptions.",
+    other: "and {count} more: the full list is on the vulnerabilities page, under exceptions.",
+  },
+  "dafare.exc.rejectExplain":
+    "“Reject” denies the exception: the vulnerabilities go back to be fixed, with the due date they had.",
+  "dafare.exc.deferExplain":
+    "“Defer” does not decide: the exception stays pending and the requester receives your reason.",
 } satisfies Translation<typeof it>;

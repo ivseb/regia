@@ -36,16 +36,31 @@ export function weightedTotal(def: ScorecardDefinition, values: Record<string, V
 }
 
 /** Barra del punteggio: traccia sottile, riempimento in --fg (in --muted se dato con una versione precedente). */
-export function ScoreBar({ value, stale, wide, dim }: { value: number | null; stale?: boolean; wide?: boolean; dim?: boolean }) {
+export function ScoreBar({
+  value,
+  stale,
+  wide,
+  dim,
+}: {
+  value: number | null;
+  stale?: boolean;
+  wide?: boolean;
+  dim?: boolean;
+}) {
   const t = useT();
   return (
     <span className="inline-flex items-center gap-2" title={stale ? t("lavoro.evaluation.staleTitle") : undefined}>
       <span className={`relative hidden h-1.5 sm:block ${wide ? "w-24" : "w-14"} bg-hair`} aria-hidden="true">
         {value != null && (
-          <span className={`absolute inset-y-0 left-0 transition-colors duration-300 ${stale || dim ? "bg-muted" : "bg-fg"}`} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
+          <span
+            className={`absolute inset-y-0 left-0 transition-colors duration-300 ${stale || dim ? "bg-muted" : "bg-fg"}`}
+            style={{ width: `${Math.max(0, Math.min(100, value))}%` }}
+          />
         )}
       </span>
-      <span className={`w-9 text-right font-mono text-[12.5px] tabular ${stale ? "text-muted" : "font-semibold"}`}>{fmtScore(value)}</span>
+      <span className={`w-9 text-right font-mono text-[12.5px] tabular ${stale ? "text-muted" : "font-semibold"}`}>
+        {fmtScore(value)}
+      </span>
     </span>
   );
 }
@@ -110,16 +125,25 @@ export function Evaluation({ detail, onDone }: { detail: ElementDetail; onDone: 
     <section className="flex flex-col gap-2" aria-label={t("lavoro.evaluation.title")}>
       <SectionTitle
         aside={
-          <EditLink on={canScore && !editing} onClick={start} label={data.current ? undefined : t("lavoro.evaluation.evaluate")} />
+          <EditLink
+            on={canScore && !editing}
+            onClick={start}
+            label={data.current ? undefined : t("lavoro.evaluation.evaluate")}
+          />
         }
       >
         <ModuleChip module="arch" size="sm" className="mr-1.5 align-middle" />
         {t("lavoro.evaluation.title")}
       </SectionTitle>
       <div className="flex items-baseline gap-3">
-        <span className="font-mono text-[30px] leading-none font-bold tracking-tight tabular">{fmtScore(editing ? preview : data.score)}</span>
+        <span className="font-mono text-[30px] leading-none font-bold tracking-tight tabular">
+          {fmtScore(editing ? preview : data.score)}
+        </span>
         <span className="text-[12px] text-muted">
-          {t("lavoro.evaluation.outOf", { name: ev.data.scorecard!.definition!.name, version: ev.data.scorecard!.version })}
+          {t("lavoro.evaluation.outOf", {
+            name: ev.data.scorecard!.definition!.name,
+            version: ev.data.scorecard!.version,
+          })}
           {editing && preview == null && ` ${t("lavoro.evaluation.missingVotes")}`}
         </span>
       </div>
@@ -152,7 +176,9 @@ export function Evaluation({ detail, onDone }: { detail: ElementDetail; onDone: 
                   <span className="min-w-0 flex-1 break-words">
                     {c.name}
                     <span className="ml-1.5 font-mono text-[11px] text-muted tabular">{weightShare(shownDef, c)}%</span>
-                    {c.direction === "lower_better" && <span className="ml-1.5 text-[11px] text-muted">{t("lavoro.evaluation.lowerBetter")}</span>}
+                    {c.direction === "lower_better" && (
+                      <span className="ml-1.5 text-[11px] text-muted">{t("lavoro.evaluation.lowerBetter")}</span>
+                    )}
                   </span>
                   <Pips c={c} value={v?.value} />
                 </div>
@@ -179,8 +205,12 @@ export function Evaluation({ detail, onDone }: { detail: ElementDetail; onDone: 
               <legend className="contents">
                 <span className="flex items-baseline gap-2">
                   <span className="font-semibold">{c.name}</span>
-                  <span className="font-mono text-[11px] text-muted tabular">{t("lavoro.evaluation.weight", { n: weightShare(def, c) })}</span>
-                  {c.direction === "lower_better" && <span className="text-[11px] text-muted">{t("lavoro.evaluation.lowerBetter")}</span>}
+                  <span className="font-mono text-[11px] text-muted tabular">
+                    {t("lavoro.evaluation.weight", { n: weightShare(def, c) })}
+                  </span>
+                  {c.direction === "lower_better" && (
+                    <span className="text-[11px] text-muted">{t("lavoro.evaluation.lowerBetter")}</span>
+                  )}
                 </span>
               </legend>
               {c.description && <span className="text-[12px] text-muted">{c.description}</span>}
@@ -195,24 +225,36 @@ export function Evaluation({ detail, onDone }: { detail: ElementDetail; onDone: 
                       aria-checked={on}
                       key={l.value}
                       title={l.label + (proposed ? ` ${t("lavoro.evaluation.proposedByData")}` : "")}
-                      onClick={() => setValues((s) => ({ ...s, [c.key]: { value: l.value, note: s[c.key]?.note ?? "" } }))}
+                      onClick={() =>
+                        setValues((s) => ({ ...s, [c.key]: { value: l.value, note: s[c.key]?.note ?? "" } }))
+                      }
                       className={`relative -ml-px flex h-9 flex-1 items-center justify-center border font-mono text-[13px] tabular first:ml-0 ${
                         on ? "z-10 border-accent bg-accent text-accent-fg" : "border-hair hover:border-fg"
                       }`}
                     >
                       {l.value}
-                      {proposed && <span className={`absolute bottom-1 size-1 rounded-full ${on ? "bg-accent-fg" : "bg-accent"}`} aria-hidden="true" />}
+                      {proposed && (
+                        <span
+                          className={`absolute bottom-1 size-1 rounded-full ${on ? "bg-accent-fg" : "bg-accent"}`}
+                          aria-hidden="true"
+                        />
+                      )}
                     </button>
                   );
                 })}
               </div>
               <span className="text-[12px]">
-                {c.scale.find((l) => l.value === values[c.key]?.value)?.label ?? <span className="text-muted">{t("lavoro.evaluation.chooseLevel")}</span>}
+                {c.scale.find((l) => l.value === values[c.key]?.value)?.label ?? (
+                  <span className="text-muted">{t("lavoro.evaluation.chooseLevel")}</span>
+                )}
                 {data.proposals[c.key] && (
                   // Il motivo a parole («Importo per le soglie minore di 50k»); la condizione com'è scritta nel suggerimento.
                   <span className="text-muted" title={data.proposals[c.key].reason}>
                     {" "}
-                    {t("ondata2.c.eval.proposed", { value: data.proposals[c.key].value, reason: reasonText(data.proposals[c.key].reason, data.fact_names ?? {}) })}
+                    {t("ondata2.c.eval.proposed", {
+                      value: data.proposals[c.key].value,
+                      reason: reasonText(data.proposals[c.key].reason, data.fact_names ?? {}),
+                    })}
                   </span>
                 )}
               </span>
@@ -244,7 +286,9 @@ export function Evaluation({ detail, onDone }: { detail: ElementDetail; onDone: 
 
       {data.history.length > 0 && !editing && (
         <details className="text-[12.5px]">
-          <summary className="cursor-pointer text-muted">{t("lavoro.evaluation.history", { n: data.history.length })}</summary>
+          <summary className="cursor-pointer text-muted">
+            {t("lavoro.evaluation.history", { n: data.history.length })}
+          </summary>
           <ol className="m-0 mt-1.5 flex list-none flex-col gap-1 p-0">
             {data.history.map((h) => (
               <li key={h.id} className="grid grid-cols-[48px_36px_minmax(0,1fr)_auto] items-baseline gap-2">
@@ -252,7 +296,11 @@ export function Evaluation({ detail, onDone }: { detail: ElementDetail; onDone: 
                 <span className="font-mono text-muted">v{h.version}</span>
                 <div className="min-w-0 break-words">
                   <span>{h.scored_by ?? "—"}</span>
-                  {h.comment && <div className="text-muted"><Markdown text={h.comment} /></div>}
+                  {h.comment && (
+                    <div className="text-muted">
+                      <Markdown text={h.comment} />
+                    </div>
+                  )}
                 </div>
                 <span className="text-muted tabular">{ago(h.scored_at)}</span>
               </li>
@@ -268,7 +316,10 @@ export function Evaluation({ detail, onDone }: { detail: ElementDetail; onDone: 
 function Pips({ c, value }: { c: Criterion; value: number | undefined }) {
   const t = useT();
   return (
-    <span className="flex shrink-0 gap-0.5" aria-label={value != null ? t("lavoro.evaluation.vote", { value }) : t("lavoro.evaluation.noVote")}>
+    <span
+      className="flex shrink-0 gap-0.5"
+      aria-label={value != null ? t("lavoro.evaluation.vote", { value }) : t("lavoro.evaluation.noVote")}
+    >
       {c.scale.map((l) => (
         <span key={l.value} className={`h-2.5 w-2.5 ${value != null && l.value <= value ? "bg-fg" : "bg-hair"}`} />
       ))}

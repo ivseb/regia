@@ -6,7 +6,8 @@ import { advance, apiAs, call, login, newRequest, uniq, scegli } from "../fixtur
 test("cruscotto: un numero porta alla lista giusta", async ({ page, playwright, baseURL }) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   const unitName = uniq("Unità e2e");
-  const unit = (await call(admin.req, "POST", "/api/v1/org-units", { name: unitName, kind: "business_unit" })).id as string;
+  const unit = (await call(admin.req, "POST", "/api/v1/org-units", { name: unitName, kind: "business_unit" }))
+    .id as string;
   await admin.req.dispose();
   const r = await apiAs(playwright, baseURL!, "richiedente");
   const extra = { requesting_unit_id: unit };

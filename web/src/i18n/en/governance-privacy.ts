@@ -33,8 +33,10 @@ export default {
   "governance.privacy.home.dpiaMissing": "DPIAs missing",
   "governance.privacy.home.dpiaReview": "DPIAs in review",
   "governance.privacy.home.unlinked": "Applications with personal data and no processing",
-  "governance.privacy.home.firstRun": "The register is empty. Start with the processing you already do: every activity that uses personal data of customers, employees or suppliers.",
-  "governance.privacy.home.allClear": "Nothing to do right now: every processing activity has a legal basis, the DPIAs it needs exist and no breach is waiting for notification.",
+  "governance.privacy.home.firstRun":
+    "The register is empty. Start with the processing you already do: every activity that uses personal data of customers, employees or suppliers.",
+  "governance.privacy.home.allClear":
+    "Nothing to do right now: every processing activity has a legal basis, the DPIAs it needs exist and no breach is waiting for notification.",
   "governance.privacy.home.breachesTitle": "Breaches waiting for notification",
   "governance.privacy.home.allBreaches": "All breaches",
   "governance.privacy.home.noBasisTitle": "Processing without a legal basis",
@@ -48,7 +50,8 @@ export default {
   "governance.privacy.treatment.new": "New processing activity",
   "governance.privacy.treatment.csv": "Export CSV",
   "governance.privacy.treatment.showArchived": "Show archived too",
-  "governance.privacy.treatment.help": "Record of processing activities (GDPR Art. 30): purpose, legal basis, categories of data subjects and data, recipients, transfers outside the EU, retention and the applications that support it.",
+  "governance.privacy.treatment.help":
+    "Record of processing activities (GDPR Art. 30): purpose, legal basis, categories of data subjects and data, recipients, transfers outside the EU, retention and the applications that support it.",
   "governance.privacy.treatment.empty": "No processing activity recorded.",
   "governance.privacy.treatment.archived": "Archived",
   "governance.privacy.treatment.noBasis": "Legal basis to be set",
@@ -80,7 +83,8 @@ export default {
   "governance.privacy.f.archive": "Archived (left out of the warnings)",
 
   "governance.privacy.dpia.title": "DPIA · {name}",
-  "governance.privacy.dpia.help": "Data protection impact assessment (GDPR Art. 35) for high-risk processing. Link the risks from the risk register and the measures from the controls.",
+  "governance.privacy.dpia.help":
+    "Data protection impact assessment (GDPR Art. 35) for high-risk processing. Link the risks from the risk register and the measures from the controls.",
   "governance.privacy.dpia.empty": "No processing needs a DPIA. If you flag one as high risk, it shows up here.",
   "governance.privacy.dpia.legalNote": "Reference: GDPR Art. 35.",
   "governance.privacy.dpia.required": "DPIA needed",
@@ -115,10 +119,13 @@ export default {
   "governance.privacy.dpia.toDraft": "Back to draft",
   "governance.privacy.dpia.reopen": "Reopen",
 
-  "governance.privacy.breach.help": "Incidents the DPO has flagged as personal data breaches. Notifying the supervisory authority is due without undue delay and, where feasible, within {hours} hours of becoming aware of it: here the count starts at detection.",
-  "governance.privacy.breach.legalNote": "Reference: GDPR Art. 33, notification to the supervisory authority within 72 hours of becoming aware of the breach.",
+  "governance.privacy.breach.help":
+    "Incidents the DPO has flagged as personal data breaches. Notifying the supervisory authority is due without undue delay and, where feasible, within {hours} hours of becoming aware of it: here the count starts at detection.",
+  "governance.privacy.breach.legalNote":
+    "Reference: GDPR Art. 33, notification to the supervisory authority within 72 hours of becoming aware of the breach.",
   "governance.privacy.breach.showAll": "Show the other incidents too",
-  "governance.privacy.breach.empty": "No breach flagged. Incidents that touch personal data appear below, under To assess, until you decide whether they are a breach.",
+  "governance.privacy.breach.empty":
+    "No breach flagged. Incidents that touch personal data appear below, under To assess, until you decide whether they are a breach.",
   "governance.privacy.breach.detected": "Detected on {when}",
   "governance.privacy.breach.clock": "72-hour clock",
   "governance.privacy.breach.deadline": "Notify within {hours} hours",
@@ -151,12 +158,14 @@ export default {
   "governance.privacy.breach.reasonHint": "For example: a risk to data subjects is unlikely.",
   "governance.privacy.breach.clear": "Clear the record",
 
-  "governance.privacy.flows.help": "For each processing activity, the applications that support it and the dependencies between them from the architecture graph, with the data declared in the catalog.",
+  "governance.privacy.flows.help":
+    "For each processing activity, the applications that support it and the dependencies between them from the architecture graph, with the data declared in the catalog.",
   "governance.privacy.flows.unlinkedTitle": "Applications with personal data and no processing",
   "governance.privacy.flows.unlinkedNone": "Every application with personal data has a processing activity.",
   "governance.privacy.flows.createTreatment": "Create the processing",
   "governance.privacy.flows.noTreatments": "No processing in the register: flows show up after the first one.",
-  "governance.privacy.flows.exposed": "{count} neighbouring applications have personal data but are not part of this processing.",
+  "governance.privacy.flows.exposed":
+    "{count} neighbouring applications have personal data but are not part of this processing.",
   "governance.privacy.flows.apps": "Applications of the processing",
   "governance.privacy.flows.deps": "Dependencies",
   "governance.privacy.flows.inTreatment": "in the processing",

@@ -4,11 +4,13 @@ export default {
   "guidaidea.channelScope": "Which channels need this rule on day one? Which ones can wait?",
   "guidaidea.correction":
     "Think of an actual case. If you correct a piece of information after sharing it, who needs to see the change and when?",
-  "guidaidea.continuity": "How will we verify the result and which approved operations must keep working as they do today?",
+  "guidaidea.continuity":
+    "How will we verify the result and which approved operations must keep working as they do today?",
   "guidaidea.where": "Will this service be online only or can people continue in a branch?",
   "guidaidea.align":
     "Check the source of the information and who receives updates. Test a late correction and a missed update with the owners involved.",
-  "guidaidea.confirmScope": "Review the recorded impacts. For each change, verify an approved behaviour that should be preserved.",
+  "guidaidea.confirmScope":
+    "Review the recorded impacts. For each change, verify an approved behaviour that should be preserved.",
   "guidaidea.label.portal": "Portal form ready",
   "guidaidea.portalNext": "The owner can review the prefilled form, add attachments and submit it through the portal.",
   "guidaidea.portalLink": "Continue to the form",
@@ -28,7 +30,8 @@ export default {
   "guidaidea.on": "Enable pilot",
   "guidaidea.off": "Disable pilot",
   "guidaidea.enabled": "Guided drafts enabled",
-  "guidaidea.enter": "Start from an email, an idea or a few rows of a spreadsheet. Come back to the draft with your colleagues.",
+  "guidaidea.enter":
+    "Start from an email, an idea or a few rows of a spreadsheet. Come back to the draft with your colleagues.",
   "guidaidea.entry": "Start or resume",
   "guidaidea.greeting": "What would you like to achieve?",
   "guidaidea.lead": "Describe it as you would to a colleague. We’ll take it one question at a time.",
@@ -45,7 +48,8 @@ export default {
   "guidaidea.startDemand": "Resume an approved request and write a Demand for the project",
   "guidaidea.ref": "Approved request key",
   "guidaidea.demandGo": "Open Demand",
-  "guidaidea.invalid": "Check the key, approval and access. If a colleague already has the draft, ask for an invitation.",
+  "guidaidea.invalid":
+    "Check the key, approval and access. If a colleague already has the draft, ask for an invitation.",
   "guidaidea.request": "Request",
   "guidaidea.demand": "Project Demand",
   "guidaidea.shared": "Shared with {n} people",
@@ -114,7 +118,8 @@ export default {
   "guidaidea.noPeople": "No eligible colleague found with this name.",
   "guidaidea.timeline": "Recent changes",
   "guidaidea.close": "Close",
-  "guidaidea.conflict": "A colleague saved a new version. Your answer is still here. Compare it with the current text before saving.",
+  "guidaidea.conflict":
+    "A colleague saved a new version. Your answer is still here. Compare it with the current text before saving.",
   "guidaidea.reload": "Compare revisions",
   "guidaidea.now": "Current answer",
   "guidaidea.dirty": "You have unsaved text. Leave and lose it?",
@@ -143,14 +148,16 @@ export default {
     "Demo assumption for {n} candidate applications. Includes analysis, changes and testing. Excludes waiting, migration and external purchases. Calibrate with actual company data.",
   "guidaidea.hold": "No estimate until the questions and decisions are complete and a catalog match is available.",
   "guidaidea.ai": "Ask for a suggestion",
-  "guidaidea.consent": "Send saved text, answers and general context to the AI provider. Choose which changes to accept.",
+  "guidaidea.consent":
+    "Send saved text, answers and general context to the AI provider. Choose which changes to accept.",
   "guidaidea.send": "Generate suggestion",
   "guidaidea.thinking": "Reading your answers…",
   "guidaidea.proposal": "Suggestion to verify",
   "guidaidea.apply": "Use this summary",
   "guidaidea.check": "Try with a colleague",
   "guidaidea.stale": "The draft has changed. Ask again on the current version.",
-  "guidaidea.billing": "AI suggestions are paused. An administrator needs to check provider billing. Your draft is saved. You can continue with the guided questions.",
+  "guidaidea.billing":
+    "AI suggestions are paused. An administrator needs to check provider billing. Your draft is saved. You can continue with the guided questions.",
   "guidaidea.aiFail": "Suggestion unavailable. Your draft is safe. Continue with the questions.",
   "guidaidea.requestBlocked": "Suggestions paused by the organization budget.",
   "guidaidea.applied": "Summary ready for review",
@@ -159,7 +166,8 @@ export default {
   "guidaidea.wait": "Just a moment…",
   "guidaidea.via": "Depends on {code}",
   "guidaidea.workflow": "Check before planning",
-  "guidaidea.involve": "Agree on the rule across channels and test the same case end to end. Check how corrections propagate.",
+  "guidaidea.involve":
+    "Agree on the rule across channels and test the same case end to end. Check how corrections propagate.",
   "guidaidea.single": "Check the rule against the existing process for a typical case and an exception.",
   "guidaidea.warnWork": "Creation may trigger the automatic AI analysis configured by your organization.",
   "guidaidea.format": "Draft for review · v{n}",

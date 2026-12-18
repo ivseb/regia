@@ -5,24 +5,29 @@ import type { Source } from "../types";
 export default {
   "testing.qa.unknownState": "Stato non disponibile",
   "testing.qa.revisions": "Stato attuale dei casi",
-  "testing.qa.revisionsNote": "Verifica le bozze e le revisioni prima di chiedere la firma. La richiesta conserva la revisione eseguita e lo stato del caso in quel momento.",
+  "testing.qa.revisionsNote":
+    "Verifica le bozze e le revisioni prima di chiedere la firma. La richiesta conserva la revisione eseguita e lo stato del caso in quel momento.",
   "testing.qa.tested": "provata revisione {n}",
   "testing.qa.toCheck": "Revisioni da verificare · {n}",
   "testing.qa.changed": "In libreria la revisione è diversa · {n}",
   "testing.qa.reuse": "Origine del piano",
   "testing.qa.library": "Dalla libreria dei casi",
-  "testing.qa.reuseNote": "Riusa casi e varianti visibili ancora attivi. Ogni prova riparte da eseguire. Esiti e firme restano nel ciclo originale.",
-  "testing.qa.meaning": "La copertura pesata misura i documenti validi per requisito e perimetro. Una prova valida può riguardare un controllo ancora da valutare.",
+  "testing.qa.reuseNote":
+    "Riusa casi e varianti visibili ancora attivi. Ogni prova riparte da eseguire. Esiti e firme restano nel ciclo originale.",
+  "testing.qa.meaning":
+    "La copertura pesata misura i documenti validi per requisito e perimetro. Una prova valida può riguardare un controllo ancora da valutare.",
   "testing.qa.eff": "{ok} efficaci su {n} in esercizio · {pending} da valutare",
   "testing.qa.gap": "Almeno un perimetro scoperto",
-  "testing.qa.mapping": "La mappatura elenca solo i requisiti senza alcuna associazione. Qui trovi anche i requisiti associati ma scoperti in alcuni perimetri.",
+  "testing.qa.mapping":
+    "La mappatura elenca solo i requisiti senza alcuna associazione. Qui trovi anche i requisiti associati ma scoperti in alcuni perimetri.",
   "testing.qa.allGaps": "Mostra tutti gli ambiti scoperti",
   "testing.qa.deadline": "Apri scadenze e rinnovi",
   "testing.qa.short": "Riduci elenco",
   "testing.qa.resPending": "Residuo da valutare",
 
   "testing.qa.context": "Prove per {version} · {change}",
-  "testing.qa.scope": "Il filtro include i cicli chiusi. Prima di crearne uno, verifica versione e change. Le firme di altre versioni richiedono un nuovo riesame.",
+  "testing.qa.scope":
+    "Il filtro include i cicli chiusi. Prima di crearne uno, verifica versione e change. Le firme di altre versioni richiedono un nuovo riesame.",
   "testing.qa.exact": "Stessa consegna",
   "testing.qa.previous": "Altra versione",
   "testing.qa.check": "Verifica il change",
@@ -40,29 +45,35 @@ export default {
   "testing.qa.compare": "Confronta le versioni per ambiente",
   "testing.qa.uat": "Verifica UAT · {version}",
   "testing.qa.historic": "Prove raccolte per il change",
-  "testing.qa.time": "Il verbale riepiloga le decisioni alla consegna. Per conoscere le versioni in esercizio consulta Ambienti.",
-  "testing.qa.versionGap": "Verifica il perimetro. Prove del change su versioni diverse da quelle rilasciate: {versions}. La firma precedente non si trasferisce.",
+  "testing.qa.time":
+    "Il verbale riepiloga le decisioni alla consegna. Per conoscere le versioni in esercizio consulta Ambienti.",
+  "testing.qa.versionGap":
+    "Verifica il perimetro. Prove del change su versioni diverse da quelle rilasciate: {versions}. La firma precedente non si trasferisce.",
   "testing.qa.pastGate": "Sono incluse decisioni su versioni diverse da quelle consegnate.",
   "testing.qa.checkEnv": "Ambienti e versioni",
   "testing.qa.coverage": "{services} servizi · {n} installazioni · {env} ambienti",
   "testing.qa.fresh": "Dati recenti su {n} di {total} installazioni",
   "testing.qa.unknown": "{old} da aggiornare · {absent} senza dati",
-  "testing.qa.decisions": "Le gravità sotto contano le segnalazioni ancora da decidere per installazione. Una decisione può lasciare un rischio residuo.",
+  "testing.qa.decisions":
+    "Le gravità sotto contano le segnalazioni ancora da decidere per installazione. Una decisione può lasciare un rischio residuo.",
   "testing.qa.queue": "Interventi e decisioni · tutti gli ambienti",
   "testing.qa.installations": "Versioni e fonti",
 
   "testing.qa.variants": "Varianti e parametri",
-  "testing.qa.variantHint": "Una combinazione per riga. Scrivi ruolo=cliente, canale=app e usa {param1} o {param2} nei passi. I dati vengono conservati con la prova.",
+  "testing.qa.variantHint":
+    "Una combinazione per riga. Scrivi ruolo=cliente, canale=app e usa {param1} o {param2} nei passi. I dati vengono conservati con la prova.",
   "testing.qa.variantN": "{n} combinazioni per caso, massimo 2.000 prove per ciclo",
 
   "testing.qa.noCases": "Nessun caso applicabile",
   "testing.qa.riskBases": "{verified} oltre soglia residua · {pending} da valutare sul rischio inerente",
 
   "testing.context.missing": "Collegamenti da verificare · {list}",
-  "testing.context.standalone": "Questo ciclo non indica un change. Se serve per un rilascio, verifica a quale change va collegato.",
+  "testing.context.standalone":
+    "Questo ciclo non indica un change. Se serve per un rilascio, verifica a quale change va collegato.",
   "testing.context.project": "Per l’accettazione del progetto verifica il tipo di ciclo e il progetto collegato.",
   "testing.context.edit": "Rivedi il ciclo",
-  "testing.context.mismatch": "Ambiente del ciclo · {env}. Istruzioni da verificare ai passi {steps}, dove si cita un ambiente diverso.",
+  "testing.context.mismatch":
+    "Ambiente del ciclo · {env}. Istruzioni da verificare ai passi {steps}, dove si cita un ambiente diverso.",
   "testing.context.review": "Rivedi il caso {key}",
   "testing.module.name": "Gestione dei test",
   "testing.path": "lavoro / test",
@@ -88,8 +99,10 @@ export default {
   "testing.setup.ask": "Chiedi a chi amministra l'organizzazione di prepararla.",
 
   "testing.plan.title": "Piano dei test",
-  "testing.plan.intro": "I casi di test con i loro passi, divisi in cartelle per spazio. Ogni caso è un elemento: si cerca, si commenta e si collega alle story, alle epic e ai requisiti che verifica.",
-  "testing.plan.noSpaces": "Non c'è ancora uno spazio di lavoro con le story: i casi di test stanno accanto a ciò che verificano.",
+  "testing.plan.intro":
+    "I casi di test con i loro passi, divisi in cartelle per spazio. Ogni caso è un elemento: si cerca, si commenta e si collega alle story, alle epic e ai requisiti che verifica.",
+  "testing.plan.noSpaces":
+    "Non c'è ancora uno spazio di lavoro con le story: i casi di test stanno accanto a ciò che verificano.",
   "testing.plan.space": "Spazio",
   "testing.plan.cases": "Casi di test",
   "testing.plan.search": "Cerca",
@@ -130,7 +143,8 @@ export default {
   "testing.case.noApplication": "Nessuna applicazione",
   "testing.case.verifies": "Verifica",
   "testing.case.noVerifies": "Nessun elemento",
-  "testing.case.verifiesHint": "La story, l'epic, il bug o il requisito che il caso verifica. Se ne aggiungono altri dopo.",
+  "testing.case.verifiesHint":
+    "La story, l'epic, il bug o il requisito che il caso verifica. Se ne aggiungono altri dopo.",
   "testing.case.create": "Crea e scrivi i passi",
   "testing.case.facts": "Dati del caso",
   "testing.case.editOne": "Modifica: {what}",
@@ -156,7 +170,8 @@ export default {
   "testing.steps.none": "Nessun passo.",
 
   "testing.verifies.title": "Cosa verifica",
-  "testing.verifies.none": "Il caso non è collegato a nulla: collegalo alla story, all'epic o al requisito che verifica, così entra nella copertura.",
+  "testing.verifies.none":
+    "Il caso non è collegato a nulla: collegalo alla story, all'epic o al requisito che verifica, così entra nella copertura.",
   "testing.verifies.add": "Collega un elemento",
   "testing.verifies.link": "Collega",
   "testing.verifies.remove": "Togli",
@@ -172,7 +187,8 @@ export default {
   "testing.coverage.via": "tramite {key}",
   "testing.nav.cycles": "Cicli",
   "testing.common.close": "Chiudi",
-  "testing.counts.line": "{planned} casi · {passed} superati · {failed} falliti · {blocked} bloccati · {noRun} da eseguire",
+  "testing.counts.line":
+    "{planned} casi · {passed} superati · {failed} falliti · {blocked} bloccati · {noRun} da eseguire",
   "testing.origin.import": "da ALM",
   "testing.severity.critical": "critico",
   "testing.severity.high": "alto",
@@ -184,7 +200,8 @@ export default {
   "testing.stepStatus.na": "N/A",
 
   "testing.cycles.title": "Cicli di test",
-  "testing.cycles.intro": "Un ciclo raccoglie i casi da eseguire su una versione di un'applicazione, in un ambiente. Con il numero di change, i suoi risultati e i bug trovati entrano nella certificazione del rilascio e nel gate.",
+  "testing.cycles.intro":
+    "Un ciclo raccoglie i casi da eseguire su una versione di un'applicazione, in un ambiente. Con il numero di change, i suoi risultati e i bug trovati entrano nella certificazione del rilascio e nel gate.",
   "testing.cycles.status": "Cicli",
   "testing.cycles.open": "Aperti",
   "testing.cycles.closed": "Chiusi e importati",
@@ -215,11 +232,13 @@ export default {
   "testing.cycle.description": "Note",
   "testing.cycle.facts": "Dati del ciclo",
   "testing.cycle.progress": "Casi conclusi",
-  "testing.cycle.executedHint": "Superati e falliti sui casi applicabili. Blocchi e prove incomplete restano da concludere.",
+  "testing.cycle.executedHint":
+    "Superati e falliti sui casi applicabili. Blocchi e prove incomplete restano da concludere.",
   "testing.cycle.close": "Chiudi il ciclo",
   "testing.cycle.reopen": "Riapri il ciclo",
   // Chi apre il ciclo senza poterlo eseguire o modificare: quale ruolo serve e chi lo concede.
-  "testing.cycle.access.both": "Per eseguire i test serve il ruolo Tester; per modificare il ciclo, il ruolo Responsabile dei test.",
+  "testing.cycle.access.both":
+    "Per eseguire i test serve il ruolo Tester; per modificare il ciclo, il ruolo Responsabile dei test.",
   "testing.cycle.access.execute": "Per eseguire i test serve il ruolo Tester.",
   "testing.cycle.access.edit": "Per modificare il ciclo e pianificare i casi serve il ruolo Responsabile dei test.",
   "testing.cycle.access.from": "Lo concede {who}.",
@@ -275,7 +294,8 @@ export default {
   "testing.run.imported": "Esecuzione importata da ALM: si legge soltanto.",
 
   "testing.bugDialog.title": "Bug dal passo {n}",
-  "testing.bugDialog.intro": "La descrizione si compone da sola: caso, ciclo, versione, ambiente, change, passo, dati, risultato atteso ed effettivo.",
+  "testing.bugDialog.intro":
+    "La descrizione si compone da sola: caso, ciclo, versione, ambiente, change, passo, dati, risultato atteso ed effettivo.",
   "testing.bugDialog.noSpace": "Non c'è uno spazio in cui puoi aprire bug.",
   "testing.bugDialog.titleField": "Titolo",
   "testing.bugDialog.titleHint": "{case}: passo {n} non superato",
@@ -288,34 +308,43 @@ export default {
   "testing.config.nav": "Gestione dei test",
   "testing.config.path": "configurazione / test",
   "testing.config.title": "Gestione dei test",
-  "testing.config.intro": "Regia può leggere i test da ALM/Quality Center o gestirli da sola. Qui scegli quali risultati contano per la certificazione del rilascio, il gate e le evidenze, per tutta l'organizzazione e per le singole applicazioni.",
+  "testing.config.intro":
+    "Regia può leggere i test da ALM/Quality Center o gestirli da sola. Qui scegli quali risultati contano per la certificazione del rilascio, il gate e le evidenze, per tutta l'organizzazione e per le singole applicazioni.",
   "testing.config.source": "Strumento dei test",
   "testing.config.src.alm": "ALM/Quality Center",
   "testing.config.src.alm.d": "I test si fanno in ALM e Regia li legge: contano solo i test set di ALM.",
   "testing.config.src.native": "Regia",
-  "testing.config.src.native.d": "I test si fanno in Regia: contano i cicli di Regia, i test automatici da JUnit e lo storico importato da ALM. I test set letti da ALM restano visibili ma non contano.",
+  "testing.config.src.native.d":
+    "I test si fanno in Regia: contano i cicli di Regia, i test automatici da JUnit e lo storico importato da ALM. I test set letti da ALM restano visibili ma non contano.",
   "testing.config.src.both": "Entrambi",
-  "testing.config.src.both.d": "Contano tutti i risultati, da ALM e da Regia. È la scelta di partenza e quella per il periodo di passaggio.",
-  "testing.config.now": "Oggi: {integrations} integrazioni ALM con {sets} test set letti; {cases} casi e {cycles} cicli in Regia.",
+  "testing.config.src.both.d":
+    "Contano tutti i risultati, da ALM e da Regia. È la scelta di partenza e quella per il periodo di passaggio.",
+  "testing.config.now":
+    "Oggi: {integrations} integrazioni ALM con {sets} test set letti; {cases} casi e {cycles} cicli in Regia.",
   "testing.config.almLink": "Connettore ALM",
   "testing.config.apps": "Applicazioni con uno strumento diverso",
-  "testing.config.appsIntro": "Per passare da ALM a Regia un'applicazione alla volta: l'applicazione migrata usa Regia, le altre restano su ALM.",
+  "testing.config.appsIntro":
+    "Per passare da ALM a Regia un'applicazione alla volta: l'applicazione migrata usa Regia, le altre restano su ALM.",
   "testing.config.appsNone": "Tutte le applicazioni seguono l'organizzazione.",
   "testing.config.appsRemove": "Come l'organizzazione",
   "testing.config.appsAdd": "Aggiungi",
   "testing.config.junit": "Test automatici da JUnit",
-  "testing.config.junitIntro": "La pipeline manda il file JUnit XML dei test (Java, JavaScript, Python, .NET…) con un token che ha il permesso «Inviare i dati delle pipeline». Ogni test diventa un caso automatico, creato la prima volta, e un'esecuzione nel ciclo automatico dell'applicazione, della versione, dell'ambiente e del change.",
+  "testing.config.junitIntro":
+    "La pipeline manda il file JUnit XML dei test (Java, JavaScript, Python, .NET…) con un token che ha il permesso «Inviare i dati delle pipeline». Ogni test diventa un caso automatico, creato la prima volta, e un'esecuzione nel ciclo automatico dell'applicazione, della versione, dell'ambiente e del change.",
   "testing.config.junitSpace": "Spazio dei casi automatici nuovi",
   "testing.config.junitSpaceAuto": "Automatico: quello dei casi già esistenti dell'applicazione",
-  "testing.config.junitHint": "Lo stesso file rimandato non crea doppioni. Il file può essere compresso con Content-Encoding: gzip, fino a 32 MB; al massimo 5000 test per file. Parametri: application (codice, chiave o id), version, environment, change, cycle (nome del ciclo), space.",
-  "testing.config.curl": "curl -X POST \"{origin}/api/v1/testing/junit?application=ORD&version=$VERSIONE&environment=ci&change=$CHANGE\" \\\n  -H \"Authorization: Bearer $REGIA_TOKEN\" \\\n  -H \"Content-Type: application/xml\" \\\n  --data-binary @target/surefire-reports/TEST-risultati.xml",
+  "testing.config.junitHint":
+    "Lo stesso file rimandato non crea doppioni. Il file può essere compresso con Content-Encoding: gzip, fino a 32 MB; al massimo 5000 test per file. Parametri: application (codice, chiave o id), version, environment, change, cycle (nome del ciclo), space.",
+  "testing.config.curl":
+    'curl -X POST "{origin}/api/v1/testing/junit?application=ORD&version=$VERSIONE&environment=ci&change=$CHANGE" \\\n  -H "Authorization: Bearer $REGIA_TOKEN" \\\n  -H "Content-Type: application/xml" \\\n  --data-binary @target/surefire-reports/TEST-risultati.xml',
   "testing.origin.importCert": "storico ALM",
   "testing.nav.migration": "Migrazione da ALM",
   "testing.links.title": "Allegati in ALM",
   "testing.links.size": "{kb} KB",
   "testing.links.hint": "Gli allegati restano in ALM: il link si apre con l'accesso ad ALM.",
   "testing.migration.title": "Migrazione da ALM",
-  "testing.migration.intro": "Porta in Regia un progetto di ALM/Quality Center con lo storico: cartelle e casi del Test Plan con i passi, test set ed esecuzioni con gli esiti dei passi, difetti (quelli aperti diventano bug), allegati come link. Regia legge soltanto, con l'integrazione del connettore. Si può rieseguire senza doppioni e annullare.",
+  "testing.migration.intro":
+    "Porta in Regia un progetto di ALM/Quality Center con lo storico: cartelle e casi del Test Plan con i passi, test set ed esecuzioni con gli esiti dei passi, difetti (quelli aperti diventano bug), allegati come link. Regia legge soltanto, con l'integrazione del connettore. Si può rieseguire senza doppioni e annullare.",
   "testing.migration.new": "Nuova migrazione",
   "testing.migration.noSource": "Serve prima un'integrazione ALM in lettura.",
   "testing.migration.integration": "Integrazione ALM",
@@ -333,9 +362,11 @@ export default {
   "testing.migration.start": "Avvia la migrazione",
   "testing.migration.previewTitle": "Cosa c'è nel progetto",
   "testing.migration.unreadable": "non leggibile",
-  "testing.migration.existing": "Già migrati da questo progetto: {cases} casi e {runs} esecuzioni. Rieseguire aggiunge solo ciò che manca.",
+  "testing.migration.existing":
+    "Già migrati da questo progetto: {cases} casi e {runs} esecuzioni. Rieseguire aggiunge solo ciò che manca.",
   "testing.migration.people": "Chi ha eseguito i test",
-  "testing.migration.peopleHint": "Abbina gli utenti di ALM alle persone di Regia: le esecuzioni importate portano il loro nome. Senza abbinamento resta il nome utente di ALM.",
+  "testing.migration.peopleHint":
+    "Abbina gli utenti di ALM alle persone di Regia: le esecuzioni importate portano il loro nome. Senza abbinamento resta il nome utente di ALM.",
   "testing.migration.peopleRuns": { one: "{count} esecuzione", other: "{count} esecuzioni" },
   "testing.migration.peopleFor": "Persona di Regia per {login}",
   "testing.migration.peopleNone": "Nessuna",
@@ -345,7 +376,8 @@ export default {
   "testing.migration.retry": "Riesegui",
   "testing.migration.rollback": "Annulla la migrazione",
   "testing.migration.rollbackConfirm": "Conferma: togli tutto ciò che è stato migrato",
-  "testing.migration.rollbackHint": "Si tolgono cartelle, casi, test set, esecuzioni e difetti migrati da questo progetto; i bug nati dalla migrazione si cancellano. ALM non cambia.",
+  "testing.migration.rollbackHint":
+    "Si tolgono cartelle, casi, test set, esecuzioni e difetti migrati da questo progetto; i bug nati dalla migrazione si cancellano. ALM non cambia.",
   "testing.migration.switch": "Passa «{app}» a Regia come strumento dei test",
   "testing.migration.switched": "Ora l'applicazione usa Regia",
   "testing.migration.status.queued": "In coda",

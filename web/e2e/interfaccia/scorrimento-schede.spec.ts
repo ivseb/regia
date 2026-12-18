@@ -32,7 +32,9 @@ async function lento(page: Page) {
 
 test.use({ viewport: { width: 1280, height: 560 } });
 
-test("scheda di una richiesta: cambiare scheda non riporta in cima, anche se la scheda carica lenta", async ({ page }) => {
+test("scheda di una richiesta: cambiare scheda non riporta in cima, anche se la scheda carica lenta", async ({
+  page,
+}) => {
   await login(page, "dm");
   // Come su una macchina o una connessione lente: dopo il primo caricamento ogni richiesta (dati e pezzi
   // di programma della scheda nuova) arriva dopo un secondo e mezzo.

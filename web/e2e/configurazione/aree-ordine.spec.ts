@@ -5,22 +5,41 @@ import { test, expect } from "@playwright/test";
 import { advance, apiAs, call, expectNoHorizontalScroll, login, newRequest, uniq } from "../fixtures";
 import { budgetApprovato } from "../budget";
 
-test("aree toccate: l'ordine di priorità si dà con i pulsanti, chi legge vede il posto, le parti del progetto lo portano", async ({ page, playwright, baseURL }, testInfo) => {
+test("aree toccate: l'ordine di priorità si dà con i pulsanti, chi legge vede il posto, le parti del progetto lo portano", async ({
+  page,
+  playwright,
+  baseURL,
+}, testInfo) => {
   test.setTimeout(150_000);
   const ric = await apiAs(playwright, baseURL!, "richiedente");
   const { id, key } = await newRequest(ric.req, uniq("Ordine delle aree"));
   await ric.req.dispose();
   const dm = await apiAs(playwright, baseURL!, "dm");
   await advance(dm.req, id, "Triage", "Valutazione");
-  await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, { estimate_low_cents: 2_000_000, estimate_high_cents: 3_000_000 });
+  await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, {
+    estimate_low_cents: 2_000_000,
+    estimate_high_cents: 3_000_000,
+  });
   await advance(dm.req, id, "Prioritizzazione");
   // Il codice esatto: altre prove creano applicazioni il cui codice comincia allo stesso modo («PAY…»).
   const app = async (code: string) =>
-    (await call<{ items: { id: string; code: string }[] }>(dm.req, "GET", `/api/v1/architecture/applications?q=${code}`)).items.find((a) => a.code === code)!.id;
+    (
+      await call<{ items: { id: string; code: string }[] }>(
+        dm.req,
+        "GET",
+        `/api/v1/architecture/applications?q=${code}`,
+      )
+    ).items.find((a) => a.code === code)!.id;
   for (const code of ["IAM", "API-CLI", "PAY"]) {
-    await call(dm.req, "POST", `/api/v1/demand/requests/${id}/impacts`, { application_id: await app(code), change_kind: "change", estimate_effort_days: 4 });
+    await call(dm.req, "POST", `/api/v1/demand/requests/${id}/impacts`, {
+      application_id: await app(code),
+      change_kind: "change",
+      estimate_effort_days: 4,
+    });
   }
-  const IAM = "IAM / SSO", API = "Backend API clienti", PAY = "Modulo pagamenti";
+  const IAM = "IAM / SSO",
+    API = "Backend API clienti",
+    PAY = "Modulo pagamenti";
 
   // --- Senza ordine: nessun numero, una riga lo dice a chi può darlo ---------------------------------
   await login(page, "dm");
@@ -79,21 +98,43 @@ test("aree toccate: l'ordine di priorità si dà con i pulsanti, chi legge vede 
 
   // --- Il progetto: le parti nascono in ordine di priorità e la portano ------------------------------
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
-  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" } });
+  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
+    version: el.element.version,
+    fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
+  });
   await budgetApprovato(playwright, baseURL!, key);
   await advance(dm.req, id, "Approvazione");
   await dm.req.dispose();
   const sp = await apiAs(playwright, baseURL!, "sponsor");
-  const inbox = await call<{ items: { step_id: string; element_key: string }[] }>(sp.req, "GET", "/api/v1/approvals/inbox");
+  const inbox = await call<{ items: { step_id: string; element_key: string }[] }>(
+    sp.req,
+    "GET",
+    "/api/v1/approvals/inbox",
+  );
   const step = inbox.items.find((i) => i.element_key === key)!;
   expect(step, "decisione dello sponsor in attesa").toBeTruthy();
-  await call(sp.req, "POST", `/api/v1/approvals/steps/${step.step_id}/decision`, { decision: "approved", comment: "Approvata dai test." });
+  await call(sp.req, "POST", `/api/v1/approvals/steps/${step.step_id}/decision`, {
+    decision: "approved",
+    comment: "Approvata dai test.",
+  });
   await sp.req.dispose();
   const admin = await apiAs(playwright, baseURL!, "admin");
   let project: { key: string } | null = null;
-  await expect.poll(async () => (project = (await call<{ project: { key: string } | null }>(admin.req, "GET", `/api/v1/demand/requests/${key}/project`)).project), { message: "il progetto nato dalla richiesta" }).toBeTruthy();
+  await expect
+    .poll(
+      async () =>
+        (project = (
+          await call<{ project: { key: string } | null }>(admin.req, "GET", `/api/v1/demand/requests/${key}/project`)
+        ).project),
+      { message: "il progetto nato dalla richiesta" },
+    )
+    .toBeTruthy();
   const pk = project!.key;
-  const parts = await call<{ parts: { key: string; title: string; priority: number | null }[] }>(admin.req, "GET", `/api/v1/projects/${pk}/parts`);
+  const parts = await call<{ parts: { key: string; title: string; priority: number | null }[] }>(
+    admin.req,
+    "GET",
+    `/api/v1/projects/${pk}/parts`,
+  );
   await admin.req.dispose();
   expect(parts.parts.map((p) => `${p.title}=${p.priority}`)).toEqual([`${PAY}=1`, `${API}=2`, `${IAM}=3`]);
 

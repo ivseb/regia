@@ -5,5 +5,6 @@ import type it from "../it/chiavi-per-tipo";
 
 export default {
   "chiavi.precedenti.etichetta": "formerly {keys}",
-  "chiavi.precedenti.spiega": "Keys this item had before per-type numbering: links, searches and commit messages that use them still lead here.",
+  "chiavi.precedenti.spiega":
+    "Keys this item had before per-type numbering: links, searches and commit messages that use them still lead here.",
 } satisfies Translation<typeof it>;

@@ -16,10 +16,17 @@ async function seriousA11y(page: Page): Promise<unknown[]> {
   await page.addScriptTag({ path: axePath });
   return page.evaluate(async () => {
     // @ts-expect-error axe è globale dopo addScriptTag
-    const r = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
+    const r = await window.axe.run(document, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      resultTypes: ["violations"],
+    });
     return r.violations
       .filter((v: { impact: string }) => v.impact === "serious" || v.impact === "critical")
-      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({ id: v.id, help: v.help, targets: v.nodes.slice(0, 5).map((n) => n.target) }));
+      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({
+        id: v.id,
+        help: v.help,
+        targets: v.nodes.slice(0, 5).map((n) => n.target),
+      }));
   });
 }
 
@@ -29,7 +36,11 @@ const TEXT = "Vogliamo alzare la sicurezza informatica del modulo pagamenti cont
 /** Il richiedente invia una richiesta dal portale (bozza e invio, come il form). */
 async function submit(req: APIRequestContext, title: string, unit: string): Promise<string> {
   // Nelle organizzazioni nuove l'unità richiedente è obbligatoria all'invio.
-  const d = await call<{ id: string }>(req, "POST", "/api/v1/portal/drafts", { type: "business_request", title, data: { description: TEXT, requesting_unit_id: unit } });
+  const d = await call<{ id: string }>(req, "POST", "/api/v1/portal/drafts", {
+    type: "business_request",
+    title,
+    data: { description: TEXT, requesting_unit_id: unit },
+  });
   return (await call<{ key: string }>(req, "POST", `/api/v1/portal/drafts/${d.id}/submit`)).key;
 }
 
@@ -64,7 +75,12 @@ test.describe("Analisi all'invio della richiesta", () => {
     });
     await call(req, "PUT", "/api/v1/fields/categoria_rischio/types/business_request", {});
     // Il richiedente del portale (account già esistente) entra nell'organizzazione.
-    await call(req, "POST", "/api/v1/admin/members", { email: "richiedente@demo.test", display_name: "Richiedente", member_type: "requester", mode: "create" });
+    await call(req, "POST", "/api/v1/admin/members", {
+      email: "richiedente@demo.test",
+      display_name: "Richiedente",
+      member_type: "requester",
+      mode: "create",
+    });
     // AI con il fornitore finto e analisi all'invio accesa.
     const p = await call<{ id: string }>(req, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Finto e2e" });
     await call(req, "PUT", "/api/v1/ai/settings", {
@@ -76,7 +92,11 @@ test.describe("Analisi all'invio della richiesta", () => {
     await req.dispose();
   });
 
-  test("dal portale: il richiedente non vede niente, chi analizza accetta la categoria", async ({ page, playwright, baseURL }) => {
+  test("dal portale: il richiedente non vede niente, chi analizza accetta la categoria", async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
     const { req: rich } = await apiAs(playwright, baseURL!, "richiedente", TENANT);
     const { req: adm } = await apiAs(playwright, baseURL!, "admin", TENANT);
     const key = await submit(rich, "Pagamenti più sicuri contro le frodi", await unitaRichiedente(adm));
@@ -107,7 +127,11 @@ test.describe("Analisi all'invio della richiesta", () => {
 
     await risk.getByRole("button", { name: "Accetta Sicurezza informatica come Categoria di rischio" }).click();
     await expect(risk.getByRole("status")).toHaveText("Accettata: il valore è nel campo della richiesta.");
-    const el = await call<{ element: { fields: Record<string, unknown> } }>(page.request, "GET", `/api/v1/elements/${key}`);
+    const el = await call<{ element: { fields: Record<string, unknown> } }>(
+      page.request,
+      "GET",
+      `/api/v1/elements/${key}`,
+    );
     expect(el.element.fields.categoria_rischio).toBeTruthy();
   });
 
@@ -115,7 +139,9 @@ test.describe("Analisi all'invio della richiesta", () => {
     await login(page, "admin", TENANT);
     await page.goto("/richieste/nuova");
     await page.getByLabel("Titolo", { exact: true }).fill("Piano di continuità del frontend");
-    await page.getByLabel("Bisogno e obiettivo").fill("Serve un piano di continuità operativa per il frontend area clienti.");
+    await page
+      .getByLabel("Bisogno e obiettivo")
+      .fill("Serve un piano di continuità operativa per il frontend area clienti.");
     const box = page.getByTestId("assistente-creazione");
     await expect(box.getByTestId("dopo-il-salvataggio")).toBeVisible();
     await box.getByRole("button", { name: "Cerca duplicati e proponi i campi" }).click();

@@ -30,5 +30,6 @@ export const trancheKeys = {
 
 export const trancheApi = {
   get: (ref: string) => call<Tranches>("GET", `/projects/${q(ref)}/tranches`),
-  unlock: (ref: string, amount_cents: number, note: string) => call<Tranches>("POST", `/projects/${q(ref)}/tranches`, { amount_cents, note }),
+  unlock: (ref: string, amount_cents: number, note: string) =>
+    call<Tranches>("POST", `/projects/${q(ref)}/tranches`, { amount_cents, note }),
 };

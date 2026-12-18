@@ -3,7 +3,16 @@
 // gli SHA da approvare, i limiti validi. Le chiamate all'API stanno in vulnOpsApi.ts.
 // Niente import: le prove (web/test/vulnOps.test.ts) le usano così come sono.
 
-export type OpKind = "rescan" | "prepare_fix" | "renovate" | "rerun" | "rebuild_image" | "close_update" | "merge_update" | "prepare_release" | "remove_environment";
+export type OpKind =
+  | "rescan"
+  | "prepare_fix"
+  | "renovate"
+  | "rerun"
+  | "rebuild_image"
+  | "close_update"
+  | "merge_update"
+  | "prepare_release"
+  | "remove_environment";
 export type OpStatus = "checking" | "running" | "succeeded" | "failed" | "blocked" | "rejected";
 export type OpGroup = "active" | "succeeded" | "failed" | "stopped";
 /** Lo stato di un'azione per un servizio, come lo dice il server (GET …/ops/availability). */
@@ -11,7 +20,17 @@ export type OpAvailability = "ready" | "none" | "read_only" | "unapproved" | "bl
 /** Lo stato di un'azione del catalogo. */
 export type ActionState = "ready" | "read_only" | "unapproved" | "blocked" | "disabled";
 
-export const OP_KINDS: OpKind[] = ["rescan", "prepare_fix", "renovate", "rerun", "rebuild_image", "close_update", "merge_update", "prepare_release", "remove_environment"];
+export const OP_KINDS: OpKind[] = [
+  "rescan",
+  "prepare_fix",
+  "renovate",
+  "rerun",
+  "rebuild_image",
+  "close_update",
+  "merge_update",
+  "prepare_release",
+  "remove_environment",
+];
 
 /** Il gruppo di uno stato, come i filtri della cronologia: in corso, riuscite, fallite, fermate. */
 export function gruppoStato(s: string): OpGroup {
@@ -22,7 +41,8 @@ export function gruppoStato(s: string): OpGroup {
 }
 
 /** Il pulsante di un'azione: nascosto, spento con il motivo (una chiave di testo) o acceso. */
-export type Pulsante = { show: false } | { show: true; enabled: true } | { show: true; enabled: false; reason: OpAvailability };
+export type Pulsante =
+  { show: false } | { show: true; enabled: true } | { show: true; enabled: false; reason: OpAvailability };
 
 /**
  * Come mostrare il pulsante di un'azione per un servizio: con la vulnerabilità già chiusa (o uno
@@ -73,7 +93,10 @@ const PESO_AZIONE: Record<string, number> = { ready: 4, blocked: 3, unapproved: 
  * «blocked» ha il file cambiato solo su alcuni servizi: il pulsante resta acceso e il controllo
  * vero lo fa il server al momento della richiesta.
  */
-export function statoDelTipo(items: { kind: string; state: string; enabled: boolean }[] | null | undefined, kind: string): OpAvailability {
+export function statoDelTipo(
+  items: { kind: string; state: string; enabled: boolean }[] | null | undefined,
+  kind: string,
+): OpAvailability {
   let best = "";
   for (const a of items ?? []) {
     if (a.kind !== kind || !a.enabled) continue;
@@ -92,7 +115,10 @@ export function shaBreve(sha: string | null | undefined): string {
  * Gli SHA visti dalla verifica e non ancora approvati, con i servizi dove stanno, nell'ordine in
  * cui compaiono. I file con un errore di lettura non contano.
  */
-export function daApprovare(files: { sha: string; service: string; error?: string }[] | null | undefined, approved: { sha: string }[] | null | undefined): { sha: string; services: string[] }[] {
+export function daApprovare(
+  files: { sha: string; service: string; error?: string }[] | null | undefined,
+  approved: { sha: string }[] | null | undefined,
+): { sha: string; services: string[] }[] {
   const ok = new Set((approved ?? []).map((a) => a.sha));
   const out: { sha: string; services: string[] }[] = [];
   for (const f of files ?? []) {

@@ -10,7 +10,10 @@ export type ConAvviso = { description?: string | null; url?: string | null };
  * descrizione che c'è e gli indirizzi distinti degli avvisi, al massimo `max`. Solo indirizzi
  * http(s): un altro schema non è mai un collegamento.
  */
-export function avvisoDellaCVE(items: ConAvviso[] | null | undefined, max = 3): { description: string; urls: string[] } {
+export function avvisoDellaCVE(
+  items: ConAvviso[] | null | undefined,
+  max = 3,
+): { description: string; urls: string[] } {
   let description = "";
   const urls: string[] = [];
   for (const it of items ?? []) {
@@ -51,7 +54,9 @@ export function accorpaStessaCVE<T extends ConCVE>(items: T[] | null | undefined
 }
 
 /** Nel dettaglio, «la stessa vulnerabilità altrove»: una riga per applicazione (o servizio) con i suoi pacchetti. */
-export function altroveRaggruppato<T extends { application?: string | null; service?: string | null; package: string | null }>(others: T[] | null | undefined): { nome: string; packages: string[] }[] {
+export function altroveRaggruppato<
+  T extends { application?: string | null; service?: string | null; package: string | null },
+>(others: T[] | null | undefined): { nome: string; packages: string[] }[] {
   const out: { nome: string; packages: string[] }[] = [];
   for (const o of others ?? []) {
     const nome = o.application ?? o.service ?? "—";

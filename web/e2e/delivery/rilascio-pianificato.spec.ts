@@ -6,13 +6,25 @@
 import { test, expect } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, scegli, uniq } from "../fixtures";
 
-test("il release manager pianifica dal change, sposta la data e registra a mano il rilascio", async ({ page, playwright, baseURL }) => {
+test("il release manager pianifica dal change, sposta la data e registra a mano il rilascio", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
-  const rnd = Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 5).padEnd(5, "x");
+  const rnd = Math.random()
+    .toString(36)
+    .replace(/[^a-z]/g, "")
+    .slice(0, 5)
+    .padEnd(5, "x");
   const code = `GS${rnd}`.toUpperCase();
   const appName = `Gestione sinistri ${rnd}`;
   await call(admin.req, "POST", "/api/v1/architecture/applications", { name: appName, code });
-  const chg = await call<{ key: string; number: string }>(admin.req, "POST", "/api/v1/changes", { title: uniq("Nuovo calcolo della franchigia"), class: "Normale", applications: [code] });
+  const chg = await call<{ key: string; number: string }>(admin.req, "POST", "/api/v1/changes", {
+    title: uniq("Nuovo calcolo della franchigia"),
+    class: "Normale",
+    applications: [code],
+  });
   await admin.req.dispose();
 
   await login(page, "rilasci");
@@ -40,7 +52,9 @@ test("il release manager pianifica dal change, sposta la data e registra a mano 
   const passo = page.getByTestId("prossimo-passo");
   await expect(passo).toBeVisible();
   await expect(page.getByTestId("prossimo-passo-testo")).toHaveAttribute("data-passo", "authorize");
-  await expect(page.getByTestId("prossimo-passo-testo")).toContainText(`Il change ${chg.number} non è ancora autorizzato`);
+  await expect(page.getByTestId("prossimo-passo-testo")).toContainText(
+    `Il change ${chg.number} non è ancora autorizzato`,
+  );
   await expect(passo.getByTestId("apri-change")).toBeVisible();
 
   // Modifica sul posto: la data.
@@ -61,7 +75,9 @@ test("il release manager pianifica dal change, sposta la data e registra a mano 
 
   await expect(page.getByTestId("etichetta-a-mano")).toBeVisible();
   const provenienza = page.getByTestId("provenienza-rilascio");
-  await expect(provenienza.getByTestId("dichiarato-a-mano")).toContainText(/Dichiarato a mano da Irene Fabbri (il |l')/);
+  await expect(provenienza.getByTestId("dichiarato-a-mano")).toContainText(
+    /Dichiarato a mano da Irene Fabbri (il |l')/,
+  );
   await expect(provenienza.getByTestId("dichiarato-a-mano")).toContainText("Installata dal fornitore");
   await expect(page.getByTestId("prossimo-passo-testo")).toHaveAttribute("data-passo", "certify");
   await expect(page.getByTestId("note-markdown")).toContainText("Dichiarato a mano da Irene Fabbri");
@@ -76,7 +92,9 @@ test("il release manager pianifica dal change, sposta la data e registra a mano 
 
   // Nella certificazione del change.
   await page.goto(`/change/${chg.number}/certificazione`);
-  await expect(page.locator("#contenuto").getByTestId("certificazione-a-mano").first()).toContainText("Dichiarato a mano da Irene Fabbri");
+  await expect(page.locator("#contenuto").getByTestId("certificazione-a-mano").first()).toContainText(
+    "Dichiarato a mano da Irene Fabbri",
+  );
 
   // A 375 px la pagina del rilascio non scorre in orizzontale.
   await page.setViewportSize({ width: 375, height: 800 });

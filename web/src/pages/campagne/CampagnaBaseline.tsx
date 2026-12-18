@@ -29,18 +29,32 @@ export function CampagnaBaseline({ c }: { c: CampagnaPagina }) {
       <p className="m-0 max-w-3xl text-[13px] text-muted">{t("campagna.base.aiuto")}</p>
       {q.isLoading && <Loading />}
       {q.error && <ErrorNote error={q.error} />}
-      {q.data && q.data.items.length === 0 && <p className="m-0 text-[13.5px] text-muted">{c.status === "closed" ? t("campagna.base.nessuna") : t("campagna.base.nessunaAperta")}</p>}
+      {q.data && q.data.items.length === 0 && (
+        <p className="m-0 text-[13.5px] text-muted">
+          {c.status === "closed" ? t("campagna.base.nessuna") : t("campagna.base.nessunaAperta")}
+        </p>
+      )}
       {q.data && q.data.items.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-2 p-0" data-testid="elenco-baseline">
           {q.data.items.map((b) => (
             <li key={b.id} className="flex flex-col gap-2 border border-hair p-3">
               <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
                 <span className="font-semibold">{fmtDateTime(b.taken_at)}</span>
-                <span className="text-[12.5px] text-muted">{b.taken_by ? t("campagna.base.da", { name: b.taken_by }) : ""}</span>
-                <span className="tabular text-[13px]">
-                  {t("campagna.base.sintesi", { items: b.items, inside: b.inside_items, total: moneyShort(b.total_cents) })}
+                <span className="text-[12.5px] text-muted">
+                  {b.taken_by ? t("campagna.base.da", { name: b.taken_by }) : ""}
                 </span>
-                <button className="btn ml-auto px-2 py-0.5" aria-expanded={open === b.id} onClick={() => setOpen(open === b.id ? null : b.id)}>
+                <span className="tabular text-[13px]">
+                  {t("campagna.base.sintesi", {
+                    items: b.items,
+                    inside: b.inside_items,
+                    total: moneyShort(b.total_cents),
+                  })}
+                </span>
+                <button
+                  className="btn ml-auto px-2 py-0.5"
+                  aria-expanded={open === b.id}
+                  onClick={() => setOpen(open === b.id ? null : b.id)}
+                >
                   {open === b.id ? t("campagna.base.nascondi") : t("campagna.base.dettaglio")}
                 </button>
               </div>
@@ -79,26 +93,44 @@ export function CampagnaBaseline({ c }: { c: CampagnaPagina }) {
 /** Le righe di una fotografia, in sola lettura. */
 function Dettaglio({ campaign, b }: { campaign: string; b: Baseline }) {
   const t = useT();
-  const q = useQuery({ queryKey: ["campagne", campaign, "baseline", b.id], queryFn: () => campagnaApi.baseline(campaign, b.id) });
+  const q = useQuery({
+    queryKey: ["campagne", campaign, "baseline", b.id],
+    queryFn: () => campagnaApi.baseline(campaign, b.id),
+  });
   if (q.isLoading) return <Loading />;
   if (q.error) return <ErrorNote error={q.error} />;
   const rows = q.data?.rows ?? [];
   return (
-    <ol className="m-0 flex list-none flex-col gap-1.5 p-0" data-testid="righe-baseline" aria-label={t("campagna.base.righe")}>
+    <ol
+      className="m-0 flex list-none flex-col gap-1.5 p-0"
+      data-testid="righe-baseline"
+      aria-label={t("campagna.base.righe")}
+    >
       {rows.map((r) => (
-        <li key={r.element_id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border border-hair p-2 text-[13px]">
+        <li
+          key={r.element_id}
+          className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border border-hair p-2 text-[13px]"
+        >
           <span className="tabular w-6 text-muted">{r.rank}</span>
           {!r.restricted && (
             <Link to="/e/$key" params={{ key: r.key }} className="font-mono text-[12px]">
               {r.key}
             </Link>
           )}
-          <span className={`min-w-0 flex-1 break-words ${r.restricted ? "text-muted" : ""}`}>{r.restricted ? t("progetti.restricted") : r.title}</span>
-          <span className="text-[12px] text-muted">{[r.group_label, r.subgroup_label].filter(Boolean).join(" / ")}</span>
+          <span className={`min-w-0 flex-1 break-words ${r.restricted ? "text-muted" : ""}`}>
+            {r.restricted ? t("progetti.restricted") : r.title}
+          </span>
+          <span className="text-[12px] text-muted">
+            {[r.group_label, r.subgroup_label].filter(Boolean).join(" / ")}
+          </span>
           <span className="tabular" title={moneyExact(r.amount_cents)}>
             {r.amount_source === "none" ? "—" : moneyShort(r.amount_cents)}
           </span>
-          <span className={`border px-1.5 text-[11.5px] font-semibold ${r.inside ? "border-accent text-accent" : "border-danger text-danger"}`}>{r.inside ? t("campagna.cens.dentroTag") : t("campagna.cens.oltreTag")}</span>
+          <span
+            className={`border px-1.5 text-[11.5px] font-semibold ${r.inside ? "border-accent text-accent" : "border-danger text-danger"}`}
+          >
+            {r.inside ? t("campagna.cens.dentroTag") : t("campagna.cens.oltreTag")}
+          </span>
         </li>
       ))}
     </ol>

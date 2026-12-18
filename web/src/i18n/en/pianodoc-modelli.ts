@@ -7,7 +7,8 @@ export default {
   "pianodoc.tpl.duplicateOf": "Duplicate: {name}",
   "pianodoc.tpl.copyName": "{name} (copy)",
   "pianodoc.tpl.keyAuto": "Filled in from the name; you can change it until you save. It cannot be changed afterwards.",
-  "pianodoc.tpl.buildHint": "“Build” marks the phase where the work is built: the work packages created from the request's impacts go into that phase.",
+  "pianodoc.tpl.buildHint":
+    "“Build” marks the phase where the work is built: the work packages created from the request's impacts go into that phase.",
   "pianodoc.tpl.systemHint": "System templates cannot be edited: to change the phases, duplicate one and adapt it.",
   "pianodoc.tpl.fase.Analisi": "What is needed is understood and the scope is set.",
   "pianodoc.tpl.fase.Disegno": "The solution is designed before it is built.",
@@ -25,7 +26,8 @@ export default {
   "pianodoc.tpl.whenEdit": "Change",
   "pianodoc.tpl.whenClose": "Close",
   "pianodoc.tpl.whenEditOf": "Change when phase {name} is needed",
-  "pianodoc.tpl.whenHint": "For example: Project size is Large. The project starts with every phase; once the value is filled in, the phases it does not need leave and, if the value changes, come back. A phase does not leave if the project has already started or if it holds work, a milestone or a required document.",
+  "pianodoc.tpl.whenHint":
+    "For example: Project size is Large. The project starts with every phase; once the value is filled in, the phases it does not need leave and, if the value changes, come back. A phase does not leave if the project has already started or if it holds work, a milestone or a required document.",
   "pianodoc.history.phase_added": "Phase back in the plan: {document}",
   "pianodoc.history.phase_skipped": "Phase removed from the plan, not needed by this project: {document}",
   "pianodoc.tpl.fasi": "What happens in each phase",

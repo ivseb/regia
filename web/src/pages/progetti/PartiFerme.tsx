@@ -9,7 +9,13 @@ import { usePiano } from "./LavoroAree";
 import { currentPhase } from "./faseCorrente";
 
 export function usePartiFerme(refKey: string, project: boolean) {
-  const { data } = useQuery({ queryKey: heldKey(refKey), queryFn: () => progettiFermeApi.held(refKey), enabled: project, retry: false, staleTime: 15_000 });
+  const { data } = useQuery({
+    queryKey: heldKey(refKey),
+    queryFn: () => progettiFermeApi.held(refKey),
+    enabled: project,
+    retry: false,
+    staleTime: 15_000,
+  });
   return project && data?.running && data.held > 0 ? data : undefined;
 }
 
@@ -18,15 +24,27 @@ export function PartiFerme({ refKey, data: d, onPlan }: { refKey: string; data: 
   const t = useT();
   const { data } = usePiano(refKey);
   const phase = currentPhase(data?.phases ?? []);
-  const who = phase?.name === d.phase && phase.gate_status === d.status
-    ? phase.gate_body || phase.gate_sponsors?.join(", ") : undefined;
+  const who =
+    phase?.name === d.phase && phase.gate_status === d.status
+      ? phase.gate_body || phase.gate_sponsors?.join(", ")
+      : undefined;
   // Cancello già in approvazione: non c'è niente da fare, resta una riga discreta (decisione del 12/12/2026).
   if (d.status === "pending") {
     return (
-      <p role="status" className="m-0 flex max-w-3xl flex-wrap items-baseline gap-x-2 text-[12.5px] text-muted" data-testid="parti-ferme" data-quiet="true">
+      <p
+        role="status"
+        className="m-0 flex max-w-3xl flex-wrap items-baseline gap-x-2 text-[12.5px] text-muted"
+        data-testid="parti-ferme"
+        data-quiet="true"
+      >
         <span>{t("progetti.ferme.quiet", { count: d.held, phase: d.phase })}</span>
         {onPlan && (
-          <button type="button" className="touch-44 text-[12.5px] text-accent underline" onClick={onPlan} data-testid="parti-ferme-piano">
+          <button
+            type="button"
+            className="touch-44 text-[12.5px] text-accent underline"
+            onClick={onPlan}
+            data-testid="parti-ferme-piano"
+          >
             {t("progetti.ferme.plan")}
           </button>
         )}
@@ -39,12 +57,19 @@ export function PartiFerme({ refKey, data: d, onPlan }: { refKey: string; data: 
         <div className="ux-signal">{d.status === "rejected" ? t("ux.rejected") : t("ux.open")}</div>
         <strong className="mt-1 block text-[18px] leading-tight">{t("ux.parts", { count: d.held })}</strong>
         <p className="mt-1 mb-0 text-[14px] leading-normal">
-          {d.accepted === d.held ? t("ux.accepted") + " " : d.accepted > 0 && t("progetti.ferme.accepted", { count: d.accepted }) + " "}
+          {d.accepted === d.held
+            ? t("ux.accepted") + " "
+            : d.accepted > 0 && t("progetti.ferme.accepted", { count: d.accepted }) + " "}
           {who ? t("ux.by", { phase: d.phase, who }) : t("ux.why", { phase: d.phase })}
         </p>
       </div>
       {onPlan && (
-        <button type="button" className={`btn touch-44 ${d.can_ask ? "btn-primary" : ""}`} onClick={onPlan} data-testid="parti-ferme-piano">
+        <button
+          type="button"
+          className={`btn touch-44 ${d.can_ask ? "btn-primary" : ""}`}
+          onClick={onPlan}
+          data-testid="parti-ferme-piano"
+        >
           {d.can_ask ? t("ux.ask") : t("progetti.ferme.plan")}
           <span aria-hidden="true">→</span>
         </button>

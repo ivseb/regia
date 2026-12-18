@@ -21,11 +21,20 @@ test("Progetto: un quadro in sola lettura con «Modifica» verso le pagine di og
   const approva = page.getByTestId("progetto-approva");
   await expect(approva.getByTestId("progetto-iter-project_gate")).toContainText("Cancelli di fase dei progetti");
   await expect(approva.getByTestId("progetto-iter-project_gate")).toContainText("Passo 1");
-  await expect(approva.getByTestId("progetto-approva-modifica")).toHaveAttribute("href", /\/configurazione\/chi-approva#chi-approva-/);
+  await expect(approva.getByTestId("progetto-approva-modifica")).toHaveAttribute(
+    "href",
+    /\/configurazione\/chi-approva#chi-approva-/,
+  );
 
   // Gli altri blocchi ci sono, ognuno con la sua pagina.
-  await expect(page.getByTestId("progetto-documenti-modifica")).toHaveAttribute("href", "/configurazione/piano-documentale");
-  await expect(page.getByTestId("progetto-valutazioni-modifica")).toHaveAttribute("href", "/configurazione/valutazioni");
+  await expect(page.getByTestId("progetto-documenti-modifica")).toHaveAttribute(
+    "href",
+    "/configurazione/piano-documentale",
+  );
+  await expect(page.getByTestId("progetto-valutazioni-modifica")).toHaveAttribute(
+    "href",
+    "/configurazione/valutazioni",
+  );
   await expect(page.getByTestId("progetto-organi-modifica")).toHaveAttribute("href", "/governance");
   await expect(page.getByTestId("progetto-report-modifica")).toHaveAttribute("href", "/configurazione/avanzamento");
   await expect(page.getByTestId("progetto-report-dati")).toContainText("Periodicità");
@@ -46,7 +55,9 @@ test("Progetto: un quadro in sola lettura con «Modifica» verso le pagine di og
   await expectNoHorizontalScroll(page);
 });
 
-test("Configurazione: «Capire come funziona un progetto qui» e la voce dell'indice portano alla pagina", async ({ page }) => {
+test("Configurazione: «Capire come funziona un progetto qui» e la voce dell'indice portano alla pagina", async ({
+  page,
+}) => {
   await login(page, "admin");
   await page.goto("/configurazione");
   // «Altre N domande» c'è solo con più di sei domande: prima si aspetta che la sezione ci sia.
@@ -63,7 +74,11 @@ test("Ricerca nei contenuti: «cancello» trova la regola dei cancelli di fase",
   await login(page, "admin");
   await page.goto("/configurazione");
   await page.getByRole("searchbox", { name: /Cerca/ }).fill("cancello");
-  const hit = page.getByTestId("config-contenuti").getByTestId("contenuto-policy").filter({ hasText: "Cancelli di fase" }).first();
+  const hit = page
+    .getByTestId("config-contenuti")
+    .getByTestId("contenuto-policy")
+    .filter({ hasText: "Cancelli di fase" })
+    .first();
   await expect(hit).toContainText("Cancelli di fase dei progetti");
   await hit.getByRole("link").click();
   await expect(page).toHaveURL(/\/configurazione\/chi-approva#chi-approva-/);
@@ -74,7 +89,11 @@ test("Ricerca nei contenuti: chi non può modificare legge a chi chiedere", asyn
   await login(page, "dev");
   await page.goto("/configurazione");
   await page.getByRole("searchbox", { name: /Cerca/ }).fill("cancello");
-  const hit = page.getByTestId("config-contenuti").getByTestId("contenuto-policy").filter({ hasText: "Cancelli di fase" }).first();
+  const hit = page
+    .getByTestId("config-contenuti")
+    .getByTestId("contenuto-policy")
+    .filter({ hasText: "Cancelli di fase" })
+    .first();
   await expect(hit).toContainText("sola lettura");
   await expect(hit.getByTestId("contenuto-gestisce")).toContainText(/Lo gestisc/);
   await expectNoHorizontalScroll(page);

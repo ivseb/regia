@@ -17,12 +17,14 @@ export default {
   "errors.validation.demand.ai_impacts_nothing": "Scegli almeno una proposta da creare o da scartare.",
 
   // Errori dell'AI, ondata 2 (server MCP, streaming dell'assistente).
-  "errors.ai.mcp_disabled": "Il server MCP non è acceso in questa organizzazione: lo accende chi la amministra, in Configurazione → Intelligenza artificiale.",
+  "errors.ai.mcp_disabled":
+    "Il server MCP non è acceso in questa organizzazione: lo accende chi la amministra, in Configurazione → Intelligenza artificiale.",
   "errors.ai.stream_interrupted": "La risposta si è interrotta prima della fine: riprova.",
   "errors.auth.token_required": "Serve un token API: Authorization: Bearer seguito dal token.",
 
   // Errori dell'AI, ondata 6 (internal/ai/cloud.go).
-  "errors.ai.region_invalid": "Regione non valida: per AWS per esempio eu-central-1, per Google Cloud europe-west8, eu o global.",
+  "errors.ai.region_invalid":
+    "Regione non valida: per AWS per esempio eu-central-1, per Google Cloud europe-west8, eu o global.",
   "errors.ai.project_invalid": "ID del progetto Google Cloud non valido.",
   "errors.ai.fields_invalid": "Elenco del form non valido.",
 
@@ -31,7 +33,8 @@ export default {
   "errors.validation.reviews.section_unknown": "Sezione inesistente in questo modello.",
   "errors.validation.reviews.section_hidden": "La sezione non si vede con le risposte date.",
   "errors.validation.reviews.ai_decisions_count": "Da 1 a 200 decisioni per volta.",
-  "errors.validation.reviews.ai_proposal_gone": "La proposta non c'è più: la domanda ha già una risposta o è stata riproposta.",
+  "errors.validation.reviews.ai_proposal_gone":
+    "La proposta non c'è più: la domanda ha già una risposta o è stata riproposta.",
   "errors.validation.reviews.ai_proposal_empty": "La proposta non ha un valore: rispondi a mano.",
 
   // Errori dell'AI: ragionamento configurabile (internal/ai/settings.go).
@@ -41,7 +44,8 @@ export default {
   "errors.ai.brief_timeout": "Tempo massimo di generazione superato.",
   "errors.ai.brief_invalid": "Estratti o riferimenti non validi.",
   "errors.ai.brief_incomplete": "Proposta incompleta. Riduci il testo e riprova.",
-  "errors.ai.budget_insufficient": "Il budget mensile dell'AI non basta per questa richiesta: prova con meno testo o aspetta il mese prossimo. Tutto il resto funziona come sempre.",
+  "errors.ai.budget_insufficient":
+    "Il budget mensile dell'AI non basta per questa richiesta: prova con meno testo o aspetta il mese prossimo. Tutto il resto funziona come sempre.",
   "errors.ai.card_action_invalid": "Azione dell'assistente sconosciuta.",
   "errors.ai.draft_invalid": "Tipo di bozza sconosciuto: commento, risposta o descrizione.",
   "errors.ai.draft_empty": "La bozza è vuota.",
@@ -60,14 +64,16 @@ export default {
 
   // Errori della wiki personale (AI, ondata 4).
   "errors.wiki.not_found": "Pagina non trovata: non esiste, è stata tolta o è di un'altra persona.",
-  "errors.wiki.conflict": "La pagina è cambiata nel frattempo (forse l'ha aggiornata l'assistente): ricaricala e riprova.",
+  "errors.wiki.conflict":
+    "La pagina è cambiata nel frattempo (forse l'ha aggiornata l'assistente): ricaricala e riprova.",
   "errors.wiki.not_owner": "La pagina è di un'altra persona: puoi solo leggerla.",
   "errors.wiki.title_invalid": "Scrivi un titolo (al massimo 120 caratteri).",
   "errors.wiki.title_taken": "Hai già una pagina con questo titolo.",
   "errors.wiki.body_invalid": "Testo troppo lungo: al massimo 50000 caratteri.",
   "errors.wiki.too_many": "La wiki ha già 200 pagine: togline qualcuna.",
   "errors.wiki.version_invalid": "Versione inesistente o non più conservata.",
-  "errors.wiki.undo_not_latest": "Si annulla solo l'ultima modifica della pagina: per le precedenti ripristina una versione dalla storia.",
+  "errors.wiki.undo_not_latest":
+    "Si annulla solo l'ultima modifica della pagina: per le precedenti ripristina una versione dalla storia.",
   "errors.wiki.add_invalid": "Indica un elemento oppure un testo da aggiungere.",
   "errors.wiki.text_invalid": "Testo troppo lungo: al massimo 8000 caratteri.",
   "errors.wiki.space_required": "Scegli lo spazio Knowledge.",
@@ -75,15 +81,18 @@ export default {
   "errors.wiki.share_empty": "Scegli almeno una persona o un gruppo.",
   "errors.wiki.share_self": "La pagina è già tua: scegli altre persone.",
   "errors.wiki.share_member_invalid": "Persona inesistente o non attiva.",
-  "errors.wiki.share_requester": "I richiedenti del portale non leggono la wiki: scegli chi lavora nell'organizzazione.",
+  "errors.wiki.share_requester":
+    "I richiedenti del portale non leggono la wiki: scegli chi lavora nell'organizzazione.",
   "errors.wiki.share_group_invalid": "Gruppo inesistente.",
   "errors.wiki.share_too_many": "Al massimo 100 persone e gruppi per pagina: usa un gruppo.",
   "errors.ai.wiki_running": "L'aggiornamento della wiki è già in corso.",
-  "errors.ai.wiki_no_tools": "Il modello della wiki non sa usare gli strumenti: chi amministra l'organizzazione deve sceglierne un altro.",
+  "errors.ai.wiki_no_tools":
+    "Il modello della wiki non sa usare gli strumenti: chi amministra l'organizzazione deve sceglierne un altro.",
 
   // Errori dell'AI (internal/ai, internal/api/ai.go).
   "errors.ai.disabled": "L'AI non è attiva in questa organizzazione.",
-  "errors.ai.not_configured": "Manca il modello: chi amministra l'organizzazione deve completare le impostazioni dell'AI.",
+  "errors.ai.not_configured":
+    "Manca il modello: chi amministra l'organizzazione deve completare le impostazioni dell'AI.",
   "errors.ai.budget_exhausted": "Il budget mensile dell'AI è esaurito: tutto il resto funziona come sempre.",
   "errors.ai.not_found": "Non trovato.",
   "errors.ai.forbidden": "Operazione non consentita.",

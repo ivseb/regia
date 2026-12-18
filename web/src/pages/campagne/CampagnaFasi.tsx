@@ -29,13 +29,22 @@ function Fasi({ c, editable }: { c: CampagnaPagina; editable: boolean }) {
       setEdit(null);
     },
   });
-  const set = (i: number, patch: Partial<FaseInput>) => setEdit((e) => e && e.map((f, j) => (j === i ? { ...f, ...patch } : f)));
+  const set = (i: number, patch: Partial<FaseInput>) =>
+    setEdit((e) => e && e.map((f, j) => (j === i ? { ...f, ...patch } : f)));
   return (
     <section className="flex flex-col gap-3" aria-label={t("campagna.fasi.titolo")}>
       <SectionTitle
         aside={
           editable && !edit ? (
-            <button className="btn px-2 py-0.5" onClick={() => setEdit(c.phases.map((p) => ({ key: p.key, label: p.label, starts_on: p.starts_on, ends_on: p.ends_on })))} data-testid="modifica-fasi">
+            <button
+              className="btn px-2 py-0.5"
+              onClick={() =>
+                setEdit(
+                  c.phases.map((p) => ({ key: p.key, label: p.label, starts_on: p.starts_on, ends_on: p.ends_on })),
+                )
+              }
+              data-testid="modifica-fasi"
+            >
               {t("campagna.fasi.modifica")}
             </button>
           ) : undefined
@@ -46,7 +55,11 @@ function Fasi({ c, editable }: { c: CampagnaPagina; editable: boolean }) {
       {!edit && (
         <ol className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 xl:grid-cols-4" data-testid="linea-fasi">
           {c.phases.map((p, i) => (
-            <li key={p.key} aria-current={p.current ? "step" : undefined} className={`flex min-w-0 flex-col gap-1 border p-3 ${p.current ? "border-2 border-accent" : "border-hair"}`}>
+            <li
+              key={p.key}
+              aria-current={p.current ? "step" : undefined}
+              className={`flex min-w-0 flex-col gap-1 border p-3 ${p.current ? "border-2 border-accent" : "border-hair"}`}
+            >
               <span className="label text-muted">{t("campagna.fasi.passo", { n: i + 1 })}</span>
               <span className="font-semibold break-words">{p.label}</span>
               <span className="text-[12.5px] text-muted">{intervallo(t, p)}</span>
@@ -69,15 +82,31 @@ function Fasi({ c, editable }: { c: CampagnaPagina; editable: boolean }) {
               <legend className="px-1 text-[12.5px] text-muted">{t("campagna.fasi.passo", { n: i + 1 })}</legend>
               <label className="flex min-w-0 flex-col gap-1">
                 <span className="label text-muted">{t("campagna.fasi.nome")}</span>
-                <input className="field" required maxLength={120} value={f.label} onChange={(e) => set(i, { label: e.target.value })} />
+                <input
+                  className="field"
+                  required
+                  maxLength={120}
+                  value={f.label}
+                  onChange={(e) => set(i, { label: e.target.value })}
+                />
               </label>
               <label className="flex min-w-0 flex-col gap-1">
                 <span className="label text-muted">{t("campagna.fasi.inizio")}</span>
-                <input className="field" type="date" value={f.starts_on ?? ""} onChange={(e) => set(i, { starts_on: e.target.value || null })} />
+                <input
+                  className="field"
+                  type="date"
+                  value={f.starts_on ?? ""}
+                  onChange={(e) => set(i, { starts_on: e.target.value || null })}
+                />
               </label>
               <label className="flex min-w-0 flex-col gap-1">
                 <span className="label text-muted">{t("campagna.fasi.fine")}</span>
-                <input className="field" type="date" value={f.ends_on ?? ""} onChange={(e) => set(i, { ends_on: e.target.value || null })} />
+                <input
+                  className="field"
+                  type="date"
+                  value={f.ends_on ?? ""}
+                  onChange={(e) => set(i, { ends_on: e.target.value || null })}
+                />
               </label>
             </fieldset>
           ))}
@@ -132,14 +161,21 @@ function RigaScadenza({ s, onRemove }: { s: Scadenza; onRemove?: () => void }) {
     >
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="font-semibold break-words">
-          {s.phase_label} · {s.group_value ? [s.group_label, s.subgroup_label].filter(Boolean).join(" / ") : t("campagna.scad.tutti")}
+          {s.phase_label} ·{" "}
+          {s.group_value ? [s.group_label, s.subgroup_label].filter(Boolean).join(" / ") : t("campagna.scad.tutti")}
         </span>
-        <span className={`text-[12.5px] ${late ? "font-semibold text-danger" : "text-muted"}`}>{statoScadenza(t, s)}</span>
+        <span className={`text-[12.5px] ${late ? "font-semibold text-danger" : "text-muted"}`}>
+          {statoScadenza(t, s)}
+        </span>
         {s.note && <span className="text-[12.5px] break-words text-muted">{s.note}</span>}
       </div>
       <span className="tabular text-[13.5px] font-medium">{date(s.due_on)}</span>
       {onRemove && (
-        <button className="btn px-2 py-0.5" onClick={onRemove} aria-label={t("campagna.scad.togli", { name: s.phase_label })}>
+        <button
+          className="btn px-2 py-0.5"
+          onClick={onRemove}
+          aria-label={t("campagna.scad.togli", { name: s.phase_label })}
+        >
           {t("campagna.scad.rimuovi")}
         </button>
       )}
@@ -157,7 +193,14 @@ function NuovaScadenza({ c }: { c: CampagnaPagina }) {
   const [due, setDue] = useState("");
   const [note, setNote] = useState("");
   const add = useInvioUnico({
-    mutationFn: () => campagnaApi.setDeadline(c.id, { phase_key: phase, group_value: group || null, subgroup_value: sub || null, due_on: due, note }),
+    mutationFn: () =>
+      campagnaApi.setDeadline(c.id, {
+        phase_key: phase,
+        group_value: group || null,
+        subgroup_value: sub || null,
+        due_on: due,
+        note,
+      }),
     onSuccess: async () => {
       setDue("");
       setNote("");
@@ -178,16 +221,34 @@ function NuovaScadenza({ c }: { c: CampagnaPagina }) {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label text-muted">{t("campagna.scad.fase")}</span>
-          <OptionSelect className="field" required value={phase} onChange={setPhase} options={c.phases.map((p) => ({ value: p.key, label: p.label }))} />
+          <OptionSelect
+            className="field"
+            required
+            value={phase}
+            onChange={setPhase}
+            options={c.phases.map((p) => ({ value: p.key, label: p.label }))}
+          />
         </label>
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label text-muted">{t("campagna.scad.gruppo")}</span>
-          <OptionSelect className="field" value={group} onChange={setGroup} noneLabel={t("campagna.scad.tutti")} options={groups.data?.groups.map((g) => ({ value: g.value, label: g.label })) ?? []} />
+          <OptionSelect
+            className="field"
+            value={group}
+            onChange={setGroup}
+            noneLabel={t("campagna.scad.tutti")}
+            options={groups.data?.groups.map((g) => ({ value: g.value, label: g.label })) ?? []}
+          />
         </label>
         {c.subgroup_field && (
           <label className="flex min-w-0 flex-col gap-1">
             <span className="label text-muted">{t("campagna.scad.sottogruppo")}</span>
-            <OptionSelect className="field" value={sub} onChange={setSub} noneLabel={t("campagna.scad.tutti")} options={groups.data?.subgroups.map((g) => ({ value: g.value, label: g.label })) ?? []} />
+            <OptionSelect
+              className="field"
+              value={sub}
+              onChange={setSub}
+              noneLabel={t("campagna.scad.tutti")}
+              options={groups.data?.subgroups.map((g) => ({ value: g.value, label: g.label })) ?? []}
+            />
           </label>
         )}
         <label className="flex min-w-0 flex-col gap-1">

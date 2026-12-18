@@ -41,8 +41,14 @@ export default {
   "rilasci.certificazione.fascicolo.check.ok": "riuscita",
   "rilasci.certificazione.fascicolo.check.ko": "non riuscita",
   "rilasci.certificazione.fascicolo.check.non_applicabile": "non applicabile",
-  "rilasci.certificazione.verdetto.r.change_checks_ko": { one: "{count} verifica dopo il rilascio con esito negativo", other: "{count} verifiche dopo il rilascio con esito negativo" },
-  "rilasci.certificazione.verdetto.r.change_conditions_open": { one: "{count} condizione del CAB ancora aperta", other: "{count} condizioni del CAB ancora aperte" },
+  "rilasci.certificazione.verdetto.r.change_checks_ko": {
+    one: "{count} verifica dopo il rilascio con esito negativo",
+    other: "{count} verifiche dopo il rilascio con esito negativo",
+  },
+  "rilasci.certificazione.verdetto.r.change_conditions_open": {
+    one: "{count} condizione del CAB ancora aperta",
+    other: "{count} condizioni del CAB ancora aperte",
+  },
   "rilasci.certificazione.fascicolo.via.standard": "modello standard",
   "rilasci.certificazione.fascicolo.via.responsabile": "responsabile dell'applicazione",
   "rilasci.certificazione.fascicolo.via.cab": "CAB",

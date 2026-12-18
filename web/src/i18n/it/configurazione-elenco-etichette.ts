@@ -3,8 +3,13 @@ import type { Source } from "../types";
 
 export default {
   "configurazione.elencoEtichette.title": "Etichette",
-  "configurazione.elencoEtichette.intro": "Le etichette che gli elementi portano. Se una è sbagliata la rinomini o la elimini: vale per tutti gli elementi.",
-  "configurazione.elencoEtichette.uses": { zero: "mai usata", one: "usata {count} volta", other: "usata {count} volte" },
+  "configurazione.elencoEtichette.intro":
+    "Le etichette che gli elementi portano. Se una è sbagliata la rinomini o la elimini: vale per tutti gli elementi.",
+  "configurazione.elencoEtichette.uses": {
+    zero: "mai usata",
+    one: "usata {count} volta",
+    other: "usata {count} volte",
+  },
   "configurazione.elencoEtichette.rename": "Rinomina",
   "configurazione.elencoEtichette.delete": "Elimina",
   "configurazione.elencoEtichette.newName": "Nuovo nome",

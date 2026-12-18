@@ -3,8 +3,10 @@ import type { Source } from "../types";
 
 export default {
   "casa.accessObject.single": "Cerca un elemento per controllare i diritti effettivi di questa persona.",
-  "casa.accessObject.all": "Cerca un elemento per vedere chi può leggerlo, modificarlo, firmare o esportare la matrice dei requisiti.",
-  "casa.accessObject.scope": "La modifica riguarda titolo e testo. Apri i dettagli per controllare i campi, gli allegati e gli export applicabili ora.",
+  "casa.accessObject.all":
+    "Cerca un elemento per vedere chi può leggerlo, modificarlo, firmare o esportare la matrice dei requisiti.",
+  "casa.accessObject.scope":
+    "La modifica riguarda titolo e testo. Apri i dettagli per controllare i campi, gli allegati e gli export applicabili ora.",
   "casa.accessObject.details": "Allegati, export e campi",
   "casa.accessObject.channel.download": "Scaricare l’ultimo allegato",
   "casa.accessObject.channel.upload": "Caricare un allegato",
@@ -63,10 +65,14 @@ export default {
   "casa.indice.e.groups.alias": "gruppo, appartenenze, gruppi vuoti, gerarchia",
   "casa.indice.e.objectAccess.t": "Accesso a un oggetto",
   "casa.indice.e.objectAccess.d": "Verifica la visibilità di un elemento e i ruoli assegnati sugli oggetti.",
-  "casa.indice.e.objectAccess.alias": "visibilità, chi vede cosa, chi può vedere, diritti effettivi, accesso oggetto, ruoli sugli oggetti",
+  "casa.indice.e.objectAccess.alias":
+    "visibilità, chi vede cosa, chi può vedere, diritti effettivi, accesso oggetto, ruoli sugli oggetti",
   "casa.indice.e.chiFaCosa.alias": "chi può approvare, chi approva, chi può firmare, approvatori, incarichi",
-  "casa.indice.e.collegamenti.alias": "GitHub Actions, workflow, CLI, collegare pipeline, collegare una pipeline, regia-ci",
+  "casa.indice.e.collegamenti.alias":
+    "GitHub Actions, workflow, CLI, collegare pipeline, collegare una pipeline, regia-ci",
   "casa.indice.e.chiFaCosa.t": "Chi fa cosa",
-  "casa.indice.e.chiFaCosa.d": "Per ogni modulo acceso, le azioni di tutti i giorni e chi le fa: dove non c'è nessuno a parte te, assegni il ruolo da lì.",
-  "casa.indice.e.chiFaCosa.k": "copertura ruoli ruolo scoperto vuoti nessuno tester responsabile chi può assegnare permessi compiti",
+  "casa.indice.e.chiFaCosa.d":
+    "Per ogni modulo acceso, le azioni di tutti i giorni e chi le fa: dove non c'è nessuno a parte te, assegni il ruolo da lì.",
+  "casa.indice.e.chiFaCosa.k":
+    "copertura ruoli ruolo scoperto vuoti nessuno tester responsabile chi può assegnare permessi compiti",
 } satisfies Source;

@@ -2,7 +2,8 @@ import type { Translation } from "../types";
 import type it from "../it/valutazioni-progetto";
 
 export default {
-  "valutazioni.progetto.section.noneProject": "No reviews on the project. They open from the rules of the project and work package processes, or by hand.",
+  "valutazioni.progetto.section.noneProject":
+    "No reviews on the project. They open from the rules of the project and work package processes, or by hand.",
   "valutazioni.progetto.section.noneWp": "No reviews on this work package.",
   "valutazioni.progetto.section.wholeProject": "Whole project",
   "valutazioni.progetto.section.perProject": "per project",
@@ -17,7 +18,8 @@ export default {
   "valutazioni.progetto.config.perWp": "Per work package (application)",
   "valutazioni.progetto.config.interoProgetto": "Whole project",
   "valutazioni.progetto.config.ogniWp": "Each work package (application)",
-  "valutazioni.progetto.config.ambitoHint": "Request and impact: the rules of the request process. Project and work package: the rules of the project and work package processes.",
+  "valutazioni.progetto.config.ambitoHint":
+    "Request and impact: the rules of the request process. Project and work package: the rules of the project and work package processes.",
   "valutazioni.progetto.regole.soloWp": "Only for work packages with",
   "valutazioni.progetto.regole.open_reviewWp": "open the review “{name}” (only for work packages with {condition})",
 } satisfies Translation<typeof it>;

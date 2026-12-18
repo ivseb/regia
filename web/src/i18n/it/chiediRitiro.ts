@@ -9,12 +9,15 @@ export default {
   "chiediRitiro.withdraw": "Di ritirarla: non serve più",
   "chiediRitiro.change": "Di cambiarla: la rimandano a te in bozza",
   "chiediRitiro.why": "Perché?",
-  "chiediRitiro.nextWithdraw": "La domanda va nei commenti della richiesta e {who} riceve una menzione. Se è d'accordo, la ritira: la richiesta finisce in «Ritirata» con il tuo motivo.",
-  "chiediRitiro.nextChange": "La domanda va nei commenti della richiesta e {who} riceve una menzione. Se è d'accordo, te la rimanda in bozza e la modifichi tu.",
+  "chiediRitiro.nextWithdraw":
+    "La domanda va nei commenti della richiesta e {who} riceve una menzione. Se è d'accordo, la ritira: la richiesta finisce in «Ritirata» con il tuo motivo.",
+  "chiediRitiro.nextChange":
+    "La domanda va nei commenti della richiesta e {who} riceve una menzione. Se è d'accordo, te la rimanda in bozza e la modifichi tu.",
   "chiediRitiro.send": "Invia la domanda",
   "chiediRitiro.cancel": "Annulla",
   "chiediRitiro.dm": "il demand manager",
   "chiediRitiro.bodyWithdraw": "Chiedo di ritirare la richiesta.",
   "chiediRitiro.bodyChange": "Chiedo di poter cambiare la richiesta: rimandamela in bozza.",
-  "chiediRitiro.done": "Fatto: la tua domanda è nei commenti. Decide {who}; riceverai un avviso quando la richiesta cambia fase.",
+  "chiediRitiro.done":
+    "Fatto: la tua domanda è nei commenti. Decide {who}; riceverai un avviso quando la richiesta cambia fase.",
 } satisfies Source;

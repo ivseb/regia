@@ -44,14 +44,22 @@ const SAMPLE_ROWS: { id: string; title: Key; phase: number; amount: string; dora
 /** Campione di pagina con il tema e il font indicati, indipendente dal resto dell'interfaccia. */
 function Sample({ theme, font, mode }: { theme: ThemeKey; font: FontKey; mode: "light" | "dark" }) {
   const t = useT();
-  const states: State[] = SAMPLE_STATE_KEYS.map((k, i) => ({ id: String(i), name: t(k), category: i === 0 ? "todo" : i === 7 ? "done" : "in_progress" }));
+  const states: State[] = SAMPLE_STATE_KEYS.map((k, i) => ({
+    id: String(i),
+    name: t(k),
+    category: i === 0 ? "todo" : i === 7 ? "done" : "in_progress",
+  }));
   return (
     <div
       data-skin={theme}
       data-font={font}
       data-theme={mode}
       role="img"
-      aria-label={t("profile.look.previewLabel", { theme: themeName(theme), mode: mode === "dark" ? t("profile.look.dark") : t("profile.look.light"), font: fontName(font) })}
+      aria-label={t("profile.look.previewLabel", {
+        theme: themeName(theme),
+        mode: mode === "dark" ? t("profile.look.dark") : t("profile.look.light"),
+        font: fontName(font),
+      })}
       className="min-w-0 border border-hair bg-bg font-sans text-fg"
     >
       <div inert className="flex flex-col gap-3 p-4">
@@ -60,7 +68,12 @@ function Sample({ theme, font, mode }: { theme: ThemeKey; font: FontKey; mode: "
           <span className="label text-muted">{mode === "dark" ? t("profile.look.dark") : t("profile.look.light")}</span>
         </div>
         <h2 className="m-0 text-[24px] leading-[1.05] font-bold tracking-[-0.02em]">{t("profile.sample.heading")}</h2>
-        <input className="field font-mono text-[12px]" readOnly value="fase:Valutazione,Approvazione costo>50k" tabIndex={-1} />
+        <input
+          className="field font-mono text-[12px]"
+          readOnly
+          value="fase:Valutazione,Approvazione costo>50k"
+          tabIndex={-1}
+        />
         <div className="flex flex-col">
           <div className="label grid grid-cols-[64px_minmax(0,1fr)_auto] gap-3 border-b-2 border-rule pb-1.5">
             <span>{t("profile.sample.id")}</span>
@@ -68,12 +81,17 @@ function Sample({ theme, font, mode }: { theme: ThemeKey; font: FontKey; mode: "
             <span className="text-right">{t("profile.sample.cost")}</span>
           </div>
           {SAMPLE_ROWS.map((r, i) => (
-            <div key={r.id} className={`grid grid-cols-[64px_minmax(0,1fr)_auto] items-start gap-3 border-b border-hair py-2 ${i === 0 ? "bg-sel" : ""}`}>
+            <div
+              key={r.id}
+              className={`grid grid-cols-[64px_minmax(0,1fr)_auto] items-start gap-3 border-b border-hair py-2 ${i === 0 ? "bg-sel" : ""}`}
+            >
               <span className="font-mono text-[12px] text-accent">{r.id}</span>
               <span className="flex min-w-0 flex-col gap-1">
                 <span className="flex min-w-0 items-center gap-1.5">
                   <span className="min-w-0 [overflow-wrap:anywhere] font-medium">{t(r.title)}</span>
-                  {r.dora && <span className="shrink-0 border border-flag px-1 text-[10.5px] font-semibold text-flag">DORA</span>}
+                  {r.dora && (
+                    <span className="shrink-0 border border-flag px-1 text-[10.5px] font-semibold text-flag">DORA</span>
+                  )}
                 </span>
                 <StageGate states={states} current={states[r.phase].name} />
               </span>
@@ -88,9 +106,15 @@ function Sample({ theme, font, mode }: { theme: ThemeKey; font: FontKey; mode: "
           <span className="text-muted">{t("profile.sample.updated")}</span>
         </p>
         <div className="flex flex-wrap gap-2">
-          <button type="button" tabIndex={-1} className="btn btn-primary py-1.5">{t("profile.sample.approve")}</button>
-          <button type="button" tabIndex={-1} className="btn py-1.5">{t("profile.sample.defer")}</button>
-          <button type="button" tabIndex={-1} className="btn btn-danger py-1.5">{t("profile.sample.reject")}</button>
+          <button type="button" tabIndex={-1} className="btn btn-primary py-1.5">
+            {t("profile.sample.approve")}
+          </button>
+          <button type="button" tabIndex={-1} className="btn py-1.5">
+            {t("profile.sample.defer")}
+          </button>
+          <button type="button" tabIndex={-1} className="btn btn-danger py-1.5">
+            {t("profile.sample.reject")}
+          </button>
         </div>
       </div>
     </div>
@@ -107,9 +131,21 @@ function Swatch({ colors }: { colors: string[] }) {
   );
 }
 
-function Option({ name, checked, onChange, children }: { name: string; checked: boolean; onChange: () => void; children: ReactNode }) {
+function Option({
+  name,
+  checked,
+  onChange,
+  children,
+}: {
+  name: string;
+  checked: boolean;
+  onChange: () => void;
+  children: ReactNode;
+}) {
   return (
-    <label className={`flex cursor-pointer items-start gap-2.5 border-b border-hair px-2 py-2.5 ${checked ? "bg-sel" : "hover:bg-sel/50"}`}>
+    <label
+      className={`flex cursor-pointer items-start gap-2.5 border-b border-hair px-2 py-2.5 ${checked ? "bg-sel" : "hover:bg-sel/50"}`}
+    >
       <input type="radio" name={name} className="mt-1 accent-[var(--accent)]" checked={checked} onChange={onChange} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">{children}</span>
     </label>
@@ -150,7 +186,8 @@ export function AppearanceSection() {
     setDone(false);
     setDraft({ ...choice, ...patch });
   };
-  const orgLabel = (n: string) => (org ? t("profile.look.followOrg", { name: n }) : t("profile.look.followDefault", { name: n }));
+  const orgLabel = (n: string) =>
+    org ? t("profile.look.followOrg", { name: n }) : t("profile.look.followDefault", { name: n });
 
   return (
     <section className="flex flex-col gap-4">
@@ -167,7 +204,12 @@ export function AppearanceSection() {
                 <span className="text-[12px] text-muted">{t("profile.look.followHint")}</span>
               </Option>
               {THEMES.map((th) => (
-                <Option key={th.key} name="aspetto-tema" checked={choice.theme === th.key} onChange={() => set({ theme: th.key })}>
+                <Option
+                  key={th.key}
+                  name="aspetto-tema"
+                  checked={choice.theme === th.key}
+                  onChange={() => set({ theme: th.key })}
+                >
                   <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                     <span className="font-semibold">{th.name}</span>
                     <Swatch colors={th.swatch.light} />
@@ -184,9 +226,15 @@ export function AppearanceSection() {
                 <span className="text-[12px] text-muted">{t("profile.look.followHint")}</span>
               </Option>
               {FONTS.map((f) => (
-                <Option key={f.key} name="aspetto-font" checked={choice.font === f.key} onChange={() => set({ font: f.key })}>
+                <Option
+                  key={f.key}
+                  name="aspetto-font"
+                  checked={choice.font === f.key}
+                  onChange={() => set({ font: f.key })}
+                >
                   <span className="font-semibold">
-                    {f.name} <span className="font-normal text-muted">{t("profile.look.fontWith", { mono: f.mono })}</span>
+                    {f.name}{" "}
+                    <span className="font-normal text-muted">{t("profile.look.fontWith", { mono: f.mono })}</span>
                   </span>
                   <span className="text-[12px] text-muted">{t(`profile.font.${f.key}`)}</span>
                 </Option>
@@ -205,13 +253,22 @@ export function AppearanceSection() {
 
           <ErrorNote error={save.error} />
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className="btn btn-primary" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={!dirty || save.isPending}
+              onClick={() => save.mutate()}
+            >
               {save.isPending ? t("profile.look.saving") : t("profile.look.save")}
             </button>
             <button type="button" className="btn" disabled={!dirty || save.isPending} onClick={() => setDraft(null)}>
               {t("common.cancel")}
             </button>
-            {done && !dirty && <span role="status" className="text-[12px] text-ok">{t("profile.look.saved")}</span>}
+            {done && !dirty && (
+              <span role="status" className="text-[12px] text-ok">
+                {t("profile.look.saved")}
+              </span>
+            )}
           </div>
         </>
       )}
@@ -265,32 +322,59 @@ export function TenantAppearanceSection({ tenantName }: { tenantName: string }) 
           <div className="flex flex-col gap-3">
             <label className="flex flex-col gap-1.5">
               <span className="label">{t("profile.look.tenantTheme")}</span>
-              <Select className="field" value={choice.theme ?? ""} onChange={(e) => set({ theme: (e.target.value || null) as ThemeKey | null })}>
+              <Select
+                className="field"
+                value={choice.theme ?? ""}
+                onChange={(e) => set({ theme: (e.target.value || null) as ThemeKey | null })}
+              >
                 <option value="">{t("profile.look.product", { name: themeName("atlante") })}</option>
                 {THEMES.map((th) => (
-                  <option key={th.key} value={th.key}>{th.name}</option>
+                  <option key={th.key} value={th.key}>
+                    {th.name}
+                  </option>
                 ))}
               </Select>
             </label>
             <label className="flex flex-col gap-1.5">
               <span className="label">{t("profile.look.tenantFont")}</span>
-              <Select className="field" value={choice.font ?? ""} onChange={(e) => set({ font: (e.target.value || null) as FontKey | null })}>
+              <Select
+                className="field"
+                value={choice.font ?? ""}
+                onChange={(e) => set({ font: (e.target.value || null) as FontKey | null })}
+              >
                 <option value="">{t("profile.look.product", { name: fontName("atkinson") })}</option>
                 {FONTS.map((f) => (
-                  <option key={f.key} value={f.key}>{f.name}</option>
+                  <option key={f.key} value={f.key}>
+                    {f.name}
+                  </option>
                 ))}
               </Select>
             </label>
             <ErrorNote error={save.error} />
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" className="btn btn-primary" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={!dirty || save.isPending}
+                onClick={() => save.mutate()}
+              >
                 {save.isPending ? t("profile.look.saving") : t("profile.look.saveDefault")}
               </button>
-              {dirty && <button type="button" className="btn" onClick={() => setDraft(null)}>{t("common.cancel")}</button>}
+              {dirty && (
+                <button type="button" className="btn" onClick={() => setDraft(null)}>
+                  {t("common.cancel")}
+                </button>
+              )}
             </div>
-            {done && !dirty && <span role="status" className="text-[12px] text-ok">{t("profile.look.tenantSaved")}</span>}
+            {done && !dirty && (
+              <span role="status" className="text-[12px] text-ok">
+                {t("profile.look.tenantSaved")}
+              </span>
+            )}
             {current.data.updated_at && !dirty && (
-              <span className="text-[12px] text-muted">{t("profile.look.lastChange", { date: fmtDate(current.data.updated_at) })}</span>
+              <span className="text-[12px] text-muted">
+                {t("profile.look.lastChange", { date: fmtDate(current.data.updated_at) })}
+              </span>
             )}
           </div>
           <Sample theme={theme} font={font} mode={mode} />

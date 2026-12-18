@@ -6,7 +6,13 @@ import type { ConditionInput } from "../../comitatiApi";
 
 export const emptyCondition = (): ConditionInput => ({ text: "" });
 
-export function CondizioniInput({ value, onChange }: { value: ConditionInput[]; onChange: (v: ConditionInput[]) => void }) {
+export function CondizioniInput({
+  value,
+  onChange,
+}: {
+  value: ConditionInput[];
+  onChange: (v: ConditionInput[]) => void;
+}) {
   const t = useT();
   const set = (i: number, c: ConditionInput) => onChange(value.map((x, j) => (j === i ? c : x)));
   return (
@@ -37,7 +43,12 @@ export function CondizioniInput({ value, onChange }: { value: ConditionInput[]; 
               </label>
               <label className="flex flex-col gap-1 text-[12.5px]">
                 <span className="text-muted">{t("comitati.condizioni.scadenza")}</span>
-                <input className="field py-1" type="date" value={c.due ?? ""} onChange={(e) => set(i, { ...c, due: e.target.value || undefined })} />
+                <input
+                  className="field py-1"
+                  type="date"
+                  value={c.due ?? ""}
+                  onChange={(e) => set(i, { ...c, due: e.target.value || undefined })}
+                />
               </label>
               {value.length > 1 && (
                 <button
@@ -54,7 +65,11 @@ export function CondizioniInput({ value, onChange }: { value: ConditionInput[]; 
         ))}
       </ol>
       {value.length < 20 && (
-        <button type="button" className="touch-44 inline-flex items-center self-start text-[12.5px] text-accent underline" onClick={() => onChange([...value, emptyCondition()])}>
+        <button
+          type="button"
+          className="touch-44 inline-flex items-center self-start text-[12.5px] text-accent underline"
+          onClick={() => onChange([...value, emptyCondition()])}
+        >
           {t("comitati.condizioni.aggiungi")}
         </button>
       )}

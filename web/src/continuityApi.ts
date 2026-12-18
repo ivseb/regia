@@ -42,7 +42,8 @@ export const continuityApi = {
   startBia: (capability: string) => call<BiaView>("POST", `${B}/bia`, { capability }),
   bia: (ref: string) => call<BiaView>("GET", `${B}/bia/${q(ref)}`),
   saveBia: (ref: string, b: BiaInput) => call<BiaView>("PUT", `${B}/bia/${q(ref)}`, b),
-  approveBia: (ref: string, comment?: string) => call<BiaView>("POST", `${B}/bia/${q(ref)}/approve`, comment ? { comment } : {}),
+  approveBia: (ref: string, comment?: string) =>
+    call<BiaView>("POST", `${B}/bia/${q(ref)}/approve`, comment ? { comment } : {}),
 
   application: (ref: string) => call<ApplicationContinuity>("GET", `${B}/applications/${q(ref)}`),
   capability: (ref: string) => call<CapabilityContinuity>("GET", `${B}/capabilities/${q(ref)}`),
@@ -58,4 +59,3 @@ export const continuityApi = {
   test: (ref: string) => call<TestView>("GET", `${B}/tests/${q(ref)}`),
   saveTest: (ref: string, t: TestInput) => call<TestView>("PUT", `${B}/tests/${q(ref)}`, t),
 };
-

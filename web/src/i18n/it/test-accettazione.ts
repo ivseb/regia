@@ -20,9 +20,11 @@ export default {
   "test.project.hint": "Serve per chiedere l'accettazione e per la matrice di tracciabilità del progetto.",
 
   "test.exit.title": "Criteri di uscita",
-  "test.exit.intro": "Quando si può dire che il ciclo è finito. Per chiedere l'accettazione devono essere tutti soddisfatti.",
+  "test.exit.intro":
+    "Quando si può dire che il ciclo è finito. Per chiedere l'accettazione devono essere tutti soddisfatti.",
   "test.exit.defaultsTitle": "Criteri di uscita predefiniti",
-  "test.exit.defaultsIntro": "Per ogni tipo di ciclo, i valori con cui si giudica un ciclo finito. Un ciclo può avere criteri suoi.",
+  "test.exit.defaultsIntro":
+    "Per ogni tipo di ciclo, i valori con cui si giudica un ciclo finito. Un ciclo può avere criteri suoi.",
   "test.exit.met": "Tutti i criteri sono soddisfatti.",
   "test.exit.unmet": "Ci sono criteri non soddisfatti.",
   "test.exit.metWithin": "I criteri sono soddisfatti entro le soglie tollerate.",
@@ -70,23 +72,35 @@ export default {
   "test.firma.back": "Torna al portale",
   "test.firma.loading": "Carico ciò che devi firmare…",
   "test.firma.acceptance": "Accettazione di un ciclo di test",
-  "test.firma.acceptanceIntroClosed": "Il team ti chiede di accettare il collaudo «{cycle}» del progetto {project}: le prove sono finite. Se il risultato ti sta bene, firma.",
-  "test.firma.acceptanceIntroOpen": "Il team ti chiede di accettare il collaudo «{cycle}» del progetto {project}. Le prove sono ancora aperte: quello che vedi è il risultato di oggi.",
+  "test.firma.acceptanceIntroClosed":
+    "Il team ti chiede di accettare il collaudo «{cycle}» del progetto {project}: le prove sono finite. Se il risultato ti sta bene, firma.",
+  "test.firma.acceptanceIntroOpen":
+    "Il team ti chiede di accettare il collaudo «{cycle}» del progetto {project}. Le prove sono ancora aperte: quello che vedi è il risultato di oggi.",
   "test.firma.sum.title": "Prima di firmare, guarda questi punti:",
-  "test.firma.sum.allGood": { one: "L'unica prova è passata e non ci sono difetti aperti.", other: "Tutte le {count} prove sono passate e non ci sono difetti aperti." },
+  "test.firma.sum.allGood": {
+    one: "L'unica prova è passata e non ci sono difetti aperti.",
+    other: "Tutte le {count} prove sono passate e non ci sono difetti aperti.",
+  },
   "test.firma.sum.failed": { one: "1 prova non è passata", other: "{count} prove non sono passate" },
   "test.firma.sum.notRun": { one: "1 prova non è stata fatta", other: "{count} prove non sono state fatte" },
   "test.firma.sum.grave": { one: "1 difetto grave è ancora aperto", other: "{count} difetti gravi sono ancora aperti" },
-  "test.firma.sum.other": { one: "1 difetto minore è ancora aperto", other: "{count} difetti minori sono ancora aperti" },
+  "test.firma.sum.other": {
+    one: "1 difetto minore è ancora aperto",
+    other: "{count} difetti minori sono ancora aperti",
+  },
   "test.firma.sum.exitNotMet": "Le soglie per accettare non sono rispettate: il team ti chiede di firmare lo stesso.",
   "test.firma.snapshot": "Dati fotografati il {date}, quando è stata chiesta la firma: si firma su questi.",
   "test.firma.asked": "Te lo chiede {by}, il {date}.",
   "test.firma.question": "Hai una domanda prima di decidere?",
   "test.firma.questionTo": "Scrivi a {email}",
-  "test.firma.changed": "Da allora i dati del ciclo sono cambiati (per esempio un caso eseguito di nuovo). Se vuoi decidere sui dati di adesso, respingi con una motivazione e chiedi di rifare la richiesta.",
-  "test.firma.ifSignAcc": "Accetti il collaudo: il progetto può andare avanti verso il rilascio. Il team riceve la tua firma.",
-  "test.firma.ifSignDoc": "Approvi questa versione del documento: diventa quella che vale. L'autore riceve la tua firma.",
-  "test.firma.ifReject": "Non accetti: il team riceve la tua nota e deve correggere prima di chiedertelo di nuovo. Scrivi la nota per respingere.",
+  "test.firma.changed":
+    "Da allora i dati del ciclo sono cambiati (per esempio un caso eseguito di nuovo). Se vuoi decidere sui dati di adesso, respingi con una motivazione e chiedi di rifare la richiesta.",
+  "test.firma.ifSignAcc":
+    "Accetti il collaudo: il progetto può andare avanti verso il rilascio. Il team riceve la tua firma.",
+  "test.firma.ifSignDoc":
+    "Approvi questa versione del documento: diventa quella che vale. L'autore riceve la tua firma.",
+  "test.firma.ifReject":
+    "Non accetti: il team riceve la tua nota e deve correggere prima di chiedertelo di nuovo. Scrivi la nota per respingere.",
   "test.firma.confirm.title": "Conferma",
   "test.firma.confirm.signAcc": "Confermi la firma del collaudo? Dopo non si torna indietro da qui.",
   "test.firma.confirm.signDoc": "Confermi l'approvazione di questa versione? Dopo non si torna indietro da qui.",
@@ -100,12 +114,15 @@ export default {
   "test.firma.decided.rejectedMine": "Hai respinto il {when}.",
   "test.firma.acceptanceIntroDecided": "Collaudo «{cycle}» del progetto {project}.",
   "test.firma.documentIntroDecided": "Versione {version} di «{title}».",
-  "test.firma.atSign.summary": "Al momento della firma ({when}): {met} criteri su {total} soddisfatti, {passed} casi su {cases} superati, difetti aperti: {defects}.",
-  "test.firma.atSign.none": "Questa decisione è precedente alla fotografia dei dati: quello che vedi sotto è il risultato di oggi.",
+  "test.firma.atSign.summary":
+    "Al momento della firma ({when}): {met} criteri su {total} soddisfatti, {passed} casi su {cases} superati, difetti aperti: {defects}.",
+  "test.firma.atSign.none":
+    "Questa decisione è precedente alla fotografia dei dati: quello che vedi sotto è il risultato di oggi.",
   "test.firma.decided.skipped": "La tua firma non serve più: la richiesta si è chiusa.",
   "test.firma.decided.note": "Nota: {note}",
   "test.firma.document": "Documento da approvare",
-  "test.firma.documentIntro": "Leggi la versione {version} di «{title}» e decidi. Vedi solo questa versione, non il resto dello spazio.",
+  "test.firma.documentIntro":
+    "Leggi la versione {version} di «{title}» e decidi. Vedi solo questa versione, non il resto dello spazio.",
   "test.firma.docMeta": "Versione {version}, di {author}.",
   "test.firma.cases": "Casi di test",
   "test.firma.casesHint": "L'ultimo esito di ogni caso del ciclo.",
@@ -138,7 +155,8 @@ export default {
   "test.sev.unknown": "Non indicato",
 
   "test.gate.name": "UAT firmato",
-  "test.gate.help": "Il rilascio passa solo se per l'applicazione e la versione c'è un ciclo di accettazione firmato dal business.",
+  "test.gate.help":
+    "Il rilascio passa solo se per l'applicazione e la versione c'è un ciclo di accettazione firmato dal business.",
   "test.gate.kinds": "Cicli che valgono come accettazione",
 
   "test.storia.acceptance_requested": "ha chiesto l'accettazione del ciclo «{cycle}»",

@@ -41,8 +41,21 @@ export type OpItem = {
   deduplicated?: boolean;
 };
 
-export type OpsFilters = { status?: string; kind?: string; service?: string; application?: string; finding?: string; q?: string; limit?: number; offset?: number };
-export type OpsList = { items: OpItem[]; total: number; counts: Record<"all" | "active" | "succeeded" | "failed" | "stopped", number> };
+export type OpsFilters = {
+  status?: string;
+  kind?: string;
+  service?: string;
+  application?: string;
+  finding?: string;
+  q?: string;
+  limit?: number;
+  offset?: number;
+};
+export type OpsList = {
+  items: OpItem[];
+  total: number;
+  counts: Record<"all" | "active" | "succeeded" | "failed" | "stopped", number>;
+};
 
 export type Availability = {
   kind: OpKind;
@@ -57,7 +70,15 @@ export type Availability = {
 
 export type ShaView = { sha: string; note: string; approved_by: string | null; approved_at: string };
 /** Lo stato del file in un repository: missing se il file non c'è (o il repository non si vede); error se non si è letto. */
-export type FileView = { service_id: string; service: string; sha: string; error: string; missing?: boolean; checked_at: string; approved: boolean };
+export type FileView = {
+  service_id: string;
+  service: string;
+  sha: string;
+  error: string;
+  missing?: boolean;
+  checked_at: string;
+  approved: boolean;
+};
 export type ActionView = {
   id: string;
   kind: OpKind;
@@ -103,10 +124,19 @@ export type ActionInput = {
   remove_trigger_token?: boolean;
 };
 /** «update»: solo per renovate, l'id di un aggiornamento in attesa di approvazione (senza: cerca aggiornamenti sul servizio). */
-export type RequestInput = { kind: OpKind; service?: string; finding?: string; environment?: string; update?: string; branch?: string };
+export type RequestInput = {
+  kind: OpKind;
+  service?: string;
+  finding?: string;
+  environment?: string;
+  update?: string;
+  branch?: string;
+};
 
 function qs(f: Record<string, string | number | undefined>): string {
-  const p = Object.entries(f).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => `${k}=${q(String(v))}`);
+  const p = Object.entries(f)
+    .filter(([, v]) => v !== undefined && v !== "")
+    .map(([k, v]) => `${k}=${q(String(v))}`);
   return p.length ? `?${p.join("&")}` : "";
 }
 
@@ -117,7 +147,8 @@ export const opsApi = {
   createAction: (a: ActionInput) => call<ActionView>("POST", `${O}/catalog`, a),
   updateAction: (id: string, a: ActionInput) => call<ActionView>("PATCH", `${O}/catalog/${q(id)}`, a),
   check: (id: string) => call<ActionView>("POST", `${O}/catalog/${q(id)}/check`),
-  approve: (id: string, sha: string, note: string) => call<ActionView>("POST", `${O}/catalog/${q(id)}/approve`, { sha, note }),
+  approve: (id: string, sha: string, note: string) =>
+    call<ActionView>("POST", `${O}/catalog/${q(id)}/approve`, { sha, note }),
   revoke: (id: string, sha: string) => call<ActionView>("POST", `${O}/catalog/${q(id)}/revoke`, { sha }),
   saveSettings: (s: Limiti) => call<Settings>("PUT", `${O}/settings`, s),
   availability: (r: RequestInput) => call<Availability>("GET", `${O}/availability${qs(r)}`),

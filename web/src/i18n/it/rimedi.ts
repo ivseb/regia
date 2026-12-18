@@ -5,10 +5,12 @@ import type { Source } from "../types";
 export default {
   "rimedi.avviso.leggi": "Leggi l'avviso",
   "rimedi.avviso.leggi_n": "Avviso {n}",
-  "rimedi.avviso.senza_descrizione": "Lo scanner non ha riportato una descrizione: l'avviso originale dice di cosa si tratta.",
+  "rimedi.avviso.senza_descrizione":
+    "Lo scanner non ha riportato una descrizione: l'avviso originale dice di cosa si tratta.",
 
   // Il pulsante «Prepara la correzione» spento: perché e dove si sblocca.
-  "rimedi.op.spento.none": "Azione non ancora approvata per questa applicazione: nessuna azione configurata per il suo servizio.",
+  "rimedi.op.spento.none":
+    "Azione non ancora approvata per questa applicazione: nessuna azione configurata per il suo servizio.",
   "rimedi.op.sblocca.prepara": "Vai in «Prepara le vulnerabilità»",
   "rimedi.op.sblocca.azioni": "Vai alle azioni consentite",
   // Raggruppare l'elenco «Da correggere» per rimedio (pages/vulnerabilita/Rimedi.tsx).
@@ -20,9 +22,12 @@ export default {
   "rimedi.percorso.transitiva": "Transitiva, portata da",
   "rimedi.percorso.no_sbom": "Percorso non disponibile: nessuno SBOM del servizio contiene questo pacchetto.",
   "rimedi.percorso.no_graph": "Percorso non disponibile: lo SBOM non riporta le dipendenze.",
-  "rimedi.percorso.not_reachable": "Percorso non disponibile: dallo SBOM il pacchetto non risulta raggiungibile dal servizio.",
-  "rimedi.percorso.serve": "Servirebbe che la pipeline inviasse lo SBOM con le dipendenze (CycloneDX «dependencies», SPDX «relationships»): gli SBOM già ricevuti non le contengono.",
-  "rimedi.ambito.development": "Lo SBOM lo segna come dipendenza di sviluppo: potrebbe non finire nel prodotto. Verificalo.",
+  "rimedi.percorso.not_reachable":
+    "Percorso non disponibile: dallo SBOM il pacchetto non risulta raggiungibile dal servizio.",
+  "rimedi.percorso.serve":
+    "Servirebbe che la pipeline inviasse lo SBOM con le dipendenze (CycloneDX «dependencies», SPDX «relationships»): gli SBOM già ricevuti non le contengono.",
+  "rimedi.ambito.development":
+    "Lo SBOM lo segna come dipendenza di sviluppo: potrebbe non finire nel prodotto. Verificalo.",
   "rimedi.ambito.excluded": "Lo SBOM lo segna come escluso dal prodotto. Verificalo.",
   "rimedi.ambito.optional": "Lo SBOM lo segna come opzionale: potrebbe non servire a runtime. Verificalo.",
 } satisfies Source;

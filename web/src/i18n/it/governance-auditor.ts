@@ -16,7 +16,8 @@ export default {
   "governance.auditor.box_title": "Audit su questo controllo",
   "governance.auditor.box_work": "Apri lo spazio dell'auditor",
   "governance.auditor.cancel": "Annulla",
-  "governance.auditor.close_confirm": "Chiudere l'incarico? Non si potranno più aggiungere campioni, richieste e rilievi.",
+  "governance.auditor.close_confirm":
+    "Chiudere l'incarico? Non si potranno più aggiungere campioni, richieste e rilievi.",
   "governance.auditor.close_engagement": "Chiudi l'incarico",
   "governance.auditor.close_note": "Perché chiudi il rilievo",
   "governance.auditor.closed": "chiuso",
@@ -31,7 +32,8 @@ export default {
   "governance.auditor.controls_title": "Controlli del perimetro",
   "governance.auditor.ctl_counts": "{samples} campioni · {requests} richieste aperte · {findings} rilievi aperti",
   "governance.auditor.ctl_owner": "Responsabile: {name}",
-  "governance.auditor.empty_can": "Non c'è ancora nessun incarico. Apri un incarico per scegliere il perimetro (norma o controlli) e il periodo da esaminare.",
+  "governance.auditor.empty_can":
+    "Non c'è ancora nessun incarico. Apri un incarico per scegliere il perimetro (norma o controlli) e il periodo da esaminare.",
   "governance.auditor.empty_read": "Non c'è ancora nessun incarico di audit.",
   "governance.auditor.engagement": "Incarico",
   "governance.auditor.finding_close": "Chiudi il rilievo",
@@ -51,7 +53,8 @@ export default {
   },
   "governance.auditor.new_apps": "Applicazioni (facoltative)",
   "governance.auditor.new_controls": "Controlli (facoltativi)",
-  "governance.auditor.new_controls_help": "Senza controlli scelti, il perimetro sono tutti i controlli della norma (o tutti i controlli).",
+  "governance.auditor.new_controls_help":
+    "Senza controlli scelti, il perimetro sono tutti i controlli della norma (o tutti i controlli).",
   "governance.auditor.new_create": "Apri l'incarico",
   "governance.auditor.new_framework": "Norma",
   "governance.auditor.new_framework_all": "Tutte le norme",
@@ -101,7 +104,8 @@ export default {
   "governance.auditor.sample_counts": "{ok} conformi, {ko} non conformi, {unclear} da chiarire, {pending} da valutare",
   "governance.auditor.sample_draw": "Estrai il campione",
   "governance.auditor.sample_drawn": "Estratto da {name} il {date}, evidenze valide dal {from} al {to}.",
-  "governance.auditor.sample_help": "Le evidenze del controllo nel periodo dell'incarico, estratte a caso. Lo stesso seme dà sempre lo stesso campione.",
+  "governance.auditor.sample_help":
+    "Le evidenze del controllo nel periodo dell'incarico, estratte a caso. Lo stesso seme dà sempre lo stesso campione.",
   "governance.auditor.sample_section": "Campione di evidenze",
   "governance.auditor.sample_seed": "Seme {seed}",
   "governance.auditor.sample_seed_auto": "automatico",

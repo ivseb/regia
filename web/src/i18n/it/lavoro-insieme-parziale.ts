@@ -2,5 +2,6 @@
 import type { Source } from "../types";
 
 export default {
-  "lavoro.insiemeParziale.storia": "l'approvazione del budget ha coperto {covered}; la richiesta aspetta ancora {remaining}",
+  "lavoro.insiemeParziale.storia":
+    "l'approvazione del budget ha coperto {covered}; la richiesta aspetta ancora {remaining}",
 } satisfies Source;

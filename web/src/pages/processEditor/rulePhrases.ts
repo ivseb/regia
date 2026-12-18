@@ -26,7 +26,8 @@ export const SENTENCE_ACTIONS = [
   "register_in_portfolio",
 ] as const;
 export type SentenceAction = (typeof SENTENCE_ACTIONS)[number];
-export const isSentence = (kind: string): kind is SentenceAction => (SENTENCE_ACTIONS as readonly string[]).includes(kind);
+export const isSentence = (kind: string): kind is SentenceAction =>
+  (SENTENCE_ACTIONS as readonly string[]).includes(kind);
 
 /** Elementi che hanno un elemento collegato (la richiesta e il suo progetto): per loro valgono l'evento «linked:» e le azioni sul collegato. */
 export const LINKED_TYPES = ["business_request", "project"] as const;
@@ -42,8 +43,10 @@ export const actionFits = (kind: string, typeKey: string | undefined): boolean =
   return !only || !typeKey || only.includes(typeKey);
 };
 /** Il nome dell'azione nel menu. */
-export const actionTypeKey = (kind: string): Key => (isNewKind(kind) ? (`regole.tipo.${kind}` as Key) : (`configurazione.regole.tipo.${kind}` as Key));
-const isNewKind = (kind: string) => kind === "create_project" || kind === "set_linked_phase" || kind === "register_in_portfolio";
+export const actionTypeKey = (kind: string): Key =>
+  isNewKind(kind) ? (`regole.tipo.${kind}` as Key) : (`configurazione.regole.tipo.${kind}` as Key);
+const isNewKind = (kind: string) =>
+  kind === "create_project" || kind === "set_linked_phase" || kind === "register_in_portfolio";
 
 export type RuleRefs = {
   reviewTypes: { key: string; name: string; scope: string }[];
@@ -184,7 +187,8 @@ function dateName(t: T, key: string, names: Names): string {
   return key;
 }
 
-const nameOf = (list: NamedKey[] | undefined, key: string | undefined, none: string) => (key ? (list?.find((x) => x.key === key)?.name ?? key) : none);
+const nameOf = (list: NamedKey[] | undefined, key: string | undefined, none: string) =>
+  key ? (list?.find((x) => x.key === key)?.name ?? key) : none;
 
 /** Il nome di ciò che l'evento «linked:» aspetta: il significato o la categoria in parole, la fase com'è scritta. */
 export function linkedValueName(t: T, ev: Extract<RuleEvent, { kind: "linked" }>): string {
@@ -214,7 +218,9 @@ export function eventPhrase(t: T, on: string, names: Names = {}): string {
     case "review":
       return ev.review === "*"
         ? t("configurazione.regole.evento.valutazioneQualsiasi")
-        : t("configurazione.regole.evento.valutazione", { review: names.reviewTypes?.find((x) => x.key === ev.review)?.name ?? ev.review });
+        : t("configurazione.regole.evento.valutazione", {
+            review: names.reviewTypes?.find((x) => x.key === ev.review)?.name ?? ev.review,
+          });
     case "at": {
       const date = dateName(t, ev.date, names);
       if (ev.offset < 0) return t("configurazione.regole.evento.atPrima", { count: -ev.offset, date });
@@ -222,7 +228,9 @@ export function eventPhrase(t: T, on: string, names: Names = {}): string {
       return t("configurazione.regole.evento.atGiorno", { date });
     }
     case "every":
-      return ev.weekday ? t("configurazione.regole.evento.everyWeek", { day: t(WEEKDAYS[ev.weekday - 1]) }) : t("configurazione.regole.evento.everyDay");
+      return ev.weekday
+        ? t("configurazione.regole.evento.everyWeek", { day: t(WEEKDAYS[ev.weekday - 1]) })
+        : t("configurazione.regole.evento.everyDay");
     case "linked":
       return t(`regole.evento.collegato.${ev.mode}`, { value: linkedValueName(t, ev) });
   }
@@ -240,7 +248,13 @@ export function changeFacts(t: T, on: string, facts: FactInfo[], names: Names = 
   const name = base?.name ?? fieldName(t, ev.field, names);
   const out: FactInfo[] = [];
   if (!base) out.push({ key: ev.field, name, kind: "text", source: ev.field === "titolo" ? "base" : "campo" });
-  out.push({ key: `prima.${ev.field}`, name: t("configurazione.regole.evento.prima", { name }), kind: base?.kind ?? "text", values: base?.values, source: base?.source ?? "campo" });
+  out.push({
+    key: `prima.${ev.field}`,
+    name: t("configurazione.regole.evento.prima", { name }),
+    kind: base?.kind ?? "text",
+    values: base?.values,
+    source: base?.source ?? "campo",
+  });
   return out;
 }
 
@@ -275,16 +289,25 @@ export function actionPhrase(t: T, a: RuleAction, refs: RuleRefs, names: Names =
     case "open_review": {
       const rt = refs.reviewTypes.find((x) => x.key === a.ref);
       const name = rt?.name ?? (a.ref || none);
-      if (when && rt?.scope === "work_package") return t("valutazioni.progetto.regole.open_reviewWp", { name, condition: when });
-      return when ? t("configurazione.regole.azione.open_reviewImpatti", { name, condition: when }) : t("configurazione.regole.azione.open_review", { name });
+      if (when && rt?.scope === "work_package")
+        return t("valutazioni.progetto.regole.open_reviewWp", { name, condition: when });
+      return when
+        ? t("configurazione.regole.azione.open_reviewImpatti", { name, condition: when })
+        : t("configurazione.regole.azione.open_review", { name });
     }
     case "apply_baseline": {
       const name = refs.catalogs.find((x) => x.key === a.ref)?.name ?? (a.ref || none);
-      return when ? t("configurazione.regole.azione.apply_baselineImpatti", { name, condition: when }) : t("configurazione.regole.azione.apply_baseline", { name });
+      return when
+        ? t("configurazione.regole.azione.apply_baselineImpatti", { name, condition: when })
+        : t("configurazione.regole.azione.apply_baseline", { name });
     }
     case "assign_role": {
       const role = names.roles?.find((r) => r.key === a.role)?.name ?? (a.role || none);
-      const who = a.group ? t("configurazione.regole.chi.gruppo", { name: a.group }) : a.member ? t("configurazione.regole.chi.membro") : none;
+      const who = a.group
+        ? t("configurazione.regole.chi.gruppo", { name: a.group })
+        : a.member
+          ? t("configurazione.regole.chi.membro")
+          : none;
       return t("configurazione.regole.azione.assign_role", { role, who });
     }
     case "set_field": {
@@ -307,9 +330,16 @@ export function actionPhrase(t: T, a: RuleAction, refs: RuleRefs, names: Names =
         type: nameOf(names.types, p.type, none),
         title: excerpt(p.title),
         relation: nameOf(names.relations, p.relation, none),
-        where: p.space ? " " + t("configurazione.regole.azione.nelloSpazio", { space: nameOf(names.spaces, p.space, none) }) : "",
+        where: p.space
+          ? " " + t("configurazione.regole.azione.nelloSpazio", { space: nameOf(names.spaces, p.space, none) })
+          : "",
       };
-      return t(p.direction === "in" ? "configurazione.regole.azione.create_linkedIn" : "configurazione.regole.azione.create_linked", args);
+      return t(
+        p.direction === "in"
+          ? "configurazione.regole.azione.create_linkedIn"
+          : "configurazione.regole.azione.create_linked",
+        args,
+      );
     }
     case "webhook":
       return t("configurazione.regole.azione.webhook", { name: p.webhook || none });
@@ -318,26 +348,52 @@ export function actionPhrase(t: T, a: RuleAction, refs: RuleRefs, names: Names =
     case "register_in_portfolio":
       return t("regole.azione.register_in_portfolio");
     case "set_linked_phase":
-      return t(p.phase?.startsWith("significato:") ? "regole.azione.set_linked_phaseSignificato" : "regole.azione.set_linked_phase", { phase: p.phase ? phaseRefName(t, p.phase) : none });
+      return t(
+        p.phase?.startsWith("significato:")
+          ? "regole.azione.set_linked_phaseSignificato"
+          : "regole.azione.set_linked_phase",
+        { phase: p.phase ? phaseRefName(t, p.phase) : none },
+      );
     case "set_phase": {
       const phase = p.phase || none;
-      return p.comment?.trim() ? t("configurazione.regole.azione.set_phaseMotivo", { phase, comment: excerpt(p.comment) }) : t("configurazione.regole.azione.set_phase", { phase });
+      return p.comment?.trim()
+        ? t("configurazione.regole.azione.set_phaseMotivo", { phase, comment: excerpt(p.comment) })
+        : t("configurazione.regole.azione.set_phase", { phase });
     }
   }
-  return t("configurazione.regole.azione.altra", { name: (names.schemas?.find((s) => s.kind === a.kind)?.name ?? a.kind).toLowerCase() });
+  return t("configurazione.regole.azione.altra", {
+    name: (names.schemas?.find((s) => s.kind === a.kind)?.name ?? a.kind).toLowerCase(),
+  });
 }
 
 /** La regola intera in una frase. Le regole periodiche iniziano con «Ogni giorno…», le altre con «Quando…». */
-export function ruleSentence(t: T, r: Pick<Rule, "on" | "when" | "actions">, refs: RuleRefs, names: Names = {}): string {
+export function ruleSentence(
+  t: T,
+  r: Pick<Rule, "on" | "when" | "actions">,
+  refs: RuleRefs,
+  names: Names = {},
+): string {
   const ev = parseEvent(r.on);
   const event = eventPhrase(t, r.on, names);
-  const actions = r.actions.length ? r.actions.map((a) => actionPhrase(t, a, refs, names)).join(", ") : t("configurazione.regole.nessunaAzione");
+  const actions = r.actions.length
+    ? r.actions.map((a) => actionPhrase(t, a, refs, names)).join(", ")
+    : t("configurazione.regole.nessunaAzione");
   let facts = names.facts;
-  if (ev.kind === "change") facts = { ...facts, [`prima.${ev.field}`]: t("configurazione.regole.evento.prima", { name: facts?.[ev.field] ?? fieldName(t, ev.field, names) }) };
+  if (ev.kind === "change")
+    facts = {
+      ...facts,
+      [`prima.${ev.field}`]: t("configurazione.regole.evento.prima", {
+        name: facts?.[ev.field] ?? fieldName(t, ev.field, names),
+      }),
+    };
   const when = r.when?.trim() ? describeCondition(r.when, facts) : "";
   if (ev.kind === "every") {
     const Event = event.charAt(0).toUpperCase() + event.slice(1);
-    return when ? t("configurazione.regole.frasePeriodicaSe", { event: Event, condition: when, actions }) : t("configurazione.regole.frasePeriodica", { event: Event, actions });
+    return when
+      ? t("configurazione.regole.frasePeriodicaSe", { event: Event, condition: when, actions })
+      : t("configurazione.regole.frasePeriodica", { event: Event, actions });
   }
-  return when ? t("configurazione.regole.fraseSe", { event, condition: when, actions }) : t("configurazione.regole.frase", { event, actions });
+  return when
+    ? t("configurazione.regole.fraseSe", { event, condition: when, actions })
+    : t("configurazione.regole.frase", { event, actions });
 }

@@ -7,7 +7,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Select } from "../../select";
 import { ErrorNote, Loading, SectionTitle, date, useBozzaModulo } from "../../ui";
 import { useT } from "../../i18n/react";
-import { continuityApi, fmtMinutes, gridComplete, proposeBia, type BiaInput, type BiaView, type Impacts } from "../../continuityApi";
+import {
+  continuityApi,
+  fmtMinutes,
+  gridComplete,
+  proposeBia,
+  type BiaInput,
+  type BiaView,
+  type Impacts,
+} from "../../continuityApi";
 import { DurationInput, Minutes, OkMark } from "./ui";
 import { ChiPuoFarlo } from "../ChiPuoFarlo";
 
@@ -19,7 +27,18 @@ export function BiaSection({ refKey }: { refKey: string }) {
   return <BiaEditor key={stamp(q.data)} view={q.data} refKey={refKey} />;
 }
 
-const stamp = (v: BiaView) => JSON.stringify([v.state, v.impacts, v.critical, v.critical_reason, v.mtpd_minutes, v.rto_minutes, v.rpo_minutes, v.notes, v.versions.length]);
+const stamp = (v: BiaView) =>
+  JSON.stringify([
+    v.state,
+    v.impacts,
+    v.critical,
+    v.critical_reason,
+    v.mtpd_minutes,
+    v.rto_minutes,
+    v.rpo_minutes,
+    v.notes,
+    v.versions.length,
+  ]);
 
 type Draft = {
   impacts: Impacts;
@@ -60,21 +79,35 @@ function BiaEditor({ view, refKey }: { view: BiaView; refKey: string }) {
   const qc = useQueryClient();
   // La griglia scritta resta cambiando scheda o pagina (bozza nella sessione); uscendo dalla pagina con
   // modifiche si chiede conferma (useBozzaModulo).
-  const bozza = useBozzaModulo<Draft>(fromView(view), view.can.edit ? `bia.${refKey}` : null, { modificato: (x) => Object.keys(changes(view, x)).length > 0 });
+  const bozza = useBozzaModulo<Draft>(fromView(view), view.can.edit ? `bia.${refKey}` : null, {
+    modificato: (x) => Object.keys(changes(view, x)).length > 0,
+  });
   const d = bozza.draft;
   const setD = bozza.setDraft;
   const edit = view.can.edit;
   const cfg = view.config;
   const horizons = useMemo(() => [...cfg.horizons].sort((a, b) => a.minutes - b.minutes), [cfg.horizons]);
-  const proposal = useMemo(() => (edit ? proposeBia(cfg, d.impacts) : (view.proposal ?? proposeBia(cfg, d.impacts))), [edit, cfg, d.impacts, view.proposal]);
+  const proposal = useMemo(
+    () => (edit ? proposeBia(cfg, d.impacts) : (view.proposal ?? proposeBia(cfg, d.impacts))),
+    [edit, cfg, d.impacts, view.proposal],
+  );
   const diff = changes(view, d);
   const dirty = Object.keys(diff).length > 0;
   const done = (v: BiaView) => {
     qc.setQueryData(["continuity", "bia", refKey], v);
-    void qc.invalidateQueries({ queryKey: ["continuity"], predicate: (x) => x.queryKey[1] !== "bia" || x.queryKey[2] !== refKey });
+    void qc.invalidateQueries({
+      queryKey: ["continuity"],
+      predicate: (x) => x.queryKey[1] !== "bia" || x.queryKey[2] !== refKey,
+    });
     void qc.invalidateQueries({ queryKey: ["element", refKey] });
   };
-  const save = useMutation({ mutationFn: () => continuityApi.saveBia(refKey, diff), onSuccess: (v) => { bozza.discard(); done(v); } });
+  const save = useMutation({
+    mutationFn: () => continuityApi.saveBia(refKey, diff),
+    onSuccess: (v) => {
+      bozza.discard();
+      done(v);
+    },
+  });
   const approve = useMutation({ mutationFn: () => continuityApi.approveBia(refKey), onSuccess: done });
   const setLevel = (cat: string, hor: string, v: string) =>
     setD((x) => {
@@ -105,7 +138,9 @@ function BiaEditor({ view, refKey }: { view: BiaView; refKey: string }) {
         </Link>
         {/* Il titolare: chi l'ha avviata (seconda verifica per compiti, ondata B). */}
         <span className="ml-4 text-muted">{t("ondata2.b.bia.titolare")} </span>
-        <span data-testid="bia-titolare">{view.owner ?? <span className="text-muted">{t("ondata2.b.bia.nessunTitolare")}</span>}</span>
+        <span data-testid="bia-titolare">
+          {view.owner ?? <span className="text-muted">{t("ondata2.b.bia.nessunTitolare")}</span>}
+        </span>
       </p>
       {view.config_changed && (
         <p role="status" className="m-0 border-l-4 border-flag pl-3 text-[13px]">
@@ -114,11 +149,20 @@ function BiaEditor({ view, refKey }: { view: BiaView; refKey: string }) {
       )}
       {!edit && <p className="m-0 text-[12.5px] text-muted">{t("continuita.biaSection.readOnly")}</p>}
       {/* Chi approva, per chi non può: la BIA non resta ferma senza che si sappia a chi chiedere. */}
-      {view.can.conflict && view.state_category === "in_progress" && <p className="text-sm text-flag">{t("progetti.governance.bia")}</p>}
-      {!view.can.approve && view.state_category !== "done" && <ChiPuoFarlo perm="continuity.approve" what={t("chifacosa.what.biaApprove")} />}
+      {view.can.conflict && view.state_category === "in_progress" && (
+        <p className="text-sm text-flag">{t("progetti.governance.bia")}</p>
+      )}
+      {!view.can.approve && view.state_category !== "done" && (
+        <ChiPuoFarlo perm="continuity.approve" what={t("chifacosa.what.biaApprove")} />
+      )}
 
       {/* Griglia: sul telefono scorre dentro il suo riquadro, non la pagina. */}
-      <div className="max-w-full overflow-x-auto border border-hair" role="region" aria-label={t("continuita.biaSection.grid")} tabIndex={0}>
+      <div
+        className="max-w-full overflow-x-auto border border-hair"
+        role="region"
+        aria-label={t("continuita.biaSection.grid")}
+        tabIndex={0}
+      >
         <table className="w-full min-w-[560px] border-collapse text-[12.5px]">
           <caption className="sr-only">{t("continuita.biaSection.gridCaption")}</caption>
           <thead>
@@ -140,7 +184,9 @@ function BiaEditor({ view, refKey }: { view: BiaView; refKey: string }) {
                 <th scope="row" className="sticky left-0 z-[1] bg-bg px-2 py-1.5 text-left align-top font-medium">
                   {c.name}
                   <span className="block text-[11px] font-normal text-muted">
-                    {t("continuita.biaSection.intolerableFrom", { label: c.levels.find((l) => l.value === c.intolerable)?.label ?? String(c.intolerable) })}
+                    {t("continuita.biaSection.intolerableFrom", {
+                      label: c.levels.find((l) => l.value === c.intolerable)?.label ?? String(c.intolerable),
+                    })}
                   </span>
                 </th>
                 {horizons.map((h) => {
@@ -149,7 +195,10 @@ function BiaEditor({ view, refKey }: { view: BiaView; refKey: string }) {
                   const first = proposal.category === c.key && proposal.horizon === h.key;
                   const label = c.levels.find((l) => l.value === v)?.label;
                   return (
-                    <td key={h.key} className={`px-1.5 py-1 align-top ${hot ? "bg-sel" : ""} ${first ? "outline-2 -outline-offset-2 outline-danger" : ""}`}>
+                    <td
+                      key={h.key}
+                      className={`px-1.5 py-1 align-top ${hot ? "bg-sel" : ""} ${first ? "outline-2 -outline-offset-2 outline-danger" : ""}`}
+                    >
                       {edit ? (
                         <Select
                           className={`field w-full min-w-[7.5rem] py-1 ${hot ? "font-semibold" : ""}`}
@@ -165,7 +214,9 @@ function BiaEditor({ view, refKey }: { view: BiaView; refKey: string }) {
                           ))}
                         </Select>
                       ) : (
-                        <span className={hot ? "font-semibold text-danger" : ""}>{v == null ? "—" : `${v} · ${label ?? ""}`}</span>
+                        <span className={hot ? "font-semibold text-danger" : ""}>
+                          {v == null ? "—" : `${v} · ${label ?? ""}`}
+                        </span>
                       )}
                     </td>
                   );
@@ -194,9 +245,11 @@ function BiaEditor({ view, refKey }: { view: BiaView; refKey: string }) {
           </dl>
           <p className="m-0 text-[12.5px] text-muted">
             {proposal.category
-              ? t("continuita.biaSection.reason", { category: catName(proposal.category), horizon: horName(proposal.horizon) })
-              : t("continuita.biaSection.reasonNone")}
-            {" "}
+              ? t("continuita.biaSection.reason", {
+                  category: catName(proposal.category),
+                  horizon: horName(proposal.horizon),
+                })
+              : t("continuita.biaSection.reasonNone")}{" "}
             {proposal.critical
               ? t("continuita.biaSection.reasonCritical", { limit: fmtMinutes(cfg.critical_mtpd_minutes) })
               : t("continuita.biaSection.reasonNotCritical", { limit: fmtMinutes(cfg.critical_mtpd_minutes) })}
@@ -205,7 +258,14 @@ function BiaEditor({ view, refKey }: { view: BiaView; refKey: string }) {
             <button
               type="button"
               className="btn self-start"
-              onClick={() => setD((x) => ({ ...x, mtpd_minutes: proposal.mtpd_minutes, rto_minutes: proposal.rto_minutes, critical: proposal.critical }))}
+              onClick={() =>
+                setD((x) => ({
+                  ...x,
+                  mtpd_minutes: proposal.mtpd_minutes,
+                  rto_minutes: proposal.rto_minutes,
+                  critical: proposal.critical,
+                }))
+              }
             >
               {t("continuita.biaSection.useProposal")}
             </button>
@@ -216,9 +276,24 @@ function BiaEditor({ view, refKey }: { view: BiaView; refKey: string }) {
         <div className="flex flex-col gap-3">
           <span className="label">{t("continuita.biaSection.chosen")}</span>
           <div className="flex flex-wrap gap-4">
-            <DurationInput label={t("continuita.field.mtpd")} value={d.mtpd_minutes} disabled={!edit} onChange={(m) => setD((x) => ({ ...x, mtpd_minutes: m }))} />
-            <DurationInput label={t("continuita.field.rto")} value={d.rto_minutes} disabled={!edit} onChange={(m) => setD((x) => ({ ...x, rto_minutes: m }))} />
-            <DurationInput label={t("continuita.field.rpo")} value={d.rpo_minutes} disabled={!edit} onChange={(m) => setD((x) => ({ ...x, rpo_minutes: m }))} />
+            <DurationInput
+              label={t("continuita.field.mtpd")}
+              value={d.mtpd_minutes}
+              disabled={!edit}
+              onChange={(m) => setD((x) => ({ ...x, mtpd_minutes: m }))}
+            />
+            <DurationInput
+              label={t("continuita.field.rto")}
+              value={d.rto_minutes}
+              disabled={!edit}
+              onChange={(m) => setD((x) => ({ ...x, rto_minutes: m }))}
+            />
+            <DurationInput
+              label={t("continuita.field.rpo")}
+              value={d.rpo_minutes}
+              disabled={!edit}
+              onChange={(m) => setD((x) => ({ ...x, rpo_minutes: m }))}
+            />
           </div>
           {d.mtpd_minutes != null && d.rto_minutes != null && d.rto_minutes > d.mtpd_minutes && (
             <p className="m-0 text-[12.5px] text-flag">{t("continuita.biaSection.rtoOverMtpd")}</p>
@@ -226,13 +301,21 @@ function BiaEditor({ view, refKey }: { view: BiaView; refKey: string }) {
           <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
             <legend className="label mb-1">{t("continuita.biaSection.criticalQuestion")}</legend>
             <div className="flex flex-wrap gap-4 text-[13px]">
-              {([
-                [true, t("continuita.common.yes")],
-                [false, t("continuita.common.no")],
-                [null, t("continuita.biaSection.undecided")],
-              ] as const).map(([val, label]) => (
+              {(
+                [
+                  [true, t("continuita.common.yes")],
+                  [false, t("continuita.common.no")],
+                  [null, t("continuita.biaSection.undecided")],
+                ] as const
+              ).map(([val, label]) => (
                 <label key={String(val)} className="flex min-h-[32px] items-center gap-1.5">
-                  <input type="radio" name={`critica-${view.id}`} checked={d.critical === val} disabled={!edit} onChange={() => setD((x) => ({ ...x, critical: val }))} />
+                  <input
+                    type="radio"
+                    name={`critica-${view.id}`}
+                    checked={d.critical === val}
+                    disabled={!edit}
+                    onChange={() => setD((x) => ({ ...x, critical: val }))}
+                  />
                   {label}
                 </label>
               ))}
@@ -243,14 +326,24 @@ function BiaEditor({ view, refKey }: { view: BiaView; refKey: string }) {
           </fieldset>
           <label className="flex flex-col gap-1">
             <span className="label">{t("continuita.biaSection.criticalReason")}</span>
-            <textarea className="field min-h-16" value={d.critical_reason} disabled={!edit} onChange={(e) => setD((x) => ({ ...x, critical_reason: e.target.value }))} />
+            <textarea
+              className="field min-h-16"
+              value={d.critical_reason}
+              disabled={!edit}
+              onChange={(e) => setD((x) => ({ ...x, critical_reason: e.target.value }))}
+            />
           </label>
         </div>
       </div>
 
       <label className="flex flex-col gap-1">
         <span className="label">{t("continuita.biaSection.notes")}</span>
-        <textarea className="field min-h-20" value={d.notes} disabled={!edit} onChange={(e) => setD((x) => ({ ...x, notes: e.target.value }))} />
+        <textarea
+          className="field min-h-20"
+          value={d.notes}
+          disabled={!edit}
+          onChange={(e) => setD((x) => ({ ...x, notes: e.target.value }))}
+        />
       </label>
 
       {(edit || view.can.approve) && (
@@ -258,7 +351,12 @@ function BiaEditor({ view, refKey }: { view: BiaView; refKey: string }) {
           {!complete && <p className="m-0 text-[12.5px] text-muted">{t("continuita.biaSection.incomplete")}</p>}
           <div className="flex flex-wrap gap-2">
             {edit && (
-              <button type="button" className="btn btn-primary min-h-[44px]" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
+              <button
+                type="button"
+                className="btn btn-primary min-h-[44px]"
+                disabled={!dirty || save.isPending}
+                onClick={() => save.mutate()}
+              >
                 {save.isPending ? t("continuita.common.saving") : t("continuita.common.save")}
               </button>
             )}
@@ -295,7 +393,11 @@ function BiaEditor({ view, refKey }: { view: BiaView; refKey: string }) {
               rto: fmtMinutes(view.approved.rto_minutes),
               rpo: fmtMinutes(view.approved.rpo_minutes),
             })}
-            {view.approved.critical && <span className="ml-2 border border-flag px-1 text-[10.5px] font-semibold text-flag">{t("continuita.bia.critical")}</span>}
+            {view.approved.critical && (
+              <span className="ml-2 border border-flag px-1 text-[10.5px] font-semibold text-flag">
+                {t("continuita.bia.critical")}
+              </span>
+            )}
           </p>
         ) : (
           <p className="m-0 text-[13px] text-muted">{t("continuita.biaSection.neverApproved")}</p>
@@ -303,16 +405,25 @@ function BiaEditor({ view, refKey }: { view: BiaView; refKey: string }) {
         {view.versions.length > 0 && (
           <ul className="m-0 flex list-none flex-col p-0">
             {view.versions.map((v) => (
-              <li key={v.version} className="flex flex-wrap items-baseline gap-x-3 border-b border-hair py-1.5 text-[12.5px]">
+              <li
+                key={v.version}
+                className="flex flex-wrap items-baseline gap-x-3 border-b border-hair py-1.5 text-[12.5px]"
+              >
                 <span className="font-mono font-semibold tabular">v{v.version}</span>
                 <span className="text-muted">
                   {date(v.at)} · {v.by ?? "—"}
                 </span>
                 <span className="tabular">
-                  {t("continuita.biaSection.versionValues", { mtpd: fmtMinutes(v.mtpd_minutes), rto: fmtMinutes(v.rto_minutes), rpo: fmtMinutes(v.rpo_minutes) })}
+                  {t("continuita.biaSection.versionValues", {
+                    mtpd: fmtMinutes(v.mtpd_minutes),
+                    rto: fmtMinutes(v.rto_minutes),
+                    rpo: fmtMinutes(v.rpo_minutes),
+                  })}
                 </span>
                 {v.critical && <span className="text-flag">{t("continuita.bia.critical")}</span>}
-                <span className="text-[11.5px] text-muted">{t("continuita.biaSection.settingsVersion", { v: v.settings_version })}</span>
+                <span className="text-[11.5px] text-muted">
+                  {t("continuita.biaSection.settingsVersion", { v: v.settings_version })}
+                </span>
               </li>
             ))}
           </ul>
@@ -321,11 +432,20 @@ function BiaEditor({ view, refKey }: { view: BiaView; refKey: string }) {
 
       <section className="flex flex-col gap-2" aria-label={t("continuita.biaSection.applications")}>
         <SectionTitle>{t("continuita.biaSection.applications")}</SectionTitle>
-        {view.applications.length === 0 && <p className="m-0 text-[13px] text-muted">{t("continuita.biaSection.noApplications")}</p>}
+        {view.applications.length === 0 && (
+          <p className="m-0 text-[13px] text-muted">{t("continuita.biaSection.noApplications")}</p>
+        )}
         <ul className="m-0 flex list-none flex-col p-0">
           {view.applications.map((a) => (
-            <li key={a.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 border-b border-hair py-1.5 text-[12.5px]">
-              <Link to="/e/$key" params={{ key: a.key }} className="min-w-0 flex-[1_1_200px] font-medium text-fg no-underline hover:underline">
+            <li
+              key={a.id}
+              className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 border-b border-hair py-1.5 text-[12.5px]"
+            >
+              <Link
+                to="/e/$key"
+                params={{ key: a.key }}
+                className="min-w-0 flex-[1_1_200px] font-medium text-fg no-underline hover:underline"
+              >
                 {a.title}
               </Link>
               <span className="flex items-baseline gap-1.5">

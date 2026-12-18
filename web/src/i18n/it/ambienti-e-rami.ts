@@ -5,7 +5,8 @@ import type { Source } from "../types";
 export default {
   "ambienti.rami.titolo": "Ambienti e rami",
   "ambienti.rami.ambienti": "Ambienti visti",
-  "ambienti.rami.intro": "Sono i nomi arrivati dai deploy, così come arrivano. Qui si dice che cosa è ciascuno. L'ordine decide l'ordine delle colonne.",
+  "ambienti.rami.intro":
+    "Sono i nomi arrivati dai deploy, così come arrivano. Qui si dice che cosa è ciascuno. L'ordine decide l'ordine delle colonne.",
   "ambienti.rami.nessun_ambiente": "Nessun ambiente ancora: compaiono al primo deploy che li cita.",
   "ambienti.rami.sola_lettura": "Solo chi configura DevSecOps può cambiare questi valori.",
   "ambienti.rami.col.ambiente": "Ambiente",
@@ -35,7 +36,8 @@ export default {
   "ambienti.rami.proposta": "«{name}» non sembra un ambiente applicativo: ignorarlo?",
   "ambienti.rami.proposta_ignora": "Ignora",
   "ambienti.rami.rami": "Rami duraturi",
-  "ambienti.rami.rami_spiega": "Le analisi dei rami sono «in arrivo»: senza scadenze e fuori dai numeri. Nella matrice compaiono solo i rami che durano.",
+  "ambienti.rami.rami_spiega":
+    "Le analisi dei rami sono «in arrivo»: senza scadenze e fuori dai numeri. Nella matrice compaiono solo i rami che durano.",
   "ambienti.rami.rami_jolly": "Si possono usare i caratteri jolly, come release/*. Al massimo 50.",
   "ambienti.rami.rami_predefiniti": "Valgono quelli predefiniti.",
   "ambienti.rami.rami_nessuno": "Nessun ramo: nella matrice compaiono solo gli ambienti.",
@@ -44,8 +46,13 @@ export default {
   "ambienti.rami.aggiungi": "Aggiungi",
   "ambienti.rami.togli": "Togli {name}",
   "ambienti.rami.ripristina": "Torna ai predefiniti",
-  "ambienti.rami.pipeline": "Una pipeline può dire l'ambiente e il ramo di un'analisi: nel workflow regia-pipeline sono gli input {environment} e {branch}.",
-  "ambienti.rami.stato_riconosciuti": { zero: "Nessun ambiente riconosciuto", one: "{count} ambiente riconosciuto", other: "{count} ambienti riconosciuti" },
+  "ambienti.rami.pipeline":
+    "Una pipeline può dire l'ambiente e il ramo di un'analisi: nel workflow regia-pipeline sono gli input {environment} e {branch}.",
+  "ambienti.rami.stato_riconosciuti": {
+    zero: "Nessun ambiente riconosciuto",
+    one: "{count} ambiente riconosciuto",
+    other: "{count} ambienti riconosciuti",
+  },
   "ambienti.rami.stato_da_rivedere": { one: "{count} da rivedere", other: "{count} da rivedere" },
   "ambienti.rami.stato_ignorati": { one: "{count} ignorato", other: "{count} ignorati" },
   "ambienti.rami.stato_vuoto": "Nessun ambiente ancora",

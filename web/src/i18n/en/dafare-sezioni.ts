@@ -3,7 +3,8 @@ import type it from "../it/dafare-sezioni";
 
 export default {
   "dafare.s.sec.requests": "Requests to move forward",
-  "dafare.s.hint.requests": "Requests waiting for your move: take them on, ask for approval, start the work, or fix them if they were sent back to you.",
+  "dafare.s.hint.requests":
+    "Requests waiting for your move: take them on, ask for approval, start the work, or fix them if they were sent back to you.",
   "dafare.s.sec.projects": "Projects",
   "dafare.s.hint.projects": "Supplier progress claims and deliverables to accept, work packages proposed to your team.",
   "dafare.s.sec.tests": "Tests to run",

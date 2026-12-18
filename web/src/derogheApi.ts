@@ -36,7 +36,16 @@ export type WaiverClassInput = {
   archived?: boolean | null;
 };
 
-export type DeadlineKind = "evidenza" | "riesame" | "trattamento" | "deroga" | "eccezione" | "piano_rimedio" | "tappa" | "override_gate" | "pentest";
+export type DeadlineKind =
+  | "evidenza"
+  | "riesame"
+  | "trattamento"
+  | "deroga"
+  | "eccezione"
+  | "piano_rimedio"
+  | "tappa"
+  | "override_gate"
+  | "pentest";
 export type DeadlineStatus = "in_vigore" | "scaduta" | "da_fare" | "in_ritardo";
 export type DeadlineAction = "renew" | "revoke" | "step_done" | "open";
 
@@ -68,7 +77,16 @@ export type DeadlineQueue = { items: DeadlineItem[]; counts: Record<string, numb
 
 export type DeadlineFilter = { kind?: string; body?: string; status?: string; within?: number };
 
-export type RatifyStep = { step_id: string; request_id: string; key: string; label: string; decision: string; comment: string; decided_by: string; decided_at: string };
+export type RatifyStep = {
+  step_id: string;
+  request_id: string;
+  key: string;
+  label: string;
+  decision: string;
+  comment: string;
+  decided_by: string;
+  decided_at: string;
+};
 export type RatifyItem = {
   element_id: string;
   element_key: string;
@@ -95,9 +113,11 @@ export const derogheApi = {
   createClass: (b: WaiverClassInput) => call<WaiverClass>("POST", "/waiver-classes", b),
   saveClass: (id: string, b: Partial<WaiverClassInput>) => call<WaiverClass>("PATCH", `/waiver-classes/${id}`, b),
   deadlines: (f: DeadlineFilter = {}) => call<DeadlineQueue>("GET", `/deadlines${qs(f)}`),
-  renewRequirement: (key: string, b: RenewInput) => call<unknown>("POST", `/requirements/exceptions/${encodeURIComponent(key)}/renew`, b),
+  renewRequirement: (key: string, b: RenewInput) =>
+    call<unknown>("POST", `/requirements/exceptions/${encodeURIComponent(key)}/renew`, b),
   renewVuln: (id: string, b: RenewInput) => call<unknown>("POST", `/devsecops/vuln/exceptions/${id}/renew`, b),
-  revokeVuln: (id: string, comment: string) => call<unknown>("POST", `/devsecops/vuln/exceptions/${id}/revoke`, { comment }),
+  revokeVuln: (id: string, comment: string) =>
+    call<unknown>("POST", `/devsecops/vuln/exceptions/${id}/revoke`, { comment }),
   revokeOverride: (id: string) => call<unknown>("POST", `/devsecops/gate/overrides/${id}/revoke`),
   stepDone: (id: string, note: string) => call<unknown>("POST", `/devsecops/vuln/plan-steps/${id}/done`, { note }),
   toRatify: (bodyId: string) => call<{ items: RatifyItem[] }>("GET", `/governance/bodies/${bodyId}/to-ratify`),

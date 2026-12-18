@@ -36,7 +36,12 @@ export function toGroups(src: string): CondGroups | null {
 /** Il testo della condizione dai gruppi: righe incomplete e gruppi vuoti si saltano. */
 export function fromGroups(groups: CondGroups): string {
   return groups
-    .map((g) => g.map(rowText).filter((x): x is string => !!x).join(" "))
+    .map((g) =>
+      g
+        .map(rowText)
+        .filter((x): x is string => !!x)
+        .join(" "),
+    )
     .filter(Boolean)
     .join(" oppure "); // i18n-ok: sintassi delle condizioni
 }

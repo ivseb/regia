@@ -3,7 +3,8 @@ import type it from "../it/chi-approva";
 
 export default {
   "chi.approva.tab": "Who approves",
-  "chi.approva.intro": "Who must approve, in which order and above which thresholds. A change applies to approvals opened after you publish it.",
+  "chi.approva.intro":
+    "Who must approve, in which order and above which thresholds. A change applies to approvals opened after you publish it.",
   "chi.approva.nessuna": "There are no approvals to configure here.",
   "chi.approva.daCreare": "Nobody has been chosen yet: choose who approves and publish.",
   "chi.approva.nessunoScelto": "Nobody has been chosen yet. Whoever manages this area chooses.",
@@ -101,19 +102,24 @@ export default {
   "chi.approva.indice.passo": "{names} ({how})",
   "chi.approva.indice.uno": "any one",
   "chi.approva.indice.tutti": "all",
-  "chi.approva.storico":"Previous versions",
+  "chi.approva.storico": "Previous versions",
   "chi.approva.versione": "Version {n}",
   "chi.approva.inVigore": "in force",
   "chi.approva.scrittaDa": "written by {who} on {when}",
   "chi.approva.iniziale": "the starting one",
   "chi.approva.sostituitaDa": "replaced by {who} on {when}",
   "chi.approva.qualcuno": "someone",
-  "chi.approva.nota.rischi": "The first threshold matching the residual risk score applies. Whoever asks for the acceptance cannot decide it.",
-  "chi.approva.nota.deroghe": "The first threshold matching the risk level of the waiver applies. Whoever asks for the waiver never approves it.",
-  "chi.approva.nota.gate": "A waiver goes to people who did not ask for it, one step after the other: a specific person or whoever has a role on the application.",
-  "chi.approva.nota.budget": "The first threshold matching the amount applies. A threshold with nobody approving means no approval is needed.",
+  "chi.approva.nota.rischi":
+    "The first threshold matching the residual risk score applies. Whoever asks for the acceptance cannot decide it.",
+  "chi.approva.nota.deroghe":
+    "The first threshold matching the risk level of the waiver applies. Whoever asks for the waiver never approves it.",
+  "chi.approva.nota.gate":
+    "A waiver goes to people who did not ask for it, one step after the other: a specific person or whoever has a role on the application.",
+  "chi.approva.nota.budget":
+    "The first threshold matching the amount applies. A threshold with nobody approving means no approval is needed.",
   "chi.approva.nota.documenti": "Who reviews and who approves controlled documents, in every space.",
   "chi.approva.avanzate": "Advanced options",
-  "chi.approva.avanzateHelp": "Steps as text: steps separated by →, approvers of the same step by +, “organo:<kind>” for a board and “membro:<id>” for a person. Applied when you leave the field.",
+  "chi.approva.avanzateHelp":
+    "Steps as text: steps separated by →, approvers of the same step by +, “organo:<kind>” for a board and “membro:<id>” for a person. Applied when you leave the field.",
   "chi.approva.avanzatePassi": "Steps of “{soglia}”",
 } satisfies Translation<typeof it>;

@@ -23,7 +23,9 @@ export default {
   "datiDomanda.lockedUntil": "Editable until “{until}”",
   "datiDomanda.over": "The new estimate is {amount} above the approved amount ({approved}): a new approval is needed.",
   "datiDomanda.reason": "Why you're changing the data (optional, kept in the history)",
-  "datiDomanda.reasonRequired": "Why you're changing the data (required: the regulatory obligation changes, or the estimate of an approved request)",
+  "datiDomanda.reasonRequired":
+    "Why you're changing the data (required: the regulatory obligation changes, or the estimate of an approved request)",
   "datiDomanda.history": "changed the demand data, reason “{reason}”",
-  "datiDomanda.historyOver": "raised the estimate to {estimate}, {excess} above the approved amount: a new approval is needed. Reason “{reason}”",
+  "datiDomanda.historyOver":
+    "raised the estimate to {estimate}, {excess} above the approved amount: a new approval is needed. Reason “{reason}”",
 } satisfies Translation<typeof it>;

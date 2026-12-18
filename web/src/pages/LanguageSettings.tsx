@@ -35,14 +35,20 @@ export function LanguageSection({ tenantName }: { tenantName: string }) {
   const info = me.data?.language;
   const save = useMutation({ mutationFn: (l: Lang | null) => languageApi.setMine(l), onSuccess: apply });
   // Se non si sceglie, vale il predefinito dell'organizzazione o, in mancanza, la lingua del browser.
-  const followName = nameOf(info?.tenant ?? (info?.source === "browser" || info?.source === "default" ? info.effective : null));
-  const followLabel = info?.tenant ? t("profile.language.follow", { name: followName }) : t("profile.language.followBrowser", { name: followName });
+  const followName = nameOf(
+    info?.tenant ?? (info?.source === "browser" || info?.source === "default" ? info.effective : null),
+  );
+  const followLabel = info?.tenant
+    ? t("profile.language.follow", { name: followName })
+    : t("profile.language.followBrowser", { name: followName });
   return (
     <section className="flex flex-col gap-4">
       <SectionTitle>{t("profile.language.title")}</SectionTitle>
       <p className="m-0 max-w-[640px] text-muted">{t("profile.language.text", { tenant: tenantName })}</p>
       <div className="flex max-w-[360px] flex-col gap-1.5">
-        <label htmlFor={id} className="label">{t("profile.language.title")}</label>
+        <label htmlFor={id} className="label">
+          {t("profile.language.title")}
+        </label>
         <Select
           id={id}
           className="field"
@@ -52,7 +58,9 @@ export function LanguageSection({ tenantName }: { tenantName: string }) {
         >
           <option value="">{followLabel}</option>
           {LANGUAGES.map((l) => (
-            <option key={l.key} value={l.key} lang={l.key}>{l.name}</option>
+            <option key={l.key} value={l.key} lang={l.key}>
+              {l.name}
+            </option>
           ))}
         </Select>
         {!info?.member && <span className="text-[12px] text-muted">{t("profile.language.followHint")}</span>}
@@ -75,7 +83,9 @@ export function TenantLanguageSection({ tenantName }: { tenantName: string }) {
       <SectionTitle>{t("profile.language.tenantTitle")}</SectionTitle>
       <p className="m-0 max-w-[640px] text-muted">{t("profile.language.tenantText", { tenant: tenantName })}</p>
       <div className="flex max-w-[360px] flex-col gap-1.5">
-        <label htmlFor={id} className="label">{t("profile.language.tenantLabel")}</label>
+        <label htmlFor={id} className="label">
+          {t("profile.language.tenantLabel")}
+        </label>
         <Select
           id={id}
           className="field"
@@ -85,7 +95,9 @@ export function TenantLanguageSection({ tenantName }: { tenantName: string }) {
         >
           <option value="">{t("profile.language.tenantNone")}</option>
           {LANGUAGES.map((l) => (
-            <option key={l.key} value={l.key} lang={l.key}>{l.name}</option>
+            <option key={l.key} value={l.key} lang={l.key}>
+              {l.name}
+            </option>
           ))}
         </Select>
       </div>

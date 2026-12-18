@@ -27,14 +27,22 @@ export function MemberExpiry({ id, until, self }: { id: string; until: string | 
   const t = useT();
   const qc = useQueryClient();
   const [day, setDay] = useState("");
-  const save = useMutation({ mutationFn: (v: string | null) => accessApi.setMemberExpiry(id, v), onSuccess: () => { setDay(""); refresh(qc); } });
+  const save = useMutation({
+    mutationFn: (v: string | null) => accessApi.setMemberExpiry(id, v),
+    onSuccess: () => {
+      setDay("");
+      refresh(qc);
+    },
+  });
   return (
     <section className="flex flex-col gap-2">
       <SectionTitle>{t("accessi.expiry.member")}</SectionTitle>
       <p className="m-0">
         {until ? (
           <span className={isPast(until) ? "font-semibold text-danger" : ""}>
-            {isPast(until) ? t("accessi.expiry.expiredOn", { date: fmtDate(until) }) : t("accessi.expiry.until", { date: fmtDate(until) })}
+            {isPast(until)
+              ? t("accessi.expiry.expiredOn", { date: fmtDate(until) })
+              : t("accessi.expiry.until", { date: fmtDate(until) })}
           </span>
         ) : (
           <span className="text-muted">{t("accessi.expiry.none")}</span>
@@ -52,11 +60,21 @@ export function MemberExpiry({ id, until, self }: { id: string; until: string | 
         >
           <label className="flex flex-col gap-1">
             <span className="label">{t("accessi.expiry.date")}</span>
-            <input type="date" className="field" min={tomorrow()} value={day} onChange={(e) => setDay(e.target.value)} />
+            <input
+              type="date"
+              className="field"
+              min={tomorrow()}
+              value={day}
+              onChange={(e) => setDay(e.target.value)}
+            />
           </label>
-          <button className="btn py-1.5" disabled={!day || save.isPending}>{t("accessi.expiry.set")}</button>
+          <button className="btn py-1.5" disabled={!day || save.isPending}>
+            {t("accessi.expiry.set")}
+          </button>
           {until && (
-            <button type="button" className="btn py-1.5" disabled={save.isPending} onClick={() => save.mutate(null)}>{t("accessi.expiry.remove")}</button>
+            <button type="button" className="btn py-1.5" disabled={save.isPending} onClick={() => save.mutate(null)}>
+              {t("accessi.expiry.remove")}
+            </button>
           )}
         </form>
       )}
@@ -67,13 +85,28 @@ export function MemberExpiry({ id, until, self }: { id: string; until: string | 
 }
 
 /** Scadenza in linea di un ruolo (assignment) o di un'appartenenza a un gruppo (group + member). */
-export function InlineExpiry({ at, assignment, group, member, disabled }: { at?: string | null; assignment?: string; group?: string; member?: string; disabled?: boolean }) {
+export function InlineExpiry({
+  at,
+  assignment,
+  group,
+  member,
+  disabled,
+}: {
+  at?: string | null;
+  assignment?: string;
+  group?: string;
+  member?: string;
+  disabled?: boolean;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [day, setDay] = useState("");
   const save = useMutation({
-    mutationFn: (v: string | null) => (assignment ? accessApi.setAssignmentExpiry(assignment, v) : accessApi.setGroupMemberExpiry(group as string, member as string, v)),
+    mutationFn: (v: string | null) =>
+      assignment
+        ? accessApi.setAssignmentExpiry(assignment, v)
+        : accessApi.setGroupMemberExpiry(group as string, member as string, v),
     onSuccess: () => {
       setOpen(false);
       setDay("");
@@ -82,7 +115,11 @@ export function InlineExpiry({ at, assignment, group, member, disabled }: { at?:
   });
   return (
     <span className="flex flex-col items-end gap-1">
-      {at && <span className={`text-[11.5px] ${isPast(at) ? "text-danger" : "text-muted"}`}>{t("accessi.expiry.short", { date: fmtDate(at) })}</span>}
+      {at && (
+        <span className={`text-[11.5px] ${isPast(at) ? "text-danger" : "text-muted"}`}>
+          {t("accessi.expiry.short", { date: fmtDate(at) })}
+        </span>
+      )}
       {!disabled && !open && (
         <button type="button" className="text-[12px] text-muted underline hover:text-fg" onClick={() => setOpen(true)}>
           {at ? t("accessi.expiry.change") : t("accessi.expiry.add")}
@@ -96,10 +133,25 @@ export function InlineExpiry({ at, assignment, group, member, disabled }: { at?:
             if (day) save.mutate(day);
           }}
         >
-          <input type="date" className="field py-1 text-[12.5px]" aria-label={t("accessi.expiry.date")} min={tomorrow()} value={day} onChange={(e) => setDay(e.target.value)} />
-          <button className="btn py-1 text-[12.5px]" disabled={!day || save.isPending}>{t("accessi.expiry.set")}</button>
-          {at && <button type="button" className="btn py-1 text-[12.5px]" onClick={() => save.mutate(null)}>{t("accessi.expiry.remove")}</button>}
-          <button type="button" className="text-[12px] text-muted underline" onClick={() => setOpen(false)}>{t("configurazione.common.annulla")}</button>
+          <input
+            type="date"
+            className="field py-1 text-[12.5px]"
+            aria-label={t("accessi.expiry.date")}
+            min={tomorrow()}
+            value={day}
+            onChange={(e) => setDay(e.target.value)}
+          />
+          <button className="btn py-1 text-[12.5px]" disabled={!day || save.isPending}>
+            {t("accessi.expiry.set")}
+          </button>
+          {at && (
+            <button type="button" className="btn py-1 text-[12.5px]" onClick={() => save.mutate(null)}>
+              {t("accessi.expiry.remove")}
+            </button>
+          )}
+          <button type="button" className="text-[12px] text-muted underline" onClick={() => setOpen(false)}>
+            {t("configurazione.common.annulla")}
+          </button>
         </form>
       )}
       <ErrorNote error={save.error} />

@@ -38,8 +38,10 @@ export default {
   "budget.tree.noPeriods": "There are no budget periods yet: they come from a fiscal year with a budget.",
   "budget.tree.toFinance": "Go to Finance",
   "budget.tree.settings": "Budget settings",
-  "budget.tree.empty": "You don't see any allocation in this period. They appear when you are the manager or finance contact of a unit, or the owner of an item.",
-  "budget.tree.caption": "Budget tree: allocated, distributed, reserve, committed, spent, residual and forecast for each node",
+  "budget.tree.empty":
+    "You don't see any allocation in this period. They appear when you are the manager or finance contact of a unit, or the owner of an item.",
+  "budget.tree.caption":
+    "Budget tree: allocated, distributed, reserve, committed, spent, residual and forecast for each node",
   "budget.tree.expand": "Expand {name}",
   "budget.tree.collapse": "Collapse {name}",
   "budget.tree.nodeGone": "The selected node is no longer in this period.",
@@ -127,7 +129,8 @@ export default {
   "budget.dist.confirm": "Confirm the distribution",
   "budget.dist.done": { one: "Distributed: {count} node updated.", other: "Distributed: {count} nodes updated." },
   "budget.dist.valid": "The preview is valid: here is what changes.",
-  "budget.dist.invalid": "It can't be confirmed: the node is exceeded by {amount}, or an amount falls below what is committed.",
+  "budget.dist.invalid":
+    "It can't be confirmed: the node is exceeded by {amount}, or an amount falls below what is committed.",
   "budget.dist.new": "new",
   "budget.dist.col.target": "Node",
   "budget.dist.col.current": "Now",
@@ -146,7 +149,8 @@ export default {
   "budget.transfer.reason": "Reason (required)",
   "budget.transfer.send": "Request the transfer",
   "budget.transfer.available": "Available: {amount}.",
-  "budget.transfer.help": "The manager of the nearest common node approves it, or the designated board if the amount is above the threshold.",
+  "budget.transfer.help":
+    "The manager of the nearest common node approves it, or the designated board if the amount is above the threshold.",
   "budget.transfers.title": "Transfers in this period",
   "budget.transfers.from": "From",
   "budget.transfers.to": "To",
@@ -188,7 +192,8 @@ export default {
 
   // Guided close
   "budget.close.heading": "Closing {name}",
-  "budget.close.intro": "Here you see, node by node, what goes back to the parent, what is carried over and what lapses. Nothing is written until you confirm; afterwards you can undo it until the next period has distributions.",
+  "budget.close.intro":
+    "Here you see, node by node, what goes back to the parent, what is carried over and what lapses. Nothing is written until you confirm; afterwards you can undo it until the next period has distributions.",
   "budget.close.caption": "Outcome of the close, node by node",
   "budget.close.policy": "Policy",
   "budget.close.nodePolicy": "node's own",
@@ -196,7 +201,10 @@ export default {
   "budget.close.return": "Back to parent",
   "budget.close.carry": "Carried over",
   "budget.close.lapse": "Lapses",
-  "budget.close.openCommitments": { one: "Note: there is {count} open commitment.", other: "Note: there are {count} open commitments." },
+  "budget.close.openCommitments": {
+    one: "Note: there is {count} open commitment.",
+    other: "Note: there are {count} open commitments.",
+  },
   "budget.close.next": "The next period is “{name}”.",
   "budget.close.startHelp": "Starting the close limits allocations to finance staff; you confirm in the next step.",
   "budget.close.start": "Start the close",
@@ -209,7 +217,8 @@ export default {
   // Organization
   "budget.org.path": "configuration / organization",
   "budget.org.title": "Organization",
-  "budget.org.intro": "The organizational units (company, area, department, cost center) and the people who answer for them. Budget visibility follows this tree: whoever manages a unit also sees the ones below it.",
+  "budget.org.intro":
+    "The organizational units (company, area, department, cost center) and the people who answer for them. Budget visibility follows this tree: whoever manages a unit also sees the ones below it.",
   "budget.org.forbidden": "This page is for organization or finance administrators.",
   "budget.org.tree": "Organizational units",
   "budget.org.showArchived": "Show archived",
@@ -269,7 +278,8 @@ export default {
   "budget.org.noPersonFound": "No one found.",
   "budget.org.noUnits": "Not in any unit.",
   "budget.org.import.title": "Import from CSV",
-  "budget.org.import.help": "Required header “nome”; optional “codice”, “padre” (code or name), “tipo”, “responsabile” and “referente” (emails). Units are matched by code, or by name if there is no code: importing the same file twice creates no duplicates.",
+  "budget.org.import.help":
+    "Required header “nome”; optional “codice”, “padre” (code or name), “tipo”, “responsabile” and “referente” (emails). Units are matched by code, or by name if there is no code: importing the same file twice creates no duplicates.",
   "budget.org.import.csv": "CSV file contents",
   "budget.org.import.file": "Choose a CSV file",
   "budget.org.import.pick": "Choose a file…",
@@ -291,7 +301,8 @@ export default {
 
   // Budget settings
   "budget.settings.title": "Budget by area",
-  "budget.settings.intro": "How fiscal years split into periods, what happens to what isn't used, and who approves transfers.",
+  "budget.settings.intro":
+    "How fiscal years split into periods, what happens to what isn't used, and who approves transfers.",
   "budget.settings.granularity": "Periods in a fiscal year",
   "budget.settings.granularityHelp": "It can only be changed while no period has allocations.",
   "budget.settings.gran.year": "Year",
@@ -303,7 +314,8 @@ export default {
   "budget.settings.warnDaysHelp": "Managers get a notification with their uncommitted residual.",
   "budget.settings.threshold": "Transfer threshold ({currency})",
   "budget.settings.thresholdNone": "no threshold",
-  "budget.settings.thresholdHelp": "Above this amount the board decides; with no threshold the manager of the common node decides.",
+  "budget.settings.thresholdHelp":
+    "Above this amount the board decides; with no threshold the manager of the common node decides.",
   "budget.settings.body": "Approving board",
   "budget.settings.bodyKind.investment_committee": "Investment committee",
   "budget.settings.bodyKind.steering": "Steering committee",
@@ -333,8 +345,10 @@ export default {
   "budget.rank.view": "View",
   "budget.rank.tab.scorecard": "Scorecard",
   "budget.rank.empty": "No requests in the ranking.",
-  "budget.rank.order.mandatory": "Order: regulatory obligations first, then the scorecard score; ties go to the nearest deadline. The {basis} estimate is added up. Positions forced by hand stay until you go back to automatic order.",
-  "budget.rank.order.plain": "Order: the scorecard score; ties go to the nearest deadline. The {basis} estimate is added up. Positions forced by hand stay until you go back to automatic order.",
+  "budget.rank.order.mandatory":
+    "Order: regulatory obligations first, then the scorecard score; ties go to the nearest deadline. The {basis} estimate is added up. Positions forced by hand stay until you go back to automatic order.",
+  "budget.rank.order.plain":
+    "Order: the scorecard score; ties go to the nearest deadline. The {basis} estimate is added up. Positions forced by hand stay until you go back to automatic order.",
   "budget.rank.basis.low": "low",
   "budget.rank.basis.mid": "average",
   "budget.rank.basis.high": "high",
@@ -344,11 +358,15 @@ export default {
   "budget.rank.area.period": "Period",
   "budget.rank.area.anyPeriod": "Any period",
   "budget.rank.area.help": "Choose an area to see only its requests and compare them with its allocation.",
-  "budget.rank.area.helpScoped": "You see the requests of the area and the units below it, plus those with no assigned period. “What fits” uses the residual of the area's allocation.",
-  "budget.rank.src.allocation": "The budget is the residual of the allocation of {unit} in {period}: {amount} of {allocated} allocated. The slider is for trying other values.",
-  "budget.rank.src.noAllocation": "{unit} has no allocation in this period, or you can't see it: the cut line uses the portfolio budget.",
+  "budget.rank.area.helpScoped":
+    "You see the requests of the area and the units below it, plus those with no assigned period. “What fits” uses the residual of the area's allocation.",
+  "budget.rank.src.allocation":
+    "The budget is the residual of the allocation of {unit} in {period}: {amount} of {allocated} allocated. The slider is for trying other values.",
+  "budget.rank.src.noAllocation":
+    "{unit} has no allocation in this period, or you can't see it: the cut line uses the portfolio budget.",
   "budget.rank.src.noPeriod": "Choose a period to compare the requests of {unit} with its allocation.",
-  "budget.rank.src.fiscalYear": "The budget comes from the {name} fiscal year ({basis}) and updates by itself. Change it in {link}; the slider is for trying other values.",
+  "budget.rank.src.fiscalYear":
+    "The budget comes from the {name} fiscal year ({basis}) and updates by itself. Change it in {link}; the slider is for trying other values.",
   "budget.rank.src.residual": "residual",
   "budget.rank.src.envelope": "budget",
   "budget.rank.src.finance": "Finance",
@@ -455,7 +473,8 @@ export default {
   "budget.fin.errore": "Error",
   "budget.fin.esercizio": "Fiscal year",
   "budget.fin.esterna": "external",
-  "budget.fin.evHelp": "PV comes from the planned dates of impacts weighted by estimates in days; EV = BAC × completion; AC from actuals. One snapshot per month, updated every day.",
+  "budget.fin.evHelp":
+    "PV comes from the planned dates of impacts weighted by estimates in days; EV = BAC × completion; AC from actuals. One snapshot per month, updated every day.",
   "budget.fin.evOf": "Earned value of {key}",
   "budget.fin.evOptional": "Earned value is optional: no project uses it yet.",
   "budget.fin.file": "File",
@@ -470,7 +489,8 @@ export default {
   "budget.fin.rinominaFonte": "Rename the source «{name}»",
   "budget.fin.rinomina": "Rename",
   "budget.fin.spenta": "turned off",
-  "budget.fin.forbidden": "This page is for people with the Finance role. If you need it, ask an administrator of the organization to give it to you; for a budget to prepare, use “Ask finance for the budget” on the request. The totals of each request are in its detail.",
+  "budget.fin.forbidden":
+    "This page is for people with the Finance role. If you need it, ask an administrator of the organization to give it to you; for a budget to prepare, use “Ask finance for the budget” on the request. The totals of each request are in its detail.",
   "budget.fin.formatoDelleDate": "Date format",
   "budget.fin.fornitore": "Supplier",
   "budget.fin.fotografiaDiOggi": "Snapshot of today",
@@ -489,7 +509,8 @@ export default {
   "budget.fin.importate": "Imported",
   "budget.fin.importo": "Amount",
   "budget.fin.impostazioni": "Settings",
-  "budget.fin.inApproval": "In approval through the approval engine: the decision is made from the request or from {link}.",
+  "budget.fin.inApproval":
+    "In approval through the approval engine: the decision is made from the request or from {link}.",
   "budget.fin.inCurrency": "In {currency}",
   "budget.fin.inizio": "Start",
   "budget.fin.interna": "internal",
@@ -519,10 +540,12 @@ export default {
   "budget.fin.stato.open": "Open",
   "budget.fin.stato.closed": "Closed",
   "budget.fin.chiudi.titolo": "Close the fiscal year “{name}”?",
-  "budget.fin.chiudi.effetto": "No new budgets can be created in this year; the existing ones stay. It no longer feeds the ranking on its own and the cap no longer moves allocations. You can reopen it any time.",
+  "budget.fin.chiudi.effetto":
+    "No new budgets can be created in this year; the existing ones stay. It no longer feeds the ranking on its own and the cap no longer moves allocations. You can reopen it any time.",
   "budget.fin.chiudi.vai": "Yes, close the year",
   "budget.fin.riapri.titolo": "Reopen the fiscal year “{name}”?",
-  "budget.fin.riapri.effetto": "New budgets can be created in this year again and you can change the cap, which moves allocations again.",
+  "budget.fin.riapri.effetto":
+    "New budgets can be created in this year again and you can change the cap, which moves allocations again.",
   "budget.fin.riapri.vai": "Yes, reopen the year",
   "budget.fin.nome": "Name",
   "budget.fin.nomeDelProfilo": "Profile name",
@@ -536,7 +559,8 @@ export default {
   "budget.fin.nuovaVoceDiCosto": "New cost entry",
   "budget.fin.nuovoBudgetProposto": "New proposed budget",
   "budget.fin.nuovoEsercizio": "New fiscal year",
-  "budget.fin.ogniVoceUsaL": "Each entry uses the latest rate not after its date and keeps it: past actuals don't change.",
+  "budget.fin.ogniVoceUsaL":
+    "Each entry uses the latest rate not after its date and keeps it: past actuals don't change.",
   "budget.fin.oneUnit": "1 unit =",
   "budget.fin.ongoing": "ongoing",
   "budget.fin.ore": "Hours",
@@ -556,7 +580,8 @@ export default {
   "budget.fin.provenienza": "Sourcing",
   "budget.fin.publishForecast": "Publish the forecast",
   "budget.fin.puntoEVirgola": "semicolon",
-  "budget.fin.ratesHelp": "Each hour uses the person's rate on that date, otherwise the rate of the role they worked in. Rates are visible only to people with the Finance role, in the database too.",
+  "budget.fin.ratesHelp":
+    "Each hour uses the person's rate on that date, otherwise the rate of the role they worked in. Rates are visible only to people with the Finance role, in the database too.",
   "budget.fin.reactivate": "Turn back on",
   "budget.fin.recomputed": "Recalculated: {costed} hours with a cost, {missing} without a valid rate.",
   "budget.fin.registra": "Record",
@@ -607,7 +632,8 @@ export default {
   "budget.fin.toImport": "To import",
   "budget.fin.totalCap": "Total",
   "budget.fin.totale": "Total",
-  "budget.fin.transferHelp": "Below the threshold of the “Budget transfers” policy a transfer applies at once; above it, it goes to approval.",
+  "budget.fin.transferHelp":
+    "Below the threshold of the “Budget transfers” policy a transfer applies at once; above it, it goes to approval.",
   "budget.fin.trasferimenti": "Transfers",
   "budget.fin.trasferisci": "Transfer",
   "budget.fin.tryNoSave": "Try without saving",
@@ -686,9 +712,11 @@ export default {
   "budget.notif.overrunLabel": "Budget exceeded:",
   "budget.notif.overrun": "Budget exceeded on {key}: {exposure} spent and committed against {approved} approved.",
   "budget.notif.transferDoneLabel": "Transfer without approval:",
-  "budget.notif.transferDone": "{amount} moved from “{from}” to “{to}”: no threshold is set and no manager sits above the two areas.",
+  "budget.notif.transferDone":
+    "{amount} moved from “{from}” to “{to}”: no threshold is set and no manager sits above the two areas.",
   "budget.notif.reduced": "Budget approved for {approved} instead of the {presented} submitted.",
-  "budget.fin.overrunSaved": "Entry saved. Warning: on {key} spent and committed reach {exposure}, {over} over the approved budget of {approved}. Project manager and sponsor have been notified.",
+  "budget.fin.overrunSaved":
+    "Entry saved. Warning: on {key} spent and committed reach {exposure}, {over} over the approved budget of {approved}. Project manager and sponsor have been notified.",
   "budget.reqfin.overrun": "Spent and committed exceed the approved budget by {amount}.",
   "budget.notif.text": {
     one: "You have {amount} uncommitted in “{period}” ({node}): the period closes in {count} day.",

@@ -8,8 +8,10 @@ export default {
   "progetti.gestibili.risk.search": "Cerca un rischio per nome o chiave",
   "progetti.gestibili.risk.attach": "Collega",
   "progetti.gestibili.risk.remove": "Togli",
-  "progetti.gestibili.risk.removeAsk": "Togliere il collegamento fra {key} e il progetto? Il rischio resta nel registro.",
-  "progetti.gestibili.risk.removeAskRequest": "Togliere il collegamento fra {key} e la richiesta {via}? Il rischio resta nel registro.",
+  "progetti.gestibili.risk.removeAsk":
+    "Togliere il collegamento fra {key} e il progetto? Il rischio resta nel registro.",
+  "progetti.gestibili.risk.removeAskRequest":
+    "Togliere il collegamento fra {key} e la richiesta {via}? Il rischio resta nel registro.",
   "progetti.gestibili.risk.removeYes": "Sì, togli",
   "progetti.gestibili.risk.per": "Si collega a {key}.",
   "progetti.gestibili.assignee": "Responsabile",
@@ -24,13 +26,16 @@ export default {
   "progetti.gestibili.remove.ask": "Eliminare «{title}» dal piano?",
   "progetti.gestibili.remove.activities": "Si eliminano anche le sue {count} attività.",
   "progetti.gestibili.remove.deps": "Le dipendenze da e verso questa voce si tolgono.",
-  "progetti.gestibili.remove.epics": "Le {count} epic dei team non si cancellano: restano sulle loro board, senza più il work package.",
-  "progetti.gestibili.remove.supplier": "Se ci sono già SAL o deliverable consegnati non si elimina: si annulla dalla testata.",
+  "progetti.gestibili.remove.epics":
+    "Le {count} epic dei team non si cancellano: restano sulle loro board, senza più il work package.",
+  "progetti.gestibili.remove.supplier":
+    "Se ci sono già SAL o deliverable consegnati non si elimina: si annulla dalla testata.",
   "progetti.gestibili.remove.baseline": "Era nella baseline: toglierla conta come scostamento di perimetro.",
   "progetti.gestibili.remove.final": "Da qui non si annulla.",
   "progetti.gestibili.remove.yes": "Sì, elimina",
   "progetti.gestibili.request.detach": "Togli dal progetto",
-  "progetti.gestibili.request.detachAsk": "Togliere {key} dal progetto? I work package nati dai suoi impatti restano nel progetto. Poi potrai collegare la richiesta a un altro progetto.",
+  "progetti.gestibili.request.detachAsk":
+    "Togliere {key} dal progetto? I work package nati dai suoi impatti restano nel progetto. Poi potrai collegare la richiesta a un altro progetto.",
   "progetti.gestibili.request.detachYes": "Sì, togli",
   "progetti.gestibili.deliverable.edit": "Modifica",
   "progetti.gestibili.deliverable.save": "Salva",

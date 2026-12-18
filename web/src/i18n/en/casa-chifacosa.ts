@@ -4,7 +4,8 @@ import type it from "../it/casa-chifacosa";
 export default {
   "casa.accessObject.single": "Find an item to check this person’s effective permissions.",
   "casa.accessObject.all": "Find an item to see who can read, edit, sign or export its requirements matrix.",
-  "casa.accessObject.scope": "Editing covers title and text. Open the details to check individual fields, attachments and currently applicable exports.",
+  "casa.accessObject.scope":
+    "Editing covers title and text. Open the details to check individual fields, attachments and currently applicable exports.",
   "casa.accessObject.details": "Attachments, exports and fields",
   "casa.accessObject.channel.download": "Download the latest attachment",
   "casa.accessObject.channel.upload": "Upload an attachment",
@@ -63,10 +64,13 @@ export default {
   "casa.indice.e.groups.alias": "group, memberships, empty groups, hierarchy",
   "casa.indice.e.objectAccess.t": "Access to an item",
   "casa.indice.e.objectAccess.d": "Check item visibility and roles assigned on individual items.",
-  "casa.indice.e.objectAccess.alias": "visibility, who sees what, who can view, effective permissions, item access, object roles",
+  "casa.indice.e.objectAccess.alias":
+    "visibility, who sees what, who can view, effective permissions, item access, object roles",
   "casa.indice.e.chiFaCosa.alias": "who can approve, who approves, who can sign, approvers, assignments",
   "casa.indice.e.collegamenti.alias": "GitHub Actions, workflow, CLI, connect pipeline, connect a pipeline, regia-ci",
   "casa.indice.e.chiFaCosa.t": "Who does what",
-  "casa.indice.e.chiFaCosa.d": "For each module that is on, the everyday actions and who does them: where nobody but you is there, assign the role from there.",
-  "casa.indice.e.chiFaCosa.k": "role coverage uncovered roles gaps nobody tester owner who can assign permissions duties",
+  "casa.indice.e.chiFaCosa.d":
+    "For each module that is on, the everyday actions and who does them: where nobody but you is there, assign the role from there.",
+  "casa.indice.e.chiFaCosa.k":
+    "role coverage uncovered roles gaps nobody tester owner who can assign permissions duties",
 } satisfies Translation<typeof it>;

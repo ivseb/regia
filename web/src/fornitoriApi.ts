@@ -69,12 +69,14 @@ export const fornitoriApi = {
   list: () => call<{ items: Supplier[] }>("GET", "/suppliers"),
   create: (b: { name: string; note: string }) => call<Supplier>("POST", "/suppliers", b),
   get: (id: string) => call<SupplierDetail>("GET", `/suppliers/${q(id)}`),
-  update: (id: string, b: { name?: string; note?: string; archived?: boolean }) => call<Supplier>("PATCH", `/suppliers/${q(id)}`, b),
+  update: (id: string, b: { name?: string; note?: string; archived?: boolean }) =>
+    call<Supplier>("PATCH", `/suppliers/${q(id)}`, b),
   addMember: (id: string, b: NewSupplierMember) => call<AddedMember>("POST", `/suppliers/${q(id)}/members`, b),
   assign: (id: string, b: { application: string; ends_on: string; starts_on?: string; note?: string }) =>
     call<Assignment>("POST", `/suppliers/${q(id)}/assignments`, b),
   revoke: (id: string, note: string) => call<Assignment>("POST", `/supplier-assignments/${q(id)}/revoke`, { note }),
-  ofApplication: (key: string) => call<{ items: Assignment[]; can_manage: boolean }>("GET", `/supplier-assignments?application=${q(key)}`),
+  ofApplication: (key: string) =>
+    call<{ items: Assignment[]; can_manage: boolean }>("GET", `/supplier-assignments?application=${q(key)}`),
 
   portal: () => call<Portal>("GET", "/supplier-portal"),
   vulns: (f: { application?: string; limit?: number }) => {
@@ -84,5 +86,6 @@ export const fornitoriApi = {
     return call<{ items: Item[]; total: number }>("GET", `/supplier-portal/vulnerabilities?${p.toString()}`);
   },
   vuln: (id: string) => call<Detail>("GET", `/supplier-portal/vulnerabilities/${q(id)}`),
-  act: (ids: string[], action: PortalAction, note = "") => call<BulkResult>("POST", "/supplier-portal/vulnerabilities/actions", { ids, action, note }),
+  act: (ids: string[], action: PortalAction, note = "") =>
+    call<BulkResult>("POST", "/supplier-portal/vulnerabilities/actions", { ids, action, note }),
 };

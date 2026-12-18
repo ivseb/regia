@@ -20,7 +20,15 @@ function useRicarica() {
 }
 
 /** «Modifica» di una campagna aperta: titolo, scadenza, responsabile. CVE e pacchetto restano (vedi il testo). */
-export function ModificaCampagna({ d, onClose, onDone }: { d: CampaignDetail; onClose: () => void; onDone: (m: string) => void }) {
+export function ModificaCampagna({
+  d,
+  onClose,
+  onDone,
+}: {
+  d: CampaignDetail;
+  onClose: () => void;
+  onDone: (m: string) => void;
+}) {
   const ricarica = useRicarica();
   const cfg = useQuery({ queryKey: ["vuln-config"], queryFn: vulnApi.config, staleTime: 60_000 });
   const [title, setTitle] = useState(d.title);
@@ -35,11 +43,21 @@ export function ModificaCampagna({ d, onClose, onDone }: { d: CampaignDetail; on
       if (owner && owner !== (d.owner_id ?? "")) b.owner = owner;
       return campaignApi.update(d.id, b);
     },
-    onSuccess: (r) => { ricarica(); onDone(tr("gestibile.cmp.fatto", { code: r.code })); },
+    onSuccess: (r) => {
+      ricarica();
+      onDone(tr("gestibile.cmp.fatto", { code: r.code }));
+    },
   });
   return (
     <Dialog title={tr("gestibile.cmp.titolo", { code: d.code })} onClose={onClose} wide>
-      <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (title.trim() && due) m.mutate(); }} data-testid="modifica-campagna">
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (title.trim() && due) m.mutate();
+        }}
+        data-testid="modifica-campagna"
+      >
         <label className="flex flex-col gap-1">
           <span className="label">{tr("vulnerabilita.cmp.apri.nome")}</span>
           <input className="field" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -47,22 +65,38 @@ export function ModificaCampagna({ d, onClose, onDone }: { d: CampaignDetail; on
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <label className="flex flex-col gap-1">
             <span className="label">{tr("vulnerabilita.cmp.scadenza")}</span>
-            <input className="field" type="datetime-local" required value={due} onChange={(e) => setDue(e.target.value)} />
-            {d.reference_due_at && Date.parse(due) > Date.parse(d.reference_due_at) && <span className="text-flag">{tr("cveOps.later")}</span>}
+            <input
+              className="field"
+              type="datetime-local"
+              required
+              value={due}
+              onChange={(e) => setDue(e.target.value)}
+            />
+            {d.reference_due_at && Date.parse(due) > Date.parse(d.reference_due_at) && (
+              <span className="text-flag">{tr("cveOps.later")}</span>
+            )}
           </label>
           <label className="flex flex-col gap-1">
             <span className="label">{tr("vulnerabilita.cmp.responsabile")}</span>
             <Select className="field" value={owner} onChange={(e) => setOwner(e.target.value)}>
               {!d.owner_id && <option value="">—</option>}
-              {(cfg.data?.members ?? []).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              {(cfg.data?.members ?? []).map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
             </Select>
           </label>
         </div>
         <p className="m-0 text-[12.5px] text-muted">{tr("gestibile.cmp.soggetto")}</p>
         <ErrorNote error={m.error} />
         <div className="flex flex-wrap gap-2">
-          <button className="btn btn-primary touch-44" disabled={m.isPending || !title.trim() || !due}>{tr("gestibile.salva")}</button>
-          <button type="button" className="btn touch-44" onClick={onClose}>{tr("governance.compliance.annulla")}</button>
+          <button className="btn btn-primary touch-44" disabled={m.isPending || !title.trim() || !due}>
+            {tr("gestibile.salva")}
+          </button>
+          <button type="button" className="btn touch-44" onClick={onClose}>
+            {tr("governance.compliance.annulla")}
+          </button>
         </div>
       </form>
     </Dialog>
@@ -79,16 +113,39 @@ function ModificaRicetta({ r, onClose, onDone }: { r: Recipe; onClose: () => voi
   const needsParent = strategy === "parent" || strategy === "override";
   const missing = !pkg.trim() || (needsParent && !parent.trim());
   const m = useMutation({
-    mutationFn: () => campaignApi.saveRecipe(r.id, { package: pkg.trim(), safe_version: safe.trim(), strategy, parent: parent.trim(), notes: notes.trim() }),
-    onSuccess: () => { ricarica(); onDone(tr("gestibile.ricette.fatto", { code: r.code })); },
+    mutationFn: () =>
+      campaignApi.saveRecipe(r.id, {
+        package: pkg.trim(),
+        safe_version: safe.trim(),
+        strategy,
+        parent: parent.trim(),
+        notes: notes.trim(),
+      }),
+    onSuccess: () => {
+      ricarica();
+      onDone(tr("gestibile.ricette.fatto", { code: r.code }));
+    },
   });
   return (
     <Dialog title={tr("gestibile.ricette.titolo", { code: r.code })} onClose={onClose} wide>
-      <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (!missing) m.mutate(); }} data-testid="modifica-ricetta">
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!missing) m.mutate();
+        }}
+        data-testid="modifica-ricetta"
+      >
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <label className="flex flex-col gap-1">
             <span className="label">{tr("vulnerabilita.cve.col_pacchetto")}</span>
-            <input className="field font-mono" required maxLength={300} value={pkg} onChange={(e) => setPkg(e.target.value)} />
+            <input
+              className="field font-mono"
+              required
+              maxLength={300}
+              value={pkg}
+              onChange={(e) => setPkg(e.target.value)}
+            />
           </label>
           <label className="flex flex-col gap-1">
             <span className="label">{tr("vulnerabilita.cmp.ricetta.versione")}</span>
@@ -97,23 +154,46 @@ function ModificaRicetta({ r, onClose, onDone }: { r: Recipe; onClose: () => voi
           <label className="flex flex-col gap-1">
             <span className="label">{tr("vulnerabilita.cmp.ricetta.strada")}</span>
             <Select className="field" value={strategy} onChange={(e) => setStrategy(e.target.value)}>
-              {STRADE.map((s) => <option key={s} value={s}>{STRADA[s] ?? s}</option>)}
+              {STRADE.map((s) => (
+                <option key={s} value={s}>
+                  {STRADA[s] ?? s}
+                </option>
+              ))}
             </Select>
           </label>
           <label className="flex flex-col gap-1">
             <span className="label">{tr("vulnerabilita.cmp.ricetta.padre")}</span>
-            <input className="field font-mono" maxLength={300} required={needsParent} value={parent} onChange={(e) => setParent(e.target.value)} />
+            <input
+              className="field font-mono"
+              maxLength={300}
+              required={needsParent}
+              value={parent}
+              onChange={(e) => setParent(e.target.value)}
+            />
           </label>
         </div>
         <label className="flex flex-col gap-1">
           <span className="label">{tr("vulnerabilita.cmp.ricetta.note")}</span>
-          <textarea className="field min-h-16" maxLength={4000} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <textarea
+            className="field min-h-16"
+            maxLength={4000}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
         </label>
-        {r.campaigns > 0 && <p className="m-0 text-[12.5px] text-muted">{tr("gestibile.ricette.usata_modifica", { count: r.campaigns })}</p>}
+        {r.campaigns > 0 && (
+          <p className="m-0 text-[12.5px] text-muted">
+            {tr("gestibile.ricette.usata_modifica", { count: r.campaigns })}
+          </p>
+        )}
         <ErrorNote error={m.error} />
         <div className="flex flex-wrap gap-2">
-          <button className="btn btn-primary touch-44" disabled={m.isPending || missing}>{tr("gestibile.salva")}</button>
-          <button type="button" className="btn touch-44" onClick={onClose}>{tr("governance.compliance.annulla")}</button>
+          <button className="btn btn-primary touch-44" disabled={m.isPending || missing}>
+            {tr("gestibile.salva")}
+          </button>
+          <button type="button" className="btn touch-44" onClick={onClose}>
+            {tr("governance.compliance.annulla")}
+          </button>
         </div>
       </form>
     </Dialog>
@@ -124,15 +204,33 @@ function TogliRicetta({ r, onNo, onDone }: { r: Recipe; onNo: () => void; onDone
   const ricarica = useRicarica();
   const m = useMutation({
     mutationFn: () => campaignApi.deleteRecipe(r.id),
-    onSuccess: () => { ricarica(); onDone(tr("gestibile.ricette.tolta", { code: r.code })); },
+    onSuccess: () => {
+      ricarica();
+      onDone(tr("gestibile.ricette.tolta", { code: r.code }));
+    },
   });
   return (
-    <div role="alertdialog" aria-labelledby={`togli-${r.id}`} className="flex max-w-2xl flex-col gap-2 border-l-[3px] border-flag pl-3" data-testid="conferma-togli-ricetta">
-      <p id={`togli-${r.id}`} className="m-0 font-semibold">{tr("gestibile.ricette.togli_titolo", { code: r.code, pkg: r.package })}</p>
-      <p className="m-0 text-[13px] text-muted">{r.campaigns > 0 ? tr("gestibile.ricette.togli_usata", { count: r.campaigns }) : tr("gestibile.ricette.togli_libera")}</p>
+    <div
+      role="alertdialog"
+      aria-labelledby={`togli-${r.id}`}
+      className="flex max-w-2xl flex-col gap-2 border-l-[3px] border-flag pl-3"
+      data-testid="conferma-togli-ricetta"
+    >
+      <p id={`togli-${r.id}`} className="m-0 font-semibold">
+        {tr("gestibile.ricette.togli_titolo", { code: r.code, pkg: r.package })}
+      </p>
+      <p className="m-0 text-[13px] text-muted">
+        {r.campaigns > 0
+          ? tr("gestibile.ricette.togli_usata", { count: r.campaigns })
+          : tr("gestibile.ricette.togli_libera")}
+      </p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn btn-primary touch-44" disabled={m.isPending} onClick={() => m.mutate()}>{tr("gestibile.ricette.togli_si")}</button>
-        <button type="button" className="btn touch-44" onClick={onNo}>{tr("gestibile.ricette.togli_no")}</button>
+        <button type="button" className="btn btn-primary touch-44" disabled={m.isPending} onClick={() => m.mutate()}>
+          {tr("gestibile.ricette.togli_si")}
+        </button>
+        <button type="button" className="btn touch-44" onClick={onNo}>
+          {tr("gestibile.ricette.togli_no")}
+        </button>
       </div>
       <ErrorNote error={m.error} />
     </div>
@@ -149,7 +247,12 @@ export function RicetteElenco({ onDone }: { onDone: (m: string) => void }) {
   if (!q.data?.can_manage || items.length === 0) return null;
   return (
     <section className="flex min-w-0 flex-col gap-1" aria-label={tr("gestibile.ricette.sezione")} data-testid="ricette">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="touch-44 cursor-pointer self-start border-0 bg-transparent p-0 text-[12.5px] font-semibold text-accent underline">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="touch-44 cursor-pointer self-start border-0 bg-transparent p-0 text-[12.5px] font-semibold text-accent underline"
+      >
         {tr("gestibile.ricette.riga", { count: items.length })}
       </button>
       {open && (
@@ -158,20 +261,60 @@ export function RicetteElenco({ onDone }: { onDone: (m: string) => void }) {
             <li key={r.id} className="flex flex-col gap-1 border-b border-hair py-2" data-testid="riga-ricetta">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px]">
                 <span className="font-mono font-semibold text-accent">{r.code}</span>
-                <span className="font-medium">{r.package}{r.safe_version ? ` ≥ ${r.safe_version}` : ""}</span>
-                <span className="text-muted">{STRADA[r.strategy] ?? r.strategy}{r.parent ? ` · ${r.parent}` : ""}</span>
-                <span className="text-muted">{r.campaigns > 0 ? tr("gestibile.ricette.usata", { count: r.campaigns }) : tr("gestibile.ricette.libera")}</span>
+                <span className="font-medium">
+                  {r.package}
+                  {r.safe_version ? ` ≥ ${r.safe_version}` : ""}
+                </span>
+                <span className="text-muted">
+                  {STRADA[r.strategy] ?? r.strategy}
+                  {r.parent ? ` · ${r.parent}` : ""}
+                </span>
+                <span className="text-muted">
+                  {r.campaigns > 0
+                    ? tr("gestibile.ricette.usata", { count: r.campaigns })
+                    : tr("gestibile.ricette.libera")}
+                </span>
                 <span className="ml-auto flex gap-3">
-                  <button type="button" className="touch-44 text-[12.5px] text-accent underline" onClick={() => setEdit(r)}>{tr("gestibile.modifica")}</button>
-                  <button type="button" className="touch-44 text-[12.5px] text-muted underline hover:text-danger" onClick={() => setDel(r.id)}>{tr("gestibile.ricette.togli")}</button>
+                  <button
+                    type="button"
+                    className="touch-44 text-[12.5px] text-accent underline"
+                    onClick={() => setEdit(r)}
+                  >
+                    {tr("gestibile.modifica")}
+                  </button>
+                  <button
+                    type="button"
+                    className="touch-44 text-[12.5px] text-muted underline hover:text-danger"
+                    onClick={() => setDel(r.id)}
+                  >
+                    {tr("gestibile.ricette.togli")}
+                  </button>
                 </span>
               </div>
-              {del === r.id && <TogliRicetta r={r} onNo={() => setDel("")} onDone={(m) => { setDel(""); onDone(m); }} />}
+              {del === r.id && (
+                <TogliRicetta
+                  r={r}
+                  onNo={() => setDel("")}
+                  onDone={(m) => {
+                    setDel("");
+                    onDone(m);
+                  }}
+                />
+              )}
             </li>
           ))}
         </ul>
       )}
-      {edit && <ModificaRicetta r={edit} onClose={() => setEdit(null)} onDone={(m) => { setEdit(null); onDone(m); }} />}
+      {edit && (
+        <ModificaRicetta
+          r={edit}
+          onClose={() => setEdit(null)}
+          onDone={(m) => {
+            setEdit(null);
+            onDone(m);
+          }}
+        />
+      )}
     </section>
   );
 }

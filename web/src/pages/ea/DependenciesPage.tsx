@@ -1,5 +1,5 @@
-import {useDebounced} from "../../casaApi";
-import { Pages,usePages } from "../../components/Pages";
+import { useDebounced } from "../../casaApi";
+import { Pages, usePages } from "../../components/Pages";
 // Dipendenze tra applicazioni e tipi di relazione configurabili (replica/architettura-ea.md
 // §3): elenco con attributi (protocollo, criticità, dati scambiati e classificazione),
 // creazione con i soli tipi ammessi, configurazione dei tipi, import ed export.
@@ -57,14 +57,22 @@ export function DependenciesPage() {
   const [filter, setFilter] = useState("");
   const [adding, setAdding] = useState(false);
   const depTypes = (types.data?.items ?? []).filter((x) => x.category === "dependency");
-  const schemaOf = useMemo(() => new Map((types.data?.items ?? []).map((x) => [x.key, x.attrs_schema?.fields ?? []])), [types.data]);
-  const needle=useDebounced(filter.trim(),220);
-  const [page,setPage]=useState(0);
-  const rels=useQuery({queryKey:["ea","relations","dependency",needle,page],queryFn:()=>eaApi.relations("dependency","",needle,page*25,25)});
-  const shown=rels.data?.items??[];
-  const noneAtAll=!!rels.data&&!filter&&!needle&&!page&&shown.length===0;
-  const archRows = shown.filter((r) => isArchNode(r.source_type, r.source_code) && isArchNode(r.target_type, r.target_code));
-  const inCatalog=new Set(archRows);
+  const schemaOf = useMemo(
+    () => new Map((types.data?.items ?? []).map((x) => [x.key, x.attrs_schema?.fields ?? []])),
+    [types.data],
+  );
+  const needle = useDebounced(filter.trim(), 220);
+  const [page, setPage] = useState(0);
+  const rels = useQuery({
+    queryKey: ["ea", "relations", "dependency", needle, page],
+    queryFn: () => eaApi.relations("dependency", "", needle, page * 25, 25),
+  });
+  const shown = rels.data?.items ?? [];
+  const noneAtAll = !!rels.data && !filter && !needle && !page && shown.length === 0;
+  const archRows = shown.filter(
+    (r) => isArchNode(r.source_type, r.source_code) && isArchNode(r.target_type, r.target_code),
+  );
+  const inCatalog = new Set(archRows);
   const workRows = shown.filter((r) => !inCatalog.has(r));
   return (
     <EaPage active="dipendenze" title={t("altro.ea.deps.title")}>
@@ -81,34 +89,69 @@ export function DependenciesPage() {
           importKind="dependencies"
         />
       )}
-      {!noneAtAll && (<>
-      <div className="flex flex-wrap items-end gap-3">
-        {canWrite && !adding && (
-          <button className="btn btn-primary" onClick={() => setAdding(true)}>
-            {t("altro.ea.deps.new")}
-          </button>
-        )}
-        <label className="flex min-w-0 flex-[1_1_280px] flex-col gap-1">
-          <span className="label">{t("altro.ea.deps.filter")}</span>
-          <input className="field" value={filter} onChange={(e) => {setPage(0);setFilter(e.target.value)}} placeholder={t("altro.ea.deps.filterPlaceholder")} />
-        </label>
-        <Pages page={page} more={!!rels.data?.more} busy={rels.isFetching} change={setPage}/>
-      </div>
-      {/* Le dipendenze fra applicazioni e asset prima; quelle fra oggetti di lavoro (work package,
+      {!noneAtAll && (
+        <>
+          <div className="flex flex-wrap items-end gap-3">
+            {canWrite && !adding && (
+              <button className="btn btn-primary" onClick={() => setAdding(true)}>
+                {t("altro.ea.deps.new")}
+              </button>
+            )}
+            <label className="flex min-w-0 flex-[1_1_280px] flex-col gap-1">
+              <span className="label">{t("altro.ea.deps.filter")}</span>
+              <input
+                className="field"
+                value={filter}
+                onChange={(e) => {
+                  setPage(0);
+                  setFilter(e.target.value);
+                }}
+                placeholder={t("altro.ea.deps.filterPlaceholder")}
+              />
+            </label>
+            <Pages page={page} more={!!rels.data?.more} busy={rels.isFetching} change={setPage} />
+          </div>
+          {/* Le dipendenze fra applicazioni e asset prima; quelle fra oggetti di lavoro (work package,
           impatti) a parte, con tipo e oggetto padre: i titoli spesso ripetono il nome di un'applicazione. */}
-      <section className="flex flex-col gap-2" aria-label={t("ondata2.b.dip.architettura")} data-testid="dipendenze-architettura">
-        <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{archRows.length}</span>}>{t("ondata2.b.dip.architettura")}</SectionTitle>
-        <DependencyTable rows={archRows} schemaOf={schemaOf} canWrite={canWrite} empty={rels.data && archRows.length === 0 && !page && !rels.data.more ? (filter ? t("altro.ea.deps.noneFiltered") : t("altro.ea.deps.noneEmpty")) : undefined} />
-      </section>
-      {workRows.length > 0 && (
-        <section className="flex flex-col gap-2" aria-label={t("ondata2.b.dip.lavoro")} data-testid="dipendenze-lavoro">
-          <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{workRows.length}</span>}>{t("ondata2.b.dip.lavoro")}</SectionTitle>
-          <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("ondata2.b.dip.lavoroAiuto")}</p>
-          <DependencyTable rows={workRows} schemaOf={schemaOf} canWrite={canWrite} />
-        </section>
+          <section
+            className="flex flex-col gap-2"
+            aria-label={t("ondata2.b.dip.architettura")}
+            data-testid="dipendenze-architettura"
+          >
+            <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{archRows.length}</span>}>
+              {t("ondata2.b.dip.architettura")}
+            </SectionTitle>
+            <DependencyTable
+              rows={archRows}
+              schemaOf={schemaOf}
+              canWrite={canWrite}
+              empty={
+                rels.data && archRows.length === 0 && !page && !rels.data.more
+                  ? filter
+                    ? t("altro.ea.deps.noneFiltered")
+                    : t("altro.ea.deps.noneEmpty")
+                  : undefined
+              }
+            />
+          </section>
+          {workRows.length > 0 && (
+            <section
+              className="flex flex-col gap-2"
+              aria-label={t("ondata2.b.dip.lavoro")}
+              data-testid="dipendenze-lavoro"
+            >
+              <SectionTitle
+                aside={<span className="font-mono text-[11.5px] text-muted tabular">{workRows.length}</span>}
+              >
+                {t("ondata2.b.dip.lavoro")}
+              </SectionTitle>
+              <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("ondata2.b.dip.lavoroAiuto")}</p>
+              <DependencyTable rows={workRows} schemaOf={schemaOf} canWrite={canWrite} />
+            </section>
+          )}
+          <ImportBlock kind="dependencies" canWrite={canWrite} />
+        </>
       )}
-      <ImportBlock kind="dependencies" canWrite={canWrite} />
-      </>)}
       {canWrite && <SettingsPointer k="altro.eaordine.tipiRimando" />}
     </EaPage>
   );
@@ -120,19 +163,37 @@ function isArchNode(type: string, code: string | null): boolean {
   return ARCH_TYPES.includes(type) || !!code;
 }
 
-function DependencyTable({ rows, schemaOf, canWrite, empty }: { rows: Relation[]; schemaOf: Map<string, AttrField[]>; canWrite: boolean; empty?: string }) {
+function DependencyTable({
+  rows,
+  schemaOf,
+  canWrite,
+  empty,
+}: {
+  rows: Relation[];
+  schemaOf: Map<string, AttrField[]>;
+  canWrite: boolean;
+  empty?: string;
+}) {
   const t = useT();
-  const slice=usePages(rows,rows[0]?.id+"-"+rows.length);
+  const slice = usePages(rows, rows[0]?.id + "-" + rows.length);
   return (
     <div className="overflow-x-auto">
       {slice.controls}
       <table className="w-full min-w-[820px] border-collapse">
         <thead>
           <tr className="label h-9 text-left">
-            <th scope="col" className="border-b-2 border-rule pr-3">{t("altro.ea.deps.source")}</th>
-            <th scope="col" className="border-b-2 border-rule px-3">{t("altro.ea.deps.relation")}</th>
-            <th scope="col" className="border-b-2 border-rule px-3">{t("altro.ea.deps.target")}</th>
-            <th scope="col" className="border-b-2 border-rule px-3">{t("altro.ea.deps.attributes")}</th>
+            <th scope="col" className="border-b-2 border-rule pr-3">
+              {t("altro.ea.deps.source")}
+            </th>
+            <th scope="col" className="border-b-2 border-rule px-3">
+              {t("altro.ea.deps.relation")}
+            </th>
+            <th scope="col" className="border-b-2 border-rule px-3">
+              {t("altro.ea.deps.target")}
+            </th>
+            <th scope="col" className="border-b-2 border-rule px-3">
+              {t("altro.ea.deps.attributes")}
+            </th>
             <th scope="col" className="border-b-2 border-rule pl-3" />
           </tr>
         </thead>
@@ -153,7 +214,21 @@ function DependencyTable({ rows, schemaOf, canWrite, empty }: { rows: Relation[]
   );
 }
 
-function NodeLink({ id, keyStr, name, code, type, parent }: { id: string; keyStr: string; name: string; code: string | null; type: string; parent?: string | null }) {
+function NodeLink({
+  id,
+  keyStr,
+  name,
+  code,
+  type,
+  parent,
+}: {
+  id: string;
+  keyStr: string;
+  name: string;
+  code: string | null;
+  type: string;
+  parent?: string | null;
+}) {
   const t = useT();
   const tn = useTypeNames();
   const arch = isArchNode(type, code);
@@ -193,11 +268,25 @@ function DependencyRow({ rel, fields, canWrite }: { rel: Relation; fields: AttrF
     <>
       <tr className="border-b border-hair align-top">
         <td className="py-2 pr-3">
-          <NodeLink id={rel.source_id} keyStr={rel.source_key} name={rel.source_name} code={rel.source_code} type={rel.source_type} parent={rel.source_parent_key} />
+          <NodeLink
+            id={rel.source_id}
+            keyStr={rel.source_key}
+            name={rel.source_name}
+            code={rel.source_code}
+            type={rel.source_type}
+            parent={rel.source_parent_key}
+          />
         </td>
         <td className="px-3 py-2 text-[12.5px] whitespace-nowrap text-muted">{rel.type_name}</td>
         <td className="px-3 py-2">
-          <NodeLink id={rel.target_id} keyStr={rel.target_key} name={rel.target_name} code={rel.target_code} type={rel.target_type} parent={rel.target_parent_key} />
+          <NodeLink
+            id={rel.target_id}
+            keyStr={rel.target_key}
+            name={rel.target_name}
+            code={rel.target_code}
+            type={rel.target_type}
+            parent={rel.target_parent_key}
+          />
         </td>
         <td className="px-3 py-2 text-[12.5px]">
           {fields
@@ -217,7 +306,11 @@ function DependencyRow({ rel, fields, canWrite }: { rel: Relation; fields: AttrF
                   {editing ? t("altro.ea.deps.close") : t("altro.ea.deps.edit")}
                 </button>
               )}
-              <button className="text-muted underline hover:text-danger" disabled={remove.isPending} onClick={() => remove.mutate()}>
+              <button
+                className="text-muted underline hover:text-danger"
+                disabled={remove.isPending}
+                onClick={() => remove.mutate()}
+              >
                 {t("altro.ea.deps.delete")}
               </button>
             </span>
@@ -256,7 +349,17 @@ function DependencyRow({ rel, fields, canWrite }: { rel: Relation; fields: AttrF
   );
 }
 
-export function AttrInputs({ fields, value, onChange, idPrefix }: { fields: AttrField[]; value: Record<string, unknown>; onChange: (v: Record<string, unknown>) => void; idPrefix: string }) {
+export function AttrInputs({
+  fields,
+  value,
+  onChange,
+  idPrefix,
+}: {
+  fields: AttrField[];
+  value: Record<string, unknown>;
+  onChange: (v: Record<string, unknown>) => void;
+  idPrefix: string;
+}) {
   const t = useT();
   return (
     <>
@@ -276,7 +379,11 @@ export function AttrInputs({ fields, value, onChange, idPrefix }: { fields: Attr
                 ))}
               </Select>
             ) : f.kind === "bool" ? (
-              <Select className="field" value={v === undefined ? "" : v ? "yes" : "no"} onChange={(e) => set(e.target.value === "" ? "" : e.target.value === "yes")}>
+              <Select
+                className="field"
+                value={v === undefined ? "" : v ? "yes" : "no"}
+                onChange={(e) => set(e.target.value === "" ? "" : e.target.value === "yes")}
+              >
                 <option value="">—</option>
                 <option value="yes">{t("altro.ea.deps.yes")}</option>
                 <option value="no">{t("altro.ea.deps.no")}</option>
@@ -383,7 +490,16 @@ export function NewDependency({ types, from, onDone }: { types: RelationType[]; 
           </Select>
         </label>
       </div>
-      {source&&target&&<div className="rounded border border-hair p-3 text-[13px]"><strong>{nodes.find(n=>n.id===source)?.name} · {rt.outward_name} · {nodes.find(n=>n.id===target)?.name}</strong><div>{DIRECTIONS[rt.impact_direction]} · {t("altro.regia.registerEffect")}</div></div>}
+      {source && target && (
+        <div className="rounded border border-hair p-3 text-[13px]">
+          <strong>
+            {nodes.find((n) => n.id === source)?.name} · {rt.outward_name} · {nodes.find((n) => n.id === target)?.name}
+          </strong>
+          <div>
+            {DIRECTIONS[rt.impact_direction]} · {t("altro.regia.registerEffect")}
+          </div>
+        </div>
+      )}
       {rt.attrs_schema && rt.attrs_schema.fields.length > 0 && (
         <div className="flex flex-wrap items-end gap-3">
           <AttrInputs fields={rt.attrs_schema.fields} value={attrs} onChange={setAttrs} idPrefix={`nuova-${rt.key}`} />
@@ -406,7 +522,15 @@ export function RelationTypes({ types, canWrite }: { types: RelationType[]; canW
   const nodeTypes = graph.data?.node_types ?? [];
   const typeName = (k: string) => nodeTypes.find((x) => x.key === k)?.name ?? k;
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ key: "", outward_name: "", inward_name: "", impact_direction: "forward", source: "application", target: "application", attrs: true });
+  const [f, setF] = useState({
+    key: "",
+    outward_name: "",
+    inward_name: "",
+    impact_direction: "forward",
+    source: "application",
+    target: "application",
+    attrs: true,
+  });
   const create = useInvioUnico({
     mutationFn: () => {
       const std = types.find((x) => x.key === "calls_api")?.attrs_schema ?? undefined;
@@ -454,19 +578,42 @@ export function RelationTypes({ types, canWrite }: { types: RelationType[]; canW
         >
           <label className="flex w-40 flex-col gap-1">
             <span className="label">{t("altro.ea.deps.key")}</span>
-            <input className="field font-mono" required pattern="[a-z][a-z0-9_]*" value={f.key} onChange={(e) => setF({ ...f, key: e.target.value })} placeholder={t("altro.ea.deps.keyPlaceholder")} />
+            <input
+              className="field font-mono"
+              required
+              pattern="[a-z][a-z0-9_]*"
+              value={f.key}
+              onChange={(e) => setF({ ...f, key: e.target.value })}
+              placeholder={t("altro.ea.deps.keyPlaceholder")}
+            />
           </label>
           <label className="flex w-48 flex-col gap-1">
             <span className="label">{t("altro.ea.deps.outwardName")}</span>
-            <input className="field" required value={f.outward_name} onChange={(e) => setF({ ...f, outward_name: e.target.value })} placeholder={t("altro.ea.deps.outwardPlaceholder")} />
+            <input
+              className="field"
+              required
+              value={f.outward_name}
+              onChange={(e) => setF({ ...f, outward_name: e.target.value })}
+              placeholder={t("altro.ea.deps.outwardPlaceholder")}
+            />
           </label>
           <label className="flex w-48 flex-col gap-1">
             <span className="label">{t("altro.ea.deps.inwardName")}</span>
-            <input className="field" required value={f.inward_name} onChange={(e) => setF({ ...f, inward_name: e.target.value })} placeholder={t("altro.ea.deps.inwardPlaceholder")} />
+            <input
+              className="field"
+              required
+              value={f.inward_name}
+              onChange={(e) => setF({ ...f, inward_name: e.target.value })}
+              placeholder={t("altro.ea.deps.inwardPlaceholder")}
+            />
           </label>
           <label className="flex w-64 flex-col gap-1">
             <span className="label">{t("altro.ea.deps.whoDepends")}</span>
-            <Select className="field" value={f.impact_direction} onChange={(e) => setF({ ...f, impact_direction: e.target.value })}>
+            <Select
+              className="field"
+              value={f.impact_direction}
+              onChange={(e) => setF({ ...f, impact_direction: e.target.value })}
+            >
               {Object.entries(DIRECTIONS).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
@@ -476,7 +623,9 @@ export function RelationTypes({ types, canWrite }: { types: RelationType[]; canW
           </label>
           {(["source", "target"] as const).map((end) => (
             <label key={end} className="flex w-44 flex-col gap-1">
-              <span className="label">{end === "source" ? t("altro.ea.deps.allowedSource") : t("altro.ea.deps.allowedTarget")}</span>
+              <span className="label">
+                {end === "source" ? t("altro.ea.deps.allowedSource") : t("altro.ea.deps.allowedTarget")}
+              </span>
               <Select className="field" value={f[end]} onChange={(e) => setF({ ...f, [end]: e.target.value })}>
                 <option value="">{t("altro.ea.deps.anyType")}</option>
                 {nodeTypes.map((nt) => (
@@ -506,12 +655,24 @@ export function RelationTypes({ types, canWrite }: { types: RelationType[]; canW
         <table className="w-full min-w-[760px] border-collapse text-[12.5px]">
           <thead>
             <tr className="label h-9 text-left">
-              <th scope="col" className="border-b-2 border-rule pr-3">{t("altro.ea.deps.relation")}</th>
-              <th scope="col" className="border-b-2 border-rule px-3">{t("altro.ea.deps.category")}</th>
-              <th scope="col" className="border-b-2 border-rule px-3">{t("altro.ea.deps.allowedTypes")}</th>
-              <th scope="col" className="border-b-2 border-rule px-3">{t("altro.ea.deps.impact")}</th>
-              <th scope="col" className="border-b-2 border-rule px-3">{t("altro.ea.deps.attributes")}</th>
-              <th scope="col" className="border-b-2 border-rule px-3 text-right">{t("altro.ea.deps.uses")}</th>
+              <th scope="col" className="border-b-2 border-rule pr-3">
+                {t("altro.ea.deps.relation")}
+              </th>
+              <th scope="col" className="border-b-2 border-rule px-3">
+                {t("altro.ea.deps.category")}
+              </th>
+              <th scope="col" className="border-b-2 border-rule px-3">
+                {t("altro.ea.deps.allowedTypes")}
+              </th>
+              <th scope="col" className="border-b-2 border-rule px-3">
+                {t("altro.ea.deps.impact")}
+              </th>
+              <th scope="col" className="border-b-2 border-rule px-3">
+                {t("altro.ea.deps.attributes")}
+              </th>
+              <th scope="col" className="border-b-2 border-rule px-3 text-right">
+                {t("altro.ea.deps.uses")}
+              </th>
               <th scope="col" className="border-b-2 border-rule pl-3" />
             </tr>
           </thead>
@@ -519,19 +680,25 @@ export function RelationTypes({ types, canWrite }: { types: RelationType[]; canW
             {types.map((rt) => (
               <tr key={rt.key} className={`border-b border-hair ${rt.archived ? "text-muted" : ""}`}>
                 <td className="py-1.5 pr-3">
-                  <span className="font-medium">{rt.outward_name}</span> <span className="text-muted">/ {rt.inward_name}</span>
+                  <span className="font-medium">{rt.outward_name}</span>{" "}
+                  <span className="text-muted">/ {rt.inward_name}</span>
                   <span className="ml-2 font-mono text-[11px] text-muted">{rt.key}</span>
                 </td>
                 <td className="px-3 py-1.5">{CATEGORIES[rt.category] ?? rt.category}</td>
                 <td className="px-3 py-1.5">
-                  {(rt.source_types ?? []).map(typeName).join(", ") || t("altro.ea.deps.any")} → {(rt.target_types ?? []).map(typeName).join(", ") || t("altro.ea.deps.any")}
+                  {(rt.source_types ?? []).map(typeName).join(", ") || t("altro.ea.deps.any")} →{" "}
+                  {(rt.target_types ?? []).map(typeName).join(", ") || t("altro.ea.deps.any")}
                 </td>
                 <td className="px-3 py-1.5">{DIRECTIONS[rt.impact_direction]}</td>
                 <td className="px-3 py-1.5">{rt.attrs_schema?.fields.map((x) => x.name).join(", ") || "—"}</td>
                 <td className="px-3 py-1.5 text-right font-mono">{rt.relations}</td>
                 <td className="py-1.5 pl-3 text-right">
                   {canWrite && (
-                    <button className="touch-44 whitespace-nowrap text-[12px] text-muted underline hover:text-fg" disabled={archive.isPending} onClick={() => archive.mutate(rt)}>
+                    <button
+                      className="touch-44 whitespace-nowrap text-[12px] text-muted underline hover:text-fg"
+                      disabled={archive.isPending}
+                      onClick={() => archive.mutate(rt)}
+                    >
                       {rt.archived ? t("altro.ea.deps.reactivate") : t("altro.ea.deps.archive")}
                     </button>
                   )}

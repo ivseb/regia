@@ -3,7 +3,11 @@
 import { test, expect } from "@playwright/test";
 import { apiAs, call, login, uniq } from "../fixtures";
 
-test("tipi del lavoro: un tipo nuovo si crea dalla board, senza punti se il tipo non li ha", async ({ page, playwright, baseURL }) => {
+test("tipi del lavoro: un tipo nuovo si crea dalla board, senza punti se il tipo non li ha", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const team = uniq("Team tipi");
   await call(req, "POST", "/api/v1/teams", { name: team });

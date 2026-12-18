@@ -3,7 +3,8 @@ import type { Source } from "../types";
 
 export default {
   "identita.sim.title": "Simula un cambio di gruppo",
-  "identita.sim.intro": "Scegli una persona attiva. Indica il gruppo da lasciare, quello di ingresso o entrambi per un trasferimento. Puoi provare una mappatura ipotetica verso un gruppo locale. La directory aziendale resta scollegata dalla prova.",
+  "identita.sim.intro":
+    "Scegli una persona attiva. Indica il gruppo da lasciare, quello di ingresso o entrambi per un trasferimento. Puoi provare una mappatura ipotetica verso un gruppo locale. La directory aziendale resta scollegata dalla prova.",
   "identita.sim.filter": "Cerca per nome o email",
   "identita.sim.member": "Persona da verificare",
   "identita.sim.choose": "Scegli una persona",
@@ -22,24 +23,35 @@ export default {
   "identita.sim.beforeRoles": "Incarichi sugli oggetti prima della variazione",
   "identita.sim.afterRoles": "Incarichi sugli oggetti dopo la variazione",
   "identita.tab": "Identità aziendale",
-  "identita.intro": "Gli ingressi e i gruppi li governa l'IdP aziendale (Entra ID, Okta, Kanidm). Chi entra da qui non riceve ruoli: solo quelli dei gruppi mappati, e vede soltanto ciò su cui ha un ruolo.",
-  "identita.oidcOff": "L'accesso unico OIDC non è configurato su questa istanza: la creazione al primo accesso e il claim dei gruppi non hanno effetto finché non si impostano le variabili REGIA_OIDC_*. SCIM funziona comunque.",
-  "identita.allMembersWarning": "Attenzione: il gruppo «Tutti i membri» ha questi ruoli: {roles}. Li riceve anche chi entra dall'IdP, esterni compresi.",
-  "identita.onlyViewer": { one: "{count} persona ha come unico ruolo «Lettore» assegnato direttamente, il vecchio default degli inviti: controlla se le serve davvero.", other: "{count} persone hanno come unico ruolo «Lettore» assegnato direttamente, il vecchio default degli inviti: controlla se serve davvero." },
+  "identita.intro":
+    "Gli ingressi e i gruppi li governa l'IdP aziendale (Entra ID, Okta, Kanidm). Chi entra da qui non riceve ruoli: solo quelli dei gruppi mappati, e vede soltanto ciò su cui ha un ruolo.",
+  "identita.oidcOff":
+    "L'accesso unico OIDC non è configurato su questa istanza: la creazione al primo accesso e il claim dei gruppi non hanno effetto finché non si impostano le variabili REGIA_OIDC_*. SCIM funziona comunque.",
+  "identita.allMembersWarning":
+    "Attenzione: il gruppo «Tutti i membri» ha questi ruoli: {roles}. Li riceve anche chi entra dall'IdP, esterni compresi.",
+  "identita.onlyViewer": {
+    one: "{count} persona ha come unico ruolo «Lettore» assegnato direttamente, il vecchio default degli inviti: controlla se le serve davvero.",
+    other:
+      "{count} persone hanno come unico ruolo «Lettore» assegnato direttamente, il vecchio default degli inviti: controlla se serve davvero.",
+  },
   "identita.onlyViewerLink": "Vai ai membri",
   "identita.firstLogin": "Primo accesso",
   "identita.provisioning": "Crea il membro al primo accesso con l'IdP",
-  "identita.provisioningHelp": "Serve un'email verificata dall'IdP con un dominio ammesso, oppure almeno un gruppo dell'IdP mappato qui. Il membro nasce senza ruoli.",
+  "identita.provisioningHelp":
+    "Serve un'email verificata dall'IdP con un dominio ammesso, oppure almeno un gruppo dell'IdP mappato qui. Il membro nasce senza ruoli.",
   "identita.domains": "Domini email ammessi",
   "identita.domainsPlaceholder": "esempio.it",
   "identita.domainsHelp": "Uno per riga. Chi ha un altro dominio entra solo se è in un gruppo mappato.",
   "identita.claim": "Claim dei gruppi",
-  "identita.claimHelp": "Il nome del claim dell'ID token con i gruppi (di solito groups). Se l'IdP lo manda solo con uno scope dedicato, aggiungilo a REGIA_OIDC_SCOPES.",
+  "identita.claimHelp":
+    "Il nome del claim dell'ID token con i gruppi (di solito groups). Se l'IdP lo manda solo con uno scope dedicato, aggiungilo a REGIA_OIDC_SCOPES.",
   "identita.saved": "Impostazioni salvate.",
   "identita.groups": "Gruppi dell'IdP",
-  "identita.groupsHelp": "Un gruppo dell'IdP conta solo se è mappato su un gruppo di Regia. Il gruppo di Regia mappato diventa governato dall'IdP: l'appartenenza non si cambia più a mano, i ruoli sì.",
+  "identita.groupsHelp":
+    "Un gruppo dell'IdP conta solo se è mappato su un gruppo di Regia. Il gruppo di Regia mappato diventa governato dall'IdP: l'appartenenza non si cambia più a mano, i ruoli sì.",
   "identita.sourceScim": "Fonte dei gruppi: SCIM (c'è un token attivo). Il claim al login non si usa.",
-  "identita.sourceClaim": "Fonte dei gruppi: il claim «{claim}» a ogni accesso. Se il claim manca, i gruppi non si toccano.",
+  "identita.sourceClaim":
+    "Fonte dei gruppi: il claim «{claim}» a ogni accesso. Se il claim manca, i gruppi non si toccano.",
   "identita.source.scim": "SCIM",
   "identita.source.oidc": "visto al login",
   "identita.source.manual": "scritto a mano",
@@ -49,12 +61,14 @@ export default {
   "identita.mapToPlaceholder": "Mappa su un gruppo di Regia…",
   "identita.forget": "Dimentica",
   "identita.forgetConfirm": "Conferma: le mappature cadono",
-  "identita.noGroups": "Nessun gruppo ancora: compaiono al primo accesso o dalla prima sincronizzazione SCIM, oppure scrivili qui.",
+  "identita.noGroups":
+    "Nessun gruppo ancora: compaiono al primo accesso o dalla prima sincronizzazione SCIM, oppure scrivili qui.",
   "identita.externalId": "Identificativo nell'IdP (nome o object ID)",
   "identita.displayName": "Nome da mostrare",
   "identita.addGroup": "Aggiungi gruppo",
   "identita.scim": "Provisioning SCIM",
-  "identita.scimHelp": "Con SCIM l'IdP crea le persone, le sospende quando escono e tiene aggiornati i gruppi, senza aspettare il loro accesso. La disattivazione nell'IdP sospende il membro e chiude subito sessioni e token.",
+  "identita.scimHelp":
+    "Con SCIM l'IdP crea le persone, le sospende quando escono e tiene aggiornati i gruppi, senza aspettare il loro accesso. La disattivazione nell'IdP sospende il membro e chiude subito sessioni e token.",
   "identita.scimURL": "URL di base da dare all'IdP",
   "identita.tokens": "Token SCIM",
   "identita.tokenOnce": "Token SCIM: copialo ora, non si mostra più",

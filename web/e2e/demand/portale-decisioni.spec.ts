@@ -9,7 +9,10 @@ const SHOTS = process.env.E2E_SHOTS ?? "test-results/schermate/voltaria-c";
 
 async function foto(page: Page, nome: string) {
   mkdirSync(SHOTS, { recursive: true });
-  for (const [w, h, tag] of [[1400, 900, "1400"], [375, 800, "375"]] as const) {
+  for (const [w, h, tag] of [
+    [1400, 900, "1400"],
+    [375, 800, "375"],
+  ] as const) {
     await page.setViewportSize({ width: w, height: h });
     await expectNoHorizontalScroll(page);
     await page.screenshot({ path: `${SHOTS}/${nome}-${tag}.png`, fullPage: true });
@@ -25,12 +28,24 @@ async function budgetInviato(admin: Awaited<ReturnType<typeof apiAs>>["req"], ke
   let fy = ov.fiscal_years.find((f) => f.status === "open")?.id;
   if (!fy) {
     const year = 9000 + Math.floor(Math.random() * 900);
-    fy = (await call<{ id: string }>(admin, "POST", "/api/v1/finance/fiscal-years", { name: `E2E ${year}`, start_date: `${year}-01-01`, end_date: `${year}-12-31` })).id;
+    fy = (
+      await call<{ id: string }>(admin, "POST", "/api/v1/finance/fiscal-years", {
+        name: `E2E ${year}`,
+        start_date: `${year}-01-01`,
+        end_date: `${year}-12-31`,
+      })
+    ).id;
   }
   const cons = (ov.categories.find((c) => c.code === "CONS") ?? ov.categories[0]).id;
   const altra = (ov.categories.find((c) => c.code !== "CONS") ?? ov.categories[0]).id;
   const b = await call<{ id: string }>(admin, "POST", "/api/v1/finance/budgets", {
-    element: key, fiscal_year_id: fy, note: "Budget del portale", lines: [{ cost_category_id: cons, amount_cents: 1_000_000 }, { cost_category_id: altra, amount_cents: 500_000 }],
+    element: key,
+    fiscal_year_id: fy,
+    note: "Budget del portale",
+    lines: [
+      { cost_category_id: cons, amount_cents: 1_000_000 },
+      { cost_category_id: altra, amount_cents: 500_000 },
+    ],
   });
   await call(admin, "POST", `/api/v1/finance/budgets/${b.id}/submit`);
   return b.id;
@@ -55,7 +70,10 @@ test("lo sponsor con il solo ruolo Richiedente decide un budget dal portale", as
   await foto(page, "portale-casa-da-decidere");
 
   // «Apri e decidi» porta alla richiesta, dove il riquadro dice cosa si approva e quanto.
-  await da.getByRole("link", { name: /Apri e decidi/ }).first().click();
+  await da
+    .getByRole("link", { name: /Apri e decidi/ })
+    .first()
+    .click();
   await expect(page).toHaveURL(new RegExp(`/portale/richieste/${key}$`));
   const box = page.getByTestId("portale-decisione");
   await expect(box.getByRole("heading", { name: "Tocca a te decidere" })).toBeVisible();
@@ -81,12 +99,25 @@ test("lo sponsor con il solo ruolo Richiedente decide un budget dal portale", as
   await admin.req.dispose();
 });
 
-test("nel portale si consulta il progetto e si firma soltanto il passo assegnato", async ({ page, playwright, baseURL }) => {
+test("nel portale si consulta il progetto e si firma soltanto il passo assegnato", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   const sponsor = await memberId(admin.req, "Luca Neri");
-  const project = await call(admin.req, "POST", "/api/v1/projects", { title: uniq("Firma progetto"), template: "mixed" });
-  await call(admin.req, "PUT", `/api/v1/elements/${project.key}/stakeholders/sponsor`, { member_id: sponsor, reason: "Firma di fase" });
-  const phase = await call(admin.req, "POST", `/api/v1/projects/${project.key}/phases`, { name: "Consegna", gate_enabled: true });
+  const project = await call(admin.req, "POST", "/api/v1/projects", {
+    title: uniq("Firma progetto"),
+    template: "mixed",
+  });
+  await call(admin.req, "PUT", `/api/v1/elements/${project.key}/stakeholders/sponsor`, {
+    member_id: sponsor,
+    reason: "Firma di fase",
+  });
+  const phase = await call(admin.req, "POST", `/api/v1/projects/${project.key}/phases`, {
+    name: "Consegna",
+    gate_enabled: true,
+  });
   await login(page, "richiedente");
   await page.goto(`/e/${project.key}?scheda=piano`);
   const card = page.getByTestId("portale-firme-progetto");
@@ -130,11 +161,19 @@ test("lo sponsor può rinviare con una nota, dal portale", async ({ page, playwr
   await admin.req.dispose();
 });
 
-test("«Inizia da qui»: i team senza referente portano alla pagina dei team, dove si sceglie", async ({ page, playwright, baseURL }) => {
+test("«Inizia da qui»: i team senza referente portano alla pagina dei team, dove si sceglie", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   const nome = uniq("AAA senza referente");
   const t = await call<{ id: string }>(admin.req, "POST", "/api/v1/teams", { name: nome });
-  const p = await call<{ tappe: { key: string; issues: { code: string; count: number }[] }[] }>(admin.req, "GET", "/api/v1/avvio/percorso");
+  const p = await call<{ tappe: { key: string; issues: { code: string; count: number }[] }[] }>(
+    admin.req,
+    "GET",
+    "/api/v1/avvio/percorso",
+  );
   const issue = p.tappe.find((x) => x.key === "spazi")!.issues.find((x) => x.code === "spazio_team_senza_referente");
   expect(issue?.count ?? 0).toBeGreaterThan(0);
 
@@ -151,7 +190,11 @@ test("«Inizia da qui»: i team senza referente portano alla pagina dei team, do
   await admin.req.dispose();
 });
 
-test("Board, Backlog e Test si aprono sul team della persona, e ricordano l'ultima scelta", async ({ page, playwright, baseURL }) => {
+test("Board, Backlog e Test si aprono sul team della persona, e ricordano l'ultima scelta", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   // Un team vuoto che in ordine alfabetico viene prima, e uno di cui è membro un solo sviluppatore.
   await call(admin.req, "POST", "/api/v1/teams", { name: uniq("AAA vuoto") });
@@ -159,7 +202,11 @@ test("Board, Backlog e Test si aprono sul team della persona, e ricordano l'ulti
   const marco = await memberId(admin.req, "Marco Ricci");
   await call(admin.req, "PUT", `/api/v1/work/teams/${suo.id}/members`, { member_id: marco, allocation_pct: 100 });
   const dev = await apiAs(playwright, baseURL!, "dev2");
-  const spazi = await call<{ items: { key: string; team: string; mine: boolean }[] }>(dev.req, "GET", "/api/v1/work/spaces");
+  const spazi = await call<{ items: { key: string; team: string; mine: boolean }[] }>(
+    dev.req,
+    "GET",
+    "/api/v1/work/spaces",
+  );
   const primo = spazi.items.find((s) => s.mine)!;
   expect(primo, "dev2 deve avere un team").toBeTruthy();
   expect(spazi.items[0].key, "il primo dell'elenco non è il suo").not.toBe(primo.key);

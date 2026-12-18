@@ -159,7 +159,14 @@ export type Conflict = {
   restricted?: boolean;
 };
 
-export type BaselineHead = { id: string; number: number; start: string | null; end: string | null; created_at: string; created_by: string | null };
+export type BaselineHead = {
+  id: string;
+  number: number;
+  start: string | null;
+  end: string | null;
+  created_at: string;
+  created_by: string | null;
+};
 export type Tolerance = { days: number; budget_pct: number };
 
 export type ProjectPlan = {
@@ -201,7 +208,13 @@ export type CrossDep = {
   restricted?: boolean;
 };
 
-export type DepCandidate = { milestone: Ref; project: Ref; date: string | null; state_category: string; same_program: boolean };
+export type DepCandidate = {
+  milestone: Ref;
+  project: Ref;
+  date: string | null;
+  state_category: string;
+  same_program: boolean;
+};
 
 export type ItemRef = {
   id: string;
@@ -323,7 +336,13 @@ export type Numbers = {
   coherence?: Coherence[];
 };
 
-export type Overview = { numbers: Numbers; project: ProjectHead; phases: Phase[]; can_edit: boolean; can_link_risks: boolean };
+export type Overview = {
+  numbers: Numbers;
+  project: ProjectHead;
+  phases: Phase[];
+  can_edit: boolean;
+  can_link_risks: boolean;
+};
 
 export type ProjectSummary = {
   coordinators?: string;
@@ -429,9 +448,20 @@ export type Parts = {
   can_assign: boolean;
   can_see_money: boolean;
 };
-export type PartMoney = { estimate_cost_cents?: number; budget_cents?: number; clear?: ("estimate_cost_cents" | "budget_cents")[] };
+export type PartMoney = {
+  estimate_cost_cents?: number;
+  budget_cents?: number;
+  clear?: ("estimate_cost_cents" | "budget_cents")[];
+};
 
-export type ProgressEntry = { id: string; date: string; percent: number; note: string; member: string | null; created_at: string };
+export type ProgressEntry = {
+  id: string;
+  date: string;
+  percent: number;
+  note: string;
+  member: string | null;
+  created_at: string;
+};
 
 export type ProjectRole = { key: string; name: string; required: boolean; inherit_from_request: boolean };
 
@@ -581,7 +611,14 @@ export type SupplierView = {
   contacts: { id: string; name: string; invited: boolean }[];
   /** ref, amount_cents e currency valgono: quelli del work package o, dove mancano, del contratto collegato.
    * own_* sono quelli scritti sul work package; gli importi sono null per chi non li vede. */
-  contract: { ref: string | null; amount_cents: number | null; currency: string; own_ref: string | null; own_amount_cents: number | null; linked: LinkedContract | null };
+  contract: {
+    ref: string | null;
+    amount_cents: number | null;
+    currency: string;
+    own_ref: string | null;
+    own_amount_cents: number | null;
+    linked: LinkedContract | null;
+  };
   claims: Claim[];
   deliverables: Deliverable[];
   progress: number;
@@ -629,7 +666,13 @@ export type LinkedContract = {
 };
 export type ContractOption = Omit<LinkedContract, "annual_cost_cents" | "currency">;
 
-export type NewClaim = { percent?: number; amount_cents?: number; period_end?: string; note?: string; accept?: boolean };
+export type NewClaim = {
+  percent?: number;
+  amount_cents?: number;
+  period_end?: string;
+  note?: string;
+  accept?: boolean;
+};
 export type Decision = { outcome: "accepted" | "rejected"; note?: string };
 
 // ---- Programmi (passo 4): progetti con un obiettivo comune, numeri aggregati e roadmap.
@@ -675,7 +718,13 @@ export type ProgramProject = {
 // ---- Passo 6: mappa dei semafori del portafoglio e applicazione nel tempo.
 
 export type AreaSignal = Signal | "hidden";
-export type Signals = { schedule: AreaSignal; budget: AreaSignal; scope: AreaSignal; risk: AreaSignal; conflicts: AreaSignal };
+export type Signals = {
+  schedule: AreaSignal;
+  budget: AreaSignal;
+  scope: AreaSignal;
+  risk: AreaSignal;
+  conflicts: AreaSignal;
+};
 export type PortfolioProject = ProgramProject & { program: Ref | null; template: Template; signals: Signals };
 export type Portfolio = { projects: PortfolioProject[]; programs: Ref[] };
 
@@ -693,10 +742,20 @@ export type AppWork = {
   open: boolean;
   restricted?: boolean;
 };
-export type AppProjects = { application: Ref; items: AppWork[]; conflicts: { a: string; b: string; from: string | null; until: string | null }[] };
+export type AppProjects = {
+  application: Ref;
+  items: AppWork[];
+  conflicts: { a: string; b: string; from: string | null; until: string | null }[];
+};
 
 /** Pagina del programma: numbers sono quelli di computeNumbers su tutte le voci dei progetti. */
-export type ProgramView = { program: Ref; state: string; numbers: Numbers; projects: ProgramProject[]; can_edit: boolean };
+export type ProgramView = {
+  program: Ref;
+  state: string;
+  numbers: Numbers;
+  projects: ProgramProject[];
+  can_edit: boolean;
+};
 
 export type ProgramSummary = {
   id: string;
@@ -713,7 +772,17 @@ export type ProgramSummary = {
   late: number;
 };
 
-export type NewProject = { title: string; body_text?: string; template?: Template; start?: string; end?: string; deadline?: string; program_id?: string; no_phases?: boolean; manager_id?: string };
+export type NewProject = {
+  title: string;
+  body_text?: string;
+  template?: Template;
+  start?: string;
+  end?: string;
+  deadline?: string;
+  program_id?: string;
+  no_phases?: boolean;
+  manager_id?: string;
+};
 
 export type DepInput = { ref: string; kind?: DepKind; lag?: number };
 
@@ -761,10 +830,18 @@ function veil<T extends { title: string; restricted?: boolean }>(x: T): T {
 }
 const veilHead = (h: ProjectHead): ProjectHead => ({ ...h, requests: h.requests.map(veil) });
 const veilCR = (c: ChangeRequest): ChangeRequest => ({ ...c, deviations: c.deviations.map(veil) });
-const veilConflict = (c: Conflict): Conflict => (c.restricted ? { ...c, project: { id: "", key: "", title: tr("progetti.restricted") } } : c);
-const veilItem = (it: PlanItem): PlanItem => ({ ...veil(it), ...(it.conflicts ? { conflicts: it.conflicts.map(veilConflict) } : {}) });
+const veilConflict = (c: Conflict): Conflict =>
+  c.restricted ? { ...c, project: { id: "", key: "", title: tr("progetti.restricted") } } : c;
+const veilItem = (it: PlanItem): PlanItem => ({
+  ...veil(it),
+  ...(it.conflicts ? { conflicts: it.conflicts.map(veilConflict) } : {}),
+});
 const veilSupplier = (v: SupplierView): SupplierView => ({ ...v, deliverables: v.deliverables.map(veil) });
-const veilRoadmap = <T extends ProgramProject>(p: T): T => ({ ...p, milestones: p.milestones.map(veil), external: p.external ?? [] });
+const veilRoadmap = <T extends ProgramProject>(p: T): T => ({
+  ...p,
+  milestones: p.milestones.map(veil),
+  external: p.external ?? [],
+});
 const veilNumbers = (n: Numbers): Numbers => ({
   ...n,
   late: n.late.map(veil),
@@ -778,28 +855,47 @@ const veilNumbers = (n: Numbers): Numbers => ({
 });
 
 export const projectsApi = {
-  list: (closed = false,search="",offset=0,limit=0) =>
-    call<{ items: ProjectSummary[]; more?:boolean }>("GET", limit?`/projects?closed=${closed}&q=${q(search)}&offset=${offset}&limit=${limit}`:`/projects${closed ? "?closed=true" : ""}`).then((r) => ({
-      more:r.more,
+  list: (closed = false, search = "", offset = 0, limit = 0) =>
+    call<{ items: ProjectSummary[]; more?: boolean }>(
+      "GET",
+      limit
+        ? `/projects?closed=${closed}&q=${q(search)}&offset=${offset}&limit=${limit}`
+        : `/projects${closed ? "?closed=true" : ""}`,
+    ).then((r) => ({
+      more: r.more,
       items: r.items.map((p) => ({ ...p, next_milestone: p.next_milestone && veil(p.next_milestone) })),
     })),
   create: (p: NewProject) => call<Element>("POST", "/projects", p),
   plan: (ref: string) =>
-    call<ProjectPlan>("GET", `/projects/${q(ref)}/plan`).then((p) => ({ ...p, project: veilHead(p.project), items: p.items.map(veilItem) })),
+    call<ProjectPlan>("GET", `/projects/${q(ref)}/plan`).then((p) => ({
+      ...p,
+      project: veilHead(p.project),
+      items: p.items.map(veilItem),
+    })),
   overview: (ref: string) =>
-    call<Overview>("GET", `/projects/${q(ref)}/overview`).then((o) => ({ ...o, project: veilHead(o.project), numbers: veilNumbers(o.numbers) })),
-  autoPlan: (ref: string, replan = false, from?: string) => call<{ changes: Change[] }>("POST", `/projects/${q(ref)}/plan/auto`, { replan, ...(from ? { from } : {}) }),
+    call<Overview>("GET", `/projects/${q(ref)}/overview`).then((o) => ({
+      ...o,
+      project: veilHead(o.project),
+      numbers: veilNumbers(o.numbers),
+    })),
+  autoPlan: (ref: string, replan = false, from?: string) =>
+    call<{ changes: Change[] }>("POST", `/projects/${q(ref)}/plan/auto`, { replan, ...(from ? { from } : {}) }),
   createItem: (ref: string, it: NewItem) => call<PlanItemView>("POST", `/projects/${q(ref)}/items`, it),
-  createPhase: (ref: string, p: { name: string; gate_enabled?: boolean; ordinal?: number }) => call<Phase>("POST", `/projects/${q(ref)}/phases`, p),
+  createPhase: (ref: string, p: { name: string; gate_enabled?: boolean; ordinal?: number }) =>
+    call<Phase>("POST", `/projects/${q(ref)}/phases`, p),
   /** «Scrivi la scheda di progetto»: pagina dal modello, già collegata al progetto, nello spazio scelto. */
   documentationSheet: (ref: string, space: string) =>
     call<{ page: { key: string; title: string } }>("POST", `/projects/${q(ref)}/documentation-sheet`, { space }),
   attachRequest: (ref: string, request: string) => call<Element>("POST", `/projects/${q(ref)}/requests`, { request }),
   /** Richieste approvate senza progetto che si possono collegare (F4). */
   requestCandidates: (ref: string, search = "") =>
-    call<{ items: RequestCandidate[] }>("GET", `/projects/${q(ref)}/request-candidates${search ? `?q=${q(search)}` : ""}`),
+    call<{ items: RequestCandidate[] }>(
+      "GET",
+      `/projects/${q(ref)}/request-candidates${search ? `?q=${q(search)}` : ""}`,
+    ),
   /** Scadenza del progetto ("" la toglie: torna a valere quella delle richieste). */
-  setDeadline: (ref: string, deadline: string) => call<ProjectPlan>("PUT", `/projects/${q(ref)}/deadline`, { deadline }),
+  setDeadline: (ref: string, deadline: string) =>
+    call<ProjectPlan>("PUT", `/projects/${q(ref)}/deadline`, { deadline }),
 
   item: (id: string) => call<PlanItemView>("GET", `/plan-items/${q(id)}`).then((it) => ({ ...it, ...veilItem(it) })),
   updateItem: (id: string, p: ItemPatch) => call<PlanItemView>("PATCH", `/plan-items/${q(id)}`, p),
@@ -810,8 +906,10 @@ export const projectsApi = {
   setPart: (id: string, m: PartMoney) => call<Parts>("PUT", `/plan-items/${q(id)}/part`, m),
   partBoard: (id: string) => call<PartBoard>("GET", `/plan-items/${q(id)}/part/board`),
   myParts: () => call<MyParts>("GET", "/project-parts/mine"),
-  schedule: (id: string, start: string, end: string, cascade = true) => call<{ changes: Change[] }>("PUT", `/plan-items/${q(id)}/schedule`, { start, end, cascade }),
-  setDeps: (id: string, deps: DepInput[]) => call<PlanItemView>("PUT", `/plan-items/${q(id)}/dependencies`, { depends_on: deps }),
+  schedule: (id: string, start: string, end: string, cascade = true) =>
+    call<{ changes: Change[] }>("PUT", `/plan-items/${q(id)}/schedule`, { start, end, cascade }),
+  setDeps: (id: string, deps: DepInput[]) =>
+    call<PlanItemView>("PUT", `/plan-items/${q(id)}/dependencies`, { depends_on: deps }),
   progress: (id: string) => call<{ items: ProgressEntry[] }>("GET", `/plan-items/${q(id)}/progress`),
   recordProgress: (id: string, percent: number, note = "", date?: string) =>
     call<PlanItemView>("POST", `/plan-items/${q(id)}/progress`, { percent, note, ...(date ? { date } : {}) }),
@@ -826,37 +924,56 @@ export const projectsApi = {
   updateDeliverable: (id: string, d: { title?: string; due?: string; milestone_id?: string }) =>
     call<SupplierView>("PATCH", `/deliverables/${q(id)}`, d).then(veilSupplier),
 
-  updatePhase: (id: string, p: { name?: string; gate_enabled?: boolean; ordinal?: number; reason?: string }) => call<Phase>("PATCH", `/plan-phases/${q(id)}`, p),
+  updatePhase: (id: string, p: { name?: string; gate_enabled?: boolean; ordinal?: number; reason?: string }) =>
+    call<Phase>("PATCH", `/plan-phases/${q(id)}`, p),
   deletePhase: (id: string) => call<void>("DELETE", `/plan-phases/${q(id)}`),
   /** Chiede l'approvazione del cancello della fase (motore delle approvazioni). */
-  requestWaiver: (id: string, reason: string) => call<Phase>("POST", `/plan-phases/${q(id)}/waiver`, {reason}),
+  requestWaiver: (id: string, reason: string) => call<Phase>("POST", `/plan-phases/${q(id)}/waiver`, { reason }),
   requestGate: (id: string) => call<Phase>("POST", `/plan-phases/${q(id)}/gate`),
 
   baselines: (ref: string) => call<{ items: Baseline[] }>("GET", `/projects/${q(ref)}/baselines`),
-  baseline: (id: string) => call<Baseline>("GET", `/plan-baselines/${q(id)}`).then((b) => ({ ...b, items: b.items?.map(veil) })),
+  baseline: (id: string) =>
+    call<Baseline>("GET", `/plan-baselines/${q(id)}`).then((b) => ({ ...b, items: b.items?.map(veil) })),
   /** Fissa la prima baseline (le altre nascono dalle change request approvate). */
   createBaseline: (ref: string, note = "") => call<Baseline>("POST", `/projects/${q(ref)}/baselines`, { note }),
   changeRequests: (ref: string) =>
-    call<{ items: ChangeRequest[] }>("GET", `/projects/${q(ref)}/change-requests`).then((r) => ({ items: r.items.map(veilCR) })),
-  createChangeRequest: (ref: string, c: { title?: string; reason: string; proposed_end?: string; proposed_budget_cents?: number }) => call<ChangeRequest>("POST", `/projects/${q(ref)}/change-requests`, c),
-  submitChangeRequest: (id: string, reason = "") => call<ChangeRequest>("POST", `/change-requests/${q(id)}/submit`, { reason }),
+    call<{ items: ChangeRequest[] }>("GET", `/projects/${q(ref)}/change-requests`).then((r) => ({
+      items: r.items.map(veilCR),
+    })),
+  createChangeRequest: (
+    ref: string,
+    c: { title?: string; reason: string; proposed_end?: string; proposed_budget_cents?: number },
+  ) => call<ChangeRequest>("POST", `/projects/${q(ref)}/change-requests`, c),
+  submitChangeRequest: (id: string, reason = "") =>
+    call<ChangeRequest>("POST", `/change-requests/${q(id)}/submit`, { reason }),
   withdrawChangeRequest: (id: string) => call<ChangeRequest>("POST", `/change-requests/${q(id)}/withdraw`, {}),
 
   // Fornitori (passo 4).
   supplier: (id: string) => call<SupplierView>("GET", `/plan-items/${q(id)}/supplier`).then(veilSupplier),
-  updateSupplier: (id: string, p: SupplierPatch) => call<SupplierView>("PUT", `/plan-items/${q(id)}/supplier`, p).then(veilSupplier),
-  createClaim: (id: string, c: NewClaim) => call<SupplierView>("POST", `/plan-items/${q(id)}/claims`, c).then(veilSupplier),
-  decideClaim: (claimId: string, d: Decision) => call<SupplierView>("POST", `/progress-claims/${q(claimId)}/decision`, d).then(veilSupplier),
+  updateSupplier: (id: string, p: SupplierPatch) =>
+    call<SupplierView>("PUT", `/plan-items/${q(id)}/supplier`, p).then(veilSupplier),
+  createClaim: (id: string, c: NewClaim) =>
+    call<SupplierView>("POST", `/plan-items/${q(id)}/claims`, c).then(veilSupplier),
+  decideClaim: (claimId: string, d: Decision) =>
+    call<SupplierView>("POST", `/progress-claims/${q(claimId)}/decision`, d).then(veilSupplier),
   createDeliverable: (id: string, d: { title: string; due?: string; milestone_id?: string }) =>
     call<SupplierView>("POST", `/plan-items/${q(id)}/deliverables`, d).then(veilSupplier),
-  deliver: (deliverableId: string, note = "") => call<SupplierView>("POST", `/deliverables/${q(deliverableId)}/deliver`, { note }).then(veilSupplier),
-  decideDeliverable: (deliverableId: string, d: Decision) => call<SupplierView>("POST", `/deliverables/${q(deliverableId)}/decision`, d).then(veilSupplier),
+  deliver: (deliverableId: string, note = "") =>
+    call<SupplierView>("POST", `/deliverables/${q(deliverableId)}/deliver`, { note }).then(veilSupplier),
+  decideDeliverable: (deliverableId: string, d: Decision) =>
+    call<SupplierView>("POST", `/deliverables/${q(deliverableId)}/decision`, d).then(veilSupplier),
   /** Annulla l'accettazione (G24): il SAL torna respinto, il deliverable da consegnare. */
-  revokeClaim: (claimId: string, note: string) => call<SupplierView>("POST", `/progress-claims/${q(claimId)}/revoke`, { note }).then(veilSupplier),
-  revokeDeliverable: (deliverableId: string, note: string) => call<SupplierView>("POST", `/deliverables/${q(deliverableId)}/revoke`, { note }).then(veilSupplier),
+  revokeClaim: (claimId: string, note: string) =>
+    call<SupplierView>("POST", `/progress-claims/${q(claimId)}/revoke`, { note }).then(veilSupplier),
+  revokeDeliverable: (deliverableId: string, note: string) =>
+    call<SupplierView>("POST", `/deliverables/${q(deliverableId)}/revoke`, { note }).then(veilSupplier),
   /** Invita il contatto del fornitore (G25): solo il ruolo sul work package; emailed dice se l'invito è partito per email. */
   inviteContact: (id: string, p: { email: string; display_name: string }) =>
-    call<{ supplier: SupplierView; invited: boolean; emailed: boolean }>("POST", `/plan-items/${q(id)}/supplier/contact-invite`, p).then((r) => ({ ...r, supplier: veilSupplier(r.supplier) })),
+    call<{ supplier: SupplierView; invited: boolean; emailed: boolean }>(
+      "POST",
+      `/plan-items/${q(id)}/supplier/contact-invite`,
+      p,
+    ).then((r) => ({ ...r, supplier: veilSupplier(r.supplier) })),
 
   // Programmi (passo 4).
   programs: (closed = false) =>
@@ -872,19 +989,28 @@ export const projectsApi = {
     })),
   // Passo 6.
   portfolio: (closed = false) =>
-    call<Portfolio>("GET", `/projects/portfolio${closed ? "?closed=true" : ""}`).then((r) => ({ ...r, projects: r.projects.map(veilRoadmap) })),
+    call<Portfolio>("GET", `/projects/portfolio${closed ? "?closed=true" : ""}`).then((r) => ({
+      ...r,
+      projects: r.projects.map(veilRoadmap),
+    })),
   applicationProjects: (app: string) => call<AppProjects>("GET", `/projects/by-application?app=${q(app)}`),
-  dependencyCandidates: (ref: string) => call<{ items: DepCandidate[] }>("GET", `/projects/${q(ref)}/dependency-candidates`),
+  dependencyCandidates: (ref: string) =>
+    call<{ items: DepCandidate[] }>("GET", `/projects/${q(ref)}/dependency-candidates`),
   createCrossDep: (ref: string, d: { milestone_id: string; item_id?: string; need_by?: string; note?: string }) =>
     call<ProjectPlan>("POST", `/projects/${q(ref)}/dependencies`, d),
   deleteCrossDep: (ref: string, id: string) => call<ProjectPlan>("DELETE", `/projects/${q(ref)}/dependencies/${q(id)}`),
   contractOptions: (id: string) => call<{ items: ContractOption[] }>("GET", `/plan-items/${q(id)}/contracts`),
   /** Mette il progetto in un programma ("" lo toglie). */
-  setProgram: (ref: string, program: string) => call<{ program: Ref | null }>("PUT", `/projects/${q(ref)}/program`, { program }),
+  setProgram: (ref: string, program: string) =>
+    call<{ program: Ref | null }>("PUT", `/projects/${q(ref)}/program`, { program }),
 
   /** Tolleranze del singolo progetto (null torna a quella del tenant). */
   setTolerance: (ref: string, t: { days: number | null; budget_pct: number | null }) =>
-    call<ProjectPlan>("PUT", `/projects/${q(ref)}/tolerance`, t).then((p) => ({ ...p, project: veilHead(p.project), items: p.items.map(veilItem) })),
+    call<ProjectPlan>("PUT", `/projects/${q(ref)}/tolerance`, t).then((p) => ({
+      ...p,
+      project: veilHead(p.project),
+      items: p.items.map(veilItem),
+    })),
   /** «In arrivo dai progetti»: il lavoro pianificato sul team nelle prossime settimane. */
   incoming: (f: { team?: string; space?: string; weeks?: number }) => {
     const p = new URLSearchParams();
@@ -895,12 +1021,15 @@ export const projectsApi = {
   },
 
   settings: () => call<ProjectSettings>("GET", "/projects/settings"),
-  saveSettings: (s: Partial<Omit<ProjectSettings, "available_roles" | "can_edit">>) => call<ProjectSettings>("PUT", "/projects/settings", s),
+  saveSettings: (s: Partial<Omit<ProjectSettings, "available_roles" | "can_edit">>) =>
+    call<ProjectSettings>("PUT", "/projects/settings", s),
 
   /** Il progetto della richiesta (null se non c'è) e se la richiesta è approvata. */
-  ofRequest: (ref: string) => call<{ project: Ref | null; approved: boolean; cancelled?: boolean }>("GET", `/demand/requests/${q(ref)}/project`),
+  ofRequest: (ref: string) =>
+    call<{ project: Ref | null; approved: boolean; cancelled?: boolean }>("GET", `/demand/requests/${q(ref)}/project`),
   /** «Crea il progetto»: la richiesta approvata diventa il progetto (o restituisce quello che ha già). */
-  fromRequest: (ref: string) => call<{ project: Element; created: boolean }>("POST", `/demand/requests/${q(ref)}/project`),
+  fromRequest: (ref: string) =>
+    call<{ project: Element; created: boolean }>("POST", `/demand/requests/${q(ref)}/project`),
 };
 
 /** Una voce di un progetto pianificata sul team (work package o attività). */
@@ -923,7 +1052,14 @@ export type IncomingItem = {
   proposed: boolean;
   epics: Ref[];
 };
-export type Incoming = { teams: Ref[]; from: string; to: string; weeks: number; items: IncomingItem[]; restricted: number };
+export type Incoming = {
+  teams: Ref[];
+  from: string;
+  to: string;
+  weeks: number;
+  items: IncomingItem[];
+  restricted: number;
+};
 
 /** Chiavi di React Query condivise dalle schede del progetto. */
 export const projectKeys = {

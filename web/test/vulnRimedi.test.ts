@@ -17,11 +17,19 @@ test("avviso: la prima descrizione che c'è e gli indirizzi distinti, solo http(
   ]);
   assert.equal(a.description, "Overflow nel parser");
   assert.deepEqual(a.urls, ["https://avviso.example/1", "http://avviso.example/2", "https://avviso.example/3"]);
-  assert.deepEqual(avvisoDellaCVE([{ url: "https://a.example/x" }, { url: "https://a.example/y" }], 1).urls, ["https://a.example/x"]);
+  assert.deepEqual(avvisoDellaCVE([{ url: "https://a.example/x" }, { url: "https://a.example/y" }], 1).urls, [
+    "https://a.example/x",
+  ]);
 });
 
 test("stessa CVE su più pacchetti dello stesso servizio: una riga sola con gli altri sotto", () => {
-  const v = (id: string, cve: string, service_id: string | null, pkg: string, stage = "open") => ({ id, cve, service_id, stage, package: pkg });
+  const v = (id: string, cve: string, service_id: string | null, pkg: string, stage = "open") => ({
+    id,
+    cve,
+    service_id,
+    stage,
+    package: pkg,
+  });
   const righe = accorpaStessaCVE([
     v("1", "CVE-1", "s1", "busybox"),
     v("2", "CVE-2", "s1", "openssl"),
@@ -32,19 +40,40 @@ test("stessa CVE su più pacchetti dello stesso servizio: una riga sola con gli 
     v("7", "CVE-1", null, "a"),
     v("8", "CVE-1", null, "b"),
   ]);
-  assert.deepEqual(righe.map((r) => [r.principale.id, r.altri.map((a) => a.id)]), [
-    ["1", ["3", "5"]], ["2", []], ["4", []], ["6", []], ["7", []], ["8", []],
-  ]);
+  assert.deepEqual(
+    righe.map((r) => [r.principale.id, r.altri.map((a) => a.id)]),
+    [
+      ["1", ["3", "5"]],
+      ["2", []],
+      ["4", []],
+      ["6", []],
+      ["7", []],
+      ["8", []],
+    ],
+  );
   assert.deepEqual(accorpaStessaCVE(null), []);
 });
 
 test("la stessa vulnerabilità altrove: una riga per applicazione, pacchetti senza doppioni", () => {
-  const o = (application: string | null, service: string | null, pkg: string | null) => ({ application, service, package: pkg });
-  assert.deepEqual(altroveRaggruppato([o("Ordini", "orders", "busybox"), o("Ordini", "orders", "ssl_client"), o("Ordini", "batch", "busybox"), o(null, "web", "busybox"), o(null, null, null)]), [
-    { nome: "Ordini", packages: ["busybox", "ssl_client"] },
-    { nome: "web", packages: ["busybox"] },
-    { nome: "—", packages: [] },
-  ]);
+  const o = (application: string | null, service: string | null, pkg: string | null) => ({
+    application,
+    service,
+    package: pkg,
+  });
+  assert.deepEqual(
+    altroveRaggruppato([
+      o("Ordini", "orders", "busybox"),
+      o("Ordini", "orders", "ssl_client"),
+      o("Ordini", "batch", "busybox"),
+      o(null, "web", "busybox"),
+      o(null, null, null),
+    ]),
+    [
+      { nome: "Ordini", packages: ["busybox", "ssl_client"] },
+      { nome: "web", packages: ["busybox"] },
+      { nome: "—", packages: [] },
+    ],
+  );
 });
 
 test("ambito dello SBOM: si dice solo ciò che lo SBOM dichiara", () => {

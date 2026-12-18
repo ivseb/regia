@@ -55,9 +55,14 @@ export function DraftFiles({
     }
   };
   return (
-    <section className="flex flex-col gap-2 border-t border-hair pt-4" aria-label={t("portale.nuova.files.title")} data-testid="portale-allegati-modulo">
+    <section
+      className="flex flex-col gap-2 border-t border-hair pt-4"
+      aria-label={t("portale.nuova.files.title")}
+      data-testid="portale-allegati-modulo"
+    >
       <h3 className="m-0 text-[14px] font-bold">
-        {t("portale.nuova.files.title")} <span className="font-normal text-muted">({t("portale.nuova.files.optional")})</span>
+        {t("portale.nuova.files.title")}{" "}
+        <span className="font-normal text-muted">({t("portale.nuova.files.optional")})</span>
       </h3>
       <p className="m-0 text-[12.5px] text-muted">{t("portale.nuova.files.hint", { max: MAX_DRAFT_FILES })}</p>
       {files.length === 0 ? (
@@ -68,14 +73,23 @@ export function DraftFiles({
             <li key={f.id} className="flex flex-wrap items-baseline gap-x-3 border-b border-hair py-1.5">
               <span className="min-w-0 flex-[1_1_160px] font-medium [overflow-wrap:anywhere]">{f.name}</span>
               <span className="font-mono text-[11.5px] text-muted tabular">{bytes(f.size_bytes)}</span>
-              <button type="button" className="touch-44 text-[12.5px] text-muted underline hover:text-danger" aria-label={t("portale.nuova.files.removeNamed", { name: f.name })} onClick={() => void remove(f)}>
+              <button
+                type="button"
+                className="touch-44 text-[12.5px] text-muted underline hover:text-danger"
+                aria-label={t("portale.nuova.files.removeNamed", { name: f.name })}
+                onClick={() => void remove(f)}
+              >
                 {t("portale.nuova.files.remove")}
               </button>
             </li>
           ))}
         </ul>
       )}
-      {busy && <p role="status" className="m-0 text-[12.5px] text-muted">{t("portale.nuova.files.uploading", { name: busy })}</p>}
+      {busy && (
+        <p role="status" className="m-0 text-[12.5px] text-muted">
+          {t("portale.nuova.files.uploading", { name: busy })}
+        </p>
+      )}
       {full ? (
         <p className="m-0 text-[12.5px] text-muted">{t("portale.nuova.files.full", { max: MAX_DRAFT_FILES })}</p>
       ) : (

@@ -22,7 +22,16 @@ type Check = {
   url?: string;
   skip?: { by: string; reason?: string };
 };
-type Run = { id: string; commit: string; ref: string; at: string; url?: string; verdict: string; checks: Check[]; duration_ms?: number };
+type Run = {
+  id: string;
+  commit: string;
+  ref: string;
+  at: string;
+  url?: string;
+  verdict: string;
+  checks: Check[];
+  duration_ms?: number;
+};
 type Service = {
   id: string;
   ref?: string;
@@ -44,19 +53,29 @@ type Service = {
   environment?: string;
   started_at?: string;
 };
-type Fleet = { total: number; items: Service[]; fleet: number; failed: number; active: number; passed: number; unknown: number };
+type Fleet = {
+  total: number;
+  items: Service[];
+  fleet: number;
+  failed: number;
+  active: number;
+  passed: number;
+  unknown: number;
+};
 
 function useFleet(status: string, mine: boolean, application = "", q = "", page = 0) {
   const params = new URLSearchParams({ status, mine: mine ? "1" : "", application, q, offset: String(25 * page) });
   return useQuery({
     queryKey: ["pannelli", "pipelines", params.toString()],
-    queryFn: ({ signal }) => call<Fleet>("GET", "/devsecops/pipelines?" + params.toString(), undefined, undefined, signal),
+    queryFn: ({ signal }) =>
+      call<Fleet>("GET", "/devsecops/pipelines?" + params.toString(), undefined, undefined, signal),
     refetchInterval: 60000,
   });
 }
 export function duration(seconds: number | null | undefined) {
   if (seconds == null) return "—";
-  if (seconds >= 3600) return (seconds / 3600).toLocaleString(undefined, { maximumFractionDigits: 1 }) + " " + tr("presidio.h");
+  if (seconds >= 3600)
+    return (seconds / 3600).toLocaleString(undefined, { maximumFractionDigits: 1 }) + " " + tr("presidio.h");
   if (seconds >= 60) return Math.round(seconds / 60) + " " + tr("presidio.min");
   return Math.round(seconds * 10) / 10 + " " + tr("presidio.s");
 }
@@ -72,7 +91,9 @@ function state(key: string) {
     skipped: tr("presidio.skipped"),
     not_run: tr("presidio.not_run"),
   };
-  return <b className={key === "failed" ? "text-danger" : key === "passed" ? "text-ok" : "text-flag"}>{names[key] ?? key}</b>;
+  return (
+    <b className={key === "failed" ? "text-danger" : key === "passed" ? "text-ok" : "text-flag"}>{names[key] ?? key}</b>
+  );
 }
 function Source({ url }: { url?: string }) {
   return url && /^https?:\/\//i.test(url) ? (
@@ -94,7 +115,8 @@ function Checks({ checks }: { checks: Check[] }) {
             <span className="text-muted">
               {c.mode} {c.duration_ms ? duration(c.duration_ms / 1000) : null}
             </span>
-            {c.skip && <strong className="text-flag">{[c.skip.by, c.skip.reason].filter(Boolean).join(" · ")}</strong>} <Source url={c.url} />
+            {c.skip && <strong className="text-flag">{[c.skip.by, c.skip.reason].filter(Boolean).join(" · ")}</strong>}{" "}
+            <Source url={c.url} />
           </li>
         ))
       )}
@@ -106,7 +128,10 @@ function History({ service }: { service: string }) {
   const q = useQuery({
     queryKey: ["pannelli", "runs", service, page],
     queryFn: () =>
-      call<{ total: number; items: Run[] }>("GET", "/devsecops/pipelines?service=" + encodeURIComponent(service) + "&offset=" + 20 * page),
+      call<{ total: number; items: Run[] }>(
+        "GET",
+        "/devsecops/pipelines?service=" + encodeURIComponent(service) + "&offset=" + 20 * page,
+      ),
     refetchInterval: 60000,
   });
   return (
@@ -127,7 +152,9 @@ function History({ service }: { service: string }) {
           <Checks checks={r.checks} />
         </div>
       ))}
-      {q.data && <Pages size={20} page={page} change={set} total={q.data.total} more={q.data.total > (page + 1) * 20} />}
+      {q.data && (
+        <Pages size={20} page={page} change={set} total={q.data.total} more={q.data.total > (page + 1) * 20} />
+      )}
     </div>
   );
 }
@@ -148,7 +175,12 @@ export function PipelineList({ application = "" }: { application?: string }) {
   }, [input]);
   const q = useFleet(status, mine, application, text, page);
   const d = q.data;
-  const policy = useQuery({ queryKey: ["pol-adherence"], queryFn: polApi.adherence, enabled: !!expanded, retry: false });
+  const policy = useQuery({
+    queryKey: ["pol-adherence"],
+    queryFn: polApi.adherence,
+    enabled: !!expanded,
+    retry: false,
+  });
   const expected = policy.data?.configured
     ? policy.data.applications
         .flatMap((a) => a.services)
@@ -205,7 +237,11 @@ export function PipelineList({ application = "" }: { application?: string }) {
       {q.isPending && <Loading rows={3} />}
       {d?.total === 0 && <p>{tr("presidio.nothing")}</p>}
       {d?.items.map((s) => (
-        <article key={s.id} data-testid="pipeline-service" className="min-w-0 border-b border-hair py-4 [overflow-wrap:anywhere]">
+        <article
+          key={s.id}
+          data-testid="pipeline-service"
+          className="min-w-0 border-b border-hair py-4 [overflow-wrap:anywhere]"
+        >
           <div className="grid min-w-0 gap-4 md:grid-cols-3">
             <div className="min-w-0">
               {state(s.status)}
@@ -220,7 +256,8 @@ export function PipelineList({ application = "" }: { application?: string }) {
               </h3>
               <div>{[s.title, s.team].filter(Boolean).join(" · ")}</div>
               <div className="text-[13px] text-muted">{s.at && new Date(s.at).toLocaleString()}</div>
-              <code className="text-[13px]">{[s.branch, s.commit?.slice(0, 10)].filter(Boolean).join(" · ")}</code> <Source url={s.url} />
+              <code className="text-[13px]">{[s.branch, s.commit?.slice(0, 10)].filter(Boolean).join(" · ")}</code>{" "}
+              <Source url={s.url} />
             </div>
             <div className="min-w-0">
               <strong>{tr("presidio.check")}</strong>
@@ -244,13 +281,19 @@ export function PipelineList({ application = "" }: { application?: string }) {
               </div>
               {s.version && (
                 <div className="mt-2 text-muted">
-                  {tr("presidio.prod")} · <b>{s.version}</b> {s.environment} {s.started_at && new Date(s.started_at).toLocaleDateString()}
+                  {tr("presidio.prod")} · <b>{s.version}</b> {s.environment}{" "}
+                  {s.started_at && new Date(s.started_at).toLocaleDateString()}
                 </div>
               )}
             </div>
           </div>
           {!!s.runs || s.at ? (
-            <button type="button" className="btn mt-2" aria-expanded={expanded === s.id} onClick={() => expand(expanded === s.id ? "" : s.id)}>
+            <button
+              type="button"
+              className="btn mt-2"
+              aria-expanded={expanded === s.id}
+              onClick={() => expand(expanded === s.id ? "" : s.id)}
+            >
               {tr("presidio.history")}
             </button>
           ) : null}
@@ -286,7 +329,9 @@ export function PipelinesPage() {
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <span className="text-muted">{tr("presidio.passedHelp")}</span>
-        {pathVisible(me, "/configurazione/collegamenti") && <Link to="/configurazione/collegamenti">{tr("presidio.guide")}</Link>}
+        {pathVisible(me, "/configurazione/collegamenti") && (
+          <Link to="/configurazione/collegamenti">{tr("presidio.guide")}</Link>
+        )}
         {me?.active_tenant?.permissions.some((x) => x === "*" || x === "tenant.admin" || x === "devsecops.admin") && (
           <Link to="/configurazione/devsecops/politica" search={{ tab: "aderenza" }}>
             {tr("presidio.policy")}
@@ -309,7 +354,8 @@ export function Priorita({ mine }: { mine: boolean }) {
     enabled: gate,
     refetchInterval: 60000,
   });
-  const style = "flex min-w-0 grow basis-52 flex-col border-l-2 border-rule py-1 pl-3 text-fg no-underline hover:bg-sel";
+  const style =
+    "flex min-w-0 grow basis-52 flex-col border-l-2 border-rule py-1 pl-3 text-fg no-underline hover:bg-sel";
   return (
     <section aria-label={tr("presidio.work")} data-testid="presidio" className="flex flex-wrap gap-4">
       <Link to="/devsecops/pipeline" className={style}>
@@ -377,17 +423,22 @@ export function Delivery({ application = "", team = "" }: { application?: string
   const q = useQuery({
     queryKey: ["pannelli", "delivery", application, team],
     queryFn: () =>
-      call<{ successful: number; episodes: number; reworked: number; pending: number; recovery_seconds: number | null }>(
-        "GET",
-        "/devsecops/delivery-summary?" + new URLSearchParams({ application, team }).toString(),
-      ),
+      call<{
+        successful: number;
+        episodes: number;
+        reworked: number;
+        pending: number;
+        recovery_seconds: number | null;
+      }>("GET", "/devsecops/delivery-summary?" + new URLSearchParams({ application, team }).toString()),
   });
   const d = q.data;
   const rows = d
     ? [
         [
           tr("presidio.rework"),
-          d.successful ? d.reworked + " / " + d.successful + " · " + ((100 * d.reworked) / d.successful).toFixed(1) + "%" : "—",
+          d.successful
+            ? d.reworked + " / " + d.successful + " · " + ((100 * d.reworked) / d.successful).toFixed(1) + "%"
+            : "—",
         ],
         [tr("presidio.episodes"), d.episodes],
         [tr("presidio.pending"), d.pending],

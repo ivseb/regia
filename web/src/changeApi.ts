@@ -23,7 +23,13 @@ export type ChangeDecision = {
   steps: ChangeDecisionStep[];
 };
 export type ChangeMeeting = { body: string; at: string; outcome?: string; note?: string; conditions?: string };
-export type ChangeCondition = { text: string; owner?: string; due?: string | null; status: "open" | "met"; met_at?: string };
+export type ChangeCondition = {
+  text: string;
+  owner?: string;
+  due?: string | null;
+  status: "open" | "met";
+  met_at?: string;
+};
 export type ChangeCheck = { item: string; outcome: ChangeOutcome; note?: string; by?: string; at?: string };
 
 export type ChangeVerification = {
@@ -44,7 +50,14 @@ export type ChangeVerifications = {
   delivered: boolean;
   can_edit: boolean;
 };
-export type ChangeRelease = { service: string; version: string; environment: string; production: boolean; status: string; at: string };
+export type ChangeRelease = {
+  service: string;
+  version: string;
+  environment: string;
+  production: boolean;
+  status: string;
+  at: string;
+};
 
 export type ScopeTarget = {
   digest?: string;
@@ -122,9 +135,21 @@ export type ChangeView = {
 };
 
 export type ChangeClass = "Standard" | "Normale" | "Emergenza";
-export type NewChange = { title: string; class: ChangeClass; applications: string[]; window_start?: string; window_end?: string };
+export type NewChange = {
+  title: string;
+  class: ChangeClass;
+  applications: string[];
+  window_start?: string;
+  window_end?: string;
+};
 
-export type VerificationInput = { id?: string; item?: string; outcome?: ChangeOutcome; note?: string; remove?: boolean };
+export type VerificationInput = {
+  id?: string;
+  item?: string;
+  outcome?: ChangeOutcome;
+  note?: string;
+  remove?: boolean;
+};
 
 const q = encodeURIComponent;
 

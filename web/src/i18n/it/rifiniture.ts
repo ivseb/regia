@@ -25,9 +25,12 @@ export default {
   // Avviso ai partecipanti di una seduta (Notifications.tsx, notify/sedute.go).
   "rifiniture.seduta.notif.label": "Sedute dei comitati",
   "rifiniture.seduta.notif.hint": "Una seduta a cui partecipi è stata spostata, ha un altro luogo o è stata annullata.",
-  "rifiniture.seduta.notif.moved": "{actor} ha spostato la seduta <b>{title}</b> ({body}) dal {before_date} alle {before_time} al <b>{date} alle {time}</b>",
-  "rifiniture.seduta.notif.relocated": "{actor} ha cambiato luogo o collegamento della seduta <b>{title}</b> ({body}) del {date} alle {time}",
-  "rifiniture.seduta.notif.cancelled": "{actor} ha <d>annullato</d> la seduta <b>{title}</b> ({body}) del {date} alle {time}: {reason}",
+  "rifiniture.seduta.notif.moved":
+    "{actor} ha spostato la seduta <b>{title}</b> ({body}) dal {before_date} alle {before_time} al <b>{date} alle {time}</b>",
+  "rifiniture.seduta.notif.relocated":
+    "{actor} ha cambiato luogo o collegamento della seduta <b>{title}</b> ({body}) del {date} alle {time}",
+  "rifiniture.seduta.notif.cancelled":
+    "{actor} ha <d>annullato</d> la seduta <b>{title}</b> ({body}) del {date} alle {time}: {reason}",
   "rifiniture.seduta.notif.plain": "Novità sulla seduta <b>{title}</b> ({body}) del {date}",
 
   // Condizioni dell'approvazione aperte (comitati/CondizioniAperte.tsx, projects/condizioni_avvio.go).

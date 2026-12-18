@@ -26,7 +26,8 @@ export type NewOrgResult = {
 export const organizationsApi = {
   list: () => call<{ items: OrgRow[] }>("GET", "/platform/tenants"),
   create: (body: NewOrg) => call<NewOrgResult>("POST", "/platform/tenants", body),
-  rename: (id: string, name: string) => call<{ id: string; name: string }>("PATCH", `/platform/tenants/${id}`, { name }),
+  rename: (id: string, name: string) =>
+    call<{ id: string; name: string }>("PATCH", `/platform/tenants/${id}`, { name }),
   suspend: (id: string) => call<{ id: string; status: string }>("POST", `/platform/tenants/${id}/suspend`),
   reactivate: (id: string) => call<{ id: string; status: string }>("POST", `/platform/tenants/${id}/reactivate`),
 };

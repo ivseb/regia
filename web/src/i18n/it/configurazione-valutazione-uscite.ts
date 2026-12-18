@@ -4,10 +4,12 @@ import type { Source } from "../types";
 export default {
   "configurazione.reviewUscite.riepilogo": "Alla conclusione scrive nei campi: {fields}.",
   "configurazione.reviewUscite.titolo": "Cosa scrive sull'elemento",
-  "configurazione.reviewUscite.aiuto": "Quando la valutazione si conclude può scrivere da sola un campo della richiesta, del progetto o del work package. Così nessuno copia l'esito a mano e le regole dei processi possono reagire alla conclusione.",
+  "configurazione.reviewUscite.aiuto":
+    "Quando la valutazione si conclude può scrivere da sola un campo della richiesta, del progetto o del work package. Così nessuno copia l'esito a mano e le regole dei processi possono reagire alla conclusione.",
   "configurazione.reviewUscite.nulla": "Per ora la valutazione non scrive niente.",
   "configurazione.reviewUscite.aggiungi": "Aggiungi un campo da scrivere",
-  "configurazione.reviewUscite.nessunCampo": "Non ci sono campi adatti: aggiungili in Configurazione, Campi, al tipo di elemento della valutazione.",
+  "configurazione.reviewUscite.nessunCampo":
+    "Non ci sono campi adatti: aggiungili in Configurazione, Campi, al tipo di elemento della valutazione.",
   "configurazione.reviewUscite.quandoConclude": "Quando la valutazione si conclude, scrivi nel campo",
   "configurazione.reviewUscite.valore": "il valore:",
   "configurazione.reviewUscite.campo": "Campo da scrivere (voce {n})",

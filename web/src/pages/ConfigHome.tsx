@@ -20,7 +20,9 @@ const SCHERMO_STRETTO = "(max-width: 767px)";
 
 /** Vero sotto i 768 px: i gruppi dell'indice partono chiusi, come intestazioni con il numero di voci. */
 function useStretto(): boolean {
-  const [stretto, setStretto] = useState(() => typeof window !== "undefined" && !!window.matchMedia?.(SCHERMO_STRETTO).matches);
+  const [stretto, setStretto] = useState(
+    () => typeof window !== "undefined" && !!window.matchMedia?.(SCHERMO_STRETTO).matches,
+  );
   useEffect(() => {
     const mq = window.matchMedia?.(SCHERMO_STRETTO);
     if (!mq) return;
@@ -75,95 +77,164 @@ export function ConfigHome() {
           <div className="grid items-end gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <label className="flex min-w-0 flex-col gap-1">
               <span className="label">{t("casa.indice.search")}</span>
-              <input ref={search} type="search" className="field w-full" value={q} placeholder={t("casa.indice.searchPlaceholder")} onChange={(e) => setQ(e.target.value)} />
+              <input
+                ref={search}
+                type="search"
+                className="field w-full"
+                value={q}
+                placeholder={t("casa.indice.searchPlaceholder")}
+                onChange={(e) => setQ(e.target.value)}
+              />
             </label>
             {!cerca && goals.length > 1 && (
               <label className="flex min-w-0 flex-col gap-1">
                 <span className="label">{t("ux.setupMenu")}</span>
-                <Select aria-label={t("ux.setupMenu")} className="field w-full" value="" onChange={(e) => jumpTo(e.target.value)}>
+                <Select
+                  aria-label={t("ux.setupMenu")}
+                  className="field w-full"
+                  value=""
+                  onChange={(e) => jumpTo(e.target.value)}
+                >
                   <option value="">{t("ux.setupAll")}</option>
-                  {goals.map((goal) => <option key={goal} value={goal}>{goalTitle(goal)} ({shown.filter((e) => e.goal === goal).length})</option>)}
+                  {goals.map((goal) => (
+                    <option key={goal} value={goal}>
+                      {goalTitle(goal)} ({shown.filter((e) => e.goal === goal).length})
+                    </option>
+                  ))}
                 </Select>
               </label>
             )}
             {cerca && (
               <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 text-[13px]">
-                <span role="status">{!dentro.loading && t("ux.results", { n: shown.length + trovate.length + dentro.hits.length })}</span>
-                <button type="button" className="touch-44 font-semibold text-accent hover:underline" onClick={() => { setQ(""); search.current?.focus(); }}>{t("ux.clearFind")}</button>
+                <span role="status">
+                  {!dentro.loading && t("ux.results", { n: shown.length + trovate.length + dentro.hits.length })}
+                </span>
+                <button
+                  type="button"
+                  className="touch-44 font-semibold text-accent hover:underline"
+                  onClick={() => {
+                    setQ("");
+                    search.current?.focus();
+                  }}
+                >
+                  {t("ux.clearFind")}
+                </button>
               </div>
             )}
           </div>
         </div>
         {!cerca && (
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-          <div className="flex flex-col gap-6">
-          {admin && <Link className="btn justify-self-start" to="/configurazione/avvio" search={{ tab: "guida" }}>{t("guidaAvvio.openGuide")}</Link>}
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2" data-testid="config-ingressi">
-            {admin && (
-              <Link to="/configurazione/avvio" search={{ tab: "passi" }} className="flex min-h-11 flex-col gap-1 border border-hair p-3 text-fg no-underline hover:border-rule hover:text-accent" data-testid="ingresso-avvio">
-                <span className="text-[16px] font-bold">{t("percorso.inizia")}</span>
-                <span className="text-[12.5px] text-muted">{t("accordatura2.c.avvio.ingresso")}</span>
-              </Link>
-            )}
-            <Link to="/mappa-processi" className="flex min-h-11 flex-col gap-1 border border-hair p-3 text-fg no-underline hover:border-rule hover:text-accent" data-testid="ingresso-mappa">
-              <span className="text-[16px] font-bold">{t("mappa.ingresso.title")}</span>
-              <span className="text-[12.5px] text-muted">{t("mappa.ingresso.text")}</span>
-            </Link>
-          </div>
-          {admin && (
-            <nav aria-label={t("configurazione.admin.personeEAccessi")} data-testid="config-accessi">
-              <h2 className="m-0 border-b-2 border-rule pb-1.5 text-[18px] font-bold">{t("configurazione.admin.personeEAccessi")}</h2>
-              <div className="flex flex-wrap gap-x-4">
-                {all.filter((e) => ["people", "roles", "groups", "chiFaCosa", "objectAccess"].includes(e.id)).map((e) => (
-                  <Link key={e.id} to={e.to} search={e.search as never} className="inline-flex min-h-11 items-center font-semibold text-accent underline">
-                    {e.id === "people" ? t("casa.indice.e.people.short") : e.title}
-                  </Link>
-                ))}
-              </div>
-            </nav>
-          )}
-          {!admin && !!me.data?.active_tenant?.config?.length && <LaunchTasks />}
-          <MyAreas />
-          </div>
-          {domande.length > 0 && (
-            <section className="flex flex-col" aria-labelledby="cosa-fare" data-testid="cosa-fare">
-              <div className="flex flex-wrap items-baseline gap-x-3 border-b-2 border-rule pb-1.5">
-                <h2 id="cosa-fare" className="m-0 scroll-mt-5 text-[18px] font-bold">{t("casa.cosaFare.title")}</h2>
-                <span className="text-[12.5px] text-muted">{t("casa.cosaFare.intro")}</span>
-              </div>
-              <ul id="cosa-fare-elenco" className="m-0 list-none p-0">
-                {(altre ? domande : domande.slice(0, DOMANDE_VISIBILI)).map((d) => (
-                  <li key={d.id} className="border-b border-hair" data-testid={`domanda-${d.id}`}>
-                    <Link to={d.to} search={d.search as never} hash={d.hash} className="flex min-h-11 flex-col gap-0.5 py-2.5 text-fg no-underline hover:text-accent">
-                      <span className="font-semibold">{d.text}</span>
-                      {d.hint && <span className="text-[12.5px] text-muted">{d.hint}</span>}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              {domande.length > DOMANDE_VISIBILI && (
-                <button
-                  type="button"
-                  className="min-h-11 self-start py-2.5 text-left font-semibold text-accent underline"
-                  aria-expanded={altre}
-                  aria-controls="cosa-fare-elenco"
-                  data-testid="cosa-fare-altre"
-                  onClick={() => setAltre((v) => !v)}
-                >
-                  {altre ? t("casa.cosaFare.meno") : t("casa.cosaFare.altre", { count: domande.length - DOMANDE_VISIBILI })}
-                </button>
+            <div className="flex flex-col gap-6">
+              {admin && (
+                <Link className="btn justify-self-start" to="/configurazione/avvio" search={{ tab: "guida" }}>
+                  {t("guidaAvvio.openGuide")}
+                </Link>
               )}
-            </section>
-          )}
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2" data-testid="config-ingressi">
+                {admin && (
+                  <Link
+                    to="/configurazione/avvio"
+                    search={{ tab: "passi" }}
+                    className="flex min-h-11 flex-col gap-1 border border-hair p-3 text-fg no-underline hover:border-rule hover:text-accent"
+                    data-testid="ingresso-avvio"
+                  >
+                    <span className="text-[16px] font-bold">{t("percorso.inizia")}</span>
+                    <span className="text-[12.5px] text-muted">{t("accordatura2.c.avvio.ingresso")}</span>
+                  </Link>
+                )}
+                <Link
+                  to="/mappa-processi"
+                  className="flex min-h-11 flex-col gap-1 border border-hair p-3 text-fg no-underline hover:border-rule hover:text-accent"
+                  data-testid="ingresso-mappa"
+                >
+                  <span className="text-[16px] font-bold">{t("mappa.ingresso.title")}</span>
+                  <span className="text-[12.5px] text-muted">{t("mappa.ingresso.text")}</span>
+                </Link>
+              </div>
+              {admin && (
+                <nav aria-label={t("configurazione.admin.personeEAccessi")} data-testid="config-accessi">
+                  <h2 className="m-0 border-b-2 border-rule pb-1.5 text-[18px] font-bold">
+                    {t("configurazione.admin.personeEAccessi")}
+                  </h2>
+                  <div className="flex flex-wrap gap-x-4">
+                    {all
+                      .filter((e) => ["people", "roles", "groups", "chiFaCosa", "objectAccess"].includes(e.id))
+                      .map((e) => (
+                        <Link
+                          key={e.id}
+                          to={e.to}
+                          search={e.search as never}
+                          className="inline-flex min-h-11 items-center font-semibold text-accent underline"
+                        >
+                          {e.id === "people" ? t("casa.indice.e.people.short") : e.title}
+                        </Link>
+                      ))}
+                  </div>
+                </nav>
+              )}
+              {!admin && !!me.data?.active_tenant?.config?.length && <LaunchTasks />}
+              <MyAreas />
+            </div>
+            {domande.length > 0 && (
+              <section className="flex flex-col" aria-labelledby="cosa-fare" data-testid="cosa-fare">
+                <div className="flex flex-wrap items-baseline gap-x-3 border-b-2 border-rule pb-1.5">
+                  <h2 id="cosa-fare" className="m-0 scroll-mt-5 text-[18px] font-bold">
+                    {t("casa.cosaFare.title")}
+                  </h2>
+                  <span className="text-[12.5px] text-muted">{t("casa.cosaFare.intro")}</span>
+                </div>
+                <ul id="cosa-fare-elenco" className="m-0 list-none p-0">
+                  {(altre ? domande : domande.slice(0, DOMANDE_VISIBILI)).map((d) => (
+                    <li key={d.id} className="border-b border-hair" data-testid={`domanda-${d.id}`}>
+                      <Link
+                        to={d.to}
+                        search={d.search as never}
+                        hash={d.hash}
+                        className="flex min-h-11 flex-col gap-0.5 py-2.5 text-fg no-underline hover:text-accent"
+                      >
+                        <span className="font-semibold">{d.text}</span>
+                        {d.hint && <span className="text-[12.5px] text-muted">{d.hint}</span>}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                {domande.length > DOMANDE_VISIBILI && (
+                  <button
+                    type="button"
+                    className="min-h-11 self-start py-2.5 text-left font-semibold text-accent underline"
+                    aria-expanded={altre}
+                    aria-controls="cosa-fare-elenco"
+                    data-testid="cosa-fare-altre"
+                    onClick={() => setAltre((v) => !v)}
+                  >
+                    {altre
+                      ? t("casa.cosaFare.meno")
+                      : t("casa.cosaFare.altre", { count: domande.length - DOMANDE_VISIBILI })}
+                  </button>
+                )}
+              </section>
+            )}
           </div>
         )}
         {trovate.length > 0 && (
-          <section className="flex max-w-3xl flex-col" aria-labelledby="cosa-fare-trovate" data-testid="cosa-fare-trovate">
-            <h2 id="cosa-fare-trovate" className="m-0 border-b-2 border-rule pb-1.5 text-[18px] font-bold">{t("casa.cosaFare.title")}</h2>
+          <section
+            className="flex max-w-3xl flex-col"
+            aria-labelledby="cosa-fare-trovate"
+            data-testid="cosa-fare-trovate"
+          >
+            <h2 id="cosa-fare-trovate" className="m-0 border-b-2 border-rule pb-1.5 text-[18px] font-bold">
+              {t("casa.cosaFare.title")}
+            </h2>
             <ul className="m-0 list-none p-0">
               {trovate.map((d) => (
                 <li key={d.id} className="border-b border-hair" data-testid={`domanda-trovata-${d.id}`}>
-                  <Link to={d.to} search={d.search as never} hash={d.hash} className="flex min-h-11 flex-col gap-0.5 py-2.5 text-fg no-underline hover:text-accent">
+                  <Link
+                    to={d.to}
+                    search={d.search as never}
+                    hash={d.hash}
+                    className="flex min-h-11 flex-col gap-0.5 py-2.5 text-fg no-underline hover:text-accent"
+                  >
                     <span className="font-semibold">{d.text}</span>
                     {d.hint && <span className="text-[12.5px] text-muted">{d.hint}</span>}
                   </Link>
@@ -172,61 +243,81 @@ export function ConfigHome() {
             </ul>
           </section>
         )}
-        {shown.length === 0 && trovate.length === 0 && dentro.hits.length === 0 && !dentro.loading && <p className="m-0 text-muted" role="status">{dentro.active ? t("config.cerca.nessuno") : t("casa.indice.none")}</p>}
+        {shown.length === 0 && trovate.length === 0 && dentro.hits.length === 0 && !dentro.loading && (
+          <p className="m-0 text-muted" role="status">
+            {dentro.active ? t("config.cerca.nessuno") : t("casa.indice.none")}
+          </p>
+        )}
         <ContenutiRisultati hits={dentro.hits} entries={all} />
         <div className="grid grid-cols-1 items-start gap-x-8 gap-y-4 lg:grid-cols-2">
-        {goals.map((g, pos) => {
-          const items = shown.filter((e) => e.goal === g);
-          // Cercando si aprono da soli tutti i gruppi con risultati; altrimenti a schermo largo
-          // restano aperti i primi GRUPPI_APERTI, gli altri sono intestazioni con il numero di voci.
-          const aperto = cerca || (scelti[g] ?? (!stretto && pos < GRUPPI_APERTI));
-          return (
-            <section key={g} className="flex flex-col" aria-labelledby={`obiettivo-${g}`} data-testid={`obiettivo-${g}`}>
-              <h2 id={`obiettivo-${g}`} className="m-0 scroll-mt-5 text-[18px] font-bold">
-                <button
-                  type="button"
-                  className="flex min-h-11 w-full flex-wrap items-baseline gap-x-3 border-b-2 border-rule pb-1.5 text-left"
-                  aria-expanded={aperto}
-                  aria-controls={`obiettivo-${g}-voci`}
-                  disabled={cerca}
-                  onClick={() => setScelti((c) => ({ ...c, [g]: !aperto }))}
-                >
-                  <span aria-hidden="true" className="font-mono text-[13px] text-muted">{aperto ? "−" : "+"}</span>
-                  <span>{goalTitle(g)}</span>
-                  <span className="text-[12.5px] font-normal text-muted">{goalDescription(g)}</span>
-                  <span className="ml-auto font-mono text-[11.5px] font-normal text-muted tabular">{t("casa.indice.count", { count: items.length })}</span>
-                </button>
-              </h2>
-              <ul id={`obiettivo-${g}-voci`} hidden={!aperto} className="m-0 grid list-none grid-cols-1 p-0">
-                {items.map((e) => (
-                  <li key={e.id} className="border-b border-hair">
-                    <Link
-                      to={e.to}
-                      search={e.search as never}
-                      className="flex min-h-11 flex-col justify-center gap-0.5 py-1.5 text-fg no-underline hover:text-accent"
-                      title={e.description}
-                      aria-label={e.readOnly ? t("casa.indice.openReadOnly", { name: e.title }) : t("casa.indice.open", { name: e.title })}
-                    >
-                      {/* Sola lettura: un'etichetta di testo accanto al titolo, e la voce resta nel suo
+          {goals.map((g, pos) => {
+            const items = shown.filter((e) => e.goal === g);
+            // Cercando si aprono da soli tutti i gruppi con risultati; altrimenti a schermo largo
+            // restano aperti i primi GRUPPI_APERTI, gli altri sono intestazioni con il numero di voci.
+            const aperto = cerca || (scelti[g] ?? (!stretto && pos < GRUPPI_APERTI));
+            return (
+              <section
+                key={g}
+                className="flex flex-col"
+                aria-labelledby={`obiettivo-${g}`}
+                data-testid={`obiettivo-${g}`}
+              >
+                <h2 id={`obiettivo-${g}`} className="m-0 scroll-mt-5 text-[18px] font-bold">
+                  <button
+                    type="button"
+                    className="flex min-h-11 w-full flex-wrap items-baseline gap-x-3 border-b-2 border-rule pb-1.5 text-left"
+                    aria-expanded={aperto}
+                    aria-controls={`obiettivo-${g}-voci`}
+                    disabled={cerca}
+                    onClick={() => setScelti((c) => ({ ...c, [g]: !aperto }))}
+                  >
+                    <span aria-hidden="true" className="font-mono text-[13px] text-muted">
+                      {aperto ? "−" : "+"}
+                    </span>
+                    <span>{goalTitle(g)}</span>
+                    <span className="text-[12.5px] font-normal text-muted">{goalDescription(g)}</span>
+                    <span className="ml-auto font-mono text-[11.5px] font-normal text-muted tabular">
+                      {t("casa.indice.count", { count: items.length })}
+                    </span>
+                  </button>
+                </h2>
+                <ul id={`obiettivo-${g}-voci`} hidden={!aperto} className="m-0 grid list-none grid-cols-1 p-0">
+                  {items.map((e) => (
+                    <li key={e.id} className="border-b border-hair">
+                      <Link
+                        to={e.to}
+                        search={e.search as never}
+                        className="flex min-h-11 flex-col justify-center gap-0.5 py-1.5 text-fg no-underline hover:text-accent"
+                        title={e.description}
+                        aria-label={
+                          e.readOnly
+                            ? t("casa.indice.openReadOnly", { name: e.title })
+                            : t("casa.indice.open", { name: e.title })
+                        }
+                      >
+                        {/* Sola lettura: un'etichetta di testo accanto al titolo, e la voce resta nel suo
                           obiettivo. Raccoglierle in fondo («Puoi solo consultare») le toglierebbe dal
                           posto in cui la persona le cerca, e chi legge soltanto (auditor, PMO) le
                           troverebbe quasi tutte in quel gruppo, che diventerebbe un secondo indice. */}
-                      <span className="flex flex-wrap items-baseline gap-x-2">
-                        <span className="font-semibold">{e.title}</span>
-                        {e.readOnly && (
-                          <span className="border border-rule px-1.5 text-[11.5px] font-semibold text-muted" data-testid={`sola-lettura-${e.id}`}>
-                            {t("casa.indice.readOnly")}
-                          </span>
-                        )}
-                      </span>
-                      <span className="truncate text-[12.5px] text-muted">{e.description}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
+                        <span className="flex flex-wrap items-baseline gap-x-2">
+                          <span className="font-semibold">{e.title}</span>
+                          {e.readOnly && (
+                            <span
+                              className="border border-rule px-1.5 text-[11.5px] font-semibold text-muted"
+                              data-testid={`sola-lettura-${e.id}`}
+                            >
+                              {t("casa.indice.readOnly")}
+                            </span>
+                          )}
+                        </span>
+                        <span className="truncate text-[12.5px] text-muted">{e.description}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
         </div>
       </div>
     </>

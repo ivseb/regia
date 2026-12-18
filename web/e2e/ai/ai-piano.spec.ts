@@ -10,9 +10,17 @@ test("Piano · proposta, conferma atomica, ritardo e disattivazione per organizz
   await login(page, "admin", tenant);
   await call(api, "PUT", "/api/v1/tenant/modules", { modules: { projects: true } });
   const provider = await call(api, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Modello di prova" });
-  const settings = { enabled: true, fast: { provider_id: provider.id, model: "finto-rapido" }, deep: { provider_id: provider.id, model: "finto-approfondito" } };
+  const settings = {
+    enabled: true,
+    fast: { provider_id: provider.id, model: "finto-rapido" },
+    deep: { provider_id: provider.id, model: "finto-approfondito" },
+  };
   await call(api, "PUT", "/api/v1/ai/settings", settings);
-  const project = await call(api, "POST", "/api/v1/projects", { title: "Gestione rinnovi", template: "waterfall", no_phases: true });
+  const project = await call(api, "POST", "/api/v1/projects", {
+    title: "Gestione rinnovi",
+    template: "waterfall",
+    no_phases: true,
+  });
   const path = `/api/v1/projects/${project.key}/plan`;
   const read = () => call(api, "GET", path);
   await page.goto(`/e/${project.key}?scheda=piano`);
@@ -31,17 +39,25 @@ test("Piano · proposta, conferma atomica, ritardo e disattivazione per organizz
   await panel.getByLabel("Prima data utile").fill("2027-02-01");
   await panel.getByRole("checkbox").check();
   let unlock!: () => void;
-  const waiting = new Promise<void>((resolve) => { unlock = resolve; });
-  await page.route("**/plan/suggest", async (route) => {
-    await waiting;
-    await route.continue();
-  }, { times: 1 });
+  const waiting = new Promise<void>((resolve) => {
+    unlock = resolve;
+  });
+  await page.route(
+    "**/plan/suggest",
+    async (route) => {
+      await waiting;
+      await route.continue();
+    },
+    { times: 1 },
+  );
   await generate.click();
   const busy = page.getByTestId("ai-activity");
   try {
     await expect(busy).toBeVisible();
     await expect(panel.locator('[data-ai-mark="busy"]')).toBeVisible();
-  } finally { unlock(); }
+  } finally {
+    unlock();
+  }
   await expect(busy).toHaveCount(0);
   await expect(panel.locator('input[value="Verificare i requisiti del progetto"]')).toBeVisible();
   expect((await read()).items).toHaveLength(0);
@@ -62,7 +78,9 @@ test("Piano · proposta, conferma atomica, ritardo e disattivazione per organizz
   const apply = button("Conferma e applica al piano");
   const data = { from: "2027-02-01", steps: [{ title: "Da convalidare", effort: 2 }] };
   const draft = await call(api, "POST", path + "/scenario", { scenario: data });
-  const tampered = await api.post(path + "/scenario", { data: { scenario: { ...data, from: "2027-02-02" }, confirm: draft.fingerprint } });
+  const tampered = await api.post(path + "/scenario", {
+    data: { scenario: { ...data, from: "2027-02-02" }, confirm: draft.fingerprint },
+  });
   expect(tampered.ok()).toBeFalsy();
   expect((await read()).items).toHaveLength(0);
   await apply.click();

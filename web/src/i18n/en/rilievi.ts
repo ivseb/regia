@@ -4,7 +4,8 @@ import type { Source } from "../types";
 export default {
   "rilievi.nuovo": "Add a finding",
   "rilievi.titolo": "Add a finding by hand",
-  "rilievi.spiega": "For what a scanner does not find: the outcome of a penetration test, an audit, a report. It joins the list with the other vulnerabilities, with the application's due date and team.",
+  "rilievi.spiega":
+    "For what a scanner does not find: the outcome of a penetration test, an audit, a report. It joins the list with the other vulnerabilities, with the application's due date and team.",
   "rilievi.applicazione": "Application",
   "rilievi.scegli": "Choose…",
   "rilievi.da_dove": "Where it comes from",
@@ -16,7 +17,8 @@ export default {
   "rilievi.gravita": "Severity",
   "rilievi.trovato_il": "Found on",
   "rilievi.identificativo": "Identifier in the report",
-  "rilievi.nota_campi": "The due date runs from the day it was found: with no date, from today. With no identifier, Regia assigns one.",
+  "rilievi.nota_campi":
+    "The due date runs from the day it was found: with no date, from today. With no identifier, Regia assigns one.",
   "rilievi.descrizione": "Description and how to reproduce it",
   "rilievi.chi": "Who found it",
   "rilievi.collegamento": "Link to the report",

@@ -25,7 +25,13 @@ export function SonarGateTag({ gate }: { gate: SonarGate | null }) {
   return <Tag tone={g.tone}>{t(g.label)}</Tag>;
 }
 
-const RATING_TONE: Record<string, string> = { A: "text-ok", B: "text-ok", C: "text-flag", D: "text-danger", E: "text-danger" };
+const RATING_TONE: Record<string, string> = {
+  A: "text-ok",
+  B: "text-ok",
+  C: "text-flag",
+  D: "text-danger",
+  E: "text-danger",
+};
 
 function Metric({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
@@ -54,11 +60,16 @@ function QualityRow({ x }: { x: SonarQuality }) {
         <span className="min-w-0 [overflow-wrap:anywhere] font-mono text-[11.5px] text-muted">{x.key}</span>
         {x.branch && <span className="font-mono text-[11.5px] text-muted">· {x.branch}</span>}
         <span className="ml-auto text-[12px] text-muted">
-          {x.analysis_at ? t("altro.sonar.app.analyzed", { when: ago(x.analysis_at) }) : t("altro.sonar.app.neverAnalyzed")}
+          {x.analysis_at
+            ? t("altro.sonar.app.analyzed", { when: ago(x.analysis_at) })
+            : t("altro.sonar.app.neverAnalyzed")}
         </span>
       </div>
       {failing.length > 0 && (
-        <ul className="m-0 flex list-none flex-col gap-0.5 border-l-2 border-danger p-0 pl-3 text-[12.5px]" aria-label={t("altro.sonar.app.failing")}>
+        <ul
+          className="m-0 flex list-none flex-col gap-0.5 border-l-2 border-danger p-0 pl-3 text-[12.5px]"
+          aria-label={t("altro.sonar.app.failing")}
+        >
           {failing.map((c) => (
             <li key={c.metric} className="break-words">
               <span className="font-mono">{c.metric}</span> {c.actual ?? "—"}{" "}
@@ -75,7 +86,11 @@ function QualityRow({ x }: { x: SonarQuality }) {
       )}
       <dl className="m-0 flex flex-wrap gap-x-5 gap-y-2">
         <Metric label={t("altro.sonar.m.bugs")} value={n(x.bugs)} tone={x.bugs ? "text-danger" : undefined} />
-        <Metric label={t("altro.sonar.m.vulnerabilities")} value={n(x.vulnerabilities)} tone={x.vulnerabilities ? "text-danger" : undefined} />
+        <Metric
+          label={t("altro.sonar.m.vulnerabilities")}
+          value={n(x.vulnerabilities)}
+          tone={x.vulnerabilities ? "text-danger" : undefined}
+        />
         <Metric label={t("altro.sonar.m.hotspots")} value={n(x.hotspots)} tone={x.hotspots ? "text-flag" : undefined} />
         <Metric label={t("altro.sonar.m.smells")} value={n(x.code_smells)} />
         <Metric label={t("altro.sonar.m.coverage")} value={pct(x.coverage)} />
@@ -98,16 +113,27 @@ function QualityRow({ x }: { x: SonarQuality }) {
 
 export function SonarAppSection({ applicationId }: { applicationId: string }) {
   const t = useT();
-  const q = useQuery({ queryKey: ["sonar-quality", "app", applicationId], queryFn: () => sonarApi.quality({ application: applicationId }), retry: false, staleTime: 60_000 });
+  const q = useQuery({
+    queryKey: ["sonar-quality", "app", applicationId],
+    queryFn: () => sonarApi.quality({ application: applicationId }),
+    retry: false,
+    staleTime: 60_000,
+  });
   const items = q.data?.items ?? [];
   if (items.length === 0) return null;
   const failing = items.filter((x) => x.gate === "error").length;
   return (
-    <section className="flex min-w-0 flex-col gap-2" aria-label={t("altro.sonar.app.title")} data-testid="qualita-codice">
+    <section
+      className="flex min-w-0 flex-col gap-2"
+      aria-label={t("altro.sonar.app.title")}
+      data-testid="qualita-codice"
+    >
       <SectionTitle
         aside={
           <span className={`font-mono text-[11.5px] tabular ${failing > 0 ? "text-danger" : "text-muted"}`}>
-            {failing > 0 ? t("altro.sonar.app.failingCount", { count: failing }) : t("altro.sonar.app.projects", { count: items.length })}
+            {failing > 0
+              ? t("altro.sonar.app.failingCount", { count: failing })
+              : t("altro.sonar.app.projects", { count: items.length })}
           </span>
         }
       >

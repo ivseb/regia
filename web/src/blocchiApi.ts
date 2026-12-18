@@ -40,7 +40,11 @@ export type ClearNeed = {
 
 /** Il rifiuto del server per un dato che non si può svuotare (null se l'errore è un altro). */
 export function needFromError(err: unknown): (ClearNeed & { elementKey?: string }) | null {
-  if (!(err instanceof ApiError) || (err.code !== "validation.needed_by_phase" && err.code !== "validation.needed_always")) return null;
+  if (
+    !(err instanceof ApiError) ||
+    (err.code !== "validation.needed_by_phase" && err.code !== "validation.needed_always")
+  )
+    return null;
   const p = err.params ?? {};
   return {
     key: err.field ?? "",
@@ -75,9 +79,12 @@ export type TypeLocks = {
 
 export const blocchiApi = {
   type: (typeKey: string) => call<TypeLocks>("GET", `/types/${q(typeKey)}/locks`),
-  set: (typeKey: string, key: string, until: string) => call<TypeLocks>("PUT", `/types/${q(typeKey)}/locks/${q(key)}`, { until }),
-  decide: (typeKey: string, accept: boolean) => call<TypeLocks>("POST", `/types/${q(typeKey)}/locks/proposal`, { accept }),
-  element: (ref: string) => call<{ locks: Record<string, FieldLock>; proposal: TypeLockItem[] }>("GET", `/elements/${q(ref)}/locks`),
+  set: (typeKey: string, key: string, until: string) =>
+    call<TypeLocks>("PUT", `/types/${q(typeKey)}/locks/${q(key)}`, { until }),
+  decide: (typeKey: string, accept: boolean) =>
+    call<TypeLocks>("POST", `/types/${q(typeKey)}/locks/proposal`, { accept }),
+  element: (ref: string) =>
+    call<{ locks: Record<string, FieldLock>; proposal: TypeLockItem[] }>("GET", `/elements/${q(ref)}/locks`),
 };
 
 export const blocchiKeys = {
@@ -87,7 +94,11 @@ export const blocchiKeys = {
 
 /** Il rifiuto del server per un campo bloccato, come blocco da mostrare (null se l'errore è un altro). */
 export function lockFromError(err: unknown): (FieldLock & { elementKey?: string; remedy?: string }) | null {
-  if (!(err instanceof ApiError) || (err.code !== "validation.field_locked" && err.code !== "validation.field_locked_requester")) return null;
+  if (
+    !(err instanceof ApiError) ||
+    (err.code !== "validation.field_locked" && err.code !== "validation.field_locked_requester")
+  )
+    return null;
   const p = err.params ?? {};
   return {
     key: err.field ?? "",

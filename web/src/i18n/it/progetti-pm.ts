@@ -35,7 +35,8 @@ export default {
 
   "progetti.overview.loadError": "La panoramica non si è caricata.",
   "progetti.overview.emptyTitle": "Il piano non ha ancora voci",
-  "progetti.overview.emptyText": "Aggiungi work package e milestone dalla scheda «Piano»: qui compariranno semaforo, avanzamento, ritardi e dipendenze bloccate.",
+  "progetti.overview.emptyText":
+    "Aggiungi work package e milestone dalla scheda «Piano»: qui compariranno semaforo, avanzamento, ritardi e dipendenze bloccate.",
   "progetti.overview.openPlan": "Apri il piano",
   "progetti.overview.signal": "Semaforo del piano",
   "progetti.overview.noReasons": "Nessun problema segnalato.",
@@ -59,8 +60,14 @@ export default {
   "progetti.overview.budgetCommitted": "Impegnato {amount}",
   "progetti.overview.budgetNone": "Nessun budget collegato",
   "progetti.overview.margin": "Margine sulla scadenza",
-  "progetti.overview.marginPlus": { one: "{count} giorno lavorativo di margine", other: "{count} giorni lavorativi di margine" },
-  "progetti.overview.marginMinus": { one: "{count} giorno lavorativo oltre la scadenza", other: "{count} giorni lavorativi oltre la scadenza" },
+  "progetti.overview.marginPlus": {
+    one: "{count} giorno lavorativo di margine",
+    other: "{count} giorni lavorativi di margine",
+  },
+  "progetti.overview.marginMinus": {
+    one: "{count} giorno lavorativo oltre la scadenza",
+    other: "{count} giorni lavorativi oltre la scadenza",
+  },
   "progetti.overview.marginNone": "Nessuna scadenza",
   "progetti.overview.target.regulatory": "Scadenza normativa {date}",
   "progetti.overview.target.desired": "Data desiderata di go-live {date}",
@@ -83,7 +90,8 @@ export default {
 
   "progetti.tables.loadError": "La tabella non si è caricata.",
   "progetti.tables.wpEmptyTitle": "Nessun work package",
-  "progetti.tables.wpHow": "Ogni work package è un pezzo del progetto affidato a un team, a una persona o a un fornitore. Aprilo, scegli chi lo realizza e coinvolgilo. Quando il team lo accetta, se è agile nasce un'epic sulla board del team e le story si creano lì; a cascata si divide in attività; con un fornitore si seguono SAL e deliverable. Sotto ogni titolo, «Prossimo passo» dice cosa manca e porta dove si fa.",
+  "progetti.tables.wpHow":
+    "Ogni work package è un pezzo del progetto affidato a un team, a una persona o a un fornitore. Aprilo, scegli chi lo realizza e coinvolgilo. Quando il team lo accetta, se è agile nasce un'epic sulla board del team e le story si creano lì; a cascata si divide in attività; con un fornitore si seguono SAL e deliverable. Sotto ogni titolo, «Prossimo passo» dice cosa manca e porta dove si fa.",
   "progetti.tables.wpAdd": "Aggiungi un work package",
   "progetti.tables.wpAddTitle": "Nome del work package",
   "progetti.tables.wpAddMode": "Modo di consegna",
@@ -99,7 +107,8 @@ export default {
   "progetti.tables.next.activities": { one: "{count} attività", other: "{count} attività" },
   "progetti.tables.next.chooseSupplier": "Scegli il fornitore",
   "progetti.tables.next.claims": "SAL e deliverable",
-  "progetti.tables.wpEmptyText": "Aggiungi qui sotto il primo work package: un pezzo del progetto affidato a un team, a una persona o a un fornitore.",
+  "progetti.tables.wpEmptyText":
+    "Aggiungi qui sotto il primo work package: un pezzo del progetto affidato a un team, a una persona o a un fornitore.",
   "progetti.tables.msEmptyTitle": "Nessuna milestone",
   "progetti.tables.msEmptyText": "Le milestone si aggiungono dalla scheda «Piano».",
   "progetti.tables.filterMode": "Modo di consegna",
@@ -126,7 +135,8 @@ export default {
   "progetti.list.includeClosed": "Mostra anche i chiusi",
   "progetti.list.loadError": "L'elenco dei progetti non si è caricato.",
   "progetti.list.emptyTitle": "Nessun progetto",
-  "progetti.list.emptyText": "Un progetto nasce da una richiesta approvata, oppure da zero per un lavoro senza richiesta: obblighi, manutenzioni, home lab.",
+  "progetti.list.emptyText":
+    "Un progetto nasce da una richiesta approvata, oppure da zero per un lavoro senza richiesta: obblighi, manutenzioni, home lab.",
   "progetti.list.project": "Progetto",
   "progetti.list.signal": "Semaforo",
   "progetti.list.progress": "Avanzamento",
@@ -147,7 +157,8 @@ export default {
   "progetti.new.description": "Descrizione",
   "progetti.new.template": "Modello",
   // I modelli creano solo le fasi (internal/modules/projects/create.go, templatePhases): i testi le elencano tutte.
-  "progetti.new.templateHint": "Il modello crea le fasi del piano. I work package e le attività li aggiungi tu, nel piano.",
+  "progetti.new.templateHint":
+    "Il modello crea le fasi del piano. I work package e le attività li aggiungi tu, nel piano.",
   "progetti.new.start": "Inizio (facoltativo)",
   "progetti.new.end": "Fine (facoltativa)",
   "progetti.new.create": "Crea il progetto",
@@ -157,10 +168,14 @@ export default {
   "progetti.new.template.waterfall": "A cascata",
   "progetti.new.template.mixed": "Misto",
   "progetti.new.template.contract": "Commessa",
-  "progetti.new.hint.agile": "Due fasi senza cancelli: Realizzazione e Rilascio. Per work package agili, ognuno con la sua epic sulla board del team.",
-  "progetti.new.hint.waterfall": "Sei fasi: Analisi, Disegno, Sviluppo, Test e Collaudo, ognuna con il suo cancello di approvazione, poi Rilascio.",
-  "progetti.new.hint.mixed": "Quattro fasi senza cancelli: Analisi, Realizzazione, Collaudo e Rilascio. Per ogni work package scegli il modo di consegna: agile, a cascata o fornitore.",
-  "progetti.new.hint.contract": "Tre fasi senza cancelli: Gara, Esecuzione e Accettazione. Per un lavoro affidato a un fornitore, con milestone contrattuali e stati di avanzamento.",
+  "progetti.new.hint.agile":
+    "Due fasi senza cancelli: Realizzazione e Rilascio. Per work package agili, ognuno con la sua epic sulla board del team.",
+  "progetti.new.hint.waterfall":
+    "Sei fasi: Analisi, Disegno, Sviluppo, Test e Collaudo, ognuna con il suo cancello di approvazione, poi Rilascio.",
+  "progetti.new.hint.mixed":
+    "Quattro fasi senza cancelli: Analisi, Realizzazione, Collaudo e Rilascio. Per ogni work package scegli il modo di consegna: agile, a cascata o fornitore.",
+  "progetti.new.hint.contract":
+    "Tre fasi senza cancelli: Gara, Esecuzione e Accettazione. Per un lavoro affidato a un fornitore, con milestone contrattuali e stati di avanzamento.",
   "progetti.new.endBeforeStart": "La fine non può precedere l'inizio.",
 
   "progetti.request.is": "Questa richiesta è il progetto {key} «{title}».",
@@ -182,16 +197,31 @@ export default {
   "progetti.head.gate.approved": "cancello approvato",
   "progetti.head.gate.rejected": "cancello respinto",
   "progetti.head.gate.pending": "cancello in approvazione,",
-  "progetti.head.gate.pendingSince": { one: "cancello in approvazione da {count} giorno,", other: "cancello in approvazione da {count} giorni," },
+  "progetti.head.gate.pendingSince": {
+    one: "cancello in approvazione da {count} giorno,",
+    other: "cancello in approvazione da {count} giorni,",
+  },
   "progetti.head.gate.decides": "decide {names}",
   "progetti.head.gate.meeting": "seduta del {date}",
-  "progetti.overview.gateWaiting": { one: "Cancello «{phase}» in attesa di approvazione da {count} giorno", other: "Cancello «{phase}» in attesa di approvazione da {count} giorni" },
+  "progetti.overview.gateWaiting": {
+    one: "Cancello «{phase}» in attesa di approvazione da {count} giorno",
+    other: "Cancello «{phase}» in attesa di approvazione da {count} giorni",
+  },
   "progetti.overview.gateWaitingToday": "Cancello «{phase}» in attesa di approvazione da oggi",
   "progetti.overview.gateDecides": "decide {names}",
-  "progetti.overview.reportSays": "Ultimo status report inviato: {rag}, del {date}. Il semaforo qui sopra lo calcola il piano; il report lo scrive il responsabile.",
-  "progetti.overview.reportDiffers": "Ultimo status report inviato: {rag}, del {date}: dice altro dal semaforo qui sopra. Il semaforo lo calcola il piano, il report lo scrive il responsabile.",
-  "progetti.list.signalHint": "Calcolato dal piano. Lo status report, scritto dal responsabile, è un'altra cosa: si legge nella scheda Stato.",
-  "progetti.list.gatesWaiting": { one: "{count} cancello in attesa da {days} giorni", other: "{count} cancelli in attesa, il primo da {days} giorni" },
+  "progetti.overview.reportSays":
+    "Ultimo status report inviato: {rag}, del {date}. Il semaforo qui sopra lo calcola il piano; il report lo scrive il responsabile.",
+  "progetti.overview.reportDiffers":
+    "Ultimo status report inviato: {rag}, del {date}: dice altro dal semaforo qui sopra. Il semaforo lo calcola il piano, il report lo scrive il responsabile.",
+  "progetti.list.signalHint":
+    "Calcolato dal piano. Lo status report, scritto dal responsabile, è un'altra cosa: si legge nella scheda Stato.",
+  "progetti.list.gatesWaiting": {
+    one: "{count} cancello in attesa da {days} giorni",
+    other: "{count} cancelli in attesa, il primo da {days} giorni",
+  },
   "progetti.list.reportSays": "Ultimo report inviato: {rag}",
-  "progetti.list.gatesWaitingToday": { one: "{count} cancello in attesa da oggi", other: "{count} cancelli in attesa da oggi" },
+  "progetti.list.gatesWaitingToday": {
+    one: "{count} cancello in attesa da oggi",
+    other: "{count} cancelli in attesa da oggi",
+  },
 } satisfies Source;

@@ -4,7 +4,8 @@ import type it from "../it/ux";
 export default {
   "ux.tools": "My tools",
   "ux.editTools": "Customize",
-  "ux.editPrompt": "Select up to three pages in order of preference. Clear a checkbox to replace a page. Settings apply to this profile in this browser.",
+  "ux.editPrompt":
+    "Select up to three pages in order of preference. Clear a checkbox to replace a page. Settings apply to this profile in this browser.",
   "ux.apply": "Save selection",
   "ux.cancelChoice": "Cancel",
   "ux.defaultChoice": "Use role suggestions",

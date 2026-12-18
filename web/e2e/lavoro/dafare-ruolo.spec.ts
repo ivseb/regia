@@ -19,8 +19,13 @@ test("ogni persona vede i propri profili", async ({ page }) => {
   await login(page, "lead");
   await page.goto("/da-fare");
   await apriChiSei(page);
-  await expect(page.getByTestId("chi-sei").getByRole("heading", { level: 2 })).toHaveText("Per Regia sei: Project manager e Team Web"); // PM di PRJ-1 nella demo (dev-demo-progetto.sh)
-  await expect(page.getByTestId("chi-sei").getByRole("link", { name: "Apri la board" })).toHaveAttribute("href", "/delivery/board");
+  await expect(page.getByTestId("chi-sei").getByRole("heading", { level: 2 })).toHaveText(
+    "Per Regia sei: Project manager e Team Web",
+  ); // PM di PRJ-1 nella demo (dev-demo-progetto.sh)
+  await expect(page.getByTestId("chi-sei").getByRole("link", { name: "Apri la board" })).toHaveAttribute(
+    "href",
+    "/delivery/board",
+  );
 
   await page.context().clearCookies();
   await login(page, "sponsor");
@@ -32,7 +37,12 @@ test("ogni persona vede i propri profili", async ({ page }) => {
   await login(page, "sicurezza");
   await page.goto("/da-fare");
   await apriChiSei(page);
-  await expect(page.getByTestId("chi-sei").locator('[data-profile="assurance"]').getByRole("link", { name: "Apri le valutazioni" })).toBeVisible();
+  await expect(
+    page
+      .getByTestId("chi-sei")
+      .locator('[data-profile="assurance"]')
+      .getByRole("link", { name: "Apri le valutazioni" }),
+  ).toBeVisible();
 });
 
 test("sul telefono resta in colonna e avvia la visita guidata", async ({ page }) => {

@@ -5,12 +5,16 @@ export default {
   "monitoraggio.nav": "Monitoraggio",
   "monitoraggio.path": "Governo / Monitoraggio",
   "monitoraggio.title": "Monitoraggio",
-  "monitoraggio.intro": "Solo ciò che è fuori tolleranza: gli indicatori in attenzione o in allarme e i progetti con un semaforo rosso. Ciò che va bene non compare.",
+  "monitoraggio.intro":
+    "Solo ciò che è fuori tolleranza: gli indicatori in attenzione o in allarme e i progetti con un semaforo rosso. Ciò che va bene non compare.",
   "monitoraggio.indicatori": "Indicatori fuori soglia",
   "monitoraggio.indicatori.vuoto": "Nessun indicatore fuori soglia.",
   "monitoraggio.progetti": "Progetti fuori tolleranza",
   "monitoraggio.progetti.vuoto": "Nessun progetto fuori tolleranza.",
-  "monitoraggio.progetti.di": { one: "Su {count} progetto attivo che vedi.", other: "Su {count} progetti attivi che vedi." },
+  "monitoraggio.progetti.di": {
+    one: "Su {count} progetto attivo che vedi.",
+    other: "Su {count} progetti attivi che vedi.",
+  },
   "monitoraggio.budget": "Budget da guardare",
   "monitoraggio.budget.vuoto": "Nessun progetto con il budget in allarme.",
   "monitoraggio.ambito.schedule": "Tempi",

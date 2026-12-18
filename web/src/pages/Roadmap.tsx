@@ -33,12 +33,19 @@ export function Roadmap() {
   const rm = useQuery({ queryKey: ["roadmap", closed], queryFn: () => api.roadmap(closed) });
   // Progetti, passo 6 (progetti.md §4): la roadmap mostra i progetti e le richieste non ancora diventate progetto.
   const projectsOn = moduleOn(useMe().data, "projects");
-  const pf = useQuery({ queryKey: projectKeys.portfolio(closed), queryFn: () => projectsApi.portfolio(closed), enabled: projectsOn });
+  const pf = useQuery({
+    queryKey: projectKeys.portfolio(closed),
+    queryFn: () => projectsApi.portfolio(closed),
+    enabled: projectsOn,
+  });
   const projects = pf.data?.projects ?? [];
   const all = (rm.data?.items ?? []).filter((r) => !onlyRegulatory || r.is_mandatory || r.regulatory_deadline);
   const items = projectsOn ? all.filter((r) => !r.in_project) : all;
   const merged = all.length - items.length;
-  const roadmap = useFilteredPages(projects, (v) => [v.title, v.key], { size: 30, searchLabel: t("scala.findProject") });
+  const roadmap = useFilteredPages(projects, (v) => [v.title, v.key], {
+    size: 30,
+    searchLabel: t("scala.findProject"),
+  });
   const slice = useFilteredPages(items, (r) => [r.title, r.key], { size: 35, searchLabel: t("scala.findRequest") });
   return (
     <>
@@ -59,7 +66,11 @@ export function Roadmap() {
           </div>
         }
       />
-      <div role="tablist" aria-label={t("lavoro.roadmap.view")} className="flex gap-6 border-b border-hair px-4 md:px-7 pt-1">
+      <div
+        role="tablist"
+        aria-label={t("lavoro.roadmap.view")}
+        className="flex gap-6 border-b border-hair px-4 md:px-7 pt-1"
+      >
         <Link to="/richieste" role="tab" aria-selected="false" className="pb-2.5 text-muted no-underline hover:text-fg">
           {t("lavoro.roadmap.tabList")}
         </Link>
@@ -72,7 +83,11 @@ export function Roadmap() {
       </div>
       <div className="flex flex-col gap-3 px-4 md:px-7 py-5">
         {projectsOn && (
-          <section className="flex flex-col gap-2" aria-label={t("progetti.passo6.roadmap.projects")} data-testid="roadmap-progetti">
+          <section
+            className="flex flex-col gap-2"
+            aria-label={t("progetti.passo6.roadmap.projects")}
+            data-testid="roadmap-progetti"
+          >
             <SectionTitle>{t("progetti.passo6.roadmap.projects")}</SectionTitle>
             <ErrorNote error={pf.error} />
             {pf.data && projects.length === 0 ? (
@@ -99,7 +114,17 @@ export function Roadmap() {
 }
 
 /** La roadmap come componente: la usano la pagina Roadmap e la cabina di portafoglio (con la linea di taglio). */
-export function RoadmapChart({ items, zoom, cutAfter, error }: { items: RequestWindow[]; zoom: Zoom; cutAfter?: number | null; error?: unknown }) {
+export function RoadmapChart({
+  items,
+  zoom,
+  cutAfter,
+  error,
+}: {
+  items: RequestWindow[];
+  zoom: Zoom;
+  cutAfter?: number | null;
+  error?: unknown;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const nav = useNavigate();
@@ -120,7 +145,8 @@ export function RoadmapChart({ items, zoom, cutAfter, error }: { items: RequestW
   const label = narrow ? 168 : 320;
   const { from, days } = useMemo(() => {
     const pts = [cal.today()];
-    for (const r of items) for (const d of [r.start, r.end, r.regulatory_deadline, r.desired_date]) if (d) pts.push(cal.parse(d));
+    for (const r of items)
+      for (const d of [r.start, r.end, r.regulatory_deadline, r.desired_date]) if (d) pts.push(cal.parse(d));
     const f = cal.monday(cal.addDays(Math.min(...pts), -14));
     const t = cal.addDays(Math.max(...pts), 45);
     return { from: f, days: Math.max(cal.diffDays(f, t), 180) };
@@ -181,109 +207,154 @@ export function RoadmapChart({ items, zoom, cutAfter, error }: { items: RequestW
   return (
     <>
       <ErrorNote error={error ?? shift.error} />
-        <div ref={scroller} className="overflow-x-auto border border-hair">
-          <div style={{ width: label + days * px }}>
-            <TimeHeader from={from} days={days} px={px} zoom={zoom} label={label} />
-            <div className="relative flex">
-              <div className="sticky left-0 z-20 shrink-0 border-r border-hair bg-bg" style={{ width: label }}>
-                {items.map((r, i) => (
-                  <div key={r.id} className={`relative flex flex-col justify-center border-b border-hair/60 px-3 ${cutAfter != null && i >= cutAfter ? "bg-hair/25" : ""}`} style={{ height: ROW }}>
-                    {cutAfter != null && i === cutAfter && <span className="absolute -top-px left-0 z-30 bg-accent px-1 font-mono text-[10px] leading-[14px] font-semibold text-accent-fg">{t("lavoro.cabina.cutLabel")}</span>}
-                    <Link to="/richieste/$key/piano" params={{ key: r.key }} title={r.title} className={`font-medium text-fg no-underline hover:underline ${narrow ? "line-clamp-2 text-[11.5px] leading-[1.15]" : "truncate text-[12.5px]"}`}>
-                      {r.title}
-                    </Link>
-                    <span className="truncate font-mono text-[10.5px] text-muted" title={`${r.key} · ${r.state}`}>
-                      {r.key} · {r.state}
-                      {r.driver && !narrow ? ` · ${DRIVERS[r.driver] ?? r.driver}` : ""}
+      <div ref={scroller} className="overflow-x-auto border border-hair">
+        <div style={{ width: label + days * px }}>
+          <TimeHeader from={from} days={days} px={px} zoom={zoom} label={label} />
+          <div className="relative flex">
+            <div className="sticky left-0 z-20 shrink-0 border-r border-hair bg-bg" style={{ width: label }}>
+              {items.map((r, i) => (
+                <div
+                  key={r.id}
+                  className={`relative flex flex-col justify-center border-b border-hair/60 px-3 ${cutAfter != null && i >= cutAfter ? "bg-hair/25" : ""}`}
+                  style={{ height: ROW }}
+                >
+                  {cutAfter != null && i === cutAfter && (
+                    <span className="absolute -top-px left-0 z-30 bg-accent px-1 font-mono text-[10px] leading-[14px] font-semibold text-accent-fg">
+                      {t("lavoro.cabina.cutLabel")}
                     </span>
-                  </div>
-                ))}
-              </div>
-              <div className="relative" style={{ width: days * px, height }}>
-                <NonWorkdays from={from} days={days} px={px} height={height} />
-                <Markers from={from} px={px} height={height} markers={[]} />
-                {cutAfter != null && items.length > 0 && (
+                  )}
+                  <Link
+                    to="/richieste/$key/piano"
+                    params={{ key: r.key }}
+                    title={r.title}
+                    className={`font-medium text-fg no-underline hover:underline ${narrow ? "line-clamp-2 text-[11.5px] leading-[1.15]" : "truncate text-[12.5px]"}`}
+                  >
+                    {r.title}
+                  </Link>
+                  <span className="truncate font-mono text-[10.5px] text-muted" title={`${r.key} · ${r.state}`}>
+                    {r.key} · {r.state}
+                    {r.driver && !narrow ? ` · ${DRIVERS[r.driver] ?? r.driver}` : ""}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="relative" style={{ width: days * px, height }}>
+              <NonWorkdays from={from} days={days} px={px} height={height} />
+              <Markers from={from} px={px} height={height} markers={[]} />
+              {cutAfter != null && items.length > 0 && (
+                <div
+                  data-cut-line
+                  className="pointer-events-none absolute left-0 z-30 h-0.5 bg-accent"
+                  style={{ top: Math.min(cutAfter, items.length) * ROW - 1, width: days * px }}
+                />
+              )}
+              {items.map((r, i) => {
+                const top = i * ROW;
+                const sp = span(r);
+                const deadline = r.regulatory_deadline ? cal.parse(r.regulatory_deadline) : null;
+                const desired = r.desired_date ? cal.parse(r.desired_date) : null;
+                const late = deadline !== null && sp !== null && sp.e > deadline;
+                return (
                   <div
-                    data-cut-line
-                    className="pointer-events-none absolute left-0 z-30 h-0.5 bg-accent"
-                    style={{ top: Math.min(cutAfter, items.length) * ROW - 1, width: days * px }}
-                  />
-                )}
-                {items.map((r, i) => {
-                  const top = i * ROW;
-                  const sp = span(r);
-                  const deadline = r.regulatory_deadline ? cal.parse(r.regulatory_deadline) : null;
-                  const desired = r.desired_date ? cal.parse(r.desired_date) : null;
-                  const late = deadline !== null && sp !== null && sp.e > deadline;
-                  return (
-                    <div key={r.id} className="absolute left-0 border-b border-hair/60" style={{ top, height: ROW, width: days * px }}>
-                      {deadline !== null && (
-                        <div
-                          title={t("lavoro.roadmap.deadline", { date: cal.shortYear(deadline) })}
-                          className="pointer-events-none absolute top-0.5 bottom-0.5 z-20 border-l-2 border-flag"
-                          style={{ left: xOf(deadline) + px / 2 }}
-                        >
-                          <span className="absolute -top-0.5 left-1 bg-bg px-0.5 font-mono text-[10px] font-semibold whitespace-nowrap text-flag">{cal.short(deadline)}</span>
-                        </div>
-                      )}
-                      {desired !== null && !sp && (
-                        <div title={t("lavoro.roadmap.desired", { date: cal.shortYear(desired) })} className="absolute top-1/2 size-2.5 -translate-y-1/2 rotate-45 border border-muted" style={{ left: xOf(desired) }} />
-                      )}
-                      {sp ? (
-                        <div
-                          role="button"
-                          tabIndex={0}
-                          aria-label={`${r.title}: ${cal.short(sp.s)} – ${cal.short(sp.e)}`}
-                          title={t("lavoro.roadmap.barTitle", { key: r.key, title: r.title, from: cal.shortYear(sp.s), to: cal.shortYear(sp.e) }) + (r.scheduled ? t("lavoro.roadmap.barScheduled", { count: r.scheduled }) : "")}
-                          onPointerDown={(e) => onDown(e, r, cal.parse(r.start!), cal.parse(r.end!))}
-                          onPointerMove={onMove}
-                          onPointerUp={() => onUp(r)}
-                          onPointerCancel={() => {
-                            dragRef.current = null;
-                            setDrag(null);
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") nav({ to: "/richieste/$key/piano", params: { key: r.key } });
-                          }}
-                          className={`absolute top-[11px] z-[15] flex h-[22px] cursor-grab overflow-hidden select-none ${drag?.key === r.key ? "shadow-[0_0_0_2px_var(--accent)]" : ""} ${late ? "outline-2 outline-danger" : ""} ${cutAfter != null && i >= cutAfter ? "opacity-45" : ""}`}
-                          style={{
-                            left: xOf(sp.s),
-                            width: Math.max((cal.diffDays(sp.s, sp.e) + 1) * px, 8),
-                            touchAction: "none",
-                            transition: drag?.key === r.key ? "none" : "left .2s ease, width .2s ease",
-                          }}
-                        >
-                          <PhaseSegments r={r} />
-                          {drag?.key === r.key && (
-                            <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-fg/80 font-mono text-[10.5px] whitespace-nowrap text-bg">
-                              {cal.short(sp.s)} → {cal.short(sp.e)}
-                            </span>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="absolute top-[14px] font-mono text-[10.5px] text-muted" style={{ left: xOf(cal.today()) + 8 }}>
-                          {r.impacts > 0 ? t("lavoro.roadmap.impactsToPlan") : t("lavoro.roadmap.toPlan")}
+                    key={r.id}
+                    className="absolute left-0 border-b border-hair/60"
+                    style={{ top, height: ROW, width: days * px }}
+                  >
+                    {deadline !== null && (
+                      <div
+                        title={t("lavoro.roadmap.deadline", { date: cal.shortYear(deadline) })}
+                        className="pointer-events-none absolute top-0.5 bottom-0.5 z-20 border-l-2 border-flag"
+                        style={{ left: xOf(deadline) + px / 2 }}
+                      >
+                        <span className="absolute -top-0.5 left-1 bg-bg px-0.5 font-mono text-[10px] font-semibold whitespace-nowrap text-flag">
+                          {cal.short(deadline)}
                         </span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+                      </div>
+                    )}
+                    {desired !== null && !sp && (
+                      <div
+                        title={t("lavoro.roadmap.desired", { date: cal.shortYear(desired) })}
+                        className="absolute top-1/2 size-2.5 -translate-y-1/2 rotate-45 border border-muted"
+                        style={{ left: xOf(desired) }}
+                      />
+                    )}
+                    {sp ? (
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`${r.title}: ${cal.short(sp.s)} – ${cal.short(sp.e)}`}
+                        title={
+                          t("lavoro.roadmap.barTitle", {
+                            key: r.key,
+                            title: r.title,
+                            from: cal.shortYear(sp.s),
+                            to: cal.shortYear(sp.e),
+                          }) + (r.scheduled ? t("lavoro.roadmap.barScheduled", { count: r.scheduled }) : "")
+                        }
+                        onPointerDown={(e) => onDown(e, r, cal.parse(r.start!), cal.parse(r.end!))}
+                        onPointerMove={onMove}
+                        onPointerUp={() => onUp(r)}
+                        onPointerCancel={() => {
+                          dragRef.current = null;
+                          setDrag(null);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") nav({ to: "/richieste/$key/piano", params: { key: r.key } });
+                        }}
+                        className={`absolute top-[11px] z-[15] flex h-[22px] cursor-grab overflow-hidden select-none ${drag?.key === r.key ? "shadow-[0_0_0_2px_var(--accent)]" : ""} ${late ? "outline-2 outline-danger" : ""} ${cutAfter != null && i >= cutAfter ? "opacity-45" : ""}`}
+                        style={{
+                          left: xOf(sp.s),
+                          width: Math.max((cal.diffDays(sp.s, sp.e) + 1) * px, 8),
+                          touchAction: "none",
+                          transition: drag?.key === r.key ? "none" : "left .2s ease, width .2s ease",
+                        }}
+                      >
+                        <PhaseSegments r={r} />
+                        {drag?.key === r.key && (
+                          <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-fg/80 font-mono text-[10.5px] whitespace-nowrap text-bg">
+                            {cal.short(sp.s)} → {cal.short(sp.e)}
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <span
+                        className="absolute top-[14px] font-mono text-[10.5px] text-muted"
+                        style={{ left: xOf(cal.today()) + 8 }}
+                      >
+                        {r.impacts > 0 ? t("lavoro.roadmap.impactsToPlan") : t("lavoro.roadmap.toPlan")}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
+      </div>
     </>
   );
 }
 
 /** Sul telefono la roadmap è una lista per mese: niente scorrimento orizzontale, bersagli da 44 px. */
-function RoadmapMonths({ items, cutAfter, error }: { items: RequestWindow[]; cutAfter?: number | null; error?: unknown }) {
+function RoadmapMonths({
+  items,
+  cutAfter,
+  error,
+}: {
+  items: RequestWindow[];
+  cutAfter?: number | null;
+  error?: unknown;
+}) {
   const t = useT();
   const groups = new Map<string, { label: string; rows: { r: RequestWindow; out: boolean }[] }>();
   items.forEach((r, i) => {
     const iso = r.start ?? r.desired_date ?? r.regulatory_deadline;
     const k = iso ? iso.slice(0, 7) : "~";
-    if (!groups.has(k)) groups.set(k, { label: iso ? fmtDate(`${k}-01`, { month: "long", year: "numeric" }) : t("lavoro.roadmap.noMonth"), rows: [] });
+    if (!groups.has(k))
+      groups.set(k, {
+        label: iso ? fmtDate(`${k}-01`, { month: "long", year: "numeric" }) : t("lavoro.roadmap.noMonth"),
+        rows: [],
+      });
     groups.get(k)!.rows.push({ r, out: cutAfter != null && i >= cutAfter });
   });
   const keys = [...groups.keys()].sort();
@@ -295,14 +366,27 @@ function RoadmapMonths({ items, cutAfter, error }: { items: RequestWindow[]; cut
           <h3 className="label m-0 border-b-2 border-rule pb-1.5 capitalize">{groups.get(k)!.label}</h3>
           <ul className="m-0 flex list-none flex-col p-0">
             {groups.get(k)!.rows.map(({ r, out }) => (
-              <li key={r.id} className={`flex min-h-[44px] items-center gap-3 border-b border-hair/60 py-1.5 ${out ? "text-muted" : ""}`}>
-                <Link to="/richieste/$key/piano" params={{ key: r.key }} className="min-w-0 flex-1 py-1 text-[13px] break-words font-medium text-fg no-underline hover:underline">
+              <li
+                key={r.id}
+                className={`flex min-h-[44px] items-center gap-3 border-b border-hair/60 py-1.5 ${out ? "text-muted" : ""}`}
+              >
+                <Link
+                  to="/richieste/$key/piano"
+                  params={{ key: r.key }}
+                  className="min-w-0 flex-1 py-1 text-[13px] break-words font-medium text-fg no-underline hover:underline"
+                >
                   {r.title}
                 </Link>
                 <span className="flex shrink-0 flex-col items-end text-[11px]">
                   <span className="font-mono text-muted">{r.key}</span>
-                  <span className="font-mono tabular">{r.start && r.end ? `${date(r.start)} – ${date(r.end)}` : t("lavoro.roadmap.toPlan")}</span>
-                  {r.regulatory_deadline && <span className="font-mono text-flag">{t("lavoro.roadmap.deadline", { date: date(r.regulatory_deadline) })}</span>}
+                  <span className="font-mono tabular">
+                    {r.start && r.end ? `${date(r.start)} – ${date(r.end)}` : t("lavoro.roadmap.toPlan")}
+                  </span>
+                  {r.regulatory_deadline && (
+                    <span className="font-mono text-flag">
+                      {t("lavoro.roadmap.deadline", { date: date(r.regulatory_deadline) })}
+                    </span>
+                  )}
                   {out && <span className="font-semibold">{t("lavoro.cabina.outBadge")}</span>}
                 </span>
               </li>
@@ -313,7 +397,6 @@ function RoadmapMonths({ items, cutAfter, error }: { items: RequestWindow[]; cut
     </div>
   );
 }
-
 
 /** Segmenti dello stage-gate dentro la barra: fasi superate, fase attuale, fasi future. */
 function PhaseSegments({ r }: { r: RequestWindow }) {
@@ -326,7 +409,11 @@ function PhaseSegments({ r }: { r: RequestWindow }) {
         <span
           key={i}
           className={`h-full flex-1 ${off ? "bg-muted/50" : i < r.phase_index ? "bg-fg" : ""}`}
-          style={off || i < r.phase_index ? undefined : { background: i === r.phase_index ? col : `color-mix(in srgb, ${col} 28%, transparent)` }}
+          style={
+            off || i < r.phase_index
+              ? undefined
+              : { background: i === r.phase_index ? col : `color-mix(in srgb, ${col} 28%, transparent)` }
+          }
         />
       ))}
     </span>

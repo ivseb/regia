@@ -10,14 +10,32 @@ import { useT } from "../i18n/react";
 import { describeDiff, normalize } from "./processEditor/model";
 import { esitoRipristino, type Esito } from "../casa/ripristino";
 
-export function RiportaVersione({ proc, number, onClose, onRestored }: { proc: ProcessInfo; number: number; onClose: () => void; onRestored: (esito: Esito) => void }) {
+export function RiportaVersione({
+  proc,
+  number,
+  onClose,
+  onRestored,
+}: {
+  proc: ProcessInfo;
+  number: number;
+  onClose: () => void;
+  onRestored: (esito: Esito) => void;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const draft = proc.versions.find((v) => v.status === "draft");
   const cur = proc.versions.find((v) => v.status === "published");
   const [ok, setOk] = useState(false);
-  const def = useQuery({ queryKey: ["processVersion", proc.key, number], queryFn: () => api.processVersion(proc.key, number), staleTime: Infinity });
-  const meta = useQuery({ queryKey: ["processMeta", proc.key], queryFn: () => processEditorApi.meta(proc.key), staleTime: 60_000 });
+  const def = useQuery({
+    queryKey: ["processVersion", proc.key, number],
+    queryFn: () => api.processVersion(proc.key, number),
+    staleTime: Infinity,
+  });
+  const meta = useQuery({
+    queryKey: ["processMeta", proc.key],
+    queryFn: () => processEditorApi.meta(proc.key),
+    staleTime: 60_000,
+  });
   const roleName = (k: string) => meta.data?.roles.find((r) => r.key === k)?.name ?? k;
   const changes = useMemo(
     () => (def.data && proc.current ? describeDiff(proc.current, normalize(def.data), { role: roleName }) : []),
@@ -34,22 +52,38 @@ export function RiportaVersione({ proc, number, onClose, onRestored }: { proc: P
     },
   });
   return (
-    <section className="flex min-w-0 flex-col gap-3 border-l-2 border-accent pl-3" aria-label={t("configurazione.torna.processo.title", { version: number })} data-testid="riporta-versione">
+    <section
+      className="flex min-w-0 flex-col gap-3 border-l-2 border-accent pl-3"
+      aria-label={t("configurazione.torna.processo.title", { version: number })}
+      data-testid="riporta-versione"
+    >
       <h3 className="m-0 text-[14px] font-semibold">{t("configurazione.torna.processo.title", { version: number })}</h3>
-      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("configurazione.torna.processo.intro", { version: number })}</p>
+      <p className="m-0 max-w-3xl text-[12.5px] text-muted">
+        {t("configurazione.torna.processo.intro", { version: number })}
+      </p>
       {def.isPending && <Loading className="m-0 text-[12.5px] text-muted" />}
       <ErrorNote error={def.error} />
       {def.data && (
         <div className="flex flex-col gap-1.5">
-          <span className="label">{cur ? t("configurazione.torna.processo.cosaCambia", { current: cur.number }) : t("configurazione.ripristino.cosaCambia")}</span>
+          <span className="label">
+            {cur
+              ? t("configurazione.torna.processo.cosaCambia", { current: cur.number })
+              : t("configurazione.ripristino.cosaCambia")}
+          </span>
           {!cur ? (
-            <p className="m-0 text-[13px] text-muted">{t("configurazione.torna.processo.nessunaPubblicata", { version: number })}</p>
+            <p className="m-0 text-[13px] text-muted">
+              {t("configurazione.torna.processo.nessunaPubblicata", { version: number })}
+            </p>
           ) : changes.length === 0 ? (
-            <p className="m-0 text-[13px] text-muted">{t("configurazione.torna.processo.uguale", { version: number })}</p>
+            <p className="m-0 text-[13px] text-muted">
+              {t("configurazione.torna.processo.uguale", { version: number })}
+            </p>
           ) : (
             <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5 text-[13px]" data-testid="riporta-cambi">
               {changes.map((c, i) => (
-                <li key={i} className="[overflow-wrap:anywhere]">{c}</li>
+                <li key={i} className="[overflow-wrap:anywhere]">
+                  {c}
+                </li>
               ))}
             </ul>
           )}
@@ -68,7 +102,13 @@ export function RiportaVersione({ proc, number, onClose, onRestored }: { proc: P
       )}
       <ErrorNote error={run.error} />
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn btn-primary" disabled={!def.data || run.isPending || (!!draft && !ok)} onClick={() => run.mutate()} data-testid="riporta-conferma">
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={!def.data || run.isPending || (!!draft && !ok)}
+          onClick={() => run.mutate()}
+          data-testid="riporta-conferma"
+        >
           {t("configurazione.torna.processo.conferma")}
         </button>
         <button type="button" className="btn" onClick={onClose}>

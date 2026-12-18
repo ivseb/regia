@@ -7,7 +7,9 @@ import { login } from "../fixtures";
 const NAV = "Navigazione principale";
 const LAVORO = ["Board dei team", "Backlog e sprint", "Il mio lavoro", "Timesheet", "Rilasci", "DevSecOps"];
 
-test("lo sponsor, che solo approva, non vede il lavoro dei team; «Mostra tutto il menu» lo riapre e si ricorda", async ({ page }) => {
+test("lo sponsor, che solo approva, non vede il lavoro dei team; «Mostra tutto il menu» lo riapre e si ricorda", async ({
+  page,
+}) => {
   await login(page, "sponsor");
   await page.goto("/richieste");
   const nav = page.getByRole("navigation", { name: NAV });
@@ -19,7 +21,8 @@ test("lo sponsor, che solo approva, non vede il lavoro dei team; «Mostra tutto 
   const tutto = nav.getByTestId("menu-mostra-tutto");
   await expect(tutto).toHaveText("Mostra tutto il menu");
   await tutto.click();
-  for (const name of [/^Board dei team$/, /^Backlog e sprint$/, /^Il mio lavoro$/, /^Timesheet/]) await expect(nav.getByRole("link", { name }), String(name)).toBeVisible();
+  for (const name of [/^Board dei team$/, /^Backlog e sprint$/, /^Il mio lavoro$/, /^Timesheet/])
+    await expect(nav.getByRole("link", { name }), String(name)).toBeVisible();
 
   // La scelta resta dopo il ricaricamento, e si può tornare al menu del proprio ruolo.
   await page.reload();
@@ -40,7 +43,9 @@ test("la pagina nascosta resta raggiungibile dall'indirizzo e dalla ricerca", as
   await expect(dialog.getByRole("option", { name: /Backlog/ }).first()).toBeVisible();
 });
 
-test("lo sviluppatore vede la consegna; vede «Budget», la finanza «Finanza»; l'amministratore tutto", async ({ page }) => {
+test("lo sviluppatore vede la consegna; vede «Budget», la finanza «Finanza»; l'amministratore tutto", async ({
+  page,
+}) => {
   await login(page, "dev");
   await page.goto("/richieste");
   const nav = page.getByRole("navigation", { name: NAV });
@@ -59,7 +64,8 @@ test("lo sviluppatore vede la consegna; vede «Budget», la finanza «Finanza»;
 
   await login(page, "admin");
   await page.goto("/richieste");
-  for (const name of [/^Board dei team$/, /^Backlog e sprint$/, /^Timesheet/, /^Rilasci$/, /^DevSecOps$/, /^Finanza$/]) await expect(nav.getByRole("link", { name }), String(name)).toBeVisible();
+  for (const name of [/^Board dei team$/, /^Backlog e sprint$/, /^Timesheet/, /^Rilasci$/, /^DevSecOps$/, /^Finanza$/])
+    await expect(nav.getByRole("link", { name }), String(name)).toBeVisible();
   await expect(nav.getByTestId("menu-mostra-tutto")).toHaveCount(0);
 });
 

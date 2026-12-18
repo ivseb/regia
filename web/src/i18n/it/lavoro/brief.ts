@@ -8,13 +8,19 @@ export default {
   "lavoro.br.gen.wait": "Puoi annullare senza perdere gli estratti.",
   "lavoro.br.gen.slow": "Il modello sta ancora rispondendo. Tempo massimo di attesa 2 min e 30 s.",
   "lavoro.br.gen.cancel": "Annulla generazione",
-  "lavoro.br.gen.cancelled": "Generazione annullata. Gli estratti sono disponibili. Il fornitore potrebbe conteggiare il lavoro già svolto.",
-  "lavoro.br.gen.timeout": "Tempo massimo superato. Gli estratti sono disponibili. Puoi riprovare o continuare senza AI.",
-  "lavoro.br.gen.network": "Connessione interrotta. Nessun nuovo invio automatico. Puoi riprovare con gli stessi estratti.",
-  "lavoro.br.gen.billing": "Il fornitore AI richiede una verifica della fatturazione da parte dell’amministratore. Puoi proseguire con gli estratti.",
+  "lavoro.br.gen.cancelled":
+    "Generazione annullata. Gli estratti sono disponibili. Il fornitore potrebbe conteggiare il lavoro già svolto.",
+  "lavoro.br.gen.timeout":
+    "Tempo massimo superato. Gli estratti sono disponibili. Puoi riprovare o continuare senza AI.",
+  "lavoro.br.gen.network":
+    "Connessione interrotta. Nessun nuovo invio automatico. Puoi riprovare con gli stessi estratti.",
+  "lavoro.br.gen.billing":
+    "Il fornitore AI richiede una verifica della fatturazione da parte dell’amministratore. Puoi proseguire con gli estratti.",
   "lavoro.br.gen.budget": "Budget AI esaurito o insufficiente. Puoi proseguire con gli estratti.",
-  "lavoro.br.gen.disabled": "Generazione non disponibile per questa organizzazione o per il tuo ruolo. Puoi proseguire con gli estratti.",
-  "lavoro.br.gen.incomplete": "La proposta è incompleta. Gli estratti sono disponibili. Riprova con meno testo o continua senza AI.",
+  "lavoro.br.gen.disabled":
+    "Generazione non disponibile per questa organizzazione o per il tuo ruolo. Puoi proseguire con gli estratti.",
+  "lavoro.br.gen.incomplete":
+    "La proposta è incompleta. Gli estratti sono disponibili. Riprova con meno testo o continua senza AI.",
   "lavoro.br.gen.failed": "Generazione non riuscita. Puoi riprovare o procedere con gli estratti.",
   "lavoro.br.gen.limited": "Il fornitore ha temporaneamente limitato le richieste. Attendi prima di riprovare.",
   "lavoro.br.p.loadingPhases": "Caricamento delle fasi…",
@@ -26,27 +32,33 @@ export default {
   "lavoro.br.p.pickDemand": "Richiesta di origine",
   "lavoro.br.p.findDemand": "Cerca per codice o titolo",
   "lavoro.br.p.externalRef": "Riferimento esterno",
-  "lavoro.br.p.t0": "La fase e l’origine documentano il punto di partenza. Le approvazioni e il piano restano invariati.",
+  "lavoro.br.p.t0":
+    "La fase e l’origine documentano il punto di partenza. Le approvazioni e il piano restano invariati.",
   "lavoro.br.p.localP": "Anteprima basata sul testo. Controlla i dati prima di procedere.",
-  "lavoro.br.p.newHelp": "Puoi creare il progetto con il modello predefinito e te come PM. Se il progetto esiste già, apri la sua scheda Documenti per aggiungere una versione.",
+  "lavoro.br.p.newHelp":
+    "Puoi creare il progetto con il modello predefinito e te come PM. Se il progetto esiste già, apri la sua scheda Documenti per aggiungere una versione.",
   "lavoro.br.p.introP": "Carica il BR o un verbale. Regia cerca eventuali duplicati prima del salvataggio.",
   "lavoro.br.scan.include": "Scegli anche le immagini da leggere nei file Word",
-  "lavoro.br.scan.pictures": "Immagini PNG o JPEG disponibili · {n}. Scegline fino a 6. Solo quelle selezionate saranno inviate al lettore interno, per intero, anche se ritagliate o nascoste nel documento. Il Word resta sul dispositivo.",
+  "lavoro.br.scan.pictures":
+    "Immagini PNG o JPEG disponibili · {n}. Scegline fino a 6. Solo quelle selezionate saranno inviate al lettore interno, per intero, anche se ritagliate o nascoste nel documento. Il Word resta sul dispositivo.",
   "lavoro.br.scan.selected": "Leggi immagini selezionate · {n}",
   "lavoro.br.scan.skip": "Usa solo il testo Word",
   "lavoro.br.scan.processing": "Lettura in corso · {done} di {total} immagini completate",
   "lavoro.br.scan.wordSummary": "Immagini con testo · {n} di {total}   |   Tabelle riconosciute con OCR · {tables}",
   "lavoro.br.scan.picture": "Immagine da controllare",
   "lavoro.br.scan.wordEdit": "Testo da aggiungere al documento per gli estratti",
-  "lavoro.br.scan.supported": "DOCX, TXT e MD vengono letti nel browser. Per PDF, PNG e JPEG puoi avviare la lettura sul server interno. Fino a 16 MB e 60 pagine PDF.",
+  "lavoro.br.scan.supported":
+    "DOCX, TXT e MD vengono letti nel browser. Per PDF, PNG e JPEG puoi avviare la lettura sul server interno. Fino a 16 MB e 60 pagine PDF.",
   "lavoro.br.scan.alternative": "Altre opzioni per il modello locale",
-  "lavoro.br.scan.notice": "Con “Leggi il documento” invii il file al server interno. Regia usa il testo del PDF e riconosce le scansioni con OCR. Il file viene elaborato in memoria. Sceglierai dopo se inviare gli estratti al fornitore AI.",
+  "lavoro.br.scan.notice":
+    "Con “Leggi il documento” invii il file al server interno. Regia usa il testo del PDF e riconosce le scansioni con OCR. Il file viene elaborato in memoria. Sceglierai dopo se inviare gli estratti al fornitore AI.",
   "lavoro.br.scan.start": "Leggi il documento",
   "lavoro.br.scan.starting": "Preparazione del documento…",
   "lavoro.br.scan.progress": "Lettura in corso · {done} di {total} pagine completate",
   "lavoro.br.scan.cancel": "Annulla",
   "lavoro.br.scan.summary": "Pagine lette · {total}   |   Con OCR · {n}   |   Tabelle riconosciute con OCR · {tables}",
-  "lavoro.br.scan.hint": "Verifica importi, date e righe delle tabelle. Puoi correggere il testo di ogni pagina prima di preparare gli estratti.",
+  "lavoro.br.scan.hint":
+    "Verifica importi, date e righe delle tabelle. Puoi correggere il testo di ogni pagina prima di preparare gli estratti.",
   "lavoro.br.scan.page": "Pagina da controllare",
   "lavoro.br.scan.native": "Pagina {n} · Testo PDF",
   "lavoro.br.scan.image": "Pagina {n} · OCR",
@@ -57,9 +69,11 @@ export default {
   "lavoro.br.scan.offline": "Il lettore interno non risponde. Riprova o incolla il testo.",
   "lavoro.br.scan.invalid": "Impossibile leggere il file. Verifica che sia integro e senza password.",
   "lavoro.br.scan.empty": "Nessun testo trovato. Prova con una scansione più nitida.",
-  "lavoro.br.scan.size": "Riduci il documento a 60 pagine e 600.000 caratteri. Per le immagini il limite è 24 megapixel.",
+  "lavoro.br.scan.size":
+    "Riduci il documento a 60 pagine e 600.000 caratteri. Per le immagini il limite è 24 megapixel.",
   "lavoro.br.scan.busy": "Una lettura è ancora in corso o la coda è piena. Riprova tra poco.",
-  "lavoro.br.p.originMatch": "Esiste già un progetto associato a questo riferimento. Verifica prima di aggiungere il documento.",
+  "lavoro.br.p.originMatch":
+    "Esiste già un progetto associato a questo riferimento. Verifica prima di aggiungere il documento.",
   "lavoro.br.p.verifier": "Chi verifica i requisiti",
   "lavoro.br.p.select": "Scegli un team o un ruolo",
   "lavoro.br.p.teams": "Team",
@@ -76,35 +90,44 @@ export default {
   "lavoro.br.p.pTitle": "Titolo del progetto",
   "lavoro.br.p.found": "Progetto individuato",
   "lavoro.br.p.check": "Verifica progetto e duplicati",
-  "lavoro.br.p.consentP": "La verifica invia a Regia gli estratti mostrati, le proposte e l’impronta del testo. Il file non viene allegato al progetto.",
+  "lavoro.br.p.consentP":
+    "La verifica invia a Regia gli estratti mostrati, le proposte e l’impronta del testo. Il file non viene allegato al progetto.",
   "lavoro.br.p.new": "Nessuna corrispondenza trovata",
   "lavoro.br.p.duplicate": "Documento già importato",
   "lavoro.br.p.same": "Questo contenuto è già associato al progetto. Non è stato aggiunto nulla.",
-  "lavoro.br.p.sameExtract": "Gli estratti coincidono con una proposta già caricata. Verifica le modifiche al di fuori degli estratti.",
+  "lavoro.br.p.sameExtract":
+    "Gli estratti coincidono con una proposta già caricata. Verifica le modifiche al di fuori degli estratti.",
   "lavoro.br.p.review": "Verifica prima di aggiungere una versione",
-  "lavoro.br.p.near": "Il testo è simile a un documento già importato. Controlla se è una nuova versione dello stesso lavoro.",
+  "lavoro.br.p.near":
+    "Il testo è simile a un documento già importato. Controlla se è una nuova versione dello stesso lavoro.",
   "lavoro.br.p.titleMatch": "Esiste già un progetto con questo titolo. Verifica la corrispondenza.",
-  "lavoro.br.p.preserve": "Il piano e i dati esistenti restano invariati. Vengono aggiunti la versione e gli eventuali nuovi elementi selezionati.",
-  "lavoro.br.p.different": "Il documento sembra appartenere a un altro progetto. Apri la scheda indicata per verificarlo.",
+  "lavoro.br.p.preserve":
+    "Il piano e i dati esistenti restano invariati. Vengono aggiunti la versione e gli eventuali nuovi elementi selezionati.",
+  "lavoro.br.p.different":
+    "Il documento sembra appartenere a un altro progetto. Apri la scheda indicata per verificarlo.",
   "lavoro.br.p.restricted": "Il documento richiede una verifica del PMO. Non è stato creato un progetto.",
-  "lavoro.br.p.ambiguous": "Più progetti potrebbero corrispondere. Chiedi al PMO di verificare le corrispondenze prima di proseguire.",
+  "lavoro.br.p.ambiguous":
+    "Più progetti potrebbero corrispondere. Chiedi al PMO di verificare le corrispondenze prima di proseguire.",
   "lavoro.br.p.noEdit": "Per aggiungere una revisione serve chi gestisce il piano di un progetto aperto.",
   "lavoro.br.p.openP": "Apri il progetto",
   "lavoro.br.p.createP": "Importa il progetto",
   "lavoro.br.p.revision": "Aggiungi versione al progetto",
   "lavoro.br.p.simulate": "Prova senza salvare",
-  "lavoro.br.p.simulated": "Prova riuscita. Tutte le operazioni sono state annullate. Puoi riutilizzare lo stesso file.",
+  "lavoro.br.p.simulated":
+    "Prova riuscita. Tutte le operazioni sono state annullate. Puoi riutilizzare lo stesso file.",
   "lavoro.br.p.saved": "Documento registrato",
   "lavoro.br.p.version": "Versione {n}",
   "lavoro.br.p.history": "Documenti importati",
   "lavoro.br.p.diff": "Rispetto all’ultima versione",
-  "lavoro.br.p.diffHelp": "Confronto sugli estratti. Un testo modificato compare fra le aggiunte e fra gli estratti non più presenti.",
+  "lavoro.br.p.diffHelp":
+    "Confronto sugli estratti. Un testo modificato compare fra le aggiunte e fra gli estratti non più presenti.",
   "lavoro.br.p.added": "Estratti aggiunti · {n}",
   "lavoro.br.p.missing": "Estratti non più presenti · {n}",
   "lavoro.br.p.unchanged": "Nessuna differenza negli estratti. Controlla il resto del documento.",
   "lavoro.br.p.previous": "Leggi la versione precedente",
   "lavoro.br.p.rows": "Cosa registrare sul progetto",
-  "lavoro.br.p.rowsHint": "La versione conserva gli estratti e le proposte. Seleziona solo i requisiti e i Work Package da creare nel progetto.",
+  "lavoro.br.p.rowsHint":
+    "La versione conserva gli estratti e le proposte. Seleziona solo i requisiti e i Work Package da creare nel progetto.",
   "lavoro.br.p.work": "Crea Work Package",
   "lavoro.br.p.req": "Crea requisito",
   "lavoro.br.p.sources": "Leggi gli estratti · {n}",
@@ -125,11 +148,14 @@ export default {
   "lavoro.br.close": "Chiudi",
   "lavoro.br.read": "Scegli documento",
   "lavoro.br.import": "Apri risultato locale",
-  "lavoro.br.supported": "DOCX, TXT o MD fino a 16 MB. La lettura avviene nel browser. Il file originale rimane sul dispositivo.",
+  "lavoro.br.supported":
+    "DOCX, TXT o MD fino a 16 MB. La lettura avviene nel browser. Il file originale rimane sul dispositivo.",
   "lavoro.br.paste": "Incolla testo o trascrizione",
   "lavoro.br.extract": "Leggi il testo",
-  "lavoro.br.invalid": "Lettura non riuscita. Controlla formato, dimensione e presenza di testo. Puoi anche incollare un estratto.",
-  "lavoro.br.invalidResult": "Risultato non valido per questa organizzazione, vista o versione del catalogo. Rigenera il file da qui.",
+  "lavoro.br.invalid":
+    "Lettura non riuscita. Controlla formato, dimensione e presenza di testo. Puoi anche incollare un estratto.",
+  "lavoro.br.invalidResult":
+    "Risultato non valido per questa organizzazione, vista o versione del catalogo. Rigenera il file da qui.",
   "lavoro.br.busy": "Elaborazione in corso…",
   "lavoro.br.error": "Elaborazione non riuscita. Gli estratti sono ancora disponibili.",
   "lavoro.br.eaError": "Catalogo non disponibile. Riprova tra poco.",
@@ -139,16 +165,20 @@ export default {
   "lavoro.br.local": "Modello locale",
   "lavoro.br.online": "AI dell’organizzazione",
   "lavoro.br.counter": "{n} estratti su {total} blocchi di testo · {tables} tabelle",
-  "lavoro.br.omitted": "Esclusi dalla lettura · {media} file multimediali, {embedded} allegati incorporati, {comments} richiami a commenti. Verificali nel file originale.",
+  "lavoro.br.omitted":
+    "Esclusi dalla lettura · {media} file multimediali, {embedded} allegati incorporati, {comments} richiami a commenti. Verificali nel file originale.",
   "lavoro.br.warning": "Riferimenti diversi da verificare nel documento · {refs}",
   "lavoro.br.view": "Controlla estratti e contesto",
   "lavoro.br.source": "Fonte {id}",
   "lavoro.br.pin": "Usa nell’esigenza",
-  "lavoro.br.localNote": "Per generare la bozza con un modello locale, scarica gli estratti ed elabora il file prima di aprire il risultato qui.",
+  "lavoro.br.localNote":
+    "Per generare la bozza con un modello locale, scarica gli estratti ed elabora il file prima di aprire il risultato qui.",
   "lavoro.br.download": "Scarica per il modello locale",
-  "lavoro.br.sensitive": "Il file contiene estratti e, se visibile, parte del catalogo. Conservalo in un luogo riservato.",
+  "lavoro.br.sensitive":
+    "Il file contiene estratti e, se visibile, parte del catalogo. Conservalo in un luogo riservato.",
   "lavoro.br.send": "Invia estratti all’AI e genera",
-  "lavoro.br.consent": "Ho verificato gli estratti e autorizzo l’invio al fornitore AI configurato, inclusi gli eventuali dati di catalogo.",
+  "lavoro.br.consent":
+    "Ho verificato gli estratti e autorizzo l’invio al fornitore AI configurato, inclusi gli eventuali dati di catalogo.",
   "lavoro.br.usage": "{input} token in ingresso · {output} in uscita · {seconds} s",
   "lavoro.br.cost": "Costo stimato {usd} USD",
   "lavoro.br.skipped": "{n} suggerimenti scartati per riferimenti assenti, incoerenti o insufficienti.",
@@ -169,7 +199,8 @@ export default {
   "lavoro.br.ai": "Suggerimento AI",
   "lavoro.br.rule": "Riscontro nel testo",
   "lavoro.br.explain": "Motivo da riportare",
-  "lavoro.br.review": "Seleziona solo i sistemi da approfondire. Ogni impatto partirà da decidere, senza creare lavoro, stime o approvazioni.",
+  "lavoro.br.review":
+    "Seleziona solo i sistemi da approfondire. Ogni impatto partirà da decidere, senza creare lavoro, stime o approvazioni.",
   "lavoro.br.pending": "Da decidere",
   "lavoro.br.verify": "Solo verifica",
   "lavoro.br.change": "Modifica proposta",
@@ -177,10 +208,13 @@ export default {
   "lavoro.br.already": "Già presente",
   "lavoro.br.saved": "Registrato",
   "lavoro.br.save": "Registra da decidere ({count})",
-  "lavoro.br.failed": "Alcuni impatti non sono stati registrati. Controlla quelli rimasti selezionati prima di riprovare.",
+  "lavoro.br.failed":
+    "Alcuni impatti non sono stati registrati. Controlla quelli rimasti selezionati prima di riprovare.",
   "lavoro.br.empty": "Nessuna citazione diretta riconosciuta. Puoi continuare con l’analisi manuale.",
-  "lavoro.br.handoff": "Le selezioni diventano note per l’analista. Per registrare gli impatti, riapri il risultato nella scheda Analisi.",
-  "lavoro.br.keep": "Il titolo e la motivazione già compilati restano invariati. Le selezioni si aggiungono ai campi disponibili o alla descrizione.",
+  "lavoro.br.handoff":
+    "Le selezioni diventano note per l’analista. Per registrare gli impatti, riapri il risultato nella scheda Analisi.",
+  "lavoro.br.keep":
+    "Il titolo e la motivazione già compilati restano invariati. Le selezioni si aggiungono ai campi disponibili o alla descrizione.",
   "lavoro.br.portal": "I dati che scegli passeranno nella bozza salvata dal portale. L’invio resta a tua cura.",
   "lavoro.br.apply": "Usa nella richiesta",
   "lavoro.br.note": "Sistemi da valutare",

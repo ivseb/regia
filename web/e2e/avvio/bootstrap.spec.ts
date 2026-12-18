@@ -9,7 +9,10 @@ async function measure(page: Page) {
   await page.waitForLoadState("networkidle");
   return page.evaluate(async () => {
     await document.fonts.ready;
-    const entries = [...performance.getEntriesByType("navigation"), ...performance.getEntriesByType("resource")] as PerformanceResourceTiming[];
+    const entries = [
+      ...performance.getEntriesByType("navigation"),
+      ...performance.getEntriesByType("resource"),
+    ] as PerformanceResourceTiming[];
     const http = entries.filter((entry) => entry.name.startsWith("http"));
     const net = http.filter((entry) => entry.transferSize > 0);
     return {
@@ -35,11 +38,16 @@ test("login di produzione entro il budget, anche al secondo avvio", async ({ pag
 });
 
 test("SSO obbligatorio, ritorno, cambio lingua e accesso di emergenza", async ({ page }) => {
-  await page.route("**/auth/oidc/config", (route) => route.fulfill({ json: { name: "SSO Demo", enabled: true, password_login: false } }));
+  await page.route("**/auth/oidc/config", (route) =>
+    route.fulfill({ json: { name: "SSO Demo", enabled: true, password_login: false } }),
+  );
   await page.goto("/richieste?q=prova&sso_error=denied");
   await expect(page.getByRole("alert")).toHaveText("Accesso annullato.");
   await expect(page).toHaveURL(/\/richieste\?q=prova$/);
-  await expect(page.getByRole("link", { name: /SSO Demo/ })).toHaveAttribute("href", "/api/v1/auth/oidc/start?next=%2Frichieste%3Fq%3Dprova");
+  await expect(page.getByRole("link", { name: /SSO Demo/ })).toHaveAttribute(
+    "href",
+    "/api/v1/auth/oidc/start?next=%2Frichieste%3Fq%3Dprova",
+  );
   await expect(page.getByLabel("Email")).toHaveCount(0);
   await scegli(page.getByRole("combobox", { name: "Lingua" }), { value: "en" });
   await expect(page.getByRole("alert")).toHaveText("Sign-in canceled.");

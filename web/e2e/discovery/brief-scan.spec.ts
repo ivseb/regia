@@ -22,18 +22,26 @@ test("PDF misto, consenso separato, correzione e pulizia", async ({ page }) => {
     if (method === "POST") return r.fulfill({ status: 202, json: { id: job } });
     if (method === "DELETE") return r.fulfill({ status: 204 });
     if (calls.length === 2) return r.fulfill({ json: { state: "reading", done: 1, total: 2 } });
-    return r.fulfill({ json: { state: "ready", pages: [
-      { text: "Rinnovi", ocr: false, check: false, tables: 0 },
-      { text: "Premio 15%", ocr: true, check: true, tables: 1 },
-    ] } });
+    return r.fulfill({
+      json: {
+        state: "ready",
+        pages: [
+          { text: "Rinnovi", ocr: false, check: false, tables: 0 },
+          { text: "Premio 15%", ocr: true, check: true, tables: 1 },
+        ],
+      },
+    });
   });
   await page.goto("/progetti/nuovo");
   const box = page.getByTestId("brief");
   const btn = (name: string) => box.getByRole("button", { name, exact: true });
   await btn("Apri").click();
-  const pick = () => box.locator('input[accept*="pdf"]').setInputFiles({
-    name: "Rinnovo.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.6"),
-  });
+  const pick = () =>
+    box.locator('input[accept*="pdf"]').setInputFiles({
+      name: "Rinnovo.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.6"),
+    });
   await pick();
   await btn("Annulla").click();
   expect(calls).toEqual([]);
@@ -64,19 +72,28 @@ test("Word resta nel browser e solo la figura selezionata passa al lettore", asy
     if (r.request().method() === "DELETE") return r.fulfill({ status: 204 });
     return r.fulfill({ json: { state: "ready", pages: [{ text: "Riduzione 15%", ocr: true, tables: 1 }] } });
   });
-  const image = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIW2P4//8/AwAI/AL+KDvXAAAAAElFTkSuQmCC", "base64");
-  const buffer = Buffer.from(zipSync({
-    "word/document.xml": strToU8('<w:document xmlns:w="urn:test"><w:body><w:p><w:r><w:t>Documento privato per rinnovi</w:t></w:r></w:p></w:body></w:document>'),
-    "word/media/logo.png": Buffer.concat([image, Buffer.from("ignored")]),
-    "word/media/canale.png": image,
-    "word/media/old.emf": Buffer.from("unreadable"),
-  }));
+  const image = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIW2P4//8/AwAI/AL+KDvXAAAAAElFTkSuQmCC",
+    "base64",
+  );
+  const buffer = Buffer.from(
+    zipSync({
+      "word/document.xml": strToU8(
+        '<w:document xmlns:w="urn:test"><w:body><w:p><w:r><w:t>Documento privato per rinnovi</w:t></w:r></w:p></w:body></w:document>',
+      ),
+      "word/media/logo.png": Buffer.concat([image, Buffer.from("ignored")]),
+      "word/media/canale.png": image,
+      "word/media/old.emf": Buffer.from("unreadable"),
+    }),
+  );
   await page.goto("/progetti/nuovo");
   const box = page.getByTestId("brief");
   const btn = (name: string) => box.getByRole("button", { name, exact: true });
   await btn("Apri").click();
   await box.getByLabel("Scegli anche le immagini da leggere nei file Word").check();
-  await box.locator('input[accept*="docx"]').setInputFiles({ name: "Rinnovo.docx", mimeType: "application/octet-stream", buffer });
+  await box
+    .locator('input[accept*="docx"]')
+    .setInputFiles({ name: "Rinnovo.docx", mimeType: "application/octet-stream", buffer });
   await box.getByLabel("canale.png").check();
   expect(uploads).toHaveLength(0);
   await btn("Leggi immagini selezionate · 1").click();

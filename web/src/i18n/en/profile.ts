@@ -18,7 +18,8 @@ export default {
   "profile.password": "Password",
   "profile.passwordOff": "turned off: sign-in is only with {name}",
   "profile.passwordEmergency": "kept for emergencies",
-  "profile.noIdentity": "No {name} identity linked. The first time you sign in with {name}, the account links itself if the email is the same and verified.",
+  "profile.noIdentity":
+    "No {name} identity linked. The first time you sign in with {name}, the account links itself if the email is the same and verified.",
 
   "profile.memberType.standard": "member",
   "profile.memberType.requester": "requester",
@@ -48,17 +49,20 @@ export default {
   "profile.perm.tenant.admin": "Administer the organization",
 
   "profile.language.title": "Language",
-  "profile.language.text": "The interface language applies to your account in {tenant}. Dates, numbers and amounts follow the same language.",
+  "profile.language.text":
+    "The interface language applies to your account in {tenant}. Dates, numbers and amounts follow the same language.",
   "profile.language.follow": "Same as the organization · {name}",
   "profile.language.followBrowser": "Same as the browser · {name}",
   "profile.language.followHint": "Follows the administrator's choice, even when it changes.",
   "profile.language.tenantTitle": "Organization language",
-  "profile.language.tenantText": "Default language for people in {tenant} who haven't chosen one in their profile. Without a choice, the browser language applies.",
+  "profile.language.tenantText":
+    "Default language for people in {tenant} who haven't chosen one in their profile. Without a choice, the browser language applies.",
   "profile.language.tenantLabel": "Default language",
   "profile.language.tenantNone": "None (browser language)",
 
   "profile.tokens.title": "API tokens",
-  "profile.tokens.text": "For scripts and integrations: {header}. A token only works in {tenant}, with your permissions or a subset of them, and stops working when it expires or is revoked.",
+  "profile.tokens.text":
+    "For scripts and integrations: {header}. A token only works in {tenant}, with your permissions or a subset of them, and stops working when it expires or is revoked.",
   "profile.tokens.created": "Token “{name}” created. Copy it now: it won't be shown again.",
   "profile.tokens.name": "Name",
   "profile.tokens.namePlaceholder": "e.g. Weekly report",
@@ -90,14 +94,16 @@ export default {
   "profile.font.public": "Neutral and institutional, made for public services.",
 
   "profile.look.title": "Appearance",
-  "profile.look.text": "Theme and font apply to your account on every device. Light, dark or system is chosen at the bottom of the menu and stays on this browser.",
+  "profile.look.text":
+    "Theme and font apply to your account on every device. Light, dark or system is chosen at the bottom of the menu and stays on this browser.",
   "profile.look.theme": "Theme",
   "profile.look.font": "Font",
   "profile.look.followOrg": "Same as the organization · {name}",
   "profile.look.followDefault": "Default · {name}",
   "profile.look.followHint": "Follows the administrator's choice, even when it changes.",
   "profile.look.fontWith": "with {mono}",
-  "profile.look.fontNote": "Each font has its own monospace for IDs and codes and tabular figures for amounts. Only the one you choose is downloaded.",
+  "profile.look.fontNote":
+    "Each font has its own monospace for IDs and codes and tabular figures for amounts. Only the one you choose is downloaded.",
   "profile.look.preview": "Preview",
   "profile.look.previewLabel": "Preview: {theme} {mode}, font {font}",
   "profile.look.light": "Light",
@@ -139,5 +145,6 @@ export default {
   "profile.sample.reject": "Reject",
   "profile.look.simpleText": "Light or dark: pick the one that is easier on your eyes, or let it follow your device.",
   "profile.more.title": "More settings",
-  "profile.more.text": "Advanced settings: the technical name of the sign-in system, the personal wiki, themes and fonts, connected apps and tokens. You do not need them to make and follow requests.",
+  "profile.more.text":
+    "Advanced settings: the technical name of the sign-in system, the personal wiki, themes and fonts, connected apps and tokens. You do not need them to make and follow requests.",
 } satisfies Translation<typeof it>;

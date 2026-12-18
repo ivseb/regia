@@ -6,14 +6,32 @@
 // all'API stanno in vulnCampaignApi.ts.
 
 /** Stati di un bersaglio, nell'ordine in cui si mostrano (prima quelli da guardare). */
-export const STATI = ["late", "todo", "waiting_upstream", "in_progress", "ready", "released", "not_affected", "exception"] as const;
+export const STATI = [
+  "late",
+  "todo",
+  "waiting_upstream",
+  "in_progress",
+  "ready",
+  "released",
+  "not_affected",
+  "exception",
+] as const;
 export type StatoBersaglio = (typeof STATI)[number];
 
 /** Gli stati che chiudono un bersaglio: rilasciato o escluso. */
 export const CHIUSI: StatoBersaglio[] = ["released", "not_affected", "exception"];
 
 /** Le strade di correzione, dalla più leggera alla più invasiva (come fixStrategies nel server). */
-export const STRADE = ["lockfile", "direct", "parent", "base_image", "os_packages", "remove", "major", "override"] as const;
+export const STRADE = [
+  "lockfile",
+  "direct",
+  "parent",
+  "base_image",
+  "os_packages",
+  "remove",
+  "major",
+  "override",
+] as const;
 
 /** Il peso di una strada: più è alto, più è invasiva; -1 se sconosciuta o vuota. */
 export function pesoStrada(s: string | null | undefined): number {
@@ -73,7 +91,12 @@ const RISCHIO: Record<string, number> = { locked: 0, override: 1, ok: 2 };
 
 /** Gli aggiornamenti del robot: prima quelli che litigano con una correzione, poi gli override, poi i più vecchi. */
 export function ordinaAggiornamenti<T extends { risk: string; opened_at: string; ref: string }>(xs: T[]): T[] {
-  return [...xs].sort((a, b) => (RISCHIO[a.risk] ?? 3) - (RISCHIO[b.risk] ?? 3) || Date.parse(a.opened_at) - Date.parse(b.opened_at) || a.ref.localeCompare(b.ref));
+  return [...xs].sort(
+    (a, b) =>
+      (RISCHIO[a.risk] ?? 3) - (RISCHIO[b.risk] ?? 3) ||
+      Date.parse(a.opened_at) - Date.parse(b.opened_at) ||
+      a.ref.localeCompare(b.ref),
+  );
 }
 
 /** Quanti aggiornamenti sono da guardare (bloccati da una correzione o con un override). */
@@ -88,7 +111,9 @@ type AggConApp = { application_key: string | null; application: string | null; r
  * Le applicazioni degli aggiornamenti aperti, per nome, con quanti ne hanno e quanti da guardare;
  * chiave vuota per i servizi senza applicazione (ultima voce).
  */
-export function applicazioniAggiornamenti(xs: AggConApp[]): { key: string; name: string; count: number; risky: number }[] {
+export function applicazioniAggiornamenti(
+  xs: AggConApp[],
+): { key: string; name: string; count: number; risky: number }[] {
   const m = new Map<string, { key: string; name: string; count: number; risky: number }>();
   for (const x of xs) {
     const key = x.application_key ?? "";
@@ -97,7 +122,10 @@ export function applicazioniAggiornamenti(xs: AggConApp[]): { key: string; name:
     if (x.risk === "locked" || x.risk === "override") g.risky++;
     m.set(key, g);
   }
-  return [...m.values()].sort((a, b) => (a.key === "" ? 1 : 0) - (b.key === "" ? 1 : 0) || a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
+  return [...m.values()].sort(
+    (a, b) =>
+      (a.key === "" ? 1 : 0) - (b.key === "" ? 1 : 0) || a.name.localeCompare(b.name) || a.key.localeCompare(b.key),
+  );
 }
 
 /** Gli aggiornamenti di un'applicazione (chiave vuota: tutti; "-": quelli senza applicazione). */
@@ -114,7 +142,11 @@ export type ClasseRenovate = { min_release_age_days: number; automerge: string }
  * renovate_classes (manca una criticità), renovate_days (giorni fuori scala),
  * renovate_automerge_critical (unione da sé sulle critiche).
  */
-export function problemiPolitica(classes: Record<string, ClasseRenovate> | null | undefined, crits: string[], maxDays: number): string[] {
+export function problemiPolitica(
+  classes: Record<string, ClasseRenovate> | null | undefined,
+  crits: string[],
+  maxDays: number,
+): string[] {
   const out: string[] = [];
   for (const k of crits) {
     const c = classes?.[k];
@@ -125,7 +157,8 @@ export function problemiPolitica(classes: Record<string, ClasseRenovate> | null 
     if (!Number.isInteger(c.min_release_age_days) || c.min_release_age_days < 0 || c.min_release_age_days > maxDays) {
       if (!out.includes("renovate_days")) out.push("renovate_days");
     }
-    if (k === "critical" && c.automerge !== "none" && !out.includes("renovate_automerge_critical")) out.push("renovate_automerge_critical");
+    if (k === "critical" && c.automerge !== "none" && !out.includes("renovate_automerge_critical"))
+      out.push("renovate_automerge_critical");
   }
   return out;
 }

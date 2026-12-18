@@ -12,7 +12,9 @@ function perGravita(s: TPSplit): string {
   return [
     s.critical > 0 ? tr("applicazione.terzeparti.impatto.critiche", { count: s.critical }) : "",
     s.high > 0 ? tr("applicazione.terzeparti.impatto.alte", { count: s.high }) : "",
-  ].filter(Boolean).join(", ");
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
 export function ImpattoAggiornamento({ impact }: { impact?: TPImpact | null }) {
@@ -31,7 +33,9 @@ export function ImpattoAggiornamento({ impact }: { impact?: TPImpact | null }) {
               dettaglio: elenco ? tr("applicazione.terzeparti.impatto.dettaglio", { elenco }) : "",
             })
           : tr("applicazione.terzeparti.impatto.non_chiude")}{" "}
-        {nuove > 0 ? tr("applicazione.terzeparti.impatto.compaiono", { count: nuove }) : tr("applicazione.terzeparti.impatto.nessuna_nuova")}
+        {nuove > 0
+          ? tr("applicazione.terzeparti.impatto.compaiono", { count: nuove })
+          : tr("applicazione.terzeparti.impatto.nessuna_nuova")}
         {", "}
         {tr("applicazione.terzeparti.impatto.restano", { count: restano })}.
       </span>

@@ -66,7 +66,14 @@ export function ElementList({
   actions?: ReactNode;
   renderTitle?: TitleCell;
   /** Modalità "lista" (se la pagina ne ha una propria); senza, c'è solo la tabella. */
-  renderList?: (ctx: { items: Element[]; labels: Record<string, RefLabel>; sel?: string; empty: boolean; query: string; onQuery: (q: string) => void }) => ReactNode;
+  renderList?: (ctx: {
+    items: Element[];
+    labels: Record<string, RefLabel>;
+    sel?: string;
+    empty: boolean;
+    query: string;
+    onQuery: (q: string) => void;
+  }) => ReactNode;
   /** Pannello di anteprima a destra. */
   detail?: ReactNode;
   extraTabs?: ReactNode;
@@ -86,7 +93,8 @@ export function ElementList({
   const saved = views.data?.items ?? [];
   const pristine = search.q === undefined && search.g === undefined && search.vista === undefined;
   const fromUrl = search.v ? saved.find((v) => v.id === search.v) : undefined;
-  const fallback = !search.v && pristine ? (saved.find((v) => v.default_me) ?? saved.find((v) => v.default_tenant)) : undefined;
+  const fallback =
+    !search.v && pristine ? (saved.find((v) => v.default_me) ?? saved.find((v) => v.default_tenant)) : undefined;
   const active: SavedView | undefined = fromUrl ?? fallback;
   // Finché non si sa quale vista vale non si lancia la ricerca (evita una query inutile).
   const settled = !views.isPending || (!search.v && !pristine);
@@ -95,7 +103,8 @@ export function ElementList({
   const query = search.q ?? baseline;
   const modes: readonly ("lista" | "tabella")[] = renderList ? config.modes : ["tabella"];
   const kindOf = (k: ViewKind) => (k === "list" && modes.includes("lista") ? "lista" : "tabella");
-  const mode: "lista" | "tabella" = search.vista && modes.includes(search.vista) ? search.vista : active ? kindOf(active.kind) : modes[0];
+  const mode: "lista" | "tabella" =
+    search.vista && modes.includes(search.vista) ? search.vista : active ? kindOf(active.kind) : modes[0];
   const group = search.g === NO_GROUP ? undefined : (search.g ?? active?.settings.group ?? undefined);
 
   // --- Colonne e larghezze: della vista, altrimenti l'ultima scelta salvata nel browser.
@@ -103,7 +112,10 @@ export function ElementList({
   const [edit, setEdit] = useState<(Layout & { key: string }) | null>(null);
   const viewKey = active?.id ?? "-";
   const base: Layout = useMemo(
-    () => (active?.settings.cols?.length ? { cols: active.settings.cols, widths: active.settings.widths ?? {} } : (loadLayout(storageKey) ?? { cols: config.defaultCols, widths: {} })),
+    () =>
+      active?.settings.cols?.length
+        ? { cols: active.settings.cols, widths: active.settings.widths ?? {} }
+        : (loadLayout(storageKey) ?? { cols: config.defaultCols, widths: {} }),
     [active?.settings.cols, active?.settings.widths, storageKey, config.defaultCols],
   );
   const layout = edit && edit.key === viewKey ? edit : base;
@@ -143,13 +155,17 @@ export function ElementList({
   const list = useInfiniteQuery({
     queryKey: ["search", query, config.typeKey === "business_request"],
     // Le richieste portano con sé le colonne della domanda (unità, sponsor, stima, scadenza, punteggio).
-    queryFn: ({ pageParam }) => api.search(query, pageParam, undefined, { demand: config.typeKey === "business_request" }),
+    queryFn: ({ pageParam }) =>
+      api.search(query, pageParam, undefined, { demand: config.typeKey === "business_request" }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next,
     enabled: settled,
   });
   const items = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
-  const labels = useMemo(() => Object.assign({}, ...(list.data?.pages.map((p) => p.labels ?? {}) ?? [])) as Record<string, RefLabel>, [list.data]);
+  const labels = useMemo(
+    () => Object.assign({}, ...(list.data?.pages.map((p) => p.labels ?? {}) ?? [])) as Record<string, RefLabel>,
+    [list.data],
+  );
   // Con il raggruppamento servono tutti i risultati (fino a un tetto) perché i conteggi siano veri.
   const { hasNextPage, isFetching, fetchNextPage } = list;
   useEffect(() => {
@@ -158,7 +174,12 @@ export function ElementList({
 
   const tn = useTypeNames();
   // Una lista senza tipo principale (domande sul grafo) non chiede il tipo.
-  const type = useQuery({ queryKey: ["type", config.typeKey], queryFn: () => api.type(config.typeKey), staleTime: 300_000, enabled: !!config.typeKey });
+  const type = useQuery({
+    queryKey: ["type", config.typeKey],
+    queryFn: () => api.type(config.typeKey),
+    staleTime: 300_000,
+    enabled: !!config.typeKey,
+  });
   const fields = useQuery({ queryKey: ["query-fields"], queryFn: queryApi.fields, staleTime: 300_000 });
 
   // --- Indirizzo: ogni cambio tiene agganciata la vista attiva, anche se arrivava dalla predefinita.
@@ -202,25 +223,36 @@ export function ElementList({
   const probe = useQuery({
     queryKey: ["search-vuoto", config.typeKey],
     queryFn: () => api.search(`tipo: ${config.typeKey}`, undefined, 1), // i18n-ok: sintassi della query (parola chiave italiana)
-    enabled: hasEmptyState(config.typeKey) && settled && !list.isPending && items.length === 0 && search.q === undefined,
+    enabled:
+      hasEmptyState(config.typeKey) && settled && !list.isPending && items.length === 0 && search.q === undefined,
     staleTime: 15_000,
   });
-  const nothingAtAll = hasEmptyState(config.typeKey) && search.q === undefined && !!probe.data && probe.data.items.length === 0;
+  const nothingAtAll =
+    hasEmptyState(config.typeKey) && search.q === undefined && !!probe.data && probe.data.items.length === 0;
   const count = list.isPending && settled ? "…" : `${items.length}${list.hasNextPage ? "+" : ""}`;
   const apiErr = list.error instanceof ApiError && list.error.span;
 
   if (nothingAtAll) {
     return (
       <>
-        {!hideHeader && <PageHeader path={config.path} title={tn.plural(config.typeKey, config.title)} actions={actions} />}
+        {!hideHeader && (
+          <PageHeader path={config.path} title={tn.plural(config.typeKey, config.title)} actions={actions} />
+        )}
         <ListaVuota typeKey={config.typeKey} />
       </>
     );
   }
   return (
     <>
-      {!hideHeader && <PageHeader path={config.path} title={tn.plural(config.typeKey, config.title)} actions={actions} />}
-      <button type="button" className="ux-view-toggle mx-4 flex min-h-11 items-center gap-2 text-left md:hidden" aria-expanded={viewTools} onClick={() => setViewTools(!viewTools)}>
+      {!hideHeader && (
+        <PageHeader path={config.path} title={tn.plural(config.typeKey, config.title)} actions={actions} />
+      )}
+      <button
+        type="button"
+        className="ux-view-toggle mx-4 flex min-h-11 items-center gap-2 text-left md:hidden"
+        aria-expanded={viewTools}
+        onClick={() => setViewTools(!viewTools)}
+      >
         <span aria-hidden="true">{viewTools ? "−" : "+"}</span>
         <span className="font-semibold">{t("ux.views")}</span>
         {active && <span className="min-w-0 flex-1 truncate text-muted">{active.name}</span>}
@@ -252,14 +284,22 @@ export function ElementList({
             onSubmit={run}
             submitted={{ query, error: list.error }}
             aside={
-              <span className="flex items-center border-l border-hair px-3.5 font-mono text-[11.5px] text-muted tabular" aria-label={t("altro.views.resultsLabel")}>
+              <span
+                className="flex items-center border-l border-hair px-3.5 font-mono text-[11.5px] text-muted tabular"
+                aria-label={t("altro.views.resultsLabel")}
+              >
                 {count}
               </span>
             }
           />
           {queryOpen && (
             <p className="m-0 px-4 md:px-7">
-              <button type="button" className="text-[12px] text-muted underline hover:text-fg" aria-expanded="true" onClick={() => setQueryOpen(false)}>
+              <button
+                type="button"
+                className="text-[12px] text-muted underline hover:text-fg"
+                aria-expanded="true"
+                onClick={() => setQueryOpen(false)}
+              >
                 {t("altro.views.queryHide")}
               </button>
             </p>
@@ -268,13 +308,27 @@ export function ElementList({
       ) : (
         <p className="m-0 flex flex-wrap items-baseline gap-x-3 px-4 text-[12.5px] md:px-7">
           <span className="text-muted tabular">{t("altro.views.resultsText", { count })}</span>
-          <button type="button" className="touch-44 text-accent underline" aria-expanded="false" onClick={() => setQueryOpen(true)}>
+          <button
+            type="button"
+            className="touch-44 text-accent underline"
+            aria-expanded="false"
+            onClick={() => setQueryOpen(true)}
+          >
             {t("altro.views.queryShow")}
           </button>
         </p>
       )}
-      <FilterChips query={query} fields={fields.data?.items ?? []} onQuery={(q) => update({ q })} typeKey={config.typeKey} />
-      <div role="tablist" aria-label={t("altro.views.viewTabs")} className="ux-list-tabs mt-2 flex gap-6 border-b border-hair px-4 pt-2 md:px-7">
+      <FilterChips
+        query={query}
+        fields={fields.data?.items ?? []}
+        onQuery={(q) => update({ q })}
+        typeKey={config.typeKey}
+      />
+      <div
+        role="tablist"
+        aria-label={t("altro.views.viewTabs")}
+        className="ux-list-tabs mt-2 flex gap-6 border-b border-hair px-4 pt-2 md:px-7"
+      >
         {modes.length > 1 &&
           modes.map((m) => {
             const on = mode === m;
@@ -290,7 +344,11 @@ export function ElementList({
               </button>
             );
           })}
-        {modes.length === 1 && <span role="tab" aria-selected="true" className="border-b-2 border-fg pb-2.5 font-semibold">{t("altro.views.modeTable")}</span>}
+        {modes.length === 1 && (
+          <span role="tab" aria-selected="true" className="border-b-2 border-fg pb-2.5 font-semibold">
+            {t("altro.views.modeTable")}
+          </span>
+        )}
         {extraTabs}
       </div>
 
@@ -298,9 +356,18 @@ export function ElementList({
         <div className="relative min-w-0 flex-[999_1_560px] overflow-x-auto pl-4 md:pl-7">
           {list.error ? (
             // Gli errori della query con la posizione sono già sottolineati nella barra.
-            <div className="py-6">{apiErr ? <p className="text-muted">{t("altro.views.fixQuery")}</p> : <ErrorNote error={list.error} />}</div>
+            <div className="py-6">
+              {apiErr ? <p className="text-muted">{t("altro.views.fixQuery")}</p> : <ErrorNote error={list.error} />}
+            </div>
           ) : mode === "lista" && renderList ? (
-            renderList({ items, labels, sel: search.sel, empty: !list.isPending && items.length === 0, query, onQuery: run })
+            renderList({
+              items,
+              labels,
+              sel: search.sel,
+              empty: !list.isPending && items.length === 0,
+              query,
+              onQuery: run,
+            })
           ) : (
             <ElementTable
               items={items}

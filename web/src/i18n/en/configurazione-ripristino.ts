@@ -4,18 +4,22 @@ import type it from "../it/configurazione-ripristino";
 export default {
   "configurazione.torna.processo.button": "Restore v{version} as the draft",
   "configurazione.torna.processo.title": "Restore v{version} as the draft",
-  "configurazione.torna.processo.intro": "The definition of v{version} is copied into the draft. Nothing changes for the people working on requests until you publish.",
+  "configurazione.torna.processo.intro":
+    "The definition of v{version} is copied into the draft. Nothing changes for the people working on requests until you publish.",
   "configurazione.torna.processo.cosaCambia": "What changes compared with the published v{current}",
-  "configurazione.torna.processo.nessunaPubblicata": "There is no published version: the draft will have the content of v{version}.",
+  "configurazione.torna.processo.nessunaPubblicata":
+    "There is no published version: the draft will have the content of v{version}.",
   "configurazione.torna.processo.uguale": "v{version} is the same as the published one: nothing changes in the draft.",
-  "configurazione.torna.processo.sostituisce": "There is already an open draft (v{draft}). If you restore v{version}, the previous draft is replaced and unpublished work is lost.",
+  "configurazione.torna.processo.sostituisce":
+    "There is already an open draft (v{draft}). If you restore v{version}, the previous draft is replaced and unpublished work is lost.",
   "configurazione.torna.processo.confermaSostituzione": "I understand: replace the open draft",
   "configurazione.torna.processo.conferma": "Restore as the draft",
   "configurazione.torna.processo.annulla": "Cancel",
   "configurazione.torna.processo.caricamento": "Reading v{version}…",
   "configurazione.torna.processo.fatto": "Done: v{version} is in the draft. Review it and publish when you are ready.",
   "configurazione.torna.politica.button": "Go back to this version",
-  "configurazione.torna.politica.caricata": "The rules of version {n} are in the editor. Check \"What changes\" and publish: a new version is created and the history stays as it is.",
+  "configurazione.torna.politica.caricata":
+    'The rules of version {n} are in the editor. Check "What changes" and publish: a new version is created and the history stays as it is.',
   "configurazione.ripristino.button": "Restore these values",
   "configurazione.ripristino.title": "Restore the previous values",
   "configurazione.ripristino.intro": "The values go back to what they were before this change.",
@@ -32,7 +36,8 @@ export default {
   "configurazione.ripristino.annulla": "Cancel",
   "configurazione.ripristino.caricamento": "Checking what changes…",
   "configurazione.ripristino.fatto": "Done: the values are back to what they were.",
-  "configurazione.ripristino.proposta": "This is a sensitive change: the restore is a proposal and takes effect once a second owner approves it.",
+  "configurazione.ripristino.proposta":
+    "This is a sensitive change: the restore is a proposal and takes effect once a second owner approves it.",
   "configurazione.ripristino.propostaLink": "See the proposal",
   "configurazione.ripristino.vuoto": "(empty)",
   "configurazione.ripristino.si": "Yes",
@@ -43,7 +48,7 @@ export default {
   "configurazione.ripristino.campo.dora_percent": "Percentage for critical functions",
   "configurazione.ripristino.campo.exposed_percent": "Percentage for exposed applications",
   "configurazione.ripristino.campo.exposure_field": "Field that says whether it is exposed",
-  "configurazione.ripristino.campo.exposure_values": "Values that mean \"exposed\"",
+  "configurazione.ripristino.campo.exposure_values": 'Values that mean "exposed"',
   "configurazione.ripristino.campo.soon_days": "Days of notice",
   "configurazione.ripristino.campo.auto_assign": "Assign automatically",
   "configurazione.ripristino.campo.exception_notice_days": "Notice before exceptions expire",

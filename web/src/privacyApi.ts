@@ -62,7 +62,15 @@ export type TreatmentInput = {
 };
 
 export type ElRef = { id: string; key: string; title: string; state: string; detail: string };
-export type ReviewRef = { id: string; key: string; request: string; type: string; stage: string; outcome: string | null; polarity: string | null };
+export type ReviewRef = {
+  id: string;
+  key: string;
+  request: string;
+  type: string;
+  stage: string;
+  outcome: string | null;
+  polarity: string | null;
+};
 
 export type Dpia = {
   id: string;
@@ -94,7 +102,16 @@ export type DpiaInput = {
   control_ids: string[];
 };
 
-export type DpiaItem = { id: string; treatment_id: string; treatment: string; status: DpiaStatus; risks: number; controls: number; has_review: boolean; updated_at: string };
+export type DpiaItem = {
+  id: string;
+  treatment_id: string;
+  treatment: string;
+  status: DpiaStatus;
+  risks: number;
+  controls: number;
+  has_review: boolean;
+  updated_at: string;
+};
 
 export type BreachStatus = "open" | "overdue" | "notified" | "notified_late" | "not_required" | "to_assess" | "none";
 export type Breach = {
@@ -161,7 +178,10 @@ const base = "/privacy";
 export const privacyApi = {
   home: () => call<Home>("GET", `${base}/home`),
   treatments: (archived = false) =>
-    call<{ items: Treatment[]; legal_bases: { key: string; name: string }[] }>("GET", `${base}/treatments${archived ? "?archived=1" : ""}`),
+    call<{ items: Treatment[]; legal_bases: { key: string; name: string }[] }>(
+      "GET",
+      `${base}/treatments${archived ? "?archived=1" : ""}`,
+    ),
   createTreatment: (b: TreatmentInput) => call<Treatment>("POST", `${base}/treatments`, b),
   updateTreatment: (id: string, b: TreatmentInput) => call<Treatment>("PUT", `${base}/treatments/${q(id)}`, b),
   deleteTreatment: (id: string) => call<void>("DELETE", `${base}/treatments/${q(id)}`),
@@ -169,13 +189,25 @@ export const privacyApi = {
   dpias: () => call<{ items: DpiaItem[] }>("GET", `${base}/dpias`),
   dpia: (treatmentId: string) => call<Dpia>("GET", `${base}/treatments/${q(treatmentId)}/dpia`),
   saveDpia: (treatmentId: string, b: DpiaInput) => call<Dpia>("PUT", `${base}/treatments/${q(treatmentId)}/dpia`, b),
-  dpiaTo: (treatmentId: string, to: DpiaStatus) => call<Dpia>("POST", `${base}/treatments/${q(treatmentId)}/dpia/transition`, { to }),
+  dpiaTo: (treatmentId: string, to: DpiaStatus) =>
+    call<Dpia>("POST", `${base}/treatments/${q(treatmentId)}/dpia/transition`, { to }),
   /** incident_managers: chi apre gli incidenti, da nominare a chi non può segnalare una violazione da sé. */
-  breaches: (all = false) => call<{ items: Breach[]; hours: number; incident_managers?: string[] }>("GET", `${base}/breaches${all ? "?all=1" : ""}`),
+  breaches: (all = false) =>
+    call<{ items: Breach[]; hours: number; incident_managers?: string[] }>(
+      "GET",
+      `${base}/breaches${all ? "?all=1" : ""}`,
+    ),
   /** «Segnala una violazione»: apre l'incidente già segnato come violazione di dati personali (una transazione). */
-  reportBreach: (b: { title: string; description?: string; detected_at?: string; impacted?: string[]; note?: string; treatment_ids?: string[] }) =>
-    call<Breach>("POST", `${base}/breaches`, b),
-  setBreach: (id: string, b: { personal: boolean; note: string; treatment_ids: string[] }) => call<Breach>("PUT", `${base}/breaches/${q(id)}`, b),
+  reportBreach: (b: {
+    title: string;
+    description?: string;
+    detected_at?: string;
+    impacted?: string[];
+    note?: string;
+    treatment_ids?: string[];
+  }) => call<Breach>("POST", `${base}/breaches`, b),
+  setBreach: (id: string, b: { personal: boolean; note: string; treatment_ids: string[] }) =>
+    call<Breach>("PUT", `${base}/breaches/${q(id)}`, b),
   notify: (id: string, b: { notified_at?: string; not_required?: boolean; reason?: string; clear?: boolean }) =>
     call<Breach>("POST", `${base}/breaches/${q(id)}/notification`, b),
   flows: () => call<Flows>("GET", `${base}/flows`),

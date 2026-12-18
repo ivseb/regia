@@ -14,17 +14,43 @@ import { SPENTO, SbloccaCon, StatoOperazione } from "./Operazioni";
 
 /** «Cerca aggiornamenti» sul servizio (id o nome). `nome`: da mostrare quando nella pagina i servizi sono più d'uno. */
 export function CercaAggiornamenti({ servizio, nome }: { servizio: string; nome?: string }) {
-  return <AzioneRenovate target={{ kind: "renovate", service: servizio }} etichetta={tr("vulnerabilita.rnv.azione.cerca")} prova="cerca-aggiornamenti" nome={nome} />;
+  return (
+    <AzioneRenovate
+      target={{ kind: "renovate", service: servizio }}
+      etichetta={tr("vulnerabilita.rnv.azione.cerca")}
+      prova="cerca-aggiornamenti"
+      nome={nome}
+    />
+  );
 }
 
 /** «Chiedi la proposta» per un aggiornamento in attesa di approvazione; per gli altri non c'è nulla. */
 export function ChiediProposta({ aggiornamento }: { aggiornamento: { id: string; state: string; service?: string } }) {
   if (aggiornamento.state !== "pending_approval") return null;
-  return <AzioneRenovate target={{ kind: "renovate", update: aggiornamento.id }} etichetta={tr("vulnerabilita.rnv.azione.proposta")} prova="chiedi-proposta" zittoSenzaAzione />;
+  return (
+    <AzioneRenovate
+      target={{ kind: "renovate", update: aggiornamento.id }}
+      etichetta={tr("vulnerabilita.rnv.azione.proposta")}
+      prova="chiedi-proposta"
+      zittoSenzaAzione
+    />
+  );
 }
 
 // zittoSenzaAzione: se l'azione non è configurata non lo ripete riga per riga (lo dice già «Cerca aggiornamenti» sul servizio).
-function AzioneRenovate({ target, etichetta, prova, zittoSenzaAzione, nome }: { target: RequestInput; etichetta: string; prova: string; zittoSenzaAzione?: boolean; nome?: string }) {
+function AzioneRenovate({
+  target,
+  etichetta,
+  prova,
+  zittoSenzaAzione,
+  nome,
+}: {
+  target: RequestInput;
+  etichetta: string;
+  prova: string;
+  zittoSenzaAzione?: boolean;
+  nome?: string;
+}) {
   const qc = useQueryClient();
   const key = ["ops-availability", "renovate", target.service ?? "", target.update ?? ""];
   const av = useQuery({ queryKey: key, queryFn: () => opsApi.availability(target), retry: false });
@@ -46,22 +72,50 @@ function AzioneRenovate({ target, etichetta, prova, zittoSenzaAzione, nome }: { 
       {nome && (p.show || last) && <span className="text-[12.5px] font-semibold [overflow-wrap:anywhere]">{nome}</span>}
       {p.show && p.enabled && (
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <button type="button" className="btn px-2 py-0.5 text-[12px]" disabled={m.isPending || !!attiva} onClick={() => m.mutate()}>{etichetta}</button>
-          {m.data?.deduplicated && <span role="status" className="text-[12.5px]">{tr("vulnerabilita.op.esito.gia", { code: m.data.code })}</span>}
-          {m.data && !m.data.deduplicated && <span role="status" className="text-[12.5px]">{tr("vulnerabilita.op.esito.avviata", { code: m.data.code })}</span>}
+          <button
+            type="button"
+            className="btn px-2 py-0.5 text-[12px]"
+            disabled={m.isPending || !!attiva}
+            onClick={() => m.mutate()}
+          >
+            {etichetta}
+          </button>
+          {m.data?.deduplicated && (
+            <span role="status" className="text-[12.5px]">
+              {tr("vulnerabilita.op.esito.gia", { code: m.data.code })}
+            </span>
+          )}
+          {m.data && !m.data.deduplicated && (
+            <span role="status" className="text-[12.5px]">
+              {tr("vulnerabilita.op.esito.avviata", { code: m.data.code })}
+            </span>
+          )}
         </span>
       )}
       {p.show && !p.enabled && (
-        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-[12px] text-muted" data-testid={`${prova}-spento`}>
+        <span
+          className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-[12px] text-muted"
+          data-testid={`${prova}-spento`}
+        >
           {p.reason === "none" ? tr("vulnerabilita.rnv.azione.non_configurata") : SPENTO[p.reason]}
-          {p.reason === "none" || p.reason === "unapproved" || p.reason === "blocked" || p.reason === "read_only"
-            ? <Link to="/configurazione/vulnerabilita" search={{ scheda: "azioni" }} className="text-[12px]">{tr("rimedi.op.sblocca.azioni")}</Link>
-            : <SbloccaCon reason={p.reason} />}
+          {p.reason === "none" || p.reason === "unapproved" || p.reason === "blocked" || p.reason === "read_only" ? (
+            <Link to="/configurazione/vulnerabilita" search={{ scheda: "azioni" }} className="text-[12px]">
+              {tr("rimedi.op.sblocca.azioni")}
+            </Link>
+          ) : (
+            <SbloccaCon reason={p.reason} />
+          )}
         </span>
       )}
       {last && (
         <span className="flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
-          <Link to="/devsecops/vulnerabilita" search={{ vista: "operazioni", op: last.code }} className="font-mono font-semibold">{last.code}</Link>
+          <Link
+            to="/devsecops/vulnerabilita"
+            search={{ vista: "operazioni", op: last.code }}
+            className="font-mono font-semibold"
+          >
+            {last.code}
+          </Link>
           <StatoOperazione op={last} />
           <span className="text-muted">{ago(last.updated_at)}</span>
         </span>

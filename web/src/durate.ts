@@ -6,7 +6,9 @@ const ORE = "(?:h|hr|hrs|ora|ore|hour|hours)";
 const MIN = "(?:m|min|mins|minuto|minuti|minute|minutes)";
 const GIORNI = "(?:g|gg|giorno|giorni|d|day|days)";
 const NUM = "(\\d+(?:[.,]\\d+)?)";
-const ORE_E_MIN = new RegExp(`^${NUM}\\s*${ORE}\\.?(?:\\s*(?:e|and|,)?\\s*(\\d{1,2}|mezza|mezzo|half)\\s*(?:${MIN}\\.?)?)?$`);
+const ORE_E_MIN = new RegExp(
+  `^${NUM}\\s*${ORE}\\.?(?:\\s*(?:e|and|,)?\\s*(\\d{1,2}|mezza|mezzo|half)\\s*(?:${MIN}\\.?)?)?$`,
+);
 const SOLO_MIN = new RegExp(`^(\\d+)\\s*${MIN}\\.?$`);
 const SOLO_GIORNI = new RegExp(`^${NUM}\\s*${GIORNI}\\.?$`);
 const num = (s: string) => parseFloat(s.replace(",", "."));

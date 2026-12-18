@@ -38,21 +38,24 @@ export const roleKeys = {
 
 export const ruoliApi = {
   roles: (ref: string) => call<ElementRoles>("GET", `/elements/${q(ref)}/roles`),
-  set: (ref: string, role: string, h: HolderInput) => call<ElementRoles>("PUT", `/elements/${q(ref)}/stakeholders/${q(role)}`, h),
+  set: (ref: string, role: string, h: HolderInput) =>
+    call<ElementRoles>("PUT", `/elements/${q(ref)}/stakeholders/${q(role)}`, h),
   /** Toglie un titolare dal ruolo: la motivazione è obbligatoria e resta nella storia. */
   remove: (ref: string, role: string, h: RoleHolder, reason: string) => {
     const p = h.member_id ? `member_id=${q(h.member_id)}` : `group_id=${q(h.group_id ?? "")}`;
     return call<ElementRoles>("DELETE", `/elements/${q(ref)}/stakeholders/${q(role)}?${p}`, { reason });
   },
   /** Team owner dell'applicazione (architecture.write): il suo responsabile rivede gli accessi. */
-  appTeam: (appId: string, teamId: string) => call<unknown>("PATCH", `/architecture/applications/${q(appId)}`, { team_id: teamId }),
+  appTeam: (appId: string, teamId: string) =>
+    call<unknown>("PATCH", `/architecture/applications/${q(appId)}`, { team_id: teamId }),
   /** «Crea il progetto» dalla richiesta approvata, con il PM e il referente di business scelti. */
   projectFromRequest: (ref: string, roles: { manager_id?: string; business_owner_id?: string }) =>
     call<{ project: Element; created: boolean }>("POST", `/demand/requests/${q(ref)}/project`, roles),
 };
 
 /** Ruoli obbligatori senza nessuno. */
-export const missingRoles = (r: ElementRoles | undefined): RoleSlot[] => (r?.roles ?? []).filter((s) => s.required && s.holders.length === 0);
+export const missingRoles = (r: ElementRoles | undefined): RoleSlot[] =>
+  (r?.roles ?? []).filter((s) => s.required && s.holders.length === 0);
 
 /** Evento con cui un avviso («mancano ruoli») apre l'editor della scheda su un ruolo. */
 export const OPEN_ROLE_EVENT = "regia:apri-ruolo";

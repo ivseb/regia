@@ -79,6 +79,7 @@ export const oauthApi = {
   setTenant: (enabled: boolean) => call<OAuthTenantView>("PUT", "/ai/mcp-oauth", { enabled }),
   revokeTenant: (id: string) => call<void>("DELETE", `/ai/mcp-oauth/grants/${q(id)}`),
   platform: () => call<OAuthPlatformView>("GET", "/platform/oauth"),
-  setPlatform: (s: { enabled: boolean; registration_enabled: boolean }) => call<OAuthPlatformView>("PUT", "/platform/oauth", s),
+  setPlatform: (s: { enabled: boolean; registration_enabled: boolean }) =>
+    call<OAuthPlatformView>("PUT", "/platform/oauth", s),
   revokeClient: (id: string) => call<void>("POST", `/platform/oauth/clients/${q(id)}/revoke`),
 };

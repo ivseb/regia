@@ -1,4 +1,4 @@
-import {PlanSelect} from "./pages/Scope";
+import { PlanSelect } from "./pages/Scope";
 // Tastiera e creazione globale (replica/usabilita.md, proposta 10): il pannello «?» con l'elenco
 // delle scorciatoie, il dialogo «+ Crea» (un solo punto per creare qualunque tipo permesso, con i
 // campi essenziali) e le azioni sull'elemento aperto (assegna a me, segui, copia il link,
@@ -17,7 +17,15 @@ import { ErrorNote, useInvioUnico } from "./ui";
 import { useT } from "./i18n/react";
 import { getLang, tr } from "./i18n/core";
 import type { Key } from "./i18n/core";
-import { createKinds, GO_KEYS, isWorkKind, SHORTCUT, useKindLabel, type CreateKind, type ItemAction } from "./shortcuts";
+import {
+  createKinds,
+  GO_KEYS,
+  isWorkKind,
+  SHORTCUT,
+  useKindLabel,
+  type CreateKind,
+  type ItemAction,
+} from "./shortcuts";
 import { useWorkTypes } from "./typesApi";
 import { startVisita, VISITA_STEPS } from "./visita";
 import { DOCS_COME_FUNZIONA } from "./help";
@@ -56,7 +64,11 @@ const ROWS: { title: Key; rows: { keys: string[]; label: Key }[] }[] = [
 ];
 
 function Kbd({ children }: { children: string }) {
-  return <kbd className="inline-block min-w-[22px] border border-rule px-1.5 py-px text-center font-mono text-[12px] leading-[18px]">{children}</kbd>;
+  return (
+    <kbd className="inline-block min-w-[22px] border border-rule px-1.5 py-px text-center font-mono text-[12px] leading-[18px]">
+      {children}
+    </kbd>
+  );
 }
 
 export function ShortcutsPanel({ onClose, allowed }: { onClose: () => void; allowed: ReadonlySet<string> }) {
@@ -65,7 +77,10 @@ export function ShortcutsPanel({ onClose, allowed }: { onClose: () => void; allo
   return (
     <Dialog title={t("tastiera.help.title")} onClose={onClose} wide>
       {/* Per chi è nuovo: la visita guidata e la pagina che spiega come si collegano le cose. */}
-      <section aria-label={t("visita.start")} className="flex flex-col gap-2 border-l-[3px] border-accent bg-sel/40 px-3 py-2.5">
+      <section
+        aria-label={t("visita.start")}
+        className="flex flex-col gap-2 border-l-[3px] border-accent bg-sel/40 px-3 py-2.5"
+      >
         <h3 className="m-0 text-[14px] font-bold">{t("visita.start")}</h3>
         <p className="m-0 text-[13px]">{t("visita.startHint", { count: VISITA_STEPS.length })}</p>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -79,7 +94,12 @@ export function ShortcutsPanel({ onClose, allowed }: { onClose: () => void; allo
           >
             {t("visita.startButton")}
           </button>
-          <a href={DOCS_COME_FUNZIONA} target="_blank" rel="noreferrer noopener" className="text-[13px] text-accent underline">
+          <a
+            href={DOCS_COME_FUNZIONA}
+            target="_blank"
+            rel="noreferrer noopener"
+            className="text-[13px] text-accent underline"
+          >
             {t("visita.docs")}
             <span className="sr-only"> {t("visita.newTab")}</span>
           </a>
@@ -111,7 +131,9 @@ export function ShortcutsPanel({ onClose, allowed }: { onClose: () => void; allo
                 <dt className="min-w-0">{t(g.label)}</dt>
                 <dd className="m-0 flex shrink-0 items-center gap-1">
                   <Kbd>g</Kbd>
-                  <span className="text-muted" aria-hidden="true">+</span>
+                  <span className="text-muted" aria-hidden="true">
+                    +
+                  </span>
                   <Kbd>{g.key}</Kbd>
                 </dd>
               </div>
@@ -127,7 +149,6 @@ export function ShortcutsPanel({ onClose, allowed }: { onClose: () => void; allo
 // ---------------------------------------------------------------------
 // «+ Crea»
 
-
 /** Il tipo da proporre per primo, secondo la pagina in cui ci si trova. */
 function defaultKind(path: string, kinds: CreateKind[]): CreateKind | undefined {
   const pick = (k: CreateKind) => (kinds.includes(k) ? k : undefined);
@@ -139,7 +160,15 @@ function defaultKind(path: string, kinds: CreateKind[]): CreateKind | undefined 
   return pick("request") ?? kinds[0];
 }
 
-export function CreateDialog({ kind, onClose, notify }: { kind?: CreateKind; onClose: () => void; notify: (text: string) => void }) {
+export function CreateDialog({
+  kind,
+  onClose,
+  notify,
+}: {
+  kind?: CreateKind;
+  onClose: () => void;
+  notify: (text: string) => void;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -147,9 +176,25 @@ export function CreateDialog({ kind, onClose, notify }: { kind?: CreateKind; onC
   const me = useQuery({ queryKey: ["me"], queryFn: api.me }).data;
   const workTypes = useWorkTypes();
   const base = useMemo(() => createKinds(me, workTypes.creatable), [me, workTypes.creatable]);
-  const spacesWork = useQuery({ queryKey: ["work", "spaces"], queryFn: workApi.spaces, enabled: base.some(isWorkKind), staleTime: 60_000 });
-  const spacesDoc = useQuery({ queryKey: ["kb", "spaces"], queryFn: kb.spaces, enabled: base.includes("document"), staleTime: 60_000 });
-  const spacesTest = useQuery({ queryKey: ["testing", "spaces"], queryFn: testingApi.spaces, enabled: base.includes("test_case"), staleTime: 60_000, retry: false });
+  const spacesWork = useQuery({
+    queryKey: ["work", "spaces"],
+    queryFn: workApi.spaces,
+    enabled: base.some(isWorkKind),
+    staleTime: 60_000,
+  });
+  const spacesDoc = useQuery({
+    queryKey: ["kb", "spaces"],
+    queryFn: kb.spaces,
+    enabled: base.includes("document"),
+    staleTime: 60_000,
+  });
+  const spacesTest = useQuery({
+    queryKey: ["testing", "spaces"],
+    queryFn: testingApi.spaces,
+    enabled: base.includes("test_case"),
+    staleTime: 60_000,
+    retry: false,
+  });
   const workSpaces = spacesWork.data?.items ?? [];
   const docSpaces = (spacesDoc.data?.items ?? []).filter((s) => s.rights.write);
   const testSpaces = (spacesTest.data?.items ?? []).filter((s) => s.write);
@@ -164,7 +209,8 @@ export function CreateDialog({ kind, onClose, notify }: { kind?: CreateKind; onC
           : true,
   );
   const [chosen, setChosen] = useState<CreateKind | undefined>(kind);
-  const current: CreateKind | undefined = chosen && kinds.includes(chosen) ? chosen : (defaultKind(path, kinds) ?? kinds[0]);
+  const current: CreateKind | undefined =
+    chosen && kinds.includes(chosen) ? chosen : (defaultKind(path, kinds) ?? kinds[0]);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [space, setSpace] = useState("");
@@ -182,7 +228,7 @@ export function CreateDialog({ kind, onClose, notify }: { kind?: CreateKind; onC
       : current === "test_case"
         ? testSpaces.map((s) => ({ key: s.key, name: `${s.key} · ${s.name}` }))
         : [];
-  const [plan,setPlan]=useState("");
+  const [plan, setPlan] = useState("");
   const withSpace = isWork || current === "document" || current === "test_case";
   // La segnalazione di un rischio ha il suo modulo (descrizione, categoria, valutazione): si apre quello.
   const report = current === "risk_report";
@@ -223,35 +269,47 @@ export function CreateDialog({ kind, onClose, notify }: { kind?: CreateKind; onC
         }
       }
       if (!isWorkKind(current)) throw new Error("kind");
-      const el: Element = await workApi.createItem(spaceKey, { type: current!, title: name, release_plan:plan||undefined });
+      const el: Element = await workApi.createItem(spaceKey, {
+        type: current!,
+        title: name,
+        release_plan: plan || undefined,
+      });
       return { key: el.key };
     },
     onSuccess: (r) => {
       qc.invalidateQueries();
       notify(t("tastiera.created", { key: r.key }));
       onClose();
-      if (r.document) navigate({ to: "/documenti/$key", params: { key: r.key }, search: { vista: "modifica" } as never });
+      if (r.document)
+        navigate({ to: "/documenti/$key", params: { key: r.key }, search: { vista: "modifica" } as never });
       else navigate({ to: "/e/$key", params: { key: r.key } });
     },
   });
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!report && title.trim() && current && (spaceList.length === 0 || spaceKey) && !create.isPending) create.mutate();
+    if (!report && title.trim() && current && (spaceList.length === 0 || spaceKey) && !create.isPending)
+      create.mutate();
   };
   const canSubmit = !!current && !report && !!title.trim() && (!withSpace || !!spaceKey);
 
   return (
     <Dialog title={t("tastiera.create.title")} onClose={onClose}>
       {kinds.length === 0 ? (
-        <p className="m-0 text-muted">{base.length === 0 || !(spacesWork.isLoading || spacesDoc.isLoading || spacesTest.isLoading) || !me ? t("tastiera.create.none") : t("tastiera.create.loading")}</p>
+        <p className="m-0 text-muted">
+          {base.length === 0 || !(spacesWork.isLoading || spacesDoc.isLoading || spacesTest.isLoading) || !me
+            ? t("tastiera.create.none")
+            : t("tastiera.create.loading")}
+        </p>
       ) : (
         <form className="flex flex-col gap-3" onSubmit={submit}>
           <label className="flex flex-col gap-1">
             <span className="label">{t("tastiera.create.kind")}</span>
             <Select value={current ?? ""} onChange={(e) => setChosen(e.target.value as CreateKind)}>
               {kinds.map((k) => (
-                <option key={k} value={k}>{label(k)}</option>
+                <option key={k} value={k}>
+                  {label(k)}
+                </option>
               ))}
             </Select>
           </label>
@@ -269,25 +327,42 @@ export function CreateDialog({ kind, onClose, notify }: { kind?: CreateKind; onC
                 >
                   {t("ondata2.b.crea.segnala.apri")}
                 </button>
-                <button type="button" className="btn" onClick={onClose}>{t("tastiera.create.cancel")}</button>
+                <button type="button" className="btn" onClick={onClose}>
+                  {t("tastiera.create.cancel")}
+                </button>
               </div>
             </div>
           )}
           {withSpace && (
             <label className="flex flex-col gap-1">
-              <span className="label">{isWork ? t("tastiera.create.space") : current === "test_case" ? t("ondata2.b.crea.spazioTest") : t("tastiera.create.docSpace")}</span>
+              <span className="label">
+                {isWork
+                  ? t("tastiera.create.space")
+                  : current === "test_case"
+                    ? t("ondata2.b.crea.spazioTest")
+                    : t("tastiera.create.docSpace")}
+              </span>
               <Select value={spaceKey} onChange={(e) => setSpace(e.target.value)}>
                 {spaceList.map((s) => (
-                  <option key={s.key} value={s.key}>{s.name}</option>
+                  <option key={s.key} value={s.key}>
+                    {s.name}
+                  </option>
                 ))}
               </Select>
             </label>
           )}
           {!report && (
-          <label className="flex flex-col gap-1">
-            <span className="label">{t("tastiera.create.name")}</span>
-            <input ref={titleRef} className="field" value={title} maxLength={200} required onChange={(e) => setTitle(e.target.value)} />
-          </label>
+            <label className="flex flex-col gap-1">
+              <span className="label">{t("tastiera.create.name")}</span>
+              <input
+                ref={titleRef}
+                className="field"
+                value={title}
+                maxLength={200}
+                required
+                onChange={(e) => setTitle(e.target.value)}
+              />
+            </label>
           )}
           {!report && hasDescription && (
             <label className="flex flex-col gap-1">
@@ -305,14 +380,18 @@ export function CreateDialog({ kind, onClose, notify }: { kind?: CreateKind; onC
               />
             </label>
           )}
-          {isWork&&<PlanSelect value={plan} set={setPlan} creation/>}
+          {isWork && <PlanSelect value={plan} set={setPlan} creation />}
           <ErrorNote error={create.error} />
           <div className={`flex items-center gap-2 ${report ? "hidden" : ""}`}>
             <button className="btn btn-primary" disabled={!canSubmit || create.isPending}>
               {create.isPending ? t("tastiera.create.creating") : t("tastiera.create.submit")}
             </button>
-            <button type="button" className="btn" onClick={onClose}>{t("tastiera.create.cancel")}</button>
-            <span className="ml-auto hidden font-mono text-[11.5px] text-muted md:inline">{t("tastiera.create.hint")}</span>
+            <button type="button" className="btn" onClick={onClose}>
+              {t("tastiera.create.cancel")}
+            </button>
+            <span className="ml-auto hidden font-mono text-[11.5px] text-muted md:inline">
+              {t("tastiera.create.hint")}
+            </span>
           </div>
         </form>
       )}
@@ -346,10 +425,16 @@ export async function copyLink(key: string): Promise<boolean> {
 /** «Assegna a me»: vale per gli elementi di lavoro (i tipi del modulo work, sprint escluso). */
 export async function assignToMe(key: string, ctx: Pick<ItemContext, "me" | "qc" | "notify">): Promise<boolean> {
   const memberId = ctx.me?.active_tenant?.member_id;
-  const detail = await ctx.qc.fetchQuery({ queryKey: ["element", key], queryFn: () => api.element(key), staleTime: 30_000 });
+  const detail = await ctx.qc.fetchQuery({
+    queryKey: ["element", key],
+    queryFn: () => api.element(key),
+    staleTime: 30_000,
+  });
   const mine = detail.element.assignee_id === memberId;
   const names = ctx.qc.getQueryData<{ items: { key: string; module: string }[] }>(["type-names", getLang()])?.items;
-  const isWork = names ? names.some((n) => n.key === detail.element.type && n.module === "work" && n.key !== "sprint") : ["epic", "story", "task", "bug"].includes(detail.element.type);
+  const isWork = names
+    ? names.some((n) => n.key === detail.element.type && n.module === "work" && n.key !== "sprint")
+    : ["epic", "story", "task", "bug"].includes(detail.element.type);
   if (!memberId || !isWork) {
     ctx.notify(tr("tastiera.assignNo", { key }));
     return false;

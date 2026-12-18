@@ -5,13 +5,25 @@ import { apiAs, call, login, uniq } from "../fixtures";
 
 type Item = { id: string; key: string; title: string; epics?: { key: string }[] };
 
-test("PM: dalla scheda Work package si aggiunge un work package e si arriva alle story sulla board del team", async ({ page, playwright, baseURL }) => {
+test("PM: dalla scheda Work package si aggiunge un work package e si arriva alle story sulla board del team", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const teamName = uniq("Team sportello");
   await call(req, "POST", "/api/v1/teams", { name: teamName });
-  const teams = await call<{ items: { id: string; name: string; space_key: string | null }[] }>(req, "GET", "/api/v1/work/teams");
+  const teams = await call<{ items: { id: string; name: string; space_key: string | null }[] }>(
+    req,
+    "GET",
+    "/api/v1/work/teams",
+  );
   const team = teams.items.find((x) => x.name === teamName)!;
-  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", { title: uniq("Sportello"), template: "agile", no_phases: true });
+  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", {
+    title: uniq("Sportello"),
+    template: "agile",
+    no_phases: true,
+  });
 
   await login(page, "admin");
   await page.goto(`/e/${p.key}?scheda=wp`);
@@ -39,7 +51,11 @@ test("PM: dalla scheda Work package si aggiunge un work package e si arriva alle
   await page.getByLabel("Aggiungi story").fill("Calendario delle disponibilità");
   await page.getByRole("button", { name: "Aggiungi story", exact: true }).click();
   await expect(page.getByLabel("Aggiungi story")).toHaveValue("");
-  const items = await call<{ items: { title: string; parent_id?: string | null; parent?: { key: string } | null }[] }>(req, "GET", `/api/v1/work/spaces/${team.space_key}/backlog`);
+  const items = await call<{ items: { title: string; parent_id?: string | null; parent?: { key: string } | null }[] }>(
+    req,
+    "GET",
+    `/api/v1/work/spaces/${team.space_key}/backlog`,
+  );
   expect(JSON.stringify(items)).toContain("Calendario delle disponibilità");
   await req.dispose();
 });

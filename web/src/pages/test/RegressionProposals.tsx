@@ -7,7 +7,14 @@ import { AiMark } from "../../AiMark";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { testingApi, type CycleView, type RegressionDecided, type RegressionProposal, type RegressionView, type RiskReason } from "../../testingApi";
+import {
+  testingApi,
+  type CycleView,
+  type RegressionDecided,
+  type RegressionProposal,
+  type RegressionView,
+  type RiskReason,
+} from "../../testingApi";
 import { ErrorNote, date } from "../../ui";
 import { useT } from "../../i18n/react";
 
@@ -69,11 +76,16 @@ export function RegressionProposals({ cycle }: { cycle: CycleView }) {
   const noApp = !cycle.application;
   const aiReady = open.data?.ai_ready === true;
   return (
-    <section className="flex flex-col gap-2 border border-hair p-3" aria-label={t("ai.regressione.title")} data-testid="regressione">
+    <section
+      className="flex flex-col gap-2 border border-hair p-3"
+      aria-label={t("ai.regressione.title")}
+      data-testid="regressione"
+    >
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="label m-0 flex-1">{t("ai.regressione.title")}</h3>
         <button type="button" className="btn py-1.5" disabled={busy || noApp} onClick={() => propose.mutate()}>
-          {aiReady && <AiMark busy={propose.isPending} />} {props.length > 0 ? t("ai.regressione.again") : t("ai.regressione.propose")}
+          {aiReady && <AiMark busy={propose.isPending} />}{" "}
+          {props.length > 0 ? t("ai.regressione.again") : t("ai.regressione.propose")}
         </button>
       </div>
       {noApp ? (
@@ -81,7 +93,11 @@ export function RegressionProposals({ cycle }: { cycle: CycleView }) {
       ) : (
         props.length === 0 &&
         !propose.isPending &&
-        !basis && <p className="m-0 text-[12.5px] text-muted">{aiReady ? t("ai.regressione.helpAI") : t("ai.regressione.help")}</p>
+        !basis && (
+          <p className="m-0 text-[12.5px] text-muted">
+            {aiReady ? t("ai.regressione.helpAI") : t("ai.regressione.help")}
+          </p>
+        )
       )}
       {propose.isPending && (
         <p className="m-0 text-muted" role="status">
@@ -92,8 +108,12 @@ export function RegressionProposals({ cycle }: { cycle: CycleView }) {
       {basis && !propose.isPending && <Basis v={basis} />}
       {done && (
         <div className="flex flex-col gap-1 text-[13px]" role="status">
-          {done.added.length > 0 && <p className="m-0">{t("ai.regressione.added", { n: done.added.length, keys: done.added.join(", ") })}</p>}
-          {done.discarded > 0 && <p className="m-0 text-muted">{t("ai.regressione.discarded", { n: done.discarded })}</p>}
+          {done.added.length > 0 && (
+            <p className="m-0">{t("ai.regressione.added", { n: done.added.length, keys: done.added.join(", ") })}</p>
+          )}
+          {done.discarded > 0 && (
+            <p className="m-0 text-muted">{t("ai.regressione.discarded", { n: done.discarded })}</p>
+          )}
           {done.failed.map((f) => (
             <p key={f.id} className="m-0 text-danger">
               {t("ai.regressione.failed", { key: f.case_key, error: f.error })}
@@ -104,7 +124,11 @@ export function RegressionProposals({ cycle }: { cycle: CycleView }) {
       {props.length > 0 && (
         <>
           <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
-            <button type="button" className="text-accent underline" onClick={() => setPicked(Object.fromEntries(props.map((p) => [p.id, n < props.length])))}>
+            <button
+              type="button"
+              className="text-accent underline"
+              onClick={() => setPicked(Object.fromEntries(props.map((p) => [p.id, n < props.length])))}
+            >
               {n < props.length ? t("ai.regressione.pickAll") : t("ai.regressione.pickNone")}
             </button>
             {props[0]?.ai && <span className="text-muted">{t("ai.regressione.byAI")}</span>}
@@ -115,7 +139,12 @@ export function RegressionProposals({ cycle }: { cycle: CycleView }) {
             ))}
           </ul>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn btn-primary py-1.5" disabled={busy || n === 0} onClick={() => decide.mutate(false)}>
+            <button
+              type="button"
+              className="btn btn-primary py-1.5"
+              disabled={busy || n === 0}
+              onClick={() => decide.mutate(false)}
+            >
               {t("ai.regressione.add", { n })}
             </button>
             <button type="button" className="btn py-1.5" disabled={busy || n === 0} onClick={() => decide.mutate(true)}>
@@ -139,7 +168,9 @@ function Basis({ v }: { v: RegressionView }) {
       </p>
       {(v.services ?? []).map((s) => (
         <p key={s.service_id} className="m-0 break-words">
-          {s.basis === "release" ? t("ai.regressione.window.release", { service: s.service, n: s.commits }) : t("ai.regressione.window.unreleased", { service: s.service, n: s.commits })}
+          {s.basis === "release"
+            ? t("ai.regressione.window.release", { service: s.service, n: s.commits })
+            : t("ai.regressione.window.unreleased", { service: s.service, n: s.commits })}
         </p>
       ))}
       {(v.services ?? []).length === 0 && <p className="m-0">{t("ai.regressione.noServices")}</p>}
@@ -152,10 +183,20 @@ function Item({ p, picked, onPick }: { p: RegressionProposal; picked: boolean; o
   const t = useT();
   return (
     <li className="flex items-start gap-2 border-b border-hair py-2" data-testid="proposta-regressione">
-      <input type="checkbox" className="mt-1" checked={picked} onChange={(e) => onPick(e.target.checked)} aria-label={t("ai.regressione.pick", { key: p.case_key, title: p.case_title })} />
+      <input
+        type="checkbox"
+        className="mt-1"
+        checked={picked}
+        onChange={(e) => onPick(e.target.checked)}
+        aria-label={t("ai.regressione.pick", { key: p.case_key, title: p.case_title })}
+      />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex flex-wrap items-baseline gap-2">
-          <Link to="/e/$key" params={{ key: p.case_key }} className="font-mono text-[12px] text-accent no-underline hover:underline">
+          <Link
+            to="/e/$key"
+            params={{ key: p.case_key }}
+            className="font-mono text-[12px] text-accent no-underline hover:underline"
+          >
             {p.case_key}
           </Link>
           <span className="min-w-0 break-words">{p.case_title}</span>

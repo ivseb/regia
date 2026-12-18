@@ -53,7 +53,12 @@ export function EvidencePanel({ d }: { d: PageDetail }) {
       <SectionTitle
         aside={
           d.rights.write && (
-            <button type="button" className="text-[12px] text-accent underline max-md:min-h-11" aria-expanded={adding} onClick={() => setAdding((a) => !a)}>
+            <button
+              type="button"
+              className="text-[12px] text-accent underline max-md:min-h-11"
+              aria-expanded={adding}
+              onClick={() => setAdding((a) => !a)}
+            >
               {t("knowledge.evidence.link")}
             </button>
           )
@@ -84,13 +89,25 @@ export function EvidencePanel({ d }: { d: PageDetail }) {
           <ul className="m-0 flex list-none flex-col p-0">
             {g.items.map((l) => (
               <li key={l.id} className="flex items-baseline gap-2 py-1 max-md:min-h-11 max-md:items-center">
-                <Link to="/e/$key" params={{ key: l.key }} className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 text-fg no-underline hover:text-accent">
+                <Link
+                  to="/e/$key"
+                  params={{ key: l.key }}
+                  className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 text-fg no-underline hover:text-accent"
+                >
                   <span className="shrink-0 font-mono text-[12px] text-accent">{l.key}</span>
                   <span className="min-w-0 break-words">{l.title}</span>
-                  <span className="shrink-0 text-[11.5px] text-muted">{l.type_name}{l.state ? ` · ${l.state}` : ""}</span>
+                  <span className="shrink-0 text-[11.5px] text-muted">
+                    {l.type_name}
+                    {l.state ? ` · ${l.state}` : ""}
+                  </span>
                 </Link>
                 {d.rights.write && (
-                  <button type="button" aria-label={t("knowledge.evidence.removeOf", { key: l.key })} className="text-[12px] text-muted underline hover:text-danger max-md:min-h-11 max-md:px-2" onClick={() => unlink.mutate(l.key)}>
+                  <button
+                    type="button"
+                    aria-label={t("knowledge.evidence.removeOf", { key: l.key })}
+                    className="text-[12px] text-muted underline hover:text-danger max-md:min-h-11 max-md:px-2"
+                    onClick={() => unlink.mutate(l.key)}
+                  >
                     {t("knowledge.evidence.remove")}
                   </button>
                 )}

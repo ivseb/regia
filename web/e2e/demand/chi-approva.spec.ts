@@ -11,11 +11,20 @@ import { apiAs, call, expectNoHorizontalScroll, login, scegli, apriRegolaChiAppr
  */
 async function approvaProposte(playwright: Parameters<typeof apiAs>[0], baseURL: string) {
   const adm = await apiAs(playwright, baseURL, "admin");
-  const { items } = await call<{ items: { id: string; sensitive_kind: string }[] }>(adm.req, "GET", "/api/v1/config-proposals?todo=1");
-  for (const p of items.filter((x) => x.sensitive_kind === "approval_policy")) await call(adm.req, "POST", `/api/v1/config-proposals/${p.id}/approve`);
+  const { items } = await call<{ items: { id: string; sensitive_kind: string }[] }>(
+    adm.req,
+    "GET",
+    "/api/v1/config-proposals?todo=1",
+  );
+  for (const p of items.filter((x) => x.sensitive_kind === "approval_policy"))
+    await call(adm.req, "POST", `/api/v1/config-proposals/${p.id}/approve`);
 }
 
-test("budget: chi gestisce la finanza aggiunge una soglia, vede cosa cambia e lo storico", async ({ page, playwright, baseURL }) => {
+test("budget: chi gestisce la finanza aggiunge una soglia, vede cosa cambia e lo storico", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   await login(page, "finanza");
   await page.goto("/finanza?tab=struttura");
   const budget = page.getByRole("region", { name: "Budget", exact: true });
@@ -57,7 +66,10 @@ test("budget: chi gestisce la finanza aggiunge una soglia, vede cosa cambia e lo
 
   // Si torna come prima: la soglia aggiunta si toglie e si pubblica.
   await budget.getByRole("button", { name: "Modifica" }).click();
-  await soglie.nth(prima - 1).getByRole("button", { name: /^Togli «/ }).click();
+  await soglie
+    .nth(prima - 1)
+    .getByRole("button", { name: /^Togli «/ })
+    .click();
   await expect(soglie).toHaveCount(prima);
   await expect(cambia.getByRole("listitem").first()).toContainText("Non c'è più la soglia");
   await cambia.getByRole("button", { name: "Pubblica" }).click();
@@ -85,7 +97,9 @@ test("processo: scheda «Chi approva» dall'editor, passi per nome, anteprima e 
   const scelte = oltre.getByRole("combobox", { name: /^Chi approva al passo/ });
   await scegli(scelte.last(), "Finanza");
   const cambia = politica.getByTestId("chi-approva-cambia");
-  await expect(cambia.getByRole("listitem").first()).toContainText(/«Oltre .*»: prima Sponsor → PMO → Comitato investimenti, ora .*→ Finanza/);
+  await expect(cambia.getByRole("listitem").first()).toContainText(
+    /«Oltre .*»: prima Sponsor → PMO → Comitato investimenti, ora .*→ Finanza/,
+  );
   await cambia.getByRole("button", { name: "Scarta le modifiche" }).click();
   await expect(cambia).toHaveCount(0);
   await expect(politica.getByRole("button", { name: "Modifica" })).toBeVisible();
@@ -96,7 +110,9 @@ test("processo: scheda «Chi approva» dall'editor, passi per nome, anteprima e 
   await expect(politica).toBeVisible();
 });
 
-test("processo: ogni passo dice se devono firmare tutti o ne basta uno, e un gruppo può essere l'approvatore", async ({ page }) => {
+test("processo: ogni passo dice se devono firmare tutti o ne basta uno, e un gruppo può essere l'approvatore", async ({
+  page,
+}) => {
   await login(page, "admin");
   await page.goto("/processi/demand_standard");
   await page.getByRole("tab", { name: "Chi approva" }).click();
@@ -104,7 +120,9 @@ test("processo: ogni passo dice se devono firmare tutti o ne basta uno, e un gru
   await apriRegolaChiApprova(politica);
   const oltre = politica.getByTestId("chi-approva-soglia").last();
   // In lettura la frase dice già come si chiude il passo (K1: i passi esistenti passano a «tutti»).
-  await expect(oltre.getByTestId("chi-approva-modo-testo").first()).toContainText("Devono firmare tutte le persone con questo ruolo");
+  await expect(oltre.getByTestId("chi-approva-modo-testo").first()).toContainText(
+    "Devono firmare tutte le persone con questo ruolo",
+  );
   await politica.getByRole("button", { name: "Modifica" }).click();
   // La scelta iniziale è «tutti»; «ne basta uno» cambia la frase e l'anteprima lo dice.
   const modo = oltre.getByTestId("chi-approva-modo").first();
@@ -113,7 +131,11 @@ test("processo: ogni passo dice se devono firmare tutti o ne basta uno, e un gru
   const cambia = politica.getByTestId("chi-approva-cambia");
   await expect(cambia).toContainText("Passo 1 (Sponsor): ora ne basta uno.");
   // K9: i gruppi stanno nella tendina del passo, accanto a ruoli, organi e persone.
-  const { groups } = await call<{ groups: { key: string; name: string }[] }>(page.request, "GET", "/api/v1/approval-policies/approvers");
+  const { groups } = await call<{ groups: { key: string; name: string }[] }>(
+    page.request,
+    "GET",
+    "/api/v1/approval-policies/approvers",
+  );
   expect(groups.length).toBeGreaterThan(0);
   const scelte = oltre.getByRole("combobox", { name: /^Chi approva al passo/ });
   await scegli(scelte.first(), { value: `group:${groups[0].key}` });
@@ -123,7 +145,9 @@ test("processo: ogni passo dice se devono firmare tutti o ne basta uno, e un gru
   await expect(cambia).toHaveCount(0);
 });
 
-test("processo: una regola può avere una condizione («Solo se…»), scritta con le frasi, e si scarta", async ({ page }) => {
+test("processo: una regola può avere una condizione («Solo se…»), scritta con le frasi, e si scarta", async ({
+  page,
+}) => {
   await login(page, "admin");
   await page.goto("/processi/demand_standard");
   await page.getByRole("tab", { name: "Chi approva" }).click();

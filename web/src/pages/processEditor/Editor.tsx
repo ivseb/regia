@@ -52,10 +52,21 @@ import { fmtTime } from "../../i18n/format";
 
 type Change = (fn: (d: Definition) => void, coalesce?: string) => void;
 
-const PHASE_COLORS = ["#6B7280", "#6B4FC8", "#0B6E8E", "#3550C8", "#9A5200", "#0B7A5E", "#3A7A1C", "#1F2937", "#B91C1C"];
+const PHASE_COLORS = [
+  "#6B7280",
+  "#6B4FC8",
+  "#0B6E8E",
+  "#3550C8",
+  "#9A5200",
+  "#0B7A5E",
+  "#3A7A1C",
+  "#1F2937",
+  "#B91C1C",
+];
 const MIN_ZOOM = 0.35;
 const MAX_ZOOM = 2;
-const outcomeName = (k: string) => (k === "approve" || k === "reject" || k === "defer" ? tr(`configurazione.processEditor.outcome.${k}`) : k);
+const outcomeName = (k: string) =>
+  k === "approve" || k === "reject" || k === "defer" ? tr(`configurazione.processEditor.outcome.${k}`) : k;
 const eq = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 /** Chiave del dato → nome leggibile, per scrivere le condizioni in parole. */
 const factNames = (facts: { key: string; name: string }[]) => Object.fromEntries(facts.map((f) => [f.key, f.name]));
@@ -82,13 +93,21 @@ type Grouped = {
 };
 
 function group(problems: Problem[], def: Definition): Grouped {
-  const g: Grouped = { phase: new Map(), transition: new Map(), gate: new Map(), rule: new Map(), byPhaseName: new Map(), general: [] };
+  const g: Grouped = {
+    phase: new Map(),
+    transition: new Map(),
+    gate: new Map(),
+    rule: new Map(),
+    byPhaseName: new Map(),
+    general: [],
+  };
   function push<K>(m: Map<K, Problem[]>, k: K, p: Problem) {
     m.set(k, [...(m.get(k) ?? []), p]);
   }
   for (const p of problems) {
     const t = problemTarget(p.path);
-    if (t.kind === "phase" || t.kind === "transition" || t.kind === "gate" || t.kind === "rule") push(g[t.kind], t.index, p);
+    if (t.kind === "phase" || t.kind === "transition" || t.kind === "gate" || t.kind === "rule")
+      push(g[t.kind], t.index, p);
     else if (t.kind === "phases") {
       // Avvisi sulle fasi senza indice (es. irraggiungibile): la fase è nel messaggio.
       const name = /«([^»]+)»|"([^"]+)"/.exec(p.message);
@@ -108,7 +127,11 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
   const t = useT();
   const qc = useQueryClient();
   const narrow = useNarrow();
-  const meta = useQuery({ queryKey: ["processMeta", proc.key], queryFn: () => processEditorApi.meta(proc.key), staleTime: 60_000 });
+  const meta = useQuery({
+    queryKey: ["processMeta", proc.key],
+    queryFn: () => processEditorApi.meta(proc.key),
+    staleTime: 60_000,
+  });
   const draftV = proc.versions.find((v) => v.status === "draft");
   const curV = proc.versions.find((v) => v.status === "published");
   const nextNumber = draftV?.number ?? Math.max(0, ...proc.versions.map((v) => v.number)) + 1;
@@ -305,25 +328,41 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
       const i = main.findIndex((p) => p.name === from);
       // Dopo l'ultima fase si propone una fase finale (mai un passo indietro verso l'iniziale).
       const forward = i >= 0 ? main[i + 1] : undefined;
-      to = forward?.name ?? def.phases.find((p) => p.name !== from && p.category === "done")?.name ?? def.phases.find((p) => p.name !== from)?.name ?? from;
+      to =
+        forward?.name ??
+        def.phases.find((p) => p.name !== from && p.category === "done")?.name ??
+        def.phases.find((p) => p.name !== from)?.name ??
+        from;
     }
     const existing = def.transitions.findIndex((t) => !t.system && eq(t.to, to!) && t.from.some((f) => eq(f, from)));
     if (toName && existing >= 0) {
       setSel({ kind: "transition", index: existing });
       return;
     }
-    change((d) => d.transitions.push({ from: [from], to: to!, label: t("configurazione.processEditor.passTo", { to }) }));
+    change((d) =>
+      d.transitions.push({ from: [from], to: to!, label: t("configurazione.processEditor.passTo", { to }) }),
+    );
     setSel({ kind: "transition", index: def.transitions.length });
   };
   const newGate = (forTransition?: number) => {
-    const key = keyFrom(t("configurazione.processEditor.nuovoGate"), (def.gates ?? []).map((g) => g.key));
+    const key = keyFrom(
+      t("configurazione.processEditor.nuovoGate"),
+      (def.gates ?? []).map((g) => g.key),
+    );
     change((d) => {
-      d.gates = [...(d.gates ?? []), { key, name: t("configurazione.processEditor.nuovoGate2"), condition: "", message: "" }];
-      if (forTransition !== undefined) d.transitions[forTransition].gates = [...(d.transitions[forTransition].gates ?? []), key];
+      d.gates = [
+        ...(d.gates ?? []),
+        { key, name: t("configurazione.processEditor.nuovoGate2"), condition: "", message: "" },
+      ];
+      if (forTransition !== undefined)
+        d.transitions[forTransition].gates = [...(d.transitions[forTransition].gates ?? []), key];
     });
     setOpenGate(def.gates?.length ?? 0);
     // Un gate nato da un passaggio si compila nel pannello del passaggio, che resta accanto al diagramma.
-    if (forTransition === undefined) requestAnimationFrame(() => document.getElementById("editor-gates")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    if (forTransition === undefined)
+      requestAnimationFrame(() =>
+        document.getElementById("editor-gates")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      );
   };
   const goTo = (p: Problem) => {
     const t = problemTarget(p.path);
@@ -342,7 +381,10 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
 
   const m = meta.data;
   const roleName = (k: string) => m?.roles.find((r) => r.key === k)?.name ?? k;
-  const diff = useMemo(() => describeDiff(proc.current, clean(def), { role: roleName, renames: renames.current }), [proc.current, def, m]);
+  const diff = useMemo(
+    () => describeDiff(proc.current, clean(def), { role: roleName, renames: renames.current }),
+    [proc.current, def, m],
+  );
   const phaseErrors = useMemo(
     () => new Set([...grouped.byPhaseName].filter(([, ps]) => ps.some((p) => p.level === "error")).map(([n]) => n)),
     [grouped],
@@ -398,48 +440,51 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
   const selPhase = sel?.kind === "phase" ? def.phases.findIndex((p) => p.name === sel.name) : -1;
   const selTr = sel?.kind === "transition" && sel.index < def.transitions.length ? sel.index : -1;
 
-  const panel =
-    !m ? (
-      meta.error ? <ErrorNote error={meta.error} /> : <p className="m-0 text-muted">{t("configurazione.processEditor.caricamentoDeiDatiDi")}</p>
-    ) : selPhase >= 0 ? (
-      <PhasePanel
-        key={`p-${def.phases[selPhase].name}`}
-        def={def}
-        meanings={m.meanings ?? []}
-        index={selPhase}
-        problems={grouped.byPhaseName.get(def.phases[selPhase].name) ?? []}
-        change={change}
-        onRename={(o, n) => {
-          for (const [k, v] of renames.current) if (v === o) renames.current.set(k, n);
-          if (![...renames.current.values()].includes(n)) renames.current.set(o, n);
-          setSel({ kind: "phase", name: n });
-        }}
-        onSelect={setSel}
-        onAddTransition={(from) => addTransition(from)}
-        moving={check?.moving.find((m) => eq(m.phase, def.phases[selPhase].name))?.count ?? 0}
-      />
-    ) : selTr >= 0 ? (
-      <TransitionPanel
-        key={`t-${selTr}`}
-        def={def}
-        index={selTr}
-        meta={m}
-        problems={grouped.transition.get(selTr) ?? []}
-        change={change}
-        onSelect={setSel}
-        onNewGate={() => newGate(selTr)}
-        extraValues={extraValues}
-      />
+  const panel = !m ? (
+    meta.error ? (
+      <ErrorNote error={meta.error} />
     ) : (
-      <div className="flex flex-col gap-2 text-[13px] text-muted">
-        <p className="m-0">{t("configurazione.processEditor.selezionaUnaFaseO")}</p>
-        <p className="m-0">
-          {narrow
-            ? t("configurazione.processEditor.toccaUnaFaseO")
-            : t("configurazione.processEditor.trascinaUnBloccoPer")}
-        </p>
-      </div>
-    );
+      <p className="m-0 text-muted">{t("configurazione.processEditor.caricamentoDeiDatiDi")}</p>
+    )
+  ) : selPhase >= 0 ? (
+    <PhasePanel
+      key={`p-${def.phases[selPhase].name}`}
+      def={def}
+      meanings={m.meanings ?? []}
+      index={selPhase}
+      problems={grouped.byPhaseName.get(def.phases[selPhase].name) ?? []}
+      change={change}
+      onRename={(o, n) => {
+        for (const [k, v] of renames.current) if (v === o) renames.current.set(k, n);
+        if (![...renames.current.values()].includes(n)) renames.current.set(o, n);
+        setSel({ kind: "phase", name: n });
+      }}
+      onSelect={setSel}
+      onAddTransition={(from) => addTransition(from)}
+      moving={check?.moving.find((m) => eq(m.phase, def.phases[selPhase].name))?.count ?? 0}
+    />
+  ) : selTr >= 0 ? (
+    <TransitionPanel
+      key={`t-${selTr}`}
+      def={def}
+      index={selTr}
+      meta={m}
+      problems={grouped.transition.get(selTr) ?? []}
+      change={change}
+      onSelect={setSel}
+      onNewGate={() => newGate(selTr)}
+      extraValues={extraValues}
+    />
+  ) : (
+    <div className="flex flex-col gap-2 text-[13px] text-muted">
+      <p className="m-0">{t("configurazione.processEditor.selezionaUnaFaseO")}</p>
+      <p className="m-0">
+        {narrow
+          ? t("configurazione.processEditor.toccaUnaFaseO")
+          : t("configurazione.processEditor.trascinaUnBloccoPer")}
+      </p>
+    </div>
+  );
 
   return (
     <div
@@ -473,7 +518,11 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
         </button>
         <span className="ml-auto flex flex-wrap items-center gap-3 text-[12.5px]">
           <span aria-live="polite" className={errors ? "text-danger" : "text-muted"}>
-            {checking ? t("configurazione.processEditor.checkingShort") : errors ? t("configurazione.processEditor.errorCount", { count: errors }) : t("configurazione.processEditor.nessunErrore")}
+            {checking
+              ? t("configurazione.processEditor.checkingShort")
+              : errors
+                ? t("configurazione.processEditor.errorCount", { count: errors })
+                : t("configurazione.processEditor.nessunErrore")}
           </span>
           <span aria-live="polite" className="text-muted">
             {save.isPending
@@ -481,7 +530,10 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
               : dirty
                 ? t("configurazione.common.modificheNonSalvate")
                 : saved
-                  ? t("configurazione.processEditor.draftSavedAt", { version: nextNumber, time: fmtTime(saved, { hour: "2-digit", minute: "2-digit" }) })
+                  ? t("configurazione.processEditor.draftSavedAt", {
+                      version: nextNumber,
+                      time: fmtTime(saved, { hour: "2-digit", minute: "2-digit" }),
+                    })
                   : draftV
                     ? t("configurazione.processEditor.draftVersion", { version: draftV.number })
                     : curV
@@ -506,7 +558,14 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
       <ErrorNote error={checkError} />
 
       {adding && m && (
-        <AddStep def={def} meta={m} initialAfter={sel?.kind === "phase" ? sel.name : undefined} extraValues={extraValues} onAdd={onAddStep} onClose={() => setAdding(false)} />
+        <AddStep
+          def={def}
+          meta={m}
+          initialAfter={sel?.kind === "phase" ? sel.name : undefined}
+          extraValues={extraValues}
+          onAdd={onAddStep}
+          onClose={() => setAdding(false)}
+        />
       )}
 
       {/* Diagramma (o elenco su cellulare) e pannello dell'elemento selezionato. */}
@@ -520,29 +579,66 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
               </button>
             </div>
           ) : narrow ? (
-            <PhaseList def={def} sel={sel} onSelect={setSel} lost={lost} errors={phaseErrors} transitionErrors={transitionErrors} change={change} />
+            <PhaseList
+              def={def}
+              sel={sel}
+              onSelect={setSel}
+              lost={lost}
+              errors={phaseErrors}
+              transitionErrors={transitionErrors}
+              change={change}
+            />
           ) : (
             <>
-              <p className="m-0 mb-2 text-[12px] text-muted">
-                {t("configurazione.processEditor.sopraLaFilaI")}
-              </p>
-              <div className="mb-2 flex flex-wrap items-center gap-2 text-[12.5px]" role="toolbar" aria-label={t("configurazione.passo.zoomDiagramma")}>
-                <button type="button" className="btn px-2.5 py-0.5" aria-label={t("configurazione.passo.zoomMeno")} disabled={diagScale <= MIN_ZOOM + 0.001} onClick={() => zoomTo(diagScale - 0.15)}>
+              <p className="m-0 mb-2 text-[12px] text-muted">{t("configurazione.processEditor.sopraLaFilaI")}</p>
+              <div
+                className="mb-2 flex flex-wrap items-center gap-2 text-[12.5px]"
+                role="toolbar"
+                aria-label={t("configurazione.passo.zoomDiagramma")}
+              >
+                <button
+                  type="button"
+                  className="btn px-2.5 py-0.5"
+                  aria-label={t("configurazione.passo.zoomMeno")}
+                  disabled={diagScale <= MIN_ZOOM + 0.001}
+                  onClick={() => zoomTo(diagScale - 0.15)}
+                >
                   −
                 </button>
-                <span className="min-w-12 text-center font-mono text-[12px] text-muted" aria-live="polite" data-testid="zoom-percent">
+                <span
+                  className="min-w-12 text-center font-mono text-[12px] text-muted"
+                  aria-live="polite"
+                  data-testid="zoom-percent"
+                >
                   {Math.round(diagScale * 100)} %
                 </span>
-                <button type="button" className="btn px-2.5 py-0.5" aria-label={t("configurazione.passo.zoomPiu")} disabled={diagScale >= MAX_ZOOM - 0.001} onClick={() => zoomTo(diagScale + 0.15)}>
+                <button
+                  type="button"
+                  className="btn px-2.5 py-0.5"
+                  aria-label={t("configurazione.passo.zoomPiu")}
+                  disabled={diagScale >= MAX_ZOOM - 0.001}
+                  onClick={() => zoomTo(diagScale + 0.15)}
+                >
                   +
                 </button>
-                <button type="button" className="btn px-2.5 py-0.5" aria-label={t("configurazione.processEditor.adattaAllaLarghezza")} aria-pressed={zoom === null} onClick={() => setZoom(null)}>
+                <button
+                  type="button"
+                  className="btn px-2.5 py-0.5"
+                  aria-label={t("configurazione.processEditor.adattaAllaLarghezza")}
+                  aria-pressed={zoom === null}
+                  onClick={() => setZoom(null)}
+                >
                   {t("configurazione.passo.adatta")}
                 </button>
                 <button type="button" className="btn px-2.5 py-0.5" aria-pressed={zoom === 1} onClick={() => zoomTo(1)}>
                   100 %<span className="sr-only"> {t("configurazione.processEditor.dimensioniReali")}</span>
                 </button>
-                <button type="button" className="btn px-2.5 py-0.5" disabled={!selName} onClick={() => centerOn(selName)}>
+                <button
+                  type="button"
+                  className="btn px-2.5 py-0.5"
+                  disabled={!selName}
+                  onClick={() => centerOn(selName)}
+                >
                   {t("configurazione.passo.centraSullaFase")}
                 </button>
                 {fullW * diagScale > boxW + 1 && <span className="text-muted">{t("configurazione.passo.scorri")}</span>}
@@ -585,7 +681,16 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
 
       {m && (
         <>
-          <Gates def={def} meta={m} open={openGate} setOpen={setOpenGate} problems={grouped.gate} change={change} onNew={() => newGate()} extraValues={extraValues} />
+          <Gates
+            def={def}
+            meta={m}
+            open={openGate}
+            setOpen={setOpenGate}
+            problems={grouped.gate}
+            change={change}
+            onNew={() => newGate()}
+            extraValues={extraValues}
+          />
           <Rules
             def={def}
             meta={m}
@@ -601,7 +706,15 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
       )}
 
       <section className="flex flex-col gap-2">
-        <SectionTitle aside={<span className="text-[12px] text-muted">{checking ? t("configurazione.processEditor.verificaInCorso") : t("configurazione.processEditor.aggiornatiAOgniModifica")}</span>}>
+        <SectionTitle
+          aside={
+            <span className="text-[12px] text-muted">
+              {checking
+                ? t("configurazione.processEditor.verificaInCorso")
+                : t("configurazione.processEditor.aggiornatiAOgniModifica")}
+            </span>
+          }
+        >
           {t("configurazione.processEditor.problemi")}
         </SectionTitle>
         {problems.length === 0 ? (
@@ -611,7 +724,9 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
             {problems.map((p, i) => (
               <li key={i} className="border-b border-hair py-1.5 text-[12.5px]">
                 <button className="text-left hover:underline" onClick={() => goTo(p)}>
-                  <span className={`font-semibold ${p.level === "error" ? "text-danger" : "text-fg"}`}>{p.level === "error" ? t("configurazione.common.errore") : t("configurazione.common.avviso")}</span>{" "}
+                  <span className={`font-semibold ${p.level === "error" ? "text-danger" : "text-fg"}`}>
+                    {p.level === "error" ? t("configurazione.common.errore") : t("configurazione.common.avviso")}
+                  </span>{" "}
                   <span className="text-muted">{where(p, def)}</span> {p.message}
                 </button>
               </li>
@@ -621,7 +736,17 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
       </section>
 
       <section className="flex flex-col gap-2">
-        <SectionTitle aside={curV && <span className="text-[12px] text-muted">{t("configurazione.processEditor.comparedWith", { version: curV.number })}</span>}>{t("configurazione.common.cosaCambia")}</SectionTitle>
+        <SectionTitle
+          aside={
+            curV && (
+              <span className="text-[12px] text-muted">
+                {t("configurazione.processEditor.comparedWith", { version: curV.number })}
+              </span>
+            )
+          }
+        >
+          {t("configurazione.common.cosaCambia")}
+        </SectionTitle>
         {diff.length === 0 ? (
           <p className="m-0 text-muted">{t("configurazione.processEditor.nessunaDifferenzaDallaVersione")}</p>
         ) : (
@@ -675,11 +800,15 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
                 {t("configurazione.common.scartaBozza")}
               </button>
             ))}
-          {errors > 0 && <span className="text-[12.5px] text-danger">{t("configurazione.processEditor.correggiGliErroriPer")}</span>}
+          {errors > 0 && (
+            <span className="text-[12.5px] text-danger">{t("configurazione.processEditor.correggiGliErroriPer")}</span>
+          )}
         </div>
         <ErrorNote error={publish.error} />
         {publish.error instanceof ApiError && publish.error.problems && (
-          <p className="m-0 text-[12.5px] text-danger">{t("configurazione.processEditor.publishFoundProblems", { count: publish.error.problems.length })}</p>
+          <p className="m-0 text-[12.5px] text-danger">
+            {t("configurazione.processEditor.publishFoundProblems", { count: publish.error.problems.length })}
+          </p>
         )}
         <ErrorNote error={discard.error} />
         {published && (
@@ -701,7 +830,12 @@ function where(p: Problem, def: Definition): string {
     case "transition": {
       const tx = def.transitions[t.index];
       return tx
-        ? tr("configurazione.processEditor.whereTransition", { label: tx.label || (tx.system ? tr("configurazione.common.diSistema") : tr("configurazione.processEditor.senzaEtichetta")), to: tx.to })
+        ? tr("configurazione.processEditor.whereTransition", {
+            label:
+              tx.label ||
+              (tx.system ? tr("configurazione.common.diSistema") : tr("configurazione.processEditor.senzaEtichetta")),
+            to: tx.to,
+          })
         : tr("configurazione.processEditor.whereTransitionOnly");
     }
     case "gate":
@@ -729,13 +863,29 @@ function Field({ label, children, hint }: { label: string; children: ReactNode; 
  * Sezione comprimibile del pannello laterale. Il pannello sta fisso accanto al diagramma e, con le
  * sezioni secondarie chiuse, di norma entra nello schermo senza scorrere.
  */
-function Collapse({ title, summary, defaultOpen, children }: { title: string; summary?: ReactNode; defaultOpen?: boolean; children: ReactNode }) {
+function Collapse({
+  title,
+  summary,
+  defaultOpen,
+  children,
+}: {
+  title: string;
+  summary?: ReactNode;
+  defaultOpen?: boolean;
+  children: ReactNode;
+}) {
   return (
     <details open={defaultOpen} className="group border-t border-hair pt-2 first-of-type:border-t-0 first-of-type:pt-0">
       <summary className="flex cursor-pointer select-none items-baseline gap-2 py-0.5 marker:content-none">
-        <span aria-hidden className="inline-block w-3 text-[11px] text-muted transition-transform group-open:rotate-90">▸</span>
+        <span aria-hidden className="inline-block w-3 text-[11px] text-muted transition-transform group-open:rotate-90">
+          ▸
+        </span>
         <span className="label">{title}</span>
-        {summary && <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-right text-[12px] text-muted group-open:hidden">{summary}</span>}
+        {summary && (
+          <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-right text-[12px] text-muted group-open:hidden">
+            {summary}
+          </span>
+        )}
       </summary>
       <div className="mt-2 flex flex-col gap-3 pl-5">{children}</div>
     </details>
@@ -746,10 +896,16 @@ function ProblemNotes({ problems }: { problems: Problem[] }) {
   const t = useT();
   if (!problems.length) return null;
   return (
-    <ul className="m-0 flex list-none flex-col gap-1 border-l-2 border-danger p-0 pl-2.5" aria-label={t("configurazione.processEditor.problemi")}>
+    <ul
+      className="m-0 flex list-none flex-col gap-1 border-l-2 border-danger p-0 pl-2.5"
+      aria-label={t("configurazione.processEditor.problemi")}
+    >
       {problems.map((p, i) => (
         <li key={i} className={`text-[12.5px] ${p.level === "error" ? "text-danger" : ""}`}>
-          <span className="font-semibold">{p.level === "error" ? t("configurazione.common.errore") : t("configurazione.common.avviso")}:</span> {p.message}
+          <span className="font-semibold">
+            {p.level === "error" ? t("configurazione.common.errore") : t("configurazione.common.avviso")}:
+          </span>{" "}
+          {p.message}
         </li>
       ))}
     </ul>
@@ -761,7 +917,11 @@ function TwoStepDelete({ label, detail, onConfirm }: { label: string; detail?: s
   const [ask, setAsk] = useState(false);
   if (!ask) {
     return (
-      <button type="button" className="self-start text-[12.5px] text-danger hover:underline" onClick={() => setAsk(true)}>
+      <button
+        type="button"
+        className="self-start text-[12.5px] text-danger hover:underline"
+        onClick={() => setAsk(true)}
+      >
         {label}
       </button>
     );
@@ -819,7 +979,8 @@ function PhasePanel({
     if (n === p.name) return setNameError("");
     if (!n) return setNameError(t("configurazione.processEditor.ilNomeEObbligatorio"));
     if (/[,:"]/.test(n)) return setNameError(t("configurazione.processEditor.ilNomeNonPuo"));
-    if (def.phases.some((x) => x !== p && eq(x.name, n))) return setNameError(t("configurazione.processEditor.phaseExists", { name: n }));
+    if (def.phases.some((x) => x !== p && eq(x.name, n)))
+      return setNameError(t("configurazione.processEditor.phaseExists", { name: n }));
     setNameError("");
     const old = p.name;
     change((d) => renamePhase(d, old, n));
@@ -832,168 +993,267 @@ function PhasePanel({
     }, `p${p.name}.${key}`);
   const isInitial = eq(def.initial, p.name);
   // Significato: quello dichiarato, altrimenti quello che il nome porta con sé (se nessun'altra fase lo dichiara).
-  const takenBy = new Set(def.phases.filter((x) => x !== p && !x.off_path && x.meaning).map((x) => x.meaning as string));
+  const takenBy = new Set(
+    def.phases.filter((x) => x !== p && !x.off_path && x.meaning).map((x) => x.meaning as string),
+  );
   const byName = meanings.find((x) => x.names.some((n) => eq(n, p.name)))?.key;
   const fromName = byName && !takenBy.has(byName) ? byName : undefined;
   const effective = p.meaning || fromName;
   const meaningName = (k: string) => (MEANING_NAME[k] ? t(MEANING_NAME[k]) : k);
-  const meaningHint = effective && MEANING_HELP[effective] ? t(MEANING_HELP[effective]) : t("configurazione.significato.aiuto");
+  const meaningHint =
+    effective && MEANING_HELP[effective] ? t(MEANING_HELP[effective]) : t("configurazione.significato.aiuto");
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between">
         <h3 className="label m-0">{t("configurazione.processEditor.fase2")}</h3>
-        {!p.off_path && <span className="font-mono text-[12px] text-muted">{t("configurazione.processEditor.positionOf", { pos: String(pos + 1).padStart(2, "0"), total: main.length })}</span>}
+        {!p.off_path && (
+          <span className="font-mono text-[12px] text-muted">
+            {t("configurazione.processEditor.positionOf", {
+              pos: String(pos + 1).padStart(2, "0"),
+              total: main.length,
+            })}
+          </span>
+        )}
       </div>
-      <Collapse title={t("configurazione.processEditor.nomeECategoria")} defaultOpen summary={`${p.name} · ${categoryName(p.category)}`}>
-      <Field label={t("configurazione.common.nome")} hint={nameError ? <span className="text-danger">{nameError}</span> : t("configurazione.processEditor.rinominandoSiAggiornanoPassagg")}>
-        <input
-          className="field"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onBlur={commitName}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              commitName();
-            }
-            if (e.key === "Escape") setName(p.name);
-          }}
-        />
-      </Field>
-      <Field label={t("configurazione.processEditor.categoria")} hint={t("configurazione.processEditor.diceSeLElemento")}>
-        <Select className="field" value={p.category} onChange={(e) => set((ph) => (ph.category = e.target.value), "category")}>
-          {CATEGORIES.map((c) => (
-            <option key={c.key} value={c.key}>
-              {c.name}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      {meanings.length > 0 && !p.off_path && (
-        <Field label={t("configurazione.significato.label")} hint={meaningHint}>
+      <Collapse
+        title={t("configurazione.processEditor.nomeECategoria")}
+        defaultOpen
+        summary={`${p.name} · ${categoryName(p.category)}`}
+      >
+        <Field
+          label={t("configurazione.common.nome")}
+          hint={
+            nameError ? (
+              <span className="text-danger">{nameError}</span>
+            ) : (
+              t("configurazione.processEditor.rinominandoSiAggiornanoPassagg")
+            )
+          }
+        >
+          <input
+            className="field"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={commitName}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                commitName();
+              }
+              if (e.key === "Escape") setName(p.name);
+            }}
+          />
+        </Field>
+        <Field
+          label={t("configurazione.processEditor.categoria")}
+          hint={t("configurazione.processEditor.diceSeLElemento")}
+        >
           <Select
             className="field"
-            value={p.meaning ?? ""}
-            onChange={(e) =>
-              set((ph) => {
-                if (e.target.value) ph.meaning = e.target.value;
-                else delete ph.meaning;
-              }, "meaning")
-            }
+            value={p.category}
+            onChange={(e) => set((ph) => (ph.category = e.target.value), "category")}
           >
-            <option value="">{fromName ? t("configurazione.significato.dalNome", { name: meaningName(fromName) }) : t("configurazione.significato.nessuno")}</option>
-            {meanings.map((x) => (
-              <option key={x.key} value={x.key} disabled={x.key !== p.meaning && takenBy.has(x.key)}>
-                {meaningName(x.key)}
+            {CATEGORIES.map((c) => (
+              <option key={c.key} value={c.key}>
+                {c.name}
               </option>
             ))}
           </Select>
         </Field>
-      )}
+        {meanings.length > 0 && !p.off_path && (
+          <Field label={t("configurazione.significato.label")} hint={meaningHint}>
+            <Select
+              className="field"
+              value={p.meaning ?? ""}
+              onChange={(e) =>
+                set((ph) => {
+                  if (e.target.value) ph.meaning = e.target.value;
+                  else delete ph.meaning;
+                }, "meaning")
+              }
+            >
+              <option value="">
+                {fromName
+                  ? t("configurazione.significato.dalNome", { name: meaningName(fromName) })
+                  : t("configurazione.significato.nessuno")}
+              </option>
+              {meanings.map((x) => (
+                <option key={x.key} value={x.key} disabled={x.key !== p.meaning && takenBy.has(x.key)}>
+                  {meaningName(x.key)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
       </Collapse>
-      <Collapse title={t("configurazione.common.aspetto")} summary={t("configurazione.processEditor.coloreEDescrizione")}>
-      <div className="flex flex-col gap-1">
-        <span className="label">{t("configurazione.common.colore")}</span>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {PHASE_COLORS.map((c) => (
-            <button
-              key={c}
-              type="button"
-              aria-label={t("configurazione.processEditor.colorNamed", { name: c })}
-              aria-pressed={p.color?.toUpperCase() === c}
-              className={`size-6 border ${p.color?.toUpperCase() === c ? "border-2 border-accent" : "border-hair"}`}
-              style={{ background: c }}
-              onClick={() => set((ph) => (ph.color = c), "color")}
+      <Collapse
+        title={t("configurazione.common.aspetto")}
+        summary={t("configurazione.processEditor.coloreEDescrizione")}
+      >
+        <div className="flex flex-col gap-1">
+          <span className="label">{t("configurazione.common.colore")}</span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {PHASE_COLORS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                aria-label={t("configurazione.processEditor.colorNamed", { name: c })}
+                aria-pressed={p.color?.toUpperCase() === c}
+                className={`size-6 border ${p.color?.toUpperCase() === c ? "border-2 border-accent" : "border-hair"}`}
+                style={{ background: c }}
+                onClick={() => set((ph) => (ph.color = c), "color")}
+              />
+            ))}
+            <input
+              type="color"
+              aria-label={t("configurazione.processEditor.altroColore")}
+              className="h-6 w-8 cursor-pointer border border-hair bg-transparent p-0"
+              value={p.color ?? "#6B7280"}
+              onChange={(e) => set((ph) => (ph.color = e.target.value.toUpperCase()), "color")}
             />
-          ))}
-          <input
-            type="color"
-            aria-label={t("configurazione.processEditor.altroColore")}
-            className="h-6 w-8 cursor-pointer border border-hair bg-transparent p-0"
-            value={p.color ?? "#6B7280"}
-            onChange={(e) => set((ph) => (ph.color = e.target.value.toUpperCase()), "color")}
-          />
-          <button type="button" className="text-[12px] text-accent hover:underline" onClick={() => set((ph) => delete ph.color, "color")}>
-            {t("configurazione.common.nessuno")}
-          </button>
+            <button
+              type="button"
+              className="text-[12px] text-accent hover:underline"
+              onClick={() => set((ph) => delete ph.color, "color")}
+            >
+              {t("configurazione.common.nessuno")}
+            </button>
+          </div>
         </div>
-      </div>
-      <Field label={t("configurazione.common.descrizione")}>
-        <textarea
-          className="field min-h-[56px]"
-          value={p.description ?? ""}
-          onChange={(e) => set((ph) => (ph.description = e.target.value), "description")}
-          placeholder={t("configurazione.processEditor.cosaSuccedeInQuesta")}
-        />
-      </Field>
+        <Field label={t("configurazione.common.descrizione")}>
+          <textarea
+            className="field min-h-[56px]"
+            value={p.description ?? ""}
+            onChange={(e) => set((ph) => (ph.description = e.target.value), "description")}
+            placeholder={t("configurazione.processEditor.cosaSuccedeInQuesta")}
+          />
+        </Field>
       </Collapse>
       <Collapse title={t("configurazione.etichette.titolo")} summary={p.labels?.en ? p.labels.en : undefined}>
-      <Field label={t("configurazione.etichette.faseInglese")} hint={t("configurazione.etichette.faseGuida")}>
-        <input
-          className="field"
-          maxLength={80}
-          aria-label={t("configurazione.etichette.faseInglese")}
-          value={p.labels?.en ?? ""}
-          onChange={(e) =>
-            set((ph) => {
-              const v = e.target.value;
-              if (v.trim()) ph.labels = { ...ph.labels, en: v };
-              else if (ph.labels) {
-                const { en: _en, ...rest } = ph.labels;
-                void _en;
-                if (Object.keys(rest).length) ph.labels = rest;
-                else delete ph.labels;
+        <Field label={t("configurazione.etichette.faseInglese")} hint={t("configurazione.etichette.faseGuida")}>
+          <input
+            className="field"
+            maxLength={80}
+            aria-label={t("configurazione.etichette.faseInglese")}
+            value={p.labels?.en ?? ""}
+            onChange={(e) =>
+              set((ph) => {
+                const v = e.target.value;
+                if (v.trim()) ph.labels = { ...ph.labels, en: v };
+                else if (ph.labels) {
+                  const { en: _en, ...rest } = ph.labels;
+                  void _en;
+                  if (Object.keys(rest).length) ph.labels = rest;
+                  else delete ph.labels;
+                }
+              }, "labels")
+            }
+          />
+        </Field>
+      </Collapse>
+      <Collapse
+        title={t("configurazione.processEditor.posizioneNelPercorso")}
+        summary={
+          isInitial
+            ? t("configurazione.processEditor.faseIniziale2")
+            : p.off_path
+              ? t("configurazione.common.fuoriPercorso")
+              : t("configurazione.processEditor.nelPercorso")
+        }
+      >
+        <div className="flex flex-col gap-2 text-[13px]">
+          <label className="inline-flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={isInitial}
+              disabled={isInitial}
+              onChange={() => change((d) => (d.initial = p.name))}
+            />
+            {t("configurazione.processEditor.faseInizialeLeRichieste")}
+          </label>
+          <label className="inline-flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={!!p.off_path}
+              onChange={(e) =>
+                change((d) => movePhase(d, p.name, e.target.checked ? 999 : main.length, e.target.checked))
               }
-            }, "labels")
-          }
-        />
-      </Field>
-      </Collapse>
-      <Collapse title={t("configurazione.processEditor.posizioneNelPercorso")} summary={isInitial ? t("configurazione.processEditor.faseIniziale2") : p.off_path ? t("configurazione.common.fuoriPercorso") : t("configurazione.processEditor.nelPercorso")}>
-      <div className="flex flex-col gap-2 text-[13px]">
-        <label className="inline-flex items-center gap-2">
-          <input type="checkbox" checked={isInitial} disabled={isInitial} onChange={() => change((d) => (d.initial = p.name))} />
-          {t("configurazione.processEditor.faseInizialeLeRichieste")}
-        </label>
-        <label className="inline-flex items-center gap-2">
-          <input type="checkbox" checked={!!p.off_path} onChange={(e) => change((d) => movePhase(d, p.name, e.target.checked ? 999 : main.length, e.target.checked))} />
-          {t("configurazione.processEditor.fuoriDalPercorsoPrincipale")}
-        </label>
-      </div>
-      {!p.off_path && (
-        <div className="flex gap-2">
-          <button className="btn px-2.5 py-1" disabled={pos <= 0} onClick={() => change((d) => movePhase(d, p.name, pos - 1))}>
-            {t("configurazione.processEditor.prima")}
-          </button>
-          <button className="btn px-2.5 py-1" disabled={pos >= main.length - 1} onClick={() => change((d) => movePhase(d, p.name, pos + 1))}>
-            {t("configurazione.processEditor.dopo")}
-          </button>
+            />
+            {t("configurazione.processEditor.fuoriDalPercorsoPrincipale")}
+          </label>
         </div>
-      )}
-      </Collapse>
-      <Collapse title={t("configurazione.common.passaggi")} defaultOpen summary={`${outgoing.length + incoming.length}`}>
-      <div className="flex flex-col gap-1">
-        {outgoing.length + incoming.length === 0 &&<span className="text-[12.5px] text-muted">{t("configurazione.processEditor.nessunPassaggioDaO")}</span>}
-        {outgoing.map(([t, i]) => (
-          <button key={`o${i}`} className="text-left text-[12.5px] hover:underline" onClick={() => onSelect({ kind: "transition", index: i })}>
-            → {t.to} <span className="text-muted">· {t.label || (t.system ? tr("configurazione.common.diSistema") : tr("configurazione.processEditor.senzaEtichetta"))}</span>
-          </button>
-        ))}
-        {incoming.map(([t, i]) => (
-          <button key={`i${i}`} className="text-left text-[12.5px] hover:underline" onClick={() => onSelect({ kind: "transition", index: i })}>
-            ← {t.from.map((f) => (f === ANY ? tr("configurazione.processEditor.qualunqueFase") : f)).join(", ")}{" "}
-            <span className="text-muted">· {t.label || (t.system ? tr("configurazione.common.diSistema") : tr("configurazione.processEditor.senzaEtichetta"))}</span>
-          </button>
-        ))}
-        <button className="self-start text-[12.5px] font-semibold text-accent hover:underline" onClick={() => onAddTransition(p.name)}>
-          {t("configurazione.processEditor.nuovoPassaggioDaQuesta")}
-        </button>
-        {moving > 0 && (
-          <p role="note" data-testid="sposta-avviso" className="m-0 mt-1 max-w-prose text-[12.5px] text-flag">
-            {t("configurazione.sposta.editorAvviso", { count: moving, phase: p.name })}
-          </p>
+        {!p.off_path && (
+          <div className="flex gap-2">
+            <button
+              className="btn px-2.5 py-1"
+              disabled={pos <= 0}
+              onClick={() => change((d) => movePhase(d, p.name, pos - 1))}
+            >
+              {t("configurazione.processEditor.prima")}
+            </button>
+            <button
+              className="btn px-2.5 py-1"
+              disabled={pos >= main.length - 1}
+              onClick={() => change((d) => movePhase(d, p.name, pos + 1))}
+            >
+              {t("configurazione.processEditor.dopo")}
+            </button>
+          </div>
         )}
-      </div>
+      </Collapse>
+      <Collapse
+        title={t("configurazione.common.passaggi")}
+        defaultOpen
+        summary={`${outgoing.length + incoming.length}`}
+      >
+        <div className="flex flex-col gap-1">
+          {outgoing.length + incoming.length === 0 && (
+            <span className="text-[12.5px] text-muted">{t("configurazione.processEditor.nessunPassaggioDaO")}</span>
+          )}
+          {outgoing.map(([t, i]) => (
+            <button
+              key={`o${i}`}
+              className="text-left text-[12.5px] hover:underline"
+              onClick={() => onSelect({ kind: "transition", index: i })}
+            >
+              → {t.to}{" "}
+              <span className="text-muted">
+                ·{" "}
+                {t.label ||
+                  (t.system
+                    ? tr("configurazione.common.diSistema")
+                    : tr("configurazione.processEditor.senzaEtichetta"))}
+              </span>
+            </button>
+          ))}
+          {incoming.map(([t, i]) => (
+            <button
+              key={`i${i}`}
+              className="text-left text-[12.5px] hover:underline"
+              onClick={() => onSelect({ kind: "transition", index: i })}
+            >
+              ← {t.from.map((f) => (f === ANY ? tr("configurazione.processEditor.qualunqueFase") : f)).join(", ")}{" "}
+              <span className="text-muted">
+                ·{" "}
+                {t.label ||
+                  (t.system
+                    ? tr("configurazione.common.diSistema")
+                    : tr("configurazione.processEditor.senzaEtichetta"))}
+              </span>
+            </button>
+          ))}
+          <button
+            className="self-start text-[12.5px] font-semibold text-accent hover:underline"
+            onClick={() => onAddTransition(p.name)}
+          >
+            {t("configurazione.processEditor.nuovoPassaggioDaQuesta")}
+          </button>
+          {moving > 0 && (
+            <p role="note" data-testid="sposta-avviso" className="m-0 mt-1 max-w-prose text-[12.5px] text-flag">
+              {t("configurazione.sposta.editorAvviso", { count: moving, phase: p.name })}
+            </p>
+          )}
+        </div>
       </Collapse>
       <ProblemNotes problems={problems} />
       <TwoStepDelete
@@ -1031,8 +1291,10 @@ function TransitionPanel({
   extraValues: Record<string, string[]>;
 }) {
   const t = def.transitions[index];
-  const set = (fn: (x: Definition["transitions"][number]) => void, key: string) => change((d) => fn(d.transitions[index]), `t${index}.${key}`);
-  const toggle = (list: string[] | undefined, v: string, on: boolean) => (on ? [...(list ?? []), v] : (list ?? []).filter((x) => x !== v));
+  const set = (fn: (x: Definition["transitions"][number]) => void, key: string) =>
+    change((d) => fn(d.transitions[index]), `t${index}.${key}`);
+  const toggle = (list: string[] | undefined, v: string, on: boolean) =>
+    on ? [...(list ?? []), v] : (list ?? []).filter((x) => x !== v);
   const policy = meta.policies.find((p) => eq(p.stage, t.to) && (!p.type || p.type === meta.type.key));
   // Chi approva si sceglie nella scheda «Chi approva» del processo: qui il link.
   const procKey = (useParams({ strict: false }) as { key?: string }).key;
@@ -1044,203 +1306,320 @@ function TransitionPanel({
   return (
     <div className="flex flex-col gap-3">
       <h3 className="label m-0">{tr("configurazione.processEditor.passaggio")}</h3>
-      <Collapse title={tr("configurazione.processEditor.etichettaEPercorso")} defaultOpen summary={`${t.label || tr("configurazione.processEditor.senzaEtichetta")} → ${t.to}`}>
-      <Field label={tr("configurazione.processEditor.etichettaDelPulsante")} hint={t.system ? tr("configurazione.processEditor.facoltativaNeiPassaggiDi") : tr("configurazione.processEditor.ilTestoDelPulsante")}>
-        <input className="field" value={t.label ?? ""} onChange={(e) => set((x) => (x.label = e.target.value), "label")} />
-      </Field>
-      <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
-        <legend className="label mb-1">{tr("configurazione.processEditor.from")}</legend>
-        <label className="inline-flex items-center gap-2 text-[13px]">
-          <input type="checkbox" checked={t.from.includes(ANY)} onChange={(e) => set((x) => (x.from = toggle(x.from, ANY, e.target.checked)), "from")} />
-          <span className="italic">{tr("configurazione.processEditor.qualunqueFaseNonConclusa")}</span>
-        </label>
-        <div className="grid grid-cols-2 gap-x-3 gap-y-0.5">
-          {def.phases.map((p) => (
-            <label key={p.name} className="inline-flex min-w-0 items-center gap-2 text-[13px]">
-              <input
-                type="checkbox"
-                checked={t.from.some((f) => eq(f, p.name))}
-                disabled={eq(p.name, t.to)}
-                onChange={(e) => set((x) => (x.from = e.target.checked ? [...x.from, p.name] : x.from.filter((f) => !eq(f, p.name))), "from")}
-              />
-              <span className="min-w-0 [overflow-wrap:anywhere]">{p.name}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <Field label={tr("configurazione.processEditor.to")}>
-        <Select className="field" value={t.to} onChange={(e) => set((x) => (x.to = e.target.value), "to")}>
-          {!def.phases.some((p) => p.name === t.to) && <option value={t.to}>{tr("configurazione.processEditor.missingName", { name: t.to })}</option>}
-          {def.phases.map((p) => (
-            <option key={p.name} value={p.name}>
-              {p.name}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      </Collapse>
-      <Collapse title={tr("configurazione.processEditor.chiPuoEseguirlo")} summary={t.system ? tr("configurazione.processEditor.soloIlMotore") : t.roles?.length ? tr("configurazione.processEditor.roleCount", { count: t.roles.length }) : tr("configurazione.processes.chiPuoModificare")}>
-      <label className="inline-flex items-center gap-2 text-[13px]">
-        <input type="checkbox" checked={!!t.system}onChange={(e) => set((x) => (x.system = e.target.checked || undefined), "system")} />
-        {tr("configurazione.processEditor.diSistemaLoEsegue")}
-      </label>
-      {!t.system && (
+      <Collapse
+        title={tr("configurazione.processEditor.etichettaEPercorso")}
+        defaultOpen
+        summary={`${t.label || tr("configurazione.processEditor.senzaEtichetta")} → ${t.to}`}
+      >
+        <Field
+          label={tr("configurazione.processEditor.etichettaDelPulsante")}
+          hint={
+            t.system
+              ? tr("configurazione.processEditor.facoltativaNeiPassaggiDi")
+              : tr("configurazione.processEditor.ilTestoDelPulsante")
+          }
+        >
+          <input
+            className="field"
+            value={t.label ?? ""}
+            onChange={(e) => set((x) => (x.label = e.target.value), "label")}
+          />
+        </Field>
         <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
-          <legend className="sr-only">{tr("configurazione.processEditor.ruoliChePossonoEseguirlo")}</legend>
+          <legend className="label mb-1">{tr("configurazione.processEditor.from")}</legend>
+          <label className="inline-flex items-center gap-2 text-[13px]">
+            <input
+              type="checkbox"
+              checked={t.from.includes(ANY)}
+              onChange={(e) => set((x) => (x.from = toggle(x.from, ANY, e.target.checked)), "from")}
+            />
+            <span className="italic">{tr("configurazione.processEditor.qualunqueFaseNonConclusa")}</span>
+          </label>
           <div className="grid grid-cols-2 gap-x-3 gap-y-0.5">
-            {meta.roles.map((r) => (
-              <label key={r.key} className="inline-flex min-w-0 items-center gap-2 text-[13px]">
-                <input type="checkbox" checked={!!t.roles?.includes(r.key)} onChange={(e) => set((x) => (x.roles = toggle(x.roles, r.key, e.target.checked)), "roles")} />
-                <span className="min-w-0 [overflow-wrap:anywhere]">{r.name}</span>
+            {def.phases.map((p) => (
+              <label key={p.name} className="inline-flex min-w-0 items-center gap-2 text-[13px]">
+                <input
+                  type="checkbox"
+                  checked={t.from.some((f) => eq(f, p.name))}
+                  disabled={eq(p.name, t.to)}
+                  onChange={(e) =>
+                    set(
+                      (x) => (x.from = e.target.checked ? [...x.from, p.name] : x.from.filter((f) => !eq(f, p.name))),
+                      "from",
+                    )
+                  }
+                />
+                <span className="min-w-0 [overflow-wrap:anywhere]">{p.name}</span>
               </label>
             ))}
           </div>
-          <span className="text-[11.5px] text-muted">
-            {t.roles?.length ? tr("configurazione.processEditor.soloChiHaUno") : tr("configurazione.processEditor.nessunRuoloSceltoChiunque")}
-          </span>
         </fieldset>
-      )}
-      </Collapse>
-      <Collapse title={tr("configurazione.processEditor.gateDaSuperare")} defaultOpen summary={t.gates?.length ? `${t.gates.length}` : tr("configurazione.common.nessuno")}>
-      <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
-        <legend className="sr-only">{tr("configurazione.processEditor.gateDaSuperare")}</legend>
-        {(def.gates ?? []).length === 0 && <span className="text-[12.5px] text-muted">{tr("configurazione.processEditor.nessunGateDefinito")}</span>}
-        {(def.gates ?? []).map((g) => (
-          <label key={g.key} className="flex items-start gap-2 text-[13px]">
-            <input type="checkbox" className="mt-0.5" checked={!!t.gates?.includes(g.key)} onChange={(e) => set((x) => (x.gates = toggle(x.gates, g.key, e.target.checked)), "gates")} />
-            <span className="min-w-0">
-              {g.name}
-              <span className="block min-w-0 [overflow-wrap:anywhere] text-[11.5px] text-muted" title={g.condition}>{g.condition ? describeCondition(g.condition, factNames(meta.facts)) : g.check ? tr("configurazione.processEditor.checkNamed", { name: humanFact(g.check) }) : ""}</span>
-            </span>
-          </label>
-        ))}
-        {(t.gates ?? [])
-          .filter((k) => !def.gates?.some((g) => g.key === k))
-          .map((k) => (
-            <label key={k} className="flex items-center gap-2 text-[13px] text-danger">
-              <input type="checkbox" checked onChange={() => set((x) => (x.gates = toggle(x.gates, k, false)), "gates")} />
-              {tr("configurazione.processEditor.undefinedName", { name: k })}
-            </label>
-          ))}
-        <button type="button" className="self-start text-[12.5px] font-semibold text-accent hover:underline" onClick={onNewGate}>
-          {tr("configurazione.processEditor.nuovoGatePerQuesto")}
-        </button>
-      </fieldset>
-      {(def.gates ?? [])
-        .map((g, gi) => ({ g, gi }))
-        .filter(({ g }) => t.gates?.includes(g.key))
-        .map(({ g, gi }) => {
-          const setG = (fn: (x: NonNullable<Definition["gates"]>[number]) => void, key: string) => change((d) => fn(d.gates![gi]), `g${gi}.${key}`);
-          return (
-            <fieldset key={g.key} className="m-0 flex flex-col gap-2 border border-hair p-3">
-              <legend className="label px-1">{tr("configurazione.processEditor.gateTitle", { name: g.name || tr("configurazione.processEditor.senzaNome") })}</legend>
-              <Field label={tr("configurazione.common.nome")}>
-                <input className="field" value={g.name} onChange={(e) => setG((x) => (x.name = e.target.value), "name")} />
-              </Field>
-              {g.check ? (
-                <Field label={tr("configurazione.processEditor.controllo")}>
-                  <Select className="field" value={g.check} onChange={(e) => setG((x) => (x.check = e.target.value), "check")}>
-                    {!meta.checks.includes(g.check) && <option value={g.check}>{tr("configurazione.processEditor.unavailableName", { name: g.check })}</option>}
-                    {meta.checks.map((c) => (
-                      <option key={c} value={c}>
-                        {humanFact(c)}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              ) : (
-                <ConditionBuilder
-                  label={tr("configurazione.processEditor.deveValere")}
-                  value={g.condition ?? ""}
-                  onChange={(v) => setG((x) => (x.condition = v), "condition")}
-                  facts={meta.facts}
-                  type={meta.type.key}
-                  sample={meta.sample}
-                  empty={tr("configurazione.processEditor.vaAggiuntaAlmenoUna")}
-                  extraValues={extraValues}
-                />
-              )}
-              <Field label={tr("configurazione.processEditor.messaggioQuandoNonE")}>
-                <input
-                  className="field"
-                  value={g.message ?? ""}
-                  placeholder={tr("configurazione.processEditor.esServeUnaStima")}
-                  onChange={(e) => setG((x) => (x.message = e.target.value), "message")}
-                />
-              </Field>
-            </fieldset>
-          );
-        })}
+        <Field label={tr("configurazione.processEditor.to")}>
+          <Select className="field" value={t.to} onChange={(e) => set((x) => (x.to = e.target.value), "to")}>
+            {!def.phases.some((p) => p.name === t.to) && (
+              <option value={t.to}>{tr("configurazione.processEditor.missingName", { name: t.to })}</option>
+            )}
+            {def.phases.map((p) => (
+              <option key={p.name} value={p.name}>
+                {p.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
       </Collapse>
       <Collapse
-        title={tr("configurazione.processEditor.condizioneEApprovazione")}
-        summary={[t.when ? tr("configurazione.processEditor.conCondizione") : "", t.approval ? tr("configurazione.processEditor.apreUnApprovazione") : "", t.comment_required ? tr("configurazione.processEditor.motivazione") : ""].filter(Boolean).join(" · ") || tr("configurazione.processEditor.nessuna")}
+        title={tr("configurazione.processEditor.chiPuoEseguirlo")}
+        summary={
+          t.system
+            ? tr("configurazione.processEditor.soloIlMotore")
+            : t.roles?.length
+              ? tr("configurazione.processEditor.roleCount", { count: t.roles.length })
+              : tr("configurazione.processes.chiPuoModificare")
+        }
       >
-      <ConditionBuilder
-        label={tr("configurazione.processEditor.soloSe")}
-        value={t.when ?? ""}
-        onChange={(v) => set((x) => (x.when = v || undefined), "when")}
-        facts={meta.facts}
-        type={meta.type.key}
-        sample={meta.sample}
-        empty={tr("configurazione.processEditor.ilPassaggioCE")}
-        extraValues={extraValues}
-      />
-      <div className="flex flex-col gap-1.5">
         <label className="inline-flex items-center gap-2 text-[13px]">
           <input
             type="checkbox"
-            checked={!!t.approval}
-            onChange={(e) => set((x) => (x.approval = e.target.checked ? x.label || "approvazione" : undefined), "approval")}
+            checked={!!t.system}
+            onChange={(e) => set((x) => (x.system = e.target.checked || undefined), "system")}
           />
-          {tr("configurazione.processEditor.entersOpensApproval", { to: t.to })}
+          {tr("configurazione.processEditor.diSistemaLoEsegue")}
         </label>
-        {t.approval && (
-          <div className="flex flex-col gap-1.5 border-l-2 border-hair pl-2.5">
-            <Field label={tr("configurazione.processEditor.oggettoDellApprovazione")}>
-              <input className="field py-1.5" value={t.approval} onChange={(e) => set((x) => (x.approval = e.target.value), "approval.subject")} />
-            </Field>
-            {policy ? (
-              <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
-                <span>
-                  {tr("configurazione.processEditor.policyApplies", { name: policy.name,
-                    outcomes:
-                      Object.keys(policy.outcomes).length > 0
-                        ? `: ${Object.entries(policy.outcomes)
-                            .filter(([, v]) => v)
-                            .map(([k, v]) => `${outcomeName(k)} → ${v}`)
-                            .join(", ")}`
-                        : "" })}
-                </span>
-                {procKey && (
-                  <Link to="/processi/$key" params={{ key: procKey }} search={{ vista: "chi-approva", politica: policy.id }} className="touch-44 inline-flex items-center font-semibold text-accent" data-testid="apri-chi-approva">
-                    {tr("chi.approva.apri")}
-                  </Link>
-                )}
-              </p>
-            ) : (
-              <p className="m-0 text-[12.5px] text-danger">{tr("configurazione.processEditor.noApprovalPolicy", { to: t.to })}</p>
-            )}
-            {missing.length > 0 && (
-              <button
-                type="button"
-                className="self-start text-left text-[12.5px] font-semibold text-accent hover:underline"
-                onClick={() =>
-                  change((d) => {
-                    for (const [, to] of missing) d.transitions.push({ from: [t.to], to, system: true });
-                  })
-                }
-              >
-                {tr("configurazione.processEditor.addSystemTransitions", { outcomes: missing.map(([k, v]) => `${outcomeName(k)} → ${v}`).join(", ") })}
-              </button>
-            )}
-          </div>
+        {!t.system && (
+          <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
+            <legend className="sr-only">{tr("configurazione.processEditor.ruoliChePossonoEseguirlo")}</legend>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-0.5">
+              {meta.roles.map((r) => (
+                <label key={r.key} className="inline-flex min-w-0 items-center gap-2 text-[13px]">
+                  <input
+                    type="checkbox"
+                    checked={!!t.roles?.includes(r.key)}
+                    onChange={(e) => set((x) => (x.roles = toggle(x.roles, r.key, e.target.checked)), "roles")}
+                  />
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{r.name}</span>
+                </label>
+              ))}
+            </div>
+            <span className="text-[11.5px] text-muted">
+              {t.roles?.length
+                ? tr("configurazione.processEditor.soloChiHaUno")
+                : tr("configurazione.processEditor.nessunRuoloSceltoChiunque")}
+            </span>
+          </fieldset>
         )}
-      </div>
-      <label className="inline-flex items-center gap-2 text-[13px]">
-        <input type="checkbox" checked={!!t.comment_required} onChange={(e) => set((x) => (x.comment_required = e.target.checked || undefined), "comment")} />
-        {tr("configurazione.processEditor.motivazioneObbligatoria")}
-      </label>
+      </Collapse>
+      <Collapse
+        title={tr("configurazione.processEditor.gateDaSuperare")}
+        defaultOpen
+        summary={t.gates?.length ? `${t.gates.length}` : tr("configurazione.common.nessuno")}
+      >
+        <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
+          <legend className="sr-only">{tr("configurazione.processEditor.gateDaSuperare")}</legend>
+          {(def.gates ?? []).length === 0 && (
+            <span className="text-[12.5px] text-muted">{tr("configurazione.processEditor.nessunGateDefinito")}</span>
+          )}
+          {(def.gates ?? []).map((g) => (
+            <label key={g.key} className="flex items-start gap-2 text-[13px]">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={!!t.gates?.includes(g.key)}
+                onChange={(e) => set((x) => (x.gates = toggle(x.gates, g.key, e.target.checked)), "gates")}
+              />
+              <span className="min-w-0">
+                {g.name}
+                <span className="block min-w-0 [overflow-wrap:anywhere] text-[11.5px] text-muted" title={g.condition}>
+                  {g.condition
+                    ? describeCondition(g.condition, factNames(meta.facts))
+                    : g.check
+                      ? tr("configurazione.processEditor.checkNamed", { name: humanFact(g.check) })
+                      : ""}
+                </span>
+              </span>
+            </label>
+          ))}
+          {(t.gates ?? [])
+            .filter((k) => !def.gates?.some((g) => g.key === k))
+            .map((k) => (
+              <label key={k} className="flex items-center gap-2 text-[13px] text-danger">
+                <input
+                  type="checkbox"
+                  checked
+                  onChange={() => set((x) => (x.gates = toggle(x.gates, k, false)), "gates")}
+                />
+                {tr("configurazione.processEditor.undefinedName", { name: k })}
+              </label>
+            ))}
+          <button
+            type="button"
+            className="self-start text-[12.5px] font-semibold text-accent hover:underline"
+            onClick={onNewGate}
+          >
+            {tr("configurazione.processEditor.nuovoGatePerQuesto")}
+          </button>
+        </fieldset>
+        {(def.gates ?? [])
+          .map((g, gi) => ({ g, gi }))
+          .filter(({ g }) => t.gates?.includes(g.key))
+          .map(({ g, gi }) => {
+            const setG = (fn: (x: NonNullable<Definition["gates"]>[number]) => void, key: string) =>
+              change((d) => fn(d.gates![gi]), `g${gi}.${key}`);
+            return (
+              <fieldset key={g.key} className="m-0 flex flex-col gap-2 border border-hair p-3">
+                <legend className="label px-1">
+                  {tr("configurazione.processEditor.gateTitle", {
+                    name: g.name || tr("configurazione.processEditor.senzaNome"),
+                  })}
+                </legend>
+                <Field label={tr("configurazione.common.nome")}>
+                  <input
+                    className="field"
+                    value={g.name}
+                    onChange={(e) => setG((x) => (x.name = e.target.value), "name")}
+                  />
+                </Field>
+                {g.check ? (
+                  <Field label={tr("configurazione.processEditor.controllo")}>
+                    <Select
+                      className="field"
+                      value={g.check}
+                      onChange={(e) => setG((x) => (x.check = e.target.value), "check")}
+                    >
+                      {!meta.checks.includes(g.check) && (
+                        <option value={g.check}>
+                          {tr("configurazione.processEditor.unavailableName", { name: g.check })}
+                        </option>
+                      )}
+                      {meta.checks.map((c) => (
+                        <option key={c} value={c}>
+                          {humanFact(c)}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                ) : (
+                  <ConditionBuilder
+                    label={tr("configurazione.processEditor.deveValere")}
+                    value={g.condition ?? ""}
+                    onChange={(v) => setG((x) => (x.condition = v), "condition")}
+                    facts={meta.facts}
+                    type={meta.type.key}
+                    sample={meta.sample}
+                    empty={tr("configurazione.processEditor.vaAggiuntaAlmenoUna")}
+                    extraValues={extraValues}
+                  />
+                )}
+                <Field label={tr("configurazione.processEditor.messaggioQuandoNonE")}>
+                  <input
+                    className="field"
+                    value={g.message ?? ""}
+                    placeholder={tr("configurazione.processEditor.esServeUnaStima")}
+                    onChange={(e) => setG((x) => (x.message = e.target.value), "message")}
+                  />
+                </Field>
+              </fieldset>
+            );
+          })}
+      </Collapse>
+      <Collapse
+        title={tr("configurazione.processEditor.condizioneEApprovazione")}
+        summary={
+          [
+            t.when ? tr("configurazione.processEditor.conCondizione") : "",
+            t.approval ? tr("configurazione.processEditor.apreUnApprovazione") : "",
+            t.comment_required ? tr("configurazione.processEditor.motivazione") : "",
+          ]
+            .filter(Boolean)
+            .join(" · ") || tr("configurazione.processEditor.nessuna")
+        }
+      >
+        <ConditionBuilder
+          label={tr("configurazione.processEditor.soloSe")}
+          value={t.when ?? ""}
+          onChange={(v) => set((x) => (x.when = v || undefined), "when")}
+          facts={meta.facts}
+          type={meta.type.key}
+          sample={meta.sample}
+          empty={tr("configurazione.processEditor.ilPassaggioCE")}
+          extraValues={extraValues}
+        />
+        <div className="flex flex-col gap-1.5">
+          <label className="inline-flex items-center gap-2 text-[13px]">
+            <input
+              type="checkbox"
+              checked={!!t.approval}
+              onChange={(e) =>
+                set((x) => (x.approval = e.target.checked ? x.label || "approvazione" : undefined), "approval")
+              }
+            />
+            {tr("configurazione.processEditor.entersOpensApproval", { to: t.to })}
+          </label>
+          {t.approval && (
+            <div className="flex flex-col gap-1.5 border-l-2 border-hair pl-2.5">
+              <Field label={tr("configurazione.processEditor.oggettoDellApprovazione")}>
+                <input
+                  className="field py-1.5"
+                  value={t.approval}
+                  onChange={(e) => set((x) => (x.approval = e.target.value), "approval.subject")}
+                />
+              </Field>
+              {policy ? (
+                <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
+                  <span>
+                    {tr("configurazione.processEditor.policyApplies", {
+                      name: policy.name,
+                      outcomes:
+                        Object.keys(policy.outcomes).length > 0
+                          ? `: ${Object.entries(policy.outcomes)
+                              .filter(([, v]) => v)
+                              .map(([k, v]) => `${outcomeName(k)} → ${v}`)
+                              .join(", ")}`
+                          : "",
+                    })}
+                  </span>
+                  {procKey && (
+                    <Link
+                      to="/processi/$key"
+                      params={{ key: procKey }}
+                      search={{ vista: "chi-approva", politica: policy.id }}
+                      className="touch-44 inline-flex items-center font-semibold text-accent"
+                      data-testid="apri-chi-approva"
+                    >
+                      {tr("chi.approva.apri")}
+                    </Link>
+                  )}
+                </p>
+              ) : (
+                <p className="m-0 text-[12.5px] text-danger">
+                  {tr("configurazione.processEditor.noApprovalPolicy", { to: t.to })}
+                </p>
+              )}
+              {missing.length > 0 && (
+                <button
+                  type="button"
+                  className="self-start text-left text-[12.5px] font-semibold text-accent hover:underline"
+                  onClick={() =>
+                    change((d) => {
+                      for (const [, to] of missing) d.transitions.push({ from: [t.to], to, system: true });
+                    })
+                  }
+                >
+                  {tr("configurazione.processEditor.addSystemTransitions", {
+                    outcomes: missing.map(([k, v]) => `${outcomeName(k)} → ${v}`).join(", "),
+                  })}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+        <label className="inline-flex items-center gap-2 text-[13px]">
+          <input
+            type="checkbox"
+            checked={!!t.comment_required}
+            onChange={(e) => set((x) => (x.comment_required = e.target.checked || undefined), "comment")}
+          />
+          {tr("configurazione.processEditor.motivazioneObbligatoria")}
+        </label>
       </Collapse>
       <ProblemNotes problems={problems} />
       <TwoStepDelete
@@ -1289,16 +1668,15 @@ function Gates({
       >
         {t("configurazione.common.gate")}
       </SectionTitle>
-      <p className="m-0 max-w-3xl text-[12.5px] text-muted">
-        {t("configurazione.processEditor.unGateEUna")}
-      </p>
+      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("configurazione.processEditor.unGateEUna")}</p>
       {gates.length === 0 && <p className="m-0 text-muted">{t("configurazione.processEditor.nessunGate")}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
         {gates.map((g, i) => {
           const users = def.transitions.filter((t) => t.gates?.includes(g.key));
           const ps = problems.get(i) ?? [];
           const isOpen = open === i;
-          const set = (fn: (x: NonNullable<Definition["gates"]>[number]) => void, key: string) => change((d) => fn(d.gates![i]), `g${i}.${key}`);
+          const set = (fn: (x: NonNullable<Definition["gates"]>[number]) => void, key: string) =>
+            change((d) => fn(d.gates![i]), `g${i}.${key}`);
           return (
             <li key={i} className={`border-b border-hair ${isOpen ? "bg-sel/40" : ""}`}>
               <button
@@ -1307,17 +1685,36 @@ function Gates({
                 onClick={() => setOpen(isOpen ? null : i)}
               >
                 <span className="font-medium">{g.name || t("configurazione.processEditor.senzaNome")}</span>
-                <span className="text-[12px] text-muted" title={g.condition}>{g.condition ? describeCondition(g.condition, factNames(meta.facts)) : g.check ? t("configurazione.processEditor.checkNamed", { name: humanFact(g.check) }) : t("configurazione.processEditor.daCompletare")}</span>
-                {ps.some((p) => p.level === "error") && <span className="text-[12px] text-danger">{t("configurazione.processEditor.daCorreggere")}</span>}
-                <span className="ml-auto text-[12px] text-muted">{users.length ? t("configurazione.processEditor.usedByCount", { count: users.length }) : t("configurazione.processEditor.nonUsato")}</span>
+                <span className="text-[12px] text-muted" title={g.condition}>
+                  {g.condition
+                    ? describeCondition(g.condition, factNames(meta.facts))
+                    : g.check
+                      ? t("configurazione.processEditor.checkNamed", { name: humanFact(g.check) })
+                      : t("configurazione.processEditor.daCompletare")}
+                </span>
+                {ps.some((p) => p.level === "error") && (
+                  <span className="text-[12px] text-danger">{t("configurazione.processEditor.daCorreggere")}</span>
+                )}
+                <span className="ml-auto text-[12px] text-muted">
+                  {users.length
+                    ? t("configurazione.processEditor.usedByCount", { count: users.length })
+                    : t("configurazione.processEditor.nonUsato")}
+                </span>
               </button>
               {isOpen && (
                 <div className="flex max-w-2xl flex-col gap-3 pb-4">
                   <div className="grid gap-3 sm:grid-cols-[1fr_200px]">
                     <Field label={t("configurazione.common.nome")}>
-                      <input className="field" value={g.name} onChange={(e) => set((x) => (x.name = e.target.value), "name")} />
+                      <input
+                        className="field"
+                        value={g.name}
+                        onChange={(e) => set((x) => (x.name = e.target.value), "name")}
+                      />
                     </Field>
-                    <Field label={t("configurazione.common.chiave")} hint={t("configurazione.processEditor.usataNellaDefinizione")}>
+                    <Field
+                      label={t("configurazione.common.chiave")}
+                      hint={t("configurazione.processEditor.usataNellaDefinizione")}
+                    >
                       <input
                         className="field font-mono text-[12.5px]"
                         value={g.key}
@@ -1325,13 +1722,18 @@ function Gates({
                           const k = e.target.value.toLowerCase().replaceAll(/[^a-z0-9_]/g, "_");
                           change((d) => {
                             d.gates![i].key = k;
-                            for (const t of d.transitions) if (t.gates) t.gates = t.gates.map((x) => (x === g.key ? k : x));
+                            for (const t of d.transitions)
+                              if (t.gates) t.gates = t.gates.map((x) => (x === g.key ? k : x));
                           }, `g${i}.key`);
                         }}
                       />
                     </Field>
                   </div>
-                  <div className="flex flex-wrap gap-4 text-[13px]" role="radiogroup" aria-label={t("configurazione.processEditor.tipoDiGate")}>
+                  <div
+                    className="flex flex-wrap gap-4 text-[13px]"
+                    role="radiogroup"
+                    aria-label={t("configurazione.processEditor.tipoDiGate")}
+                  >
                     <label className="inline-flex items-center gap-1.5">
                       <input
                         type="radio"
@@ -1362,8 +1764,16 @@ function Gates({
                   </div>
                   {g.check ? (
                     <Field label={t("configurazione.processEditor.controllo")}>
-                      <Select className="field" value={g.check} onChange={(e) => set((x) => (x.check = e.target.value), "check")}>
-                        {!meta.checks.includes(g.check) && <option value={g.check}>{t("configurazione.processEditor.unavailableName", { name: g.check })}</option>}
+                      <Select
+                        className="field"
+                        value={g.check}
+                        onChange={(e) => set((x) => (x.check = e.target.value), "check")}
+                      >
+                        {!meta.checks.includes(g.check) && (
+                          <option value={g.check}>
+                            {t("configurazione.processEditor.unavailableName", { name: g.check })}
+                          </option>
+                        )}
                         {meta.checks.map((c) => (
                           <option key={c} value={c}>
                             {humanFact(c)}
@@ -1391,12 +1801,22 @@ function Gates({
                     />
                   </Field>
                   {users.length > 0 && (
-                    <p className="m-0 text-[12.5px] text-muted">{t("configurazione.processEditor.usedByNames", { names: users.map((x) => tr("configurazione.processEditor.quoted", { text: x.label || x.to })).join(", ") })}</p>
+                    <p className="m-0 text-[12.5px] text-muted">
+                      {t("configurazione.processEditor.usedByNames", {
+                        names: users
+                          .map((x) => tr("configurazione.processEditor.quoted", { text: x.label || x.to }))
+                          .join(", "),
+                      })}
+                    </p>
                   )}
                   <ProblemNotes problems={ps} />
                   <TwoStepDelete
                     label={t("configurazione.processEditor.eliminaIlGate")}
-                    detail={users.length ? t("configurazione.processEditor.alsoRemovesFromTransitions", { count: users.length }) : undefined}
+                    detail={
+                      users.length
+                        ? t("configurazione.processEditor.alsoRemovesFromTransitions", { count: users.length })
+                        : undefined
+                    }
                     onConfirm={() => {
                       change((d) => {
                         d.gates!.splice(i, 1);
@@ -1446,9 +1866,15 @@ function Rules({
   const rules = def.rules ?? [];
   const names = metaNames(meta);
   const add = () => {
-    const key = keyFrom(t("configurazione.processEditor.nuovaRegola"), rules.map((r) => r.key));
+    const key = keyFrom(
+      t("configurazione.processEditor.nuovaRegola"),
+      rules.map((r) => r.key),
+    );
     change((d) => {
-      d.rules = [...(d.rules ?? []), { key, name: t("configurazione.processEditor.nuovaRegola2"), on: "create", actions: [] }];
+      d.rules = [
+        ...(d.rules ?? []),
+        { key, name: t("configurazione.processEditor.nuovaRegola2"), on: "create", actions: [] },
+      ];
     });
     setOpen(rules.length);
   };
@@ -1464,11 +1890,19 @@ function Rules({
       const [kind, ref] = search.nuova.split(":");
       const type = refs.reviewTypes.find((x) => x.key === ref);
       const phase = def.phases.find((p) => /valutaz|assess|review/i.test(p.name))?.name;
-      const key = keyFrom(type?.key ?? kind ?? "regola", rules.map((r) => r.key));
+      const key = keyFrom(
+        type?.key ?? kind ?? "regola",
+        rules.map((r) => r.key),
+      );
       change((d) => {
         d.rules = [
           ...(d.rules ?? []),
-          { key, name: t("configurazione.regole.apriValutazioneNome", { name: type?.name ?? ref ?? "" }), on: phase ? `enter:${phase}` : "create", actions: [{ kind: kind || "open_review", ref }] },
+          {
+            key,
+            name: t("configurazione.regole.apriValutazioneNome", { name: type?.name ?? ref ?? "" }),
+            on: phase ? `enter:${phase}` : "create",
+            actions: [{ kind: kind || "open_review", ref }],
+          },
         ];
       });
       setOpen(rules.length);
@@ -1500,13 +1934,20 @@ function Rules({
         {rules.map((r, i) => {
           const ps = problems.get(i) ?? [];
           const isOpen = open === i;
-          const set = (fn: (x: NonNullable<Definition["rules"]>[number]) => void, key: string) => change((d) => fn(d.rules![i]), `r${i}.${key}`);
+          const set = (fn: (x: NonNullable<Definition["rules"]>[number]) => void, key: string) =>
+            change((d) => fn(d.rules![i]), `r${i}.${key}`);
           return (
             <li key={i} className={`border-b border-hair ${isOpen ? "bg-sel/40" : ""}`} data-testid="regola">
-              <button className="flex min-h-11 w-full flex-col gap-0.5 py-2 text-left" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : i)}>
+              <button
+                className="flex min-h-11 w-full flex-col gap-0.5 py-2 text-left"
+                aria-expanded={isOpen}
+                onClick={() => setOpen(isOpen ? null : i)}
+              >
                 <span className="flex flex-wrap items-baseline gap-x-3">
                   <span className="font-medium">{r.name || t("configurazione.processEditor.senzaNome")}</span>
-                  {ps.some((p) => p.level === "error") && <span className="text-[12px] text-danger">{t("configurazione.regole.daCorreggere")}</span>}
+                  {ps.some((p) => p.level === "error") && (
+                    <span className="text-[12px] text-danger">{t("configurazione.regole.daCorreggere")}</span>
+                  )}
                 </span>
                 <span className="text-[13px] text-muted" data-testid="regola-frase-elenco">
                   {ruleSentence(t, r, refs, names)}
@@ -1535,16 +1976,24 @@ function Rules({
                     )}
                   />
                   <details className="text-[13px]">
-                    <summary className="min-h-11 cursor-pointer py-2 text-muted">{t("configurazione.regole.avanzate")}</summary>
+                    <summary className="min-h-11 cursor-pointer py-2 text-muted">
+                      {t("configurazione.regole.avanzate")}
+                    </summary>
                     <div className="grid gap-3 sm:grid-cols-[1fr_200px]">
                       <Field label={t("configurazione.regole.nomeRegola")}>
-                        <input className="field" value={r.name} onChange={(e) => set((x) => (x.name = e.target.value), "name")} />
+                        <input
+                          className="field"
+                          value={r.name}
+                          onChange={(e) => set((x) => (x.name = e.target.value), "name")}
+                        />
                       </Field>
                       <Field label={t("configurazione.common.chiave")}>
                         <input
                           className="field font-mono text-[12.5px]"
                           value={r.key}
-                          onChange={(e) => set((x) => (x.key = e.target.value.toLowerCase().replaceAll(/[^a-z0-9_]/g, "_")), "key")}
+                          onChange={(e) =>
+                            set((x) => (x.key = e.target.value.toLowerCase().replaceAll(/[^a-z0-9_]/g, "_")), "key")
+                          }
                         />
                       </Field>
                     </div>
@@ -1603,7 +2052,12 @@ function ActionEditor({
     switch (f.kind) {
       case "role":
         return (
-          <Select {...label} className="field py-1.5" value={String(v ?? "")} onChange={(e) => setKey(f.key, e.target.value)}>
+          <Select
+            {...label}
+            className="field py-1.5"
+            value={String(v ?? "")}
+            onChange={(e) => setKey(f.key, e.target.value)}
+          >
             <option value="">{t("configurazione.common.scegli")}</option>
             {meta.roles.map((r) => (
               <option key={r.key} value={r.key}>
@@ -1614,9 +2068,16 @@ function ActionEditor({
         );
       case "group":
         return (
-          <Select {...label} className="field py-1.5" value={String(v ?? "")} onChange={(e) => setKey(f.key, e.target.value)}>
+          <Select
+            {...label}
+            className="field py-1.5"
+            value={String(v ?? "")}
+            onChange={(e) => setKey(f.key, e.target.value)}
+          >
             <option value="">{t("configurazione.common.scegli")}</option>
-            {v !== undefined && v !== "" && !meta.groups.some((g) => g.name === v) && <option value={String(v)}>{t("configurazione.processEditor.missingName", { name: String(v) })}</option>}
+            {v !== undefined && v !== "" && !meta.groups.some((g) => g.name === v) && (
+              <option value={String(v)}>{t("configurazione.processEditor.missingName", { name: String(v) })}</option>
+            )}
             {meta.groups.map((g) => (
               <option key={g.key} value={g.name}>
                 {g.name}
@@ -1626,11 +2087,23 @@ function ActionEditor({
         );
       case "member":
         return (
-          <EntitySelect kind="member" noneLabel={t("configurazione.common.scegli")} {...label} className="field py-1.5" value={String(v ?? "")} onChange={(v) => setKey(f.key, v)} />
+          <EntitySelect
+            kind="member"
+            noneLabel={t("configurazione.common.scegli")}
+            {...label}
+            className="field py-1.5"
+            value={String(v ?? "")}
+            onChange={(v) => setKey(f.key, v)}
+          />
         );
       case "phase":
         return (
-          <Select {...label} className="field py-1.5" value={String(v ?? "")} onChange={(e) => setKey(f.key, e.target.value)}>
+          <Select
+            {...label}
+            className="field py-1.5"
+            value={String(v ?? "")}
+            onChange={(e) => setKey(f.key, e.target.value)}
+          >
             <option value="">{t("configurazione.common.scegli")}</option>
             {phases.map((p) => (
               <option key={p} value={p}>
@@ -1642,7 +2115,14 @@ function ActionEditor({
       case "bool":
         return null;
       default:
-        return <input {...label} className="field py-1.5" value={String(v ?? "")} onChange={(e) => setKey(f.key, e.target.value)} />;
+        return (
+          <input
+            {...label}
+            className="field py-1.5"
+            value={String(v ?? "")}
+            onChange={(e) => setKey(f.key, e.target.value)}
+          />
+        );
     }
   };
   return (
@@ -1654,7 +2134,11 @@ function ActionEditor({
           value={action.kind}
           onChange={(e) => onChange({ kind: e.target.value })}
         >
-          {!schema && <option value={action.kind}>{t("configurazione.processEditor.undescribedKind", { name: action.kind })}</option>}
+          {!schema && (
+            <option value={action.kind}>
+              {t("configurazione.processEditor.undescribedKind", { name: action.kind })}
+            </option>
+          )}
           {schemas.map((s) => (
             <option key={s.kind} value={s.kind}>
               {s.name}
@@ -1677,14 +2161,22 @@ function ActionEditor({
                   {f.name}
                 </label>
               ) : (
-                <Field key={f.key} label={f.name + (f.required ? "" : t("configurazione.processEditor.facoltativo"))} hint={f.help}>
+                <Field
+                  key={f.key}
+                  label={f.name + (f.required ? "" : t("configurazione.processEditor.facoltativo"))}
+                  hint={f.help}
+                >
                   {input(f)}
                 </Field>
               ),
             )}
           {oneOf.length > 0 && (
             <div className="flex flex-col gap-1.5">
-              <div className="flex flex-wrap gap-4 text-[13px]" role="radiogroup" aria-label={t("configurazione.processEditor.assegnaA")}>
+              <div
+                className="flex flex-wrap gap-4 text-[13px]"
+                role="radiogroup"
+                aria-label={t("configurazione.processEditor.assegnaA")}
+              >
                 {oneOf.map((k) => (
                   <label key={k} className="inline-flex items-center gap-1.5">
                     <input
@@ -1702,7 +2194,9 @@ function ActionEditor({
                   </label>
                 ))}
               </div>
-              {chosen && schema.fields.find((f) => f.key === chosen) && input(schema.fields.find((f) => f.key === chosen)!)}
+              {chosen &&
+                schema.fields.find((f) => f.key === chosen) &&
+                input(schema.fields.find((f) => f.key === chosen)!)}
             </div>
           )}
         </>
@@ -1714,7 +2208,13 @@ function ActionEditor({
 }
 
 /** Modulo generico chiave/valore per i tipi di azione che l'editor non conosce. */
-function GenericAction({ action, onChange }: { action: Record<string, unknown>; onChange: (a: Record<string, unknown>) => void }) {
+function GenericAction({
+  action,
+  onChange,
+}: {
+  action: Record<string, unknown>;
+  onChange: (a: Record<string, unknown>) => void;
+}) {
   const t = useT();
   const entries = Object.entries(action).filter(([k]) => k !== "kind");
   const [newKey, setNewKey] = useState("");
@@ -1749,7 +2249,12 @@ function GenericAction({ action, onChange }: { action: Record<string, unknown>; 
         </div>
       ))}
       <div className="flex items-center gap-1.5">
-        <input className="field w-40 py-1 font-mono text-[12px]" placeholder={t("configurazione.processEditor.nuovaChiave")} value={newKey} onChange={(e) => setNewKey(e.target.value.trim())} />
+        <input
+          className="field w-40 py-1 font-mono text-[12px]"
+          placeholder={t("configurazione.processEditor.nuovaChiave")}
+          value={newKey}
+          onChange={(e) => setNewKey(e.target.value.trim())}
+        />
         <button
           type="button"
           className="btn px-2.5 py-1"
@@ -1797,17 +2302,33 @@ function PhaseList({
       <li key={p.name} className="border-b border-hair py-2">
         <div className="flex items-center gap-2">
           {p.color && <span className="size-2.5 shrink-0" style={{ background: p.color }} aria-hidden="true" />}
-          <button className={`min-w-0 flex-1 text-left ${selected ? "text-accent" : ""}`} aria-pressed={selected} onClick={() => onSelect({ kind: "phase", name: p.name })}>
+          <button
+            className={`min-w-0 flex-1 text-left ${selected ? "text-accent" : ""}`}
+            aria-pressed={selected}
+            onClick={() => onSelect({ kind: "phase", name: p.name })}
+          >
             <span className="font-semibold">{p.name}</span>
-            <span className={`ml-2 text-[12px] ${lost.has(p.name) || errors.has(p.name) ? "text-danger" : "text-muted"}`}>
-              {[categoryName(p.category), eq(def.initial, p.name) && "inizio", lost.has(p.name) && "irraggiungibile", errors.has(p.name) && "errori"]
+            <span
+              className={`ml-2 text-[12px] ${lost.has(p.name) || errors.has(p.name) ? "text-danger" : "text-muted"}`}
+            >
+              {[
+                categoryName(p.category),
+                eq(def.initial, p.name) && "inizio",
+                lost.has(p.name) && "irraggiungibile",
+                errors.has(p.name) && "errori",
+              ]
                 .filter(Boolean)
                 .join(" · ")}
             </span>
           </button>
           {!p.off_path && (
             <>
-              <button className="btn px-2 py-0.5" aria-label={t("configurazione.processEditor.moveEarlier", { name: p.name })} disabled={i === 0} onClick={() => change((d) => movePhase(d, p.name, i - 1))}>
+              <button
+                className="btn px-2 py-0.5"
+                aria-label={t("configurazione.processEditor.moveEarlier", { name: p.name })}
+                disabled={i === 0}
+                onClick={() => change((d) => movePhase(d, p.name, i - 1))}
+              >
                 ↑
               </button>
               <button
@@ -1875,9 +2396,14 @@ function TransitionItem({
         aria-pressed={selected}
         onClick={() => onSelect({ kind: "transition", index })}
       >
-        → {t.to} <span className={selected ? "" : "text-muted"}>· {t.label || tr("configurazione.processEditor.senzaEtichetta")}</span>
+        → {t.to}{" "}
+        <span className={selected ? "" : "text-muted"}>
+          · {t.label || tr("configurazione.processEditor.senzaEtichetta")}
+        </span>
         {t.system && <span className="text-muted"> {tr("configurazione.processEditor.diSistema")}</span>}
-        {!!t.gates?.length && <span className="text-muted">{tr("configurazione.processEditor.gateCount", { count: t.gates.length })}</span>}
+        {!!t.gates?.length && (
+          <span className="text-muted">{tr("configurazione.processEditor.gateCount", { count: t.gates.length })}</span>
+        )}
       </button>
     </li>
   );

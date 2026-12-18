@@ -33,17 +33,32 @@ export function ContestoPunto({ it }: { it: AgendaItemMore }) {
       {b && (
         <div className="flex flex-col gap-0.5 border-l-2 border-accent pl-2" data-testid="punto-budget">
           <span>
-            <span className="font-semibold">{t("governance.sedute.budget.total", { amount: moneyExact(b.total_cents) })}</span>{" "}
-            <span className="text-muted">{t("governance.sedute.budget.version", { version: b.version, year: b.fiscal_year })}</span>
+            <span className="font-semibold">
+              {t("governance.sedute.budget.total", { amount: moneyExact(b.total_cents) })}
+            </span>{" "}
+            <span className="text-muted">
+              {t("governance.sedute.budget.version", { version: b.version, year: b.fiscal_year })}
+            </span>
           </span>
           {b.numbers_known ? (
             <>
               <span className="tabular">
                 {b.area
-                  ? t("governance.sedute.budget.room", { area: b.area, available: moneyExact(b.available_cents), allocated: moneyExact(b.allocated_cents) })
-                  : t("governance.sedute.budget.roomNoName", { available: moneyExact(b.available_cents), allocated: moneyExact(b.allocated_cents) })}
+                  ? t("governance.sedute.budget.room", {
+                      area: b.area,
+                      available: moneyExact(b.available_cents),
+                      allocated: moneyExact(b.allocated_cents),
+                    })
+                  : t("governance.sedute.budget.roomNoName", {
+                      available: moneyExact(b.available_cents),
+                      allocated: moneyExact(b.allocated_cents),
+                    })}
               </span>
-              {exceeds > 0 && <span className="font-semibold text-danger">{t("governance.sedute.budget.exceeds", { amount: moneyExact(exceeds) })}</span>}
+              {exceeds > 0 && (
+                <span className="font-semibold text-danger">
+                  {t("governance.sedute.budget.exceeds", { amount: moneyExact(exceeds) })}
+                </span>
+              )}
             </>
           ) : (
             !b.has_node && <span className="text-muted">{t("governance.sedute.budget.noNode")}</span>
@@ -60,9 +75,17 @@ export function ContestoPunto({ it }: { it: AgendaItemMore }) {
               <li key={i} className="flex flex-col gap-0.5 border-l-2 border-hair pl-2">
                 <span className="flex flex-wrap gap-x-2">
                   <span className="font-semibold">{p.approver || p.stage}</span>
-                  <span className={p.outcome === "rejected" ? "text-danger" : ""}>{t(OUTCOME[p.outcome] ?? "lavoro.governance.outcome.approved")}</span>
-                  {p.decided_by && <span className="text-muted">{t("governance.sedute.prior.by", { name: p.decided_by })}</span>}
-                  {p.decided_at && <span className="text-muted">{fmtDate(new Date(p.decided_at), { day: "numeric", month: "short" })}</span>}
+                  <span className={p.outcome === "rejected" ? "text-danger" : ""}>
+                    {t(OUTCOME[p.outcome] ?? "lavoro.governance.outcome.approved")}
+                  </span>
+                  {p.decided_by && (
+                    <span className="text-muted">{t("governance.sedute.prior.by", { name: p.decided_by })}</span>
+                  )}
+                  {p.decided_at && (
+                    <span className="text-muted">
+                      {fmtDate(new Date(p.decided_at), { day: "numeric", month: "short" })}
+                    </span>
+                  )}
                 </span>
                 {p.conditions && <span>{t("governance.sedute.prior.conditions", { text: p.conditions })}</span>}
                 {p.note && (
@@ -98,7 +121,11 @@ export function RiepilogoConflitti({ items }: { items: AgendaItemMore[] }) {
   const n = puntiConConflitto(items);
   if (n < 2) return null;
   return (
-    <div role="note" className="flex flex-col gap-0.5 border-l-2 border-flag bg-flag/5 py-1 pl-2 pr-2 text-[12.5px]" data-testid="riepilogo-conflitti">
+    <div
+      role="note"
+      className="flex flex-col gap-0.5 border-l-2 border-flag bg-flag/5 py-1 pl-2 pr-2 text-[12.5px]"
+      data-testid="riepilogo-conflitti"
+    >
       <span className="font-semibold">{t("governance.sedute.conflict.summary", { count: n })}</span>
       <span className="text-muted">{t("governance.sedute.conflict.advice")}</span>
     </div>
@@ -114,15 +141,31 @@ export function AvvisoConflitto({ it, compact = false }: { it: AgendaItemMore; c
     return (
       <p role="note" className="m-0 ml-9 border-l-2 border-flag pl-2 text-[12.5px]" data-testid="avviso-conflitto">
         <span className="font-semibold">{t("governance.sedute.conflict.title")}:</span>{" "}
-        {cs.map((c) => t(c.is_chair ? "governance.sedute.conflict.compactChair" : "governance.sedute.conflict.compact", { name: c.name, role: roleName(c, t) })).join(", ")}
+        {cs
+          .map((c) =>
+            t(c.is_chair ? "governance.sedute.conflict.compactChair" : "governance.sedute.conflict.compact", {
+              name: c.name,
+              role: roleName(c, t),
+            }),
+          )
+          .join(", ")}
       </p>
     );
   }
   return (
-    <div role="note" className="ml-9 flex flex-col gap-0.5 border-l-2 border-flag bg-flag/5 py-1 pl-2 pr-2 text-[12.5px]" data-testid="avviso-conflitto">
+    <div
+      role="note"
+      className="ml-9 flex flex-col gap-0.5 border-l-2 border-flag bg-flag/5 py-1 pl-2 pr-2 text-[12.5px]"
+      data-testid="avviso-conflitto"
+    >
       <span className="font-semibold">{t("governance.sedute.conflict.title")}</span>
       {cs.map((c) => (
-        <span key={`${c.member_id}-${c.role}`}>{t(c.is_chair ? "governance.sedute.conflict.chair" : "governance.sedute.conflict.line", { name: c.name, role: roleName(c, t) })}</span>
+        <span key={`${c.member_id}-${c.role}`}>
+          {t(c.is_chair ? "governance.sedute.conflict.chair" : "governance.sedute.conflict.line", {
+            name: c.name,
+            role: roleName(c, t),
+          })}
+        </span>
       ))}
       <span className="text-muted">{t("governance.sedute.conflict.advice")}</span>
     </div>

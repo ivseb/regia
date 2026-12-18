@@ -10,9 +10,26 @@ export function actionLabel(action: string): string {
 
 /** Aree del registro, nell'ordine del selettore (le stesse di internal/platform/audit/area.go). */
 export const AUDIT_AREAS = [
-  "processes", "reviews", "requirements", "devsecops", "approvals", "portal", "governance",
-  "risks", "grc", "finance", "people", "security", "architecture", "knowledge",
-  "projects", "testing", "ai", "organization", "calendars", "contents",
+  "processes",
+  "reviews",
+  "requirements",
+  "devsecops",
+  "approvals",
+  "portal",
+  "governance",
+  "risks",
+  "grc",
+  "finance",
+  "people",
+  "security",
+  "architecture",
+  "knowledge",
+  "projects",
+  "testing",
+  "ai",
+  "organization",
+  "calendars",
+  "contents",
 ] as const;
 export type AuditArea = (typeof AUDIT_AREAS)[number];
 

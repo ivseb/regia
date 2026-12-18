@@ -7,7 +7,15 @@ import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { aiApi } from "../aiApi";
-import { grcAiApi, type DocKind, type DraftVersion, type FieldStatus, type GrcMapResult, type GrcProposal, type NoticeField } from "../grcAiApi";
+import {
+  grcAiApi,
+  type DocKind,
+  type DraftVersion,
+  type FieldStatus,
+  type GrcMapResult,
+  type GrcProposal,
+  type NoticeField,
+} from "../grcAiApi";
 import { kb } from "../knowledgeApi";
 import { Select } from "../select";
 import { ErrorNote } from "../ui";
@@ -28,7 +36,11 @@ function Frame({ id, title, children }: { id: string; title: string; children: R
   const t = useT();
   const { masked } = useGrcAI();
   return (
-    <section aria-labelledby={id} className="flex min-w-0 max-w-3xl flex-col gap-3 border border-hair bg-side p-3" data-testid="assistente-grc">
+    <section
+      aria-labelledby={id}
+      className="flex min-w-0 max-w-3xl flex-col gap-3 border border-hair bg-side p-3"
+      data-testid="assistente-grc"
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h3 id={id} className="label m-0">
           {title}
@@ -53,7 +65,14 @@ function ProposalItem({ p, mode }: { p: GrcProposal; mode: "evidenza" | "control
   const qc = useQueryClient();
   const other = mode === "evidenza" ? p.control : p.evidence;
   const decide = useMutation({
-    mutationFn: (accept: boolean) => grcAiApi.decide({ evidence: p.evidence.key, control: p.control.key, coverage: p.coverage, reason: p.reason, accept }),
+    mutationFn: (accept: boolean) =>
+      grcAiApi.decide({
+        evidence: p.evidence.key,
+        control: p.control.key,
+        coverage: p.coverage,
+        reason: p.reason,
+        accept,
+      }),
     onSuccess: (_, accept) => {
       if (!accept) return;
       qc.invalidateQueries({ queryKey: ["grc"] });
@@ -64,15 +83,24 @@ function ProposalItem({ p, mode }: { p: GrcProposal; mode: "evidenza" | "control
   return (
     <li className="flex min-w-0 flex-col gap-1.5 border-b border-hair py-2.5" data-testid="proposta-grc">
       <p className="m-0 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <Link to="/e/$key" params={{ key: other.key }} search={{ scheda: "dettagli" }} className="touch-44 inline-flex items-center font-mono text-[12.5px]">
+        <Link
+          to="/e/$key"
+          params={{ key: other.key }}
+          search={{ scheda: "dettagli" }}
+          className="touch-44 inline-flex items-center font-mono text-[12.5px]"
+        >
           {other.key}
         </Link>
         <span className="min-w-0 [overflow-wrap:anywhere]">{other.title}</span>
-        <span className="border border-hair px-1.5 text-[12px]">{t(p.coverage === "full" ? "ai.grc.coverage.full" : "ai.grc.coverage.partial")}</span>
+        <span className="border border-hair px-1.5 text-[12px]">
+          {t(p.coverage === "full" ? "ai.grc.coverage.full" : "ai.grc.coverage.partial")}
+        </span>
       </p>
       {p.reason && <p className="m-0 text-[13px] [overflow-wrap:anywhere]">{p.reason}</p>}
       {p.requirements.length > 0 && (
-        <p className="m-0 text-[12.5px] text-muted [overflow-wrap:anywhere]">{t("ai.grc.requirements", { list: p.requirements.join(", ") })}</p>
+        <p className="m-0 text-[12.5px] text-muted [overflow-wrap:anywhere]">
+          {t("ai.grc.requirements", { list: p.requirements.join(", ") })}
+        </p>
       )}
       <ErrorNote error={decide.error} />
       {done ? (
@@ -81,10 +109,20 @@ function ProposalItem({ p, mode }: { p: GrcProposal; mode: "evidenza" | "control
         </p>
       ) : p.can_accept ? (
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn btn-primary touch-44" disabled={decide.isPending} onClick={() => decide.mutate(true)}>
+          <button
+            type="button"
+            className="btn btn-primary touch-44"
+            disabled={decide.isPending}
+            onClick={() => decide.mutate(true)}
+          >
             {t("ai.grc.accept", { key: other.key })}
           </button>
-          <button type="button" className="btn touch-44" disabled={decide.isPending} onClick={() => decide.mutate(false)}>
+          <button
+            type="button"
+            className="btn touch-44"
+            disabled={decide.isPending}
+            onClick={() => decide.mutate(false)}
+          >
             {t("ai.grc.discard")}
           </button>
         </div>
@@ -100,7 +138,9 @@ function MapResult({ r }: { r: GrcMapResult }) {
   return (
     <div className="flex min-w-0 flex-col gap-2 border-t border-hair pt-3" data-testid="risposta-grc">
       {r.text && <p className="m-0 [overflow-wrap:anywhere]">{r.text}</p>}
-      <span className="label">{t(r.mode === "evidenza" ? "ai.grc.map.controlsTitle" : "ai.grc.map.evidenceTitle")}</span>
+      <span className="label">
+        {t(r.mode === "evidenza" ? "ai.grc.map.controlsTitle" : "ai.grc.map.evidenceTitle")}
+      </span>
       {r.proposals.length === 0 ? (
         <p className="m-0 text-[13px]" role="status">
           {t("ai.grc.map.none", { count: r.candidates })}
@@ -123,14 +163,18 @@ function MapResult({ r }: { r: GrcMapResult }) {
                 <li key={i} className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-[13px]">
                   <span className="min-w-0 flex-1 basis-60 [overflow-wrap:anywhere]">{m.text}</span>
                   {m.requirement && <span className="font-mono text-[12px]">{m.requirement}</span>}
-                  <span className="text-[12px] text-muted">{t(m.source === "regia" ? "ai.card.gap.byRegia" : "ai.grc.missing.byModel")}</span>
+                  <span className="text-[12px] text-muted">
+                    {t(m.source === "regia" ? "ai.card.gap.byRegia" : "ai.grc.missing.byModel")}
+                  </span>
                 </li>
               ))}
             </ul>
           )}
         </>
       )}
-      {(r.unverified ?? 0) > 0 && <p className="m-0 text-[12.5px] text-muted">{t("ai.grc.unverified", { count: r.unverified ?? 0 })}</p>}
+      {(r.unverified ?? 0) > 0 && (
+        <p className="m-0 text-[12.5px] text-muted">{t("ai.grc.unverified", { count: r.unverified ?? 0 })}</p>
+      )}
     </div>
   );
 }
@@ -145,12 +189,20 @@ function MapAssist({ subject, mode }: { subject: string; mode: "evidenza" | "con
   });
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <p className="m-0 text-[13px] text-muted">{t(mode === "evidenza" ? "ai.grc.map.evidenceHelp" : "ai.grc.map.controlHelp")}</p>
+      <p className="m-0 text-[13px] text-muted">
+        {t(mode === "evidenza" ? "ai.grc.map.evidenceHelp" : "ai.grc.map.controlHelp")}
+      </p>
       {blocked ? (
         <p className="m-0 text-[12.5px] text-flag">{t("ai.panel.budgetBlocked")}</p>
       ) : (
         <div>
-          <button type="button" className="btn touch-44 whitespace-normal" disabled={run.isPending} onClick={() => run.mutate()}><AiMark busy={run.isPending} />
+          <button
+            type="button"
+            className="btn touch-44 whitespace-normal"
+            disabled={run.isPending}
+            onClick={() => run.mutate()}
+          >
+            <AiMark busy={run.isPending} />
             {t(mode === "evidenza" ? "ai.grc.map.evidenceGo" : "ai.grc.map.controlGo")}
           </button>
         </div>
@@ -172,7 +224,9 @@ function SaveDraft({ source, kind, title, text }: { source: string; kind: DocKin
   const spaces = useQuery({ queryKey: ["kb-spaces"], queryFn: kb.spaces });
   const writable = (spaces.data?.items ?? []).filter((s) => s.rights.write);
   const [space, setSpace] = useState("");
-  const save = useMutation({ mutationFn: () => grcAiApi.saveDraft({ source, kind, title, text, space: space || writable[0]?.key || "" }) });
+  const save = useMutation({
+    mutationFn: () => grcAiApi.saveDraft({ source, kind, title, text, space: space || writable[0]?.key || "" }),
+  });
   if (save.data)
     return (
       <p className="m-0 text-[13px] text-ok" role="status">
@@ -191,7 +245,11 @@ function SaveDraft({ source, kind, title, text }: { source: string; kind: DocKin
         <div className="flex min-w-0 flex-wrap items-end gap-2">
           <label className="flex min-w-0 flex-col gap-1.5">
             <span className="label">{t("ai.wiki.promoteSpace")}</span>
-            <Select className="field" value={space || writable[0]?.key || ""} onChange={(e) => setSpace(e.target.value)}>
+            <Select
+              className="field"
+              value={space || writable[0]?.key || ""}
+              onChange={(e) => setSpace(e.target.value)}
+            >
               {writable.map((s) => (
                 <option key={s.key} value={s.key}>
                   {s.name}
@@ -199,7 +257,12 @@ function SaveDraft({ source, kind, title, text }: { source: string; kind: DocKin
               ))}
             </Select>
           </label>
-          <button type="button" className="btn btn-primary touch-44 whitespace-normal" disabled={save.isPending || !text.trim() || writable.length === 0} onClick={() => save.mutate()}>
+          <button
+            type="button"
+            className="btn btn-primary touch-44 whitespace-normal"
+            disabled={save.isPending || !text.trim() || writable.length === 0}
+            onClick={() => save.mutate()}
+          >
             {t("ai.grc.draft.save")}
           </button>
         </div>
@@ -231,7 +294,13 @@ export function DraftAssist({ source }: { source: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <div>
-        <button type="button" className="btn touch-44 whitespace-normal" aria-expanded={open} disabled={blocked} onClick={() => setOpen((o) => !o)}>
+        <button
+          type="button"
+          className="btn touch-44 whitespace-normal"
+          aria-expanded={open}
+          disabled={blocked}
+          onClick={() => setOpen((o) => !o)}
+        >
           {t("ai.grc.draft.open")}
         </button>
       </div>
@@ -247,17 +316,30 @@ export function DraftAssist({ source }: { source: string }) {
             <legend className="label mb-1 p-0">{t("ai.grc.draft.kind")}</legend>
             {(["policy", "runbook"] as DocKind[]).map((k) => (
               <label key={k} className="touch-44 inline-flex items-center gap-2">
-                <input type="radio" name={`tipo-doc-${source}`} className="size-4 accent-[var(--accent)]" checked={kind === k} onChange={() => setKind(k)} />
+                <input
+                  type="radio"
+                  name={`tipo-doc-${source}`}
+                  className="size-4 accent-[var(--accent)]"
+                  checked={kind === k}
+                  onChange={() => setKind(k)}
+                />
                 {t(k === "policy" ? "ai.grc.draft.policy" : "ai.grc.draft.runbook")}
               </label>
             ))}
           </fieldset>
           <label className="flex flex-col gap-1">
             <span className="label">{t("ai.card.hint")}</span>
-            <input className="field" maxLength={500} value={hint} onChange={(e) => setHint(e.target.value)} placeholder={t("ai.grc.draft.hintPh")} />
+            <input
+              className="field"
+              maxLength={500}
+              value={hint}
+              onChange={(e) => setHint(e.target.value)}
+              placeholder={t("ai.grc.draft.hintPh")}
+            />
           </label>
           <div>
-            <button className="btn btn-primary touch-44" disabled={run.isPending}><AiMark busy={run.isPending} />
+            <button className="btn btn-primary touch-44" disabled={run.isPending}>
+              <AiMark busy={run.isPending} />
               {t("ai.card.write")}
             </button>
           </div>
@@ -275,13 +357,22 @@ export function DraftAssist({ source }: { source: string }) {
             <label htmlFor={id} className="label">
               {t("ai.grc.draft.text")}
             </label>
-            <textarea id={id} className="field min-h-64 font-mono text-[12.5px] leading-relaxed" value={text} onChange={(e) => setText(e.target.value)} />
+            <textarea
+              id={id}
+              className="field min-h-64 font-mono text-[12.5px] leading-relaxed"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
             {r.refs.length > 0 && (
               <p className="m-0 text-[12.5px] [overflow-wrap:anywhere]">
                 {t("ai.grc.draft.cited")} <LinkedText text={r.refs.map((x) => x.key).join(", ")} refs={r.refs} />
               </p>
             )}
-            {(r.unverified ?? 0) > 0 && <p className="m-0 text-[12.5px] text-muted">{t("ai.grc.draft.unverified", { count: r.unverified ?? 0 })}</p>}
+            {(r.unverified ?? 0) > 0 && (
+              <p className="m-0 text-[12.5px] text-muted">
+                {t("ai.grc.draft.unverified", { count: r.unverified ?? 0 })}
+              </p>
+            )}
             <p className="m-0 text-[12px] text-muted">{t("ai.card.draftReview")}</p>
             <SaveDraft source={source} kind={r.kind} title={title} text={text} />
           </div>
@@ -337,7 +428,12 @@ export function RequirementAssist({ id }: { id: string }) {
 // ---------------------------------------------------------------------
 // Bozza della notifica DORA
 
-const SECTIONS: Record<number, string> = { 1: "ai.grc.notice.s1", 2: "ai.grc.notice.s2", 3: "ai.grc.notice.s3", 4: "ai.grc.notice.s4" };
+const SECTIONS: Record<number, string> = {
+  1: "ai.grc.notice.s1",
+  2: "ai.grc.notice.s2",
+  3: "ai.grc.notice.s3",
+  4: "ai.grc.notice.s4",
+};
 
 function StatusChip({ s }: { s: FieldStatus }) {
   const t = useT();
@@ -360,9 +456,23 @@ function FieldRow({ f, value, onChange }: { f: NoticeField; value: string; onCha
         <StatusChip s={status} />
       </div>
       {f.when && <p className="m-0 text-[12px] text-muted">{t("ai.grc.notice.when", { when: f.when })}</p>}
-      <textarea id={id} className="field min-h-11 text-[13px]" rows={f.narrative ? 3 : 1} value={value} onChange={(e) => onChange(e.target.value)} />
-      {!empty && f.source && <p className="m-0 text-[12px] text-muted [overflow-wrap:anywhere]">{t("ai.grc.notice.source", { source: f.source })}</p>}
-      {empty && f.hint && <p className="m-0 text-[12px] text-muted [overflow-wrap:anywhere]">{t("ai.grc.notice.hint", { hint: f.hint })}</p>}
+      <textarea
+        id={id}
+        className="field min-h-11 text-[13px]"
+        rows={f.narrative ? 3 : 1}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      {!empty && f.source && (
+        <p className="m-0 text-[12px] text-muted [overflow-wrap:anywhere]">
+          {t("ai.grc.notice.source", { source: f.source })}
+        </p>
+      )}
+      {empty && f.hint && (
+        <p className="m-0 text-[12px] text-muted [overflow-wrap:anywhere]">
+          {t("ai.grc.notice.hint", { hint: f.hint })}
+        </p>
+      )}
     </div>
   );
 }
@@ -370,23 +480,43 @@ function FieldRow({ f, value, onChange }: { f: NoticeField; value: string; onCha
 /** Le versioni salvate della bozza, con l'esportazione. Senza versioni non mostra nulla. */
 export function NoticeVersions({ notification, items }: { notification: string; items?: DraftVersion[] }) {
   const t = useT();
-  const q = useQuery({ queryKey: ["risk", "notice-versions", notification], queryFn: () => grcAiApi.versions(notification), enabled: !items });
+  const q = useQuery({
+    queryKey: ["risk", "notice-versions", notification],
+    queryFn: () => grcAiApi.versions(notification),
+    enabled: !items,
+  });
   const list = items ?? q.data?.items ?? [];
   if (list.length === 0) return null;
   return (
     <details className="text-[13px]" data-testid="versioni-notifica">
-      <summary className="touch-44 inline-flex cursor-pointer items-center text-muted">{t("ai.grc.versions.title", { count: list.length })}</summary>
+      <summary className="touch-44 inline-flex cursor-pointer items-center text-muted">
+        {t("ai.grc.versions.title", { count: list.length })}
+      </summary>
       <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0">
         {list.map((v) => (
           <li key={v.version} className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
             <span className="tabular">
-              {t("ai.grc.versions.item", { version: v.version, at: fmtDateTime(v.created_at), who: v.created_by || "—" })}
+              {t("ai.grc.versions.item", {
+                version: v.version,
+                at: fmtDateTime(v.created_at),
+                who: v.created_by || "—",
+              })}
             </span>
-            <span className="text-[12px] text-muted">{t(v.source === "assistente" ? "ai.grc.versions.byAssistant" : "ai.grc.versions.byPerson")}</span>
-            <a className="touch-44 inline-flex items-center" href={grcAiApi.exportUrl(notification, v.version, "md")} download>
+            <span className="text-[12px] text-muted">
+              {t(v.source === "assistente" ? "ai.grc.versions.byAssistant" : "ai.grc.versions.byPerson")}
+            </span>
+            <a
+              className="touch-44 inline-flex items-center"
+              href={grcAiApi.exportUrl(notification, v.version, "md")}
+              download
+            >
               {t("ai.grc.versions.md")}
             </a>
-            <a className="touch-44 inline-flex items-center" href={grcAiApi.exportUrl(notification, v.version, "json")} download>
+            <a
+              className="touch-44 inline-flex items-center"
+              href={grcAiApi.exportUrl(notification, v.version, "json")}
+              download
+            >
               {t("ai.grc.versions.json")}
             </a>
           </li>
@@ -397,7 +527,13 @@ export function NoticeVersions({ notification, items }: { notification: string; 
 }
 
 /** Bozza della notifica DORA con l'assistente, dentro la notifica aperta. */
-export function DoraNoticeAssist({ notification, onSaved }: { notification: string; onSaved: (content: string) => void }) {
+export function DoraNoticeAssist({
+  notification,
+  onSaved,
+}: {
+  notification: string;
+  onSaved: (content: string) => void;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const { ready, blocked } = useGrcAI();
@@ -415,7 +551,12 @@ export function DoraNoticeAssist({ notification, onSaved }: { notification: stri
         notification,
         (run.data?.fields ?? []).map((f) => {
           const v = values[f.num] ?? "";
-          return { num: f.num, value: v, status: !v.trim() ? "mancante" : v === f.value ? f.status : "da_verificare", source: v === f.value ? f.source : undefined };
+          return {
+            num: f.num,
+            value: v,
+            status: !v.trim() ? "mancante" : v === f.value ? f.status : "da_verificare",
+            source: v === f.value ? f.source : undefined,
+          };
         }),
       ),
     onSuccess: (r) => {
@@ -434,7 +575,13 @@ export function DoraNoticeAssist({ notification, onSaved }: { notification: stri
         <p className="m-0 text-[12.5px] text-flag">{t("ai.panel.budgetBlocked")}</p>
       ) : (
         <div>
-          <button type="button" className="btn touch-44 whitespace-normal" disabled={run.isPending} onClick={() => run.mutate()}><AiMark busy={run.isPending} />
+          <button
+            type="button"
+            className="btn touch-44 whitespace-normal"
+            disabled={run.isPending}
+            onClick={() => run.mutate()}
+          >
+            <AiMark busy={run.isPending} />
             {t(r ? "ai.grc.notice.again" : "ai.grc.notice.go")}
           </button>
         </div>
@@ -447,7 +594,9 @@ export function DoraNoticeAssist({ notification, onSaved }: { notification: stri
             <p className="m-0 text-[13px]" role="status">
               {t("ai.grc.notice.summary", { fields: r.fields.length, missing, written: r.written })}
             </p>
-            <p className="m-0 text-[12px] text-muted [overflow-wrap:anywhere]">{t("ai.grc.notice.sources", { list: r.sources.join("; ") })}</p>
+            <p className="m-0 text-[12px] text-muted [overflow-wrap:anywhere]">
+              {t("ai.grc.notice.sources", { list: r.sources.join("; ") })}
+            </p>
             {[1, 2, 3, 4]
               .filter((s) => r.fields.some((f) => f.section === s))
               .map((s) => (
@@ -456,11 +605,20 @@ export function DoraNoticeAssist({ notification, onSaved }: { notification: stri
                   {r.fields
                     .filter((f) => f.section === s)
                     .map((f) => (
-                      <FieldRow key={f.num} f={f} value={values[f.num] ?? ""} onChange={(v) => setValues((x) => ({ ...x, [f.num]: v }))} />
+                      <FieldRow
+                        key={f.num}
+                        f={f}
+                        value={values[f.num] ?? ""}
+                        onChange={(v) => setValues((x) => ({ ...x, [f.num]: v }))}
+                      />
                     ))}
                 </fieldset>
               ))}
-            {(r.unverified ?? 0) > 0 && <p className="m-0 text-[12.5px] text-muted">{t("ai.grc.notice.unverified", { count: r.unverified ?? 0 })}</p>}
+            {(r.unverified ?? 0) > 0 && (
+              <p className="m-0 text-[12.5px] text-muted">
+                {t("ai.grc.notice.unverified", { count: r.unverified ?? 0 })}
+              </p>
+            )}
             <ErrorNote error={save.error} />
             {save.data ? (
               <p className="m-0 text-[13px] text-ok" role="status">
@@ -468,7 +626,12 @@ export function DoraNoticeAssist({ notification, onSaved }: { notification: stri
               </p>
             ) : (
               <div className="flex flex-wrap gap-2 pt-1">
-                <button type="button" className="btn btn-primary touch-44 whitespace-normal" disabled={save.isPending} onClick={() => save.mutate()}>
+                <button
+                  type="button"
+                  className="btn btn-primary touch-44 whitespace-normal"
+                  disabled={save.isPending}
+                  onClick={() => save.mutate()}
+                >
                   {t("ai.grc.notice.save")}
                 </button>
               </div>
@@ -477,7 +640,10 @@ export function DoraNoticeAssist({ notification, onSaved }: { notification: stri
           </div>
         )}
       </div>
-      <NoticeVersions notification={notification} items={save.data ? undefined : r?.versions.length ? r.versions : undefined} />
+      <NoticeVersions
+        notification={notification}
+        items={save.data ? undefined : r?.versions.length ? r.versions : undefined}
+      />
     </Frame>
   );
 }

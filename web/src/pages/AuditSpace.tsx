@@ -17,11 +17,25 @@ import { GrcTabs } from "./portafoglio-ui";
 import { ModificaIncarico } from "./AuditModifica";
 import { Markdown } from "../markdown";
 
-function Stat({ label, value, sub, tone, testId }: { label: string; value: string; sub?: string; tone?: "danger"; testId?: string }) {
+function Stat({
+  label,
+  value,
+  sub,
+  tone,
+  testId,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+  tone?: "danger";
+  testId?: string;
+}) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5 border-l border-hair pl-3" data-testid={testId}>
       <span className="text-[12.5px] text-muted">{label}</span>
-      <span className={`text-[24px] leading-tight font-bold tabular ${tone === "danger" ? "text-danger" : ""}`}>{value}</span>
+      <span className={`text-[24px] leading-tight font-bold tabular ${tone === "danger" ? "text-danger" : ""}`}>
+        {value}
+      </span>
       {sub && <span className="text-[12px] text-muted">{sub}</span>}
     </div>
   );
@@ -52,7 +66,14 @@ function NewEngagement({ onDone, onCancel }: { onDone: (id: string) => void; onC
     },
   });
   return (
-    <form className="flex max-w-[640px] flex-col gap-3" aria-label={tr("governance.auditor.new_title")} onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
+    <form
+      className="flex max-w-[640px] flex-col gap-3"
+      aria-label={tr("governance.auditor.new_title")}
+      onSubmit={(e) => {
+        e.preventDefault();
+        create.mutate();
+      }}
+    >
       <SectionTitle>{tr("governance.auditor.new_title")}</SectionTitle>
       <label className="flex flex-col gap-1">
         <span className="label text-muted">{tr("governance.auditor.new_name")}</span>
@@ -62,7 +83,11 @@ function NewEngagement({ onDone, onCancel }: { onDone: (id: string) => void; onC
         <span className="label text-muted">{tr("governance.auditor.new_framework")}</span>
         <Select className="field" value={framework} onChange={(e) => setFramework(e.target.value)}>
           <option value="">{tr("governance.auditor.new_framework_all")}</option>
-          {(fws.data?.frameworks ?? []).map((f) => <option key={f.key} value={f.key}>{f.name}</option>)}
+          {(fws.data?.frameworks ?? []).map((f) => (
+            <option key={f.key} value={f.key}>
+              {f.name}
+            </option>
+          ))}
         </Select>
       </label>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -77,7 +102,14 @@ function NewEngagement({ onDone, onCancel }: { onDone: (id: string) => void; onC
       </div>
       <label className="flex flex-col gap-1">
         <span className="label text-muted">{tr("governance.auditor.new_controls")}</span>
-        <EntitySelect kind="element" types={["control"]} multiple className="field" value={controls} onChange={setControls} />
+        <EntitySelect
+          kind="element"
+          types={["control"]}
+          multiple
+          className="field"
+          value={controls}
+          onChange={setControls}
+        />
         <span className="text-[12px] text-muted">{tr("governance.auditor.new_controls_help")}</span>
       </label>
       <label className="flex flex-col gap-1">
@@ -90,8 +122,14 @@ function NewEngagement({ onDone, onCancel }: { onDone: (id: string) => void; onC
       </label>
       <ErrorNote error={create.error} />
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-primary" disabled={create.isPending || !title.trim()}>{tr("governance.auditor.new_create")}</button>
-        {onCancel && <button type="button" className="btn" onClick={onCancel}>{tr("governance.auditor.cancel")}</button>}
+        <button className="btn btn-primary" disabled={create.isPending || !title.trim()}>
+          {tr("governance.auditor.new_create")}
+        </button>
+        {onCancel && (
+          <button type="button" className="btn" onClick={onCancel}>
+            {tr("governance.auditor.cancel")}
+          </button>
+        )}
       </div>
     </form>
   );
@@ -124,7 +162,8 @@ function ControlWork({ eng, c }: { eng: EngagementDetail; c: EngControl }) {
     },
   });
   const finding = useInvioUnico({
-    mutationFn: () => auditApi.openFinding(eng.id, { control: c.key, severity: fSev, title: fTitle, description: fDesc }),
+    mutationFn: () =>
+      auditApi.openFinding(eng.id, { control: c.key, severity: fSev, title: fTitle, description: fDesc }),
     onSuccess: () => {
       setFTitle("");
       setFDesc("");
@@ -142,27 +181,60 @@ function ControlWork({ eng, c }: { eng: EngagementDetail; c: EngControl }) {
     <div className="flex flex-col gap-5 border-t border-hair pt-3" data-testid="control-work">
       <section className="flex flex-col gap-2" aria-label={tr("governance.auditor.sample_section")}>
         <span className="label text-muted">{tr("governance.auditor.sample_section")}</span>
-        <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); draw.mutate(); }}>
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            draw.mutate();
+          }}
+        >
           <div className="grid grid-cols-2 gap-2">
             <label className="flex flex-col gap-1">
               <span className="label text-muted">{tr("governance.auditor.sample_size")}</span>
-              <input className="field" type="number" min={1} max={200} inputMode="numeric" value={size} onChange={(e) => setSize(e.target.value)} />
+              <input
+                className="field"
+                type="number"
+                min={1}
+                max={200}
+                inputMode="numeric"
+                value={size}
+                onChange={(e) => setSize(e.target.value)}
+              />
             </label>
             <label className="flex flex-col gap-1">
               <span className="label text-muted">{tr("governance.auditor.sample_seed_label")}</span>
-              <input className="field" type="number" inputMode="numeric" value={seed} onChange={(e) => setSeed(e.target.value)} placeholder={tr("governance.auditor.sample_seed_auto")} />
+              <input
+                className="field"
+                type="number"
+                inputMode="numeric"
+                value={seed}
+                onChange={(e) => setSeed(e.target.value)}
+                placeholder={tr("governance.auditor.sample_seed_auto")}
+              />
             </label>
           </div>
           <p className="m-0 text-[12px] text-muted">{tr("governance.auditor.sample_help")}</p>
           <ErrorNote error={draw.error} />
-          <div><button className="btn btn-primary" disabled={draw.isPending || !(Number(size) >= 1)}>{tr("governance.auditor.sample_draw")}</button></div>
+          <div>
+            <button className="btn btn-primary" disabled={draw.isPending || !(Number(size) >= 1)}>
+              {tr("governance.auditor.sample_draw")}
+            </button>
+          </div>
         </form>
-        {mine.map((s) => <SampleBlock key={s.id} s={s} canAudit={eng.can.audit} />)}
+        {mine.map((s) => (
+          <SampleBlock key={s.id} s={s} canAudit={eng.can.audit} />
+        ))}
       </section>
 
       <section className="flex flex-col gap-2" aria-label={tr("governance.auditor.request_section")}>
         <span className="label text-muted">{tr("governance.auditor.request_section")}</span>
-        <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); request.mutate(); }}>
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            request.mutate();
+          }}
+        >
           <label className="flex flex-col gap-1">
             <span className="label text-muted">{tr("governance.auditor.request_title")}</span>
             <input className="field" value={rTitle} onChange={(e) => setRTitle(e.target.value)} maxLength={200} />
@@ -176,14 +248,24 @@ function ControlWork({ eng, c }: { eng: EngagementDetail; c: EngControl }) {
             <input className="field" type="date" value={rDue} onChange={(e) => setRDue(e.target.value)} />
           </label>
           <ErrorNote error={request.error} />
-          <div><button className="btn btn-primary" disabled={request.isPending || !rTitle.trim()}>{tr("governance.auditor.request_send")}</button></div>
+          <div>
+            <button className="btn btn-primary" disabled={request.isPending || !rTitle.trim()}>
+              {tr("governance.auditor.request_send")}
+            </button>
+          </div>
         </form>
         {reqs.length > 0 && <RequestList items={reqs} showControl={false} canEdit={eng.can.audit} />}
       </section>
 
       <section className="flex flex-col gap-2" aria-label={tr("governance.auditor.finding_section")}>
         <span className="label text-muted">{tr("governance.auditor.finding_section")}</span>
-        <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); finding.mutate(); }}>
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            finding.mutate();
+          }}
+        >
           <label className="flex flex-col gap-1">
             <span className="label text-muted">{tr("governance.auditor.finding_severity")}</span>
             <Select className="field" value={fSev} onChange={(e) => setFSev(e.target.value as Severity)}>
@@ -202,18 +284,32 @@ function ControlWork({ eng, c }: { eng: EngagementDetail; c: EngControl }) {
             <textarea className="field" rows={3} value={fDesc} onChange={(e) => setFDesc(e.target.value)} />
           </label>
           <ErrorNote error={finding.error} />
-          <div><button className="btn btn-primary" disabled={finding.isPending || !fTitle.trim()}>{tr("governance.auditor.finding_open")}</button></div>
+          <div>
+            <button className="btn btn-primary" disabled={finding.isPending || !fTitle.trim()}>
+              {tr("governance.auditor.finding_open")}
+            </button>
+          </div>
         </form>
         {fnds.length > 0 && <FindingList items={fnds} showControl={false} canEdit={eng.can.audit} />}
       </section>
 
       <section className="flex flex-col gap-2" aria-label={tr("governance.auditor.review_section")}>
         <span className="label text-muted">{tr("governance.auditor.review_section")}</span>
-        <input className="field" aria-label={tr("governance.auditor.review_note")} placeholder={tr("governance.auditor.review_note")} value={rvNote} onChange={(e) => setRvNote(e.target.value)} />
+        <input
+          className="field"
+          aria-label={tr("governance.auditor.review_note")}
+          placeholder={tr("governance.auditor.review_note")}
+          value={rvNote}
+          onChange={(e) => setRvNote(e.target.value)}
+        />
         <ErrorNote error={review.error} />
         <div className="flex flex-wrap gap-2">
-          <button className="btn btn-primary" disabled={review.isPending} onClick={() => review.mutate("reviewed")}>{tr("governance.auditor.review_done")}</button>
-          <button className="btn" disabled={review.isPending} onClick={() => review.mutate("to_clarify")}>{tr("governance.auditor.review_clarify")}</button>
+          <button className="btn btn-primary" disabled={review.isPending} onClick={() => review.mutate("reviewed")}>
+            {tr("governance.auditor.review_done")}
+          </button>
+          <button className="btn" disabled={review.isPending} onClick={() => review.mutate("to_clarify")}>
+            {tr("governance.auditor.review_clarify")}
+          </button>
         </div>
       </section>
     </div>
@@ -222,21 +318,48 @@ function ControlWork({ eng, c }: { eng: EngagementDetail; c: EngControl }) {
 
 function ControlCard({ eng, c }: { eng: EngagementDetail; c: EngControl }) {
   const [open, setOpen] = useState(false);
-  const state = c.conclusion === "reviewed" ? tr("governance.auditor.state_reviewed") : c.conclusion === "to_clarify" ? tr("governance.auditor.state_clarify") : tr("governance.auditor.state_todo");
+  const state =
+    c.conclusion === "reviewed"
+      ? tr("governance.auditor.state_reviewed")
+      : c.conclusion === "to_clarify"
+        ? tr("governance.auditor.state_clarify")
+        : tr("governance.auditor.state_todo");
   return (
-    <li className="flex flex-col gap-1.5 border-b border-hair py-3" data-testid="audit-control" data-state={c.conclusion || "todo"}>
+    <li
+      className="flex flex-col gap-1.5 border-b border-hair py-3"
+      data-testid="audit-control"
+      data-state={c.conclusion || "todo"}
+    >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <ControlLink k={c.key} title={c.title} />
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12.5px] text-muted">
-        <span className={c.conclusion === "reviewed" ? "font-semibold text-ok" : c.conclusion === "to_clarify" ? "font-semibold text-flag" : "font-semibold"}>{state}</span>
+        <span
+          className={
+            c.conclusion === "reviewed"
+              ? "font-semibold text-ok"
+              : c.conclusion === "to_clarify"
+                ? "font-semibold text-flag"
+                : "font-semibold"
+          }
+        >
+          {state}
+        </span>
         <span>{tr("governance.auditor.ctl_owner", { name: c.owner || "—" })}</span>
         <span>{EFFECTIVENESS[c.effectiveness] ?? c.effectiveness}</span>
-        <span>{tr("governance.auditor.ctl_counts", { samples: c.samples, requests: c.open_requests, findings: c.open_findings })}</span>
+        <span>
+          {tr("governance.auditor.ctl_counts", {
+            samples: c.samples,
+            requests: c.open_requests,
+            findings: c.open_findings,
+          })}
+        </span>
       </div>
       {eng.can.audit && (
         <div>
-          <button className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? tr("governance.auditor.work_hide") : tr("governance.auditor.work")}</button>
+          <button className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? tr("governance.auditor.work_hide") : tr("governance.auditor.work")}
+          </button>
         </div>
       )}
       {open && <ControlWork eng={eng} c={c} />}
@@ -268,11 +391,27 @@ export function AuditSpace({ incarico }: { incarico?: string }) {
         )}
         {h && !h.current && !creating && (
           <div className="flex flex-col gap-3">
-            <p className="m-0 max-w-[60ch] text-muted">{h.can_audit ? tr("governance.auditor.empty_can") : tr("governance.auditor.empty_read")}</p>
-            {h.can_audit && <div><button className="btn btn-primary" onClick={() => setCreating(true)}>{tr("governance.auditor.new_open")}</button></div>}
+            <p className="m-0 max-w-[60ch] text-muted">
+              {h.can_audit ? tr("governance.auditor.empty_can") : tr("governance.auditor.empty_read")}
+            </p>
+            {h.can_audit && (
+              <div>
+                <button className="btn btn-primary" onClick={() => setCreating(true)}>
+                  {tr("governance.auditor.new_open")}
+                </button>
+              </div>
+            )}
           </div>
         )}
-        {h && creating && <NewEngagement onDone={(id) => { setCreating(false); pick(id); }} onCancel={() => setCreating(false)} />}
+        {h && creating && (
+          <NewEngagement
+            onDone={(id) => {
+              setCreating(false);
+              pick(id);
+            }}
+            onCancel={() => setCreating(false)}
+          />
+        )}
         {h && h.current && !creating && (
           <>
             <section className="flex flex-col gap-3" aria-label={tr("governance.auditor.engagement")}>
@@ -281,46 +420,107 @@ export function AuditSpace({ incarico }: { incarico?: string }) {
                   <label className="flex min-w-[220px] flex-1 flex-col gap-1">
                     <span className="label text-muted">{tr("governance.auditor.engagement")}</span>
                     <Select className="field" value={h.current.id} onChange={(e) => pick(e.target.value)}>
-                      {h.engagements.map((e) => <option key={e.id} value={e.id}>{e.title}{e.status === "closed" ? ` · ${tr("governance.auditor.closed")}` : ""}</option>)}
+                      {h.engagements.map((e) => (
+                        <option key={e.id} value={e.id}>
+                          {e.title}
+                          {e.status === "closed" ? ` · ${tr("governance.auditor.closed")}` : ""}
+                        </option>
+                      ))}
                     </Select>
                   </label>
                 )}
-                {h.can_audit && <button className="btn" onClick={() => setCreating(true)}>{tr("governance.auditor.new_open")}</button>}
+                {h.can_audit && (
+                  <button className="btn" onClick={() => setCreating(true)}>
+                    {tr("governance.auditor.new_open")}
+                  </button>
+                )}
               </div>
               <div>
-                <h2 className="m-0 text-[22px] font-bold" data-testid="engagement-title">{h.current.title}</h2>
+                <h2 className="m-0 text-[22px] font-bold" data-testid="engagement-title">
+                  {h.current.title}
+                </h2>
                 <p className="m-0 text-[13px] text-muted" data-testid="engagement-scope">
                   {tr("governance.auditor.scope_line", {
-                    framework: h.current.framework ? h.current.framework.toUpperCase() : tr("governance.auditor.scope_all_fw"),
+                    framework: h.current.framework
+                      ? h.current.framework.toUpperCase()
+                      : tr("governance.auditor.scope_all_fw"),
                     from: date(h.current.period_from),
                     to: date(h.current.period_to),
                   })}
-                  {h.current.apps.length > 0 && <> · {tr("governance.auditor.scope_apps", { apps: h.current.apps.map((a) => a.title).join(", ") })}</>}
+                  {h.current.apps.length > 0 && (
+                    <>
+                      {" "}
+                      · {tr("governance.auditor.scope_apps", { apps: h.current.apps.map((a) => a.title).join(", ") })}
+                    </>
+                  )}
                   {h.current.status === "closed" && <> · {tr("governance.auditor.closed")}</>}
                 </p>
-                {h.current.note && <div className="mt-1"><Markdown text={h.current.note} /></div>}
+                {h.current.note && (
+                  <div className="mt-1">
+                    <Markdown text={h.current.note} />
+                  </div>
+                )}
               </div>
               <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-                <Stat testId="stat-progress" label={tr("governance.auditor.stat_progress")} value={`${h.current.reviewed} / ${h.current.controls}`}
-                  sub={tr("governance.auditor.stat_progress_sub", { todo: h.current.controls - h.current.reviewed })} />
-                <Stat testId="stat-requests" label={tr("governance.auditor.stat_requests")} value={String(h.current.open_requests)}
-                  sub={h.current.overdue_requests > 0 ? tr("governance.auditor.stat_overdue", { count: h.current.overdue_requests }) : undefined} tone={h.current.overdue_requests > 0 ? "danger" : undefined} />
-                <Stat testId="stat-findings" label={tr("governance.auditor.stat_findings")} value={String(h.current.open_findings)} />
-                <Stat testId="stat-samples" label={tr("governance.auditor.stat_samples")} value={String(h.current.samples)} />
+                <Stat
+                  testId="stat-progress"
+                  label={tr("governance.auditor.stat_progress")}
+                  value={`${h.current.reviewed} / ${h.current.controls}`}
+                  sub={tr("governance.auditor.stat_progress_sub", { todo: h.current.controls - h.current.reviewed })}
+                />
+                <Stat
+                  testId="stat-requests"
+                  label={tr("governance.auditor.stat_requests")}
+                  value={String(h.current.open_requests)}
+                  sub={
+                    h.current.overdue_requests > 0
+                      ? tr("governance.auditor.stat_overdue", { count: h.current.overdue_requests })
+                      : undefined
+                  }
+                  tone={h.current.overdue_requests > 0 ? "danger" : undefined}
+                />
+                <Stat
+                  testId="stat-findings"
+                  label={tr("governance.auditor.stat_findings")}
+                  value={String(h.current.open_findings)}
+                />
+                <Stat
+                  testId="stat-samples"
+                  label={tr("governance.auditor.stat_samples")}
+                  value={String(h.current.samples)}
+                />
               </div>
               <div className="flex flex-wrap gap-2">
-                <a className="btn btn-primary no-underline" href={auditApi.packUrl(h.current.id)} download>{tr("governance.auditor.pack")}</a>
+                <a className="btn btn-primary no-underline" href={auditApi.packUrl(h.current.id)} download>
+                  {tr("governance.auditor.pack")}
+                </a>
                 {h.can_audit && h.current.status === "open" && (
-                  <button className="btn" onClick={() => setEditingEng(true)} data-testid="modifica-incarico-apri">{tr("gestibile.audit.modifica")}</button>
+                  <button className="btn" onClick={() => setEditingEng(true)} data-testid="modifica-incarico-apri">
+                    {tr("gestibile.audit.modifica")}
+                  </button>
                 )}
                 {h.can_audit && h.current.status === "open" && (
-                  <button className="btn" disabled={closeEng.isPending} onClick={() => { if (confirm(tr("governance.auditor.close_confirm"))) closeEng.mutate(h.current!.id); }}>{tr("governance.auditor.close_engagement")}</button>
+                  <button
+                    className="btn"
+                    disabled={closeEng.isPending}
+                    onClick={() => {
+                      if (confirm(tr("governance.auditor.close_confirm"))) closeEng.mutate(h.current!.id);
+                    }}
+                  >
+                    {tr("governance.auditor.close_engagement")}
+                  </button>
                 )}
               </div>
               <ErrorNote error={closeEng.error} />
-              {editingEng && h.current.status === "open" && <ModificaIncarico eng={h.current} onClose={() => setEditingEng(false)} />}
+              {editingEng && h.current.status === "open" && (
+                <ModificaIncarico eng={h.current} onClose={() => setEditingEng(false)} />
+              )}
               {/* Un incarico chiuso non si riapre: le conclusioni non si riscrivono (C20). */}
-              {h.current.status === "closed" && h.can_audit && <p className="m-0 max-w-[60ch] text-[12.5px] text-muted" data-testid="incarico-chiuso">{tr("gestibile.audit.chiuso")}</p>}
+              {h.current.status === "closed" && h.can_audit && (
+                <p className="m-0 max-w-[60ch] text-[12.5px] text-muted" data-testid="incarico-chiuso">
+                  {tr("gestibile.audit.chiuso")}
+                </p>
+              )}
             </section>
 
             <section className="flex flex-col gap-1" aria-label={tr("governance.auditor.controls_title")}>
@@ -329,7 +529,9 @@ export function AuditSpace({ incarico }: { incarico?: string }) {
                 <p className="m-0 text-muted">{tr("governance.auditor.controls_empty")}</p>
               ) : (
                 <ul className="m-0 flex list-none flex-col p-0">
-                  {h.current.control_list.map((c) => <ControlCard key={c.id} eng={h.current!} c={c} />)}
+                  {h.current.control_list.map((c) => (
+                    <ControlCard key={c.id} eng={h.current!} c={c} />
+                  ))}
                 </ul>
               )}
             </section>

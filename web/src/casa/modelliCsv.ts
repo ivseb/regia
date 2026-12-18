@@ -14,15 +14,67 @@ export function csvModel(kind: CsvKind): CsvModel {
       return {
         file: "modello-applicazioni.csv",
         // i18n-ok: intestazioni del file, quelle che l'import riconosce
-        header: ["codice", "nome", "descrizione", "criticita", "funzione_critica", "classificazione_dati", "hosting", "rto_minuti", "rpo_minuti", "team", "asset"],
-        rows: [["APP-1", tr("casa.import.sampleApp"), "", "alta", tr("casa.import.yes"), "riservati", "", "240", "60", tr("casa.import.sampleTeam"), ""]],
+        header: [
+          "codice",
+          "nome",
+          "descrizione",
+          "criticita",
+          "funzione_critica",
+          "classificazione_dati",
+          "hosting",
+          "rto_minuti",
+          "rpo_minuti",
+          "team",
+          "asset",
+        ],
+        rows: [
+          [
+            "APP-1",
+            tr("casa.import.sampleApp"),
+            "",
+            "alta",
+            tr("casa.import.yes"),
+            "riservati",
+            "",
+            "240",
+            "60",
+            tr("casa.import.sampleTeam"),
+            "",
+          ],
+        ],
       };
     case "costi":
       return {
         file: "modello-costi.csv",
         // i18n-ok: intestazioni del file
-        header: ["elemento", "data", "importo", "valuta", "categoria", "tipo", "riferimento", "descrizione", "fornitore", "centro_di_costo", "capitalizzabile"],
-        rows: [["DEM-12", "2026-03-31", "12500,00", "EUR", tr("casa.import.sampleCategory"), "consuntivo", "FT-2026-0142", tr("casa.import.sampleCost"), "", "", tr("casa.import.no")]],
+        header: [
+          "elemento",
+          "data",
+          "importo",
+          "valuta",
+          "categoria",
+          "tipo",
+          "riferimento",
+          "descrizione",
+          "fornitore",
+          "centro_di_costo",
+          "capitalizzabile",
+        ],
+        rows: [
+          [
+            "DEM-12",
+            "2026-03-31",
+            "12500,00",
+            "EUR",
+            tr("casa.import.sampleCategory"),
+            "consuntivo",
+            "FT-2026-0142",
+            tr("casa.import.sampleCost"),
+            "",
+            "",
+            tr("casa.import.no"),
+          ],
+        ],
       };
     case "organizzazione":
       return {
@@ -35,7 +87,17 @@ export function csvModel(kind: CsvKind): CsvModel {
       return {
         file: "modello-lavoro.csv",
         // i18n-ok: intestazioni del file; nella mappatura si assegna un ruolo a ogni colonna
-        header: ["chiave", "titolo", "tipo", "stato", "genitore", "assegnatario", "scadenza", "etichette", "ore_stimate"],
+        header: [
+          "chiave",
+          "titolo",
+          "tipo",
+          "stato",
+          "genitore",
+          "assegnatario",
+          "scadenza",
+          "etichette",
+          "ore_stimate",
+        ],
         rows: [["T-1", tr("casa.import.sampleTask"), "task", "da fare", "", "", "2026-06-30", "", "8"]],
       };
   }

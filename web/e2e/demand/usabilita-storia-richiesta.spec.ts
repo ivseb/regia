@@ -3,16 +3,24 @@
 import { test, expect } from "@playwright/test";
 import { advance, apiAs, call, login, memberId, newRequest, uniq, apriSezione } from "../fixtures";
 
-test("story: un solo «Ho finito», «Chiudi» in «Altro», «Registra ore» in alto e criteri in vista", async ({ page, playwright, baseURL }) => {
+test("story: un solo «Ho finito», «Chiudi» in «Altro», «Registra ore» in alto e criteri in vista", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const team = uniq("Team storia");
   await call(req, "POST", "/api/v1/teams", { name: team });
   const spaces = await call(req, "GET", "/api/v1/work/spaces");
   const space = spaces.items.find((s: { team: string }) => s.team === team).key as string;
   const story = await call(req, "POST", `/api/v1/work/spaces/${space}/items`, {
-    type: "story", title: "Ricerca per codice fiscale", fields: { punti: 3, criteri_accettazione: "- La ricerca trova il codice in meno di un secondo" },
+    type: "story",
+    title: "Ricerca per codice fiscale",
+    fields: { punti: 3, criteri_accettazione: "- La ricerca trova il codice in meno di un secondo" },
   });
-  await call(req, "PUT", `/api/v1/work/elements/${story.key}/assignee`, { member_id: await memberId(req, "Anna Moretti") });
+  await call(req, "PUT", `/api/v1/work/elements/${story.key}/assignee`, {
+    member_id: await memberId(req, "Anna Moretti"),
+  });
   await advance(req, story.id, "In corso");
   await req.dispose();
 
@@ -36,12 +44,23 @@ test("story: un solo «Ho finito», «Chiudi» in «Altro», «Registra ore» in
 
   // Le ore si registrano dal pulsante in alto.
   await page.getByTestId("registra-ore").getByRole("button", { name: "Registra ore" }).click();
-  await page.getByTestId("registra-ore").getByLabel(/^Tempo/).fill("1h 30m");
-  await page.getByTestId("registra-ore").getByRole("button", { name: /^(Registra|Salva)/ }).last().click();
+  await page
+    .getByTestId("registra-ore")
+    .getByLabel(/^Tempo/)
+    .fill("1h 30m");
+  await page
+    .getByTestId("registra-ore")
+    .getByRole("button", { name: /^(Registra|Salva)/ })
+    .last()
+    .click();
   await expect(page.getByTestId("registra-ore")).toContainText("Ore registrate");
 });
 
-test("richiesta: descrizione in cima, graduatoria dopo la valutazione, stima dei costi con «Salvato»", async ({ page, playwright, baseURL }) => {
+test("richiesta: descrizione in cima, graduatoria dopo la valutazione, stima dei costi con «Salvato»", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const rq = await apiAs(playwright, baseURL!, "richiedente");
   const { id, key } = await newRequest(rq.req, uniq("Archivio delle delibere"));
   await rq.req.dispose();

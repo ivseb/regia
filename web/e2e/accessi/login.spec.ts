@@ -7,7 +7,8 @@ import { PASSWORD, apiAs, call, uniq, scegli } from "../fixtures";
 function totp(secretB32: string, step = Math.floor(Date.now() / 1000 / 30)) {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
   let bits = "";
-  for (const c of secretB32.replace(/[\s=]/g, "").toUpperCase()) bits += alphabet.indexOf(c).toString(2).padStart(5, "0");
+  for (const c of secretB32.replace(/[\s=]/g, "").toUpperCase())
+    bits += alphabet.indexOf(c).toString(2).padStart(5, "0");
   const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
   const msg = Buffer.alloc(8);
   msg.writeBigUInt64BE(BigInt(step));
@@ -28,7 +29,12 @@ test("accesso con password e cambio di organizzazione", async ({ page }) => {
 
   // Password sbagliata: messaggio visibile, si resta sulla pagina di accesso.
   await fillLogin(page, "admin@demo.test", "sbagliata-123456");
-  await expect(page.getByRole("alert").or(page.getByText(/credenziali|non valid/i)).first()).toBeVisible();
+  await expect(
+    page
+      .getByRole("alert")
+      .or(page.getByText(/credenziali|non valid/i))
+      .first(),
+  ).toBeVisible();
 
   await fillLogin(page, "admin@demo.test", PASSWORD);
   const org = page.getByRole("combobox", { name: "Organizzazione" });
@@ -72,9 +78,19 @@ test("secondo fattore: attivazione dal profilo e accesso con il codice", async (
   // Persona nuova (invito accettato via API): l'MFA attivata non tocca gli altri test.
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const email = `${uniq("mfa").replace(" ", "-")}@demo.test`;
-  const added = await call(req, "POST", "/api/v1/admin/members", { email, display_name: "Prova MFA", member_type: "standard", mode: "invite", role_ids: [], group_ids: [] });
+  const added = await call(req, "POST", "/api/v1/admin/members", {
+    email,
+    display_name: "Prova MFA",
+    member_type: "standard",
+    mode: "invite",
+    role_ids: [],
+    group_ids: [],
+  });
   const token = added.link.path.split("/").pop();
-  await call(req, "POST", `/api/v1/auth/invitations/${token}/accept`, { display_name: "Prova MFA", password: PASSWORD });
+  await call(req, "POST", `/api/v1/auth/invitations/${token}/accept`, {
+    display_name: "Prova MFA",
+    password: PASSWORD,
+  });
   await req.dispose();
 
   await page.goto("/profilo");
@@ -89,7 +105,12 @@ test("secondo fattore: attivazione dal profilo e accesso con il codice", async (
   // Codice sbagliato: errore e nessuna attivazione.
   await page.getByLabel("Codice a 6 cifre").fill("000000" === totp(secret) ? "111111" : "000000");
   await page.getByRole("button", { name: "Conferma e attiva" }).click();
-  await expect(page.getByText(/codice/i).filter({ hasNot: page.getByRole("textbox") }).last()).toBeVisible();
+  await expect(
+    page
+      .getByText(/codice/i)
+      .filter({ hasNot: page.getByRole("textbox") })
+      .last(),
+  ).toBeVisible();
 
   const step = Math.floor(Date.now() / 1000 / 30);
   await page.getByLabel("Codice a 6 cifre").fill(totp(secret, step));

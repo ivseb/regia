@@ -61,10 +61,18 @@ export function FornitoriPage({ selected }: { selected?: string }) {
           <table className="w-full border-collapse tabular">
             <thead>
               <tr className="label h-9 text-left">
-                <th scope="col" className="border-b-2 border-rule pr-3">{t("fornitori.gestione.col.supplier")}</th>
-                <th scope="col" className="hidden border-b-2 border-rule px-3 sm:table-cell">{t("fornitori.gestione.col.people")}</th>
-                <th scope="col" className="border-b-2 border-rule px-3">{t("fornitori.gestione.col.apps")}</th>
-                <th scope="col" className="hidden border-b-2 border-rule pl-3 md:table-cell">{t("fornitori.gestione.col.nextEnd")}</th>
+                <th scope="col" className="border-b-2 border-rule pr-3">
+                  {t("fornitori.gestione.col.supplier")}
+                </th>
+                <th scope="col" className="hidden border-b-2 border-rule px-3 sm:table-cell">
+                  {t("fornitori.gestione.col.people")}
+                </th>
+                <th scope="col" className="border-b-2 border-rule px-3">
+                  {t("fornitori.gestione.col.apps")}
+                </th>
+                <th scope="col" className="hidden border-b-2 border-rule pl-3 md:table-cell">
+                  {t("fornitori.gestione.col.nextEnd")}
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -73,14 +81,19 @@ export function FornitoriPage({ selected }: { selected?: string }) {
               ))}
               {!list.isPending && items.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="py-8 text-muted">{t("fornitori.gestione.empty")}</td>
+                  <td colSpan={4} className="py-8 text-muted">
+                    {t("fornitori.gestione.empty")}
+                  </td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
         {selected && (
-          <div className="flex min-w-0 flex-[1_1_420px] md:sticky md:top-0 md:max-h-screen md:self-start md:overflow-y-auto" data-testid="pannello-fornitore">
+          <div
+            className="flex min-w-0 flex-[1_1_420px] md:sticky md:top-0 md:max-h-screen md:self-start md:overflow-y-auto"
+            data-testid="pannello-fornitore"
+          >
             <SidePanel label={t("fornitori.gestione.panel")} onClose={() => select(undefined)}>
               {selected === NEW ? (
                 <NewSupplier onDone={(id) => select(id)} />
@@ -100,7 +113,11 @@ function SupplierRow({ s, on, onSelect }: { s: Supplier; on: boolean; onSelect: 
   return (
     <tr className={`border-b border-hair align-top ${on ? "bg-sel" : "hover:bg-sel/50"}`}>
       <td className="py-2.5 pr-3">
-        <button className="min-h-11 text-left font-medium text-fg hover:underline md:min-h-0" aria-current={on ? "true" : undefined} onClick={onSelect}>
+        <button
+          className="min-h-11 text-left font-medium text-fg hover:underline md:min-h-0"
+          aria-current={on ? "true" : undefined}
+          onClick={onSelect}
+        >
           {s.name}
         </button>
         {s.archived_at && (
@@ -112,7 +129,9 @@ function SupplierRow({ s, on, onSelect }: { s: Supplier; on: boolean; onSelect: 
       </td>
       <td className="hidden px-3 py-2.5 sm:table-cell">{s.people}</td>
       <td className="px-3 py-2.5">{s.active_applications}</td>
-      <td className="hidden py-2.5 pl-3 text-[12.5px] md:table-cell">{s.next_end ? giornoTesto(s.next_end) : <span className="text-muted">—</span>}</td>
+      <td className="hidden py-2.5 pl-3 text-[12.5px] md:table-cell">
+        {s.next_end ? giornoTesto(s.next_end) : <span className="text-muted">—</span>}
+      </td>
     </tr>
   );
 }
@@ -147,8 +166,12 @@ function NewSupplier({ onDone }: { onDone: (id?: string) => void }) {
       </label>
       <ErrorNote error={create.error} />
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-primary" disabled={create.isPending || !name.trim()}>{t("fornitori.gestione.new.save")}</button>
-        <button type="button" className="btn" onClick={() => onDone(undefined)}>{t("common.cancel")}</button>
+        <button className="btn btn-primary" disabled={create.isPending || !name.trim()}>
+          {t("fornitori.gestione.new.save")}
+        </button>
+        <button type="button" className="btn" onClick={() => onDone(undefined)}>
+          {t("common.cancel")}
+        </button>
       </div>
     </form>
   );
@@ -159,7 +182,10 @@ function SupplierPanel({ id }: { id: string }) {
   const qc = useQueryClient();
   const d = useQuery({ queryKey: ["supplier", id], queryFn: () => fornitoriApi.get(id) });
   const [editing, setEditing] = useState(false);
-  const archive = useMutation({ mutationFn: (on: boolean) => fornitoriApi.update(id, { archived: on }), onSuccess: () => invalidate(qc) });
+  const archive = useMutation({
+    mutationFn: (on: boolean) => fornitoriApi.update(id, { archived: on }),
+    onSuccess: () => invalidate(qc),
+  });
   if (d.error) return <ErrorNote error={d.error} />;
   if (!d.data) return null;
   const { supplier: s } = d.data;
@@ -171,24 +197,36 @@ function SupplierPanel({ id }: { id: string }) {
         <div className="flex flex-col gap-1">
           <h2 className="m-0 flex flex-wrap items-baseline gap-2 text-[22px] font-bold">
             {s.name}
-            <button type="button" className="text-[12px] font-normal text-muted underline" onClick={() => setEditing(true)}>
+            <button
+              type="button"
+              className="text-[12px] font-normal text-muted underline"
+              onClick={() => setEditing(true)}
+            >
               {t("fornitori.gestione.edit")}
             </button>
           </h2>
           {s.note && <p className="m-0 break-words text-muted">{s.note}</p>}
           {s.archived_at && (
-            <p className="m-0 border-l-2 border-flag pl-3 text-[12.5px]">{t("fornitori.gestione.archivedNote", { date: dateTime(s.archived_at) })}</p>
+            <p className="m-0 border-l-2 border-flag pl-3 text-[12.5px]">
+              {t("fornitori.gestione.archivedNote", { date: dateTime(s.archived_at) })}
+            </p>
           )}
         </div>
       )}
       <Assignments detail={d.data} />
       <People detail={d.data} />
       <section className="flex flex-col gap-2">
-        <SectionTitle>{s.archived_at ? t("fornitori.gestione.reactivate.title") : t("fornitori.gestione.archive.title")}</SectionTitle>
-        <p className="m-0 text-[12.5px] text-muted">{s.archived_at ? t("fornitori.gestione.reactivate.help") : t("fornitori.gestione.archive.help")}</p>
+        <SectionTitle>
+          {s.archived_at ? t("fornitori.gestione.reactivate.title") : t("fornitori.gestione.archive.title")}
+        </SectionTitle>
+        <p className="m-0 text-[12.5px] text-muted">
+          {s.archived_at ? t("fornitori.gestione.reactivate.help") : t("fornitori.gestione.archive.help")}
+        </p>
         <div>
           {s.archived_at ? (
-            <button className="btn py-1.5" disabled={archive.isPending} onClick={() => archive.mutate(false)}>{t("fornitori.gestione.reactivate.button")}</button>
+            <button className="btn py-1.5" disabled={archive.isPending} onClick={() => archive.mutate(false)}>
+              {t("fornitori.gestione.reactivate.button")}
+            </button>
           ) : (
             <ConfirmButton
               danger
@@ -235,8 +273,12 @@ function EditSupplier({ s, onDone }: { s: Supplier; onDone: () => void }) {
       </label>
       <ErrorNote error={save.error} />
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-primary py-1.5" disabled={save.isPending || !name.trim()}>{t("fornitori.gestione.save")}</button>
-        <button type="button" className="btn py-1.5" onClick={onDone}>{t("common.cancel")}</button>
+        <button className="btn btn-primary py-1.5" disabled={save.isPending || !name.trim()}>
+          {t("fornitori.gestione.save")}
+        </button>
+        <button type="button" className="btn py-1.5" onClick={onDone}>
+          {t("common.cancel")}
+        </button>
       </div>
     </form>
   );
@@ -274,7 +316,9 @@ function Assignments({ detail }: { detail: SupplierDetail }) {
       </ul>
       {past.length > 0 && (
         <details>
-          <summary className="cursor-pointer text-[12.5px] text-muted">{t("fornitori.gestione.assignments.past", { count: past.length })}</summary>
+          <summary className="cursor-pointer text-[12.5px] text-muted">
+            {t("fornitori.gestione.assignments.past", { count: past.length })}
+          </summary>
           <ul className="m-0 flex list-none flex-col p-0">
             {past.map((a) => (
               <AssignmentRow key={a.id} a={a} />
@@ -302,15 +346,25 @@ function AssignmentRow({ a }: { a: Assignment }) {
   return (
     <li className="flex flex-col gap-1 border-b border-hair py-2.5" data-testid="affidamento">
       <div className="flex flex-wrap items-baseline gap-x-2">
-        <Link to="/e/$key" params={{ key: a.application_key }} className="font-semibold">{a.application}</Link>
+        <Link to="/e/$key" params={{ key: a.application_key }} className="font-semibold">
+          {a.application}
+        </Link>
         <span className="font-mono text-[11.5px] text-muted">{a.application_key}</span>
       </div>
       <StatoAffidamento a={a} />
       {a.note && <span className="text-[12.5px] break-words text-muted">{a.note}</span>}
-      {a.state === "revoked" && a.revoke_note && <span className="text-[12.5px] break-words text-muted">{t("fornitori.gestione.revokeNoteShown", { note: a.revoke_note })}</span>}
+      {a.state === "revoked" && a.revoke_note && (
+        <span className="text-[12.5px] break-words text-muted">
+          {t("fornitori.gestione.revokeNoteShown", { note: a.revoke_note })}
+        </span>
+      )}
       {live && !revoking && (
         <div>
-          <button type="button" className="text-[12px] text-muted underline hover:text-fg" onClick={() => setRevoking(true)}>
+          <button
+            type="button"
+            className="text-[12px] text-muted underline hover:text-fg"
+            onClick={() => setRevoking(true)}
+          >
             {t("fornitori.gestione.revoke.open")}
           </button>
         </div>
@@ -323,15 +377,21 @@ function AssignmentRow({ a }: { a: Assignment }) {
             revoke.mutate();
           }}
         >
-          <p className="m-0 text-[12.5px]">{t("fornitori.gestione.revoke.help", { supplier: a.supplier, application: a.application })}</p>
+          <p className="m-0 text-[12.5px]">
+            {t("fornitori.gestione.revoke.help", { supplier: a.supplier, application: a.application })}
+          </p>
           <label className="flex flex-col gap-1">
             <span className="label">{t("fornitori.gestione.revoke.note")}</span>
             <input className="field" maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
           <ErrorNote error={revoke.error} />
           <div className="flex flex-wrap gap-2">
-            <button className="btn btn-danger py-1.5" disabled={revoke.isPending}>{t("fornitori.gestione.revoke.confirm")}</button>
-            <button type="button" className="btn py-1.5" onClick={() => setRevoking(false)}>{t("common.cancel")}</button>
+            <button className="btn btn-danger py-1.5" disabled={revoke.isPending}>
+              {t("fornitori.gestione.revoke.confirm")}
+            </button>
+            <button type="button" className="btn py-1.5" onClick={() => setRevoking(false)}>
+              {t("common.cancel")}
+            </button>
           </div>
         </form>
       )}
@@ -367,11 +427,26 @@ function AssignForm({ supplierId, onDone }: { supplierId: string; onDone: () => 
     >
       <label className="flex flex-col gap-1.5">
         <span className="label">{t("fornitori.gestione.assign.application")}</span>
-        <EntitySelect kind="application" className="field min-w-0" required value={app} onChange={setApp} aria-label={t("fornitori.gestione.assign.application")} />
+        <EntitySelect
+          kind="application"
+          className="field min-w-0"
+          required
+          value={app}
+          onChange={setApp}
+          aria-label={t("fornitori.gestione.assign.application")}
+        />
       </label>
       <label className="flex flex-col gap-1.5">
         <span className="label">{t("fornitori.gestione.assign.endsOn")}</span>
-        <input className="field max-w-xs" type="date" required min={limits.minima} max={limits.massima} value={ends} onChange={(e) => setEnds(e.target.value)} />
+        <input
+          className="field max-w-xs"
+          type="date"
+          required
+          min={limits.minima}
+          max={limits.massima}
+          value={ends}
+          onChange={(e) => setEnds(e.target.value)}
+        />
         <span className="text-[12px] text-muted">{t("fornitori.gestione.assign.endsHelp")}</span>
       </label>
       <label className="flex flex-col gap-1.5">
@@ -380,8 +455,12 @@ function AssignForm({ supplierId, onDone }: { supplierId: string; onDone: () => 
       </label>
       <ErrorNote error={assign.error} />
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-primary py-1.5" disabled={assign.isPending || !app || !ends}>{t("fornitori.gestione.assign.save")}</button>
-        <button type="button" className="btn py-1.5" onClick={onDone}>{t("common.cancel")}</button>
+        <button className="btn btn-primary py-1.5" disabled={assign.isPending || !app || !ends}>
+          {t("fornitori.gestione.assign.save")}
+        </button>
+        <button type="button" className="btn py-1.5" onClick={onDone}>
+          {t("common.cancel")}
+        </button>
       </div>
     </form>
   );
@@ -390,13 +469,24 @@ function AssignForm({ supplierId, onDone }: { supplierId: string; onDone: () => 
 // ---------------------------------------------------------------------------
 // Persone del fornitore
 
-const PERSON_STATUS: Record<string, "ok" | "flag" | "danger" | "muted"> = { active: "ok", invited: "flag", suspended: "danger" };
+const PERSON_STATUS: Record<string, "ok" | "flag" | "danger" | "muted"> = {
+  active: "ok",
+  invited: "flag",
+  suspended: "danger",
+};
 
 function People({ detail }: { detail: SupplierDetail }) {
   const t = useT();
   const [adding, setAdding] = useState(false);
   const archived = !!detail.supplier.archived_at;
-  const status = (s: string) => (s === "active" ? t("fornitori.gestione.person.active") : s === "invited" ? t("fornitori.gestione.person.invited") : s === "suspended" ? t("fornitori.gestione.person.suspended") : s);
+  const status = (s: string) =>
+    s === "active"
+      ? t("fornitori.gestione.person.active")
+      : s === "invited"
+        ? t("fornitori.gestione.person.invited")
+        : s === "suspended"
+          ? t("fornitori.gestione.person.suspended")
+          : s;
   return (
     <section className="flex flex-col gap-2" aria-labelledby="persone-fornitore">
       <SectionTitle
@@ -417,7 +507,8 @@ function People({ detail }: { detail: SupplierDetail }) {
       <dl className="m-0">
         {detail.people.map((p) => (
           <KV key={p.id} label={p.display_name}>
-            <span className="break-all">{p.email}</span> <Tag tone={PERSON_STATUS[p.status] ?? "muted"}>{status(p.status)}</Tag>
+            <span className="break-all">{p.email}</span>{" "}
+            <Tag tone={PERSON_STATUS[p.status] ?? "muted"}>{status(p.status)}</Tag>
           </KV>
         ))}
       </dl>
@@ -440,9 +531,15 @@ function InviteForm({ supplierId, onDone }: { supplierId: string; onDone: () => 
       <LinkResult link={add.data.link} emailed={add.data.emailed} onDone={onDone} />
     ) : (
       <div role="status" className="flex flex-col gap-2 border-l-2 border-accent bg-sel px-4 py-3">
-        <span>{add.data.new_account ? t("fornitori.gestione.invite.createdNoLink") : t("fornitori.gestione.invite.existingAccount")}</span>
+        <span>
+          {add.data.new_account
+            ? t("fornitori.gestione.invite.createdNoLink")
+            : t("fornitori.gestione.invite.existingAccount")}
+        </span>
         <div>
-          <button type="button" className="btn py-1.5" onClick={onDone}>{t("common.done")}</button>
+          <button type="button" className="btn py-1.5" onClick={onDone}>
+            {t("common.done")}
+          </button>
         </div>
       </div>
     );
@@ -457,7 +554,14 @@ function InviteForm({ supplierId, onDone }: { supplierId: string; onDone: () => 
     >
       <label className="flex flex-col gap-1.5">
         <span className="label">{t("fornitori.gestione.invite.email")}</span>
-        <input className="field" type="email" required autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input
+          className="field"
+          type="email"
+          required
+          autoComplete="off"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
       </label>
       <label className="flex flex-col gap-1.5">
         <span className="label">{t("fornitori.gestione.invite.name")}</span>
@@ -466,11 +570,23 @@ function InviteForm({ supplierId, onDone }: { supplierId: string; onDone: () => 
       <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
         <legend className="label mb-1.5 p-0">{t("fornitori.gestione.invite.how")}</legend>
         <label className="flex items-start gap-2">
-          <input type="radio" name="modo-fornitore" className="mt-0.5" checked={mode === "invite"} onChange={() => setMode("invite")} />
+          <input
+            type="radio"
+            name="modo-fornitore"
+            className="mt-0.5"
+            checked={mode === "invite"}
+            onChange={() => setMode("invite")}
+          />
           <span>{t("fornitori.gestione.invite.modeInvite")}</span>
         </label>
         <label className="flex items-start gap-2">
-          <input type="radio" name="modo-fornitore" className="mt-0.5" checked={mode === "create"} onChange={() => setMode("create")} />
+          <input
+            type="radio"
+            name="modo-fornitore"
+            className="mt-0.5"
+            checked={mode === "create"}
+            onChange={() => setMode("create")}
+          />
           <span>{t("fornitori.gestione.invite.modeCreate")}</span>
         </label>
       </fieldset>
@@ -480,7 +596,9 @@ function InviteForm({ supplierId, onDone }: { supplierId: string; onDone: () => 
         <button className="btn btn-primary py-1.5" disabled={add.isPending || !email.trim()}>
           {mode === "invite" ? t("fornitori.gestione.invite.send") : t("fornitori.gestione.invite.create")}
         </button>
-        <button type="button" className="btn py-1.5" onClick={onDone}>{t("common.cancel")}</button>
+        <button type="button" className="btn py-1.5" onClick={onDone}>
+          {t("common.cancel")}
+        </button>
       </div>
     </form>
   );
@@ -494,9 +612,11 @@ function LinkResult({ link, emailed, onDone }: { link: OneTimeLink; emailed: boo
     <CopyBox
       title={t("configurazione.admin.linkTitle", { what })}
       value={absoluteLink(link)}
-      note={t("configurazione.admin.linkNote", { date: dateTime(link.expires_at), sent: emailed ? t("configurazione.admin.ePartitoAnchePer") : t("configurazione.admin.nonEPartitoPer") })}
+      note={t("configurazione.admin.linkNote", {
+        date: dateTime(link.expires_at),
+        sent: emailed ? t("configurazione.admin.ePartitoAnchePer") : t("configurazione.admin.nonEPartitoPer"),
+      })}
       onDone={onDone}
     />
   );
 }
-

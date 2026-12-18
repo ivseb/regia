@@ -18,7 +18,9 @@ const root = resolve(here, "..", "..");
 
 type Entry = string | Record<string, string>;
 const placeholders = (e: Entry): string[] =>
-  (typeof e === "string" ? [e] : Object.values(e)).flatMap((s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1])).sort();
+  (typeof e === "string" ? [e] : Object.values(e))
+    .flatMap((s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]))
+    .sort();
 const shape = (e: Entry) => (typeof e === "string" ? "text" : "plural");
 
 /** I file di area di una lingua (ogni .ts di it/ o en/ tranne index e il file generato): [nome, catalogo]. */
@@ -30,13 +32,24 @@ const areaNames = (lang: "it" | "en") =>
 async function areas(lang: "it" | "en"): Promise<[string, Record<string, Entry>][]> {
   const names = areaNames(lang);
   assert.ok(names.length >= 4, `nessuna area trovata in ${lang}/`);
-  return Promise.all(names.map(async (n) => [n, (await import(`../src/i18n/${lang}/${n}.ts`)).default as Record<string, Entry>] as [string, Record<string, Entry>]));
+  return Promise.all(
+    names.map(
+      async (n) =>
+        [n, (await import(`../src/i18n/${lang}/${n}.ts`)).default as Record<string, Entry>] as [
+          string,
+          Record<string, Entry>,
+        ],
+    ),
+  );
 }
 
 test("ogni file di area in it/ ha il gemello in en/ e viceversa", () => {
   assert.deepEqual(areaNames("en"), areaNames("it"), "le aree di it/ e di en/ non coincidono");
   for (const sub of ["lavoro"]) {
-    const list = (l: string) => readdirSync(join(i18n, l, sub)).filter((f) => f.endsWith(".ts") && f !== "areas.gen.ts").sort();
+    const list = (l: string) =>
+      readdirSync(join(i18n, l, sub))
+        .filter((f) => f.endsWith(".ts") && f !== "areas.gen.ts")
+        .sort();
     assert.deepEqual(list("en"), list("it"), `i gruppi di ${sub}/ non coincidono tra it/ e en/`);
   }
 });
@@ -61,7 +74,11 @@ test("l'inglese ha le stesse chiavi, gli stessi segnaposto e le stesse forme del
     assert.deepEqual(Object.keys(en).sort(), Object.keys(src).sort(), `en/${area}.ts: chiavi diverse da it/${area}.ts`);
     for (const key of Object.keys(src)) {
       assert.equal(shape(en[key]), shape(src[key]), `${key}: forma diversa (testo o plurale)`);
-      assert.deepEqual(placeholders(en[key]), placeholders(src[key]), `${key}: segnaposto diversi tra italiano e inglese`);
+      assert.deepEqual(
+        placeholders(en[key]),
+        placeholders(src[key]),
+        `${key}: segnaposto diversi tra italiano e inglese`,
+      );
       const parts = typeof en[key] === "string" ? [en[key] as string] : Object.values(en[key]);
       for (const p of parts) assert.ok(p.trim() !== "", `${key}: traduzione vuota`);
     }
@@ -78,7 +95,8 @@ test("ogni code degli errori scritti nel backend ha la sua voce in errors", () =
         const src = readFileSync(p, "utf8");
         // writeProblem(w, r, status, "code", …), problemField(…, "code", …), "code": "x", Code: "x"
         // e InvalidCode("validation.x", …) / InvalidParams("validation.x", …) del motore
-        const re = /(?:InvalidCode|InvalidParams)\(\s*"([a-z_0-9.]+)"|(?:writeProblem(?:Params)?|problemField)\([^,]+,[^,]+,[^,]+,\s*"([a-z_0-9.]+)"|"code":\s*"([a-z_0-9]+\.[a-z_0-9.]+|validation)"|\bCode:\s*"([a-z_0-9]+\.[a-z_0-9.]+|validation)"/g;
+        const re =
+          /(?:InvalidCode|InvalidParams)\(\s*"([a-z_0-9.]+)"|(?:writeProblem(?:Params)?|problemField)\([^,]+,[^,]+,[^,]+,\s*"([a-z_0-9.]+)"|"code":\s*"([a-z_0-9]+\.[a-z_0-9.]+|validation)"|\bCode:\s*"([a-z_0-9]+\.[a-z_0-9.]+|validation)"/g;
         for (const m of src.matchAll(re)) codes.add(m[1] ?? m[2] ?? m[3] ?? m[4]);
       }
     }
@@ -106,7 +124,10 @@ test("errori: in italiano il detail del server, in inglese la traduzione del cod
   await setLang("it", false);
   assert.equal(errorText("auth.forbidden", "permesso mancante: x", { perm: "x" }), "permesso mancante: x");
   await setLang("en", false);
-  assert.equal(errorText("auth.forbidden", "permesso mancante: tenant.admin", { perm: "tenant.admin" }), "Missing permission: tenant.admin.");
+  assert.equal(
+    errorText("auth.forbidden", "permesso mancante: tenant.admin", { perm: "tenant.admin" }),
+    "Missing permission: tenant.admin.",
+  );
   // Senza i parametri il segnaposto resterebbe vuoto: si usa il detail.
   assert.equal(errorText("auth.forbidden", "permesso mancante: tenant.admin"), "permesso mancante: tenant.admin");
   // Un code senza traduzione: il detail italiano.

@@ -10,7 +10,14 @@ import { Select } from "../../select";
 import { useT } from "../../i18n/react";
 import { fmtDate, fmtDateTime } from "../../i18n/format";
 import { api } from "../../api";
-import { accessApi, progress, type AppSummary, type CampaignInput, type CampaignKind, type Part } from "../../accessApi";
+import {
+  accessApi,
+  progress,
+  type AppSummary,
+  type CampaignInput,
+  type CampaignKind,
+  type Part,
+} from "../../accessApi";
 import { DueText, ReviewsNav, StatusChip, type ReviewsTab } from "./ui";
 import { Tag } from "../adminUi";
 import { ChiPuoFarlo } from "../ChiPuoFarlo";
@@ -42,32 +49,54 @@ function CampaignsTab() {
       <p className="m-0 max-w-3xl text-muted">{t("accessi.intro")}</p>
       {list.data.can_manage && !creating && (
         <div>
-          <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>{t("accessi.new")}</button>
+          <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
+            {t("accessi.new")}
+          </button>
         </div>
       )}
       {/* Chi non lancia le campagne legge chi lo fa e a chi chiedere il ruolo, non un pulsante che manca. */}
       {!list.data.can_manage && <ChiPuoFarlo perm="access.review" what={t("chifacosa.what.accessReview")} />}
       {creating && <NewCampaign onCancel={() => setCreating(false)} />}
       <section className="flex flex-col gap-2" aria-label={t("accessi.list")}>
-        <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length}</span>}>{t("accessi.list")}</SectionTitle>
-        {items.length === 0 && <p className="m-0 text-muted">{list.data.can_see_all ? t("accessi.empty") : t("accessi.emptyMine")}</p>}
+        <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length}</span>}>
+          {t("accessi.list")}
+        </SectionTitle>
+        {items.length === 0 && (
+          <p className="m-0 text-muted">{list.data.can_see_all ? t("accessi.empty") : t("accessi.emptyMine")}</p>
+        )}
         <ul className="m-0 flex list-none flex-col p-0">
           {items.map((c) => (
-            <li key={c.id} className="grid grid-cols-1 gap-x-3 gap-y-1 border-b border-hair py-2 lg:grid-cols-[minmax(0,1fr)_8rem_12rem_9rem]">
+            <li
+              key={c.id}
+              className="grid grid-cols-1 gap-x-3 gap-y-1 border-b border-hair py-2 lg:grid-cols-[minmax(0,1fr)_8rem_12rem_9rem]"
+            >
               <span className="min-w-0">
-                <Link to="/configurazione/revisioni-accessi/$number" params={{ number: String(c.number) }} className="font-medium text-fg no-underline hover:underline">
-                  <span className="font-mono text-[12px] text-muted">{t("accessi.number", { n: c.number })}</span> {c.title}
+                <Link
+                  to="/configurazione/revisioni-accessi/$number"
+                  params={{ number: String(c.number) }}
+                  className="font-medium text-fg no-underline hover:underline"
+                >
+                  <span className="font-mono text-[12px] text-muted">{t("accessi.number", { n: c.number })}</span>{" "}
+                  {c.title}
                 </Link>
                 <span className="block text-[12px] text-muted">{t(`accessi.kind.${c.kind}`)}</span>
               </span>
-              <span><StatusChip c={c} /></span>
-              <span className="text-[12.5px]"><DueText due={c.due_on} status={c.status} /></span>
+              <span>
+                <StatusChip c={c} />
+              </span>
+              <span className="text-[12.5px]">
+                <DueText due={c.due_on} status={c.status} />
+              </span>
               <span className="text-[12.5px] tabular">
                 {c.status === "draft" ? (
                   <span className="text-muted">—</span>
                 ) : (
                   <>
-                    {t("accessi.progress", { pct: progress(c.counts), done: c.counts.total - c.counts.pending, total: c.counts.total })}
+                    {t("accessi.progress", {
+                      pct: progress(c.counts),
+                      done: c.counts.total - c.counts.pending,
+                      total: c.counts.total,
+                    })}
                     {c.mine > 0 && <span className="block text-accent">{t("accessi.mine", { count: c.mine })}</span>}
                   </>
                 )}
@@ -110,7 +139,10 @@ function NewCampaign({ onCancel }: { onCancel: () => void }) {
         scope: {
           parts: kind === "regia" ? parts : [],
           applications: kind === "applications" ? selected : [],
-          controls: controls.split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean),
+          controls: controls
+            .split(/[\s,;]+/)
+            .map((s) => s.trim())
+            .filter(Boolean),
         },
       };
       return accessApi.create(input);
@@ -141,7 +173,14 @@ function NewCampaign({ onCancel }: { onCancel: () => void }) {
       </fieldset>
       <label className="flex flex-col gap-1">
         <span className="label">{t("accessi.form.title")}</span>
-        <input className="field" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={200} placeholder={t("accessi.form.titlePlaceholder")} />
+        <input
+          className="field"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          required
+          maxLength={200}
+          placeholder={t("accessi.form.titlePlaceholder")}
+        />
       </label>
       <label className="flex flex-col gap-1">
         <span className="label">{t("accessi.form.description")}</span>
@@ -169,7 +208,9 @@ function NewCampaign({ onCancel }: { onCancel: () => void }) {
         <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
           <legend className="label mb-1">{t("accessi.form.applications")}</legend>
           {apps.isPending && <Loading rows={2} />}
-          {withAccounts.length === 0 && !apps.isPending && <p className="m-0 text-[12.5px] text-muted">{t("accessi.form.noAccounts")}</p>}
+          {withAccounts.length === 0 && !apps.isPending && (
+            <p className="m-0 text-[12.5px] text-muted">{t("accessi.form.noAccounts")}</p>
+          )}
           {withAccounts.map((a) => (
             <div key={a.id} className="flex flex-col">
               <label className="flex items-start gap-2">
@@ -177,12 +218,15 @@ function NewCampaign({ onCancel }: { onCancel: () => void }) {
                   type="checkbox"
                   className="mt-0.5"
                   checked={selected.includes(a.id)}
-                  onChange={(e) => setSelected(e.target.checked ? [...selected, a.id] : selected.filter((x) => x !== a.id))}
+                  onChange={(e) =>
+                    setSelected(e.target.checked ? [...selected, a.id] : selected.filter((x) => x !== a.id))
+                  }
                 />
                 <span>
                   {a.title} <span className="font-mono text-[11.5px] text-muted">{a.key}</span>
                   <span className="block text-[12px] text-muted">
-                    {t("accessi.apps.accounts", { count: a.accounts })} · {a.owner ? t("accessi.apps.owner", { name: a.owner.name }) : t("accessi.apps.noOwner")}
+                    {t("accessi.apps.accounts", { count: a.accounts })} ·{" "}
+                    {a.owner ? t("accessi.apps.owner", { name: a.owner.name }) : t("accessi.apps.noOwner")}
                   </span>
                 </span>
               </label>
@@ -203,11 +247,22 @@ function NewCampaign({ onCancel }: { onCancel: () => void }) {
         </label>
         <label className="flex flex-col gap-1">
           <span className="label">{t("accessi.form.reminder")}</span>
-          <input type="number" min={1} max={60} className="field tabular" value={reminder} onChange={(e) => setReminder(Number(e.target.value) || 7)} />
+          <input
+            type="number"
+            min={1}
+            max={60}
+            className="field tabular"
+            value={reminder}
+            onChange={(e) => setReminder(Number(e.target.value) || 7)}
+          />
         </label>
         <label className="flex flex-col gap-1">
           <span className="label">{t("accessi.form.undecided")}</span>
-          <Select className="field" value={undecided} onChange={(e) => setUndecided(e.target.value as "keep" | "revoke")}>
+          <Select
+            className="field"
+            value={undecided}
+            onChange={(e) => setUndecided(e.target.value as "keep" | "revoke")}
+          >
             <option value="keep">{t("accessi.undecided.keep")}</option>
             <option value="revoke">{t("accessi.undecided.revoke")}</option>
           </Select>
@@ -218,22 +273,36 @@ function NewCampaign({ onCancel }: { onCancel: () => void }) {
         <Select className="field" value={reviewer} onChange={(e) => setReviewer(e.target.value)}>
           <option value="">{t("accessi.form.reviewerNone")}</option>
           {(members.data?.items ?? []).map((m) => (
-            <option key={m.id} value={m.id}>{m.display_name}</option>
+            <option key={m.id} value={m.id}>
+              {m.display_name}
+            </option>
           ))}
         </Select>
-        <span className="text-[12px] text-muted">{kind === "regia" ? t("accessi.form.reviewerHelpRegia") : t("accessi.form.reviewerHelpApps")}</span>
+        <span className="text-[12px] text-muted">
+          {kind === "regia" ? t("accessi.form.reviewerHelpRegia") : t("accessi.form.reviewerHelpApps")}
+        </span>
       </label>
       <label className="flex flex-col gap-1">
         <span className="label">{t("accessi.form.controls")}</span>
-        <input className="field font-mono text-[12.5px]" value={controls} onChange={(e) => setControls(e.target.value)} placeholder="GRC-12, GRC-14" />
+        <input
+          className="field font-mono text-[12.5px]"
+          value={controls}
+          onChange={(e) => setControls(e.target.value)}
+          placeholder="GRC-12, GRC-14"
+        />
         <span className="text-[12px] text-muted">{t("accessi.form.controlsHelp")}</span>
       </label>
       <ErrorNote error={create.error} />
       <div className="flex gap-2">
-        <button className="btn btn-primary" disabled={create.isPending || !title.trim() || (kind === "applications" && selected.length === 0)}>
+        <button
+          className="btn btn-primary"
+          disabled={create.isPending || !title.trim() || (kind === "applications" && selected.length === 0)}
+        >
           {t("accessi.form.create")}
         </button>
-        <button type="button" className="btn" onClick={onCancel}>{t("configurazione.common.annulla")}</button>
+        <button type="button" className="btn" onClick={onCancel}>
+          {t("configurazione.common.annulla")}
+        </button>
       </div>
     </form>
   );
@@ -250,7 +319,10 @@ function ApplicationsTab() {
       <p className="m-0 max-w-3xl text-muted">{t("accessi.apps.intro")}</p>
       <section className="flex flex-col gap-2" aria-label={t("accessi.nav.applications")}>
         {items.length === 0 && <p className="m-0 text-muted">{t("accessi.apps.empty")}</p>}
-        <div className="hidden grid-cols-[minmax(0,1fr)_7rem_12rem_10rem] gap-x-3 border-b border-hair pb-1 text-[11.5px] text-muted lg:grid" aria-hidden="true">
+        <div
+          className="hidden grid-cols-[minmax(0,1fr)_7rem_12rem_10rem] gap-x-3 border-b border-hair pb-1 text-[11.5px] text-muted lg:grid"
+          aria-hidden="true"
+        >
           <span>{t("accessi.apps.colApp")}</span>
           <span>{t("accessi.apps.colAccounts")}</span>
           <span>{t("accessi.apps.colAttention")}</span>
@@ -258,24 +330,39 @@ function ApplicationsTab() {
         </div>
         <ul className="m-0 flex list-none flex-col p-0">
           {items.map((a) => (
-            <li key={a.id} className="grid grid-cols-1 gap-x-3 gap-y-1 border-b border-hair py-2 lg:grid-cols-[minmax(0,1fr)_7rem_12rem_10rem]">
+            <li
+              key={a.id}
+              className="grid grid-cols-1 gap-x-3 gap-y-1 border-b border-hair py-2 lg:grid-cols-[minmax(0,1fr)_7rem_12rem_10rem]"
+            >
               <span className="min-w-0">
-                <Link to="/configurazione/revisioni-accessi/applicazioni/$app" params={{ app: a.key }} className="font-medium text-fg no-underline hover:underline">
+                <Link
+                  to="/configurazione/revisioni-accessi/applicazioni/$app"
+                  params={{ app: a.key }}
+                  className="font-medium text-fg no-underline hover:underline"
+                >
                   {a.title}
                 </Link>{" "}
                 <span className="font-mono text-[11.5px] text-muted">{a.key}</span>
-                <span className="block text-[12px] text-muted">{a.owner ? t("accessi.apps.owner", { name: a.owner.name }) : <NoOwner app={a} />}</span>
+                <span className="block text-[12px] text-muted">
+                  {a.owner ? t("accessi.apps.owner", { name: a.owner.name }) : <NoOwner app={a} />}
+                </span>
               </span>
               <span className="text-[12.5px] tabular">{t("accessi.apps.accounts", { count: a.accounts })}</span>
               <span className="flex flex-wrap gap-1 text-[12px]">
                 {a.suspended > 0 && <Tag tone="danger">{t("accessi.apps.suspended", { count: a.suspended })}</Tag>}
                 {a.unmatched > 0 && <Tag tone="flag">{t("accessi.apps.unmatched", { count: a.unmatched })}</Tag>}
                 {a.privileged > 0 && <Tag tone="muted">{t("accessi.apps.privileged", { count: a.privileged })}</Tag>}
-                {a.revocations_requested > 0 && <Tag tone="flag">{t("accessi.apps.requested", { count: a.revocations_requested })}</Tag>}
+                {a.revocations_requested > 0 && (
+                  <Tag tone="flag">{t("accessi.apps.requested", { count: a.revocations_requested })}</Tag>
+                )}
               </span>
               <span className="text-[12px] text-muted">
-                {a.last_import_at ? t("accessi.apps.lastImport", { date: fmtDate(a.last_import_at) }) : t("accessi.apps.neverImported")}
-                {a.last_review_at && <span className="block">{t("accessi.apps.lastReview", { date: fmtDate(a.last_review_at) })}</span>}
+                {a.last_import_at
+                  ? t("accessi.apps.lastImport", { date: fmtDate(a.last_import_at) })
+                  : t("accessi.apps.neverImported")}
+                {a.last_review_at && (
+                  <span className="block">{t("accessi.apps.lastReview", { date: fmtDate(a.last_review_at) })}</span>
+                )}
               </span>
             </li>
           ))}
@@ -297,23 +384,38 @@ function ExpiringTab() {
       {items.length === 0 && <p className="m-0 text-muted">{t("accessi.expiring.empty")}</p>}
       <ul className="m-0 flex list-none flex-col p-0" aria-label={t("accessi.nav.expiring")}>
         {items.map((x, i) => (
-          <li key={i} className="grid grid-cols-1 gap-x-3 gap-y-0.5 border-b border-hair py-2 lg:grid-cols-[minmax(0,1fr)_12rem_12rem]">
+          <li
+            key={i}
+            className="grid grid-cols-1 gap-x-3 gap-y-0.5 border-b border-hair py-2 lg:grid-cols-[minmax(0,1fr)_12rem_12rem]"
+          >
             <span className="min-w-0">
               {x.member_id ? (
-                <Link to="/configurazione/persone" search={{ tab: "membri", sel: x.member_id }} className="font-medium text-fg no-underline hover:underline">
+                <Link
+                  to="/configurazione/persone"
+                  search={{ tab: "membri", sel: x.member_id }}
+                  className="font-medium text-fg no-underline hover:underline"
+                >
                   {x.member_name || x.group_name}
                 </Link>
               ) : (
                 <span className="font-medium">{x.group_name}</span>
               )}
               <span className="block text-[12.5px] text-muted">
-                {x.kind === "member" ? t("accessi.expiring.member") : x.kind === "role" ? t("accessi.expiring.role", { role: x.role_name }) : t("accessi.expiring.group", { group: x.group_name })}
+                {x.kind === "member"
+                  ? t("accessi.expiring.member")
+                  : x.kind === "role"
+                    ? t("accessi.expiring.role", { role: x.role_name })
+                    : t("accessi.expiring.group", { group: x.group_name })}
               </span>
             </span>
             <span className={`text-[12.5px] ${x.expired ? "text-danger" : ""}`}>
-              {x.expired ? t("accessi.expiring.expired", { date: fmtDateTime(x.expires_at) }) : fmtDateTime(x.expires_at)}
+              {x.expired
+                ? t("accessi.expiring.expired", { date: fmtDateTime(x.expires_at) })
+                : fmtDateTime(x.expires_at)}
             </span>
-            <span className="text-[12px] text-muted">{x.set_by_name && t("accessi.expiring.setBy", { name: x.set_by_name })}</span>
+            <span className="text-[12px] text-muted">
+              {x.set_by_name && t("accessi.expiring.setBy", { name: x.set_by_name })}
+            </span>
           </li>
         ))}
       </ul>
@@ -337,7 +439,12 @@ function NoOwner({ app }: { app: AppSummary }) {
 function OwnerLink({ app }: { app: AppSummary }) {
   const t = useT();
   return (
-    <Link to="/e/$key" params={{ key: app.key }} className="text-accent underline" aria-label={t("ruoli.access.setOwnerLabel", { app: app.key })}>
+    <Link
+      to="/e/$key"
+      params={{ key: app.key }}
+      className="text-accent underline"
+      aria-label={t("ruoli.access.setOwnerLabel", { app: app.key })}
+    >
       {t("ruoli.access.setOwner")}
     </Link>
   );

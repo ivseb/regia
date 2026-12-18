@@ -15,18 +15,30 @@ export function useKindLabel(): (k: CreateKind) => string {
   return useCallback(
     (k) => {
       switch (k) {
-        case "request": return tn.name("business_request", tr("tastiera.kind.request"));
-        case "story": return tn.name("story", tr("tastiera.kind.story"));
-        case "task": return tn.name("task", tr("tastiera.kind.task"));
-        case "bug": return tn.name("bug", tr("tastiera.kind.bug"));
-        case "epic": return tn.name("epic", tr("tastiera.kind.epic"));
-        case "document": return tn.name("page", tr("tastiera.kind.document"));
-        case "risk": return tn.name("risk", tr("tastiera.kind.risk"));
-        case "incident": return tn.name("incident", tr("tastiera.kind.incident"));
-        case "risk_report": return tr("ondata2.b.crea.kind.risk_report");
-        case "application": return tn.name("application", tr("ondata2.b.crea.kind.application"));
-        case "test_case": return tn.name("test_case", tr("ondata2.b.crea.kind.test_case"));
-        default: return tn.name(k, k); // un tipo del lavoro creato dall'editor
+        case "request":
+          return tn.name("business_request", tr("tastiera.kind.request"));
+        case "story":
+          return tn.name("story", tr("tastiera.kind.story"));
+        case "task":
+          return tn.name("task", tr("tastiera.kind.task"));
+        case "bug":
+          return tn.name("bug", tr("tastiera.kind.bug"));
+        case "epic":
+          return tn.name("epic", tr("tastiera.kind.epic"));
+        case "document":
+          return tn.name("page", tr("tastiera.kind.document"));
+        case "risk":
+          return tn.name("risk", tr("tastiera.kind.risk"));
+        case "incident":
+          return tn.name("incident", tr("tastiera.kind.incident"));
+        case "risk_report":
+          return tr("ondata2.b.crea.kind.risk_report");
+        case "application":
+          return tn.name("application", tr("ondata2.b.crea.kind.application"));
+        case "test_case":
+          return tn.name("test_case", tr("ondata2.b.crea.kind.test_case"));
+        default:
+          return tn.name(k, k); // un tipo del lavoro creato dall'editor
       }
     },
     [tn.name],
@@ -75,7 +87,8 @@ export function usePaletteShortcut(toggle: () => void) {
   }, [toggle]);
 }
 
-export const SHORTCUT = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K";
+export const SHORTCUT =
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K";
 
 /** «g» seguito da una lettera: vai alla pagina. Il filtro per permessi e moduli è quello del menu. */
 export const GO_KEYS: { key: string; to: string; label: Key }[] = [
@@ -128,7 +141,9 @@ const ROW = "main tbody tr";
 
 /** Righe navigabili della pagina: quelle delle tabelle con almeno un collegamento. */
 function rows(): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>(ROW)].filter((r) => r.querySelector("a[href]") && r.offsetParent !== null);
+  return [...document.querySelectorAll<HTMLElement>(ROW)].filter(
+    (r) => r.querySelector("a[href]") && r.offsetParent !== null,
+  );
 }
 
 /** Riga evidenziata con j/k, se c'è ancora nella pagina. */
@@ -237,7 +252,11 @@ export function useKeyboardShortcuts(h: KeyboardHandlers, current: string | unde
         case "Enter":
         case "o":
           // Invio su un collegamento o un pulsante a fuoco fa quello che è scritto sul pulsante.
-          if (row && rowKey(row) && !(k === "Enter" && (e.target as HTMLElement).closest?.("a,button,[role=button],[role=tab],[role=option]"))) {
+          if (
+            row &&
+            rowKey(row) &&
+            !(k === "Enter" && (e.target as HTMLElement).closest?.("a,button,[role=button],[role=tab],[role=option]"))
+          ) {
             e.preventDefault();
             H.open(rowKey(row)!);
           }

@@ -13,10 +13,17 @@ async function seriousA11y(page: Page): Promise<unknown[]> {
   await page.addScriptTag({ path: axePath });
   return page.evaluate(async () => {
     // @ts-expect-error axe è globale dopo addScriptTag
-    const r = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
+    const r = await window.axe.run(document, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      resultTypes: ["violations"],
+    });
     return r.violations
       .filter((v: { impact: string }) => v.impact === "serious" || v.impact === "critical")
-      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({ id: v.id, help: v.help, targets: v.nodes.slice(0, 5).map((n) => n.target) }));
+      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({
+        id: v.id,
+        help: v.help,
+        targets: v.nodes.slice(0, 5).map((n) => n.target),
+      }));
   });
 }
 
@@ -27,7 +34,10 @@ async function enableFake(req: APIRequestContext) {
   const v = await call<{ providers: { id: string }[] }>(req, "GET", "/api/v1/ai/settings");
   for (const p of v.providers) await call(req, "DELETE", `/api/v1/ai/providers/${p.id}`);
   const p = await call<{ id: string }>(req, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Finto e2e" });
-  await call(req, "PUT", "/api/v1/ai/settings", { enabled: true, deep: { provider_id: p.id, model: "finto-approfondito" } });
+  await call(req, "PUT", "/api/v1/ai/settings", {
+    enabled: true,
+    deep: { provider_id: p.id, model: "finto-approfondito" },
+  });
 }
 
 /** Trattiene le domande all'assistente finché non si chiama il rilascio restituito. */
@@ -58,7 +68,10 @@ test.describe("AI: invio della domanda nel pannello", () => {
     await login(page, "admin", TENANT);
     await enableFake(page.request);
     const title = uniq("Archivio fotografico");
-    const el = await call<{ key: string }>(page.request, "POST", "/api/v1/demand/requests", { title, description: "Testo." });
+    const el = await call<{ key: string }>(page.request, "POST", "/api/v1/demand/requests", {
+      title,
+      description: "Testo.",
+    });
     const release = await holdAsk(page);
     await page.goto("/da-fare");
     await mostraTutteDaFare(page);
@@ -100,7 +113,11 @@ test.describe("AI: invio della domanda nel pannello", () => {
     await login(page, "admin", TENANT);
     await enableFake(page.request);
     await page.route("**/api/v1/ai/ask", (route) =>
-      route.fulfill({ status: 503, contentType: "application/problem+json", body: JSON.stringify({ status: 503, code: "ai.provider_down", detail: "fornitore non raggiungibile" }) }),
+      route.fulfill({
+        status: 503,
+        contentType: "application/problem+json",
+        body: JSON.stringify({ status: 503, code: "ai.provider_down", detail: "fornitore non raggiungibile" }),
+      }),
     );
     await page.goto("/da-fare");
     await mostraTutteDaFare(page);

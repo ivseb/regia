@@ -28,7 +28,7 @@ export default {
   "configurazione.automazioni.filtro.applied": "Applied",
   "configurazione.automazioni.filtro.not_applied": "Not applied",
   "configurazione.automazioni.filtro.error": "Errors",
-  "configurazione.automazioni.periodo": { "one": "Last day", "other": "Last {count} days" },
+  "configurazione.automazioni.periodo": { one: "Last day", other: "Last {count} days" },
   "configurazione.automazioni.periodoSempre": "Always",
   "configurazione.automazioni.vuoto": "No runs with these filters.",
   "configurazione.automazioni.altre": "Show more runs",
@@ -39,6 +39,7 @@ export default {
   "configurazione.automazioni.causataDa": "caused by {name}",
   "configurazione.automazioni.quando": "when {event}",
   "configurazione.automazioni.occorrenza": "occurrence of {date}",
-  "configurazione.automazioni.linkPrima": "The runs of the rules, with their outcome, and the settings of the timed rounds are in",
+  "configurazione.automazioni.linkPrima":
+    "The runs of the rules, with their outcome, and the settings of the timed rounds are in",
   "configurazione.automazioni.link": "Automations",
 } satisfies Translation<typeof it>;

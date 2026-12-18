@@ -17,8 +17,15 @@ async function read(
   const base = "/api/v1/ai/ocr/" + encodeURIComponent(tenant);
   // Finish receiving the job ID even if the user closed the panel during upload.
   // This lets us release the job immediately. The reader also reaps abandoned jobs.
-  const start = await fetch(base, { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream" } });
-  if (!start.ok) throw Error(start.status === 429 ? "busy" : start.status === 413 ? "size" : start.status === 415 ? "invalid" : "offline");
+  const start = await fetch(base, {
+    method: "POST",
+    body: file,
+    headers: { "Content-Type": "application/octet-stream" },
+  });
+  if (!start.ok)
+    throw Error(
+      start.status === 429 ? "busy" : start.status === 413 ? "size" : start.status === 415 ? "invalid" : "offline",
+    );
   const { id } = await start.json();
   if (typeof id !== "string" || !/^[a-f0-9]{32}$/.test(id)) throw Error("offline");
   const url = base + "/" + id;
@@ -90,14 +97,20 @@ export function BriefScan({ tenant, file, word, busy, onClose, onUse }: Props) {
           }
         }
       } else {
-        result.push(...await read(tenant, file, c.signal, update));
+        result.push(...(await read(tenant, file, c.signal, update)));
       }
       if (c.signal.aborted) return;
       setPages(result);
-      select(Math.max(0, result.findIndex((p) => p.check)));
+      select(
+        Math.max(
+          0,
+          result.findIndex((p) => p.check),
+        ),
+      );
     } catch (e) {
       const code = e instanceof Error ? e.message : "";
-      if (!c.signal.aborted) fail(code === "size" || code === "busy" || code === "invalid" || code === "empty" ? code : "offline");
+      if (!c.signal.aborted)
+        fail(code === "size" || code === "busy" || code === "invalid" || code === "empty" ? code : "offline");
     } finally {
       controller.current = null;
       update(undefined);
@@ -118,8 +131,15 @@ export function BriefScan({ tenant, file, word, busy, onClose, onUse }: Props) {
           lines.push(...imageLines);
         }
         if (lines.reduce((n, l) => n + l.text.length, 0) > 600000) throw Error("size");
-        onUse({ ...base, lines, tables: base.tables + doc.tables,
-          media: base.media - pages.filter((p) => p.text.trim()).length }, ids);
+        onUse(
+          {
+            ...base,
+            lines,
+            tables: base.tables + doc.tables,
+            media: base.media - pages.filter((p) => p.text.trim()).length,
+          },
+          ids,
+        );
       } else onUse(doc);
     } catch {
       fail("size");
@@ -133,27 +153,40 @@ export function BriefScan({ tenant, file, word, busy, onClose, onUse }: Props) {
           {t("lavoro.br.scan.cancel")}
         </button>
       </div>
-      {failure && <div role="alert" className="text-flag">{t(`lavoro.br.scan.${failure}`)}</div>}
+      {failure && (
+        <div role="alert" className="text-flag">
+          {t(`lavoro.br.scan.${failure}`)}
+        </div>
+      )}
       {progress ? (
         <div role="status" className="flex flex-col gap-2">
-          {progress.total ? t(word ? "lavoro.br.scan.processing" : "lavoro.br.scan.progress", progress) : t("lavoro.br.scan.starting")}
+          {progress.total
+            ? t(word ? "lavoro.br.scan.processing" : "lavoro.br.scan.progress", progress)
+            : t("lavoro.br.scan.starting")}
           <progress className="w-full" max={progress.total || 1} value={progress.total ? progress.done : undefined} />
         </div>
       ) : current ? (
         <>
           <div className="rounded-lg border border-hair bg-sel p-3">
-            <strong>{t(word ? "lavoro.br.scan.wordSummary" : "lavoro.br.scan.summary", {
-              total: pages.length, n: pages.filter((p) => p.ocr && p.text.trim()).length, tables: pages.reduce((n, p) => n + p.tables, 0),
-            })}</strong>
+            <strong>
+              {t(word ? "lavoro.br.scan.wordSummary" : "lavoro.br.scan.summary", {
+                total: pages.length,
+                n: pages.filter((p) => p.ocr && p.text.trim()).length,
+                tables: pages.reduce((n, p) => n + p.tables, 0),
+              })}
+            </strong>
             <p className="mb-0 mt-1 text-muted">{t("lavoro.br.scan.hint")}</p>
           </div>
           {pages.length > 1 && (
             <label className="font-semibold">
               {t(word ? "lavoro.br.scan.picture" : "lavoro.br.scan.page")}
               <Select className="field mt-1" value={String(index)} onChange={(e) => select(Number(e.target.value))}>
-                {pages.map((p, i) => <option key={i} value={String(i)}>
-                  {(p.name || t(p.ocr ? "lavoro.br.scan.image" : "lavoro.br.scan.native", { n: i + 1 })) + (p.check ? t("lavoro.br.scan.flag") : "")}
-                </option>)}
+                {pages.map((p, i) => (
+                  <option key={i} value={String(i)}>
+                    {(p.name || t(p.ocr ? "lavoro.br.scan.image" : "lavoro.br.scan.native", { n: i + 1 })) +
+                      (p.check ? t("lavoro.br.scan.flag") : "")}
+                  </option>
+                ))}
               </Select>
             </label>
           )}
@@ -161,15 +194,25 @@ export function BriefScan({ tenant, file, word, busy, onClose, onUse }: Props) {
           {current.check && <div className="font-semibold text-flag">{t("lavoro.br.scan.review")}</div>}
           <label className="font-semibold">
             {t(word ? "lavoro.br.scan.wordEdit" : "lavoro.br.scan.edit")}
-            <textarea className="field mt-1 min-h-44 font-normal" value={current.text} disabled={busy}
+            <textarea
+              className="field mt-1 min-h-44 font-normal"
+              value={current.text}
+              disabled={busy}
               onChange={(e) => {
                 const text = e.target.value;
-                setPages(pages.map((p, i) => i === index ? { ...p, text } : p));
+                setPages(pages.map((p, i) => (i === index ? { ...p, text } : p)));
                 fail(undefined);
-              }} />
+              }}
+            />
           </label>
-          <button type="button" className="btn btn-primary self-start" disabled={busy || (!word?.doc.lines.length && !pages.some((p) => p.text.trim()))}
-            onClick={apply}>{t("lavoro.br.scan.use")}</button>
+          <button
+            type="button"
+            className="btn btn-primary self-start"
+            disabled={busy || (!word?.doc.lines.length && !pages.some((p) => p.text.trim()))}
+            onClick={apply}
+          >
+            {t("lavoro.br.scan.use")}
+          </button>
         </>
       ) : word ? (
         <>
@@ -177,11 +220,20 @@ export function BriefScan({ tenant, file, word, busy, onClose, onUse }: Props) {
           {!!word.images.length && (
             <div className="grid max-h-80 grid-cols-2 gap-2 overflow-auto sm:grid-cols-3 lg:grid-cols-4">
               {word.images.map((image) => (
-                <label key={image.name} className="min-w-0 cursor-pointer rounded-lg border border-hair p-2 has-checked:border-accent has-checked:bg-sel">
+                <label
+                  key={image.name}
+                  className="min-w-0 cursor-pointer rounded-lg border border-hair p-2 has-checked:border-accent has-checked:bg-sel"
+                >
                   <Thumb file={image} />
-                  <input type="checkbox" className="me-2" checked={selected.includes(image)}
+                  <input
+                    type="checkbox"
+                    className="me-2"
+                    checked={selected.includes(image)}
                     disabled={selected.length >= 6 && !selected.includes(image)}
-                    onChange={(e) => choose(e.target.checked ? [...selected, image] : selected.filter((item) => item !== image))} />
+                    onChange={(e) =>
+                      choose(e.target.checked ? [...selected, image] : selected.filter((item) => item !== image))
+                    }
+                  />
                   {image.name}
                 </label>
               ))}
@@ -203,7 +255,9 @@ export function BriefScan({ tenant, file, word, busy, onClose, onUse }: Props) {
       ) : (
         <>
           <p className="m-0 text-muted">{t("lavoro.br.scan.notice")}</p>
-          <button type="button" className="btn btn-primary self-start" onClick={start}>{t("lavoro.br.scan.start")}</button>
+          <button type="button" className="btn btn-primary self-start" onClick={start}>
+            {t("lavoro.br.scan.start")}
+          </button>
         </>
       )}
     </div>

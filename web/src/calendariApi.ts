@@ -48,7 +48,13 @@ export function toInput(c: CalendarInput): CalendarInput {
     country: c.country,
     national: c.national,
     week: [...c.week].sort((a, b) => a - b),
-    days: c.days.map((d) => ({ kind: d.kind, name: d.name.trim(), from: d.from, to: d.to || d.from, yearly: d.yearly })),
+    days: c.days.map((d) => ({
+      kind: d.kind,
+      name: d.name.trim(),
+      from: d.from,
+      to: d.to || d.from,
+      yearly: d.yearly,
+    })),
     links: c.links.map((l) => ({ kind: l.kind, id: l.id })),
   };
 }
@@ -58,5 +64,6 @@ export const calendariApi = {
   create: (c: CalendarInput) => call<CalendarDef>("POST", "/calendars", toInput(c)),
   save: (id: string, c: CalendarInput) => call<CalendarDef>("PUT", `/calendars/${encodeURIComponent(id)}`, toInput(c)),
   remove: (id: string) => call<void>("DELETE", `/calendars/${encodeURIComponent(id)}`),
-  preview: (c: CalendarInput, month: string) => call<MonthPreview>("POST", "/calendars/preview", { calendar: toInput(c), month }),
+  preview: (c: CalendarInput, month: string) =>
+    call<MonthPreview>("POST", "/calendars/preview", { calendar: toInput(c), month }),
 };

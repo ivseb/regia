@@ -22,7 +22,17 @@ export function QR({ setup }: { setup: MfaSetup }) {
   );
 }
 
-export function CodeField({ value, onChange, recovery, autoFocus }: { value: string; onChange: (v: string) => void; recovery?: boolean; autoFocus?: boolean }) {
+export function CodeField({
+  value,
+  onChange,
+  recovery,
+  autoFocus,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  recovery?: boolean;
+  autoFocus?: boolean;
+}) {
   const t = useT();
   return (
     <label className="flex flex-col gap-1.5">

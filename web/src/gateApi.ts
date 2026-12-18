@@ -8,7 +8,17 @@ import { tr } from "./i18n/core";
 const q = encodeURIComponent;
 
 export type GateResult = "pass" | "warn" | "fail";
-export type RuleKind = "requirements" | "vulnerabilities" | "change_approved" | "window" | "checks" | "tests" | "code_quality" | "acceptance" | "security_test" | "condition";
+export type RuleKind =
+  | "requirements"
+  | "vulnerabilities"
+  | "change_approved"
+  | "window"
+  | "checks"
+  | "tests"
+  | "code_quality"
+  | "acceptance"
+  | "security_test"
+  | "condition";
 
 export type GateRule = {
   id: string;
@@ -54,12 +64,15 @@ const SEVERITIES: DefectsSeverity[] = ["", "critical", "high", "medium", "low"];
 /** I parametri della regola tests completi (il server legge una chiave mancante come zero): i mancanti o sbagliati prendono il predefinito. */
 export function testsParams(p: Record<string, unknown> | undefined): TestsParams {
   const v = p ?? {};
-  const int = (x: unknown, d: number, max: number) => (typeof x === "number" && Number.isInteger(x) && x >= 0 && x <= max ? x : d);
+  const int = (x: unknown, d: number, max: number) =>
+    typeof x === "number" && Number.isInteger(x) && x >= 0 && x <= max ? x : d;
   return {
     max_failed: int(v.max_failed, TESTS_DEFAULTS.max_failed, 100000),
     max_blocked: v.max_blocked === null || v.max_blocked === undefined ? null : int(v.max_blocked, 0, 100000),
     min_executed_pct: int(v.min_executed_pct, TESTS_DEFAULTS.min_executed_pct, 100),
-    defects_severity: SEVERITIES.includes(v.defects_severity as DefectsSeverity) ? (v.defects_severity as DefectsSeverity) : TESTS_DEFAULTS.defects_severity,
+    defects_severity: SEVERITIES.includes(v.defects_severity as DefectsSeverity)
+      ? (v.defects_severity as DefectsSeverity)
+      : TESTS_DEFAULTS.defects_severity,
     max_open_defects: int(v.max_open_defects, TESTS_DEFAULTS.max_open_defects, 100000),
     require_results: typeof v.require_results === "boolean" ? v.require_results : TESTS_DEFAULTS.require_results,
   };
@@ -79,7 +92,10 @@ export function qualityParams(p: Record<string, unknown> | undefined): QualityPa
   const days = v.max_age_days;
   return {
     require_analysis: typeof v.require_analysis === "boolean" ? v.require_analysis : QUALITY_DEFAULTS.require_analysis,
-    max_age_days: typeof days === "number" && Number.isInteger(days) && days >= 0 && days <= 3650 ? days : QUALITY_DEFAULTS.max_age_days,
+    max_age_days:
+      typeof days === "number" && Number.isInteger(days) && days >= 0 && days <= 3650
+        ? days
+        : QUALITY_DEFAULTS.max_age_days,
   };
 }
 
@@ -144,7 +160,7 @@ export type OverrideView = {
 
 export type DecisionView = {
   history?: { older: number; prior_failed: boolean };
-  artifact_digest?:string;
+  artifact_digest?: string;
   id: string;
   application: GateRef;
   request?: GateRef;
@@ -216,7 +232,13 @@ export type GatePanel = {
 };
 
 export type GateApprover = { member?: string; role?: string; name?: string };
-export type EvidenceMapItem = { source: string; control: string; control_title?: string; valid_days: number | null; production_only: boolean };
+export type EvidenceMapItem = {
+  source: string;
+  control: string;
+  control_title?: string;
+  valid_days: number | null;
+  production_only: boolean;
+};
 export type EvidenceConfig = {
   items: EvidenceMapItem[];
   controls: { key: string; title: string }[];
@@ -256,18 +278,34 @@ export type GatePolicyVersion = {
 };
 
 /** Una versione di cui si chiede lo stato del gate di produzione (pagine «Rilasci»). */
-export type ReleaseGateItem = { check_id: string; application: string; service?: string; version: string; change?: string; environment?: string; installed?: boolean };
+export type ReleaseGateItem = {
+  check_id: string;
+  application: string;
+  service?: string;
+  version: string;
+  change?: string;
+  environment?: string;
+  installed?: boolean;
+};
 /** Come si è andati avanti senza il via libera pieno: un override, il gate in avviso, la pipeline che non ha atteso. */
-export type GateAccepted = { how: "override" | "warn" | "ignored" | "no_decision"; by?: string; approved_by?: string[]; at?: string; reason?: string };
+export type GateAccepted = {
+  how: "override" | "warn" | "ignored" | "no_decision";
+  by?: string;
+  approved_by?: string[];
+  at?: string;
+  reason?: string;
+};
 /** La decisione registrata per una versione già installata: che cosa rispose il gate, per quale change, quando. */
 export type GateRecorded = { outcome: GateResult; overridden?: boolean; change?: string; at: string };
-export type ReleaseGateReply = ReleaseGate | {
-  check_id: string;
-  check_status: "unavailable" | "no_policy";
-  installed: boolean;
-  version: string;
-  environment: string;
-};
+export type ReleaseGateReply =
+  | ReleaseGate
+  | {
+      check_id: string;
+      check_status: "unavailable" | "no_policy";
+      installed: boolean;
+      version: string;
+      environment: string;
+    };
 export type ReleaseGate = {
   check_id: string;
   check_status: "evaluated";
@@ -302,26 +340,47 @@ export type PreviewInput = {
 };
 
 /** La domanda di una simulazione, da cui si può chiedere l'override (il server ne registra la decisione). */
-export type ProvaInput = { application: string; environment: string; version?: string; change?: string; request?: string; at?: string };
+export type ProvaInput = {
+  application: string;
+  environment: string;
+  version?: string;
+  change?: string;
+  request?: string;
+  at?: string;
+};
 
 export const gateApi = {
   config: () => call<GateConfig>("GET", "/devsecops/gate/config"),
-  panel: (ref: string, offset = 0, overrides = 0) => call<GatePanel>("GET", `/devsecops/elements/${q(ref)}/gate?offset=${offset}&override_offset=${overrides}`),
-  decisions: (p: { offset?:number; leader?: string; result?: string; limit?: number; change?: string } = {}) => {
+  panel: (ref: string, offset = 0, overrides = 0) =>
+    call<GatePanel>("GET", `/devsecops/elements/${q(ref)}/gate?offset=${offset}&override_offset=${overrides}`),
+  decisions: (p: { offset?: number; leader?: string; result?: string; limit?: number; change?: string } = {}) => {
     const s = new URLSearchParams();
-    if (p.offset != null) { s.set("view", p.leader ? "history" : "summary"); s.set("offset",String(p.offset)); }
+    if (p.offset != null) {
+      s.set("view", p.leader ? "history" : "summary");
+      s.set("offset", String(p.offset));
+    }
     if (p.leader) s.set("leader", p.leader);
     if (p.result) s.set("result", p.result);
     if (p.change) s.set("change", p.change);
     if (p.limit) s.set("limit", String(p.limit));
-    return call<{ items: DecisionView[]; page?:{total:number;blocks:number} }>("GET", `/devsecops/gate/decisions${s.size ? "?" + s : ""}`);
+    return call<{ items: DecisionView[]; page?: { total: number; blocks: number } }>(
+      "GET",
+      `/devsecops/gate/decisions${s.size ? "?" + s : ""}`,
+    );
   },
-  savePolicy: (env: string, p: Omit<GatePolicy, "environment">) => call<GatePolicy>("PUT", `/devsecops/gate/policies/${q(env)}`, p),
-  policyHistory: (env: string, page: WindowParams) => call<{ items: GatePolicyVersion[]; page: { total: number } }>("GET", `/devsecops/gate/policies/${q(env)}/history?${historyQuery(page)}`),
+  savePolicy: (env: string, p: Omit<GatePolicy, "environment">) =>
+    call<GatePolicy>("PUT", `/devsecops/gate/policies/${q(env)}`, p),
+  policyHistory: (env: string, page: WindowParams) =>
+    call<{ items: GatePolicyVersion[]; page: { total: number } }>(
+      "GET",
+      `/devsecops/gate/policies/${q(env)}/history?${historyQuery(page)}`,
+    ),
   deletePolicy: (env: string) => call<void>("DELETE", `/devsecops/gate/policies/${q(env)}`),
-  saveApprovers: (approvers: GateApprover[]) => call<{ approvers: GateApprover[] }>("PUT", "/devsecops/gate/approvers", { approvers }),
+  saveApprovers: (approvers: GateApprover[]) =>
+    call<{ approvers: GateApprover[] }>("PUT", "/devsecops/gate/approvers", { approvers }),
   saveEvidenceMap: (items: EvidenceMapItem[]) => call<EvidenceConfig>("PUT", "/devsecops/gate/evidence-map", { items }),
-  releaseGates: (items: ReleaseGateItem[]) => call<{ items: ReleaseGateReply[]; can_configure: boolean }>("POST", "/devsecops/gate/release", { items }),
+  releaseGates: (items: ReleaseGateItem[]) =>
+    call<{ items: ReleaseGateReply[]; can_configure: boolean }>("POST", "/devsecops/gate/release", { items }),
   preview: (p: PreviewInput) => call<GateOutcome>("POST", "/devsecops/gate/preview", p),
   requestOverride: (decision: string, reason: string, hours?: number) =>
     call<OverrideView>("POST", "/devsecops/gate/overrides", { decision, reason, hours }),
@@ -332,38 +391,108 @@ export const gateApi = {
 };
 
 export const RULE_NAMES: Record<RuleKind, string> = {
-  get requirements() { return tr("governance.gateapi.requisiti_di_progetto"); },
-  get vulnerabilities() { return tr("governance.vulnerabilities.vulnerabilita"); },
-  get change_approved() { return tr("governance.gateapi.change_approvato"); },
-  get window() { return tr("governance.gateapi.finestra_di_rilascio"); },
-  get checks() { return tr("governance.gateapi.controlli_della_pipeline"); },
-  get tests() { return tr("altro.alm.gate.name"); },
-  get code_quality() { return tr("altro.sonar.gate.name"); },
-  get acceptance() { return tr("test.gate.name"); },
-  get security_test() { return tr("governance.gateapi.test_di_sicurezza"); },
-  get condition() { return tr("governance.gateapi.condizione_libera"); },
+  get requirements() {
+    return tr("governance.gateapi.requisiti_di_progetto");
+  },
+  get vulnerabilities() {
+    return tr("governance.vulnerabilities.vulnerabilita");
+  },
+  get change_approved() {
+    return tr("governance.gateapi.change_approvato");
+  },
+  get window() {
+    return tr("governance.gateapi.finestra_di_rilascio");
+  },
+  get checks() {
+    return tr("governance.gateapi.controlli_della_pipeline");
+  },
+  get tests() {
+    return tr("altro.alm.gate.name");
+  },
+  get code_quality() {
+    return tr("altro.sonar.gate.name");
+  },
+  get acceptance() {
+    return tr("test.gate.name");
+  },
+  get security_test() {
+    return tr("governance.gateapi.test_di_sicurezza");
+  },
+  get condition() {
+    return tr("governance.gateapi.condizione_libera");
+  },
 };
 
 export const RULE_HELP: Record<RuleKind, string> = {
-  get requirements() { return tr("governance.gateapi.ogni_requisito_applicabile_all_applicazione"); },
-  get vulnerabilities() { return tr("governance.gateapi.nessuna_cve_oltre_la_soglia"); },
-  get change_approved() { return tr("governance.gateapi.la_richiesta_collegata_al_change"); },
-  get window() { return tr("governance.gateapi.si_rilascia_solo_nei_giorni"); },
-  get checks() { return tr("governance.gateapi.i_controlli_scelti_sono_superati"); },
-  get tests() { return tr("altro.alm.gate.help"); },
-  get code_quality() { return tr("altro.sonar.gate.help"); },
-  get acceptance() { return tr("test.gate.help"); },
-  get security_test() { return tr("governance.gateapi.test_di_sicurezza_aiuto"); },
-  get condition() { return tr("governance.gateapi.una_condizione_sui_dati_dell"); },
+  get requirements() {
+    return tr("governance.gateapi.ogni_requisito_applicabile_all_applicazione");
+  },
+  get vulnerabilities() {
+    return tr("governance.gateapi.nessuna_cve_oltre_la_soglia");
+  },
+  get change_approved() {
+    return tr("governance.gateapi.la_richiesta_collegata_al_change");
+  },
+  get window() {
+    return tr("governance.gateapi.si_rilascia_solo_nei_giorni");
+  },
+  get checks() {
+    return tr("governance.gateapi.i_controlli_scelti_sono_superati");
+  },
+  get tests() {
+    return tr("altro.alm.gate.help");
+  },
+  get code_quality() {
+    return tr("altro.sonar.gate.help");
+  },
+  get acceptance() {
+    return tr("test.gate.help");
+  },
+  get security_test() {
+    return tr("governance.gateapi.test_di_sicurezza_aiuto");
+  },
+  get condition() {
+    return tr("governance.gateapi.una_condizione_sui_dati_dell");
+  },
 };
 
 /** Nome leggibile di un controllo della pipeline (gli stessi della politica); i nomi sconosciuti restano com'sono. */
 const CHECK_LABELS: Record<string, string> = {
-  get test() { return tr("governance.gateapi.test_automatici"); }, get tests() { return tr("governance.gateapi.test_automatici"); }, get unit() { return tr("governance.gateapi.test_automatici"); },
-  get lint() { return tr("governance.gateapi.qualita_del_codice"); },
-  get secrets() { return tr("governance.gateapi.segreti_nel_codice"); },
-  get dependencies() { return tr("governance.gateapi.dipendenze_vulnerabili"); }, get cves() { return tr("governance.gateapi.dipendenze_vulnerabili"); }, get cve() { return tr("governance.gateapi.dipendenze_vulnerabili"); }, get sca() { return tr("governance.gateapi.dipendenze_vulnerabili"); },
-  get sast() { return tr("governance.gateapi.analisi_statica_della_sicurezza"); },
-  get image() { return tr("governance.gateapi.immagine_del_container"); }, get container() { return tr("governance.gateapi.immagine_del_container"); },
+  get test() {
+    return tr("governance.gateapi.test_automatici");
+  },
+  get tests() {
+    return tr("governance.gateapi.test_automatici");
+  },
+  get unit() {
+    return tr("governance.gateapi.test_automatici");
+  },
+  get lint() {
+    return tr("governance.gateapi.qualita_del_codice");
+  },
+  get secrets() {
+    return tr("governance.gateapi.segreti_nel_codice");
+  },
+  get dependencies() {
+    return tr("governance.gateapi.dipendenze_vulnerabili");
+  },
+  get cves() {
+    return tr("governance.gateapi.dipendenze_vulnerabili");
+  },
+  get cve() {
+    return tr("governance.gateapi.dipendenze_vulnerabili");
+  },
+  get sca() {
+    return tr("governance.gateapi.dipendenze_vulnerabili");
+  },
+  get sast() {
+    return tr("governance.gateapi.analisi_statica_della_sicurezza");
+  },
+  get image() {
+    return tr("governance.gateapi.immagine_del_container");
+  },
+  get container() {
+    return tr("governance.gateapi.immagine_del_container");
+  },
 };
 export const checkLabel = (name: string): string => CHECK_LABELS[name.toLowerCase()] ?? name;

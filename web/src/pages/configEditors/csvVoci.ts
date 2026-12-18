@@ -55,7 +55,13 @@ export function csvToItems(src: string): CsvRow[] {
     const item: CatalogItem = { key, title, verification: { method: method === "evidence" ? "evidence" : "manual" } };
     if (get("text")) item.text = get("text");
     if (get("category")) item.category = get("category");
-    const error = !key ? "key" : !title ? "title" : method && method !== "manual" && method !== "evidence" ? "method" : undefined;
+    const error = !key
+      ? "key"
+      : !title
+        ? "title"
+        : method && method !== "manual" && method !== "evidence"
+          ? "method"
+          : undefined;
     return { line: i + (hasHead ? 2 : 1), item, error };
   });
 }
@@ -82,7 +88,13 @@ export function mergeItems(items: CatalogItem[], rows: CsvRow[]): CatalogItem[] 
       continue;
     }
     const cur = out[at];
-    out[at] = { ...cur, title: item.title, text: item.text ?? cur.text, category: item.category ?? cur.category, verification: { ...cur.verification, method: item.verification.method } };
+    out[at] = {
+      ...cur,
+      title: item.title,
+      text: item.text ?? cur.text,
+      category: item.category ?? cur.category,
+      verification: { ...cur.verification, method: item.verification.method },
+    };
   }
   return out;
 }

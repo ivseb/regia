@@ -24,24 +24,44 @@ function CampaignState({ c }: { c: Campaign }) {
   return <span className="label text-accent">{tr("knowledge.readings.active")}</span>;
 }
 
-const READER_KEY = { confirmed: "knowledge.readings.reader.confirmed", pending: "knowledge.readings.reader.pending", outdated: "knowledge.readings.reader.outdated" } as const;
+const READER_KEY = {
+  confirmed: "knowledge.readings.reader.confirmed",
+  pending: "knowledge.readings.reader.pending",
+  outdated: "knowledge.readings.reader.outdated",
+} as const;
 
 /** In testa al documento: una riga che rimanda alla conferma di lettura, che sta sotto il testo. */
 export function ReadingsNotice({ pageKey }: { pageKey: string }) {
   const tr = useT();
-  const q = useQuery({ queryKey: ["kb", "readings", pageKey], queryFn: () => kb.readings(pageKey), refetchInterval: 60_000 });
-  const mine = (q.data?.items ?? []).filter((c) => c.status === "active" && (c.my_state === "pending" || c.my_state === "outdated"));
+  const q = useQuery({
+    queryKey: ["kb", "readings", pageKey],
+    queryFn: () => kb.readings(pageKey),
+    refetchInterval: 60_000,
+  });
+  const mine = (q.data?.items ?? []).filter(
+    (c) => c.status === "active" && (c.my_state === "pending" || c.my_state === "outdated"),
+  );
   if (mine.length === 0) return null;
   return (
     <p role="status" className="m-0 border-l-2 border-flag pl-3 text-[13px]">
       <span className="font-semibold">{tr("knowledge.readings.mustConfirm")}</span>{" "}
-      <a href="#letture" className="text-accent underline">{tr("knowledge.readings.goConfirm")}</a>
+      <a href="#letture" className="text-accent underline">
+        {tr("knowledge.readings.goConfirm")}
+      </a>
     </p>
   );
 }
 
 /** Sezione «Conferma di lettura» di un documento controllato. */
-export function ReadingsSection({ d, showingVersion, onShowVersion }: { d: PageDetail; showingVersion: number; onShowVersion: (v: number) => void }) {
+export function ReadingsSection({
+  d,
+  showingVersion,
+  onShowVersion,
+}: {
+  d: PageDetail;
+  showingVersion: number;
+  onShowVersion: (v: number) => void;
+}) {
   const tr = useT();
   const key = d.page.key;
   const qc = useQueryClient();
@@ -58,7 +78,12 @@ export function ReadingsSection({ d, showingVersion, onShowVersion }: { d: PageD
   if (r.items.length === 0 && !r.can_manage) return null;
   const canNew = r.can_manage && d.page.controlled;
   return (
-    <section ref={anchor} aria-label={tr("knowledge.readings.title")} id="letture" className="flex flex-col gap-3 border-b border-hair pb-4">
+    <section
+      ref={anchor}
+      aria-label={tr("knowledge.readings.title")}
+      id="letture"
+      className="flex flex-col gap-3 border-b border-hair pb-4"
+    >
       <SectionTitle
         aside={
           canNew && (
@@ -73,22 +98,35 @@ export function ReadingsSection({ d, showingVersion, onShowVersion }: { d: PageD
       {mine.map((c) => (
         <MyConfirm key={c.id} c={c} showingVersion={showingVersion} onShowVersion={onShowVersion} onDone={set} />
       ))}
-      {r.items.length === 0 && (
-        <p className="m-0 text-[13px] text-muted">
-          {tr("knowledge.readings.empty")}
-        </p>
-      )}
+      {r.items.length === 0 && <p className="m-0 text-[13px] text-muted">{tr("knowledge.readings.empty")}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
         {r.items.map((c) => (
           <CampaignItem key={c.id} c={c} canManage={r.can_manage} onChange={set} onEdit={() => setDialog(c)} />
         ))}
       </ul>
-      {dialog && <CampaignDialog d={d} campaign={dialog === "new" ? undefined : dialog} onClose={() => setDialog(null)} onSaved={set} />}
+      {dialog && (
+        <CampaignDialog
+          d={d}
+          campaign={dialog === "new" ? undefined : dialog}
+          onClose={() => setDialog(null)}
+          onSaved={set}
+        />
+      )}
     </section>
   );
 }
 
-function MyConfirm({ c, showingVersion, onShowVersion, onDone }: { c: Campaign; showingVersion: number; onShowVersion: (v: number) => void; onDone: (r: Readings) => void }) {
+function MyConfirm({
+  c,
+  showingVersion,
+  onShowVersion,
+  onDone,
+}: {
+  c: Campaign;
+  showingVersion: number;
+  onShowVersion: (v: number) => void;
+  onDone: (r: Readings) => void;
+}) {
   const tr = useT();
   const confirm = useMutation({ mutationFn: () => kb.confirmReading(c.id, c.version), onSuccess: onDone });
   const sameVersion = showingVersion === c.version;
@@ -96,8 +134,15 @@ function MyConfirm({ c, showingVersion, onShowVersion, onDone }: { c: Campaign; 
     <div role="status" className="flex flex-col gap-2 border-l-2 border-flag bg-sel/40 p-3">
       <p className="m-0 text-[13.5px]">
         <span className="font-semibold">{tr("knowledge.readings.mustConfirmVersion", { version: c.version })}</span>
-        {c.due_date ? <> {tr("knowledge.readings.dueBy")} <span className={c.overdue ? "font-semibold text-danger" : "font-semibold"}>{fmt(c.due_date)}</span></> : null}
-        {c.my_state === "outdated" ? <span className="text-muted"> · {tr("knowledge.readings.readOlder")}</span> : null}.
+        {c.due_date ? (
+          <>
+            {" "}
+            {tr("knowledge.readings.dueBy")}{" "}
+            <span className={c.overdue ? "font-semibold text-danger" : "font-semibold"}>{fmt(c.due_date)}</span>
+          </>
+        ) : null}
+        {c.my_state === "outdated" ? <span className="text-muted"> · {tr("knowledge.readings.readOlder")}</span> : null}
+        .
       </p>
       <div className="flex flex-wrap items-center gap-3">
         {sameVersion ? (
@@ -110,7 +155,9 @@ function MyConfirm({ c, showingVersion, onShowVersion, onDone }: { c: Campaign; 
           </button>
         )}
         <span className="text-[12px] text-muted">
-          {sameVersion ? tr("knowledge.readings.willRecord", { version: c.version }) : tr("knowledge.readings.readingOther", { shown: showingVersion, version: c.version })}
+          {sameVersion
+            ? tr("knowledge.readings.willRecord", { version: c.version })
+            : tr("knowledge.readings.readingOther", { shown: showingVersion, version: c.version })}
         </span>
       </div>
       <ErrorNote error={confirm.error} />
@@ -118,11 +165,24 @@ function MyConfirm({ c, showingVersion, onShowVersion, onDone }: { c: Campaign; 
   );
 }
 
-function CampaignItem({ c, canManage, onChange, onEdit }: { c: Campaign; canManage: boolean; onChange: (r: Readings) => void; onEdit: () => void }) {
+function CampaignItem({
+  c,
+  canManage,
+  onChange,
+  onEdit,
+}: {
+  c: Campaign;
+  canManage: boolean;
+  onChange: (r: Readings) => void;
+  onEdit: () => void;
+}) {
   const tr = useT();
   const [people, setPeople] = useState(false);
   const remind = useMutation({ mutationFn: () => kb.remindReading(c.id), onSuccess: onChange });
-  const status = useMutation({ mutationFn: () => kb.updateReading(c.id, { status: c.status === "active" ? "closed" : "active" }), onSuccess: onChange });
+  const status = useMutation({
+    mutationFn: () => kb.updateReading(c.id, { status: c.status === "active" ? "closed" : "active" }),
+    onSuccess: onChange,
+  });
   const pct = c.total ? Math.round((c.confirmed * 100) / c.total) : 0;
   const missing = c.total - c.confirmed;
   return (
@@ -131,13 +191,23 @@ function CampaignItem({ c, canManage, onChange, onEdit }: { c: Campaign; canMana
         <span className="font-semibold">{c.name}</span>
         <CampaignState c={c} />
         <span className="font-mono text-[12px] text-muted">v{c.version}</span>
-        {c.due_date && <span className={`text-[12.5px] ${c.overdue ? "font-semibold text-danger" : "text-muted"}`}>{tr("knowledge.readings.dueOn", { date: fmt(c.due_date) })}</span>}
+        {c.due_date && (
+          <span className={`text-[12.5px] ${c.overdue ? "font-semibold text-danger" : "text-muted"}`}>
+            {tr("knowledge.readings.dueOn", { date: fmt(c.due_date) })}
+          </span>
+        )}
       </div>
       <div className="flex items-center gap-3">
-        <div className="h-1.5 min-w-0 flex-1 bg-hair" role="img" aria-label={tr("knowledge.readings.progress", { confirmed: c.confirmed, total: c.total })}>
+        <div
+          className="h-1.5 min-w-0 flex-1 bg-hair"
+          role="img"
+          aria-label={tr("knowledge.readings.progress", { confirmed: c.confirmed, total: c.total })}
+        >
           <div className={`h-full ${c.complete ? "bg-ok" : "bg-accent"}`} style={{ width: `${pct}%` }} />
         </div>
-        <span className="shrink-0 font-mono text-[12px] tabular">{c.confirmed} / {c.total}</span>
+        <span className="shrink-0 font-mono text-[12px] tabular">
+          {c.confirmed} / {c.total}
+        </span>
       </div>
       <p className="m-0 text-[12.5px] text-muted">
         {c.audience.map((a) => a.name).join(", ") || "—"}
@@ -146,11 +216,22 @@ function CampaignItem({ c, canManage, onChange, onEdit }: { c: Campaign; canMana
       </p>
       {canManage && (
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
-          <button type="button" className="text-accent underline" aria-expanded={people} onClick={() => setPeople((v) => !v)}>
+          <button
+            type="button"
+            className="text-accent underline"
+            aria-expanded={people}
+            onClick={() => setPeople((v) => !v)}
+          >
             {people ? tr("knowledge.readings.hidePeople") : tr("knowledge.readings.showPeople")}
           </button>
           {c.status === "active" && missing > 0 && (
-            <button type="button" className="text-accent underline" disabled={remind.isPending} onClick={() => remind.mutate()} title={tr("knowledge.readings.remindHint")}>
+            <button
+              type="button"
+              className="text-accent underline"
+              disabled={remind.isPending}
+              onClick={() => remind.mutate()}
+              title={tr("knowledge.readings.remindHint")}
+            >
               {tr("knowledge.readings.remind")}
             </button>
           )}
@@ -160,7 +241,12 @@ function CampaignItem({ c, canManage, onChange, onEdit }: { c: Campaign; canMana
           <button type="button" className="text-accent underline" onClick={onEdit}>
             {tr("knowledge.readings.edit")}
           </button>
-          <button type="button" className="text-accent underline" disabled={status.isPending} onClick={() => status.mutate()}>
+          <button
+            type="button"
+            className="text-accent underline"
+            disabled={status.isPending}
+            onClick={() => status.mutate()}
+          >
             {c.status === "active" ? tr("knowledge.readings.close") : tr("knowledge.readings.reopen")}
           </button>
         </div>
@@ -172,14 +258,18 @@ function CampaignItem({ c, canManage, onChange, onEdit }: { c: Campaign; canMana
               <tr className="text-left">
                 <th className="label py-1 pr-3 font-normal text-muted">{tr("knowledge.readings.person")}</th>
                 <th className="label py-1 pr-3 font-normal text-muted">{tr("knowledge.readings.state")}</th>
-                <th className="label hidden py-1 font-normal text-muted sm:table-cell">{tr("knowledge.readings.when")}</th>
+                <th className="label hidden py-1 font-normal text-muted sm:table-cell">
+                  {tr("knowledge.readings.when")}
+                </th>
               </tr>
             </thead>
             <tbody>
               {c.people.map((p) => (
                 <tr key={p.member_id} className="border-t border-hair">
                   <td className="py-1 pr-3">{p.name}</td>
-                  <td className={`py-1 pr-3 ${p.state === "confirmed" ? "text-ok" : p.state === "outdated" ? "text-flag" : c.overdue ? "text-danger" : ""}`}>
+                  <td
+                    className={`py-1 pr-3 ${p.state === "confirmed" ? "text-ok" : p.state === "outdated" ? "text-flag" : c.overdue ? "text-danger" : ""}`}
+                  >
                     {tr(READER_KEY[p.state as keyof typeof READER_KEY])}
                     {p.confirmed_version != null && p.state !== "pending" ? ` v${p.confirmed_version}` : ""}
                   </td>
@@ -205,7 +295,11 @@ function inDays(n: number): string {
   return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
 }
 
-const KIND_KEY = { member: "knowledge.readings.kind.member", group: "knowledge.readings.kind.group", role: "knowledge.readings.kind.role" } as const;
+const KIND_KEY = {
+  member: "knowledge.readings.kind.member",
+  group: "knowledge.readings.kind.group",
+  role: "knowledge.readings.kind.role",
+} as const;
 
 function AudiencePicker({ value, onChange }: { value: AudienceRef[]; onChange: (v: AudienceRef[]) => void }) {
   const tr = useT();
@@ -214,8 +308,14 @@ function AudiencePicker({ value, onChange }: { value: AudienceRef[]; onChange: (
   const [kind, setKind] = useState<AudienceRef["kind"]>("member");
   const [filter, setFilter] = useState("");
   const all = useMemo(() => {
-    const m = (members.data?.items ?? []).filter((x) => x.member_type !== "requester").map((x) => ({ id: x.id, name: x.display_name, hint: "" }));
-    const g = (opts.data?.groups ?? []).map((x) => ({ id: x.id, name: x.name, hint: tr("knowledge.readings.peopleCount", { count: x.members }) }));
+    const m = (members.data?.items ?? [])
+      .filter((x) => x.member_type !== "requester")
+      .map((x) => ({ id: x.id, name: x.display_name, hint: "" }));
+    const g = (opts.data?.groups ?? []).map((x) => ({
+      id: x.id,
+      name: x.name,
+      hint: tr("knowledge.readings.peopleCount", { count: x.members }),
+    }));
     const r = (opts.data?.roles ?? []).map((x) => ({ id: x.id, name: x.name, hint: "" }));
     return { member: m, group: g, role: r };
   }, [members.data, opts.data, tr]);
@@ -229,17 +329,35 @@ function AudiencePicker({ value, onChange }: { value: AudienceRef[]; onChange: (
       {value.length > 0 && (
         <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
           {value.map((v) => (
-            <li key={v.kind + v.id} className="inline-flex items-center gap-1.5 border border-hair px-2 py-0.5 text-[12.5px]">
-              <span className="text-muted">{v.kind === "member" ? "" : v.kind === "group" ? `${tr("knowledge.readings.groupPrefix")} · ` : `${tr("knowledge.readings.rolePrefix")} · `}</span>
+            <li
+              key={v.kind + v.id}
+              className="inline-flex items-center gap-1.5 border border-hair px-2 py-0.5 text-[12.5px]"
+            >
+              <span className="text-muted">
+                {v.kind === "member"
+                  ? ""
+                  : v.kind === "group"
+                    ? `${tr("knowledge.readings.groupPrefix")} · `
+                    : `${tr("knowledge.readings.rolePrefix")} · `}
+              </span>
               {v.name ?? v.id}
-              <button type="button" aria-label={tr("knowledge.readings.remove", { name: v.name ?? "" })} className="text-muted hover:text-danger" onClick={() => onChange(value.filter((x) => x !== v))}>
+              <button
+                type="button"
+                aria-label={tr("knowledge.readings.remove", { name: v.name ?? "" })}
+                className="text-muted hover:text-danger"
+                onClick={() => onChange(value.filter((x) => x !== v))}
+              >
                 ×
               </button>
             </li>
           ))}
         </ul>
       )}
-      <div role="tablist" aria-label={tr("knowledge.readings.audienceType")} className="flex gap-4 border-b border-hair">
+      <div
+        role="tablist"
+        aria-label={tr("knowledge.readings.audienceType")}
+        className="flex gap-4 border-b border-hair"
+      >
         {(Object.keys(KIND_KEY) as AudienceRef["kind"][]).map((k) => (
           <button
             key={k}
@@ -256,9 +374,20 @@ function AudiencePicker({ value, onChange }: { value: AudienceRef[]; onChange: (
           </button>
         ))}
       </div>
-      <input className="field" type="search" placeholder={tr("knowledge.readings.search")} aria-label={tr("knowledge.readings.searchAudience")} value={filter} onChange={(e) => setFilter(e.target.value)} />
+      <input
+        className="field"
+        type="search"
+        placeholder={tr("knowledge.readings.search")}
+        aria-label={tr("knowledge.readings.searchAudience")}
+        value={filter}
+        onChange={(e) => setFilter(e.target.value)}
+      />
       <div className="flex max-h-[168px] flex-col overflow-y-auto border border-hair px-2 py-1">
-        {list.length === 0 && <span className="py-1 text-[12.5px] text-muted">{kind === "member" ? tr("knowledge.readings.noPerson") : tr("knowledge.readings.noEntry")}</span>}
+        {list.length === 0 && (
+          <span className="py-1 text-[12.5px] text-muted">
+            {kind === "member" ? tr("knowledge.readings.noPerson") : tr("knowledge.readings.noEntry")}
+          </span>
+        )}
         {list.map((x) => (
           <label key={x.id} className="flex items-center gap-2 py-1">
             <input type="checkbox" checked={has(kind, x.id)} onChange={() => toggle(x.id, x.name)} />
@@ -271,7 +400,17 @@ function AudiencePicker({ value, onChange }: { value: AudienceRef[]; onChange: (
   );
 }
 
-function CampaignDialog({ d, campaign, onClose, onSaved }: { d: PageDetail; campaign?: Campaign; onClose: () => void; onSaved: (r: Readings) => void }) {
+function CampaignDialog({
+  d,
+  campaign,
+  onClose,
+  onSaved,
+}: {
+  d: PageDetail;
+  campaign?: Campaign;
+  onClose: () => void;
+  onSaved: (r: Readings) => void;
+}) {
   const tr = useT();
   const p = d.page;
   const versions = useQuery({ queryKey: ["kb", "versions", p.key], queryFn: () => kb.versions(p.key) });
@@ -291,7 +430,15 @@ function CampaignDialog({ d, campaign, onClose, onSaved }: { d: PageDetail; camp
   });
   const save = useMutation({
     mutationFn: () => {
-      const base = { name: name.trim() || undefined, version, due_date: due || "", audience, reopen_on_approval: reopen, renew_days: renew, remind_days: remind };
+      const base = {
+        name: name.trim() || undefined,
+        version,
+        due_date: due || "",
+        audience,
+        reopen_on_approval: reopen,
+        renew_days: renew,
+        remind_days: remind,
+      };
       return campaign ? kb.updateReading(campaign.id, base) : kb.createReading(p.key, base);
     },
     onSuccess: (r) => {
@@ -301,7 +448,11 @@ function CampaignDialog({ d, campaign, onClose, onSaved }: { d: PageDetail; camp
   });
   const vlist = versions.data?.items ?? [];
   return (
-    <Dialog title={campaign ? tr("knowledge.readings.editTitle") : tr("knowledge.readings.newTitle")} onClose={onClose} wide>
+    <Dialog
+      title={campaign ? tr("knowledge.readings.editTitle") : tr("knowledge.readings.newTitle")}
+      onClose={onClose}
+      wide
+    >
       <form
         className="flex flex-col gap-4"
         onSubmit={(e) => {
@@ -311,23 +462,45 @@ function CampaignDialog({ d, campaign, onClose, onSaved }: { d: PageDetail; camp
       >
         <label className="flex flex-col gap-1">
           <span className="label">{tr("knowledge.readings.nameOptional")}</span>
-          <input className="field" value={name} maxLength={200} placeholder={tr("knowledge.readings.namePlaceholder", { title: p.title })} onChange={(e) => setName(e.target.value)} />
+          <input
+            className="field"
+            value={name}
+            maxLength={200}
+            placeholder={tr("knowledge.readings.namePlaceholder", { title: p.title })}
+            onChange={(e) => setName(e.target.value)}
+          />
         </label>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1">
             <span className="label">{tr("knowledge.readings.versionToRead")}</span>
             <Select className="field" value={version} onChange={(e) => setVersion(Number(e.target.value))}>
-              {(vlist.length ? vlist : [{ version: p.version, in_force: false, current: true, title: "", note: "", created_at: "" }]).map((v) => (
+              {(vlist.length
+                ? vlist
+                : [{ version: p.version, in_force: false, current: true, title: "", note: "", created_at: "" }]
+              ).map((v) => (
                 <option key={v.version} value={v.version}>
                   v{v.version}
-                  {v.in_force ? ` · ${tr("knowledge.readings.approvedInForce")}` : v.current ? ` · ${tr("knowledge.readings.workingVersion")}` : ""}
+                  {v.in_force
+                    ? ` · ${tr("knowledge.readings.approvedInForce")}`
+                    : v.current
+                      ? ` · ${tr("knowledge.readings.workingVersion")}`
+                      : ""}
                 </option>
               ))}
             </Select>
           </label>
           <div className="flex flex-col gap-1">
-            <label htmlFor="kb-scadenza" className="label">{tr("knowledge.readings.deadline")}</label>
-            <input id="kb-scadenza" className="field" type="date" value={due} min={campaign ? undefined : inDays(0)} onChange={(e) => setDue(e.target.value)} />
+            <label htmlFor="kb-scadenza" className="label">
+              {tr("knowledge.readings.deadline")}
+            </label>
+            <input
+              id="kb-scadenza"
+              className="field"
+              type="date"
+              value={due}
+              min={campaign ? undefined : inDays(0)}
+              onChange={(e) => setDue(e.target.value)}
+            />
             <div className="flex flex-wrap gap-x-3 text-[12.5px]">
               {[7, 14, 30].map((n) => (
                 <button key={n} type="button" className="text-accent underline" onClick={() => setDue(inDays(n))}>
@@ -341,7 +514,9 @@ function CampaignDialog({ d, campaign, onClose, onSaved }: { d: PageDetail; camp
           </div>
         </div>
         {version !== p.approved_version && p.approved_version != null && (
-          <p className="m-0 text-[12.5px] text-flag">{tr("knowledge.readings.otherVersion", { version: p.approved_version })}</p>
+          <p className="m-0 text-[12.5px] text-flag">
+            {tr("knowledge.readings.otherVersion", { version: p.approved_version })}
+          </p>
         )}
         <AudiencePicker value={audience} onChange={setAudience} />
         {audience.length > 0 && (
@@ -351,8 +526,22 @@ function CampaignDialog({ d, campaign, onClose, onSaved }: { d: PageDetail; camp
             ) : preview.data ? (
               <>
                 <span>
-                  <span className="font-semibold">{tr("knowledge.readings.willReceive", { count: preview.data.people.length })}</span> {tr("knowledge.readings.theRequest")}
-                  {preview.data.people.length > 0 && <span className="text-muted">: {preview.data.people.slice(0, 6).map((x) => x.name).join(", ")}{preview.data.people.length > 6 ? tr("knowledge.readings.andOthers", { count: preview.data.people.length - 6 }) : ""}</span>}
+                  <span className="font-semibold">
+                    {tr("knowledge.readings.willReceive", { count: preview.data.people.length })}
+                  </span>{" "}
+                  {tr("knowledge.readings.theRequest")}
+                  {preview.data.people.length > 0 && (
+                    <span className="text-muted">
+                      :{" "}
+                      {preview.data.people
+                        .slice(0, 6)
+                        .map((x) => x.name)
+                        .join(", ")}
+                      {preview.data.people.length > 6
+                        ? tr("knowledge.readings.andOthers", { count: preview.data.people.length - 6 })
+                        : ""}
+                    </span>
+                  )}
                 </span>
                 {preview.data.excluded.length > 0 && (
                   <span className="text-flag">
@@ -370,8 +559,17 @@ function CampaignDialog({ d, campaign, onClose, onSaved }: { d: PageDetail; camp
           <legend className="label mb-1">{tr("knowledge.readings.remindersTitle")}</legend>
           <label className="flex flex-wrap items-center gap-2">
             {tr("knowledge.readings.reminder")}
-            <Select className="field w-auto" value={remind} onChange={(e) => setRemind(Number(e.target.value))} aria-label={tr("knowledge.readings.reminderDays")}>
-              {[0, 1, 3, 7, 14].map((n) => <option key={n} value={n}>{n === 0 ? tr("knowledge.readings.onDueDay") : tr("knowledge.readings.daysBefore", { count: n })}</option>)}
+            <Select
+              className="field w-auto"
+              value={remind}
+              onChange={(e) => setRemind(Number(e.target.value))}
+              aria-label={tr("knowledge.readings.reminderDays")}
+            >
+              {[0, 1, 3, 7, 14].map((n) => (
+                <option key={n} value={n}>
+                  {n === 0 ? tr("knowledge.readings.onDueDay") : tr("knowledge.readings.daysBefore", { count: n })}
+                </option>
+              ))}
             </Select>
             <span className="text-[12.5px] text-muted">{tr("knowledge.readings.weeklyAfter")}</span>
           </label>
@@ -386,16 +584,26 @@ function CampaignDialog({ d, campaign, onClose, onSaved }: { d: PageDetail; camp
             <label className="flex flex-wrap items-center gap-2 pl-6">
               {tr("knowledge.readings.newDeadlineAfter")}
               <Select className="field w-auto" value={renew} onChange={(e) => setRenew(Number(e.target.value))}>
-                {[7, 14, 30, 60].map((n) => <option key={n} value={n}>{tr("knowledge.readings.days", { count: n })}</option>)}
+                {[7, 14, 30, 60].map((n) => (
+                  <option key={n} value={n}>
+                    {tr("knowledge.readings.days", { count: n })}
+                  </option>
+                ))}
               </Select>
             </label>
           )}
         </fieldset>
         <ErrorNote error={save.error} />
         <div className="flex justify-end gap-2">
-          <button type="button" className="btn" onClick={onClose}>{tr("knowledge.readings.cancel")}</button>
+          <button type="button" className="btn" onClick={onClose}>
+            {tr("knowledge.readings.cancel")}
+          </button>
           <button className="btn btn-primary" disabled={save.isPending || audience.length === 0}>
-            {save.isPending ? tr("knowledge.readings.saving") : campaign ? tr("knowledge.readings.save") : tr("knowledge.readings.start")}
+            {save.isPending
+              ? tr("knowledge.readings.saving")
+              : campaign
+                ? tr("knowledge.readings.save")
+                : tr("knowledge.readings.start")}
           </button>
         </div>
       </form>

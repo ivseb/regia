@@ -10,9 +10,11 @@ export default {
   "ai.tier.approfondito": "Approfondito",
 
   "ai.kind.anthropic": "Anthropic (Claude)",
-  "ai.kind.anthropic.help": "Claude con l'API di Anthropic. Serve una chiave dell'API, che si crea nella console di Anthropic.",
+  "ai.kind.anthropic.help":
+    "Claude con l'API di Anthropic. Serve una chiave dell'API, che si crea nella console di Anthropic.",
   "ai.kind.openai_compat": "Servizio compatibile OpenAI",
-  "ai.kind.openai_compat.help": "Altri servizi con il protocollo di OpenAI: Azure OpenAI, Mistral, vLLM, LM Studio. Per un modello sulla tua rete indica il suo indirizzo.",
+  "ai.kind.openai_compat.help":
+    "Altri servizi con il protocollo di OpenAI: Azure OpenAI, Mistral, vLLM, LM Studio. Per un modello sulla tua rete indica il suo indirizzo.",
   "ai.kind.fake": "Fornitore finto (solo sviluppo)",
   "ai.kind.fake.help": "Risponde senza rete né chiavi, per provare l'assistente in sviluppo e nei test.",
 
@@ -23,13 +25,16 @@ export default {
   "ai.feature.riassunti": "Riassunti",
   "ai.feature.riassunti.d": "Riassunto di un elemento, dei commenti e dei collegamenti, nella sua scheda.",
   "ai.feature.classificazione": "Classificazione e duplicati",
-  "ai.feature.classificazione.d": "Alla creazione: duplicati probabili e valori proposti per i campi, da accettare uno per uno.",
+  "ai.feature.classificazione.d":
+    "Alla creazione: duplicati probabili e valori proposti per i campi, da accettare uno per uno.",
   "ai.feature.bozze": "Bozze",
-  "ai.feature.bozze.d": "Descrizioni, commenti, risposte, BR, richieste guidate, proposte di Discovery e testi di rilascio. Disattivando le bozze sospendi queste generazioni per tutta l’organizzazione.",
+  "ai.feature.bozze.d":
+    "Descrizioni, commenti, risposte, BR, richieste guidate, proposte di Discovery e testi di rilascio. Disattivando le bozze sospendi queste generazioni per tutta l’organizzazione.",
   "ai.feature.wiki": "Wiki personale",
   "ai.feature.wiki.d": "Le pagine che l'AI tiene aggiornate per ogni persona.",
   "ai.feature.grc": "GRC assistito",
-  "ai.feature.grc.d": "Evidenze proposte per i controlli (e viceversa), bozze di policy e runbook, bozza della notifica DORA di un incidente.",
+  "ai.feature.grc.d":
+    "Evidenze proposte per i controlli (e viceversa), bozze di policy e runbook, bozza della notifica DORA di un incidente.",
 
   "ai.tool.cerca": "cerca",
   "ai.tool.query": "query",
@@ -43,7 +48,8 @@ export default {
   "ai.budget.none": "Nessun budget impostato.",
   "ai.budget.ok": "Budget usato al {percent}%.",
   "ai.budget.warn": "Attenzione: budget usato al {percent}%.",
-  "ai.budget.blocked": "Budget esaurito ({percent}%): le funzioni dell'AI sono ferme fino al mese prossimo, tutto il resto funziona.",
+  "ai.budget.blocked":
+    "Budget esaurito ({percent}%): le funzioni dell'AI sono ferme fino al mese prossimo, tutto il resto funziona.",
 
   "ai.outcome.ok": "riuscita",
   "ai.outcome.refused": "rifiutata",
@@ -59,11 +65,13 @@ export default {
   "ai.panel.delete": "Elimina",
   "ai.panel.info": "Modello {model}. Le conversazioni restano {days} giorni.",
   "ai.panel.masked": "I dati personali si mascherano prima di uscire.",
-  "ai.panel.noTools": "Il modello in uso non sa usare gli strumenti: non legge i dati di Regia, fa solo riassunti e bozze sul testo che scrivi.",
+  "ai.panel.noTools":
+    "Il modello in uso non sa usare gli strumenti: non legge i dati di Regia, fa solo riassunti e bozze sul testo che scrivi.",
   "ai.panel.budgetWarn": "Il budget mensile dell'AI è al {percent}%.",
   "ai.panel.budgetBlocked": "Il budget mensile dell'AI è esaurito: l'assistente riparte il mese prossimo.",
   "ai.panel.log": "Conversazione con l'assistente",
-  "ai.panel.empty": "Chiedi qualcosa sui dati che puoi vedere: l'assistente legge con i tuoi permessi e risponde con i link agli elementi. Le modifiche le propone, e decidi tu.",
+  "ai.panel.empty":
+    "Chiedi qualcosa sui dati che puoi vedere: l'assistente legge con i tuoi permessi e risponde con i link agli elementi. Le modifiche le propone, e decidi tu.",
   "ai.panel.question": "La tua domanda",
   "ai.panel.placeholder": "Per esempio: quali richieste aperte riguardano il magazzino?",
   "ai.panel.ask": "Chiedi",
@@ -86,7 +94,8 @@ export default {
   "ai.cfg.title": "Intelligenza artificiale",
   "ai.cfg.adminOnly": "Serve il permesso di amministrare l'organizzazione.",
   "ai.cfg.usageLink": "Consumo",
-  "ai.cfg.intro": "L'AI è spenta finché non la accendi. Quando è accesa propone e tu confermi: legge solo ciò che la persona può vedere, ogni chiamata finisce nel registro e, senza AI, tutto funziona come prima.",
+  "ai.cfg.intro":
+    "L'AI è spenta finché non la accendi. Quando è accesa propone e tu confermi: legge solo ciò che la persona può vedere, ogni chiamata finisce nel registro e, senza AI, tutto funziona come prima.",
   "ai.cfg.providers": "Fornitori",
   "ai.cfg.providersHelp": "Il servizio che risponde. La chiave si cifra e non si mostra più dopo il salvataggio.",
   "ai.cfg.noProviders": "Nessun fornitore ancora.",
@@ -96,14 +105,16 @@ export default {
   "ai.cfg.name": "Nome",
   "ai.cfg.baseUrl": "Indirizzo del servizio",
   "ai.cfg.baseUrlPlaceholder": "http://localhost:1234/v1",
-  "ai.cfg.baseUrlHelp": "Con il prefisso dell'API, per esempio https://api.mistral.ai/v1. Per LM Studio basta l'indirizzo: /v1 si aggiunge da solo.",
+  "ai.cfg.baseUrlHelp":
+    "Con il prefisso dell'API, per esempio https://api.mistral.ai/v1. Per LM Studio basta l'indirizzo: /v1 si aggiunge da solo.",
   "ai.cfg.key": "Chiave dell'API",
   "ai.cfg.keyOptional": "Chiave dell'API (facoltativa)",
   "ai.cfg.keySaved": "Chiave salvata: lascia vuoto per non cambiarla",
   "ai.cfg.keyHelp": "Si cifra con la chiave dell'organizzazione e non torna più indietro, nemmeno a te.",
   "ai.cfg.removeKey": "Togli la chiave salvata",
   "ai.cfg.noTools": "Modelli che non sanno usare gli strumenti",
-  "ai.cfg.noToolsHelp": "Separati da virgole. Con questi modelli l'assistente non legge i dati: fa solo riassunti e bozze, e lo dice.",
+  "ai.cfg.noToolsHelp":
+    "Separati da virgole. Con questi modelli l'assistente non legge i dati: fa solo riassunti e bozze, e lo dice.",
   "ai.cfg.priceIn": "Prezzo dell'input ($ per milione di token)",
   "ai.cfg.priceOut": "Prezzo dell'output ($ per milione di token)",
   "ai.cfg.priceHelp": "Per stimare il costo. Vuoti: il listino noto del modello per Claude, zero per gli altri.",
@@ -119,33 +130,41 @@ export default {
   "ai.cfg.remove": "Togli",
   "ai.cfg.settings": "Impostazioni dell'AI",
   "ai.cfg.tiers": "Livelli",
-  "ai.cfg.tiersHelp": "Le funzioni non scelgono un modello ma un livello. Un solo modello per tutti e due va bene: se un livello è vuoto si usa l'altro.",
+  "ai.cfg.tiersHelp":
+    "Le funzioni non scelgono un modello ma un livello. Un solo modello per tutti e due va bene: se un livello è vuoto si usa l'altro.",
   "ai.cfg.deepHelp": "Analisi, cosa manca per decidere, bozze, GRC. Con Anthropic si propone Claude Opus 5.5.",
-  "ai.cfg.fastHelp": "Conversazione con l'assistente (ogni giro con gli strumenti fa aspettare), domande sul grafo, classificare, trovare duplicati, riassunti brevi, aggiornare la wiki. Con Anthropic si propone Claude Haiku 5.5.",
+  "ai.cfg.fastHelp":
+    "Conversazione con l'assistente (ogni giro con gli strumenti fa aspettare), domande sul grafo, classificare, trovare duplicati, riassunti brevi, aggiornare la wiki. Con Anthropic si propone Claude Haiku 5.5.",
   "ai.cfg.provider": "Fornitore",
   "ai.cfg.model": "Modello",
   "ai.cfg.none": "Nessuno",
   "ai.cfg.features": "Funzioni",
-  "ai.cfg.featuresHelp": "Ogni funzione usa il suo livello; puoi spostarla sull'altro o su un modello preciso, anche di un altro fornitore (per esempio la wiki su un Ollama locale).",
+  "ai.cfg.featuresHelp":
+    "Ogni funzione usa il suo livello; puoi spostarla sull'altro o su un modello preciso, anche di un altro fornitore (per esempio la wiki su un Ollama locale).",
   "ai.cfg.soon": "in arrivo",
   "ai.cfg.routeFor": "Modello per {name}",
   "ai.cfg.routeDefault": "Livello predefinito ({tier})",
   "ai.cfg.routeModel": "Un modello preciso",
   "ai.cfg.routeModelHelp": "Questa funzione usa sempre il modello scelto qui.",
   "ai.cfg.budget": "Budget mensile",
-  "ai.cfg.budgetHelp": "All'80% compare un avviso, al 100% le chiamate si fermano fino al mese dopo. Il costo è una stima dal listino; puoi limitare anche i token. Vuoto = nessun limite.",
+  "ai.cfg.budgetHelp":
+    "All'80% compare un avviso, al 100% le chiamate si fermano fino al mese dopo. Il costo è una stima dal listino; puoi limitare anche i token. Vuoto = nessun limite.",
   "ai.cfg.budgetUsd": "Budget in dollari",
   "ai.cfg.budgetTokens": "Token al mese",
   "ai.cfg.budgetNow": "{month}: speso {spent}, {tokens} token.",
   "ai.cfg.privacy": "Dati personali e conservazione",
   "ai.cfg.mask": "Maschera i dati personali verso i fornitori esterni",
-  "ai.cfg.maskHelp": "Nomi delle persone, email, telefoni, IBAN e codici fiscali escono come segnaposto e tornano veri nella risposta. Non si applica ai modelli sulla tua rete.",
-  "ai.cfg.regulated": "L'organizzazione ha normative attive (per esempio DORA o NIS2): il mascheramento è consigliato acceso.",
+  "ai.cfg.maskHelp":
+    "Nomi delle persone, email, telefoni, IBAN e codici fiscali escono come segnaposto e tornano veri nella risposta. Non si applica ai modelli sulla tua rete.",
+  "ai.cfg.regulated":
+    "L'organizzazione ha normative attive (per esempio DORA o NIS2): il mascheramento è consigliato acceso.",
   "ai.cfg.retention": "Conservazione delle conversazioni (giorni)",
-  "ai.cfg.retentionHelp": "Dopo questi giorni dall'ultimo messaggio la conversazione si cancella. Il registro delle chiamate resta, senza il contenuto.",
+  "ai.cfg.retentionHelp":
+    "Dopo questi giorni dall'ultimo messaggio la conversazione si cancella. Il registro delle chiamate resta, senza il contenuto.",
   "ai.cfg.state": "Stato",
   "ai.cfg.enable": "AI accesa",
-  "ai.cfg.enableHelp": "Compare il pannello «Assistente» a chi lavora nell'organizzazione. Serve almeno il modello di un livello.",
+  "ai.cfg.enableHelp":
+    "Compare il pannello «Assistente» a chi lavora nell'organizzazione. Serve almeno il modello di un livello.",
   "ai.cfg.save": "Salva le impostazioni",
   "ai.cfg.saving": "Salvataggio…",
   "ai.cfg.saved": "Impostazioni salvate.",
@@ -153,7 +172,8 @@ export default {
   "ai.usage.path": "configurazione / consumo dell'AI",
   "ai.usage.title": "Consumo dell'AI",
   "ai.usage.settingsLink": "Impostazioni",
-  "ai.usage.intro": "Ogni chiamata al modello è registrata: chi, funzione, fornitore, modello, token, costo stimato, esito e l'impronta del testo inviato, mai il testo. Il budget si calcola da qui.",
+  "ai.usage.intro":
+    "Ogni chiamata al modello è registrata: chi, funzione, fornitore, modello, token, costo stimato, esito e l'impronta del testo inviato, mai il testo. Il budget si calcola da qui.",
   "ai.usage.month": "Mese",
   "ai.usage.calls": "Chiamate",
   "ai.usage.tokens": "Token",
@@ -179,12 +199,14 @@ export default {
   "ai.usage.col.hash": "Impronta",
 
   "ai.yield.title": "Resa delle proposte",
-  "ai.yield.intro": "Per ogni funzione: quante proposte sono nate nel periodo, che fine hanno fatto e quanto è costata ciascuna proposta accettata. Un'accettazione alta senza modifiche va letta con cautela: può voler dire «firmato senza leggere».",
+  "ai.yield.intro":
+    "Per ogni funzione: quante proposte sono nate nel periodo, che fine hanno fatto e quanto è costata ciascuna proposta accettata. Un'accettazione alta senza modifiche va letta con cautela: può voler dire «firmato senza leggere».",
   "ai.yield.period": "Periodo",
   "ai.yield.days": "Ultimi {n} giorni",
   "ai.yield.total": "Totale",
   "ai.yield.noProposals": "non fa proposte",
-  "ai.yield.notes": "Accettazione: accettate (comprese le modificate) su quelle decise. Costo: le chiamate al modello della funzione nel periodo. «—»: dato non disponibile per la funzione.",
+  "ai.yield.notes":
+    "Accettazione: accettate (comprese le modificate) su quelle decise. Costo: le chiamate al modello della funzione nel periodo. «—»: dato non disponibile per la funzione.",
   "ai.yield.col.created": "Create",
   "ai.yield.col.accepted": "Accettate",
   "ai.yield.col.edited": "Modificate",

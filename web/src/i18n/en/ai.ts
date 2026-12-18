@@ -11,7 +11,8 @@ export default {
   "ai.kind.anthropic": "Anthropic (Claude)",
   "ai.kind.anthropic.help": "Claude through the Anthropic API. You need an API key, created in the Anthropic console.",
   "ai.kind.openai_compat": "OpenAI-compatible service",
-  "ai.kind.openai_compat.help": "Other services speaking the OpenAI protocol: Azure OpenAI, Mistral, vLLM, LM Studio. For a model on your network, enter its address.",
+  "ai.kind.openai_compat.help":
+    "Other services speaking the OpenAI protocol: Azure OpenAI, Mistral, vLLM, LM Studio. For a model on your network, enter its address.",
   "ai.kind.fake": "Fake provider (development only)",
   "ai.kind.fake.help": "Answers without network or keys, to try the assistant in development and tests.",
 
@@ -24,11 +25,13 @@ export default {
   "ai.feature.classificazione": "Classification and duplicates",
   "ai.feature.classificazione.d": "On creation: likely duplicates and suggested field values, to accept one by one.",
   "ai.feature.bozze": "Drafts",
-  "ai.feature.bozze.d": "Descriptions, comments, replies, briefs, guided requests, Discovery proposals and release text. Disabling drafts suspends generation for all these features across the organisation.",
+  "ai.feature.bozze.d":
+    "Descriptions, comments, replies, briefs, guided requests, Discovery proposals and release text. Disabling drafts suspends generation for all these features across the organisation.",
   "ai.feature.wiki": "Personal wiki",
   "ai.feature.wiki.d": "The pages AI keeps up to date for each person.",
   "ai.feature.grc": "Assisted GRC",
-  "ai.feature.grc.d": "Evidence proposed for controls (and the other way round), policy and runbook drafts, the DORA notification draft of an incident.",
+  "ai.feature.grc.d":
+    "Evidence proposed for controls (and the other way round), policy and runbook drafts, the DORA notification draft of an incident.",
 
   "ai.tool.cerca": "search",
   "ai.tool.query": "query",
@@ -58,11 +61,13 @@ export default {
   "ai.panel.delete": "Delete",
   "ai.panel.info": "Model {model}. Conversations are kept {days} days.",
   "ai.panel.masked": "Personal data is masked before it leaves.",
-  "ai.panel.noTools": "The model in use can't use tools: it doesn't read Regia data, it only summarizes and drafts from the text you write.",
+  "ai.panel.noTools":
+    "The model in use can't use tools: it doesn't read Regia data, it only summarizes and drafts from the text you write.",
   "ai.panel.budgetWarn": "The monthly AI budget is at {percent}%.",
   "ai.panel.budgetBlocked": "The monthly AI budget is used up: the assistant starts again next month.",
   "ai.panel.log": "Conversation with the assistant",
-  "ai.panel.empty": "Ask about the data you can see: the assistant reads with your permissions and answers with links to the items. It proposes changes, and you decide.",
+  "ai.panel.empty":
+    "Ask about the data you can see: the assistant reads with your permissions and answers with links to the items. It proposes changes, and you decide.",
   "ai.panel.question": "Your question",
   "ai.panel.placeholder": "For example: which open requests concern the warehouse?",
   "ai.panel.ask": "Ask",
@@ -85,7 +90,8 @@ export default {
   "ai.cfg.title": "Artificial intelligence",
   "ai.cfg.adminOnly": "You need permission to administer the organization.",
   "ai.cfg.usageLink": "Usage",
-  "ai.cfg.intro": "AI stays off until you turn it on. When on, it proposes and you confirm: it reads only what the person can see, every call goes into the log and, without AI, everything works as before.",
+  "ai.cfg.intro":
+    "AI stays off until you turn it on. When on, it proposes and you confirm: it reads only what the person can see, every call goes into the log and, without AI, everything works as before.",
   "ai.cfg.providers": "Providers",
   "ai.cfg.providersHelp": "The service that answers. The key is encrypted and never shown again after saving.",
   "ai.cfg.noProviders": "No providers yet.",
@@ -95,14 +101,16 @@ export default {
   "ai.cfg.name": "Name",
   "ai.cfg.baseUrl": "Service address",
   "ai.cfg.baseUrlPlaceholder": "http://localhost:1234/v1",
-  "ai.cfg.baseUrlHelp": "With the API prefix, for example https://api.mistral.ai/v1. For LM Studio the address is enough: /v1 is added automatically.",
+  "ai.cfg.baseUrlHelp":
+    "With the API prefix, for example https://api.mistral.ai/v1. For LM Studio the address is enough: /v1 is added automatically.",
   "ai.cfg.key": "API key",
   "ai.cfg.keyOptional": "API key (optional)",
   "ai.cfg.keySaved": "Key saved: leave empty to keep it",
   "ai.cfg.keyHelp": "It's encrypted with the organization key and never comes back, not even to you.",
   "ai.cfg.removeKey": "Remove the saved key",
   "ai.cfg.noTools": "Models that can't use tools",
-  "ai.cfg.noToolsHelp": "Comma-separated. With these models the assistant doesn't read data: it only summarizes and drafts, and says so.",
+  "ai.cfg.noToolsHelp":
+    "Comma-separated. With these models the assistant doesn't read data: it only summarizes and drafts, and says so.",
   "ai.cfg.priceIn": "Input price ($ per million tokens)",
   "ai.cfg.priceOut": "Output price ($ per million tokens)",
   "ai.cfg.priceHelp": "To estimate the cost. Empty: the model's known list price for Claude, zero for the others.",
@@ -118,33 +126,41 @@ export default {
   "ai.cfg.remove": "Remove",
   "ai.cfg.settings": "AI settings",
   "ai.cfg.tiers": "Tiers",
-  "ai.cfg.tiersHelp": "Functions don't pick a model but a tier. One model for both is fine: if a tier is empty, the other is used.",
+  "ai.cfg.tiersHelp":
+    "Functions don't pick a model but a tier. One model for both is fine: if a tier is empty, the other is used.",
   "ai.cfg.deepHelp": "Analysis, what is missing to decide, drafts, GRC. With Anthropic, Claude Opus 5.5 is proposed.",
-  "ai.cfg.fastHelp": "Conversation with the assistant (every round with tools makes people wait), graph questions, classifying, finding duplicates, short summaries, updating the wiki. With Anthropic, Claude Haiku 5.5 is proposed.",
+  "ai.cfg.fastHelp":
+    "Conversation with the assistant (every round with tools makes people wait), graph questions, classifying, finding duplicates, short summaries, updating the wiki. With Anthropic, Claude Haiku 5.5 is proposed.",
   "ai.cfg.provider": "Provider",
   "ai.cfg.model": "Model",
   "ai.cfg.none": "None",
   "ai.cfg.features": "Functions",
-  "ai.cfg.featuresHelp": "Each function uses its tier; you can move it to the other one or to a specific model, even from another provider (for example the wiki on a local Ollama).",
+  "ai.cfg.featuresHelp":
+    "Each function uses its tier; you can move it to the other one or to a specific model, even from another provider (for example the wiki on a local Ollama).",
   "ai.cfg.soon": "coming soon",
   "ai.cfg.routeFor": "Model for {name}",
   "ai.cfg.routeDefault": "Default tier ({tier})",
   "ai.cfg.routeModel": "A specific model",
   "ai.cfg.routeModelHelp": "This function always uses the model chosen here.",
   "ai.cfg.budget": "Monthly budget",
-  "ai.cfg.budgetHelp": "At 80% a warning appears, at 100% calls stop until the next month. The cost is an estimate from the list price; you can also cap tokens. Empty = no limit.",
+  "ai.cfg.budgetHelp":
+    "At 80% a warning appears, at 100% calls stop until the next month. The cost is an estimate from the list price; you can also cap tokens. Empty = no limit.",
   "ai.cfg.budgetUsd": "Budget in dollars",
   "ai.cfg.budgetTokens": "Tokens per month",
   "ai.cfg.budgetNow": "{month}: spent {spent}, {tokens} tokens.",
   "ai.cfg.privacy": "Personal data and retention",
   "ai.cfg.mask": "Mask personal data sent to external providers",
-  "ai.cfg.maskHelp": "People's names, emails, phone numbers, IBANs and tax codes leave as placeholders and come back real in the answer. Not applied to models on your network.",
-  "ai.cfg.regulated": "The organization has active regulations (for example DORA or NIS2): keeping masking on is recommended.",
+  "ai.cfg.maskHelp":
+    "People's names, emails, phone numbers, IBANs and tax codes leave as placeholders and come back real in the answer. Not applied to models on your network.",
+  "ai.cfg.regulated":
+    "The organization has active regulations (for example DORA or NIS2): keeping masking on is recommended.",
   "ai.cfg.retention": "Conversation retention (days)",
-  "ai.cfg.retentionHelp": "After these days from the last message the conversation is deleted. The call log stays, without the content.",
+  "ai.cfg.retentionHelp":
+    "After these days from the last message the conversation is deleted. The call log stays, without the content.",
   "ai.cfg.state": "Status",
   "ai.cfg.enable": "AI on",
-  "ai.cfg.enableHelp": "The «Assistant» panel appears to people working in the organization. You need the model of at least one tier.",
+  "ai.cfg.enableHelp":
+    "The «Assistant» panel appears to people working in the organization. You need the model of at least one tier.",
   "ai.cfg.save": "Save settings",
   "ai.cfg.saving": "Saving…",
   "ai.cfg.saved": "Settings saved.",
@@ -152,7 +168,8 @@ export default {
   "ai.usage.path": "configuration / AI usage",
   "ai.usage.title": "AI usage",
   "ai.usage.settingsLink": "Settings",
-  "ai.usage.intro": "Every model call is logged: who, function, provider, model, tokens, estimated cost, outcome and the fingerprint of the text sent, never the text. The budget is computed from here.",
+  "ai.usage.intro":
+    "Every model call is logged: who, function, provider, model, tokens, estimated cost, outcome and the fingerprint of the text sent, never the text. The budget is computed from here.",
   "ai.usage.month": "Month",
   "ai.usage.calls": "Calls",
   "ai.usage.tokens": "Tokens",
@@ -178,12 +195,14 @@ export default {
   "ai.usage.col.hash": "Fingerprint",
 
   "ai.yield.title": "Proposal yield",
-  "ai.yield.intro": "For each feature: how many proposals were made in the period, what happened to them and what each accepted proposal cost. A high acceptance rate with no edits needs care: it can mean \"signed without reading\".",
+  "ai.yield.intro":
+    'For each feature: how many proposals were made in the period, what happened to them and what each accepted proposal cost. A high acceptance rate with no edits needs care: it can mean "signed without reading".',
   "ai.yield.period": "Period",
   "ai.yield.days": "Last {n} days",
   "ai.yield.total": "Total",
   "ai.yield.noProposals": "makes no proposals",
-  "ai.yield.notes": "Acceptance: accepted (including edited) out of those decided. Cost: the feature's model calls in the period. \"—\": not available for the feature.",
+  "ai.yield.notes":
+    'Acceptance: accepted (including edited) out of those decided. Cost: the feature\'s model calls in the period. "—": not available for the feature.',
   "ai.yield.col.created": "Created",
   "ai.yield.col.accepted": "Accepted",
   "ai.yield.col.edited": "Edited",

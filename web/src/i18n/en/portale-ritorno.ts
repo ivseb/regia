@@ -8,9 +8,11 @@ export default {
   "portale.ritorno.when": "Written on {when}, moving from “{from}”.",
   "portale.ritorno.whatNow": "Reply below (and fix the request with “Edit the request” if needed), then send it again.",
   "portale.ritorno.edit": "Edit the request",
-  "portale.ritorno.editHint": "The form opens already filled in: change what is needed and send it again at the last step, or save it and send it later.",
+  "portale.ritorno.editHint":
+    "The form opens already filled in: change what is needed and send it again at the last step, or save it and send it later.",
   "portale.ritorno.editTitle": "Edit the request",
-  "portale.ritorno.editIntro": "The form is filled in with what you wrote. Change what is needed: send it again at the last step, or save it and it stays a draft until you send it.",
+  "portale.ritorno.editIntro":
+    "The form is filled in with what you wrote. Change what is needed: send it again at the last step, or save it and it stays a draft until you send it.",
   "portale.ritorno.saveEdit": "Save the changes",
   "portale.ritorno.saveAndSend": "Save and {label}",
   "portale.ritorno.cancelEdit": "Discard the changes",
@@ -19,7 +21,8 @@ export default {
   "portale.azione.bloccata": "“{label}” is not possible right now: {why}.",
   "portale.ritorno.edited": "Changes saved. When it is ready, send it.",
   "portale.ritorno.sponsor": "Sponsor",
-  "portale.ritorno.sponsorHint": "Who, in your area, backs the request and decides whether to fund it. If you don't know, leave it empty: the demand manager, who collects and assesses requests, will set it.",
+  "portale.ritorno.sponsorHint":
+    "Who, in your area, backs the request and decides whether to fund it. If you don't know, leave it empty: the demand manager, who collects and assesses requests, will set it.",
   "portale.ritorno.sponsorSearch": "Search by name",
   "portale.ritorno.sponsorResults": "People found",
   "portale.ritorno.sponsorNone": "Nobody found for “{text}”.",

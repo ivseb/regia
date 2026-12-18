@@ -4,11 +4,22 @@
 import { test, expect } from "@playwright/test";
 import { apiAs, call, login, memberId, newRequest, scegli, uniq } from "../fixtures";
 
-test("prima di sospendere una persona si vede cosa resta e si passa tutto a un'altra", async ({ page, playwright, baseURL }) => {
+test("prima di sospendere una persona si vede cosa resta e si passa tutto a un'altra", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const email = `uscita-${Date.now().toString(36)}@demo.test`;
   const nome = uniq("Persona in uscita");
-  const added = await call<{ member_id: string }>(req, "POST", "/api/v1/admin/members", { email, display_name: nome, member_type: "standard", mode: "invite", role_ids: [], group_ids: [] });
+  const added = await call<{ member_id: string }>(req, "POST", "/api/v1/admin/members", {
+    email,
+    display_name: nome,
+    member_type: "standard",
+    mode: "invite",
+    role_ids: [],
+    group_ids: [],
+  });
   const team = uniq("Team da passare");
   const tm = await call<{ id: string }>(req, "POST", "/api/v1/teams", { name: team, lead_id: added.member_id });
   const erede = await memberId(req, "Marta Ferri");
@@ -29,18 +40,36 @@ test("prima di sospendere una persona si vede cosa resta e si passa tutto a un'a
   await req.dispose();
 });
 
-test("categoria, criterio di verifica e chi verifica di un requisito si cambiano dalla scheda", async ({ page, playwright, baseURL }) => {
+test("categoria, criterio di verifica e chi verifica di un requisito si cambiano dalla scheda", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "dm");
   const br = await newRequest(req, uniq("Richiesta con requisito"), { send: false });
-  const cfg = await call<{ teams: { key: string; name: string; archived: boolean }[] }>(req, "GET", "/api/v1/requirement-config");
+  const cfg = await call<{ teams: { key: string; name: string; archived: boolean }[] }>(
+    req,
+    "GET",
+    "/api/v1/requirement-config",
+  );
   const teams = cfg.teams.filter((x) => !x.archived);
   const rv = await call<{ requirement: { key: string } }>(req, "POST", `/api/v1/elements/${br.key}/requirements`, {
-    title: uniq("Accesso con MFA"), category: "Sicurezza", scope: "project", verifier_team: teams[0].key,
+    title: uniq("Accesso con MFA"),
+    category: "Sicurezza",
+    scope: "project",
+    verifier_team: teams[0].key,
   });
   await login(page, "dm");
   await page.goto(`/e/${rv.requirement.key}`);
-  await page.getByRole("tab", { name: "Verifica" }).or(page.getByRole("link", { name: "Verifica", exact: true })).first().click();
-  await page.getByRole("region", { name: "Il requisito" }).getByRole("button", { name: "Modifica", exact: true }).click();
+  await page
+    .getByRole("tab", { name: "Verifica" })
+    .or(page.getByRole("link", { name: "Verifica", exact: true }))
+    .first()
+    .click();
+  await page
+    .getByRole("region", { name: "Il requisito" })
+    .getByRole("button", { name: "Modifica", exact: true })
+    .click();
   const form = page.getByRole("form", { name: "Modifica del requisito" });
   await form.getByLabel("Categoria").fill("Identità digitale");
   await form.getByLabel("Come si verifica").fill("Prova di accesso con secondo fattore");
@@ -52,7 +81,11 @@ test("categoria, criterio di verifica e chi verifica di un requisito si cambiano
   await req.dispose();
 });
 
-test("uno spazio documentale si archivia e si ripristina; il modello ha revisione e archiviazione", async ({ page, playwright, baseURL }) => {
+test("uno spazio documentale si archivia e si ripristina; il modello ha revisione e archiviazione", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const key = "A" + Math.random().toString(36).slice(2, 7).toUpperCase();
   const nome = uniq("Spazio da archiviare");
@@ -78,7 +111,12 @@ test("uno spazio documentale si archivia e si ripristina; il modello ha revision
   await page.goto("/documenti");
   await expect(page.getByRole("link", { name: new RegExp(nome) })).toHaveCount(0);
   await page.getByTestId("spazi-archiviati").locator("summary").click();
-  await page.getByTestId("spazi-archiviati").getByRole("listitem").filter({ hasText: nome }).getByRole("link", { name: "Impostazioni" }).click();
+  await page
+    .getByTestId("spazi-archiviati")
+    .getByRole("listitem")
+    .filter({ hasText: nome })
+    .getByRole("link", { name: "Impostazioni" })
+    .click();
   await page.getByRole("button", { name: "Ripristina lo spazio" }).click();
   await expect(page.getByTestId("archivia-spazio").getByRole("button", { name: "Archivia lo spazio" })).toBeVisible();
   await req.dispose();
@@ -93,14 +131,24 @@ test("chi non è risk manager segnala un rischio, senza titolare né trattamento
   await expect(page.getByText("Titolare, rischio residuo e trattamento li decide il risk manager.")).toBeVisible();
   await page.getByRole("button", { name: "Segnala il rischio" }).click();
   // Verifica per compiti, ondata 2: prima la conferma con chi lo prende in carico, poi il rischio.
-  await page.getByTestId("rischio-segnalato").getByRole("link", { name: /^Apri RIS-\d+$/ }).click();
+  await page
+    .getByTestId("rischio-segnalato")
+    .getByRole("link", { name: /^Apri RIS-\d+$/ })
+    .click();
   await expect(page).toHaveURL(/\/e\//);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(titolo);
 });
 
-test("un'applicazione senza storia si elimina dalla scheda; un team si archivia e si ripristina", async ({ page, playwright, baseURL }) => {
+test("un'applicazione senza storia si elimina dalla scheda; un team si archivia e si ripristina", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const app = await call<{ key: string }>(req, "POST", "/api/v1/architecture/applications", { name: uniq("Doppione import"), code: "D" + Date.now().toString(36).toUpperCase() });
+  const app = await call<{ key: string }>(req, "POST", "/api/v1/architecture/applications", {
+    name: uniq("Doppione import"),
+    code: "D" + Date.now().toString(36).toUpperCase(),
+  });
   const team = uniq("Team doppio");
   await call(req, "POST", "/api/v1/teams", { name: team });
 
@@ -128,11 +176,17 @@ test("un'applicazione senza storia si elimina dalla scheda; un team si archivia 
   await req.dispose();
 });
 
-test("un controllo si dichiara non applicabile a un perimetro, con la motivazione, e si riapplica", async ({ page, playwright, baseURL }) => {
+test("un controllo si dichiara non applicabile a un perimetro, con la motivazione, e si riapplica", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   await req.post("/api/v1/grc/starters/dora", { data: { enable: true } });
   const ctl = await call<{ id: string; key: string }>(req, "POST", "/api/v1/grc/controls", {
-    title: uniq("Backup cifrati"), text: "I backup sono cifrati.", requirements: [{ ref: "dora:Art. 9" }],
+    title: uniq("Backup cifrati"),
+    text: "I backup sono cifrati.",
+    requirements: [{ ref: "dora:Art. 9" }],
   });
   const me = await call<{ active_tenant: { member_id: string } }>(req, "GET", "/api/v1/me");
   await call(req, "PATCH", `/api/v1/grc/controls/${ctl.key}`, { owner_id: me.active_tenant.member_id });
@@ -140,12 +194,18 @@ test("un controllo si dichiara non applicabile a un perimetro, con la motivazion
 
   await login(page, "admin");
   await page.goto(`/e/${ctl.key}`);
-  await page.getByRole("tab", { name: "Conformità" }).or(page.getByRole("link", { name: "Conformità", exact: true })).first().click();
+  await page
+    .getByRole("tab", { name: "Conformità" })
+    .or(page.getByRole("link", { name: "Conformità", exact: true }))
+    .first()
+    .click();
   const riga = page.getByTestId("perimetro").first();
   await expect(riga).toBeVisible();
   const n = await page.getByTestId("perimetro").count();
   await riga.getByRole("button", { name: "Non si applica qui" }).click();
-  await page.getByLabel(/Perché il controllo non si applica/).fill("Perimetro gestito dal fornitore, cifratura da contratto");
+  await page
+    .getByLabel(/Perché il controllo non si applica/)
+    .fill("Perimetro gestito dal fornitore, cifratura da contratto");
   await page.getByRole("button", { name: "Escludi questo perimetro" }).click();
   await expect(page.getByTestId("perimetro")).toHaveCount(n - 1);
   const esclusi = page.getByTestId("perimetri-esclusi");

@@ -11,7 +11,8 @@ export default {
   "accordatura.b.ver.plain": "v{version}",
   "accordatura.b.ver.revised": "v{version} (revisione)",
   "accordatura.b.ver.forecast": "v{version} (previsione)",
-  "accordatura.b.budget.emptyProject": "Questo progetto non ha ancora un budget: si crea in Finanza dalla sua richiesta, e lì si sceglie anche il nodo da cui attinge.",
+  "accordatura.b.budget.emptyProject":
+    "Questo progetto non ha ancora un budget: si crea in Finanza dalla sua richiesta, e lì si sceglie anche il nodo da cui attinge.",
   "accordatura.b.ms.openPlan": "Apri il Piano",
   "accordatura.b.mode.lockedEpic": "Il modo di consegna non si cambia: l'epic è già sulla board del team.",
   "accordatura.b.mode.lockedActivities": "Il modo di consegna non si cambia: il work package ha già delle attività.",

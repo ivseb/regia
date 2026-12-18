@@ -107,7 +107,16 @@ test("matrice e scala nelle condizioni", () => {
         key: "a",
         title: "A",
         questions: [
-          { key: "m", label: "M", type: "matrix", rows: [{ value: "a", label: "A" }], options: [{ value: "x", label: "X" }, { value: "y", label: "Y" }] },
+          {
+            key: "m",
+            label: "M",
+            type: "matrix",
+            rows: [{ value: "a", label: "A" }],
+            options: [
+              { value: "x", label: "X" },
+              { value: "y", label: "Y" },
+            ],
+          },
           { key: "s", label: "S", type: "scale" },
           { key: "dopo", label: "D", type: "text", visible_when: "m: a.x s: >=3" },
         ],
@@ -123,7 +132,15 @@ test("punti per tipo", () => {
   assert.deepEqual(points({ key: "q", label: "", type: "scale", min: 1, max: 5 }, 4), [3, 4]);
   assert.deepEqual(points({ key: "q", label: "", type: "scale", min: 1, max: 5, reverse: true }, 4), [1, 4]);
   assert.deepEqual(points({ key: "q", label: "", type: "text" }, "x"), [0, 0]);
-  const multi = { key: "q", label: "", type: "multi" as const, options: [{ value: "a", label: "A", score: 2 }, { value: "b", label: "B", score: 3 }] };
+  const multi = {
+    key: "q",
+    label: "",
+    type: "multi" as const,
+    options: [
+      { value: "a", label: "A", score: 2 },
+      { value: "b", label: "B", score: 3 },
+    ],
+  };
   assert.deepEqual(points(multi, ["a", "b"]), [5, 5]);
 });
 
@@ -135,7 +152,15 @@ test("analisi: domande irraggiungibili, condizioni in avanti, sezioni vuote", ()
         key: "a",
         title: "A",
         questions: [
-          { key: "auth", label: "Autenticazione", type: "single", options: [{ value: "sso", label: "SSO" }, { value: "locale", label: "Locale" }] },
+          {
+            key: "auth",
+            label: "Autenticazione",
+            type: "single",
+            options: [
+              { value: "sso", label: "SSO" },
+              { value: "locale", label: "Locale" },
+            ],
+          },
           { key: "mai", label: "Mai", type: "text", visible_when: "auth: ldap" },
           { key: "figlia", label: "Figlia", type: "text", visible_when: "mai: presente", required: true },
           { key: "avanti", label: "Avanti", type: "text", visible_when: "dopo: sì" },
@@ -160,8 +185,13 @@ test("analisi: domande irraggiungibili, condizioni in avanti, sezioni vuote", ()
 
 test("fatti per il costruttore: solo le domande che vengono prima", () => {
   const d = def();
-  const f = factsBefore(d, [{ key: "criticita", name: "Criticità", kind: "text", source: "base" }], { question: "controlli" });
-  assert.deepEqual(f.map((x) => x.key), ["mfa", "cifratura", "maturita", "criticita"]);
+  const f = factsBefore(d, [{ key: "criticita", name: "Criticità", kind: "text", source: "base" }], {
+    question: "controlli",
+  });
+  assert.deepEqual(
+    f.map((x) => x.key),
+    ["mfa", "cifratura", "maturita", "criticita"],
+  );
   assert.equal(f[0].kind, "bool");
   assert.deepEqual(f[1].values, ["nessuna", "riposo", "totale"]);
   const all = factsBefore(d, [], { section: 0 });
@@ -177,13 +207,25 @@ test("spostamenti", () => {
     ],
   };
   moveQuestion(d, "uno", 0, 2);
-  assert.deepEqual(d.sections[0].questions.map((q) => q.key), ["due", "uno"]);
+  assert.deepEqual(
+    d.sections[0].questions.map((q) => q.key),
+    ["due", "uno"],
+  );
   moveQuestion(d, "due", 1);
-  assert.deepEqual(d.sections[1].questions.map((q) => q.key), ["tre", "due"]);
+  assert.deepEqual(
+    d.sections[1].questions.map((q) => q.key),
+    ["tre", "due"],
+  );
   moveQuestion(d, "due", 1, 0);
-  assert.deepEqual(d.sections[1].questions.map((q) => q.key), ["due", "tre"]);
+  assert.deepEqual(
+    d.sections[1].questions.map((q) => q.key),
+    ["due", "tre"],
+  );
   moveSection(d, 0, 1);
-  assert.deepEqual(d.sections.map((s) => s.key), ["b", "a"]);
+  assert.deepEqual(
+    d.sections.map((s) => s.key),
+    ["b", "a"],
+  );
 });
 
 test("tipi: cambio e pulizia", () => {
@@ -194,7 +236,12 @@ test("tipi: cambio e pulizia", () => {
   assert.ok(m.rows?.length);
   const t = changeType(m, "text");
   assert.equal(t.options, undefined);
-  const d = clean({ name: "x", description: "", sections: [{ key: "a", title: "A", description: "", questions: [{ ...newQuestion("text", [], "Q"), help: "" }] }], derivations: [] });
+  const d = clean({
+    name: "x",
+    description: "",
+    sections: [{ key: "a", title: "A", description: "", questions: [{ ...newQuestion("text", [], "Q"), help: "" }] }],
+    derivations: [],
+  });
   assert.equal("description" in d, false);
   assert.equal("derivations" in d, false);
   assert.equal("help" in d.sections[0].questions[0], false);
@@ -208,7 +255,13 @@ test("chiavi", () => {
 
 test("fatti usati e tabella dei punteggi", () => {
   const d = def();
-  d.sections[0].questions.push({ key: "q9", label: "Q9", type: "text", visible_when: "criticita: alta mfa: no", prefill: "classificazione_dati" });
+  d.sections[0].questions.push({
+    key: "q9",
+    label: "Q9",
+    type: "text",
+    visible_when: "criticita: alta mfa: no",
+    prefill: "classificazione_dati",
+  });
   assert.deepEqual(usedFacts(d), ["classificazione_dati", "criticita"]);
   const t = scoreTable(d);
   assert.equal(t.length, 5);

@@ -49,13 +49,18 @@ test("il revisore (sola lettura) non vede le voci per creare e registrare", asyn
 test("i controlli dei campi del filtro hanno nomi leggibili", async ({ page }) => {
   await login(page, "dm");
   await page.goto("/richieste");
-  await page.getByRole("button", { name: /Aggiungi filtro|Filtro/ }).first().click();
+  await page
+    .getByRole("button", { name: /Aggiungi filtro|Filtro/ })
+    .first()
+    .click();
   await expect(page.getByText("Unità", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Unita", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Scadenza sla", { exact: true })).toHaveCount(0);
 });
 
-test("editor dei processi: la fase nuova va prima di quella finale e il primo passaggio va avanti; gate nel pannello", async ({ page }) => {
+test("editor dei processi: la fase nuova va prima di quella finale e il primo passaggio va avanti; gate nel pannello", async ({
+  page,
+}) => {
   await login(page, "admin");
   await page.goto("/processi");
   await page.getByRole("button", { name: "Nuovo processo" }).click();
@@ -82,7 +87,9 @@ test("editor dei processi: la fase nuova va prima di quella finale e il primo pa
   const toValue = (await to.getAttribute("data-value")) ?? "";
   const detail = await call(page.request, "GET", `/api/v1/processes/${key}`);
   const text = JSON.stringify(detail);
-  const phases: { name: string; category: string; off_path?: boolean }[] = /"phases":(\[[^\]]*\])/.exec(text) ? JSON.parse(/"phases":(\[[^\]]*\])/.exec(text)![1]) : [];
+  const phases: { name: string; category: string; off_path?: boolean }[] = /"phases":(\[[^\]]*\])/.exec(text)
+    ? JSON.parse(/"phases":(\[[^\]]*\])/.exec(text)![1])
+    : [];
   const final = phases.filter((p) => p.category === "done" && !p.off_path).map((p) => p.name);
   expect(final.length).toBeGreaterThan(0);
   expect(final).toContain(toValue);
@@ -144,7 +151,8 @@ test.describe("a 375 px", () => {
     await reteFerma(page);
     await expectNoHorizontalScroll(page);
     const cut = await page.evaluate(() => {
-      const th = [...document.querySelectorAll("th")].find((x) => x.textContent?.trim() === "Cumulata") as HTMLElement | undefined;
+      const th = [...document.querySelectorAll("th")].find((x) => x.textContent?.trim() === "Cumulata") as
+        HTMLElement | undefined;
       if (!th) return -1;
       const box = th.getBoundingClientRect();
       return Math.ceil(box.right - document.documentElement.clientWidth);
@@ -162,7 +170,9 @@ test.describe("a 375 px", () => {
       const a = document.querySelector("main a[href*='/piano']") as HTMLElement | null;
       if (!a) return "manca il titolo";
       const cs = getComputedStyle(a);
-      return cs.textOverflow === "ellipsis" || a.scrollHeight > a.clientHeight + 1 ? `tagliato (${cs.webkitLineClamp})` : "";
+      return cs.textOverflow === "ellipsis" || a.scrollHeight > a.clientHeight + 1
+        ? `tagliato (${cs.webkitLineClamp})`
+        : "";
     });
     expect(cut).toBe("");
     await expectNoHorizontalScroll(page);

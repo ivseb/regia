@@ -16,7 +16,8 @@ export default {
   "rischi.norme.titolo": "Which regulations apply to the organization",
   "rischi.norme.intro": "This choice decides which labels, schemes and notification forms appear in Regia.",
   "rischi.norme.dora.label": "DORA (financial entities, insurers, intermediaries)",
-  "rischi.norme.dora.aiuto": "If on: applications with a critical function carry the «DORA» label, incidents are also classified with the DORA scheme, and the notification asks for the LEI code and the type of financial entity. If off: critical functions stay, without the name of the regulation, and the DORA incident scheme is switched off. Notifications already created do not change.",
+  "rischi.norme.dora.aiuto":
+    "If on: applications with a critical function carry the «DORA» label, incidents are also classified with the DORA scheme, and the notification asks for the LEI code and the type of financial entity. If off: critical functions stay, without the name of the regulation, and the DORA incident scheme is switched off. Notifications already created do not change.",
   "rischi.norme.salva": "Save the choice",
   "rischi.norme.salvata": "Choice saved.",
   "rischi.norme.soloAdmin": "Only risk administrators can change this choice.",

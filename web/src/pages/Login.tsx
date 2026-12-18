@@ -51,9 +51,16 @@ function LanguagePicker() {
   return (
     <div className="flex items-center gap-2 self-end text-[12px] text-muted">
       <label htmlFor={id}>{t("auth.login.language")}</label>
-      <Select id={id} className="field w-auto py-1" value={lang} onChange={(e) => isLang(e.target.value) && void setLang(e.target.value)}>
+      <Select
+        id={id}
+        className="field w-auto py-1"
+        value={lang}
+        onChange={(e) => isLang(e.target.value) && void setLang(e.target.value)}
+      >
         {LANGUAGES.map((l) => (
-          <option key={l.key} value={l.key} lang={l.key}>{l.name}</option>
+          <option key={l.key} value={l.key} lang={l.key}>
+            {l.name}
+          </option>
         ))}
       </Select>
     </div>
@@ -93,16 +100,27 @@ export function Login({ onLogin }: { onLogin?: (me: Me) => void }) {
   // Dopo l'accesso unico si torna alla pagina richiesta (senza il parametro dell'errore).
   const here = new URL(window.location.href);
   here.searchParams.delete("sso_error");
-  const next = here.pathname === "/login" ? (safeNext(here.searchParams.get("next") ?? here.searchParams.get("redirect")) ?? "/") : here.pathname + here.search;
+  const next =
+    here.pathname === "/login"
+      ? (safeNext(here.searchParams.get("next") ?? here.searchParams.get("redirect")) ?? "/")
+      : here.pathname + here.search;
   const ssoName = sso.data?.name || "SSO";
   const ssoOn = !!sso.data?.enabled;
   const passwordOn = sso.data ? sso.data.password_login : !sso.isPending;
   const showForm = passwordOn || emergency;
-  if (sso.data?.setup) return <Suspense fallback={null}><InitialSetup picker={<LanguagePicker />} ssoOnly={!passwordOn} /></Suspense>;
+  if (sso.data?.setup)
+    return (
+      <Suspense fallback={null}>
+        <InitialSetup picker={<LanguagePicker />} ssoOnly={!passwordOn} />
+      </Suspense>
+    );
   return (
     <div className="grid min-h-screen grid-cols-1 md:grid-cols-[minmax(0,1fr)_480px]">
       <section className="flex flex-col justify-between bg-fg p-10 text-bg">
-        <span className="flex items-center gap-2.5 text-[15px] font-bold"><Logo inverse />Regia</span>
+        <span className="flex items-center gap-2.5 text-[15px] font-bold">
+          <Logo inverse />
+          Regia
+        </span>
         <div className="max-w-xl">
           <h1 className="m-0 text-[44px] leading-[1.02] font-bold tracking-tight">{t("auth.hero.title")}</h1>
           <p className="mt-4 max-w-md text-[15px] opacity-80">{t("auth.hero.text")}</p>
@@ -128,7 +146,10 @@ export function Login({ onLogin }: { onLogin?: (me: Me) => void }) {
             </p>
           )}
           {ssoOn && (
-            <a href={oidcApi.oidcStartUrl(next)} className="btn btn-primary justify-center py-3 text-[15px] no-underline">
+            <a
+              href={oidcApi.oidcStartUrl(next)}
+              className="btn btn-primary justify-center py-3 text-[15px] no-underline"
+            >
               {t("auth.login.sso", { name: ssoName })}
             </a>
           )}
@@ -140,7 +161,11 @@ export function Login({ onLogin }: { onLogin?: (me: Me) => void }) {
             </div>
           )}
           {ssoOn && !passwordOn && !emergency && (
-            <button type="button" className="self-start text-[12px] text-muted underline hover:text-fg" onClick={() => setEmergency(true)}>
+            <button
+              type="button"
+              className="self-start text-[12px] text-muted underline hover:text-fg"
+              onClick={() => setEmergency(true)}
+            >
               {t("auth.login.emergency")}
             </button>
           )}
@@ -148,15 +173,33 @@ export function Login({ onLogin }: { onLogin?: (me: Me) => void }) {
             <>
               <label className="flex flex-col gap-1.5">
                 <span className="label">{t("auth.login.email")}</span>
-                <input className="field" type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
+                <input
+                  className="field"
+                  type="email"
+                  required
+                  autoComplete="username"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
               </label>
               <label className="flex flex-col gap-1.5">
                 <span className="label">{t("auth.login.password")}</span>
-                <input className="field" type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+                <input
+                  className="field"
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
               </label>
               <ErrorNote error={login.error} />
               <button className={`btn justify-center py-2.5 ${ssoOn ? "" : "btn-primary"}`} disabled={login.isPending}>
-                {login.isPending ? t("auth.login.submitting") : ssoOn ? t("auth.login.withPassword") : t("auth.login.submit")}
+                {login.isPending
+                  ? t("auth.login.submitting")
+                  : ssoOn
+                    ? t("auth.login.withPassword")
+                    : t("auth.login.submit")}
               </button>
               {/* Il recupero non c'è: l'amministratore manda da Persone e accessi il link per scegliere una nuova password. */}
               <p className="m-0 text-[12.5px] text-muted">{t("accordatura.c.login.dimenticata")}</p>

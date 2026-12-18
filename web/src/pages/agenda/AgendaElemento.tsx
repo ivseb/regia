@@ -17,7 +17,12 @@ import { AllegatiPrenotazione, ScadenzaEsito, bytesOf, dayOf, slotWhen } from ".
 
 /** Ci sono organi prenotabili? Serve alla scheda per decidere se mostrarsi. */
 export function useOrganiPrenotabili() {
-  return useQuery({ queryKey: ["agenda", "slots", "open"], queryFn: () => agendaApi.slots({ open: true }), enabled: moduleOn(useMe().data, "demand"), staleTime: 60_000 });
+  return useQuery({
+    queryKey: ["agenda", "slots", "open"],
+    queryFn: () => agendaApi.slots({ open: true }),
+    enabled: moduleOn(useMe().data, "demand"),
+    staleTime: 60_000,
+  });
 }
 
 const norm = (n: string) => n.trim().toLowerCase();
@@ -26,7 +31,11 @@ const norm = (n: string) => n.trim().toLowerCase();
 export function PrenotaProssima({ refKey, organo }: { refKey: string; organo?: string | null }) {
   const t = useT();
   const organi = useOrganiPrenotabili();
-  const bookings = useQuery({ queryKey: ["agenda", "element", refKey], queryFn: () => agendaApi.elementBookings(refKey), enabled: moduleOn(useMe().data, "demand") && !!organo });
+  const bookings = useQuery({
+    queryKey: ["agenda", "element", refKey],
+    queryFn: () => agendaApi.elementBookings(refKey),
+    enabled: moduleOn(useMe().data, "demand") && !!organo,
+  });
   const [open, setOpen] = useState(false);
   const body = organo ? organi.data?.bodies.find((b) => norm(b.name) === norm(organo)) : undefined;
   if (!body || !organi.data) return null;
@@ -54,7 +63,12 @@ export function PrenotaProssima({ refKey, organo }: { refKey: string; organo?: s
           {!open && (
             <span className="text-[12.5px] text-muted">
               {slots.length > 0
-                ? t("agenda.percorso.libere", { dates: slots.slice(0, 3).map((x) => slotWhen(x)).join(" · ") })
+                ? t("agenda.percorso.libere", {
+                    dates: slots
+                      .slice(0, 3)
+                      .map((x) => slotWhen(x))
+                      .join(" · "),
+                  })
                 : t("agenda.prenota.nessunaLibera")}
             </span>
           )}
@@ -68,11 +82,19 @@ export function PrenotaProssima({ refKey, organo }: { refKey: string; organo?: s
 /** Le prenotazioni dell'elemento agli organi, con l'esito promesso e consegnato: stanno dove sta il passo (Avanzamento). */
 export function PrenotazioniElemento({ refKey }: { refKey: string }) {
   const t = useT();
-  const bookings = useQuery({ queryKey: ["agenda", "element", refKey], queryFn: () => agendaApi.elementBookings(refKey), enabled: moduleOn(useMe().data, "demand") });
+  const bookings = useQuery({
+    queryKey: ["agenda", "element", refKey],
+    queryFn: () => agendaApi.elementBookings(refKey),
+    enabled: moduleOn(useMe().data, "demand"),
+  });
   const items = bookings.data?.items ?? [];
   if (items.length === 0) return null;
   return (
-    <section className="flex flex-col gap-1" aria-label={t("agenda.elemento.prenotazioni")} data-testid="agenda-elemento">
+    <section
+      className="flex flex-col gap-1"
+      aria-label={t("agenda.elemento.prenotazioni")}
+      data-testid="agenda-elemento"
+    >
       <SectionTitle>{t("agenda.elemento.sedute")}</SectionTitle>
       <ul className="m-0 flex list-none flex-col p-0">
         {items.map((b) => (
@@ -85,7 +107,12 @@ export function PrenotazioniElemento({ refKey }: { refKey: string }) {
 
 /** Il numero di prenotazioni (non annullate) dell'elemento: decide se la scheda dell'avanzamento le mostra. */
 export function useNumeroPrenotazioni(refKey: string): number {
-  const q = useQuery({ queryKey: ["agenda", "element", refKey], queryFn: () => agendaApi.elementBookings(refKey), enabled: moduleOn(useMe().data, "demand"), staleTime: 30_000 });
+  const q = useQuery({
+    queryKey: ["agenda", "element", refKey],
+    queryFn: () => agendaApi.elementBookings(refKey),
+    enabled: moduleOn(useMe().data, "demand"),
+    staleTime: 30_000,
+  });
   return (q.data?.items ?? []).length;
 }
 
@@ -99,7 +126,17 @@ export function usePortaAComitato(detail: { element: { type: string; state_categ
 
 export const AGENDA_TYPES = ["project", "business_request", "work_package"];
 
-export function PortaAComitato({ refKey, open, setOpen, onSeen }: { refKey: string; open: boolean; setOpen: (v: boolean) => void; onSeen: () => void }) {
+export function PortaAComitato({
+  refKey,
+  open,
+  setOpen,
+  onSeen,
+}: {
+  refKey: string;
+  open: boolean;
+  setOpen: (v: boolean) => void;
+  onSeen: () => void;
+}) {
   const t = useT();
   const organi = useOrganiPrenotabili();
   const [bodyId, setBodyId] = useState("");
@@ -108,11 +145,22 @@ export function PortaAComitato({ refKey, open, setOpen, onSeen }: { refKey: stri
   if (!open && !done) return null;
   const body = bodies.find((b) => b.id === (bodyId || bodies[0]?.id));
   return (
-    <section aria-label={t("agenda.porta.titolo")} className="flex max-w-2xl min-w-0 flex-col gap-2 border-l-2 border-flag pl-3 text-[13px]" data-testid="porta-comitato">
+    <section
+      aria-label={t("agenda.porta.titolo")}
+      className="flex max-w-2xl min-w-0 flex-col gap-2 border-l-2 border-flag pl-3 text-[13px]"
+      data-testid="porta-comitato"
+    >
       {done && !open ? (
         <p role="status" className="m-0 flex flex-wrap items-baseline gap-x-3">
           <span>{t("agenda.porta.fatto")}</span>
-          <button type="button" className="text-accent underline" onClick={() => { setDone(false); onSeen(); }}>
+          <button
+            type="button"
+            className="text-accent underline"
+            onClick={() => {
+              setDone(false);
+              onSeen();
+            }}
+          >
             {t("agenda.porta.vedi")}
           </button>
         </p>
@@ -149,7 +197,17 @@ export function PortaAComitato({ refKey, open, setOpen, onSeen }: { refKey: stri
   );
 }
 
-export function Prenota({ refKey, body, slots, onDone }: { refKey: string; body: SlotsBody; slots: Slot[]; onDone: () => void }) {
+export function Prenota({
+  refKey,
+  body,
+  slots,
+  onDone,
+}: {
+  refKey: string;
+  body: SlotsBody;
+  slots: Slot[];
+  onDone: () => void;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const [meeting, setMeeting] = useState(slots[0]?.meeting_id ?? "");
@@ -188,19 +246,30 @@ export function Prenota({ refKey, body, slots, onDone }: { refKey: string; body:
     book.mutate();
   };
   return (
-    <form className="flex max-w-2xl flex-col gap-4 border-l-2 border-accent pl-3" onSubmit={submit} data-testid="prenota-pannello">
+    <form
+      className="flex max-w-2xl flex-col gap-4 border-l-2 border-accent pl-3"
+      onSubmit={submit}
+      data-testid="prenota-pannello"
+    >
       <h4 className="m-0 text-[15px] font-semibold">{t("agenda.prenota.titolo", { body: body.name })}</h4>
       <fieldset className="m-0 flex flex-col border-0 p-0">
         <legend className="label pb-1">{t("agenda.prenota.finestra")}</legend>
         {slots.length === 0 && <p className="m-0 text-[13px] text-muted">{t("agenda.prenota.nessunaLibera")}</p>}
         {slots.map((s) => (
           <label key={s.meeting_id} className="touch-44 flex items-start gap-2 border-b border-hair py-2 md:min-h-0">
-            <input type="radio" name="finestra" className="mt-1" checked={meeting === s.meeting_id} onChange={() => setMeeting(s.meeting_id)} />
+            <input
+              type="radio"
+              name="finestra"
+              className="mt-1"
+              checked={meeting === s.meeting_id}
+              onChange={() => setMeeting(s.meeting_id)}
+            />
             <span className="flex min-w-0 flex-col">
               <span className="font-semibold first-letter:uppercase">{slotWhen(s)}</span>
               <span className="text-[12.5px] text-muted">
                 {s.location && <>{s.location} · </>}
-                {t("agenda.finestre.posti", { free: s.free, capacity: s.capacity })} · {t("agenda.prenota.minuti", { minutes: s.slot_minutes })}
+                {t("agenda.finestre.posti", { free: s.free, capacity: s.capacity })} ·{" "}
+                {t("agenda.prenota.minuti", { minutes: s.slot_minutes })}
               </span>
             </span>
           </label>
@@ -208,7 +277,13 @@ export function Prenota({ refKey, body, slots, onDone }: { refKey: string; body:
       </fieldset>
       <label className="flex flex-col gap-1">
         <span className="label">{t("agenda.prenota.nota")}</span>
-        <textarea className="field min-h-20" maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("agenda.prenota.notaEsempio")} />
+        <textarea
+          className="field min-h-20"
+          maxLength={2000}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder={t("agenda.prenota.notaEsempio")}
+        />
       </label>
       <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
         <legend className="label pb-1">{t("agenda.prenota.allegati")}</legend>
@@ -220,10 +295,19 @@ export function Prenota({ refKey, body, slots, onDone }: { refKey: string; body:
             <span className="text-[12px] text-muted tabular">{bytesOf(a.size_bytes)}</span>
           </label>
         ))}
-        {atts.data && atts.data.items.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t("agenda.prenota.nessunAllegato")}</p>}
+        {atts.data && atts.data.items.length === 0 && (
+          <p className="m-0 text-[12.5px] text-muted">{t("agenda.prenota.nessunAllegato")}</p>
+        )}
         <label className="btn touch-44 mt-1 inline-flex cursor-pointer items-center self-start py-1 text-[12.5px]">
           {uploading ? t("agenda.prenota.caricamento") : t("agenda.prenota.carica")}
-          <input type="file" multiple className="sr-only" onChange={upload} disabled={uploading} data-testid="prenota-carica" />
+          <input
+            type="file"
+            multiple
+            className="sr-only"
+            onChange={upload}
+            disabled={uploading}
+            data-testid="prenota-carica"
+          />
         </label>
         <ErrorNote error={uploadError} />
       </fieldset>
@@ -240,7 +324,11 @@ export function Prenota({ refKey, body, slots, onDone }: { refKey: string; body:
   );
 }
 
-const STATO = { booked: "agenda.stato.booked", held: "agenda.stato.held", cancelled: "agenda.stato.cancelled" } as const;
+const STATO = {
+  booked: "agenda.stato.booked",
+  held: "agenda.stato.held",
+  cancelled: "agenda.stato.cancelled",
+} as const;
 
 export function Voce({ b }: { b: Booking }) {
   const t = useT();
@@ -256,26 +344,48 @@ export function Voce({ b }: { b: Booking }) {
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="text-[15px] font-semibold">{b.body}</span>
         <Link to="/governance/sedute/$id" params={{ id: b.meeting_id }} className="text-[13px] text-accent underline">
-          <span className="first-letter:uppercase">{slotWhen({ scheduled_at: b.scheduled_at, duration_minutes: null })}</span>
+          <span className="first-letter:uppercase">
+            {slotWhen({ scheduled_at: b.scheduled_at, duration_minutes: null })}
+          </span>
         </Link>
         <Chip tone={b.status === "cancelled" ? "danger" : ""}>{t(STATO[b.status])}</Chip>
       </div>
       {b.promised_at && b.status !== "cancelled" && (
         <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[13.5px]" data-testid="esito-atteso">
           <span className="font-semibold">
-            {b.delivered_at ? t("agenda.esito.consegnatoDa", { body: b.body }) : t("agenda.esito.atteso", { body: b.body, date: dayOf(b.promised_at) })}
+            {b.delivered_at
+              ? t("agenda.esito.consegnatoDa", { body: b.body })
+              : t("agenda.esito.atteso", { body: b.body, date: dayOf(b.promised_at) })}
           </span>
-          <ScadenzaEsito date={b.promised_at} late={b.late} delivered={!!b.delivered_at} deliveredLate={b.delivered_late} />
-          {b.milestone_key && <span className="text-[12.5px] text-muted">{t("agenda.esito.milestone", { key: b.milestone_key })}</span>}
+          <ScadenzaEsito
+            date={b.promised_at}
+            late={b.late}
+            delivered={!!b.delivered_at}
+            deliveredLate={b.delivered_late}
+          />
+          {b.milestone_key && (
+            <span className="text-[12.5px] text-muted">{t("agenda.esito.milestone", { key: b.milestone_key })}</span>
+          )}
         </p>
       )}
-      {b.status === "held" && !b.promised_at && <p className="m-0 text-[13px] text-muted">{t("agenda.esito.nonPromesso", { body: b.body })}</p>}
+      {b.status === "held" && !b.promised_at && (
+        <p className="m-0 text-[13px] text-muted">{t("agenda.esito.nonPromesso", { body: b.body })}</p>
+      )}
       {b.outcome_note && <p className="m-0 max-w-2xl whitespace-pre-wrap text-[13.5px]">{b.outcome_note}</p>}
-      {b.note && <p className="m-0 max-w-2xl whitespace-pre-wrap text-[13px] text-muted">{t("agenda.nostraNota", { note: b.note })}</p>}
+      {b.note && (
+        <p className="m-0 max-w-2xl whitespace-pre-wrap text-[13px] text-muted">
+          {t("agenda.nostraNota", { note: b.note })}
+        </p>
+      )}
       <AllegatiPrenotazione files={b.attachments} />
       {b.status === "cancelled" && b.cancel_reason && <p className="m-0 text-[12.5px] text-muted">{b.cancel_reason}</p>}
       {b.can_cancel && (
-        <button type="button" className="touch-44 inline-flex items-center self-start text-[12.5px] text-muted underline hover:text-danger md:min-h-0" disabled={cancel.isPending} onClick={() => window.confirm(t("agenda.annullaConferma")) && cancel.mutate()}>
+        <button
+          type="button"
+          className="touch-44 inline-flex items-center self-start text-[12.5px] text-muted underline hover:text-danger md:min-h-0"
+          disabled={cancel.isPending}
+          onClick={() => window.confirm(t("agenda.annullaConferma")) && cancel.mutate()}
+        >
           {t("agenda.annulla")}
         </button>
       )}

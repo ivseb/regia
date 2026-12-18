@@ -21,7 +21,11 @@ test.describe("Collegamenti dalla scheda", () => {
     const { req } = await apiAs(playwright, baseURL!, "admin", slug);
     await call(req, "POST", "/api/v1/teams", { name: "Web" });
     const item = (type: string, title: string, parent?: string) =>
-      call<{ key: string }>(req, "POST", "/api/v1/work/spaces/WEB/items", { type, title, ...(parent ? { parent } : {}) });
+      call<{ key: string }>(req, "POST", "/api/v1/work/spaces/WEB/items", {
+        type,
+        title,
+        ...(parent ? { parent } : {}),
+      });
     EPIC_A = (await item("epic", "Ordini online")).key;
     EPIC_B = (await item("epic", "Fatturazione")).key;
     STORY = (await item("story", "Nuovo ordine", EPIC_A)).key;
@@ -31,7 +35,10 @@ test.describe("Collegamenti dalla scheda", () => {
 
   // La sezione può essere chiusa: la si apre dal titolo, come fa chi la usa.
   async function apri(page: Page) {
-    const sezione = page.locator("details").filter({ has: page.locator("summary", { hasText: /Collegamenti/ }) }).first();
+    const sezione = page
+      .locator("details")
+      .filter({ has: page.locator("summary", { hasText: /Collegamenti/ }) })
+      .first();
     await expect(sezione).toBeVisible();
     await reteFerma(page, 3000);
     if (!(await sezione.evaluate((d) => (d as HTMLDetailsElement).open))) await sezione.locator("summary").click();

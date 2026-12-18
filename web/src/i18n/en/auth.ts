@@ -16,9 +16,11 @@ export default {
   "auth.login.submitting": "Signing in…",
   "auth.login.withPassword": "Sign in with password",
 
-  "auth.sso.unknown_account": "Your {name} identity doesn't match any Regia account. Ask an administrator to add you with the same email.",
+  "auth.sso.unknown_account":
+    "Your {name} identity doesn't match any Regia account. Ask an administrator to add you with the same email.",
   "auth.sso.email_unverified": "{name} doesn't confirm that your email is verified, so we can't link it to an account.",
-  "auth.sso.already_linked": "The account with this email is already linked to another {name} identity. Contact an administrator.",
+  "auth.sso.already_linked":
+    "The account with this email is already linked to another {name} identity. Contact an administrator.",
   "auth.sso.state": "The sign-in request expired or started in another window. Try again.",
   "auth.sso.invalid": "The response from {name} isn't valid. Try again.",
   "auth.sso.unavailable": "{name} isn't responding. Try again shortly.",
@@ -26,16 +28,19 @@ export default {
   "auth.sso.failed": "Sign-in failed. Try again.",
 
   "auth.mfa.qrAlt": "QR code to scan with your authenticator app",
-  "auth.mfa.qrText": "Scan the code with an authenticator app (for example your password manager's), or enter the key by hand:",
+  "auth.mfa.qrText":
+    "Scan the code with an authenticator app (for example your password manager's), or enter the key by hand:",
   "auth.mfa.qrType": "Time-based (TOTP), 6 digits, 30 seconds.",
   "auth.mfa.codeRecovery": "Recovery code",
   "auth.mfa.codeDigits": "6-digit code",
   "auth.mfa.recoveryTitle": "Recovery codes: keep them somewhere safe.",
-  "auth.mfa.recoveryNote": "Each works once and replaces the app code if you lose your phone. They won't be shown again.",
+  "auth.mfa.recoveryNote":
+    "Each works once and replaces the app code if you lose your phone. They won't be shown again.",
   "auth.mfa.title": "Two-factor authentication",
   "auth.mfa.on": "on",
   "auth.mfa.ssoNote": "You sign in with single sign-on (SSO): your identity provider asks for the second factor.",
-  "auth.mfa.intro": "After your password we'll ask for a code from your phone, so someone who learns your password still can't sign in.",
+  "auth.mfa.intro":
+    "After your password we'll ask for a code from your phone, so someone who learns your password still can't sign in.",
   "auth.mfa.requiredByOrg": "Your organization requires it.",
   "auth.mfa.activate": "Turn on",
   "auth.mfa.confirmActivate": "Confirm and turn on",
@@ -51,7 +56,8 @@ export default {
   "auth.mfa.continue": "Continue",
   "auth.mfa.stepSetupTitle": "Set up two-step verification",
   "auth.mfa.stepTitle": "Two-step verification",
-  "auth.mfa.stepSetupText": "Your organization requires a second factor. Set it up now: you'll need it every time you sign in with a password.",
+  "auth.mfa.stepSetupText":
+    "Your organization requires a second factor. Set it up now: you'll need it every time you sign in with a password.",
   "auth.mfa.stepRecoveryPrompt": "Enter one of the recovery codes you saved.",
   "auth.mfa.stepAppPrompt": "Enter the code shown in your authenticator app.",
   "auth.mfa.expired": "The verification expired. Sign in again.",
@@ -74,17 +80,20 @@ export default {
   "auth.invite.nextSso": "Sign in with your company's single sign-on (SSO).",
   "auth.invite.nextPassword": "Sign in with your email and the password you just chose.",
   "auth.invite.nextCredentials": "Sign in with your usual credentials.",
-  "auth.invite.invalid": "The link isn't valid, has expired, or has already been used. Ask the person who invited you for a new invitation.",
+  "auth.invite.invalid":
+    "The link isn't valid, has expired, or has already been used. Ask the person who invited you for a new invitation.",
   "auth.invite.invitedAs": "You've been invited to {tenant} as {email}.",
   "auth.invite.name": "Full name",
   "auth.invite.afterSso": "After you accept, you'll sign in with single sign-on (SSO).",
-  "auth.invite.existing": "You already have a Regia account. When you accept, the new organization appears next to your others.",
+  "auth.invite.existing":
+    "You already have a Regia account. When you accept, the new organization appears next to your others.",
   "auth.invite.accepting": "Setting up…",
   "auth.invite.accept": "Accept invitation",
   "auth.reset.title": "Choose a password",
   "auth.reset.doneTitle": "Password set",
   "auth.reset.done": "Done. Sessions opened with the old password have been closed.",
-  "auth.reset.invalid": "The link isn't valid, has expired, or has already been used. Ask an administrator for a new one.",
+  "auth.reset.invalid":
+    "The link isn't valid, has expired, or has already been used. Ask an administrator for a new one.",
   "auth.reset.account": "Account {email}. The link expires on {date}.",
   "auth.reset.saving": "Saving…",
   "auth.reset.save": "Set password",

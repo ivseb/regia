@@ -20,9 +20,15 @@ export function NotFound() {
         </p>
         <p className="m-0 text-muted">{t("common.notFound.hint")}</p>
         <div className="flex flex-wrap gap-2">
-          <Link to="/" className="btn btn-primary no-underline">{t("common.notFound.home")}</Link>
-          <Link to="/richieste" className="btn no-underline">{t("common.notFound.requests")}</Link>
-          <Link to="/architettura" className="btn no-underline">{t("common.notFound.architecture")}</Link>
+          <Link to="/" className="btn btn-primary no-underline">
+            {t("common.notFound.home")}
+          </Link>
+          <Link to="/richieste" className="btn no-underline">
+            {t("common.notFound.requests")}
+          </Link>
+          <Link to="/architettura" className="btn no-underline">
+            {t("common.notFound.architecture")}
+          </Link>
         </div>
       </div>
     </div>

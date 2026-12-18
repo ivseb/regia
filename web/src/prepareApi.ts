@@ -31,7 +31,14 @@ export type PrepFacts = {
   dependabot: boolean;
 };
 
-export type PrepService = { id: string; name: string; repository: string; steps: PrepStep[]; done: number; facts: PrepFacts };
+export type PrepService = {
+  id: string;
+  name: string;
+  repository: string;
+  steps: PrepStep[];
+  done: number;
+  facts: PrepFacts;
+};
 
 export type PrepApp = {
   application_id: string;
@@ -48,7 +55,12 @@ export type PrepApp = {
 export type PrepView = {
   items: PrepApp[];
   truncated: boolean;
-  summary: { applications: number; ready: number; missing: Partial<Record<PrepStepKey, number>>; most_missing: "" | PrepStepKey };
+  summary: {
+    applications: number;
+    ready: number;
+    missing: Partial<Record<PrepStepKey, number>>;
+    most_missing: "" | PrepStepKey;
+  };
   teams: { id: string; name: string }[];
   integrations: { id: string; kind: "github" | "gitea" | "gitlab"; name: string }[];
   recent_days: number;
@@ -59,13 +71,20 @@ export type PrepView = {
 };
 
 export const prepareApi = {
-  view: (team?: string) => call<PrepView>("GET", `/devsecops/vuln/prepare${team ? `?team=${encodeURIComponent(team)}` : ""}`),
+  view: (team?: string) =>
+    call<PrepView>("GET", `/devsecops/vuln/prepare${team ? `?team=${encodeURIComponent(team)}` : ""}`),
 };
 
 /** Il riepilogo di un elenco (filtrato): applicazioni, pronte, passo che manca più spesso. */
-export function riepilogo(items: PrepApp[]): { total: number; ready: number; most: "" | PrepStepKey; mostCount: number } {
+export function riepilogo(items: PrepApp[]): {
+  total: number;
+  ready: number;
+  most: "" | PrepStepKey;
+  mostCount: number;
+} {
   const missing = new Map<PrepStepKey, number>();
-  for (const a of items) for (const s of a.steps) if (s.state === "todo") missing.set(s.key, (missing.get(s.key) ?? 0) + 1);
+  for (const a of items)
+    for (const s of a.steps) if (s.state === "todo") missing.set(s.key, (missing.get(s.key) ?? 0) + 1);
   let most: "" | PrepStepKey = "";
   let mostCount = 0;
   for (const k of PREP_STEPS) {
@@ -76,7 +95,10 @@ export function riepilogo(items: PrepApp[]): { total: number; ready: number; mos
 }
 
 /** La pagina dell'integrazione dove si collega il repository: quella del servizio, se c'è. */
-export function paginaIntegrazione(kind: string): "/configurazione/integrazioni/github" | "/configurazione/integrazioni/gitea" | "/configurazione/integrazioni/gitlab" {
+export function paginaIntegrazione(
+  kind: string,
+):
+  "/configurazione/integrazioni/github" | "/configurazione/integrazioni/gitea" | "/configurazione/integrazioni/gitlab" {
   if (kind === "gitea") return "/configurazione/integrazioni/gitea";
   if (kind === "gitlab") return "/configurazione/integrazioni/gitlab";
   return "/configurazione/integrazioni/github";

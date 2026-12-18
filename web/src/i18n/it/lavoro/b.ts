@@ -16,14 +16,17 @@ export default {
   "lavoro.reviews.applicationLabel": "Applicazione: {name}",
   "lavoro.reviews.inboxTitle": "Le mie valutazioni",
   "lavoro.reviews.toCompile": "Da compilare",
-  "lavoro.reviews.toCompileHint": "Questionari che hai avviato o con una sezione assegnata a te, in compilazione o in attesa di chiarimenti.",
+  "lavoro.reviews.toCompileHint":
+    "Questionari che hai avviato o con una sezione assegnata a te, in compilazione o in attesa di chiarimenti.",
   "lavoro.reviews.noneToCompile": "Nessun questionario da compilare",
-  "lavoro.reviews.noneToCompileText": "Qui compaiono le valutazioni che avvii tu o con una sezione assegnata a te. Si aprono dalle regole del processo di una richiesta o a mano, dalla scheda della richiesta.",
+  "lavoro.reviews.noneToCompileText":
+    "Qui compaiono le valutazioni che avvii tu o con una sezione assegnata a te. Si aprono dalle regole del processo di una richiesta o a mano, dalla scheda della richiesta.",
   "lavoro.reviews.goToRequests": "Vai alle richieste",
   "lavoro.reviews.toExamine": "Da esaminare per il mio team",
   "lavoro.reviews.toExamineHint": "Valutazioni inviate ai team di cui fai parte, ordinate per scadenza.",
   "lavoro.reviews.noneToExamine": "Nessuna valutazione in attesa del tuo team",
-  "lavoro.reviews.noneToExamineText": "Qui arrivano le valutazioni inviate ai team di cui fai parte. Chi amministra decide quali tipi di valutazione esistono, a quale team vanno e quando si aprono.",
+  "lavoro.reviews.noneToExamineText":
+    "Qui arrivano le valutazioni inviate ai team di cui fai parte. Chi amministra decide quali tipi di valutazione esistono, a quale team vanno e quando si aprono.",
   "lavoro.reviews.configure": "Configura le valutazioni",
   "lavoro.reviews.mostUrgent": "Le più urgenti di ciascun elenco; ce ne sono altre.",
   "lavoro.reviews.showMore": "Mostra altre",
@@ -122,7 +125,8 @@ export default {
   "lavoro.reviewssection.unfavorable": "{n} non favorevoli",
   "lavoro.reviewssection.prescriptions": "{n} prescrizioni",
   "lavoro.reviewssection.none": "Nessuna valutazione: si aprono dalle regole del processo o a mano.",
-  "lavoro.reviewssection.noneImpact": "Nessuna valutazione: si aprono dalle regole del processo della richiesta o a mano.",
+  "lavoro.reviewssection.noneImpact":
+    "Nessuna valutazione: si aprono dalle regole del processo della richiesta o a mano.",
   "lavoro.reviewssection.mandatory": "· obbligatoria",
   "lavoro.reviewssection.wholeRequest": "Intera richiesta",
   "lavoro.reviewssection.reviewType": "Tipo di valutazione",
@@ -156,11 +160,13 @@ export default {
   "lavoro.statusreports.hintRisks": "Con l'azione prevista.",
   "lavoro.statusreports.secDecisions": "Richieste di decisione",
   "lavoro.statusreports.hintDecisions": "A chi, entro quando.",
-  "lavoro.statusreports.markdownHint": "Nei riquadri puoi fare elenchi iniziando la riga con «-» e mettere in grassetto tra **doppi asterischi**.",
+  "lavoro.statusreports.markdownHint":
+    "Nei riquadri puoi fare elenchi iniziando la riga con «-» e mettere in grassetto tra **doppi asterischi**.",
   "lavoro.statusreports.periodUntil": "al {date}",
   "lavoro.statusreports.preparing": "Preparazione…",
   "lavoro.statusreports.new": "Nuovo status report",
-  "lavoro.statusreports.newHint": "Si apre una bozza precompilata dai dati di oggi: piano, budget, valutazioni e impatti.",
+  "lavoro.statusreports.newHint":
+    "Si apre una bozza precompilata dai dati di oggi: piano, budget, valutazioni e impatti.",
   "lavoro.statusreports.noneSent": "Nessuno status report inviato per questa richiesta.",
   "lavoro.statusreports.frequency": "Periodicità",
   "lavoro.statusreports.every": "Ogni",
@@ -191,7 +197,8 @@ export default {
   "lavoro.statusreports.refresh": "Aggiorna i dati",
   "lavoro.statusreports.deleteConfirm": "Eliminare la bozza?",
   "lavoro.statusreports.deleteDraft": "Elimina la bozza",
-  "lavoro.statusreports.afterSend": "Dopo l'invio il report non si modifica più: lo vedono sponsor, PMO e chi segue la richiesta.",
+  "lavoro.statusreports.afterSend":
+    "Dopo l'invio il report non si modifica più: lo vedono sponsor, PMO e chi segue la richiesta.",
   "lavoro.statusreports.conflict": "Qualcun altro ha modificato la bozza: ricarica la pagina.",
   "lavoro.statusreports.openPlan": "Apri il piano",
   "lavoro.statusreports.progressLabel": "Lavoro completato {done}, atteso {expected}",
@@ -253,8 +260,10 @@ export default {
   "lavoro.evaluation.evaluate": "Valuta",
   "lavoro.evaluation.outOf": "su 100 · {name} v{version}",
   "lavoro.evaluation.missingVotes": "· mancano dei voti",
-  "lavoro.evaluation.stale": "Punteggio dato con la {old} della scorecard: resta legato a quella versione. La versione corrente è la {current}.",
-  "lavoro.evaluation.staleCan": "Punteggio dato con la {old} della scorecard: resta legato a quella versione. La versione corrente è la {current}: rivaluta per aggiornarlo.",
+  "lavoro.evaluation.stale":
+    "Punteggio dato con la {old} della scorecard: resta legato a quella versione. La versione corrente è la {current}.",
+  "lavoro.evaluation.staleCan":
+    "Punteggio dato con la {old} della scorecard: resta legato a quella versione. La versione corrente è la {current}: rivaluta per aggiornarlo.",
   "lavoro.evaluation.notYet": "Non ancora valutata.",
   "lavoro.evaluation.whoScores": "Valutano i ruoli previsti dalla scorecard (demand manager e PMO).",
   "lavoro.evaluation.lowerBetter": "più basso è meglio",

@@ -15,17 +15,28 @@ async function seriousA11y(page: Page): Promise<unknown[]> {
   await page.addScriptTag({ path: axePath });
   return page.evaluate(async () => {
     // @ts-expect-error axe è globale dopo addScriptTag
-    const r = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
+    const r = await window.axe.run(document, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      resultTypes: ["violations"],
+    });
     return r.violations
       .filter((v: { impact: string }) => v.impact === "serious" || v.impact === "critical")
-      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({ id: v.id, help: v.help, targets: v.nodes.slice(0, 5).map((n) => n.target) }));
+      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({
+        id: v.id,
+        help: v.help,
+        targets: v.nodes.slice(0, 5).map((n) => n.target),
+      }));
   });
 }
 
 async function touchTargets(page: Page, scope: string) {
-  const boxes = await page.getByTestId(scope).first().locator("button:visible, a:visible").evaluateAll((els) =>
-    els.map((e) => ({ name: (e.textContent ?? "").trim().slice(0, 40), h: e.getBoundingClientRect().height })),
-  );
+  const boxes = await page
+    .getByTestId(scope)
+    .first()
+    .locator("button:visible, a:visible")
+    .evaluateAll((els) =>
+      els.map((e) => ({ name: (e.textContent ?? "").trim().slice(0, 40), h: e.getBoundingClientRect().height })),
+    );
   for (const b of boxes) expect(b.h, `altezza di «${b.name}»`).toBeGreaterThanOrEqual(43.5);
 }
 
@@ -38,7 +49,10 @@ async function setAI(req: APIRequestContext, on: boolean) {
   const v = await call<{ providers: { id: string }[] }>(req, "GET", "/api/v1/ai/settings");
   for (const p of v.providers) await call(req, "DELETE", `/api/v1/ai/providers/${p.id}`);
   const p = await call<{ id: string }>(req, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Finto e2e" });
-  await call(req, "PUT", "/api/v1/ai/settings", { enabled: true, deep: { provider_id: p.id, model: "finto-approfondito" } });
+  await call(req, "PUT", "/api/v1/ai/settings", {
+    enabled: true,
+    deep: { provider_id: p.id, model: "finto-approfondito" },
+  });
 }
 
 test.describe("AI, ondata 5: GRC assistito", () => {
@@ -80,7 +94,11 @@ test.describe("AI, ondata 5: GRC assistito", () => {
     await call(req, "POST", "/api/v1/architecture/applications/import", {
       csv: "codice;nome;criticita;funzione_critica;classificazione_dati;team;asset\nPAG;Pagamenti online;critica;sì;personali;;Canali digitali\n",
     });
-    const apps = await call<{ items: { code: string; key: string }[] }>(req, "GET", "/api/v1/architecture/applications");
+    const apps = await call<{ items: { code: string; key: string }[] }>(
+      req,
+      "GET",
+      "/api/v1/architecture/applications",
+    );
     const inc = await call<{ key: string; element: { id: string } }>(req, "POST", "/api/v1/incidents", {
       title: "Pagamenti online non disponibili",
       description: "Allarme dei sistemi di monitoraggio sul gateway.",
@@ -90,7 +108,11 @@ test.describe("AI, ondata 5: GRC assistito", () => {
       impacted: [apps.items.find((a) => a.code === "PAG")!.key],
     });
     await call(req, "POST", `/api/v1/elements/${inc.element.id}/transitions`, { to: "Classificato" });
-    const view = await call<{ notifications: { id: string; scheme_key: string; stage_key: string }[] }>(req, "GET", `/api/v1/incidents/${inc.key}`);
+    const view = await call<{ notifications: { id: string; scheme_key: string; stage_key: string }[] }>(
+      req,
+      "GET",
+      `/api/v1/incidents/${inc.key}`,
+    );
     data.backup = bk.key;
     data.access = ac.key;
     data.evidence = ev.key;
@@ -110,13 +132,19 @@ test.describe("AI, ondata 5: GRC assistito", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByTestId("assistente-grc")).toHaveCount(0);
     await page.goto(`/e/${data.incident}?scheda=dettagli`);
-    await page.getByRole("region", { name: "Notifiche normative" }).getByRole("button", { name: "prepara" }).first().click();
+    await page
+      .getByRole("region", { name: "Notifiche normative" })
+      .getByRole("button", { name: "prepara" })
+      .first()
+      .click();
     await expect(page.getByLabel("Contenuto")).toBeVisible();
     await expect(page.getByTestId("assistente-grc")).toHaveCount(0);
     await expect(page.getByTestId("versioni-notifica")).toHaveCount(0);
   });
 
-  test("dall'evidenza il controllo proposto si collega solo con il clic; dal controllo le candidate e cosa manca", async ({ page }) => {
+  test("dall'evidenza il controllo proposto si collega solo con il clic; dal controllo le candidate e cosa manca", async ({
+    page,
+  }) => {
     await login(page, "admin", TENANT);
     await setAI(page.request, true);
     await page.goto(`/e/${data.evidence}?scheda=dettagli`);
@@ -126,7 +154,11 @@ test.describe("AI, ondata 5: GRC assistito", () => {
     await expect(props.getByRole("link", { name: data.backup })).toBeVisible();
     await expect(props).toContainText("copertura piena");
     // Nulla si collega finché la persona non lo chiede.
-    let ev = await call<{ linked_controls: { key: string }[] }>(page.request, "GET", `/api/v1/grc/evidence/${data.evidence}`);
+    let ev = await call<{ linked_controls: { key: string }[] }>(
+      page.request,
+      "GET",
+      `/api/v1/grc/evidence/${data.evidence}`,
+    );
     expect(ev.linked_controls.map((c) => c.key)).not.toContain(data.backup);
     await props.getByRole("button", { name: `Collega ${data.backup}` }).click();
     await expect(box.getByRole("status").filter({ hasText: "Collegata" })).toBeVisible();
@@ -136,7 +168,9 @@ test.describe("AI, ondata 5: GRC assistito", () => {
     await page.goto(`/e/${data.backup}?scheda=dettagli`);
     const cbox = page.getByTestId("assistente-grc");
     await cbox.getByRole("button", { name: "Cerca le evidenze e cosa manca" }).click();
-    await expect(cbox.getByRole("list", { name: "Proposte di collegamento" }).getByRole("link", { name: data.other })).toBeVisible();
+    await expect(
+      cbox.getByRole("list", { name: "Proposte di collegamento" }).getByRole("link", { name: data.other }),
+    ).toBeVisible();
     await expect(cbox.getByTestId("mancanze-grc")).toContainText("dora:Art. 12");
     await cbox.getByRole("button", { name: "Scarta" }).click();
     await expect(cbox.getByRole("status").filter({ hasText: "Scartata" })).toBeVisible();
@@ -160,17 +194,27 @@ test.describe("AI, ondata 5: GRC assistito", () => {
     const saved = box.getByRole("status").filter({ hasText: "Salvata come documento controllato" });
     await expect(saved).toContainText("Bozza");
     const key = (await saved.getByRole("link").textContent())!.trim();
-    const pg = await call<{ page: { body: string; controlled: boolean; approved_version: number | null } }>(page.request, "GET", `/api/v1/kb/pages/${key}`);
+    const pg = await call<{ page: { body: string; controlled: boolean; approved_version: number | null } }>(
+      page.request,
+      "GET",
+      `/api/v1/kb/pages/${key}`,
+    );
     expect(pg.page.body).toContain("Rivista dalla compliance");
     expect(pg.page.controlled).toBe(true);
     expect(pg.page.approved_version).toBeNull();
   });
 
-  test("bozza della notifica DORA: campi dal modello ufficiale, salvata nell'incidente ed esportata", async ({ page }) => {
+  test("bozza della notifica DORA: campi dal modello ufficiale, salvata nell'incidente ed esportata", async ({
+    page,
+  }) => {
     await login(page, "admin", TENANT);
     await setAI(page.request, true);
     await page.goto(`/e/${data.incident}?scheda=dettagli`);
-    await page.getByRole("region", { name: "Notifiche normative" }).getByRole("button", { name: "prepara" }).first().click();
+    await page
+      .getByRole("region", { name: "Notifiche normative" })
+      .getByRole("button", { name: "prepara" })
+      .first()
+      .click();
     const box = page.getByTestId("assistente-grc");
     await box.getByRole("button", { name: "Prepara la bozza DORA" }).click();
     const draft = box.getByTestId("bozza-dora");
@@ -185,7 +229,10 @@ test.describe("AI, ondata 5: GRC assistito", () => {
     await expect(page.getByLabel("Contenuto")).toHaveValue(/5299000000000000AB12/);
     const versions = box.getByTestId("versioni-notifica");
     await versions.locator("summary").click();
-    await expect(versions.getByRole("link", { name: "Markdown" })).toHaveAttribute("href", /drafts\/1\/export\?format=md/);
+    await expect(versions.getByRole("link", { name: "Markdown" })).toHaveAttribute(
+      "href",
+      /drafts\/1\/export\?format=md/,
+    );
     const md = await page.request.get(`/api/v1/regulatory-notifications/${data.notice}/drafts/1/export?format=md`);
     expect(md.ok()).toBeTruthy();
     expect(await md.text()).toContain("**2.1 ");
@@ -207,7 +254,11 @@ test.describe("AI, ondata 5: GRC assistito", () => {
     await touchTargets(page, "assistente-grc");
 
     await page.goto(`/e/${data.incident}?scheda=dettagli`);
-    await page.getByRole("region", { name: "Notifiche normative" }).getByRole("button", { name: "prepara" }).first().click();
+    await page
+      .getByRole("region", { name: "Notifiche normative" })
+      .getByRole("button", { name: "prepara" })
+      .first()
+      .click();
     const nbox = page.getByTestId("assistente-grc");
     await nbox.getByRole("button", { name: /Prepara (la bozza DORA|di nuovo)/ }).click();
     await expect(nbox.getByTestId("bozza-dora")).toBeVisible();

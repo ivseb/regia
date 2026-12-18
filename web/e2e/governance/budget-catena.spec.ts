@@ -12,14 +12,18 @@ test("l'impostazione «Budget e richiesta si approvano» si vede e si salva", as
 
   await login(page, "admin", slug);
   // Un'organizzazione nuova approva insieme.
-  expect((await call<{ approval_mode: string }>(page.request, "GET", "/api/v1/budget/settings")).approval_mode).toBe("together");
+  expect((await call<{ approval_mode: string }>(page.request, "GET", "/api/v1/budget/settings")).approval_mode).toBe(
+    "together",
+  );
 
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.goto("/finanza?tab=struttura");
   const campo = page.getByRole("combobox", { name: "Budget e richiesta si approvano" });
   await expect(campo).toBeVisible();
   await expect(campo).toContainText("Insieme");
-  await expect(page.getByText("chi ha già approvato il budget non approva di nuovo la richiesta", { exact: false })).toBeVisible();
+  await expect(
+    page.getByText("chi ha già approvato il budget non approva di nuovo la richiesta", { exact: false }),
+  ).toBeVisible();
   await campo.scrollIntoViewIfNeeded();
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: test.info().outputPath("catena-1400.png"), fullPage: false });
@@ -27,7 +31,9 @@ test("l'impostazione «Budget e richiesta si approvano» si vede e si salva", as
   await scegli(campo, "Separatamente");
   await page.getByRole("button", { name: "Salva le impostazioni" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Salvato." })).toBeVisible();
-  expect((await call<{ approval_mode: string }>(page.request, "GET", "/api/v1/budget/settings")).approval_mode).toBe("separate");
+  expect((await call<{ approval_mode: string }>(page.request, "GET", "/api/v1/budget/settings")).approval_mode).toBe(
+    "separate",
+  );
 
   // Dopo il ricaricamento resta «Separatamente»; a 375 px nessuno scorrimento orizzontale.
   await page.setViewportSize({ width: 375, height: 800 });

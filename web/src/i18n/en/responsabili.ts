@@ -5,8 +5,10 @@ export default {
   "responsabili.tab": "Owners",
   "responsabili.path": "Configuration · People",
   "responsabili.title": "Configuration owners",
-  "responsabili.intro": "Choose who can change a part of Regia without being an administrator: for example whoever looks after processes, questionnaires or requirement catalogs. You can pick a group or a person, for a whole area or for a single object.",
-  "responsabili.intro2": "Anyone who already has an area's permission can still do everything in that area. The lead of a review team manages the questionnaires and review types of their own team.",
+  "responsabili.intro":
+    "Choose who can change a part of Regia without being an administrator: for example whoever looks after processes, questionnaires or requirement catalogs. You can pick a group or a person, for a whole area or for a single object.",
+  "responsabili.intro2":
+    "Anyone who already has an area's permission can still do everything in that area. The lead of a review team manages the questionnaires and review types of their own team.",
 
   "responsabili.area.processes": "Processes",
   "responsabili.area.reviews": "Reviews and questionnaires",
@@ -23,9 +25,11 @@ export default {
   "responsabili.area.approvals.d": "Approval routes and the reassignment of stuck steps.",
   "responsabili.area.portal.d": "The portal catalog entries and its settings.",
   "responsabili.area.governance.d": "Bodies, their members and the quorum.",
-  "responsabili.area.organization.d": "The company calendar: working days, closures, patron saint days and calendars per site.",
+  "responsabili.area.organization.d":
+    "The company calendar: working days, closures, patron saint days and calendars per site.",
   "responsabili.area.compliance": "Compliance",
-  "responsabili.area.compliance.d": "Controls, evidence, enabled frameworks and the scopes where a control does not apply.",
+  "responsabili.area.compliance.d":
+    "Controls, evidence, enabled frameworks and the scopes where a control does not apply.",
   "responsabili.area.risks": "Risks",
   "responsabili.area.risks.d": "Risk register, matrices, treatments and ICT providers.",
   "responsabili.area.continuity": "Business continuity",
@@ -85,7 +89,8 @@ export default {
   "responsabili.open.hint": "Managed by {who}: you cannot open it.",
   "responsabili.chiApprova.path": "configuration / who approves",
   "responsabili.chiApprova.title": "Who approves",
-  "responsabili.chiApprova.intro": "The approval routes for requests, projects, budgets, risks, exceptions and gates, in one place. You can change the ones you own; the others are read only.",
+  "responsabili.chiApprova.intro":
+    "The approval routes for requests, projects, budgets, risks, exceptions and gates, in one place. You can change the ones you own; the others are read only.",
   "responsabili.noticeAskOwner": "Ask {who} to move it to the new version.",
   "responsabili.resumeAskOwner": "Ask {who} to enable it.",
   "responsabili.askOwner": "Ask {who}.",

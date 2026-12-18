@@ -4,7 +4,8 @@ import type it from "../it/mappa";
 export default {
   "mappa.path": "processes / overview map",
   "mappa.title": "Process map",
-  "mappa.intro": "How every published process works: the phases in a row and, hooked to each phase, the teams involved, reviews, approvals and actions. Read-only.",
+  "mappa.intro":
+    "How every published process works: the phases in a row and, hooked to each phase, the teams involved, reviews, approvals and actions. Read-only.",
   "mappa.vuota": "No published process. When there is one, you will see here how it works.",
   "mappa.configura": "Configure processes",
   "mappa.versione": "version {n}",

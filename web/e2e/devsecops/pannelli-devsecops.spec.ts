@@ -13,10 +13,16 @@ async function axeSerious(page: Page, selector: string): Promise<{ id: string; t
   await page.addScriptTag({ path: axePath });
   return page.evaluate(async (sel) => {
     // @ts-expect-error axe è globale dopo addScriptTag
-    const r = await window.axe.run(sel, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
+    const r = await window.axe.run(sel, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      resultTypes: ["violations"],
+    });
     return r.violations
       .filter((v: { impact: string }) => v.impact === "serious" || v.impact === "critical")
-      .map((v: { id: string; nodes: { target: string[] }[] }) => ({ id: v.id, targets: v.nodes.slice(0, 5).map((n) => n.target) }));
+      .map((v: { id: string; nodes: { target: string[] }[] }) => ({
+        id: v.id,
+        targets: v.nodes.slice(0, 5).map((n) => n.target),
+      }));
   }, selector);
 }
 
@@ -67,7 +73,9 @@ test("Cruscotto: i numeri, i grafici e i filtri con un clic, che restano nell'in
   await expect(page.getByTestId("stato-web-spedizioni-preproduzione")).toBeVisible();
   // I rilasci si raggruppano per change, anche con più servizi.
   await page.goto("/devsecops/cruscotto?giorni=90");
-  await expect(page.getByTestId("rilasci").getByTestId("uscita").filter({ hasText: "CHG-2164" })).toContainText("api-spedizioni");
+  await expect(page.getByTestId("rilasci").getByTestId("uscita").filter({ hasText: "CHG-2164" })).toContainText(
+    "api-spedizioni",
+  );
 });
 
 test("la scheda di un asset apre il cruscotto già filtrato", async ({ page }) => {
@@ -128,7 +136,9 @@ test("Ambienti e Vulnerabilità: prima chi ha qualcosa, il resto a richiesta", a
   await page.goto("/devsecops/vulnerabilita");
   await expect(page.getByTestId("interventi-todo").getByTestId("intervento").first()).toBeVisible();
   // Già corretta: si dice dove gira la versione nuova, non la vecchia.
-  await expect(page.getByTestId("interventi-ready").getByRole("row").filter({ hasText: "2026.11.2" })).toContainText("Gira già in collaudo");
+  await expect(page.getByTestId("interventi-ready").getByRole("row").filter({ hasText: "2026.11.2" })).toContainText(
+    "Gira già in collaudo",
+  );
   const n = await page.getByTestId("intervento").count();
   await page.getByLabel("Anche medie e basse").check();
   await expect.poll(() => page.getByTestId("intervento").count()).toBeGreaterThan(n);
@@ -145,7 +155,19 @@ test("un'azione chiesta da un pannello parte e si ritrova tra le azioni chieste"
   await expect(page.getByText(/OP-\d+/).first()).toBeVisible();
 });
 
-const PAGINE = ["/devsecops", "/devsecops/pipeline", "/devsecops/cruscotto", "/devsecops/cruscotto?per=asset&env=tutti&giorni=90", "/devsecops/applicazioni/ARC-1", "/devsecops/sviluppo", "/devsecops/sviluppo?vista=aggiornamenti", "/rilasci", "/devsecops/ambienti?tipo=tutti", "/devsecops/vulnerabilita", "/configurazione/collegamenti"];
+const PAGINE = [
+  "/devsecops",
+  "/devsecops/pipeline",
+  "/devsecops/cruscotto",
+  "/devsecops/cruscotto?per=asset&env=tutti&giorni=90",
+  "/devsecops/applicazioni/ARC-1",
+  "/devsecops/sviluppo",
+  "/devsecops/sviluppo?vista=aggiornamenti",
+  "/rilasci",
+  "/devsecops/ambienti?tipo=tutti",
+  "/devsecops/vulnerabilita",
+  "/configurazione/collegamenti",
+];
 for (const width of [1440, 375]) {
   test(`i pannelli a ${width} px: niente scorrimento di lato, niente errori di accessibilità`, async ({ page }) => {
     test.setTimeout(120_000);
@@ -178,24 +200,30 @@ test("gli indirizzi di prima portano alle pagine nuove", async ({ page }) => {
   }
 });
 
-test("presidio operativo, ricerca e cronologia del servizio", async ({page})=>{
-  await login(page,"admin","esempio");
+test("presidio operativo, ricerca e cronologia del servizio", async ({ page }) => {
+  await login(page, "admin", "esempio");
   await page.goto("/devsecops");
-  await page.getByTestId("presidio").getByRole("link",{name:/pipeline fallita/i}).click();
-  const panel=page.getByTestId("pipeline-list");
+  await page
+    .getByTestId("presidio")
+    .getByRole("link", { name: /pipeline fallita/i })
+    .click();
+  const panel = page.getByTestId("pipeline-list");
   await expect(panel.getByTestId("pipeline-service").first()).toBeVisible();
   await panel.getByRole("searchbox").fill("zzzero-servizi-corrispondenti");
   await expect(panel).toContainText("Nessun risultato");
   await panel.getByRole("searchbox").clear();
-  await panel.getByRole("button",{name:"Cronologia e controlli"}).first().click();
+  await panel.getByRole("button", { name: "Cronologia e controlli" }).first().click();
   await expect(panel.getByTestId("pipeline-history")).toBeVisible();
   await expectNoHorizontalScroll(page);
   await page.goto("/devsecops/vulnerabilita");
-  await page.getByTestId("exposure").getByRole("button",{name:/Tutte le esposizioni/}).click();
+  await page
+    .getByTestId("exposure")
+    .getByRole("button", { name: /Tutte le esposizioni/ })
+    .click();
   await expect(page.getByTestId("exposure-list")).toBeVisible();
   await page.goto("/devsecops/vulnerabilita/prepara");
-  const goal=page.getByTestId("adoption-goal");
-  await goal.getByRole("button",{name:"Ricevere scansioni"}).click();
+  const goal = page.getByTestId("adoption-goal");
+  await goal.getByRole("button", { name: "Ricevere scansioni" }).click();
   await expect(goal).toContainText("senza accesso al repository");
   await page.goto("/devsecops/metriche");
   await expect(page.getByTestId("delivery-summary")).toContainText("rework_for");

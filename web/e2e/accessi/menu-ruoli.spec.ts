@@ -18,7 +18,8 @@ test("il revisore trova Richieste, Portafoglio, Progetti e Finanza, in sola lett
     await expect(nav.getByRole("link", { name, exact: true }), name).toBeVisible();
   }
   // Niente da creare: le azioni restano fuori dal menu.
-  for (const name of ["Nuova richiesta", "Nuovo progetto"]) await expect(nav.getByRole("link", { name, exact: true }), name).toHaveCount(0);
+  for (const name of ["Nuova richiesta", "Nuovo progetto"])
+    await expect(nav.getByRole("link", { name, exact: true }), name).toHaveCount(0);
 
   // «Finanza» si apre: prima rispondeva «riservata a chi ha il ruolo Finanza».
   await nav.getByRole("link", { name: "Finanza", exact: true }).click();

@@ -18,7 +18,15 @@ import "../print.css";
 // formato (e cartelle di Markdown scritte altrove) e mostra prima l'anteprima.
 // La stampa in PDF usa il browser: il documento finisce in #print-root con il suo CSS.
 
-export function ExportDialog({ space, page, onClose }: { space: string; page?: { key: string; title: string }; onClose: () => void }) {
+export function ExportDialog({
+  space,
+  page,
+  onClose,
+}: {
+  space: string;
+  page?: { key: string; title: string };
+  onClose: () => void;
+}) {
   const t = useT();
   const [scope, setScope] = useState<"page" | "space">(page ? "page" : "space");
   const [approved, setApproved] = useState(false);
@@ -56,8 +64,15 @@ export function ExportDialog({ space, page, onClose }: { space: string; page?: {
           {t("knowledge.transfer.includeAttachments")}
         </label>
         <div className="flex justify-end gap-2">
-          <button type="button" className="btn" onClick={onClose}>{t("knowledge.transfer.close")}</button>
-          <a className="btn btn-primary no-underline" href={href} download onClick={() => window.setTimeout(onClose, 400)}>
+          <button type="button" className="btn" onClick={onClose}>
+            {t("knowledge.transfer.close")}
+          </button>
+          <a
+            className="btn btn-primary no-underline"
+            href={href}
+            download
+            onClick={() => window.setTimeout(onClose, 400)}
+          >
             {t("knowledge.transfer.download")}
           </a>
         </div>
@@ -66,7 +81,15 @@ export function ExportDialog({ space, page, onClose }: { space: string; page?: {
   );
 }
 
-export function ImportDialog({ space, parent, onClose }: { space: string; parent?: { key: string; title: string }; onClose: () => void }) {
+export function ImportDialog({
+  space,
+  parent,
+  onClose,
+}: {
+  space: string;
+  parent?: { key: string; title: string };
+  onClose: () => void;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
@@ -75,7 +98,8 @@ export function ImportDialog({ space, parent, onClose }: { space: string; parent
   const [report, setReport] = useState<ImportReport | null>(null);
   const [done, setDone] = useState(false);
   const run = useMutation({
-    mutationFn: (x: { f: File; dry: boolean }) => kb.importZip(space, x.f, { dry: x.dry, parent: under ? parent?.key : undefined }),
+    mutationFn: (x: { f: File; dry: boolean }) =>
+      kb.importZip(space, x.f, { dry: x.dry, parent: under ? parent?.key : undefined }),
     onSuccess: (r) => {
       setReport(r);
       if (!r.dry) {
@@ -93,23 +117,44 @@ export function ImportDialog({ space, parent, onClose }: { space: string; parent
   return (
     <Dialog title={t("knowledge.transfer.importTitle")} onClose={onClose} wide>
       <div className="flex flex-col gap-3">
-        <p className="m-0 text-[12.5px] text-muted">
-          {t("knowledge.transfer.importIntro")}
-        </p>
+        <p className="m-0 text-[12.5px] text-muted">{t("knowledge.transfer.importIntro")}</p>
         <div className="flex flex-wrap items-center gap-3">
-          <input ref={input} type="file" accept=".zip,application/zip" className="sr-only" aria-label={t("knowledge.transfer.zipLabel")} onChange={(e) => pick(e.target.files?.[0] ?? null)} />
+          <input
+            ref={input}
+            type="file"
+            accept=".zip,application/zip"
+            className="sr-only"
+            aria-label={t("knowledge.transfer.zipLabel")}
+            onChange={(e) => pick(e.target.files?.[0] ?? null)}
+          />
           <button type="button" className="btn" disabled={run.isPending || done} onClick={() => input.current?.click()}>
             {file ? t("knowledge.transfer.pickOther") : t("knowledge.transfer.pickZip")}
           </button>
-          {file && <span className="min-w-0 break-words text-[12.5px] text-muted">{file.name} · {(file.size / 1024).toFixed(file.size > 1048576 ? 0 : 1)} kB</span>}
+          {file && (
+            <span className="min-w-0 break-words text-[12.5px] text-muted">
+              {file.name} · {(file.size / 1024).toFixed(file.size > 1048576 ? 0 : 1)} kB
+            </span>
+          )}
         </div>
         {parent && (
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={under} disabled={done} onChange={(e) => { setUnder(e.target.checked); if (file) setReport(null); }} />
+            <input
+              type="checkbox"
+              checked={under}
+              disabled={done}
+              onChange={(e) => {
+                setUnder(e.target.checked);
+                if (file) setReport(null);
+              }}
+            />
             <span>{t("knowledge.transfer.putUnder", { title: parent.title })}</span>
           </label>
         )}
-        {run.isPending && <p className="m-0 text-muted" role="status">{done ? t("knowledge.transfer.importing") : t("knowledge.transfer.reading")}</p>}
+        {run.isPending && (
+          <p className="m-0 text-muted" role="status">
+            {done ? t("knowledge.transfer.importing") : t("knowledge.transfer.reading")}
+          </p>
+        )}
         <ErrorNote error={run.error} />
         {report && (
           <div className="flex flex-col gap-2" aria-live="polite">
@@ -117,34 +162,66 @@ export function ImportDialog({ space, parent, onClose }: { space: string; parent
               {report.dry ? t("knowledge.transfer.preview") : done ? t("knowledge.transfer.imported") : ""}
               {t("knowledge.transfer.pages", { count: report.pages })}
               {report.attachments > 0 && `, ${t("knowledge.transfer.attachments", { count: report.attachments })}`}
-              {report.ignored > 0 && <span className="font-normal text-muted"> · {t("knowledge.transfer.ignored", { count: report.ignored })}</span>}
+              {report.ignored > 0 && (
+                <span className="font-normal text-muted">
+                  {" "}
+                  · {t("knowledge.transfer.ignored", { count: report.ignored })}
+                </span>
+              )}
             </p>
             <ul className="m-0 flex max-h-[220px] list-none flex-col overflow-y-auto border border-hair p-0 text-[13px]">
               {report.items.map((it) => (
-                <li key={it.path} className="flex items-baseline gap-2 border-b border-hair px-2 py-1 last:border-b-0" style={{ paddingLeft: 8 + it.level * 16 }}>
+                <li
+                  key={it.path}
+                  className="flex items-baseline gap-2 border-b border-hair px-2 py-1 last:border-b-0"
+                  style={{ paddingLeft: 8 + it.level * 16 }}
+                >
                   {it.key ? (
-                    <Link to="/documenti/$key" params={{ key: it.key }} className="min-w-0 break-words text-accent no-underline hover:underline" onClick={onClose}>{it.title}</Link>
+                    <Link
+                      to="/documenti/$key"
+                      params={{ key: it.key }}
+                      className="min-w-0 break-words text-accent no-underline hover:underline"
+                      onClick={onClose}
+                    >
+                      {it.title}
+                    </Link>
                   ) : (
                     <span className="min-w-0 break-words">{it.title}</span>
                   )}
-                  {it.synthetic && <span className="shrink-0 text-[11.5px] text-muted">{t("knowledge.transfer.folder")}</span>}
-                  {it.attachments > 0 && <span className="shrink-0 text-[11.5px] text-muted">{t("knowledge.transfer.attShort", { count: it.attachments })}</span>}
+                  {it.synthetic && (
+                    <span className="shrink-0 text-[11.5px] text-muted">{t("knowledge.transfer.folder")}</span>
+                  )}
+                  {it.attachments > 0 && (
+                    <span className="shrink-0 text-[11.5px] text-muted">
+                      {t("knowledge.transfer.attShort", { count: it.attachments })}
+                    </span>
+                  )}
                   {it.key && <span className="ml-auto shrink-0 font-mono text-[11.5px] text-muted">{it.key}</span>}
                 </li>
               ))}
             </ul>
             {report.warnings.length > 0 && (
               <ul className="m-0 pl-5 text-[12.5px] text-flag">
-                {report.warnings.slice(0, 8).map((w) => <li key={w}>{w}</li>)}
-                {report.warnings.length > 8 && <li>{t("knowledge.transfer.more", { count: report.warnings.length - 8 })}</li>}
+                {report.warnings.slice(0, 8).map((w) => (
+                  <li key={w}>{w}</li>
+                ))}
+                {report.warnings.length > 8 && (
+                  <li>{t("knowledge.transfer.more", { count: report.warnings.length - 8 })}</li>
+                )}
               </ul>
             )}
           </div>
         )}
         <div className="flex justify-end gap-2">
-          <button type="button" className="btn" onClick={onClose}>{done ? t("knowledge.transfer.close") : t("knowledge.transfer.cancel")}</button>
+          <button type="button" className="btn" onClick={onClose}>
+            {done ? t("knowledge.transfer.close") : t("knowledge.transfer.cancel")}
+          </button>
           {file && report?.dry && !done && (
-            <button className="btn btn-primary" disabled={run.isPending || report.pages === 0} onClick={() => run.mutate({ f: file, dry: false })}>
+            <button
+              className="btn btn-primary"
+              disabled={run.isPending || report.pages === 0}
+              onClick={() => run.mutate({ f: file, dry: false })}
+            >
               {t("knowledge.transfer.importN", { count: report.pages })}
             </button>
           )}
@@ -196,7 +273,10 @@ export function PagePrint({
       root.remove();
     };
   }, [root, onDone, d.page.key, title]);
-  return createPortal(<DocumentContent d={d} title={title} body={body} showApproved={showApproved} refs={refs}/>,root);
+  return createPortal(
+    <DocumentContent d={d} title={title} body={body} showApproved={showApproved} refs={refs} />,
+    root,
+  );
 }
 
 function DocumentContent({
@@ -268,7 +348,11 @@ function DocumentContent({
         <span>
           {/* i18n-ok: nome del prodotto */}
           Regia · {p.key} · v{version}
-          {p.controlled ? (valid ? ` · ${t("knowledge.transfer.footApproved")}` : ` · ${t("knowledge.transfer.footNotApproved")}`) : ""}
+          {p.controlled
+            ? valid
+              ? ` · ${t("knowledge.transfer.footApproved")}`
+              : ` · ${t("knowledge.transfer.footNotApproved")}`
+            : ""}
         </span>
         <span>{t("knowledge.transfer.printed", { date: today })}</span>
       </footer>
@@ -327,7 +411,11 @@ export function DownloadDialog({
           <button className="btn" onClick={onClose} disabled={download.isPending}>
             {t("knowledge.main.cancel")}
           </button>
-          <button className="btn btn-primary" onClick={() => download.mutate()} disabled={loading || download.isPending}>
+          <button
+            className="btn btn-primary"
+            onClick={() => download.mutate()}
+            disabled={loading || download.isPending}
+          >
             {download.isPending ? t("knowledge.file.busy") : action}
           </button>
         </div>
@@ -348,7 +436,12 @@ export function PageDownload({ d: initial, kind, onClose }: { d: PageDetail; kin
   const v = approved && d.approved ? d.approved : p;
   const valid = p.approved_version === v.version;
   const keys = citedKeys(v.body);
-  const refs = useQuery({ queryKey: ["kb", "refs", keys.join(",")], queryFn: () => kb.refs(keys), enabled: keys.length > 0, staleTime: 60_000 });
+  const refs = useQuery({
+    queryKey: ["kb", "refs", keys.join(",")],
+    queryFn: () => kb.refs(keys),
+    enabled: keys.length > 0,
+    staleTime: 60_000,
+  });
   const label = t(valid ? "palette.approved" : p.controlled ? "palette.working" : "palette.shared", { n: v.version });
   const stamp = p.key + " · " + label;
   const source = new URL("/documenti/" + p.key, location.origin);

@@ -12,14 +12,19 @@ export function MyReviewsPage() {
   const qc = useQueryClient();
   const mine = useQuery({ queryKey: ["access", "mine"], queryFn: accessApi.mine });
   const decide = useMutation({
-    mutationFn: (v: { n: number; id: string; d: "keep" | "revoke"; note: string }) => accessApi.decide(v.n, [v.id], v.d, v.note),
+    mutationFn: (v: { n: number; id: string; d: "keep" | "revoke"; note: string }) =>
+      accessApi.decide(v.n, [v.id], v.d, v.note),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["access"] }),
   });
   const items = mine.data?.items ?? [];
   const pending = items.filter((i) => i.decision === "pending").length;
   return (
     <>
-      <PageHeader path={t("accessi.mineView.path")} title={t("accessi.mineView.title")} aiuto={t("accessi.mineView.intro")} />
+      <PageHeader
+        path={t("accessi.mineView.path")}
+        title={t("accessi.mineView.title")}
+        aiuto={t("accessi.mineView.intro")}
+      />
       <div className="flex max-w-[1000px] flex-col gap-4 px-4 py-4 md:px-7">
         {mine.isPending && <Loading />}
         <ErrorNote error={mine.error ?? decide.error} />
@@ -27,8 +32,13 @@ export function MyReviewsPage() {
         {pending > 0 && <p className="m-0 font-semibold">{t("accessi.mineView.count", { count: pending })}</p>}
         <ul className="m-0 flex list-none flex-col p-0">
           {items.map((it) => (
-            <ItemRow key={it.id} it={it} showCampaign pending={decide.isPending}
-              onDecide={(d, note) => decide.mutate({ n: it.campaign_number, id: it.id, d, note })} />
+            <ItemRow
+              key={it.id}
+              it={it}
+              showCampaign
+              pending={decide.isPending}
+              onDecide={(d, note) => decide.mutate({ n: it.campaign_number, id: it.id, d, note })}
+            />
           ))}
         </ul>
       </div>

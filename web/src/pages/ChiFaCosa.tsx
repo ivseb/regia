@@ -6,7 +6,15 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminApi } from "../adminApi";
-import { COVERAGE_MODULES, dutyHint, dutyName, namesText, useCoverage, type DutyCoverage, type ProjectManager } from "../chiFaCosa";
+import {
+  COVERAGE_MODULES,
+  dutyHint,
+  dutyName,
+  namesText,
+  useCoverage,
+  type DutyCoverage,
+  type ProjectManager,
+} from "../chiFaCosa";
 import { useT } from "../i18n/react";
 import { lookup } from "../i18n/core";
 import { ErrorNote, SectionTitle } from "../ui";
@@ -23,17 +31,23 @@ export function ChiFaCosaTab() {
   const [query, setQuery] = useState("");
   const [person, setPerson] = useState("");
   const [gaps, setGaps] = useState(false);
-  if (q.error) return <div className="px-4 py-4 md:px-7"><ErrorNote error={q.error} /></div>;
+  if (q.error)
+    return (
+      <div className="px-4 py-4 md:px-7">
+        <ErrorNote error={q.error} />
+      </div>
+    );
   if (!q.data) return null;
   const enabled = q.data.items.filter((d) => d.enabled);
   const needle = query.trim().toLowerCase();
   const who = person.trim().toLowerCase();
   const matches = (s: string) => s.toLowerCase().includes(needle);
   const byPerson = (h: { name: string }) => h.name.toLowerCase().includes(who);
-  const results = enabled.filter((d) =>
-    (!gaps || (d.level === "blocking" && d.holders.length === 0)) &&
-    (!who || d.holders.some(byPerson)) &&
-    (!needle || [moduleName(d.module), dutyName(d.key), ...d.roles.map((r) => r.name)].some(matches))
+  const results = enabled.filter(
+    (d) =>
+      (!gaps || (d.level === "blocking" && d.holders.length === 0)) &&
+      (!who || d.holders.some(byPerson)) &&
+      (!needle || [moduleName(d.module), dutyName(d.key), ...d.roles.map((r) => r.name)].some(matches)),
   );
   // La persona cercata va mostrata anche se non rientra tra i primi sei nomi.
   // Il conteggio della copertura rimane quello dell'intero compito.
@@ -41,8 +55,10 @@ export function ChiFaCosaTab() {
     return who ? [...people.filter(byPerson), ...people.filter((p) => !byPerson(p))] : people;
   }
   const pm = q.data.project_managers;
-  const lead = !gaps && pm && (!who || pm.some(byPerson)) &&
-    (matches(moduleName("projects")) || matches(t("chifacosa.pm.name"))) ? matchingFirst(pm) : null;
+  const lead =
+    !gaps && pm && (!who || pm.some(byPerson)) && (matches(moduleName("projects")) || matches(t("chifacosa.pm.name")))
+      ? matchingFirst(pm)
+      : null;
   const off = new Set(q.data.items.filter((d) => !d.enabled).map((d) => d.module));
   return (
     <div className="flex max-w-4xl flex-col gap-6 px-4 py-4 md:px-7" data-testid="chi-fa-cosa">
@@ -61,17 +77,38 @@ export function ChiFaCosaTab() {
         </label>
         <label className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
           <span className="label">{t("chifacosa.findPerson")}</span>
-          <input type="search" className="field" disabled={gaps} value={person} onChange={(e) => setPerson(e.target.value)} />
+          <input
+            type="search"
+            className="field"
+            disabled={gaps}
+            value={person}
+            onChange={(e) => setPerson(e.target.value)}
+          />
         </label>
         <label className="flex min-h-11 items-center gap-2 text-[13px]">
-          <input type="checkbox" checked={gaps} onChange={(e) => { setGaps(e.target.checked); setPerson(""); }} />
+          <input
+            type="checkbox"
+            checked={gaps}
+            onChange={(e) => {
+              setGaps(e.target.checked);
+              setPerson("");
+            }}
+          />
           {t("chifacosa.onlyGaps")}
         </label>
       </div>
       {(needle || who || gaps) && (
         <div className="flex flex-wrap items-center gap-x-4 text-[13px]">
           <span role="status">{t("chifacosa.results", { n: results.length + (lead ? 1 : 0) })}</span>
-          <button type="button" className="touch-44 text-accent underline" onClick={() => { setQuery(""); setPerson(""); setGaps(false); }}>
+          <button
+            type="button"
+            className="touch-44 text-accent underline"
+            onClick={() => {
+              setQuery("");
+              setPerson("");
+              setGaps(false);
+            }}
+          >
             {t("chifacosa.clear")}
           </button>
         </div>
@@ -79,7 +116,9 @@ export function ChiFaCosaTab() {
       {COVERAGE_MODULES.filter((m) => results.some((d) => d.module === m) || (m === "projects" && lead)).map((m) => (
         <section key={m || "common"} className="flex flex-col gap-2" aria-label={moduleName(m)}>
           <SectionTitle>{moduleName(m)}</SectionTitle>
-          <DutyList items={results.filter((d) => d.module === m).map((d) => ({ ...d, holders: matchingFirst(d.holders) }))} />
+          <DutyList
+            items={results.filter((d) => d.module === m).map((d) => ({ ...d, holders: matchingFirst(d.holders) }))}
+          />
           {m === "projects" && lead && <ProjectLeadRow people={lead} />}
         </section>
       ))}
@@ -100,7 +139,11 @@ export function ModuloCompiti({ module }: { module: string }) {
   const items = (q.data?.items ?? []).filter((d) => d.module === module && d.enabled);
   if (items.length === 0 || items.every((d) => d.holders.length > 0)) return null;
   return (
-    <section className="flex flex-col gap-2 border border-rule p-3" aria-label={t("chifacosa.moduleTitle", { name: moduleName(module) })} data-testid={`modulo-compiti-${module}`}>
+    <section
+      className="flex flex-col gap-2 border border-rule p-3"
+      aria-label={t("chifacosa.moduleTitle", { name: moduleName(module) })}
+      data-testid={`modulo-compiti-${module}`}
+    >
       <span className="font-semibold">{t("chifacosa.moduleTitle", { name: moduleName(module) })}</span>
       <span className="text-[12.5px] text-muted">{t("chifacosa.moduleHint")}</span>
       <DutyList items={items} />
@@ -115,10 +158,17 @@ function ProjectLeadRow({ people }: { people: ProjectManager[] }) {
     <div className="flex flex-col gap-1 border-t border-hair py-2.5" data-testid="compito-guidare-progetto">
       <span className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="font-semibold">{t("chifacosa.pm.name")}</span>
-        <span className="text-[12.5px] text-muted">{people.length > 0 ? t("chifacosa.pm.some", { count: people.length }) : t("chifacosa.pm.none")}</span>
+        <span className="text-[12.5px] text-muted">
+          {people.length > 0 ? t("chifacosa.pm.some", { count: people.length }) : t("chifacosa.pm.none")}
+        </span>
       </span>
       {people.length > 0 && (
-        <span className="text-[13px]">{namesText(people.slice(0, 6).map((p) => t("chifacosa.pm.person", { name: p.name, count: p.projects })), Math.max(0, people.length - 6))}</span>
+        <span className="text-[13px]">
+          {namesText(
+            people.slice(0, 6).map((p) => t("chifacosa.pm.person", { name: p.name, count: p.projects })),
+            Math.max(0, people.length - 6),
+          )}
+        </span>
       )}
       <span className="text-[12.5px] text-muted">
         {t("chifacosa.pm.how")} <Link to="/progetti">{t("chifacosa.pm.link")}</Link>
@@ -153,17 +203,33 @@ function DutyRow({ d }: { d: DutyCoverage }) {
           <span className="text-[12.5px] text-muted">{t("chifacosa.people", { count: d.holders.length })}</span>
         )}
       </span>
-      {!gap && <span className="text-[13px]">{namesText(d.holders.slice(0, 6).map((h) => h.name), Math.max(0, d.holders.length - 6))}</span>}
+      {!gap && (
+        <span className="text-[13px]">
+          {namesText(
+            d.holders.slice(0, 6).map((h) => h.name),
+            Math.max(0, d.holders.length - 6),
+          )}
+        </span>
+      )}
       {gap && dutyHint(d.key) && <span className="text-[12.5px] text-muted">{dutyHint(d.key)}</span>}
       <span className="text-[12.5px] text-muted">
-        {d.roles.length > 0 ? t("chifacosa.roles", { roles: d.roles.map((r) => `«${r.name}»`).join(", ") }) : t("chifacosa.noRoles")}{" "}
+        {d.roles.length > 0
+          ? t("chifacosa.roles", { roles: d.roles.map((r) => `«${r.name}»`).join(", ") })
+          : t("chifacosa.noRoles")}{" "}
         {d.roles.length > 0 && !open && (
-          <button type="button" className="touch-44 text-accent underline" onClick={() => setOpen(true)} data-testid={`assegna-${d.key}`}>
+          <button
+            type="button"
+            className="touch-44 text-accent underline"
+            onClick={() => setOpen(true)}
+            data-testid={`assegna-${d.key}`}
+          >
             {gap ? t("chifacosa.assign") : t("chifacosa.assignMore")}
           </button>
         )}
         {d.roles.length === 0 && (
-          <Link to="/configurazione/persone" search={{ tab: "ruoli" }}>{t("chifacosa.createRole")}</Link>
+          <Link to="/configurazione/persone" search={{ tab: "ruoli" }}>
+            {t("chifacosa.createRole")}
+          </Link>
         )}
       </span>
       {open && <AssignForm d={d} onClose={() => setOpen(false)} />}
@@ -185,7 +251,17 @@ function AssignForm({ d, onClose }: { d: DutyCoverage; onClose: () => void }) {
       return adminApi.assign(role, kind === "g" ? { group_id: id } : { member_id: id });
     },
     onSuccess: () => {
-      for (const k of ["chi-fa-cosa", "chi-puo", "admin-roles", "admin-members", "admin-member", "admin-groups", "avvio", "todo"]) qc.invalidateQueries({ queryKey: [k] });
+      for (const k of [
+        "chi-fa-cosa",
+        "chi-puo",
+        "admin-roles",
+        "admin-members",
+        "admin-member",
+        "admin-groups",
+        "avvio",
+        "todo",
+      ])
+        qc.invalidateQueries({ queryKey: [k] });
       onClose();
     },
   });
@@ -203,24 +279,38 @@ function AssignForm({ d, onClose }: { d: DutyCoverage; onClose: () => void }) {
           <span className="label">{t("chifacosa.form.role")}</span>
           <Select className="field" value={role} onChange={(e) => setRole(e.target.value)}>
             {d.roles.map((r) => (
-              <option key={r.id} value={r.id}>{r.name}</option>
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
             ))}
           </Select>
         </label>
       )}
       <label className="flex flex-col gap-1">
-        <span className="label">{d.roles.length === 1 ? t("chifacosa.form.whoRole", { role: d.roles[0].name }) : t("chifacosa.form.who")}</span>
-        <Select className="field" value={who} onChange={(e) => setWho(e.target.value)} required data-testid={`assegna-chi-${d.key}`}>
+        <span className="label">
+          {d.roles.length === 1 ? t("chifacosa.form.whoRole", { role: d.roles[0].name }) : t("chifacosa.form.who")}
+        </span>
+        <Select
+          className="field"
+          value={who}
+          onChange={(e) => setWho(e.target.value)}
+          required
+          data-testid={`assegna-chi-${d.key}`}
+        >
           <option value="">{t("chifacosa.form.choose")}</option>
           <optgroup label={t("chifacosa.form.people")}>
             {people.map((m) => (
-              <option key={m.id} value={`m:${m.id}`}>{m.display_name}</option>
+              <option key={m.id} value={`m:${m.id}`}>
+                {m.display_name}
+              </option>
             ))}
           </optgroup>
           {(groups.data?.items ?? []).length > 0 && (
             <optgroup label={t("chifacosa.form.groups")}>
               {(groups.data?.items ?? []).map((g) => (
-                <option key={g.id} value={`g:${g.id}`}>{g.name}</option>
+                <option key={g.id} value={`g:${g.id}`}>
+                  {g.name}
+                </option>
               ))}
             </optgroup>
           )}

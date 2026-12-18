@@ -13,7 +13,11 @@ export function ChiPuoFarlo({ perm, what, className = "" }: { perm: string; what
   const role = d.roles.length > 0 ? d.roles.map((r) => `«${r}»`).join(` ${t("chifacosa.or")} `) : "";
   const grantors = grantorsText(d.grantors);
   return (
-    <p role="note" className={`m-0 flex max-w-3xl flex-col gap-0.5 border-l-2 border-flag pl-3 text-[13px] ${className}`} data-testid={`chi-puo-${perm}`}>
+    <p
+      role="note"
+      className={`m-0 flex max-w-3xl flex-col gap-0.5 border-l-2 border-flag pl-3 text-[13px] ${className}`}
+      data-testid={`chi-puo-${perm}`}
+    >
       <span>
         {what ? `${what} ` : ""}
         {role ? t("chifacosa.who.role", { role }) : t("chifacosa.who.noRole")}

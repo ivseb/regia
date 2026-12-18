@@ -2,7 +2,13 @@
 // granularità dei periodi, politica di fine periodo, soglia dei trasferimenti, ripartizione libera, giorni di avviso.
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { budgetApi, type BudgetGranularity, type BudgetSettings, type BudgetSettingsInput, type EndPolicy } from "../../api";
+import {
+  budgetApi,
+  type BudgetGranularity,
+  type BudgetSettings,
+  type BudgetSettingsInput,
+  type EndPolicy,
+} from "../../api";
 import { useT } from "../../i18n/react";
 import { OptionSelect } from "../../select";
 import { ErrorNote, SectionTitle } from "../../ui";
@@ -10,7 +16,13 @@ import { Field, fromInput, toInput } from "./budget-ui";
 
 const GRAN: BudgetGranularity[] = ["year", "semester", "quarter", "month"];
 const POLICIES: EndPolicy[] = ["return", "carry", "lapse"];
-const BODIES: BudgetSettings["transfer_body_kind"][] = ["investment_committee", "steering", "architecture_board", "cab", "other"];
+const BODIES: BudgetSettings["transfer_body_kind"][] = [
+  "investment_committee",
+  "steering",
+  "architecture_board",
+  "cab",
+  "other",
+];
 
 // Budget e richiesta si approvano insieme (una catena sola) o separatamente (due approvazioni). Il campo arriva
 // dalle impostazioni del budget; il tipo condiviso non lo dichiara ancora, quindi qui lo si aggiunge.
@@ -59,39 +71,94 @@ export function BudgetSettingsForm({ canWrite, currency }: { canWrite: boolean; 
       qc.invalidateQueries({ queryKey: ["finance"] });
     },
   });
-  const dirty = !!s && (gran !== s.period_granularity || policy !== s.end_policy || body !== s.transfer_body_kind || free !== s.free_allocation || mode !== (s.approval_mode ?? "together") || warn !== String(s.warn_days) || fromInput(threshold) !== s.transfer_threshold_cents);
+  const dirty =
+    !!s &&
+    (gran !== s.period_granularity ||
+      policy !== s.end_policy ||
+      body !== s.transfer_body_kind ||
+      free !== s.free_allocation ||
+      mode !== (s.approval_mode ?? "together") ||
+      warn !== String(s.warn_days) ||
+      fromInput(threshold) !== s.transfer_threshold_cents);
   return (
     <section className="flex flex-col gap-3" aria-label={t("budget.settings.title")}>
       <SectionTitle>{t("budget.settings.title")}</SectionTitle>
       <p className="m-0 max-w-[70ch] text-[12.5px] text-muted">{t("budget.settings.intro")}</p>
       <ErrorNote error={q.error} />
       {s && (
-        <form className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:items-start" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+        <form
+          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:items-start"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save.mutate();
+          }}
+        >
           <Field label={t("budget.settings.granularity")}>
-            <OptionSelect disabled={!canWrite} value={gran} onChange={(v) => setGran(v as BudgetGranularity)} options={GRAN.map((g) => ({ value: g, label: t(`budget.settings.gran.${g}`) }))} />
+            <OptionSelect
+              disabled={!canWrite}
+              value={gran}
+              onChange={(v) => setGran(v as BudgetGranularity)}
+              options={GRAN.map((g) => ({ value: g, label: t(`budget.settings.gran.${g}`) }))}
+            />
             <span className="text-[11.5px] text-muted">{t("budget.settings.granularityHelp")}</span>
           </Field>
           <Field label={t("budget.settings.endPolicy")}>
-            <OptionSelect disabled={!canWrite} value={policy} onChange={(v) => setPolicy(v as EndPolicy)} options={POLICIES.map((p) => ({ value: p, label: t(`budget.policy.${p}`) }))} />
+            <OptionSelect
+              disabled={!canWrite}
+              value={policy}
+              onChange={(v) => setPolicy(v as EndPolicy)}
+              options={POLICIES.map((p) => ({ value: p, label: t(`budget.policy.${p}`) }))}
+            />
             <span className="text-[11.5px] text-muted">{t(`budget.policy.help.${policy}`)}</span>
           </Field>
           <Field label={t("budget.settings.warnDays")}>
-            <input className="field w-28 text-right tabular" type="number" min={0} max={365} disabled={!canWrite} value={warn} onChange={(e) => setWarn(e.target.value)} />
+            <input
+              className="field w-28 text-right tabular"
+              type="number"
+              min={0}
+              max={365}
+              disabled={!canWrite}
+              value={warn}
+              onChange={(e) => setWarn(e.target.value)}
+            />
             <span className="text-[11.5px] text-muted">{t("budget.settings.warnDaysHelp")}</span>
           </Field>
           <Field label={t("budget.settings.threshold", { currency })}>
-            <input className="field w-40 text-right tabular" inputMode="decimal" disabled={!canWrite} placeholder={t("budget.settings.thresholdNone")} value={threshold} onChange={(e) => setThreshold(e.target.value)} />
+            <input
+              className="field w-40 text-right tabular"
+              inputMode="decimal"
+              disabled={!canWrite}
+              placeholder={t("budget.settings.thresholdNone")}
+              value={threshold}
+              onChange={(e) => setThreshold(e.target.value)}
+            />
             <span className="text-[11.5px] text-muted">{t("budget.settings.thresholdHelp")}</span>
           </Field>
           <Field label={t("budget.settings.body")}>
-            <OptionSelect disabled={!canWrite} value={body} onChange={(v) => setBody(v as BudgetSettings["transfer_body_kind"])} options={BODIES.map((b) => ({ value: b, label: t(`budget.settings.bodyKind.${b}`) }))} />
+            <OptionSelect
+              disabled={!canWrite}
+              value={body}
+              onChange={(v) => setBody(v as BudgetSettings["transfer_body_kind"])}
+              options={BODIES.map((b) => ({ value: b, label: t(`budget.settings.bodyKind.${b}`) }))}
+            />
           </Field>
           <Field label={t("budget.catena.label")}>
-            <OptionSelect disabled={!canWrite} value={mode} onChange={(v) => setMode(v as ApprovalMode)} options={MODES.map((m) => ({ value: m, label: t(`budget.catena.${m}`) }))} />
+            <OptionSelect
+              disabled={!canWrite}
+              value={mode}
+              onChange={(v) => setMode(v as ApprovalMode)}
+              options={MODES.map((m) => ({ value: m, label: t(`budget.catena.${m}`) }))}
+            />
             <span className="text-[11.5px] text-muted">{t("budget.catena.help")}</span>
           </Field>
           <label className="flex items-start gap-2 text-[13px] sm:col-span-2 lg:col-span-1">
-            <input type="checkbox" className="mt-1" disabled={!canWrite} checked={free} onChange={(e) => setFree(e.target.checked)} />
+            <input
+              type="checkbox"
+              className="mt-1"
+              disabled={!canWrite}
+              checked={free}
+              onChange={(e) => setFree(e.target.checked)}
+            />
             <span>
               {t("budget.settings.free")}
               <span className="block text-[11.5px] text-muted">{t("budget.settings.freeHelp")}</span>
@@ -99,11 +166,19 @@ export function BudgetSettingsForm({ canWrite, currency }: { canWrite: boolean; 
           </label>
           {canWrite && (
             <div className="flex items-center gap-3 sm:col-span-2 lg:col-span-3">
-              <button className="btn btn-primary" disabled={save.isPending || !dirty}>{t("budget.settings.save")}</button>
-              {save.isSuccess && !dirty && <span role="status" className="text-[12.5px] text-ok">{t("budget.settings.saved")}</span>}
+              <button className="btn btn-primary" disabled={save.isPending || !dirty}>
+                {t("budget.settings.save")}
+              </button>
+              {save.isSuccess && !dirty && (
+                <span role="status" className="text-[12.5px] text-ok">
+                  {t("budget.settings.saved")}
+                </span>
+              )}
             </div>
           )}
-          <div className="sm:col-span-2 lg:col-span-3"><ErrorNote error={save.error} /></div>
+          <div className="sm:col-span-2 lg:col-span-3">
+            <ErrorNote error={save.error} />
+          </div>
         </form>
       )}
     </section>

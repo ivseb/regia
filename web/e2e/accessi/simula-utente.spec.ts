@@ -37,13 +37,17 @@ test("l'amministratore simula una persona, cambia persona e torna se stesso", as
   await page.screenshot({ path: `${SHOTS}/dentro-1400.png` });
 
   // L'identità della persona non si tocca: il token non si crea.
-  expect((await page.request.post("/api/v1/me/tokens", { data: { name: "x", expires_in_days: 1 } })).status()).toBe(403);
+  expect((await page.request.post("/api/v1/me/tokens", { data: { name: "x", expires_in_days: 1 } })).status()).toBe(
+    403,
+  );
 
   // Un'azione fatta nei suoi panni (nomina un sostituto): resta a suo nome, e l'audit dirà chi c'era davvero.
   const persone = await (await page.request.get("/api/v1/members")).json();
   const altra = persone.items.find((x: { display_name: string }) => x.display_name === "Paolo Riva");
   const giorno = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
-  const creata = await page.request.post("/api/v1/me/delegations", { data: { to_member_id: altra.id, from: giorno, to: giorno } });
+  const creata = await page.request.post("/api/v1/me/delegations", {
+    data: { to_member_id: altra.id, from: giorno, to: giorno },
+  });
   expect(creata.status(), await creata.text()).toBe(201);
   const delega = (await creata.json()).delegation.id as string;
 
@@ -58,7 +62,12 @@ test("l'amministratore simula una persona, cambia persona e torna se stesso", as
   await barra.getByTestId("simula-cambia").click();
   await page.getByTestId("simula-finestra").getByRole("searchbox").fill("luca neri");
   await page.getByTestId("simula-finestra").getByTestId("simula-persona").filter({ hasText: "Luca Neri" }).click();
-  await page.getByTestId("simula-finestra").getByTestId("simula-scheda").filter({ visible: true }).getByTestId("simula-entra").click();
+  await page
+    .getByTestId("simula-finestra")
+    .getByTestId("simula-scheda")
+    .filter({ visible: true })
+    .getByTestId("simula-entra")
+    .click();
   await expect(page.getByTestId("simula-barra")).toContainText("Luca Neri");
   await expect(page).toHaveURL(/\/portale/);
   await page.screenshot({ path: `${SHOTS}/portale-1400.png` });
@@ -70,7 +79,9 @@ test("l'amministratore simula una persona, cambia persona e torna se stesso", as
   expect((await page.request.get("/api/v1/admin/members")).status()).toBe(200);
 
   // Il registro di audit dice chi c'era davvero: l'avvio è a nome di chi amministra, sulla persona simulata.
-  const avvii = await (await page.request.get("/api/v1/audit?action=auth.impersonation.start&entity_id=" + me.active_tenant.member_id)).json();
+  const avvii = await (
+    await page.request.get("/api/v1/audit?action=auth.impersonation.start&entity_id=" + me.active_tenant.member_id)
+  ).json();
   expect(avvii.items.length).toBeGreaterThan(0);
   expect(avvii.items[0].actor_member_id).toBe(me.impersonated_by.member_id);
   await page.goto("/configurazione/audit?entity_id=" + me.active_tenant.member_id);
@@ -101,7 +112,9 @@ test("da Persone e accessi si apre la scelta già sulla persona", async ({ page 
   await expect(scheda.getByTestId("simula-profili")).toContainText("Release manager");
 });
 
-test("il comando c'è anche nel menu a sole icone e sul telefono, dove la scheda si apre sotto la persona", async ({ page }) => {
+test("il comando c'è anche nel menu a sole icone e sul telefono, dove la scheda si apre sotto la persona", async ({
+  page,
+}) => {
   await login(page, "admin");
   await page.goto("/");
   // Menu a sole icone: il comando sta nel pannello dell'account.
@@ -198,7 +211,10 @@ test("anteprima di ingresso in un gruppo locale senza cambiare la persona", asyn
     grant = (await call(page.request, "POST", `/api/v1/admin/roles/${role.id}/assignments`, { group_id: group.id })).id;
     await page.goto("/configurazione/persone?tab=identita");
     const panel = page.getByTestId("idp-preview");
-    const query = page.waitForResponse((response) => response.url().includes("/api/v1/admin/members") && decodeURIComponent(response.url()).includes("Fabbri"));
+    const query = page.waitForResponse(
+      (response) =>
+        response.url().includes("/api/v1/admin/members") && decodeURIComponent(response.url()).includes("Fabbri"),
+    );
     await panel.getByRole("searchbox").fill("Fabbri");
     await query;
     await scegli(panel.getByRole("combobox").first(), /Irene Fabbri/);

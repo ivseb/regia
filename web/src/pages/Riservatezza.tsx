@@ -23,7 +23,10 @@ export function ConfidentialSide({ detail }: { detail: ElementDetail }) {
   const [groups, setGroups] = useState<string[]>(c ? ids(c.groups) : []);
   const [note, setNote] = useState<string | null>(null);
   // Chi ha scelto i nomi li ha già in mano: gli altri arrivano dal server con il dettaglio.
-  const [hints, setHints] = useState<Record<string, string>>({ ...hintsOf(c?.members ?? []), ...hintsOf(c?.groups ?? []) });
+  const [hints, setHints] = useState<Record<string, string>>({
+    ...hintsOf(c?.members ?? []),
+    ...hintsOf(c?.groups ?? []),
+  });
   useEffect(() => {
     if (!c) return;
     setOn(c.on);
@@ -101,7 +104,13 @@ export function ConfidentialSide({ detail }: { detail: ElementDetail }) {
     >
       <p className="m-0 text-[12.5px] text-muted">{t("riservatezza.intro")}</p>
       <label className="flex items-start gap-2">
-        <input type="checkbox" className="mt-0.5" checked={on} disabled={locked} onChange={(e) => setOn(e.target.checked)} />
+        <input
+          type="checkbox"
+          className="mt-0.5"
+          checked={on}
+          disabled={locked}
+          onChange={(e) => setOn(e.target.checked)}
+        />
         <span className="font-semibold">{t("riservatezza.toggle")}</span>
       </label>
       {locked && <p className="m-0 text-[12.5px] text-muted">{t("riservatezza.removeWho")}</p>}

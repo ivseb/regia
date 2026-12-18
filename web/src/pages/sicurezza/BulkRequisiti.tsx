@@ -52,7 +52,9 @@ export function BulkRequisiti({ refKey, columns }: { refKey: string; columns: Co
       </div>
       {action && (
         <div className="flex flex-col gap-2 border border-hair p-3">
-          <p className="m-0 font-semibold">{t(action === "accept" ? "sicurezza.bulk.accept" : "sicurezza.bulk.ready")}</p>
+          <p className="m-0 font-semibold">
+            {t(action === "accept" ? "sicurezza.bulk.accept" : "sicurezza.bulk.ready")}
+          </p>
           <div className="flex flex-wrap items-end gap-3">
             {columns.length > 1 && (
               <label className="flex flex-col gap-1">

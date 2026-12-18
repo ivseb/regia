@@ -14,10 +14,17 @@ async function seriousA11y(page: Page): Promise<unknown[]> {
   await page.addScriptTag({ path: axePath });
   return page.evaluate(async () => {
     // @ts-expect-error axe è globale dopo addScriptTag
-    const r = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
+    const r = await window.axe.run(document, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      resultTypes: ["violations"],
+    });
     return r.violations
       .filter((v: { impact: string }) => v.impact === "serious" || v.impact === "critical")
-      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({ id: v.id, help: v.help, targets: v.nodes.slice(0, 5).map((n) => n.target) }));
+      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({
+        id: v.id,
+        help: v.help,
+        targets: v.nodes.slice(0, 5).map((n) => n.target),
+      }));
   });
 }
 
@@ -103,7 +110,9 @@ test.describe("AI: fornitori nativi", () => {
     await expect(edit.getByTestId("vertex-chiave")).toHaveAttribute("placeholder", /Credenziali salvate/);
     await edit.getByRole("textbox", { name: /^Regione/ }).fill("eu");
     await edit.getByRole("button", { name: "Salva il fornitore" }).click();
-    await expect(page.getByTestId("fornitore").filter({ hasText: "Vertex Milano" }).getByTestId("fornitore-regione")).toHaveText("regia-e2e-ue · eu");
+    await expect(
+      page.getByTestId("fornitore").filter({ hasText: "Vertex Milano" }).getByTestId("fornitore-regione"),
+    ).toHaveText("regia-e2e-ue · eu");
 
     const view = JSON.stringify(await call(page.request, "GET", "/api/v1/ai/settings"));
     expect(view).not.toContain("segreta-finta-e2e");
@@ -121,7 +130,9 @@ test.describe("AI: fornitori nativi", () => {
     const result = row.getByTestId("prova-esito");
     await expect(result).toContainText("Connessione riuscita");
     await expect(result).toContainText("3 modelli disponibili");
-    await expect(result).toContainText("Segnati come senza strumenti, perché il servizio lo dice: finto-senza-strumenti");
+    await expect(result).toContainText(
+      "Segnati come senza strumenti, perché il servizio lo dice: finto-senza-strumenti",
+    );
 
     const deep = page.getByTestId("livello-approfondito");
     await scegli(deep.getByLabel("Fornitore"), "Finto ondata 6");
@@ -135,27 +146,47 @@ test.describe("AI: fornitori nativi", () => {
     await expect(fast.getByLabel("Modello")).toHaveValue("finto-rapido");
   });
 
-  test("nuovo rischio: probabilità e impatto proposti fra i valori della matrice, accettati uno per uno", async ({ page }) => {
+  test("nuovo rischio: probabilità e impatto proposti fra i valori della matrice, accettati uno per uno", async ({
+    page,
+  }) => {
     await login(page, "admin", TENANT);
     await resetAI(page.request);
-    const p = await call<{ id: string }>(page.request, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Finto rischi" });
-    await call(page.request, "PUT", "/api/v1/ai/settings", { enabled: true, deep: { provider_id: p.id, model: "finto-approfondito" } });
+    const p = await call<{ id: string }>(page.request, "POST", "/api/v1/ai/providers", {
+      kind: "fake",
+      name: "Finto rischi",
+    });
+    await call(page.request, "PUT", "/api/v1/ai/settings", {
+      enabled: true,
+      deep: { provider_id: p.id, model: "finto-approfondito" },
+    });
     type Level = { value: number; name: string };
-    const cfg = await call<{ matrices: { is_default: boolean; likelihood: Level[]; impact: Level[] }[] }>(page.request, "GET", "/api/v1/risk-config");
+    const cfg = await call<{ matrices: { is_default: boolean; likelihood: Level[]; impact: Level[] }[] }>(
+      page.request,
+      "GET",
+      "/api/v1/risk-config",
+    );
     const m = cfg.matrices.find((x) => x.is_default) ?? cfg.matrices[0];
     const lik = m.likelihood[m.likelihood.length - 1];
     await page.goto("/rischi?tab=rischi");
-    await page.getByRole("button", { name: /rischio$/i }).first().click();
+    await page
+      .getByRole("button", { name: /rischio$/i })
+      .first()
+      .click();
     await page.getByLabel("Rischio", { exact: true }).fill(uniq("Fornitore") + " " + lik.name.toLowerCase());
     const box = page.getByTestId("assistente-creazione");
     await box.getByRole("button", { name: "Cerca duplicati e proponi i campi" }).click();
     const proposed = box.getByRole("list", { name: "Valori proposti" });
     await expect(proposed).toContainText(`${lik.value} · ${lik.name}`);
-    await proposed.getByRole("button", { name: /^Accetta/ }).first().click();
+    await proposed
+      .getByRole("button", { name: /^Accetta/ })
+      .first()
+      .click();
     await expect(page.getByLabel("Probabilità inerente")).toContainText(`${lik.value} · ${lik.name}`);
   });
 
-  test("a 375 px il modulo del cloud non scorre in orizzontale, è accessibile e i target sono grandi", async ({ page }) => {
+  test("a 375 px il modulo del cloud non scorre in orizzontale, è accessibile e i target sono grandi", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await login(page, "admin", TENANT);
     await page.goto("/configurazione/ai");

@@ -70,7 +70,8 @@ export default {
   "shell.module.grc": "Compliance, risks, and incidents",
   "shell.module.architecture": "Architecture",
   "shell.moduleOff.title": "Module turned off",
-  "shell.moduleOff.text": "The “{name}” module is turned off for your organization. Its data is kept and becomes visible again when the module is turned back on.",
+  "shell.moduleOff.text":
+    "The “{name}” module is turned off for your organization. Its data is kept and becomes visible again when the module is turned back on.",
   "shell.moduleOff.goTo": "Go to modules",
   "shell.moduleOff.askAdmin": "If you need it, ask your organization's administrators.",
   "shell.theme.label": "Theme",

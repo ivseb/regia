@@ -46,28 +46,49 @@ export function PartHeadline({ item, milestones }: { item: PlanItemView; milesto
   const pct = part?.budget_cents ? Math.min(100, Math.round((spent * 100) / part.budget_cents)) : null;
   const late = item.variance_days != null && item.variance_days > 0;
   return (
-    <section className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4" aria-label={t("progetti.cruscotto.head.title")} data-testid="parte-numeri">
+    <section
+      className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4"
+      aria-label={t("progetti.cruscotto.head.title")}
+      data-testid="parte-numeri"
+    >
       <Figure label={t("progetti.cruscotto.head.progress")} hint={t(`progetti.voci.source.${item.progress_source}`)}>
         <span className="tabular">{Math.round(item.progress)}%</span>
         <ProgressBar percent={item.progress} className="mt-1.5" />
       </Figure>
       <Figure
         label={t("progetti.cruscotto.head.end")}
-        hint={late ? <span className="text-flag">{t("progetti.cruscotto.head.late", { days: item.variance_days! })}</span> : next ? t("progetti.cruscotto.head.next", { title: next.title, date: date(next.end) }) : t("progetti.cruscotto.head.noNext")}
+        hint={
+          late ? (
+            <span className="text-flag">{t("progetti.cruscotto.head.late", { days: item.variance_days! })}</span>
+          ) : next ? (
+            t("progetti.cruscotto.head.next", { title: next.title, date: date(next.end) })
+          ) : (
+            t("progetti.cruscotto.head.noNext")
+          )
+        }
       >
         <span className="tabular">{item.end ? date(item.end) : t("progetti.cruscotto.head.noDates")}</span>
       </Figure>
       {money && part && (
         <Figure
           label={t("progetti.cruscotto.head.money")}
-          hint={part.budget_cents == null ? t("progetti.parte.money.noBudget") : t("progetti.cruscotto.head.ofBudget", { budget: moneyExact(part.budget_cents, parts!.currency) })}
+          hint={
+            part.budget_cents == null
+              ? t("progetti.parte.money.noBudget")
+              : t("progetti.cruscotto.head.ofBudget", { budget: moneyExact(part.budget_cents, parts!.currency) })
+          }
         >
-          <span className={`tabular ${part.budget_cents != null && spent > part.budget_cents ? "text-flag" : ""}`}>{moneyExact(spent, parts!.currency)}</span>
+          <span className={`tabular ${part.budget_cents != null && spent > part.budget_cents ? "text-flag" : ""}`}>
+            {moneyExact(spent, parts!.currency)}
+          </span>
           {pct != null && <ProgressBar percent={pct} className="mt-1.5" />}
         </Figure>
       )}
       {board.data && (
-        <Figure label={t("progetti.cruscotto.head.risks")} hint={board.data.risks.length > 0 ? board.data.risks[0].title : t("progetti.cruscotto.head.noRisks")}>
+        <Figure
+          label={t("progetti.cruscotto.head.risks")}
+          hint={board.data.risks.length > 0 ? board.data.risks[0].title : t("progetti.cruscotto.head.noRisks")}
+        >
           <span className="tabular">{board.data.risks.length}</span>
         </Figure>
       )}
@@ -76,7 +97,15 @@ export function PartHeadline({ item, milestones }: { item: PlanItemView; milesto
 }
 
 /** La parte nel tempo: la sua finestra, le attività e le milestone, con oggi. Solo lettura: le date si cambiano sotto. */
-export function PartTimeline({ item, activities, milestones }: { item: PlanItemView; activities: PlanItem[]; milestones: PlanItem[] }) {
+export function PartTimeline({
+  item,
+  activities,
+  milestones,
+}: {
+  item: PlanItemView;
+  activities: PlanItem[];
+  milestones: PlanItem[];
+}) {
   const t = useT();
   const rows = [item as PlanItem, ...activities].filter((x) => x.start && x.end);
   const marks = milestones.filter((m) => m.end);
@@ -91,7 +120,11 @@ export function PartTimeline({ item, activities, milestones }: { item: PlanItemV
   const cur = new Date(from);
   cur.setUTCDate(1);
   for (let i = 0; i < 60 && cur.getTime() <= to; i++) {
-    if (cur.getTime() >= from) months.push({ label: cur.toLocaleDateString("it-IT", { month: "short", year: "2-digit", timeZone: "UTC" }), left: at(cur.getTime()) });
+    if (cur.getTime() >= from)
+      months.push({
+        label: cur.toLocaleDateString("it-IT", { month: "short", year: "2-digit", timeZone: "UTC" }),
+        left: at(cur.getTime()),
+      });
     cur.setUTCMonth(cur.getUTCMonth() + 1);
   }
   // Con molti mesi si mostra un'etichetta ogni tanti, per non sovrapporle.
@@ -104,19 +137,39 @@ export function PartTimeline({ item, activities, milestones }: { item: PlanItemV
       <div className={line} aria-hidden="true">
         <span />
         <div className="relative h-4 min-w-0 overflow-hidden text-[11px] text-muted">
-          {months.filter((_, i) => i % step === 0).map((m) => <span key={m.label} className="absolute top-0 whitespace-nowrap" style={{ left: `${m.left}%` }}>{m.label}</span>)}
+          {months
+            .filter((_, i) => i % step === 0)
+            .map((m) => (
+              <span key={m.label} className="absolute top-0 whitespace-nowrap" style={{ left: `${m.left}%` }}>
+                {m.label}
+              </span>
+            ))}
         </div>
       </div>
       <ul className="m-0 flex list-none flex-col p-0">
         {rows.map((x, i) => (
           <li key={x.id} className={`${line} border-b border-hair`}>
-            {i === 0 ? <span className="min-w-0 truncate font-semibold">{t("progetti.cruscotto.time.part")}</span> : <ItemLink itemKey={x.key} title={x.title} />}
+            {i === 0 ? (
+              <span className="min-w-0 truncate font-semibold">{t("progetti.cruscotto.time.part")}</span>
+            ) : (
+              <ItemLink itemKey={x.key} title={x.title} />
+            )}
             <div className={track} title={`${date(x.start)} – ${date(x.end)}`}>
-              <div className={`absolute top-1 h-3 ${i === 0 ? "bg-muted/30" : "bg-accent/30"}`} style={{ left: `${at(day(x.start!))}%`, width: `${Math.max(1, at(day(x.end!)) - at(day(x.start!)))}%` }}>
-                <div className={`h-full ${i === 0 ? "bg-fg" : "bg-accent"}`} style={{ width: `${Math.max(0, Math.min(100, x.progress))}%` }} />
+              <div
+                className={`absolute top-1 h-3 ${i === 0 ? "bg-muted/30" : "bg-accent/30"}`}
+                style={{ left: `${at(day(x.start!))}%`, width: `${Math.max(1, at(day(x.end!)) - at(day(x.start!)))}%` }}
+              >
+                <div
+                  className={`h-full ${i === 0 ? "bg-fg" : "bg-accent"}`}
+                  style={{ width: `${Math.max(0, Math.min(100, x.progress))}%` }}
+                />
               </div>
-              {now >= from && now <= to && <span className="absolute top-0 h-5 w-px bg-flag" style={{ left: `${at(now)}%` }} />}
-              <span className="sr-only">{date(x.start)} – {date(x.end)}, {Math.round(x.progress)}%</span>
+              {now >= from && now <= to && (
+                <span className="absolute top-0 h-5 w-px bg-flag" style={{ left: `${at(now)}%` }} />
+              )}
+              <span className="sr-only">
+                {date(x.start)} – {date(x.end)}, {Math.round(x.progress)}%
+              </span>
             </div>
           </li>
         ))}
@@ -124,9 +177,16 @@ export function PartTimeline({ item, activities, milestones }: { item: PlanItemV
           <li key={m.id} className={`${line} border-b border-hair`}>
             <ItemLink itemKey={m.key} title={m.title} />
             <div className={track} title={date(m.end)}>
-              <span className={`absolute top-1 h-3 w-3 -translate-x-1/2 rotate-45 ${m.state_category === "done" ? "bg-muted" : "bg-accent"}`} style={{ left: `${at(day(m.end!))}%` }} />
-              {now >= from && now <= to && <span className="absolute top-0 h-5 w-px bg-flag" style={{ left: `${at(now)}%` }} />}
-              <span className="sr-only">{date(m.end)}, {m.state}</span>
+              <span
+                className={`absolute top-1 h-3 w-3 -translate-x-1/2 rotate-45 ${m.state_category === "done" ? "bg-muted" : "bg-accent"}`}
+                style={{ left: `${at(day(m.end!))}%` }}
+              />
+              {now >= from && now <= to && (
+                <span className="absolute top-0 h-5 w-px bg-flag" style={{ left: `${at(now)}%` }} />
+              )}
+              <span className="sr-only">
+                {date(m.end)}, {m.state}
+              </span>
             </div>
           </li>
         ))}
@@ -150,9 +210,17 @@ export function PartAccounts({ item }: { item: PlanItemView }) {
   const total = b.people.reduce((s, p) => s + p.minutes, 0);
   return (
     <>
-      {b.months.length === 0 && b.people.length === 0 && <p className="m-0 max-w-3xl text-muted" data-testid="parte-conti-vuoti">{t("progetti.cruscotto.acc.none")}</p>}
+      {b.months.length === 0 && b.people.length === 0 && (
+        <p className="m-0 max-w-3xl text-muted" data-testid="parte-conti-vuoti">
+          {t("progetti.cruscotto.acc.none")}
+        </p>
+      )}
       {b.months.length > 0 && (
-        <section className="flex flex-col gap-2" aria-label={t("progetti.cruscotto.acc.months")} data-testid="parte-mesi">
+        <section
+          className="flex flex-col gap-2"
+          aria-label={t("progetti.cruscotto.acc.months")}
+          data-testid="parte-mesi"
+        >
           <SectionTitle>{t("progetti.cruscotto.acc.months")}</SectionTitle>
           <table className="w-full max-w-xl border-collapse text-[13px]">
             <thead>
@@ -165,7 +233,13 @@ export function PartAccounts({ item }: { item: PlanItemView }) {
             <tbody>
               {b.months.map((m) => (
                 <tr key={m.period}>
-                  <td className={cell}>{new Date(m.period + "T00:00:00Z").toLocaleDateString("it-IT", { month: "long", year: "numeric", timeZone: "UTC" })}</td>
+                  <td className={cell}>
+                    {new Date(m.period + "T00:00:00Z").toLocaleDateString("it-IT", {
+                      month: "long",
+                      year: "numeric",
+                      timeZone: "UTC",
+                    })}
+                  </td>
                   <td className={`${cell} tabular text-right`}>{moneyExact(m.actual_cents, cur)}</td>
                   <td className={`${cell} tabular text-right`}>{moneyExact(m.committed_cents, cur)}</td>
                 </tr>
@@ -175,7 +249,11 @@ export function PartAccounts({ item }: { item: PlanItemView }) {
         </section>
       )}
       {b.people.length > 0 && (
-        <section className="flex flex-col gap-2" aria-label={t("progetti.cruscotto.acc.people")} data-testid="parte-persone">
+        <section
+          className="flex flex-col gap-2"
+          aria-label={t("progetti.cruscotto.acc.people")}
+          data-testid="parte-persone"
+        >
           <SectionTitle>{t("progetti.cruscotto.acc.people")}</SectionTitle>
           <table className="w-full max-w-xl border-collapse text-[13px]">
             <thead>
@@ -227,8 +305,15 @@ export function PartRisks({ item }: { item: PlanItemView }) {
                 <span className="text-[12.5px] text-muted">{r.state}</span>
               </span>
               {b.can_link_risk && (
-                <ConfirmStep primary={false} label={t("progetti.gestibili.risk.remove")} question={t("progetti.gestibili.risk.removeAsk", { key: r.key, via: item.key })}
-                  confirmLabel={t("progetti.gestibili.risk.removeYes")} onConfirm={() => unlink.mutate(r.key)} disabled={unlink.isPending} testId={`rischio-togli-${r.key}`} />
+                <ConfirmStep
+                  primary={false}
+                  label={t("progetti.gestibili.risk.remove")}
+                  question={t("progetti.gestibili.risk.removeAsk", { key: r.key, via: item.key })}
+                  confirmLabel={t("progetti.gestibili.risk.removeYes")}
+                  onConfirm={() => unlink.mutate(r.key)}
+                  disabled={unlink.isPending}
+                  testId={`rischio-togli-${r.key}`}
+                />
               )}
             </li>
           ))}
@@ -248,7 +333,11 @@ export function MyParts() {
   if (parts.length === 0) return null;
   const cur = q.data!.currency;
   return (
-    <section className="flex flex-col gap-2 px-4 pt-5 md:px-7" aria-label={t("progetti.cruscotto.mine.title")} data-testid="mie-parti">
+    <section
+      className="flex flex-col gap-2 px-4 pt-5 md:px-7"
+      aria-label={t("progetti.cruscotto.mine.title")}
+      data-testid="mie-parti"
+    >
       <SectionTitle>{t("progetti.cruscotto.mine.title")}</SectionTitle>
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("progetti.cruscotto.mine.help")}</p>
       <ul className="m-0 flex list-none flex-col p-0">
@@ -256,15 +345,28 @@ export function MyParts() {
           const spent = p.actual_cents + p.committed_cents;
           const left = p.budget_cents == null ? null : p.budget_cents - spent;
           return (
-            <li key={p.id} className="grid grid-cols-1 gap-x-5 gap-y-1 border-b border-hair py-3 md:grid-cols-[minmax(0,1.4fr)_150px_minmax(0,1fr)_minmax(0,1fr)] md:items-center">
+            <li
+              key={p.id}
+              className="grid grid-cols-1 gap-x-5 gap-y-1 border-b border-hair py-3 md:grid-cols-[minmax(0,1.4fr)_150px_minmax(0,1fr)_minmax(0,1fr)] md:items-center"
+            >
               <span className="flex min-w-0 flex-col gap-0.5">
                 <ItemLink itemKey={p.key} title={p.title} />
-                <Link to="/e/$key" params={{ key: p.project.key }} className="min-w-0 truncate text-[12.5px] text-muted no-underline hover:underline">
+                <Link
+                  to="/e/$key"
+                  params={{ key: p.project.key }}
+                  className="min-w-0 truncate text-[12.5px] text-muted no-underline hover:underline"
+                >
                   {p.project.key} · {p.project.title}
                 </Link>
               </span>
               <span className="flex flex-col gap-1">
-                <span className="text-[12.5px]">{p.accepted ? p.state : <span className="font-semibold">{t("progetti.cruscotto.mine.toAccept")}</span>}</span>
+                <span className="text-[12.5px]">
+                  {p.accepted ? (
+                    p.state
+                  ) : (
+                    <span className="font-semibold">{t("progetti.cruscotto.mine.toAccept")}</span>
+                  )}
+                </span>
                 <ProgressBar percent={p.progress} />
               </span>
               <span className="min-w-0 text-[12.5px]">
@@ -281,14 +383,31 @@ export function MyParts() {
                 ) : (
                   <span className="text-muted">{t("progetti.cruscotto.mine.noDates")}</span>
                 )}
-                {p.variance_days != null && p.variance_days > 0 && <span className="text-flag"> · {t("progetti.cruscotto.head.late", { days: p.variance_days })}</span>}
+                {p.variance_days != null && p.variance_days > 0 && (
+                  <span className="text-flag"> · {t("progetti.cruscotto.head.late", { days: p.variance_days })}</span>
+                )}
               </span>
               <span className="min-w-0 text-[12.5px]">
-                {left != null && (left >= 0
-                  ? <span className="tabular">{t("progetti.cruscotto.mine.left", { amount: moneyExact(left, cur) })}</span>
-                  : <span className="tabular text-flag">{t("progetti.parte.money.over", { amount: moneyExact(-left, cur) })}</span>)}
+                {left != null &&
+                  (left >= 0 ? (
+                    <span className="tabular">
+                      {t("progetti.cruscotto.mine.left", { amount: moneyExact(left, cur) })}
+                    </span>
+                  ) : (
+                    <span className="tabular text-flag">
+                      {t("progetti.parte.money.over", { amount: moneyExact(-left, cur) })}
+                    </span>
+                  ))}
                 {left == null && <span className="text-muted">{t("progetti.cruscotto.mine.noQuota")}</span>}
-                {p.open_risks > 0 && <span> · {p.open_risks === 1 ? t("progetti.cruscotto.mine.risk") : t("progetti.cruscotto.mine.risks", { count: p.open_risks })}</span>}
+                {p.open_risks > 0 && (
+                  <span>
+                    {" "}
+                    ·{" "}
+                    {p.open_risks === 1
+                      ? t("progetti.cruscotto.mine.risk")
+                      : t("progetti.cruscotto.mine.risks", { count: p.open_risks })}
+                  </span>
+                )}
               </span>
             </li>
           );

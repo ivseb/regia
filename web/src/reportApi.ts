@@ -18,14 +18,46 @@ export const RAG_LABEL: Record<RAG, string> = {
   },
 };
 export const DIMENSIONS: { key: "overall" | "schedule" | "cost" | "scope" | "risk"; label: string }[] = [
-  { key: "overall", get label() { return tr("lavoro.statusreports.dimOverall"); } },
-  { key: "schedule", get label() { return tr("lavoro.statusreports.dimSchedule"); } },
-  { key: "cost", get label() { return tr("lavoro.statusreports.dimCost"); } },
-  { key: "scope", get label() { return tr("lavoro.statusreports.dimScope"); } },
-  { key: "risk", get label() { return tr("lavoro.statusreports.dimRisk"); } },
+  {
+    key: "overall",
+    get label() {
+      return tr("lavoro.statusreports.dimOverall");
+    },
+  },
+  {
+    key: "schedule",
+    get label() {
+      return tr("lavoro.statusreports.dimSchedule");
+    },
+  },
+  {
+    key: "cost",
+    get label() {
+      return tr("lavoro.statusreports.dimCost");
+    },
+  },
+  {
+    key: "scope",
+    get label() {
+      return tr("lavoro.statusreports.dimScope");
+    },
+  },
+  {
+    key: "risk",
+    get label() {
+      return tr("lavoro.statusreports.dimRisk");
+    },
+  },
 ];
 
-export type Sections = { summary: string; done: string; next: string; risks: string; decisions: string; notes: Record<string, string> };
+export type Sections = {
+  summary: string;
+  done: string;
+  next: string;
+  risks: string;
+  decisions: string;
+  notes: Record<string, string>;
+};
 export type TaskRef = { id?: string; key: string; application: string; team: string | null; end: string | null };
 export type Snapshot = {
   as_of: string;
@@ -64,7 +96,15 @@ export type Snapshot = {
 };
 
 /** Voce del progetto citata nel report (senza titolo per chi non la legge). */
-export type ProjRef = { id: string; key: string; title: string; kind: string; date: string | null; days_late: number; restricted?: boolean };
+export type ProjRef = {
+  id: string;
+  key: string;
+  title: string;
+  kind: string;
+  date: string | null;
+  days_late: number;
+  restricted?: boolean;
+};
 export type ProjectData = {
   signal: "green" | "amber" | "red" | "none";
   reasons: string[];
@@ -127,10 +167,18 @@ export type StatusReport = {
 
 export type Frequency = "weekly" | "biweekly" | "monthly" | "off";
 export const FREQUENCIES: Record<Frequency, string> = {
-  get weekly() { return tr("lavoro.statusreports.freqWeekly"); },
-  get biweekly() { return tr("lavoro.statusreports.freqBiweekly"); },
-  get monthly() { return tr("lavoro.statusreports.freqMonthly"); },
-  get off() { return tr("lavoro.statusreports.freqOff"); },
+  get weekly() {
+    return tr("lavoro.statusreports.freqWeekly");
+  },
+  get biweekly() {
+    return tr("lavoro.statusreports.freqBiweekly");
+  },
+  get monthly() {
+    return tr("lavoro.statusreports.freqMonthly");
+  },
+  get off() {
+    return tr("lavoro.statusreports.freqOff");
+  },
 };
 
 export type ReportSchedule = {
@@ -147,7 +195,14 @@ export type ReportSchedule = {
 };
 /** La richiesta è confluita in un progetto (progetti, passo 6): l'ultimo report inviato del progetto.
  * restricted: l'attore non legge il progetto (niente chiave, titolo né report). */
-export type ProjectLink = { id?: string; key?: string; title?: string; restricted?: boolean; latest: StatusReport | null; submitted: number };
+export type ProjectLink = {
+  id?: string;
+  key?: string;
+  title?: string;
+  restricted?: boolean;
+  latest: StatusReport | null;
+  submitted: number;
+};
 export type ReportList = {
   items: StatusReport[];
   schedule: ReportSchedule;
@@ -177,7 +232,17 @@ export type ReportSettings = {
 
 // Cruscotto
 export type Num = { count: number; query: string };
-export type PhaseStat = Num & { name: string; category: string; off_path: boolean; avg_days: number | null; median:number|null;p90:number|null; reentries:number; stays: number; wait_days: number | null };
+export type PhaseStat = Num & {
+  name: string;
+  category: string;
+  off_path: boolean;
+  avg_days: number | null;
+  median: number | null;
+  p90: number | null;
+  reentries: number;
+  stays: number;
+  wait_days: number | null;
+};
 export type Slice = Num & { key: string; label: string };
 export type Dashboard = {
   as_of: string;
@@ -202,12 +267,27 @@ export type Dashboard = {
     with_budget: number;
     with_costs: number;
     can_see_details: boolean;
-    by_request?: { key: string; title: string; approved_cents: number; actual_cents: number; committed_cents: number; consumption_pct: number | null }[];
+    by_request?: {
+      key: string;
+      title: string;
+      approved_cents: number;
+      actual_cents: number;
+      committed_cents: number;
+      consumption_pct: number | null;
+    }[];
     by_category?: { category: string; nature: string; actual_cents: number; committed_cents: number }[];
   };
   reviews_late: (Num & { team: string })[];
   reviews_late_total: Num;
-  team_load: { team: string; capacity_days: number; load_days: number; peak_pct: number; over_weeks: number; weeks: number[]; query: string }[];
+  team_load: {
+    team: string;
+    capacity_days: number;
+    load_days: number;
+    peak_pct: number;
+    over_weeks: number;
+    weeks: number[];
+    query: string;
+  }[];
   load_from: string;
   load_to: string;
   by_driver: Slice[];
@@ -217,7 +297,17 @@ export type Dashboard = {
     amber: Num;
     red: Num;
     overdue: Num;
-    items: { key: string; title: string; overall: RAG; schedule: RAG; cost: RAG; scope: RAG; risk: RAG; period_end: string; overdue: boolean }[];
+    items: {
+      key: string;
+      title: string;
+      overall: RAG;
+      schedule: RAG;
+      cost: RAG;
+      scope: RAG;
+      risk: RAG;
+      period_end: string;
+      overdue: boolean;
+    }[];
   };
   units: Slice[];
 };
@@ -226,10 +316,26 @@ export type DashFilter = { unit?: string; driver?: string; from?: string; to?: s
 
 // Portale
 export type NamedField = { key: string; name: string };
-export type PortalTypeView = { type: string; label: string; description: string; fields: FieldView[]; standard: NamedField[] };
+export type PortalTypeView = {
+  type: string;
+  label: string;
+  description: string;
+  fields: FieldView[];
+  standard: NamedField[];
+};
 /** Un allegato caricato nel modulo del portale (diventa allegato della richiesta all'invio). */
 export type PortalDraftFile = { id: string; name: string; mime_type: string; size_bytes: number; created_at: string };
-export type PortalDraft = { id: string; entry: string; type: string; title: string; data: Record<string, unknown>; step: number; files?: PortalDraftFile[]; created_at: string; updated_at: string };
+export type PortalDraft = {
+  id: string;
+  entry: string;
+  type: string;
+  title: string;
+  data: Record<string, unknown>;
+  step: number;
+  files?: PortalDraftFile[];
+  created_at: string;
+  updated_at: string;
+};
 export type MyRequest = {
   id: string;
   key: string;
@@ -250,9 +356,26 @@ export type MyRequest = {
   created_at: string;
   updated_at: string;
 };
-export type Portal = { welcome: string; types: PortalTypeView[]; entries: EntryView[]; units: NamedField[]; my_unit: string; drafts: PortalDraft[]; requests: MyRequest[] };
+export type Portal = {
+  welcome: string;
+  types: PortalTypeView[];
+  entries: EntryView[];
+  units: NamedField[];
+  my_unit: string;
+  drafts: PortalDraft[];
+  requests: MyRequest[];
+};
 export type SimilarRequest = { key: string; title: string; phase: string; mine: boolean };
-export type CloseAsk = { id: string; at: string; by: string; reason: string; answer?: "closed" | "declined"; answered_by?: string; answered_at?: string; answer_note?: string };
+export type CloseAsk = {
+  id: string;
+  at: string;
+  by: string;
+  reason: string;
+  answer?: "closed" | "declined";
+  answered_by?: string;
+  answered_at?: string;
+  answer_note?: string;
+};
 export type PortalWithdraw = {
   mode: "now" | "ask";
   to?: string;
@@ -273,7 +396,17 @@ export type Clarification = {
 };
 export type ClarifyView = { items: Clarification[]; can_ask: boolean; to: string[] };
 export type Contact = { name: string; email?: string };
-export type DocAsk = { name: string; project: string; phase?: string; status: "pending" | "delivered" | "accepted"; author: boolean; approver: boolean; page_key?: string; page_state?: string; page_category?: string };
+export type DocAsk = {
+  name: string;
+  project: string;
+  phase?: string;
+  status: "pending" | "delivered" | "accepted";
+  author: boolean;
+  approver: boolean;
+  page_key?: string;
+  page_state?: string;
+  page_category?: string;
+};
 export type PortalRequest = {
   id: string;
   key: string;
@@ -310,7 +443,14 @@ export type PortalRequest = {
   /** L'ultimo passaggio di fase con il commento di chi l'ha fatto (back: tornata in bozza; outcome: respinta, sospesa…). */
   returned?: { kind: "back" | "outcome"; from: string; to: string; by: string; at: string; comment: string };
   /** In bozza: la richiesta nel formato del modulo del portale, da modificare. */
-  edit?: { entry: string; title: string; data: Record<string, unknown>; version: number; sponsor_name?: string; sent?: boolean };
+  edit?: {
+    entry: string;
+    title: string;
+    data: Record<string, unknown>;
+    version: number;
+    sponsor_name?: string;
+    sent?: boolean;
+  };
   /** Manca lo sponsor: chi lo indicherà. */
   sponsor_note?: string;
   created_at: string;
@@ -340,18 +480,24 @@ export function reportsOf(kind: ReportKind) {
   const one = kind === "project" ? "/project-reports" : "/status-reports";
   return {
     list: (ref: string) => call<ReportList>("GET", `${base}/${q(ref)}/status-reports`),
-    create: (ref: string, period_end?: string) => call<StatusReport>("POST", `${base}/${q(ref)}/status-reports`, { period_end: period_end ?? "" }),
+    create: (ref: string, period_end?: string) =>
+      call<StatusReport>("POST", `${base}/${q(ref)}/status-reports`, { period_end: period_end ?? "" }),
     schedule: (ref: string, frequency: string, next_due?: string) =>
-      call<ReportList>("PUT", `${base}/${q(ref)}/status-reports/schedule`, { frequency, ...(next_due !== undefined ? { next_due } : {}) }),
+      call<ReportList>("PUT", `${base}/${q(ref)}/status-reports/schedule`, {
+        frequency,
+        ...(next_due !== undefined ? { next_due } : {}),
+      }),
     /** «Chiedi un aggiornamento a <PM>»: avviso al PM con la nota facoltativa. */
-    askUpdate: (ref: string, note: string) => call<{ to: string[] }>("POST", `${base}/${q(ref)}/status-reports/ask-update`, { note }),
+    askUpdate: (ref: string, note: string) =>
+      call<{ to: string[] }>("POST", `${base}/${q(ref)}/status-reports/ask-update`, { note }),
     get: (id: string) => call<StatusReport>("GET", `${one}/${id}`),
     update: (id: string, input: ReportInput) => call<StatusReport>("PATCH", `${one}/${id}`, input),
     remove: (id: string) => call<void>("DELETE", `${one}/${id}`),
     refresh: (id: string) => call<StatusReport>("POST", `${one}/${id}/refresh`),
     submit: (id: string) => call<StatusReport>("POST", `${one}/${id}/submit`),
     acknowledge: (id: string) => call<StatusReport>("POST", `${one}/${id}/acknowledge`),
-    compare: (id: string, other?: string) => call<Comparison>("GET", `${one}/${id}/compare${other ? `?with=${other}` : ""}`),
+    compare: (id: string, other?: string) =>
+      call<Comparison>("GET", `${one}/${id}/compare${other ? `?with=${other}` : ""}`),
     markdownUrl: (id: string) => `/api/v1${one}/${id}/export.md`,
   };
 }
@@ -360,7 +506,8 @@ export type ReportCalls = ReturnType<typeof reportsOf>;
 export const reportApi = {
   ...reportsOf("request"),
   settings: () => call<ReportSettings>("GET", "/report/settings"),
-  saveSettings: (s: Partial<Pick<ReportSettings, "frequency" | "reminder_days" | "phases" | "regulatory">>) => call<ReportSettings>("PUT", "/report/settings", s),
+  saveSettings: (s: Partial<Pick<ReportSettings, "frequency" | "reminder_days" | "phases" | "regulatory">>) =>
+    call<ReportSettings>("PUT", "/report/settings", s),
 
   dashboard: (f: DashFilter) => {
     const p = new URLSearchParams();
@@ -376,13 +523,19 @@ export const reportApi = {
   askClose: (ref: string, reason: string) => call<CloseAsk>("POST", `/portal/requests/${q(ref)}/close-ask`, { reason }),
   nudge: (ref: string, note: string) => call<{ to: string[] }>("POST", `/portal/requests/${q(ref)}/nudge`, { note }),
   clarifications: (ref: string) => call<ClarifyView>("GET", `/portal/requests/${q(ref)}/clarifications`),
-  askClarification: (ref: string, question: string) => call<Clarification>("POST", `/portal/requests/${q(ref)}/clarifications`, { question }),
-  answerClarification: (id: string, answer: string) => call<Clarification>("POST", `/portal/clarifications/${q(id)}/answer`, { answer }),
-  answerReturn: (ref: string, answer: string) => call<Clarification>("POST", `/portal/requests/${q(ref)}/return-answer`, { answer }),
-  answerClose: (id: string, answer: "close" | "decline", note: string) => call<{ ok: boolean }>("POST", `/portal/closures/${q(id)}/answer`, { answer, note }),
+  askClarification: (ref: string, question: string) =>
+    call<Clarification>("POST", `/portal/requests/${q(ref)}/clarifications`, { question }),
+  answerClarification: (id: string, answer: string) =>
+    call<Clarification>("POST", `/portal/clarifications/${q(id)}/answer`, { answer }),
+  answerReturn: (ref: string, answer: string) =>
+    call<Clarification>("POST", `/portal/requests/${q(ref)}/return-answer`, { answer }),
+  answerClose: (id: string, answer: "close" | "decline", note: string) =>
+    call<{ ok: boolean }>("POST", `/portal/closures/${q(id)}/answer`, { answer, note }),
   portalRequest: (ref: string) => call<PortalRequest>("GET", `/portal/requests/${q(ref)}`),
-  saveDraft: (id: string | null, d: { entry: string; type: string; title: string; data: Record<string, unknown>; step: number }) =>
-    id ? call<PortalDraft>("PUT", `/portal/drafts/${id}`, d) : call<PortalDraft>("POST", "/portal/drafts", d),
+  saveDraft: (
+    id: string | null,
+    d: { entry: string; type: string; title: string; data: Record<string, unknown>; step: number },
+  ) => (id ? call<PortalDraft>("PUT", `/portal/drafts/${id}`, d) : call<PortalDraft>("POST", "/portal/drafts", d)),
   deleteDraft: (id: string) => call<void>("DELETE", `/portal/drafts/${id}`),
   uploadDraftFile: (draftId: string, file: File) =>
     new Promise<PortalDraftFile>((resolve, reject) => {
@@ -404,12 +557,16 @@ export const reportApi = {
       xhr.onerror = () => reject(new ApiError(0, "network", "Errore di rete durante il caricamento: riprova."));
       xhr.send(form);
     }),
-  deleteDraftFile: (draftId: string, fileId: string) => call<void>("DELETE", `/portal/drafts/${draftId}/files/${fileId}`),
+  deleteDraftFile: (draftId: string, fileId: string) =>
+    call<void>("DELETE", `/portal/drafts/${draftId}/files/${fileId}`),
   submitDraft: (id: string) => call<Element>("POST", `/portal/drafts/${id}/submit`),
   /** Salva le modifiche del richiedente alla sua richiesta in bozza (il modulo del portale già compilato). */
-  updatePortalRequest: (ref: string, d: { title: string; data: Record<string, unknown>; version: number }) => call<Element>("PUT", `/portal/requests/${q(ref)}`, d),
+  updatePortalRequest: (ref: string, d: { title: string; data: Record<string, unknown>; version: number }) =>
+    call<Element>("PUT", `/portal/requests/${q(ref)}`, d),
   /** Persone che possono fare da sponsor, cercate per nome. */
-  portalPeople: (text: string) => call<{ items: { key: string; name: string }[] }>("GET", `/portal/people?q=${encodeURIComponent(text)}`),
+  portalPeople: (text: string) =>
+    call<{ items: { key: string; name: string }[] }>("GET", `/portal/people?q=${encodeURIComponent(text)}`),
   portalSettings: () => call<PortalSettings>("GET", "/portal/settings"),
-  savePortalSettings: (s: Partial<Pick<PortalSettings, "welcome" | "types" | "phase_texts">>) => call<PortalSettings>("PUT", "/portal/settings", s),
+  savePortalSettings: (s: Partial<Pick<PortalSettings, "welcome" | "types" | "phase_texts">>) =>
+    call<PortalSettings>("PUT", "/portal/settings", s),
 };

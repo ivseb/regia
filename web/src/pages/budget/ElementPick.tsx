@@ -26,8 +26,24 @@ type Props = {
 
 export function ElementPick({ value, onChange, types = FINANCE_TYPES, ...rest }: Props) {
   const isKey = looksLikeKey(value);
-  const el = useQuery({ queryKey: ["element", value], queryFn: () => api.element(value), enabled: isKey, staleTime: 60_000, retry: false });
+  const el = useQuery({
+    queryKey: ["element", value],
+    queryFn: () => api.element(value),
+    enabled: isKey,
+    staleTime: 60_000,
+    retry: false,
+  });
   const e = el.data?.element;
   const hints = isKey && e ? { [value]: `${e.key} ${e.title}` } : undefined;
-  return <EntitySelect kind="element" types={types} memory="finanza-elemento" value={value} hints={hints} onChange={onChange} {...rest} />;
+  return (
+    <EntitySelect
+      kind="element"
+      types={types}
+      memory="finanza-elemento"
+      value={value}
+      hints={hints}
+      onChange={onChange}
+      {...rest}
+    />
+  );
 }

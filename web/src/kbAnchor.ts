@@ -20,7 +20,8 @@ export type TextIndex = {
 /** Costruisce l'indice del testo di un contenitore (nodi di testo visibili). */
 export function buildIndex(root: HTMLElement): TextIndex {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-    acceptNode: (n) => (n.parentElement?.closest("script,style,[data-no-anchor]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    acceptNode: (n) =>
+      n.parentElement?.closest("script,style,[data-no-anchor]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
   });
   const parts: string[] = [];
   const producers: Array<[Text, number] | undefined> = [];
@@ -75,7 +76,12 @@ export function buildIndex(root: HTMLElement): TextIndex {
       const child = node.childNodes[offset] ?? null;
       for (const info of nodes) {
         if (child) {
-          if (child === info.node || child.contains(info.node) || child.compareDocumentPosition(info.node) & Node.DOCUMENT_POSITION_FOLLOWING) return info.first;
+          if (
+            child === info.node ||
+            child.contains(info.node) ||
+            child.compareDocumentPosition(info.node) & Node.DOCUMENT_POSITION_FOLLOWING
+          )
+            return info.first;
         } else {
           const rel = node.compareDocumentPosition(info.node);
           if (!(rel & Node.DOCUMENT_POSITION_CONTAINED_BY) && rel & Node.DOCUMENT_POSITION_FOLLOWING) return info.first;
@@ -121,7 +127,7 @@ export function locate(text: string, a: Anchor): { start: number; end: number; n
   const quote = a.quote;
   if (!quote) return null;
   const starts: number[] = [];
-  for (let from = 0; ; ) {
+  for (let from = 0; ;) {
     const i = text.indexOf(quote, from);
     if (i < 0 || starts.length >= 5000) break;
     starts.push(i);
@@ -133,9 +139,13 @@ export function locate(text: string, a: Anchor): { start: number; end: number; n
   let bestDist = 0;
   starts.forEach((s, n) => {
     const score =
-      commonSuffix(text.slice(Math.max(0, s - CONTEXT * 2), s), a.prefix) + commonPrefix(text.slice(s + quote.length, s + quote.length + CONTEXT * 2), a.suffix);
+      commonSuffix(text.slice(Math.max(0, s - CONTEXT * 2), s), a.prefix) +
+      commonPrefix(text.slice(s + quote.length, s + quote.length + CONTEXT * 2), a.suffix);
     const dist = a.pos != null ? Math.abs(s - a.pos) : 0;
-    const better = score > bestScore || (score === bestScore && a.pos != null && dist < bestDist) || (score === bestScore && a.pos == null && n === a.nth);
+    const better =
+      score > bestScore ||
+      (score === bestScore && a.pos != null && dist < bestDist) ||
+      (score === bestScore && a.pos == null && n === a.nth);
     if (bestScore < 0 || better) {
       best = n;
       bestScore = score;
@@ -146,7 +156,10 @@ export function locate(text: string, a: Anchor): { start: number; end: number; n
 }
 
 /** La selezione dentro il contenitore diventa una frase con il suo contesto. */
-export function anchorFromSelection(idx: TextIndex, range: Range): { quote: string; prefix: string; suffix: string; nth: number } | null {
+export function anchorFromSelection(
+  idx: TextIndex,
+  range: Range,
+): { quote: string; prefix: string; suffix: string; nth: number } | null {
   const s = idx.pointToIndex(range.startContainer, range.startOffset);
   const e = idx.pointToIndex(range.endContainer, range.endOffset);
   if (s == null || e == null) return null;
@@ -160,7 +173,7 @@ export function anchorFromSelection(idx: TextIndex, range: Range): { quote: stri
   const suffix = idx.text.slice(end, end + CONTEXT);
   // Quale occorrenza è: quante identiche la precedono.
   let nth = 0;
-  for (let from = 0; ; ) {
+  for (let from = 0; ;) {
     const i = idx.text.indexOf(quote, from);
     if (i < 0 || i >= start) break;
     nth++;

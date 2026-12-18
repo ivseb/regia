@@ -21,7 +21,11 @@ function Elenco() {
   // Senza etichette non c'è niente da gestire: la sezione non compare.
   if (items.length === 0 && !q.error) return null;
   return (
-    <section className="flex max-w-3xl flex-col gap-2 py-6" aria-label={t("configurazione.elencoEtichette.title")} data-testid="config-etichette">
+    <section
+      className="flex max-w-3xl flex-col gap-2 py-6"
+      aria-label={t("configurazione.elencoEtichette.title")}
+      data-testid="config-etichette"
+    >
       <SectionTitle>{t("configurazione.elencoEtichette.title")}</SectionTitle>
       <p className="m-0 text-[12.5px] text-muted">{t("configurazione.elencoEtichette.intro")}</p>
       <ErrorNote error={q.error} />
@@ -50,13 +54,26 @@ function Riga({ l }: { l: LabelUse }) {
     <li className="flex flex-col gap-2 border-b border-hair py-2">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="min-w-0 break-words font-semibold">{l.name}</span>
-        <span className="text-[12.5px] text-muted tabular">{t("configurazione.elencoEtichette.uses", { count: l.uses })}</span>
+        <span className="text-[12.5px] text-muted tabular">
+          {t("configurazione.elencoEtichette.uses", { count: l.uses })}
+        </span>
         {mode === "" && (
           <span className="ml-auto flex gap-1">
-            <button type="button" className="btn touch-44 py-1 text-[12.5px]" onClick={() => { setName(l.name); setMode("rename"); }}>
+            <button
+              type="button"
+              className="btn touch-44 py-1 text-[12.5px]"
+              onClick={() => {
+                setName(l.name);
+                setMode("rename");
+              }}
+            >
               {t("configurazione.elencoEtichette.rename")}
             </button>
-            <button type="button" className="btn touch-44 py-1 text-[12.5px] text-danger" onClick={() => setMode("delete")}>
+            <button
+              type="button"
+              className="btn touch-44 py-1 text-[12.5px] text-danger"
+              onClick={() => setMode("delete")}
+            >
               {t("configurazione.elencoEtichette.delete")}
             </button>
           </span>
@@ -74,7 +91,10 @@ function Riga({ l }: { l: LabelUse }) {
             <span className="label">{t("configurazione.elencoEtichette.newName")}</span>
             <input className="field" autoFocus maxLength={50} value={name} onChange={(e) => setName(e.target.value)} />
           </label>
-          <button className="btn btn-primary touch-44" disabled={rename.isPending || !name.trim() || name.trim() === l.name}>
+          <button
+            className="btn btn-primary touch-44"
+            disabled={rename.isPending || !name.trim() || name.trim() === l.name}
+          >
             {t("configurazione.elencoEtichette.save")}
           </button>
           <button type="button" className="btn touch-44" onClick={() => setMode("")}>
@@ -83,11 +103,20 @@ function Riga({ l }: { l: LabelUse }) {
         </form>
       )}
       {mode === "delete" && (
-        <div role="alertdialog" aria-label={t("configurazione.elencoEtichette.deleteTitle", { name: l.name })} className="flex flex-col gap-2 border-l-[3px] border-flag pl-3 text-[13px]">
+        <div
+          role="alertdialog"
+          aria-label={t("configurazione.elencoEtichette.deleteTitle", { name: l.name })}
+          className="flex flex-col gap-2 border-l-[3px] border-flag pl-3 text-[13px]"
+        >
           <p className="m-0 font-semibold">{t("configurazione.elencoEtichette.deleteTitle", { name: l.name })}</p>
           <p className="m-0">{t("configurazione.elencoEtichette.deleteBody", { count: l.uses })}</p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn btn-primary touch-44 text-danger" disabled={remove.isPending} onClick={() => remove.mutate()}>
+            <button
+              type="button"
+              className="btn btn-primary touch-44 text-danger"
+              disabled={remove.isPending}
+              onClick={() => remove.mutate()}
+            >
               {t("configurazione.elencoEtichette.deleteGo")}
             </button>
             <button type="button" className="btn touch-44" onClick={() => setMode("")}>

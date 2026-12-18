@@ -1,7 +1,8 @@
 import type { Source } from "../types";
 
 export default {
-  "scala.scope.bound": "Le versioni arrivate dopo la firma sono dati di rilascio. Nello storico trovi il perimetro originale.",
+  "scala.scope.bound":
+    "Le versioni arrivate dopo la firma sono dati di rilascio. Nello storico trovi il perimetro originale.",
   "scala.scope.latest": "Ultime revisioni",
   "scala.fullTree": "Carica l’albero completo ({n} pagine)",
   "scala.scope.due": "Sedute da svolgere",
@@ -15,7 +16,8 @@ export default {
   "scala.scope.release": "Release ricevuta",
   "scala.scope.deploy": "Deploy registrato",
   "scala.scope.unbound": "Versione da definire",
-  "scala.scope.first": "Per le applicazioni senza versione, il primo rilascio o deploy fissa la versione per servizio. Pianifica prima di inviare se vuoi far approvare una versione precisa.",
+  "scala.scope.first":
+    "Per le applicazioni senza versione, il primo rilascio o deploy fissa la versione per servizio. Pianifica prima di inviare se vuoi far approvare una versione precisa.",
   "scala.scope.none": "Nessuna applicazione indicata. Il change da solo non abilita il rilascio di un applicativo.",
   "scala.scope.legacy": "Perimetro ricostruito alla migrazione. La decisione è precedente.",
   "scala.scope.log": "Perimetri inviati e decisioni",
@@ -28,8 +30,10 @@ export default {
   "scala.scope.planChange": "È cambiato il piano di rilascio.",
   "scala.scope.version": "Le versioni ricevute non corrispondono alla revisione.",
   "scala.scope.warn": "Se cambi le applicazioni o il piano di rilascio, l’autorizzazione va richiesta di nuovo.",
-  "scala.scope.nextStep": "Confronta le revisioni. Riporta il change in preparazione e chiedi di nuovo l’autorizzazione.",
-  "scala.scope.askOwner": "La decisione precedente non copre il perimetro attuale. Contatta chi ha presentato il change o l’amministratore.",
+  "scala.scope.nextStep":
+    "Confronta le revisioni. Riporta il change in preparazione e chiedi di nuovo l’autorizzazione.",
+  "scala.scope.askOwner":
+    "La decisione precedente non copre il perimetro attuale. Contatta chi ha presentato il change o l’amministratore.",
   "scala.scope.reset": "Riporta in preparazione",
   "scala.scope.confirm": "Autorizza d’ufficio questa revisione",
   "scala.scope.reason": "Motivazione da conservare nello storico",
@@ -49,15 +53,18 @@ export default {
   "scala.scope": "Cosa deve uscire?",
   "scala.window": "Posso intervenire?",
   "scala.plan": "Scegli una versione, cosa includere, ambiente e data. Puoi collegare il change anche dopo.",
-  "scala.request": "Prepara l’intervento, il rischio e il piano di ripristino. Poi chiedi l’autorizzazione per una o più versioni.",
-  "scala.create": "Registrando il change ne diventi responsabile. L’autorizzazione si chiede dalla scheda dopo aver completato il piano.",
+  "scala.request":
+    "Prepara l’intervento, il rischio e il piano di ripristino. Poi chiedi l’autorizzazione per una o più versioni.",
+  "scala.create":
+    "Registrando il change ne diventi responsabile. L’autorizzazione si chiede dalla scheda dopo aver completato il piano.",
   "scala.planNotice": "Salvare il piano non avvia il deploy. Collega un change esistente se copre questa versione.",
   "scala.decide": "Devo decidere",
   "scala.register": "Registro change",
   "scala.browse": "Trova un intervento anche senza finestra o rilascio collegato.",
   "scala.all": "Tutti",
   "scala.open": "Aperti",
-  "scala.creatorHint": "Qui trovi i change che hai creato. Se hai chiesto l’autorizzazione per un change creato da un collega, cercalo in «Tutti».",
+  "scala.creatorHint":
+    "Qui trovi i change che hai creato. Se hai chiesto l’autorizzazione per un change creato da un collega, cercalo in «Tutti».",
   "scala.mine": "Creati da me",
   "scala.history": "Conclusi",
   "scala.waiting": "In attesa di autorizzazione",
@@ -67,21 +74,27 @@ export default {
   "scala.submit": "Cerca",
   "scala.read": "Esamina la richiesta",
   "scala.board": "Esamina in CAB",
-  "scala.cabText": "Qui esamini le proposte del comitato. Controlla il fascicolo prima della seduta. La presa visione non vale come voto.",
+  "scala.cabText":
+    "Qui esamini le proposte del comitato. Controlla il fascicolo prima della seduta. La presa visione non vale come voto.",
   "scala.review": "Devi valutare l’intervento",
-  "scala.reviewTip": "Controlla applicazioni, finestra, rischio e ripristino. La decisione riguarda l’intervento. Il gate verifica separatamente se la versione può andare in produzione.",
+  "scala.reviewTip":
+    "Controlla applicazioni, finestra, rischio e ripristino. La decisione riguarda l’intervento. Il gate verifica separatamente se la versione può andare in produzione.",
   "scala.who": "Chi prepara",
   "scala.asked": "Chi ha chiesto l’autorizzazione",
   "scala.sign": "Chi decide adesso",
   "scala.expected": "Percorso previsto",
-  "scala.policy": "La regola del change stabilisce se decide un responsabile, il CAB o un modello standard già approvato.",
+  "scala.policy":
+    "La regola del change stabilisce se decide un responsabile, il CAB o un modello standard già approvato.",
   "scala.record": "Autorizzazione registrata",
-  "scala.recordHint": "Controlla le versioni collegate e il gate prima di un nuovo deploy. Segui le verifiche di esercizio dopo l’installazione.",
+  "scala.recordHint":
+    "Controlla le versioni collegate e il gate prima di un nuovo deploy. Segui le verifiche di esercizio dopo l’installazione.",
   "scala.closed": "Intervento concluso",
   "scala.closedHint": "Consulta le decisioni, gli esiti e la consegna nella scheda.",
-  "scala.waitingTip": "Il change è stato inviato. Segui i passaggi in Approvazioni. Non occorre aprire un secondo change.",
+  "scala.waitingTip":
+    "Il change è stato inviato. Segui i passaggi in Approvazioni. Non occorre aprire un secondo change.",
   "scala.session": "La decisione è in seduta",
-  "scala.sessionTip": "Controlla il fascicolo. La decisione viene verbalizzata in seduta secondo le regole del comitato.",
+  "scala.sessionTip":
+    "Controlla il fascicolo. La decisione viene verbalizzata in seduta secondo le regole del comitato.",
   "scala.prepare": "Prepara l’autorizzazione",
   "scala.prepareTip": "Completa il piano. Quando è pronto usa il passaggio di autorizzazione nella scheda.",
   "scala.watch": "Segui l’intervento",
@@ -116,12 +129,15 @@ export default {
   "scala.handoverTip": "Le verifiche sono registrate. Controlla l’esito e chi può chiudere il change nella scheda.",
   "scala.appOwner": "Responsabile applicativo",
   "scala.opsOwner": "Responsabile in esercizio",
-  "scala.exam": "Segnare il fascicolo come esaminato registra la lettura. Per conoscere o registrare l’esito apri la seduta.",
+  "scala.exam":
+    "Segnare il fascicolo come esaminato registra la lettura. Per conoscere o registrare l’esito apri la seduta.",
   "scala.past": "Seduta conclusa o annullata. Consulta l’ordine del giorno e gli esiti disponibili.",
   "scala.official": "Presiedi la seduta o curi la segreteria. Puoi registrare gli esiti del comitato.",
-  "scala.asAdmin": "Puoi registrare gli esiti d’ufficio come amministratore. Di norma provvedono presidente e segretario.",
-  "scala.voter": "Partecipi al voto. Esamina i fascicoli e intervieni in seduta. Presidente o segretario registrano l’esito.",
+  "scala.asAdmin":
+    "Puoi registrare gli esiti d’ufficio come amministratore. Di norma provvedono presidente e segretario.",
+  "scala.voter":
+    "Partecipi al voto. Esamina i fascicoli e intervieni in seduta. Presidente o segretario registrano l’esito.",
   "scala.reader": "Puoi consultare l’ordine del giorno. Presidente o segretario registrano l’esito del comitato.",
   "scala.attendance": "Votanti presenti {count} · Quorum richiesto {required}",
-  "scala.before": "Prima della seduta puoi esaminare le proposte. I voti richiedono la seduta aperta e il quorum."
+  "scala.before": "Prima della seduta puoi esaminare le proposte. I voti richiedono la seduta aperta e il quorum.",
 } satisfies Source;

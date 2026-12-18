@@ -3,7 +3,17 @@
 // voci con un responsabile che arrivano in «Da fare» (G12), «Chi approva» propone gli organi uno per uno e
 // avvisa se un tipo di organo è ambiguo (G9).
 import { test, expect } from "@playwright/test";
-import { advance, apiAs, call, login, mostraTutteDaFare, newRequest, scegli, uniq, apriRegolaChiApprova } from "../fixtures";
+import {
+  advance,
+  apiAs,
+  call,
+  login,
+  mostraTutteDaFare,
+  newRequest,
+  scegli,
+  uniq,
+  apriRegolaChiApprova,
+} from "../fixtures";
 import { budgetApprovato } from "../budget";
 
 /** Un organo di prova con l'amministratore presidente e unico votante, e una richiesta da mettere all'ordine del giorno. */
@@ -12,19 +22,30 @@ async function seduta(playwright: Parameters<typeof apiAs>[0], baseURL: string, 
   const me = await call(admin.req, "GET", "/api/v1/me");
   const meId = me.active_tenant.member_id as string;
   const body = await call<{ id: string }>(admin.req, "POST", "/api/v1/governance/bodies", {
-    name: uniq("Tavolo comitati"), kind: "steering", chair_id: meId, members: [{ member_id: meId }],
+    name: uniq("Tavolo comitati"),
+    kind: "steering",
+    chair_id: meId,
+    members: [{ member_id: meId }],
   });
   const req = await apiAs(playwright, baseURL, "richiedente");
   const { key } = await newRequest(req.req, uniq("Richiesta in seduta"));
   await req.req.dispose();
   const meeting = await call<{ id: string }>(admin.req, "POST", "/api/v1/governance/meetings", {
-    body_id: body.id, title: titolo, scheduled_at: new Date(Date.now() + 7 * 86_400_000).toISOString(), location: "Sala A", propose: false,
+    body_id: body.id,
+    title: titolo,
+    scheduled_at: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+    location: "Sala A",
+    propose: false,
   });
   await call(admin.req, "POST", `/api/v1/governance/meetings/${meeting.id}/items`, { element: key });
   return { admin: admin.req, meetingId: meeting.id, key, meId };
 }
 
-test("seduta: si sposta tenendo l'ordine del giorno, si inizia con conferma e si annulla con il perché", async ({ page, playwright, baseURL }) => {
+test("seduta: si sposta tenendo l'ordine del giorno, si inizia con conferma e si annulla con il perché", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const titolo = uniq("Seduta da spostare");
   const s = await seduta(playwright, baseURL!, titolo);
   await login(page, "admin");
@@ -55,12 +76,21 @@ test("seduta: si sposta tenendo l'ordine del giorno, si inizia con conferma e si
   await s.admin.dispose();
 });
 
-test("decisione: si corregge prima del verbale, si rettifica dopo, con la motivazione", async ({ page, playwright, baseURL }) => {
+test("decisione: si corregge prima del verbale, si rettifica dopo, con la motivazione", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const titolo = uniq("Seduta da correggere");
   const s = await seduta(playwright, baseURL!, titolo);
   await call(s.admin, "POST", `/api/v1/governance/meetings/${s.meetingId}/status`, { status: "held" });
-  await call(s.admin, "PUT", `/api/v1/governance/meetings/${s.meetingId}/attendance`, { attendance: [{ member_id: s.meId, present: true }] });
-  await call(s.admin, "POST", `/api/v1/governance/meetings/${s.meetingId}/items/${s.key}/decision`, { decision: "informational", note: "Presa d'atto." });
+  await call(s.admin, "PUT", `/api/v1/governance/meetings/${s.meetingId}/attendance`, {
+    attendance: [{ member_id: s.meId, present: true }],
+  });
+  await call(s.admin, "POST", `/api/v1/governance/meetings/${s.meetingId}/items/${s.key}/decision`, {
+    decision: "informational",
+    note: "Presa d'atto.",
+  });
   await login(page, "admin");
   await page.goto(`/governance/sedute/${s.meetingId}`);
   const punto = page.getByRole("listitem").filter({ has: page.getByText(s.key, { exact: true }) });
@@ -74,7 +104,11 @@ test("decisione: si corregge prima del verbale, si rettifica dopo, con la motiva
   await corr.getByRole("button", { name: "Correggi la decisione" }).click();
   await expect(corr).toHaveCount(0);
   await expect(punto.getByText("approvata con condizioni").first()).toBeVisible();
-  await expect(punto.getByText(/Corretta da Admin Demo (il |l').*: era «presa d'atto», ora «approvata con condizioni»\. Perché: Il comitato aveva approvato con condizioni/)).toBeVisible();
+  await expect(
+    punto.getByText(
+      /Corretta da Admin Demo (il |l').*: era «presa d'atto», ora «approvata con condizioni»\. Perché: Il comitato aveva approvato con condizioni/,
+    ),
+  ).toBeVisible();
   // Verbale approvato: il punto non cambia, la rettifica è un atto nuovo del presidente.
   await call(s.admin, "POST", `/api/v1/governance/meetings/${s.meetingId}/minutes/approve`);
   await page.reload();
@@ -87,22 +121,36 @@ test("decisione: si corregge prima del verbale, si rettifica dopo, con la motiva
   await rett.getByRole("button", { name: "Registra la rettifica" }).click();
   await expect(rett).toHaveCount(0);
   await expect(punto.getByText("rinviata · rettificata")).toBeVisible();
-  await expect(punto.getByText(/Rettificata dopo il verbale da Admin Demo (il |l').*: ora «rinviata», nel verbale «approvata con condizioni»/)).toBeVisible();
+  await expect(
+    punto.getByText(
+      /Rettificata dopo il verbale da Admin Demo (il |l').*: ora «rinviata», nel verbale «approvata con condizioni»/,
+    ),
+  ).toBeVisible();
   await s.admin.dispose();
 });
 
-test("condizioni: lo sponsor approva con condizioni, chi ha chiesto le trova in «Da fare» e le segna come soddisfatte", async ({ page, playwright, baseURL }) => {
+test("condizioni: lo sponsor approva con condizioni, chi ha chiesto le trova in «Da fare» e le segna come soddisfatte", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "richiedente");
   const title = uniq("Badge con condizioni");
   const { id, key } = await newRequest(req, title);
   await req.dispose();
   const dm = await apiAs(playwright, baseURL!, "dm");
   await advance(dm.req, id, "Triage", "Valutazione");
-  await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, { estimate_low_cents: 2_000_000, estimate_high_cents: 3_000_000 });
+  await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, {
+    estimate_low_cents: 2_000_000,
+    estimate_high_cents: 3_000_000,
+  });
   await advance(dm.req, id, "Prioritizzazione");
   await budgetApprovato(playwright, baseURL!, key);
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
-  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" } });
+  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
+    version: el.element.version,
+    fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
+  });
   await advance(dm.req, id, "Approvazione");
   await dm.req.dispose();
 
@@ -127,7 +175,10 @@ test("condizioni: lo sponsor approva con condizioni, chi ha chiesto le trova in 
   await page.goto("/da-fare");
   await mostraTutteDaFare(page);
   const sezione = page.getByRole("region", { name: /^Condizioni da soddisfare/ });
-  const voce = sezione.getByRole("listitem").filter({ hasText: "Contratto di manutenzione firmato" }).filter({ hasText: key });
+  const voce = sezione
+    .getByRole("listitem")
+    .filter({ hasText: "Contratto di manutenzione firmato" })
+    .filter({ hasText: key });
   await expect(voce).toBeVisible();
   await voce.getByRole("link", { name: "Apri la richiesta" }).click();
   await page.getByRole("tab", { name: /Approvazioni/ }).click();
@@ -139,7 +190,9 @@ test("condizioni: lo sponsor approva con condizioni, chi ha chiesto le trova in 
   await expect(prima).toContainText("soddisfatta da Sara Villa");
   await page.goto("/da-fare");
   await mostraTutteDaFare(page);
-  await expect(page.getByRole("listitem").filter({ hasText: "Contratto di manutenzione firmato" }).filter({ hasText: key })).toHaveCount(0);
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "Contratto di manutenzione firmato" }).filter({ hasText: key }),
+  ).toHaveCount(0);
 });
 
 test("chi approva: gli organi si scelgono uno per uno e un tipo ambiguo è segnalato", async ({ page }) => {
@@ -149,14 +202,21 @@ test("chi approva: gli organi si scelgono uno per uno e un tipo ambiguo è segna
     const res = await route.fetch();
     const body = await res.json();
     if (JSON.stringify(body.rules).includes('"body":"investment_committee"')) {
-      body.ambiguous = { "body:investment_committee": [{ key: "a", name: "Comitato investimenti" }, { key: "b", name: "Comitato investimenti digitali" }] };
+      body.ambiguous = {
+        "body:investment_committee": [
+          { key: "a", name: "Comitato investimenti" },
+          { key: "b", name: "Comitato investimenti digitali" },
+        ],
+      };
     }
     await route.fulfill({ response: res, json: body });
   });
   await page.goto("/processi/demand_standard?vista=chi-approva");
   const politica = page.getByTestId("chi-approva-politica").filter({ hasText: "Fase «Approvazione»" });
   await apriRegolaChiApprova(politica);
-  await expect(politica.getByTestId("chi-approva-ambiguo")).toContainText("Comitato investimenti o Comitato investimenti digitali");
+  await expect(politica.getByTestId("chi-approva-ambiguo")).toContainText(
+    "Comitato investimenti o Comitato investimenti digitali",
+  );
   await expect(politica.getByText("più organi: scegli quale").first()).toBeVisible();
   // In modifica il selettore propone gli organi della demo, ognuno con il suo nome.
   await politica.getByRole("button", { name: "Modifica" }).click();

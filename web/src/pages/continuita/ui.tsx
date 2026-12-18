@@ -9,23 +9,47 @@ import { ErrorNote } from "../../ui";
 import { Select } from "../../select";
 import { useT } from "../../i18n/react";
 import { ProblemActions } from "../ProblemActions";
-import { actionLink, continuityApi, continuityCan, fmtMinutes, issueText, splitMinutes, toMinutes, type Can, type DurationUnit, type Issue } from "../../continuityApi";
+import {
+  actionLink,
+  continuityApi,
+  continuityCan,
+  fmtMinutes,
+  issueText,
+  splitMinutes,
+  toMinutes,
+  type Can,
+  type DurationUnit,
+  type Issue,
+} from "../../continuityApi";
 
 export type ContinuityView = "panoramica" | "bia" | "test";
 
 /** Sotto-navigazione della scheda Continuità: panoramica, BIA, piano dei test. */
 export function ContinuityNav({ active }: { active: ContinuityView }) {
   const t = useT();
-  const cls = (on: boolean) => `touch-44 inline-flex items-center pb-1 no-underline ${on ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`;
+  const cls = (on: boolean) =>
+    `touch-44 inline-flex items-center pb-1 no-underline ${on ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`;
   return (
     <nav aria-label={t("continuita.nav.label")} className="flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
-      <Link to="/architettura/continuita" className={cls(active === "panoramica")} aria-current={active === "panoramica" ? "page" : undefined}>
+      <Link
+        to="/architettura/continuita"
+        className={cls(active === "panoramica")}
+        aria-current={active === "panoramica" ? "page" : undefined}
+      >
         {t("continuita.nav.overview")}
       </Link>
-      <Link to="/architettura/continuita/bia" className={cls(active === "bia")} aria-current={active === "bia" ? "page" : undefined}>
+      <Link
+        to="/architettura/continuita/bia"
+        className={cls(active === "bia")}
+        aria-current={active === "bia" ? "page" : undefined}
+      >
         {t("continuita.nav.bia")}
       </Link>
-      <Link to="/architettura/continuita/test" className={cls(active === "test")} aria-current={active === "test" ? "page" : undefined}>
+      <Link
+        to="/architettura/continuita/test"
+        className={cls(active === "test")}
+        aria-current={active === "test" ? "page" : undefined}
+      >
         {t("continuita.nav.tests")}
       </Link>
     </nav>
@@ -74,14 +98,22 @@ export function DurationInput({
           disabled={disabled}
           onChange={(e) => set(e.target.value, draft.unit)}
         />
-        <Select className="field w-28" aria-label={t("continuita.duration.unit", { label })} value={draft.unit} disabled={disabled} onChange={(e) => set(draft.value, e.target.value as DurationUnit)}>
+        <Select
+          className="field w-28"
+          aria-label={t("continuita.duration.unit", { label })}
+          value={draft.unit}
+          disabled={disabled}
+          onChange={(e) => set(draft.value, e.target.value as DurationUnit)}
+        >
           <option value="min">{t("continuita.unit.min")}</option>
           <option value="h">{t("continuita.unit.h")}</option>
           <option value="d">{t("continuita.unit.d")}</option>
         </Select>
       </div>
       {/* L'unità scelta accanto al numero: in minuti, per confrontarlo con i valori dichiarati. */}
-      {value != null && draft.unit !== "min" && <span className="text-[12px] text-muted tabular">= {fmtMinutes(value)}</span>}
+      {value != null && draft.unit !== "min" && (
+        <span className="text-[12px] text-muted tabular">= {fmtMinutes(value)}</span>
+      )}
     </fieldset>
   );
 }
@@ -146,7 +178,12 @@ export function IssueRow({ issue, aside }: { issue: Issue; aside?: ReactNode }) 
         <span className="min-w-0 flex-[1_1_260px] break-words">{issueText(issue)}</span>
         {aside}
         <IssueAction issue={issue} />
-        <button type="button" className="bg-transparent p-0 text-[12.5px] text-muted underline" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <button
+          type="button"
+          className="bg-transparent p-0 text-[12.5px] text-muted underline"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
           {open ? t("continuita.issue.lessWork") : t("continuita.issue.moreWork")}
         </button>
       </div>
@@ -185,7 +222,10 @@ export function NotReady({ can }: { can: Can }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["continuity"] }),
   });
   return (
-    <section className="flex max-w-3xl flex-col gap-2 border-l-4 border-accent pl-4" aria-label={t("continuita.setup.title")}>
+    <section
+      className="flex max-w-3xl flex-col gap-2 border-l-4 border-accent pl-4"
+      aria-label={t("continuita.setup.title")}
+    >
       <h3 className="m-0 text-[16px] font-bold">{t("continuita.setup.title")}</h3>
       <p className="m-0">{t("continuita.setup.text")}</p>
       <ul className="m-0 flex flex-col gap-0.5 pl-5 text-[13px]">
@@ -194,7 +234,12 @@ export function NotReady({ can }: { can: Can }) {
         <li>{t("continuita.setup.item3")}</li>
       </ul>
       {can.admin ? (
-        <button type="button" className="btn btn-primary self-start" disabled={setup.isPending} onClick={() => setup.mutate()}>
+        <button
+          type="button"
+          className="btn btn-primary self-start"
+          disabled={setup.isPending}
+          onClick={() => setup.mutate()}
+        >
           {setup.isPending ? t("continuita.setup.running") : t("continuita.setup.button")}
         </button>
       ) : (
@@ -208,6 +253,7 @@ export function NotReady({ can }: { can: Can }) {
 /** Errore di una pagina della continuità: se il modulo non è preparato, la spiegazione e il pulsante. */
 export function ContinuityError({ error }: { error: unknown }) {
   const perms = useMe().data?.active_tenant?.permissions ?? [];
-  if (error instanceof ApiError && error.code === "validation.continuity.not_ready") return <NotReady can={continuityCan(perms)} />;
+  if (error instanceof ApiError && error.code === "validation.continuity.not_ready")
+    return <NotReady can={continuityCan(perms)} />;
   return <ErrorNote error={error} />;
 }

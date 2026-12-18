@@ -69,12 +69,25 @@ export type Dashboard = {
 
 /** Un conteggio con il suo nome: servizio, provenienza, motivo. */
 export type ExplainCount = { key: string; name: string; count: number };
-export type ExplainMissing = "no_production_env" | "no_production_deploys" | "no_lead_start" | "some_without_start" | "no_incidents" | "open_incidents";
+export type ExplainMissing =
+  | "no_production_env"
+  | "no_production_deploys"
+  | "no_lead_start"
+  | "some_without_start"
+  | "no_incidents"
+  | "open_incidents";
 /**
  * Cosa ha contato una metrica: counted su total (frequenza: riusciti su tentativi; lead time: con un
  * inizio su riusciti; fallimenti: falliti su tentativi; ripristino: risolti su incidenti del periodo).
  */
-export type MetricExplain = { key: MetricKey; counted: number; total: number; sources: ExplainCount[]; services: ExplainCount[]; missing?: ExplainMissing };
+export type MetricExplain = {
+  key: MetricKey;
+  counted: number;
+  total: number;
+  sources: ExplainCount[];
+  services: ExplainCount[];
+  missing?: ExplainMissing;
+};
 export type DoraExplain = {
   start: string;
   end: string;
@@ -154,11 +167,18 @@ type Query = { period: Period; scope: Scope; subject?: string; compare?: Scope |
 
 export const doraApi = {
   dashboard: ({ period, scope, subject, compare, explain }: Query) =>
-    call<Dashboard>("GET", `/devsecops/dora?period=${period}&scope=${scope}${subject ? `&subject=${q(subject)}` : ""}${compare ? `&compare=${compare}` : ""}${explain ? "&explain=1" : ""}`),
+    call<Dashboard>(
+      "GET",
+      `/devsecops/dora?period=${period}&scope=${scope}${subject ? `&subject=${q(subject)}` : ""}${compare ? `&compare=${compare}` : ""}${explain ? "&explain=1" : ""}`,
+    ),
   drill: (period: Period, scope: Scope, subject: string | undefined, at: string) =>
-    call<Drill>("GET", `/devsecops/dora/drilldown?period=${period}&scope=${scope}${subject ? `&subject=${q(subject)}` : ""}&at=${q(at)}`),
+    call<Drill>(
+      "GET",
+      `/devsecops/dora/drilldown?period=${period}&scope=${scope}${subject ? `&subject=${q(subject)}` : ""}&at=${q(at)}`,
+    ),
   settings: () => call<DoraSettings>("GET", "/devsecops/dora/settings"),
-  saveSettings: (s: Omit<DoraSettings, "updated_at" | "default">) => call<DoraSettings>("PUT", "/devsecops/dora/settings", s),
+  saveSettings: (s: Omit<DoraSettings, "updated_at" | "default">) =>
+    call<DoraSettings>("PUT", "/devsecops/dora/settings", s),
   preview: (period: Period, settings: Omit<DoraSettings, "updated_at" | "default">) =>
     call<{ items: PreviewRow[] }>("POST", "/devsecops/dora/preview", { period, settings }),
   recompute: () => call<{ points: number; deploys: number; incidents: number }>("POST", "/devsecops/dora/recompute"),

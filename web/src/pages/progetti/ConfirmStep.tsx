@@ -30,12 +30,23 @@ export function ConfirmStep({
   const [asking, setAsking] = useState(false);
   if (!asking)
     return (
-      <button type="button" className={`btn touch-44 ${primary ? "btn-primary" : ""} ${className}`} disabled={disabled} data-testid={testId} onClick={() => setAsking(true)}>
+      <button
+        type="button"
+        className={`btn touch-44 ${primary ? "btn-primary" : ""} ${className}`}
+        disabled={disabled}
+        data-testid={testId}
+        onClick={() => setAsking(true)}
+      >
         {label}
       </button>
     );
   return (
-    <div role="group" aria-label={question} className={`flex min-w-0 max-w-xl flex-col gap-2 border border-hair bg-sel/40 p-3 ${className}`} data-testid={testId ? `${testId}-conferma` : undefined}>
+    <div
+      role="group"
+      aria-label={question}
+      className={`flex min-w-0 max-w-xl flex-col gap-2 border border-hair bg-sel/40 p-3 ${className}`}
+      data-testid={testId ? `${testId}-conferma` : undefined}
+    >
       <p className="m-0 text-[13px]">{question}</p>
       {children}
       <div className="flex flex-wrap gap-2">

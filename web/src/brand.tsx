@@ -33,7 +33,13 @@ export function SourceLink({ className = "" }: { className?: string }) {
       {h.data.source && (
         <>
           {" · "}
-          <a href={h.data.source} target="_blank" rel="noreferrer noopener" title={t("marchio.codiceSorgenteTitolo")} className="text-inherit underline">
+          <a
+            href={h.data.source}
+            target="_blank"
+            rel="noreferrer noopener"
+            title={t("marchio.codiceSorgenteTitolo")}
+            className="text-inherit underline"
+          >
             {t("marchio.codiceSorgente")}
           </a>
         </>

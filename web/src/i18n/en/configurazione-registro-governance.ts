@@ -133,7 +133,8 @@ export default {
   "configurazione.audit.action.incident.postmortem": "Incident post-mortem recorded",
   "configurazione.audit.action.incident_scheme.save": "Incident classification scheme saved",
   "configurazione.audit.action.regulatory_notification.draft": "Regulatory notification drafted",
-  "configurazione.audit.action.regulatory_notification.draft_version": "New version of the regulatory notification drafted",
+  "configurazione.audit.action.regulatory_notification.draft_version":
+    "New version of the regulatory notification drafted",
   "configurazione.audit.action.regulatory_notification.not_required": "Regulatory notification not required",
   "configurazione.audit.action.regulatory_notification.submit": "Regulatory notification sent",
   "configurazione.audit.action.regulatory_notification.voluntary": "Voluntary notification sent",

@@ -21,7 +21,8 @@ export default {
   "progetti.cruscotto.time.noDates": "The part has no dates yet: write them below to see it over time.",
   "progetti.cruscotto.dates.title": "Dates of the part",
   "progetti.cruscotto.status.title": "Status of the part",
-  "progetti.cruscotto.acc.none": "No cost and no hours recorded so far on the work of this part. They appear here month by month as soon as the team logs hours or costs arrive.",
+  "progetti.cruscotto.acc.none":
+    "No cost and no hours recorded so far on the work of this part. They appear here month by month as soon as the team logs hours or costs arrive.",
   "progetti.cruscotto.acc.months": "Month by month",
   "progetti.cruscotto.acc.month": "Month",
   "progetti.cruscotto.acc.committed": "Committed",
@@ -29,11 +30,14 @@ export default {
   "progetti.cruscotto.acc.person": "Person",
   "progetti.cruscotto.acc.hours": "Hours",
   "progetti.cruscotto.risk.title": "Risks of the part",
-  "progetti.cruscotto.risk.none": "No risk linked. The ones you link here are also seen by whoever coordinates, in the project overview.",
-  "progetti.cruscotto.change.hint": "The part is in the project baseline: if you need more time or more budget than approved, ask for a variation. Whoever approves the project decides.",
+  "progetti.cruscotto.risk.none":
+    "No risk linked. The ones you link here are also seen by whoever coordinates, in the project overview.",
+  "progetti.cruscotto.change.hint":
+    "The part is in the project baseline: if you need more time or more budget than approved, ask for a variation. Whoever approves the project decides.",
   "progetti.cruscotto.change.go": "Ask for a variation on the project plan",
   "progetti.cruscotto.mine.title": "The parts you follow",
-  "progetti.cruscotto.mine.help": "The parts of open projects entrusted to you or your team. Open a part to plan it and follow its accounts, milestones and risks.",
+  "progetti.cruscotto.mine.help":
+    "The parts of open projects entrusted to you or your team. Open a part to plan it and follow its accounts, milestones and risks.",
   "progetti.cruscotto.mine.toAccept": "To be accepted",
   "progetti.cruscotto.mine.next": "Next milestone:",
   "progetti.cruscotto.mine.end": "Expected end:",
@@ -42,5 +46,6 @@ export default {
   "progetti.cruscotto.mine.risks": "{count} open risks",
   "progetti.cruscotto.mine.risk": "1 open risk",
   "progetti.cruscotto.mine.noQuota": "Share not assigned yet",
-  "progetti.cruscotto.next.appoint": "{role}: nobody appointed. If you want to entrust the part to a person, appoint them above; until then the team lead follows it.",
+  "progetti.cruscotto.next.appoint":
+    "{role}: nobody appointed. If you want to entrust the part to a person, appoint them above; until then the team lead follows it.",
 } as const;

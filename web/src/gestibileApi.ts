@@ -40,7 +40,8 @@ export type WatchersView = { items: Follower[]; can_manage: boolean };
 export const gestibileApi = {
   setDue: (ref: string, due: string) => call<Element>("PUT", `/work/elements/${q(ref)}/due`, { due }),
   labels: (ref: string) => call<ElementLabels>("GET", `/work/elements/${q(ref)}/labels`),
-  setLabels: (ref: string, c: { add?: string[]; remove?: string[] }) => call<ElementLabels>("PUT", `/work/elements/${q(ref)}/labels`, { add: c.add ?? [], remove: c.remove ?? [] }),
+  setLabels: (ref: string, c: { add?: string[]; remove?: string[] }) =>
+    call<ElementLabels>("PUT", `/work/elements/${q(ref)}/labels`, { add: c.add ?? [], remove: c.remove ?? [] }),
   labelList: () => call<{ items: LabelUse[] }>("GET", "/work/labels"),
   renameLabel: (id: string, name: string) => call<LabelUse>("PUT", `/work/labels/${q(id)}`, { name }),
   deleteLabel: (id: string) => call<void>("DELETE", `/work/labels/${q(id)}`),
@@ -50,6 +51,8 @@ export const gestibileApi = {
   typeChoices: (ref: string) => call<{ items: TypeChoice[] }>("GET", `/work/elements/${q(ref)}/change-type`),
   changeType: (ref: string, type: string) => call<Element>("POST", `/work/elements/${q(ref)}/change-type`, { type }),
   watchers: (ref: string) => call<WatchersView>("GET", `/elements/${q(ref)}/watchers`),
-  addWatcher: (ref: string, member_id: string) => call<WatchersView>("POST", `/elements/${q(ref)}/watchers`, { member_id }),
-  removeWatcher: (ref: string, member: string) => call<WatchersView>("DELETE", `/elements/${q(ref)}/watchers/${q(member)}`),
+  addWatcher: (ref: string, member_id: string) =>
+    call<WatchersView>("POST", `/elements/${q(ref)}/watchers`, { member_id }),
+  removeWatcher: (ref: string, member: string) =>
+    call<WatchersView>("DELETE", `/elements/${q(ref)}/watchers/${q(member)}`),
 };

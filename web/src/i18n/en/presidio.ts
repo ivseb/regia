@@ -24,7 +24,8 @@ export default {
   "presidio.unknown": "To verify",
   "presidio.mine": "My teams only",
   "presidio.last": "Latest result per service",
-  "presidio.pipeHelp": "Latest run received on any branch. Missing dates, future dates or data over 8 days old need review. Refreshes every minute.",
+  "presidio.pipeHelp":
+    "Latest run received on any branch. Missing dates, future dates or data over 8 days old need review. Refreshes every minute.",
   "presidio.prod": "Latest successful production deployment",
   "presidio.nothing": "No results for this selection.",
   "presidio.runs": "Runs in 30 days",
@@ -32,7 +33,8 @@ export default {
   "presidio.time": "Average duration",
   "presidio.retry": "Commits with mixed results",
   "presidio.recovery": "Time back to green",
-  "presidio.meaning": "30-day averages. Durations only where reported. Recovery measures consecutive failed and successful runs on the same branch. Mixed outcomes are for the same commit on the same branch.",
+  "presidio.meaning":
+    "30-day averages. Durations only where reported. Recovery measures consecutive failed and successful runs on the same branch. Mixed outcomes are for the same commit on the same branch.",
   "presidio.source": "Open at source",
   "presidio.check": "Reported checks",
   "presidio.required": "Missing or weaker checks in the policy assessment",
@@ -55,7 +57,8 @@ export default {
   "presidio.min": "min",
   "presidio.h": "h",
   "presidio.exposure": "Production exposure",
-  "presidio.units": "One entry per finding and installation on the latest successful deployment. Only the most recent report from each source counts. False positives and unaffected components are excluded.",
+  "presidio.units":
+    "One entry per finding and installation on the latest successful deployment. Only the most recent report from each source counts. False positives and unaffected components are excluded.",
   "presidio.rcount": "Installations with missing, future or over 8-day-old reports or a mismatched digest",
   "presidio.kev": "Known exploited (KEV)",
   "presidio.internet": "Internet facing",
@@ -68,34 +71,43 @@ export default {
   "presidio.expiry": "Exception until",
   "presidio.due": "Due",
   "presidio.suppliers": "Suppliers and residual risk",
-  "presidio.supplierNote": "Each supplier’s current portfolio. Shared applications appear under every active assignment. Counts do not assign contractual responsibility.",
+  "presidio.supplierNote":
+    "Each supplier’s current portfolio. Shared applications appear under every active assignment. Counts do not assign contractual responsibility.",
   "presidio.serviceCount": "Services",
   "presidio.delivery": "Production delivery reliability · last 90 days",
   "presidio.episodes": "Failed deployment episodes",
   "presidio.pending": "No subsequent success",
   "presidio.restore": "Mean time to successful deployment",
   "presidio.rework": "Declared rework",
-  "presidio.method": "Fixed window. Consecutive failures for the same service and environment count as one episode. The average covers closed episodes only and measures time to successful deployment. Service recovery may occur at a different time.",
-  "presidio.reworkNote": "Lower bound among successful deployments. Only redeployments explicitly referring to an incident in rework_for count. Zero declarations does not rule out rework.",
+  "presidio.method":
+    "Fixed window. Consecutive failures for the same service and environment count as one episode. The average covers closed episodes only and measures time to successful deployment. Service recovery may occur at a different time.",
+  "presidio.reworkNote":
+    "Lower bound among successful deployments. Only redeployments explicitly referring to an incident in rework_for count. Zero declarations does not rule out rework.",
   "presidio.riskNone": "No exposures detected for these filters. Also check installations without recent scans.",
   "presidio.noInstall": "No confirmed production deployment in scope.",
   "presidio.events": "Versions, checks and approvals",
   "presidio.historyBtn": "View this application’s pipelines",
   "presidio.security": "Open vulnerabilities",
   "presidio.unstamped": "Exposure not reported",
-  "presidio.explain": "KEV findings come first. Ties use unaccepted risk, Internet exposure, critical function, deadlines, critical severity and EPSS probability.",
+  "presidio.explain":
+    "KEV findings come first. Ties use unaccepted risk, Internet exposure, critical function, deadlines, critical severity and EPSS probability.",
   "presidio.appRisk": "Production · exposures to address",
   "presidio.goal": "Choose your goal",
   "presidio.observe": "Receive scans",
   "presidio.govern": "Govern evidence",
   "presidio.automate": "Automate",
-  "presidio.observeNote": "Verify periodic scans. You can send reports directly from a pipeline without repository access.",
-  "presidio.governNote": "For each service check periodic scans, bill of materials and report for the released version. Assign a team.",
-  "presidio.automateNote": "Check all five steps including connection and actions. Selecting this option changes the readiness check without enabling operations.",
+  "presidio.observeNote":
+    "Verify periodic scans. You can send reports directly from a pipeline without repository access.",
+  "presidio.governNote":
+    "For each service check periodic scans, bill of materials and report for the released version. Assign a team.",
+  "presidio.automateNote":
+    "Check all five steps including connection and actions. Selecting this option changes the readiness check without enabling operations.",
   "presidio.missingTeam": "Assign the owning team in Architecture",
-  "presidio.stepsNote": "The summary refers to the current goal. The matrix also shows the other steps for further adoption.",
+  "presidio.stepsNote":
+    "The summary refers to the current goal. The matrix also shows the other steps for further adoption.",
   "presidio.dry": "Before publishing",
-  "presidio.dryNote": "Applications with missing or insufficient checks in this simulation. Review open plans in scope. This preview applies no blocks.",
+  "presidio.dryNote":
+    "Applications with missing or insufficient checks in this simulation. Review open plans in scope. This preview applies no blocks.",
   "presidio.affected": "Applications to review",
   "presidio.plans": "Planned releases",
   "presidio.teams": "Responsible teams",

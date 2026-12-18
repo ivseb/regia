@@ -32,7 +32,11 @@ async function seriousA11y(page: Page): Promise<unknown[]> {
     });
     return r.violations
       .filter((v: { impact: string }) => v.impact === "serious" || v.impact === "critical")
-      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({ id: v.id, help: v.help, targets: v.nodes.slice(0, 5).map((n) => n.target) }));
+      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({
+        id: v.id,
+        help: v.help,
+        targets: v.nodes.slice(0, 5).map((n) => n.target),
+      }));
   });
 }
 
@@ -55,7 +59,10 @@ test.describe.configure({ mode: "serial" });
 test.beforeAll(async () => {
   if (await listening()) throw new Error(`la porta ${port} è occupata: usa E2E_SONAR_PORT`);
   const bin = resolve(root, process.env.E2E_BIN || "bin/regia");
-  fake = spawn(bin, ["dev", "fake-sonar", "--addr", `127.0.0.1:${port}`, "--token", TOKEN], { cwd: root, stdio: "ignore" });
+  fake = spawn(bin, ["dev", "fake-sonar", "--addr", `127.0.0.1:${port}`, "--token", TOKEN], {
+    cwd: root,
+    stdio: "ignore",
+  });
   const until = Date.now() + 15_000;
   while (!(await listening())) {
     if (fake.exitCode !== null || Date.now() > until) throw new Error("il finto Sonar non è partito");
@@ -95,8 +102,12 @@ test("token, prova, progetto confermato, sincronizzazione e qualità del codice 
   await page.getByRole("button", { name: "Prova la connessione" }).click();
   await expect(page.getByText(/Connessione riuscita/)).toBeVisible();
   const tested = page.getByRole("list", { name: "Progetti letti dalla prova" });
-  await expect(tested.getByRole("listitem").filter({ hasText: "Ordini web" }).getByText("gate non superato")).toBeVisible();
-  await expect(tested.getByRole("listitem").filter({ hasText: "Catalogo prodotti" }).getByText("gate superato")).toBeVisible();
+  await expect(
+    tested.getByRole("listitem").filter({ hasText: "Ordini web" }).getByText("gate non superato"),
+  ).toBeVisible();
+  await expect(
+    tested.getByRole("listitem").filter({ hasText: "Catalogo prodotti" }).getByText("gate superato"),
+  ).toBeVisible();
 
   // Progetti: la proposta per nome, confermata.
   await page.getByRole("tab", { name: "Progetti", exact: true }).click();
@@ -109,7 +120,9 @@ test("token, prova, progetto confermato, sincronizzazione e qualità del codice 
   // Sincronizzazione: legge il quality gate del progetto associato.
   await page.getByRole("tab", { name: "Sincronizzazioni" }).click();
   await page.getByRole("button", { name: "Sincronizza adesso" }).click();
-  await expect(page.getByRole("listitem").filter({ hasText: "a mano" }).getByText("riuscita").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("listitem").filter({ hasText: "a mano" }).getByText("riuscita").first()).toBeVisible({
+    timeout: 30_000,
+  });
 
   // Scheda dell'applicazione: riquadro «Qualità del codice».
   await page.goto(`/e/${appKey}?scheda=produzione`);
@@ -118,7 +131,10 @@ test("token, prova, progetto confermato, sincronizzazione e qualità del codice 
   const row = box.getByTestId("qualita-progetto").filter({ hasText: "Catalogo prodotti" });
   await expect(row.getByText("gate superato")).toBeVisible();
   await expect(row.getByText("84,2%")).toBeVisible();
-  await expect(row.getByRole("link", { name: "Apri in Sonar" })).toHaveAttribute("href", `${server}/dashboard?id=acme_catalogo-prodotti`);
+  await expect(row.getByRole("link", { name: "Apri in Sonar" })).toHaveAttribute(
+    "href",
+    `${server}/dashboard?id=acme_catalogo-prodotti`,
+  );
 });
 
 test("a 375 px non scorre in orizzontale e passa axe", async ({ page }) => {

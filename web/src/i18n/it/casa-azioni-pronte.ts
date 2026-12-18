@@ -17,9 +17,11 @@ export default {
   "casa.indice.e.azIndietro.d": "Aggiungi un passaggio da una fase a una precedente e sposta le richieste ferme.",
   "casa.indice.e.azIndietro.k": "azione pronta tornare indietro riaprire riprendere passaggio fase richieste ferme",
   "casa.indice.e.azSla.t": "Giorni per correggere",
-  "casa.indice.e.azSla.d": "Cambia i giorni per correggere le vulnerabilità di una gravità, con quante cambiano scadenza.",
+  "casa.indice.e.azSla.d":
+    "Cambia i giorni per correggere le vulnerabilità di una gravità, con quante cambiano scadenza.",
   "casa.indice.e.azSla.k": "azione pronta sla scadenza giorni gravità vulnerabilità sicurezza",
   "casa.indice.e.azNorma.t": "Norma valida per un'applicazione",
-  "casa.indice.e.azNorma.d": "Segna una norma come applicabile a un'applicazione, con l'approvazione di un secondo responsabile.",
+  "casa.indice.e.azNorma.d":
+    "Segna una norma come applicabile a un'applicazione, con l'approvazione di un secondo responsabile.",
   "casa.indice.e.azNorma.k": "azione pronta legale norma normativa applicabilità applicazione perimetro",
 } satisfies Source;

@@ -2,7 +2,8 @@ import type { Source } from "../types";
 
 export default {
   "traccia.title": "Riconcilia impatti e lavoro",
-  "traccia.help": "Ogni pacchetto concorre una sola volta ai totali. Le stime degli impatti restano nella richiesta. I collegamenti aggiuntivi descrivono quali interventi coprono ciascun impatto.",
+  "traccia.help":
+    "Ogni pacchetto concorre una sola volta ai totali. Le stime degli impatti restano nella richiesta. I collegamenti aggiuntivi descrivono quali interventi coprono ciascun impatto.",
   "traccia.origin": "Origine",
   "traccia.hypothesis": "Fuori piano o da verificare",
   "traccia.work": "{n} pacchetti · {d} giorni stimati · {h} ore registrate",

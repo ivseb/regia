@@ -20,7 +20,8 @@ export default {
   "tastiera.help.comment": "Comment",
   "tastiera.help.follow": "Follow or stop following",
   "tastiera.help.copy": "Copy the link",
-  "tastiera.help.note": "Letter shortcuts don't work while you type in a field. The “Go to” pages are the ones in your menu.",
+  "tastiera.help.note":
+    "Letter shortcuts don't work while you type in a field. The “Go to” pages are the ones in your menu.",
   "tastiera.go.requests": "Requests",
   "tastiera.go.dashboard": "Dashboard",
   "tastiera.go.approvals": "My approvals",
@@ -46,7 +47,8 @@ export default {
   "tastiera.create.creating": "Creating…",
   "tastiera.create.cancel": "Cancel",
   "tastiera.create.hint": "⌘ Enter to create",
-  "tastiera.create.none": "You can't create anything from here: you don't have the permissions in this organization, or the modules are off.",
+  "tastiera.create.none":
+    "You can't create anything from here: you don't have the permissions in this organization, or the modules are off.",
   "tastiera.create.loading": "Loading…",
   "tastiera.created": "Created {key}.",
   "tastiera.kind.request": "Request",

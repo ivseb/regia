@@ -10,10 +10,17 @@ type Ctl = { key: string };
 async function controlWithEvidence(playwright: Parameters<typeof apiAs>[0], baseURL: string, title: string) {
   const co = await apiAs(playwright, baseURL, "conformita");
   const owner = await apiAs(playwright, baseURL, "dev");
-  const c = await call<Ctl>(co.req, "POST", "/api/v1/grc/controls", { title, text: "Controllo creato dai test dell'auditor.", owner_id: owner.me.active_tenant!.member_id });
+  const c = await call<Ctl>(co.req, "POST", "/api/v1/grc/controls", {
+    title,
+    text: "Controllo creato dai test dell'auditor.",
+    owner_id: owner.me.active_tenant!.member_id,
+  });
   for (let i = 1; i <= 6; i++) {
     const ev = await call<{ key: string }>(owner.req, "POST", "/api/v1/grc/evidence", {
-      controls: [c.key], kind: "link", title: `Verbale ${i} di ${title}`, url: `https://ci.example.test/verbali/${i}`,
+      controls: [c.key],
+      kind: "link",
+      title: `Verbale ${i} di ${title}`,
+      url: `https://ci.example.test/verbali/${i}`,
     });
     await call(co.req, "POST", `/api/v1/grc/evidence/${ev.key}/validate`, {});
   }
@@ -21,8 +28,19 @@ async function controlWithEvidence(playwright: Parameters<typeof apiAs>[0], base
 }
 
 async function engagementFor(req: APIRequestContext, key: string, title: string) {
-  const day = (m: number) => { const d = new Date(); d.setMonth(d.getMonth() + m); return d.toISOString().slice(0, 10); };
-  return call<{ id: string }>(req, "POST", "/api/v1/grc/audit/engagements", { title, period_from: day(-6), period_to: day(1), note: "", controls: [key], apps: [] });
+  const day = (m: number) => {
+    const d = new Date();
+    d.setMonth(d.getMonth() + m);
+    return d.toISOString().slice(0, 10);
+  };
+  return call<{ id: string }>(req, "POST", "/api/v1/grc/audit/engagements", {
+    title,
+    period_from: day(-6),
+    period_to: day(1),
+    note: "",
+    controls: [key],
+    apps: [],
+  });
 }
 
 test.describe.configure({ mode: "serial" });
@@ -43,7 +61,11 @@ test("home dell'auditor: la pagina iniziale del revisore e un nuovo incarico dal
   await expect(page.getByTestId("stat-progress")).toContainText("0 /");
 });
 
-test("campione ripetibile, richiesta di evidenza, rilievo: l'auditor chiede, il responsabile risponde, l'auditor chiude", async ({ page, playwright, baseURL }) => {
+test("campione ripetibile, richiesta di evidenza, rilievo: l'auditor chiede, il responsabile risponde, l'auditor chiude", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const title = uniq("Prove di ripristino");
   const { key, owner } = await controlWithEvidence(playwright, baseURL!, title);
   const aud = await apiAs(playwright, baseURL!, "revisore");
@@ -129,12 +151,20 @@ test("campione ripetibile, richiesta di evidenza, rilievo: l'auditor chiede, il 
   await f2.getByLabel("Perché chiudi il rilievo").fill("Piano attuato e verificato.");
   await f2.getByRole("button", { name: "Chiudi il rilievo" }).last().click();
   await expect(f2).toContainText("chiuso");
-  const r2 = page.getByRole("region", { name: "Richieste di evidenza" }).getByTestId("audit-request").filter({ hasText: reqTitle });
+  const r2 = page
+    .getByRole("region", { name: "Richieste di evidenza" })
+    .getByTestId("audit-request")
+    .filter({ hasText: reqTitle });
   await expect(r2).toContainText("risposta ricevuta");
   await r2.getByRole("button", { name: "Chiudi la richiesta" }).click();
   await expect(r2).toContainText("chiusa");
   await page.goto(`/e/${key}`);
-  await expect(page.getByRole("region", { name: "Audit su questo controllo" }).getByTestId("audit-finding").filter({ hasText: findTitle })).toContainText("chiuso");
+  await expect(
+    page
+      .getByRole("region", { name: "Audit su questo controllo" })
+      .getByTestId("audit-finding")
+      .filter({ hasText: findTitle }),
+  ).toContainText("chiuso");
 
   // L'auditor non modifica i controlli.
   const r = await aud.req.fetch(`/api/v1/grc/controls/${key}`, { method: "PATCH", data: { frequency: "monthly" } });
@@ -142,12 +172,27 @@ test("campione ripetibile, richiesta di evidenza, rilievo: l'auditor chiede, il 
 
   // Ripetibilità: un secondo campione con lo stesso seme dà le stesse evidenze (alla fine, perché
   // il campione nuovo diventerebbe il primo dell'elenco e cambierebbe la riga su cui lavora il test).
-  const ctl = await call<{ samples: { seed: number; items: { evidence: { key: string } }[] }[] }>(aud.req, "GET", `/api/v1/grc/controls/${key}/audit`);
-  const again = await call<{ items: { evidence: { key: string } }[] }>(aud.req, "POST", `/api/v1/grc/audit/engagements/${eng.id}/samples`, { control: key, size: 3, seed: 7 });
-  expect(again.items.map((i) => i.evidence.key)).toEqual(ctl.samples.find((s) => s.seed === 7)!.items.map((i) => i.evidence.key));
+  const ctl = await call<{ samples: { seed: number; items: { evidence: { key: string } }[] }[] }>(
+    aud.req,
+    "GET",
+    `/api/v1/grc/controls/${key}/audit`,
+  );
+  const again = await call<{ items: { evidence: { key: string } }[] }>(
+    aud.req,
+    "POST",
+    `/api/v1/grc/audit/engagements/${eng.id}/samples`,
+    { control: key, size: 3, seed: 7 },
+  );
+  expect(again.items.map((i) => i.evidence.key)).toEqual(
+    ctl.samples.find((s) => s.seed === 7)!.items.map((i) => i.evidence.key),
+  );
 });
 
-test("telefono a 375 px: home e lavoro sul controllo senza scorrimento orizzontale", async ({ page, playwright, baseURL }) => {
+test("telefono a 375 px: home e lavoro sul controllo senza scorrimento orizzontale", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { key } = await controlWithEvidence(playwright, baseURL!, uniq("Controllo da telefono"));
   const aud = await apiAs(playwright, baseURL!, "revisore");
   const eng = await engagementFor(aud.req, key, uniq("Incarico telefono"));

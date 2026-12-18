@@ -17,11 +17,15 @@ function range(a: string | null, b: string | null, none: string): string {
 
 export function ApplicationProjects({ appKey }: { appKey: string }) {
   const t = useT();
-  const q = useQuery({ queryKey: projectKeys.application(appKey), queryFn: () => projectsApi.applicationProjects(appKey) });
+  const q = useQuery({
+    queryKey: projectKeys.application(appKey),
+    queryFn: () => projectsApi.applicationProjects(appKey),
+  });
   if (q.error) return <ErrorNote error={q.error} />;
   if (!q.data) return <Loading className="m-0 text-muted" />;
   const v = q.data;
-  if (v.items.length === 0) return <EmptyState title={t("progetti.passo6.app.title")} text={t("progetti.passo6.app.empty")} />;
+  if (v.items.length === 0)
+    return <EmptyState title={t("progetti.passo6.app.title")} text={t("progetti.passo6.app.empty")} />;
   const inConflict = new Set(v.conflicts.flatMap((c) => [c.a, c.b]));
   return (
     <div className="flex max-w-[1100px] flex-col gap-6" data-testid="applicazione-progetti">
@@ -37,14 +41,21 @@ export function ApplicationProjects({ appKey }: { appKey: string }) {
 
 function who(a: AppWork, t: ReturnType<typeof useT>): { project: string; wp: string } {
   if (!a.project) return { project: t("progetti.restricted"), wp: t("progetti.restricted") };
-  return { project: `${a.project.key} ${a.project.title}`, wp: a.work_package ? `${a.work_package.key} ${a.work_package.title}` : t("progetti.restricted") };
+  return {
+    project: `${a.project.key} ${a.project.title}`,
+    wp: a.work_package ? `${a.work_package.key} ${a.work_package.title}` : t("progetti.restricted"),
+  };
 }
 
 function Conflicts({ v }: { v: AppProjects }) {
   const t = useT();
   const byId = new Map(v.items.map((a) => [a.id, a]));
   return (
-    <section className="flex flex-col gap-2 border-l-2 border-flag pl-3" aria-label={t("progetti.passo6.app.conflicts")} data-testid="applicazione-conflitti">
+    <section
+      className="flex flex-col gap-2 border-l-2 border-flag pl-3"
+      aria-label={t("progetti.passo6.app.conflicts")}
+      data-testid="applicazione-conflitti"
+    >
       <SectionTitle>{t("progetti.passo6.app.conflicts")}</SectionTitle>
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-[13px]">
         {v.conflicts.map((c) => {
@@ -53,9 +64,16 @@ function Conflicts({ v }: { v: AppProjects }) {
           if (!a || !b) return null;
           return (
             <li key={`${c.a}-${c.b}`} className="flex items-start gap-2">
-              <span aria-hidden="true" className="font-semibold text-flag">▲</span>
+              <span aria-hidden="true" className="font-semibold text-flag">
+                ▲
+              </span>
               <span>
-                {t("progetti.passo6.app.conflict", { a: who(a, t).project, b: who(b, t).project, from: c.from ? date(c.from) : "…", until: c.until ? date(c.until) : "…" })}
+                {t("progetti.passo6.app.conflict", {
+                  a: who(a, t).project,
+                  b: who(b, t).project,
+                  from: c.from ? date(c.from) : "…",
+                  until: c.until ? date(c.until) : "…",
+                })}
               </span>
             </li>
           );
@@ -76,7 +94,12 @@ function nextMonth(x: number): number {
 
 function Details({ a }: { a: AppWork }) {
   const t = useT();
-  const parts = [a.phase, a.team, a.delivery_mode ? t(`progetti.common.mode.${a.delivery_mode}`) : null, a.state].filter(Boolean);
+  const parts = [
+    a.phase,
+    a.team,
+    a.delivery_mode ? t(`progetti.common.mode.${a.delivery_mode}`) : null,
+    a.state,
+  ].filter(Boolean);
   return <span className="text-[12px] text-muted">{parts.join(" · ")}</span>;
 }
 
@@ -85,7 +108,11 @@ function Label({ a, inConflict }: { a: AppWork; inConflict: boolean }): ReactNod
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
       <span className="flex flex-wrap items-center gap-x-2">
-        {a.project ? <ItemLink itemKey={a.project.key} /> : <span className="text-[12.5px] text-muted">{t("progetti.restricted")}</span>}
+        {a.project ? (
+          <ItemLink itemKey={a.project.key} />
+        ) : (
+          <span className="text-[12.5px] text-muted">{t("progetti.restricted")}</span>
+        )}
         {inConflict && (
           <span className="inline-flex items-center gap-1 border border-flag px-1 text-[10.5px] font-semibold text-flag">
             <span aria-hidden="true">▲</span>
@@ -126,11 +153,17 @@ function Timeline({ items, inConflict }: { items: AppWork[]; inConflict: Set<str
           <div className="label self-end pb-1 text-muted">{t("progetti.passo6.app.workPackage")}</div>
           <div className="relative h-7 border-b border-rule" aria-hidden="true">
             {months.map((m, i) => (
-              <span key={m} className="absolute top-0 h-full border-l border-hair pl-1 text-[11.5px] text-muted" style={{ left: pct(m) }}>
+              <span
+                key={m}
+                className="absolute top-0 h-full border-l border-hair pl-1 text-[11.5px] text-muted"
+                style={{ left: pct(m) }}
+              >
                 {i % step === 0 && (
                   <>
                     {cal.monthName(m)}
-                    {(i === 0 || new Date(m).getUTCMonth() === 0) && <span className="tabular ml-1">{new Date(m).getUTCFullYear()}</span>}
+                    {(i === 0 || new Date(m).getUTCMonth() === 0) && (
+                      <span className="tabular ml-1">{new Date(m).getUTCFullYear()}</span>
+                    )}
                   </>
                 )}
               </span>
@@ -147,9 +180,20 @@ function Timeline({ items, inConflict }: { items: AppWork[]; inConflict: Set<str
                 </div>
                 <div className="relative border-b border-hair">
                   {months.map((m) => (
-                    <span key={m} aria-hidden="true" className="absolute inset-y-0 border-l border-hair/60" style={{ left: pct(m) }} />
+                    <span
+                      key={m}
+                      aria-hidden="true"
+                      className="absolute inset-y-0 border-l border-hair/60"
+                      style={{ left: pct(m) }}
+                    />
                   ))}
-                  {showToday && <span aria-hidden="true" className="absolute inset-y-0 border-l-2 border-accent" style={{ left: pct(today) }} />}
+                  {showToday && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-y-0 border-l-2 border-accent"
+                      style={{ left: pct(today) }}
+                    />
+                  )}
                   {s && e ? (
                     <span
                       role="img"
@@ -159,7 +203,9 @@ function Timeline({ items, inConflict }: { items: AppWork[]; inConflict: Set<str
                       style={{ left: pct(cal.parse(s)), width: width(cal.parse(s), cal.parse(e)) }}
                     />
                   ) : (
-                    <span className="absolute top-1/2 left-2 -translate-y-1/2 text-[12px] text-muted">{t("progetti.passo6.app.noDates")}</span>
+                    <span className="absolute top-1/2 left-2 -translate-y-1/2 text-[12px] text-muted">
+                      {t("progetti.passo6.app.noDates")}
+                    </span>
                   )}
                 </div>
               </div>

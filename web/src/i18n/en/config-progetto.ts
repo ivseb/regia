@@ -4,7 +4,8 @@ import type it from "../it/config-progetto";
 export default {
   "config.progetto.path": "Configuration",
   "config.progetto.title": "Project",
-  "config.progetto.intro": "How a project works in this organization, all in one place. This page is read-only: to change something use “Edit” next to the block.",
+  "config.progetto.intro":
+    "How a project works in this organization, all in one place. This page is read-only: to change something use “Edit” next to the block.",
   "config.progetto.indice": "Blocks on this page",
   "config.progetto.modifica": "Edit",
   "config.progetto.apri": "Open (read-only)",
@@ -19,15 +20,25 @@ export default {
   "config.progetto.fasi.legenda": "◆ = this phase ends with a gate: the project moves on only once it is approved.",
   "config.progetto.fasi.daRichiesta.si": "The project is created automatically when the request is approved.",
   "config.progetto.fasi.daRichiesta.no": "Projects are created by hand: approving the request does not create one.",
-  "config.progetto.fasi.tolleranze": "A plan change beyond {days} working days, or beyond {pct}% of the budget, opens a change request.",
+  "config.progetto.fasi.tolleranze":
+    "A plan change beyond {days} working days, or beyond {pct}% of the budget, opens a change request.",
   "config.progetto.fasi.impostazioni": "Project settings",
   "config.progetto.approva.title": "Who approves",
   "config.progetto.approva.nessuna": "No approval rule for project phase gates and change requests.",
-  "config.progetto.approva.cancelloNota": "The first matching phase and project rule determines the order of approval. Pending decisions keep their original steps.",
+  "config.progetto.approva.cancelloNota":
+    "The first matching phase and project rule determines the order of approval. Pending decisions keep their original steps.",
   "config.progetto.approva.passo": "Step {n}",
-  "config.progetto.approva.entro": { zero: "No deadline", one: "Decided within 1 working day", other: "Decided within {count} working days" },
+  "config.progetto.approva.entro": {
+    zero: "No deadline",
+    one: "Decided within 1 working day",
+    other: "Decided within {count} working days",
+  },
   "config.progetto.approva.senzaScadenza": "No deadline to decide",
-  "config.progetto.approva.inAttesa": { zero: "no requests waiting", one: "1 request waiting", other: "{count} requests waiting" },
+  "config.progetto.approva.inAttesa": {
+    zero: "no requests waiting",
+    one: "1 request waiting",
+    other: "{count} requests waiting",
+  },
   "config.progetto.approva.loGestisce": "managed by: {names}",
   "config.progetto.documenti.title": "Required documents",
   "config.progetto.documenti.nessuno": "The document plan is empty: projects are not asked for any document.",
@@ -58,16 +69,23 @@ export default {
   "config.progetto.report.title": "Status report",
   "config.progetto.report.periodicita": "Frequency",
   "config.progetto.report.promemoria": "Reminder to the PM",
-  "config.progetto.report.giorniPrima": { zero: "On the due day", one: "1 day before the due date", other: "{count} days before the due date" },
+  "config.progetto.report.giorniPrima": {
+    zero: "On the due day",
+    one: "1 day before the due date",
+    other: "{count} days before the due date",
+  },
   "config.progetto.report.fasi": "Filled in during phases",
   "config.progetto.report.tutteLeFasi": "All",
   "config.progetto.report.visione": "Who acknowledges it",
   "config.progetto.report.visioneChi": "The project sponsor or the PMO.",
   "config.progetto.report.indicatori": "Regulatory indicators",
   "config.progetto.domanda": "Understand how a project works here",
-  "config.progetto.domanda.h": "Phases, gates, who approves, documents, reviews, boards and status reports on a single read-only page.",
-  "config.progetto.indice.d": "How a project works here, read-only: phases and gates, who approves, documents, reviews, boards, status report.",
-  "config.progetto.indice.k": "project projects how it works phases gate gates plan documents document plan reviews boards committee status report progress sdlc overview",
+  "config.progetto.domanda.h":
+    "Phases, gates, who approves, documents, reviews, boards and status reports on a single read-only page.",
+  "config.progetto.indice.d":
+    "How a project works here, read-only: phases and gates, who approves, documents, reviews, boards, status report.",
+  "config.progetto.indice.k":
+    "project projects how it works phases gate gates plan documents document plan reviews boards committee status report progress sdlc overview",
   "config.progetto.indice.t": "Project",
 
   "config.cerca.title": "In the contents",

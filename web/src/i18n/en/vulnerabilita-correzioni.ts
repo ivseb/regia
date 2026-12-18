@@ -11,7 +11,8 @@ export default {
   // The view and the list.
   "vulnerabilita.fx.titolo": "Fixes",
   "vulnerabilita.fx.elenco": "List of fixes",
-  "vulnerabilita.fx.spiega": "Fixes proposed by the CI fixer. Regia judges them: green goes through on its own, yellow and red wait for a sign-off, and the release of the new version stays blocked until it comes. If a fix breaks something, withdraw it.",
+  "vulnerabilita.fx.spiega":
+    "Fixes proposed by the CI fixer. Regia judges them: green goes through on its own, yellow and red wait for a sign-off, and the release of the new version stays blocked until it comes. If a fix breaks something, withdraw it.",
   "vulnerabilita.fx.filtro.titolo": "Fix status",
   "vulnerabilita.fx.filtro.open": "In progress",
   "vulnerabilita.fx.filtro.pending": "To sign off",
@@ -63,15 +64,18 @@ export default {
   "vulnerabilita.fx.firma.signed": "signed off",
   "vulnerabilita.fx.firma.none": "no sign-off needed",
   "vulnerabilita.fx.firma.titolo": "Sign off {code}",
-  "vulnerabilita.fx.firma.spiega": "By signing off you say the fix ({verdict}) can go ahead: the release of the new version is no longer blocked by this fix.",
+  "vulnerabilita.fx.firma.spiega":
+    "By signing off you say the fix ({verdict}) can go ahead: the release of the new version is no longer blocked by this fix.",
   "vulnerabilita.fx.firma.nota": "Note (optional)",
   "vulnerabilita.fx.firma.conferma": "Sign off",
   "vulnerabilita.fx.respingi.titolo": "Reject {code}",
-  "vulnerabilita.fx.respingi.spiega": "A rejected fix is not released: the release of the new version stays blocked. Whoever redoes it will read your note.",
+  "vulnerabilita.fx.respingi.spiega":
+    "A rejected fix is not released: the release of the new version stays blocked. Whoever redoes it will read your note.",
   "vulnerabilita.fx.respingi.perche": "Why you reject it",
   "vulnerabilita.fx.respingi.conferma": "Reject",
   "vulnerabilita.fx.chi_firma.red": "A red fix is signed off by security.",
-  "vulnerabilita.fx.chi_firma.yellow": "This fix is signed off by security or, if the policy allows it, by the team lead.",
+  "vulnerabilita.fx.chi_firma.yellow":
+    "This fix is signed off by security or, if the policy allows it, by the team lead.",
   "vulnerabilita.fx.firme.titolo": "Sign-offs",
   "vulnerabilita.fx.firme.firmata": "Signed off",
   "vulnerabilita.fx.firme.respinta": "Rejected",
@@ -84,13 +88,18 @@ export default {
   "vulnerabilita.fx.azione.respingi": "Reject",
   "vulnerabilita.fx.azione.ritira": "Withdraw",
   "vulnerabilita.fx.ritira.titolo": "Withdraw {code}",
-  "vulnerabilita.fx.ritira.spiega": "Withdraw a fix that broke something or should no longer be released. The fixer will not bring it back.",
-  "vulnerabilita.fx.ritira.conta": "It counts among the withdrawn fixes on the dashboard. The vulnerabilities it fixed do not close because of this: if production rolls back, the reports reopen them on their own.",
+  "vulnerabilita.fx.ritira.spiega":
+    "Withdraw a fix that broke something or should no longer be released. The fixer will not bring it back.",
+  "vulnerabilita.fx.ritira.conta":
+    "It counts among the withdrawn fixes on the dashboard. The vulnerabilities it fixed do not close because of this: if production rolls back, the reports reopen them on their own.",
   "vulnerabilita.fx.ritira.perche": "What broke",
   "vulnerabilita.fx.ritira.esempio": "For example: after the release, checkout does not respond.",
   "vulnerabilita.fx.ritira.conferma": "Withdraw the fix",
   "vulnerabilita.fx.esito.firmata": "{code} signed off.",
-  "vulnerabilita.fx.esito.manca": { one: "{code}: sign-off recorded, {count} more needed.", other: "{code}: sign-off recorded, {count} more needed." },
+  "vulnerabilita.fx.esito.manca": {
+    one: "{code}: sign-off recorded, {count} more needed.",
+    other: "{code}: sign-off recorded, {count} more needed.",
+  },
   "vulnerabilita.fx.esito.respinta": "{code} rejected.",
   "vulnerabilita.fx.esito.ritirata": "{code} withdrawn.",
 
@@ -117,7 +126,10 @@ export default {
   "vulnerabilita.fx.tecnici.punti_persi": "{n} points lost",
   "vulnerabilita.fx.tecnici.codice": "Application code",
   "vulnerabilita.fx.tecnici.nessun_codice": "not touched",
-  "vulnerabilita.fx.tecnici.righe": { one: "{count} line changed in {files} files", other: "{count} lines changed in {files} files" },
+  "vulnerabilita.fx.tecnici.righe": {
+    one: "{count} line changed in {files} files",
+    other: "{count} lines changed in {files} files",
+  },
   "vulnerabilita.fx.tecnici.rimaste": "Vulnerabilities left",
   "vulnerabilita.fx.tecnici.override": "Overrides left",
   "vulnerabilita.fx.tecnici.librerie": "Libraries changed",
@@ -138,7 +150,8 @@ export default {
 
   // Overrides to remove.
   "vulnerabilita.fx.debito.titolo": "Overrides to remove",
-  "vulnerabilita.fx.debito.spiega": "Forced indirect dependencies that made it into the main branch and have not been removed yet. Remove them when the library that uses them is updated: the debt closes when a fixer report says they are gone.",
+  "vulnerabilita.fx.debito.spiega":
+    "Forced indirect dependencies that made it into the main branch and have not been removed yet. Remove them when the library that uses them is updated: the debt closes when a fixer report says they are gone.",
   "vulnerabilita.fx.debito.n": { one: "{count} to remove", other: "{count} to remove" },
   "vulnerabilita.fx.debito.nessuno": "No overrides to remove.",
   "vulnerabilita.fx.debito.pacchetto": "Forced library",
@@ -151,14 +164,16 @@ export default {
   // Policy (Settings › Vulnerabilities).
   "vulnerabilita.fx.politica.titolo": "Fixes: when a sign-off is needed",
   "vulnerabilita.fx.politica.predefinita": "starting values, not saved yet",
-  "vulnerabilita.fx.politica.spiega": "The CI fixer sends a report for every fix attempt. Regia gives it a verdict: green goes through on its own, yellow and red wait for a sign-off before release. The verdict starts from this table (how the library was fixed and how critical the application is) and goes up if the thresholds below are not met.",
+  "vulnerabilita.fx.politica.spiega":
+    "The CI fixer sends a report for every fix attempt. Regia gives it a verdict: green goes through on its own, yellow and red wait for a sign-off before release. The verdict starts from this table (how the library was fixed and how critical the application is) and goes up if the thresholds below are not met.",
   "vulnerabilita.fx.politica.tabella": "Starting verdict by fix approach and application criticality",
   "vulnerabilita.fx.politica.strada_criticita": "Approach / criticality",
   "vulnerabilita.fx.politica.cella": "{strada}, criticality {criticita}",
   "vulnerabilita.fx.politica.update_hint": "the library moves to a compatible version",
   "vulnerabilita.fx.politica.major_hint": "the library changes major version and may behave differently",
   "vulnerabilita.fx.politica.override_hint": "a version is forced on a library used by another one (override)",
-  "vulnerabilita.fx.politica.legenda": "Green: goes through without a sign-off. Yellow: one sign-off. Red: signed off by security. Applications without a criticality count as «medium».",
+  "vulnerabilita.fx.politica.legenda":
+    "Green: goes through without a sign-off. Yellow: one sign-off. Red: signed off by security. Applications without a criticality count as «medium».",
   "vulnerabilita.fx.politica.copertura": "Test coverage that can be lost",
   "vulnerabilita.fx.politica.punti": "points",
   "vulnerabilita.fx.politica.copertura_hint": "Beyond that, the fix turns red.",
@@ -166,7 +181,8 @@ export default {
   "vulnerabilita.fx.politica.righe_unita": "lines",
   "vulnerabilita.fx.politica.righe_hint": "Beyond that, the fix turns at least yellow.",
   "vulnerabilita.fx.politica.prove": "Require tests before and after",
-  "vulnerabilita.fx.politica.prove_hint": "Without the number of tests measured before and after the fix, the verdict is at least yellow.",
+  "vulnerabilita.fx.politica.prove_hint":
+    "Without the number of tests measured before and after the fix, the verdict is at least yellow.",
   "vulnerabilita.fx.politica.due_firme": "Red needs two sign-offs",
   "vulnerabilita.fx.politica.due_firme_hint": "Two different people from security.",
   "vulnerabilita.fx.politica.chi_firma": "Who signs off yellow",
@@ -175,5 +191,8 @@ export default {
   "vulnerabilita.fx.politica.rosso_sicurezza": "Red is always signed off by security.",
   "vulnerabilita.fx.politica.sola_lettura": "Only those who configure DevSecOps can change this policy.",
   "vulnerabilita.fx.politica.salva": "Save and re-evaluate fixes in progress",
-  "vulnerabilita.fx.politica.salvata": { one: "Saved: {count} fix re-evaluated.", other: "Saved: {count} fixes re-evaluated." },
+  "vulnerabilita.fx.politica.salvata": {
+    one: "Saved: {count} fix re-evaluated.",
+    other: "Saved: {count} fixes re-evaluated.",
+  },
 } satisfies Source;

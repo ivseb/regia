@@ -65,11 +65,28 @@ export function CyclePage({ id }: { id: string }) {
           <>
             <CycleFacts d={d} />
             {d.origin === "native" && (!d.kind || !d.project || !d.change_number) && (
-              <div className="flex max-w-3xl flex-col items-start gap-1 border-l-2 border-rule pl-3 text-[13px]" data-testid="ciclo-contesto">
-                <strong>{t("testing.context.missing", { list: [!d.kind && t("test.kind.label"), !d.project && t("test.project.label"), !d.change_number && t("testing.cycle.change")].filter(Boolean).join(" · ") })}</strong>
+              <div
+                className="flex max-w-3xl flex-col items-start gap-1 border-l-2 border-rule pl-3 text-[13px]"
+                data-testid="ciclo-contesto"
+              >
+                <strong>
+                  {t("testing.context.missing", {
+                    list: [
+                      !d.kind && t("test.kind.label"),
+                      !d.project && t("test.project.label"),
+                      !d.change_number && t("testing.cycle.change"),
+                    ]
+                      .filter(Boolean)
+                      .join(" · "),
+                  })}
+                </strong>
                 {!d.change_number && <span>{t("testing.context.standalone")}</span>}
                 {(!d.kind || !d.project) && <span>{t("testing.context.project")}</span>}
-                {d.can.edit && d.status === "open" && <button className="touch-44 text-accent underline" onClick={() => setEditing(true)}>{t("testing.context.edit")}</button>}
+                {d.can.edit && d.status === "open" && (
+                  <button className="touch-44 text-accent underline" onClick={() => setEditing(true)}>
+                    {t("testing.context.edit")}
+                  </button>
+                )}
               </div>
             )}
             <AccessNote d={d} />
@@ -77,7 +94,11 @@ export function CyclePage({ id }: { id: string }) {
               <SectionTitle
                 aside={
                   d.can.edit && d.status === "open" ? (
-                    <button type="button" className="text-[12px] text-accent underline" onClick={() => setPlanning(true)}>
+                    <button
+                      type="button"
+                      className="text-[12px] text-accent underline"
+                      onClick={() => setPlanning(true)}
+                    >
                       {t("testing.cycle.plan")}
                     </button>
                   ) : undefined
@@ -99,24 +120,34 @@ export function CyclePage({ id }: { id: string }) {
               {d.items.length === 0 && <p className="m-0 text-muted">{t("testing.cycle.noItems")}</p>}
               <ul className="m-0 flex list-none flex-col p-0">
                 {items.map((it) => (
-                  <li key={it.id} className="grid gap-x-3 gap-y-1 border-b border-hair py-2 md:grid-cols-[minmax(0,1fr)_auto]">
+                  <li
+                    key={it.id}
+                    className="grid gap-x-3 gap-y-1 border-b border-hair py-2 md:grid-cols-[minmax(0,1fr)_auto]"
+                  >
                     <span className="flex min-w-0 flex-col">
                       <span className="flex flex-wrap items-baseline gap-2">
                         {it.case_id ? (
-                          <Link to="/e/$key" params={{ key: it.case_key }} className="font-mono text-[12px] text-accent no-underline hover:underline">
+                          <Link
+                            to="/e/$key"
+                            params={{ key: it.case_key }}
+                            className="font-mono text-[12px] text-accent no-underline hover:underline"
+                          >
                             {it.case_key}
                           </Link>
                         ) : (
                           <span className="font-mono text-[12px] text-muted">{it.case_key}</span>
                         )}
-                        <span className="min-w-0 break-words">{it.case_title}</span>{it.variant && <strong className="break-words text-accent">{it.variant}</strong>}
+                        <span className="min-w-0 break-words">{it.case_title}</span>
+                        {it.variant && <strong className="break-words text-accent">{it.variant}</strong>}
                       </span>
                       <span className="flex flex-wrap items-baseline gap-2 text-[12px] text-muted">
                         {it.folder_path && <span>{it.folder_path}</span>}
                         <KindTag kind={it.kind} />
                         <span>{t("testing.plan.steps", { count: it.steps })}</span>
                         {it.last_run_at && <span>{date(it.last_run_at)}</span>}
-                        {it.defects > 0 && <span className="text-danger">{t("testing.cycle.itemDefects", { count: it.defects })}</span>}
+                        {it.defects > 0 && (
+                          <span className="text-danger">{t("testing.cycle.itemDefects", { count: it.defects })}</span>
+                        )}
                       </span>
                     </span>
                     <span className="flex flex-wrap items-center gap-2">
@@ -128,12 +159,18 @@ export function CyclePage({ id }: { id: string }) {
                       )}
                       {d.can.execute && it.case_id && <StartButton itemId={it.id} resume={!!it.open_run_id} />}
                       {it.last_run_id && !it.open_run_id && (
-                        <Link to="/test/esecuzioni/$id" params={{ id: it.last_run_id }} className="text-[12px] text-accent">
+                        <Link
+                          to="/test/esecuzioni/$id"
+                          params={{ id: it.last_run_id }}
+                          className="text-[12px] text-accent"
+                        >
                           {t("testing.cycle.lastRun")}
                         </Link>
                       )}
                       {/* F2: un caso messo per errore si toglie finché non ha esecuzioni. */}
-                      {d.can.edit && d.status === "open" && !it.last_run_id && !it.open_run_id && <RemoveItem itemId={it.id} cycleId={d.id} name={`${it.case_key} ${it.case_title}`} />}
+                      {d.can.edit && d.status === "open" && !it.last_run_id && !it.open_run_id && (
+                        <RemoveItem itemId={it.id} cycleId={d.id} name={`${it.case_key} ${it.case_title}`} />
+                      )}
                     </span>
                   </li>
                 ))}
@@ -162,12 +199,20 @@ function AccessNote({ d }: { d: CycleView }) {
   if (!noRun && !noEdit) return null;
   const both = noRun && noEdit;
   const who = (d.access_from ?? []).join(", ");
-  const what = both ? t("testing.cycle.access.both") : noRun ? t("testing.cycle.access.execute") : t("testing.cycle.access.edit");
+  const what = both
+    ? t("testing.cycle.access.both")
+    : noRun
+      ? t("testing.cycle.access.execute")
+      : t("testing.cycle.access.edit");
   const from = who
     ? t(both ? "testing.cycle.access.fromBoth" : "testing.cycle.access.from", { who })
     : t(both ? "testing.cycle.access.fromNobodyBoth" : "testing.cycle.access.fromNobody");
   return (
-    <p role="note" className="m-0 border-l-[3px] border-muted bg-sel/40 px-3 py-2 text-[12.5px]" data-testid="ciclo-ruoli">
+    <p
+      role="note"
+      className="m-0 border-l-[3px] border-muted bg-sel/40 px-3 py-2 text-[12.5px]"
+      data-testid="ciclo-ruoli"
+    >
       {what} {from}
     </p>
   );
@@ -176,9 +221,27 @@ function AccessNote({ d }: { d: CycleView }) {
 function CycleFacts({ d }: { d: CycleView }) {
   const t = useT();
   const rows: [string, React.ReactNode][] = [
-    [t("testing.case.application"), d.application ? <Link to="/e/$key" params={{ key: d.application.key }}>{d.application.title}</Link> : "—"],
+    [
+      t("testing.case.application"),
+      d.application ? (
+        <Link to="/e/$key" params={{ key: d.application.key }}>
+          {d.application.title}
+        </Link>
+      ) : (
+        "—"
+      ),
+    ],
     [t("test.kind.label"), kindName(t, d.kind)],
-    [t("test.project.label"), d.project ? <Link to="/e/$key" params={{ key: d.project.key }}>{d.project.key} {d.project.title}</Link> : "—"],
+    [
+      t("test.project.label"),
+      d.project ? (
+        <Link to="/e/$key" params={{ key: d.project.key }}>
+          {d.project.key} {d.project.title}
+        </Link>
+      ) : (
+        "—"
+      ),
+    ],
     [t("testing.cycle.version"), d.version || "—"],
     [t("testing.cycle.environment"), d.environment ? nomeAmbiente(d.environment) : "—"],
     [
@@ -192,10 +255,20 @@ function CycleFacts({ d }: { d: CycleView }) {
       ),
     ],
     [t("testing.cycle.period"), d.starts_on || d.ends_on ? `${date(d.starts_on)} → ${date(d.ends_on)}` : "—"],
-    [t("testing.cycle.state"), d.origin === "import" ? t("testing.origin.import") : d.status === "open" ? t("testing.cycles.openTag") : t("testing.cycles.closedTag")],
+    [
+      t("testing.cycle.state"),
+      d.origin === "import"
+        ? t("testing.origin.import")
+        : d.status === "open"
+          ? t("testing.cycles.openTag")
+          : t("testing.cycles.closedTag"),
+    ],
   ];
   return (
-    <section className="grid grid-cols-1 gap-4 @min-[42rem]/ciclo:grid-cols-[minmax(0,1fr)_18rem]" aria-label={t("testing.cycle.facts")}>
+    <section
+      className="grid grid-cols-1 gap-4 @min-[42rem]/ciclo:grid-cols-[minmax(0,1fr)_18rem]"
+      aria-label={t("testing.cycle.facts")}
+    >
       <dl className="m-0 grid grid-cols-[min(9rem,39%)_minmax(0,1fr)] gap-x-3 gap-y-1 text-[13px]">
         {rows.map(([k, v]) => (
           <div key={k} className="contents">
@@ -206,13 +279,17 @@ function CycleFacts({ d }: { d: CycleView }) {
         {d.description && (
           <>
             <dt className="text-muted">{t("testing.cycle.description")}</dt>
-            <dd className="m-0"><Markdown text={d.description} /></dd>
+            <dd className="m-0">
+              <Markdown text={d.description} />
+            </dd>
           </>
         )}
       </dl>
       <div className="flex flex-col gap-2 border border-rule p-3">
         <span className="label">{t("testing.cycle.progress")}</span>
-        <span className="font-mono text-[28px] font-bold tabular leading-none">{executedPct(d.counts) === null ? t("testing.qa.noCases") : executedPct(d.counts) + "%"}</span>
+        <span className="font-mono text-[28px] font-bold tabular leading-none">
+          {executedPct(d.counts) === null ? t("testing.qa.noCases") : executedPct(d.counts) + "%"}
+        </span>
         <span className="text-[12px] text-muted">{t("testing.cycle.executedHint")}</span>
         <CountsBar c={d.counts} />
       </div>
@@ -240,9 +317,18 @@ function RemoveItem({ itemId, cycleId, name }: { itemId: string; cycleId: string
       </button>
     );
   return (
-    <span role="group" aria-label={t("testing.cycle.removeAsk", { name })} className="flex flex-wrap items-center gap-2 text-[12px]">
+    <span
+      role="group"
+      aria-label={t("testing.cycle.removeAsk", { name })}
+      className="flex flex-wrap items-center gap-2 text-[12px]"
+    >
       <span>{t("testing.cycle.removeAsk", { name })}</span>
-      <button type="button" className="btn btn-danger py-0.5 text-[12px]" disabled={m.isPending} onClick={() => m.mutate()}>
+      <button
+        type="button"
+        className="btn btn-danger py-0.5 text-[12px]"
+        disabled={m.isPending}
+        onClick={() => m.mutate()}
+      >
         {t("testing.cycle.removeConfirm")}
       </button>
       <button type="button" className="btn py-0.5 text-[12px]" onClick={() => setAsking(false)}>
@@ -253,7 +339,17 @@ function RemoveItem({ itemId, cycleId, name }: { itemId: string; cycleId: string
   );
 }
 
-function AssigneeSelect({ itemId, cycleId, value, name }: { itemId: string; cycleId: string; value: string | null; name: string }) {
+function AssigneeSelect({
+  itemId,
+  cycleId,
+  value,
+  name,
+}: {
+  itemId: string;
+  cycleId: string;
+  value: string | null;
+  name: string;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const m = useMutation({
@@ -279,19 +375,38 @@ function Defects({ d }: { d: CycleView }) {
   const open = d.defects.filter((x) => x.open).length;
   return (
     <section className="flex flex-col gap-2" aria-label={t("testing.cycle.defects")}>
-      <SectionTitle aside={<span className="text-[12px] text-muted tabular">{t("testing.cycle.defectsOpen", { open, total: d.defects.length })}</span>}>{t("testing.cycle.defects")}</SectionTitle>
+      <SectionTitle
+        aside={
+          <span className="text-[12px] text-muted tabular">
+            {t("testing.cycle.defectsOpen", { open, total: d.defects.length })}
+          </span>
+        }
+      >
+        {t("testing.cycle.defects")}
+      </SectionTitle>
       <ul className="m-0 flex list-none flex-col p-0">
         {d.defects.map((x) => (
-          <li key={x.id} className={`flex flex-wrap items-baseline gap-2 border-b border-hair py-1.5 ${x.open ? "" : "text-muted"}`}>
+          <li
+            key={x.id}
+            className={`flex flex-wrap items-baseline gap-2 border-b border-hair py-1.5 ${x.open ? "" : "text-muted"}`}
+          >
             {x.element_key ? (
-              <Link to="/e/$key" params={{ key: x.element_key }} className="font-mono text-[12px] text-accent no-underline hover:underline">
+              <Link
+                to="/e/$key"
+                params={{ key: x.element_key }}
+                className="font-mono text-[12px] text-accent no-underline hover:underline"
+              >
                 {x.key}
               </Link>
             ) : (
               <span className="font-mono text-[12px]">{x.key}</span>
             )}
             <span className="min-w-0 flex-1 break-words">{x.summary}</span>
-            {x.severity && <span className="text-[12px]">{t(`testing.severity.${x.severity as "critical" | "high" | "medium" | "low"}`)}</span>}
+            {x.severity && (
+              <span className="text-[12px]">
+                {t(`testing.severity.${x.severity as "critical" | "high" | "medium" | "low"}`)}
+              </span>
+            )}
             <span className="text-[12px] text-muted">{x.status}</span>
           </li>
         ))}
@@ -307,18 +422,40 @@ function PlanDialog({ cycle, onClose }: { cycle: CycleView; onClose: () => void 
   const spaces = useQuery({ queryKey: ["testing", "spaces"], queryFn: testingApi.spaces });
   const [space, setSpace] = useState("");
   const sp = space || (spaces.data?.items.find((s) => s.cases > 0) ?? spaces.data?.items[0])?.key || "";
-  const plan = useQuery({ queryKey: ["testing", "plan", sp, "folders"], queryFn: () => testingApi.plan({ space: sp, limit: 1 }), enabled: !!sp });
+  const plan = useQuery({
+    queryKey: ["testing", "plan", sp, "folders"],
+    queryFn: () => testingApi.plan({ space: sp, limit: 1 }),
+    enabled: !!sp,
+  });
   const byId = useMemo(() => new Map((plan.data?.folders ?? []).map((f) => [f.id, f])), [plan.data]);
   const [folder, setFolder] = useState("");
   const [caseRef, setCaseRef] = useState("");
   const [source, setSource] = useState("");
-  const templates = useQuery({queryKey:["testing","plans",cycle.application?.id],queryFn:()=>testingApi.cycles({application:cycle.application?.id})});
+  const templates = useQuery({
+    queryKey: ["testing", "plans", cycle.application?.id],
+    queryFn: () => testingApi.cycles({ application: cycle.application?.id }),
+  });
   const [matrix, setMatrix] = useState("");
-  const variants = matrix.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  const variants = matrix
+    .split(/\r?\n/)
+    .map((x) => x.trim())
+    .filter(Boolean);
   const [assignee, setAssignee] = useState("");
   const [done, setDone] = useState<{ added: number; skipped: number } | null>(null);
   const m = useMutation({
-    mutationFn: () => testingApi.planCases(cycle.id, source ? { from_cycle:source, assignee:assignee || undefined } : { variants, folder: folder || undefined, deep: true, cases: caseRef ? [caseRef] : undefined, assignee: assignee || undefined }),
+    mutationFn: () =>
+      testingApi.planCases(
+        cycle.id,
+        source
+          ? { from_cycle: source, assignee: assignee || undefined }
+          : {
+              variants,
+              folder: folder || undefined,
+              deep: true,
+              cases: caseRef ? [caseRef] : undefined,
+              assignee: assignee || undefined,
+            },
+      ),
     onSuccess: (r) => {
       setDone(r);
       setCaseRef("");
@@ -336,54 +473,81 @@ function PlanDialog({ cycle, onClose }: { cycle: CycleView; onClose: () => void 
       >
         <label className="flex flex-col gap-1">
           <span className="label">{t("testing.qa.reuse")}</span>
-          <Select className="field" value={source} onChange={e=>setSource(e.target.value)}>
+          <Select className="field" value={source} onChange={(e) => setSource(e.target.value)}>
             <option value="">{t("testing.qa.library")}</option>
-            {templates.data?.items.filter(c=>c.id!==cycle.id && c.origin==="native" && c.counts.planned).map(c=>
-              <option key={c.id} value={c.id}>{[c.name,c.version,c.change_number,c.counts.planned].filter(Boolean).join(" · ")}</option>)}
+            {templates.data?.items
+              .filter((c) => c.id !== cycle.id && c.origin === "native" && c.counts.planned)
+              .map((c) => (
+                <option key={c.id} value={c.id}>
+                  {[c.name, c.version, c.change_number, c.counts.planned].filter(Boolean).join(" · ")}
+                </option>
+              ))}
           </Select>
         </label>
         <ErrorNote error={templates.error} />
-        {source ? <p className="m-0 text-muted">{t("testing.qa.reuseNote")}</p> : <>
-        {(spaces.data?.items.length ?? 0) > 1 && (
-          <label className="flex flex-col gap-1">
-            <span className="label">{t("testing.plan.space")}</span>
-            <Select className="field" value={sp} onChange={(e) => (setSpace(e.target.value), setFolder(""))}>
-              {spaces.data!.items.map((s) => (
-                <option key={s.key} value={s.key}>
-                  {s.name} ({s.key})
-                </option>
-              ))}
-            </Select>
-          </label>
+        {source ? (
+          <p className="m-0 text-muted">{t("testing.qa.reuseNote")}</p>
+        ) : (
+          <>
+            {(spaces.data?.items.length ?? 0) > 1 && (
+              <label className="flex flex-col gap-1">
+                <span className="label">{t("testing.plan.space")}</span>
+                <Select className="field" value={sp} onChange={(e) => (setSpace(e.target.value), setFolder(""))}>
+                  {spaces.data!.items.map((s) => (
+                    <option key={s.key} value={s.key}>
+                      {s.name} ({s.key})
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            )}
+            <label className="flex flex-col gap-1">
+              <span className="label">{t("testing.cycle.planFolder")}</span>
+              <Select className="field" value={folder} onChange={(e) => setFolder(e.target.value)}>
+                <option value="">{t("testing.cycle.planNoFolder")}</option>
+                {(plan.data?.folders ?? []).map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {folderPathOf(f.id, byId)}
+                  </option>
+                ))}
+              </Select>
+              <span className="text-[12px] text-muted">{t("testing.cycle.planFolderHint")}</span>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="label">{t("testing.cycle.planCase")}</span>
+              <EntitySelect
+                kind="element"
+                types={["test_case"]}
+                className="field"
+                noneLabel={t("testing.cycle.planNoCase")}
+                value={caseRef}
+                onChange={(v) => setCaseRef(v)}
+              />
+            </label>
+            <details className="rounded border border-rule p-3">
+              <summary className="cursor-pointer font-semibold">{t("testing.qa.variants")}</summary>
+              <label className="mt-2 flex flex-col gap-2 text-[13px]">
+                {t("testing.qa.variantHint", { param1: "{{ruolo}}", param2: "{{canale}}" })}
+                <textarea
+                  className="field font-mono"
+                  rows={4}
+                  value={matrix}
+                  onChange={(e) => setMatrix(e.target.value)}
+                />
+                <span role="status">{t("testing.qa.variantN", { n: variants.length || 1 })}</span>
+              </label>
+            </details>
+          </>
         )}
         <label className="flex flex-col gap-1">
-          <span className="label">{t("testing.cycle.planFolder")}</span>
-          <Select className="field" value={folder} onChange={(e) => setFolder(e.target.value)}>
-            <option value="">{t("testing.cycle.planNoFolder")}</option>
-            {(plan.data?.folders ?? []).map((f) => (
-              <option key={f.id} value={f.id}>
-                {folderPathOf(f.id, byId)}
-              </option>
-            ))}
-          </Select>
-          <span className="text-[12px] text-muted">{t("testing.cycle.planFolderHint")}</span>
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="label">{t("testing.cycle.planCase")}</span>
-          <EntitySelect kind="element" types={["test_case"]} className="field" noneLabel={t("testing.cycle.planNoCase")} value={caseRef} onChange={(v) => setCaseRef(v)} />
-        </label>
-        <details className="rounded border border-rule p-3">
-          <summary className="cursor-pointer font-semibold">{t("testing.qa.variants")}</summary>
-          <label className="mt-2 flex flex-col gap-2 text-[13px]">
-            {t("testing.qa.variantHint", { param1: "{{ruolo}}", param2: "{{canale}}" })}
-            <textarea className="field font-mono" rows={4} value={matrix} onChange={(e) => setMatrix(e.target.value)} />
-            <span role="status">{t("testing.qa.variantN", { n: variants.length || 1 })}</span>
-          </label>
-        </details>
-        </>}
-        <label className="flex flex-col gap-1">
           <span className="label">{t("testing.cycle.assignee")}</span>
-          <EntitySelect kind="member" className="field" noneLabel={t("testing.cycle.unassigned")} value={assignee} onChange={(v) => setAssignee(v)} />
+          <EntitySelect
+            kind="member"
+            className="field"
+            noneLabel={t("testing.cycle.unassigned")}
+            value={assignee}
+            onChange={(v) => setAssignee(v)}
+          />
         </label>
         <ErrorNote error={m.error} />
         {done && (

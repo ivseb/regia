@@ -4,9 +4,11 @@ import type { Translation } from "../types";
 import type it from "../it/gate-pannello";
 
 export default {
-  "gate.pannello.introChange": "For each version linked to this change and each environment with rules: what the gate would answer {now}, and what it actually answered to the latest calls.",
+  "gate.pannello.introChange":
+    "For each version linked to this change and each environment with rules: what the gate would answer {now}, and what it actually answered to the latest calls.",
   "gate.pannello.adesso": "now",
-  "gate.pannello.nessunaVersione": "No version is linked to this change yet. It shows up when a planned release or a deployment cites it.",
+  "gate.pannello.nessunaVersione":
+    "No version is linked to this change yet. It shows up when a planned release or a deployment cites it.",
   "gate.pannello.fonte.planned": "planned release",
   "gate.pannello.fonte.plannedOn": "planned release for {date}",
   "gate.pannello.fonte.deployed": "running",
@@ -16,9 +18,11 @@ export default {
   "gate.pannello.senzaVersione": "no version",
   "gate.pannello.change": "change {number}",
   "gate.pannello.mostraMotivi": "Show the reasons",
-  "gate.pannello.nonSo": "I don't know which version to check in {env}: no planned release, no deployment and no pipeline request. Enter the version and the change.",
+  "gate.pannello.nonSo":
+    "I don't know which version to check in {env}: no planned release, no deployment and no pipeline request. Enter the version and the change.",
 
-  "gate.pannello.installataSenza": "This version is already installed in {env}: it is not evaluated now. The pipeline did not ask the gate before installing it, so there is no recorded decision. For another case use the test below.",
+  "gate.pannello.installataSenza":
+    "This version is already installed in {env}: it is not evaluated now. The pipeline did not ask the gate before installing it, so there is no recorded decision. For another case use the test below.",
   "gate.pannello.lead.pass": "Cleared.",
   "gate.pannello.lead.warn": "Cleared with warnings.",
   "gate.pannello.lead.fail": "Blocked.",
@@ -26,7 +30,10 @@ export default {
   "gate.pannello.resto.tutteOk": "All rules are met.",
   "gate.pannello.resto.avvisi": { one: "1 warning: {first}", other: "{count} warnings: {first}" },
   "gate.pannello.resto.nonSoddisfatte": { one: "1 rule not met: {first}", other: "{count} rules not met: {first}" },
-  "gate.pannello.resto.soloAvviso": { one: "1 rule not met, but this environment's gate only warns and does not block: {first}", other: "{count} rules not met, but this environment's gate only warns and does not block: {first}" },
+  "gate.pannello.resto.soloAvviso": {
+    one: "1 rule not met, but this environment's gate only warns and does not block: {first}",
+    other: "{count} rules not met, but this environment's gate only warns and does not block: {first}",
+  },
   "gate.pannello.resto.override": { one: "1 rule overridden: {first}", other: "{count} rules overridden: {first}" },
 
   "gate.prova.apri": "Try another version, date and time",
@@ -45,7 +52,8 @@ export default {
   "gate.prova.overridePendente": "An override for this environment is already waiting for approval.",
 
   "gate.decisioni.titolo": "Gate decisions",
-  "gate.decisioni.intro": "What the gate answered to the pipeline. At the top the blocks still open, that is the versions whose latest answer is “blocked”; below all the others, one row per release.",
+  "gate.decisioni.intro":
+    "What the gate answered to the pipeline. At the top the blocks still open, that is the versions whose latest answer is “blocked”; below all the others, one row per release.",
   "gate.decisioni.bloccati": "Open blocks",
   "gate.decisioni.nessunBlocco": "No open block: the gate's latest answer to every release is not “blocked”.",
   "gate.decisioni.altre": "Other decisions",

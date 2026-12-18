@@ -7,17 +7,23 @@ export default {
   "progetti.overview.reason.external_late": "Una milestone di un altro progetto arriva dopo la data che serve",
 
   "progetti.passo6.request.title": "Status report del progetto",
-  "progetti.passo6.request.moved": "La richiesta è confluita nel progetto {project}: gli status report ora si scrivono lì.",
-  "progetti.passo6.request.restricted": "La richiesta è confluita in un progetto che non puoi leggere: gli status report ora si scrivono lì.",
+  "progetti.passo6.request.moved":
+    "La richiesta è confluita nel progetto {project}: gli status report ora si scrivono lì.",
+  "progetti.passo6.request.restricted":
+    "La richiesta è confluita in un progetto che non puoi leggere: gli status report ora si scrivono lì.",
   "progetti.passo6.request.latest": "Ultimo report del progetto: {period}",
   "progetti.passo6.request.signals": "Semafori dell'ultimo report",
   "progetti.passo6.request.noneYet": "Il progetto non ha ancora inviato status report.",
-  "progetti.passo6.request.open": { one: "Apri lo status report del progetto", other: "Apri gli status report del progetto ({count})" },
+  "progetti.passo6.request.open": {
+    one: "Apri lo status report del progetto",
+    other: "Apri gli status report del progetto ({count})",
+  },
   "progetti.passo6.request.old": "Report della richiesta, prima del progetto",
 
   "progetti.passo6.app.tab": "Progetti",
   "progetti.passo6.app.title": "Progetti che toccano l'applicazione",
-  "progetti.passo6.app.help": "I work package dei progetti che modificano questa applicazione, nel tempo. Due progetti aperti nello stesso periodo sono un conflitto: il team owner riceve un avviso.",
+  "progetti.passo6.app.help":
+    "I work package dei progetti che modificano questa applicazione, nel tempo. Due progetti aperti nello stesso periodo sono un conflitto: il team owner riceve un avviso.",
   "progetti.passo6.app.empty": "Nessun progetto pianifica lavoro su questa applicazione.",
   "progetti.passo6.app.conflicts": "Conflitti tra progetti",
   "progetti.passo6.app.conflict": "{a} e {b} modificano l'applicazione dal {from} al {until}",
@@ -27,7 +33,8 @@ export default {
   "progetti.passo6.app.closed": "chiuso",
 
   "progetti.passo6.dep.title": "Dipendenze da altri progetti",
-  "progetti.passo6.dep.help": "Una voce del piano, o il progetto intero, ha bisogno di una milestone di un altro progetto entro una data. Se la milestone slitta oltre, il semaforo diventa giallo e il PM riceve un avviso.",
+  "progetti.passo6.dep.help":
+    "Una voce del piano, o il progetto intero, ha bisogno di una milestone di un altro progetto entro una data. Se la milestone slitta oltre, il semaforo diventa giallo e il PM riceve un avviso.",
   "progetti.passo6.dep.none": "Il progetto non dipende da milestone di altri progetti.",
   "progetti.passo6.dep.add": "Aggiungi una dipendenza",
   "progetti.passo6.dep.save": "Salva la dipendenza",
@@ -47,7 +54,10 @@ export default {
   "progetti.passo6.dep.dates": "serve entro il {need} · prevista il {date}",
   "progetti.passo6.dep.needFromItem": "dall'inizio della voce",
   "progetti.passo6.dep.needBy": "serve entro il {date}",
-  "progetti.passo6.dep.late": { one: "in ritardo di {count} giorno lavorativo", other: "in ritardo di {count} giorni lavorativi" },
+  "progetti.passo6.dep.late": {
+    one: "in ritardo di {count} giorno lavorativo",
+    other: "in ritardo di {count} giorni lavorativi",
+  },
   "progetti.passo6.dep.onTime": "in tempo",
   "progetti.passo6.dep.reached": "raggiunta",
   "progetti.passo6.dep.noNeed": "senza data",
@@ -60,7 +70,8 @@ export default {
 
   "progetti.passo6.map.tab": "Semafori",
   "progetti.passo6.map.title": "Mappa dei semafori",
-  "progetti.passo6.map.help": "Un semaforo per ambito, dagli stessi numeri della Panoramica di ogni progetto. Il budget lo vedi solo dove hai accesso.",
+  "progetti.passo6.map.help":
+    "Un semaforo per ambito, dagli stessi numeri della Panoramica di ogni progetto. Il budget lo vedi solo dove hai accesso.",
   "progetti.passo6.map.filters": "Filtri della mappa",
   "progetti.passo6.map.search": "Cerca",
   "progetti.passo6.map.program": "Programma",
@@ -88,7 +99,10 @@ export default {
   "progetti.passo6.roadmap.projects": "Progetti",
   "progetti.passo6.roadmap.noProjects": "Nessun progetto aperto.",
   "progetti.passo6.roadmap.requests": "Richieste non ancora diventate progetto",
-  "progetti.passo6.roadmap.merged": { one: "{count} richiesta confluita in un progetto è mostrata con il progetto.", other: "{count} richieste confluite nei progetti sono mostrate con i progetti." },
+  "progetti.passo6.roadmap.merged": {
+    one: "{count} richiesta confluita in un progetto è mostrata con il progetto.",
+    other: "{count} richieste confluite nei progetti sono mostrate con i progetti.",
+  },
 
   "progetti.passo6.contract.fromRegister": "Contratto dal registro ICT",
   "progetti.passo6.contract.choose": "Scegli il contratto",
@@ -96,7 +110,8 @@ export default {
   "progetti.passo6.contract.unlink": "Scollega il contratto",
   "progetti.passo6.contract.linked": "Contratto collegato del registro ICT",
   "progetti.passo6.contract.help": "Facoltativo: riferimento e valore vengono dal contratto, se qui non li scrivi.",
-  "progetti.passo6.contract.ownHelp": "Riferimento e importo scritti qui valgono al posto di quelli del contratto collegato.",
+  "progetti.passo6.contract.ownHelp":
+    "Riferimento e importo scritti qui valgono al posto di quelli del contratto collegato.",
   "progetti.passo6.contract.noneInRegister": "Nessun contratto del fornitore nel registro ICT.",
   "progetti.passo6.contract.noDates": "senza date",
   "progetti.passo6.contract.expired": "scaduto",

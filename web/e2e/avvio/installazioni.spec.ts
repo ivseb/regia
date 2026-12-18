@@ -4,21 +4,49 @@
 import { test, expect } from "@playwright/test";
 import { apiAs, call, login, scegli, uniq } from "../fixtures";
 
-test("scheda dell'applicazione: installazioni con change ed esposizione, dismissione, dichiarazione a mano, versioni", async ({ page, playwright, baseURL }) => {
+test("scheda dell'applicazione: installazioni con change ed esposizione, dismissione, dichiarazione a mano, versioni", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   test.setTimeout(120_000);
-  const tag = Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 5).padEnd(5, "x");
+  const tag = Math.random()
+    .toString(36)
+    .replace(/[^a-z]/g, "")
+    .slice(0, 5)
+    .padEnd(5, "x");
   const code = `IN${tag}`.toUpperCase();
   const svc = `sportello-${tag}`;
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const app = await call<{ key: string }>(req, "POST", "/api/v1/architecture/applications", { name: uniq("Sportello"), code });
-  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", { name: `CI ${tag}`, scopes: ["devsecops.write"] });
+  const app = await call<{ key: string }>(req, "POST", "/api/v1/architecture/applications", {
+    name: uniq("Sportello"),
+    code,
+  });
+  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", {
+    name: `CI ${tag}`,
+    scopes: ["devsecops.write"],
+  });
   const ci = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${token}` } });
   const ago = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString();
   const base = { format: "regia.devsecops/v1", service: { name: svc, application: code } };
   await call(ci, "POST", "/api/v1/devsecops/releases", { ...base, version: "2.0.0", at: ago(1) });
-  await call(ci, "POST", "/api/v1/devsecops/deployments", { ...base, version: "1.0.0", environment: "staging", status: "succeeded", at: ago(6) });
   await call(ci, "POST", "/api/v1/devsecops/deployments", {
-    ...base, version: "1.0.0", environment: "prod", status: "succeeded", at: ago(4), url: `https://${svc}.example`, change_number: `CHG-${code}`, approved_by: "Bruno Verdi", approved_at: ago(5),
+    ...base,
+    version: "1.0.0",
+    environment: "staging",
+    status: "succeeded",
+    at: ago(6),
+  });
+  await call(ci, "POST", "/api/v1/devsecops/deployments", {
+    ...base,
+    version: "1.0.0",
+    environment: "prod",
+    status: "succeeded",
+    at: ago(4),
+    url: `https://${svc}.example`,
+    change_number: `CHG-${code}`,
+    approved_by: "Bruno Verdi",
+    approved_at: ago(5),
   });
 
   await login(page, "admin");
@@ -65,7 +93,9 @@ test("scheda dell'applicazione: installazioni con change ed esposizione, dismiss
     await prod.scrollIntoViewIfNeeded();
     await expect(prod).toBeVisible();
     await page.screenshot({ path: `test-results/installazioni-${width}.png` });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    ).toBeLessThanOrEqual(0);
   }
   await ci.dispose();
   await req.dispose();

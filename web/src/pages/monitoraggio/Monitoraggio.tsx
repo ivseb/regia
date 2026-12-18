@@ -17,16 +17,17 @@ export function MonitoraggioPage() {
   const nothing = !!d && d.indicators.length === 0 && d.projects.length === 0;
   return (
     <>
-      <PageHeader
-        path={t("monitoraggio.path")}
-        title={t("monitoraggio.title")}
-      />
+      <PageHeader path={t("monitoraggio.path")} title={t("monitoraggio.title")} />
       <DashboardTabs />
       <div className="flex flex-col gap-6 px-4 pt-5 pb-12 md:px-7">
         <p className="m-0 max-w-3xl text-muted">{t("monitoraggio.intro")}</p>
         {q.isLoading && <Loading />}
         <ErrorNote error={q.error} />
-        {nothing && <p className="m-0 font-semibold" data-testid="tutto-bene">{t("monitoraggio.tuttoBene")}</p>}
+        {nothing && (
+          <p className="m-0 font-semibold" data-testid="tutto-bene">
+            {t("monitoraggio.tuttoBene")}
+          </p>
+        )}
         {d && (
           <>
             <section className="flex flex-col gap-3" aria-labelledby="mon-ind">
@@ -36,15 +37,24 @@ export function MonitoraggioPage() {
               {d.indicators.length === 0 ? (
                 <p className="m-0 text-muted">{t("monitoraggio.indicatori.vuoto")}</p>
               ) : (
-                <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 md:grid-cols-2 xl:grid-cols-3" data-testid="monitoraggio-indicatori">
+                <ul
+                  className="m-0 grid list-none grid-cols-1 gap-3 p-0 md:grid-cols-2 xl:grid-cols-3"
+                  data-testid="monitoraggio-indicatori"
+                >
                   {d.indicators.map((i) => (
-                    <li key={i.id} className="flex flex-col gap-2 border border-rule p-3" data-testid="monitoraggio-indicatore">
+                    <li
+                      key={i.id}
+                      className="flex flex-col gap-2 border border-rule p-3"
+                      data-testid="monitoraggio-indicatore"
+                    >
                       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                         <span className="min-w-0 font-bold">{i.name}</span>
                         <StatoIndicatore status={i.current?.status ?? "nodata"} />
                       </div>
                       <div className="flex flex-wrap items-baseline gap-x-3">
-                        <span className="text-[26px] font-bold leading-none">{fmtValue(i.current?.value, i.unit, t)}</span>
+                        <span className="text-[26px] font-bold leading-none">
+                          {fmtValue(i.current?.value, i.unit, t)}
+                        </span>
                         <span className="text-[12.5px] text-muted">{obiettivoInParole(i, t)}</span>
                       </div>
                       <Andamento values={i.history} unit={i.unit} target={i.target} />
@@ -58,7 +68,9 @@ export function MonitoraggioPage() {
               <SectionTitle>
                 <span id="mon-prj">{t("monitoraggio.progetti")}</span>
               </SectionTitle>
-              <p className="m-0 text-[12.5px] text-muted">{t("monitoraggio.progetti.di", { count: d.projects_total })}</p>
+              <p className="m-0 text-[12.5px] text-muted">
+                {t("monitoraggio.progetti.di", { count: d.projects_total })}
+              </p>
               {d.projects.length === 0 ? (
                 <p className="m-0 text-muted">{t("monitoraggio.progetti.vuoto")}</p>
               ) : (
@@ -100,7 +112,9 @@ function Progetto({ p }: { p: MonitoredProject }) {
         })}
       </ul>
       {p.out.includes("quality") && p.quality_reasons.length > 0 && (
-        <p className="m-0 text-[12.5px] text-muted">{p.quality_reasons.map((r) => lookup(`monitoraggio.qualita.${r}`) ?? r).join(" · ")}</p>
+        <p className="m-0 text-[12.5px] text-muted">
+          {p.quality_reasons.map((r) => lookup(`monitoraggio.qualita.${r}`) ?? r).join(" · ")}
+        </p>
       )}
     </li>
   );

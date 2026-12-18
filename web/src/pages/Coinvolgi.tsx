@@ -34,7 +34,9 @@ export function CoinvolgiPage() {
   const [done, setDone] = useState<CoinvolgiResult | null>(null);
 
   const processes = useQuery({ queryKey: ["processes"], queryFn: api.processes, staleTime: 30_000 });
-  const requestProcesses = (processes.data?.items ?? []).filter((p) => p.type === "business_request" && !p.archived && p.versions.some((v) => v.status === "published"));
+  const requestProcesses = (processes.data?.items ?? []).filter(
+    (p) => p.type === "business_request" && !p.archived && p.versions.some((v) => v.status === "published"),
+  );
   const chosen = process || requestProcesses[0]?.key || "";
   const detail = useQuery({ queryKey: ["process", chosen], queryFn: () => api.process(chosen), enabled: !!chosen });
   const phases = (detail.data?.current?.phases ?? []).filter((p) => !p.off_path);
@@ -70,9 +72,16 @@ export function CoinvolgiPage() {
         ) : (
           <>
             <p className="m-0 text-muted">{t("configurazione.coinvolgi.intro")}</p>
-            <ol aria-label={t("configurazione.coinvolgi.passi")} className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 text-[13px]">
+            <ol
+              aria-label={t("configurazione.coinvolgi.passi")}
+              className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 text-[13px]"
+            >
               {STEPS.map((s, i) => (
-                <li key={s} aria-current={s === step ? "step" : undefined} className={s === step ? "font-semibold text-fg" : "text-muted"}>
+                <li
+                  key={s}
+                  aria-current={s === step ? "step" : undefined}
+                  className={s === step ? "font-semibold text-fg" : "text-muted"}
+                >
                   {t("configurazione.coinvolgi.passo", { n: i + 1, name: t(`configurazione.coinvolgi.passo.${s}`) })}
                 </li>
               ))}
@@ -82,22 +91,47 @@ export function CoinvolgiPage() {
               <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
                 <legend className="mb-1 text-[17px] font-bold">{t("configurazione.coinvolgi.team.titolo")}</legend>
                 <label className="flex items-center gap-2">
-                  <input type="radio" name="team-mode" checked={teamMode === "existing"} onChange={() => setTeamMode("existing")} />
+                  <input
+                    type="radio"
+                    name="team-mode"
+                    checked={teamMode === "existing"}
+                    onChange={() => setTeamMode("existing")}
+                  />
                   {t("configurazione.coinvolgi.team.esistente")}
                 </label>
                 {teamMode === "existing" && (
-                  <EntitySelect kind="team" aria-label={t("configurazione.coinvolgi.team.scegli")} className="field max-w-[420px]" value={teamId} onChange={setTeamId} />
+                  <EntitySelect
+                    kind="team"
+                    aria-label={t("configurazione.coinvolgi.team.scegli")}
+                    className="field max-w-[420px]"
+                    value={teamId}
+                    onChange={setTeamId}
+                  />
                 )}
                 {canNewTeam ? (
                   <label className="flex items-center gap-2">
-                    <input type="radio" name="team-mode" checked={teamMode === "new"} onChange={() => setTeamMode("new")} />
+                    <input
+                      type="radio"
+                      name="team-mode"
+                      checked={teamMode === "new"}
+                      onChange={() => setTeamMode("new")}
+                    />
                     {t("configurazione.coinvolgi.team.nuovo")}
                   </label>
                 ) : (
-                  <p className="m-0 text-[12.5px] text-muted" data-testid="coinvolgi-solo-esistenti">{t("configurazione.coinvolgi.team.soloEsistenti")}</p>
+                  <p className="m-0 text-[12.5px] text-muted" data-testid="coinvolgi-solo-esistenti">
+                    {t("configurazione.coinvolgi.team.soloEsistenti")}
+                  </p>
                 )}
                 {canNewTeam && teamMode === "new" && (
-                  <input className="field max-w-[420px]" aria-label={t("configurazione.coinvolgi.team.nome")} placeholder={t("configurazione.coinvolgi.team.nome")} value={newTeam} maxLength={120} onChange={(e) => setNewTeam(e.target.value)} />
+                  <input
+                    className="field max-w-[420px]"
+                    aria-label={t("configurazione.coinvolgi.team.nome")}
+                    placeholder={t("configurazione.coinvolgi.team.nome")}
+                    value={newTeam}
+                    maxLength={120}
+                    onChange={(e) => setNewTeam(e.target.value)}
+                  />
                 )}
               </fieldset>
             )}
@@ -107,7 +141,9 @@ export function CoinvolgiPage() {
                 <h2 className="m-0 text-[17px] font-bold">{t("configurazione.coinvolgi.quando.titolo")}</h2>
                 {processes.isPending && <Loading className="m-0 text-muted" />}
                 <ErrorNote error={processes.error} />
-                {!processes.isPending && requestProcesses.length === 0 && <p className="m-0 text-muted">{t("configurazione.coinvolgi.quando.nessunProcesso")}</p>}
+                {!processes.isPending && requestProcesses.length === 0 && (
+                  <p className="m-0 text-muted">{t("configurazione.coinvolgi.quando.nessunProcesso")}</p>
+                )}
                 {requestProcesses.length > 0 && (
                   <>
                     <label className="flex max-w-[420px] flex-col gap-1">
@@ -130,7 +166,12 @@ export function CoinvolgiPage() {
                     </label>
                     <label className="flex max-w-[420px] flex-col gap-1">
                       <span className="label">{t("configurazione.coinvolgi.quando.fase")}</span>
-                      <Select aria-label={t("configurazione.coinvolgi.quando.fase")} className="field" value={phase} onChange={(e) => setPhase(e.target.value)}>
+                      <Select
+                        aria-label={t("configurazione.coinvolgi.quando.fase")}
+                        className="field"
+                        value={phase}
+                        onChange={(e) => setPhase(e.target.value)}
+                      >
                         <option value="">{t("configurazione.coinvolgi.quando.allaCreazione")}</option>
                         {phases.map((p) => (
                           <option key={p.name} value={p.name}>
@@ -141,8 +182,16 @@ export function CoinvolgiPage() {
                     </label>
                     <div className="flex flex-col gap-1">
                       <span className="label">{t("configurazione.coinvolgi.quando.condizione")}</span>
-                      <p className="m-0 text-[13px] text-muted">{t("configurazione.coinvolgi.quando.condizioneAiuto")}</p>
-                      <ConditionBuilder value={when} onChange={setWhen} type="business_request" noun={t("configurazione.coinvolgi.quando.richieste")} label={t("configurazione.coinvolgi.quando.condizione")} />
+                      <p className="m-0 text-[13px] text-muted">
+                        {t("configurazione.coinvolgi.quando.condizioneAiuto")}
+                      </p>
+                      <ConditionBuilder
+                        value={when}
+                        onChange={setWhen}
+                        type="business_request"
+                        noun={t("configurazione.coinvolgi.quando.richieste")}
+                        label={t("configurazione.coinvolgi.quando.condizione")}
+                      />
                     </div>
                   </>
                 )}
@@ -153,10 +202,17 @@ export function CoinvolgiPage() {
               <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
                 <legend className="mb-1 text-[17px] font-bold">{t("configurazione.coinvolgi.cosa.titolo")}</legend>
                 <label className="flex items-start gap-2">
-                  <input type="checkbox" className="mt-1" checked={review} onChange={(e) => setReview(e.target.checked)} />
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={review}
+                    onChange={(e) => setReview(e.target.checked)}
+                  />
                   <span>
                     <strong>{t("configurazione.coinvolgi.cosa.parere")}</strong>
-                    <span className="block text-[13px] text-muted">{t("configurazione.coinvolgi.cosa.parereAiuto")}</span>
+                    <span className="block text-[13px] text-muted">
+                      {t("configurazione.coinvolgi.cosa.parereAiuto")}
+                    </span>
                   </span>
                 </label>
                 {review && (
@@ -169,7 +225,9 @@ export function CoinvolgiPage() {
                   <input type="checkbox" className="mt-1" checked={work} onChange={(e) => setWork(e.target.checked)} />
                   <span>
                     <strong>{t("configurazione.coinvolgi.cosa.lavoro")}</strong>
-                    <span className="block text-[13px] text-muted">{t("configurazione.coinvolgi.cosa.lavoroAiuto")}</span>
+                    <span className="block text-[13px] text-muted">
+                      {t("configurazione.coinvolgi.cosa.lavoroAiuto")}
+                    </span>
                   </span>
                 </label>
               </fieldset>
@@ -191,12 +249,22 @@ export function CoinvolgiPage() {
                 </button>
               )}
               {step !== "conferma" && (
-                <button type="button" className="btn btn-primary min-h-11 md:min-h-0" disabled={!canNext} onClick={() => goto(STEPS[idx + 1])}>
+                <button
+                  type="button"
+                  className="btn btn-primary min-h-11 md:min-h-0"
+                  disabled={!canNext}
+                  onClick={() => goto(STEPS[idx + 1])}
+                >
                   {t("configurazione.coinvolgi.avanti")}
                 </button>
               )}
               {step === "conferma" && (
-                <button type="button" className="btn btn-primary min-h-11 md:min-h-0" disabled={!preview.data || apply.isPending} onClick={() => apply.mutate()}>
+                <button
+                  type="button"
+                  className="btn btn-primary min-h-11 md:min-h-0"
+                  disabled={!preview.data || apply.isPending}
+                  onClick={() => apply.mutate()}
+                >
                   {t("configurazione.coinvolgi.conferma.scrivi")}
                 </button>
               )}
@@ -212,22 +280,49 @@ export function CoinvolgiPage() {
 function Summary({ r }: { r: CoinvolgiResult }) {
   const t = useT();
   const when = r.rule.when ? describeCondition(r.rule.when) : "";
-  const event = r.rule.phase ? t("configurazione.coinvolgi.sintesi.entrando", { phase: r.rule.phase }) : t("configurazione.coinvolgi.sintesi.allaCreazione");
-  const does = [r.review && t("configurazione.coinvolgi.sintesi.apreParere"), r.work && t("configurazione.coinvolgi.sintesi.creaImpatto", { team: r.team })].filter(Boolean).join(t("configurazione.coinvolgi.sintesi.e"));
+  const event = r.rule.phase
+    ? t("configurazione.coinvolgi.sintesi.entrando", { phase: r.rule.phase })
+    : t("configurazione.coinvolgi.sintesi.allaCreazione");
+  const does = [
+    r.review && t("configurazione.coinvolgi.sintesi.apreParere"),
+    r.work && t("configurazione.coinvolgi.sintesi.creaImpatto", { team: r.team }),
+  ]
+    .filter(Boolean)
+    .join(t("configurazione.coinvolgi.sintesi.e"));
   return (
     <div className="flex flex-col gap-3">
-      <p className="m-0">{t(r.applied ? "configurazione.coinvolgi.sintesi.introFatto" : "configurazione.coinvolgi.sintesi.intro")}</p>
+      <p className="m-0">
+        {t(r.applied ? "configurazione.coinvolgi.sintesi.introFatto" : "configurazione.coinvolgi.sintesi.intro")}
+      </p>
       <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5">
         {r.team_new && <li>{t("configurazione.coinvolgi.sintesi.teamNuovo", { team: r.team })}</li>}
         {r.review?.review_team_new && <li>{t("configurazione.coinvolgi.sintesi.teamValutatore", { team: r.team })}</li>}
-        {r.review && <li>{t(r.review.mandatory ? "configurazione.coinvolgi.sintesi.tipoObbligatorio" : "configurazione.coinvolgi.sintesi.tipoFacoltativo", { name: r.review.type_name })}</li>}
+        {r.review && (
+          <li>
+            {t(
+              r.review.mandatory
+                ? "configurazione.coinvolgi.sintesi.tipoObbligatorio"
+                : "configurazione.coinvolgi.sintesi.tipoFacoltativo",
+              { name: r.review.type_name },
+            )}
+          </li>
+        )}
         {r.review && <li>{t("configurazione.coinvolgi.sintesi.questionario")}</li>}
         <li>
-          {t(when ? "configurazione.coinvolgi.sintesi.regolaCondizione" : "configurazione.coinvolgi.sintesi.regola", { process: r.rule.process_name, event, condition: when, does })}
+          {t(when ? "configurazione.coinvolgi.sintesi.regolaCondizione" : "configurazione.coinvolgi.sintesi.regola", {
+            process: r.rule.process_name,
+            event,
+            condition: when,
+            does,
+          })}
         </li>
         <li>{t("configurazione.coinvolgi.sintesi.versione", { n: r.version, process: r.rule.process_name })}</li>
       </ul>
-      {r.warnings.includes("group_empty") && <p className="m-0 text-[13px] text-muted">{t("configurazione.coinvolgi.sintesi.gruppoVuoto", { team: r.team })}</p>}
+      {r.warnings.includes("group_empty") && (
+        <p className="m-0 text-[13px] text-muted">
+          {t("configurazione.coinvolgi.sintesi.gruppoVuoto", { team: r.team })}
+        </p>
+      )}
       <p className="m-0 text-[13px] text-muted">{t("configurazione.coinvolgi.sintesi.avviate")}</p>
     </div>
   );
@@ -240,11 +335,20 @@ function Done({ r }: { r: CoinvolgiResult }) {
       <h2 className="m-0 text-[17px] font-bold">{t("configurazione.coinvolgi.fatto.titolo", { team: r.team })}</h2>
       <Summary r={r} />
       <div className="flex flex-wrap gap-x-5 gap-y-2">
-        <Link to="/processi/$key" params={{ key: r.rule.process }} search={{ regola: r.rule.key }} className="text-accent underline">
+        <Link
+          to="/processi/$key"
+          params={{ key: r.rule.process }}
+          search={{ regola: r.rule.key }}
+          className="text-accent underline"
+        >
           {t("configurazione.coinvolgi.fatto.vediRegola")}
         </Link>
         {r.review && (
-          <Link to="/configurazione/valutazioni" search={{ tab: "modelli", modello: r.review.template_key }} className="text-accent underline">
+          <Link
+            to="/configurazione/valutazioni"
+            search={{ tab: "modelli", modello: r.review.template_key }}
+            className="text-accent underline"
+          >
             {t("configurazione.coinvolgi.fatto.modificaQuestionario")}
           </Link>
         )}

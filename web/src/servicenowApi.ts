@@ -53,7 +53,13 @@ export type SNIntegration = {
 };
 
 /** proxy: "" quando l'operatore non ha configurato un proxy in uscita. */
-export type SNIntegrationList = { items: SNIntegration[]; allow_private: boolean; dev: boolean; proxy: string; base_url: string };
+export type SNIntegrationList = {
+  items: SNIntegration[];
+  allow_private: boolean;
+  dev: boolean;
+  proxy: string;
+  base_url: string;
+};
 
 export type SNIntegrationInput = {
   name: string;
@@ -79,7 +85,13 @@ export type SNIntegrationInput = {
 };
 
 export type SNTableTest = { table: string; label: string; readable: boolean; sample: number; error?: string };
-export type SNTestResult = { ok: boolean; message: string; details: string[]; warnings: string[]; tables: SNTableTest[] };
+export type SNTestResult = {
+  ok: boolean;
+  message: string;
+  details: string[];
+  warnings: string[];
+  tables: SNTableTest[];
+};
 
 export type SNAppRef = { id: string; key: string; name: string; code: string };
 export type SNRef = { id: string; key: string; title: string };
@@ -184,7 +196,13 @@ export type SNProposal = {
   impacted: string[];
 };
 
-export type SNIncidentFilter = { application?: string; integration?: string; proposals?: boolean; excluded?: boolean; limit?: number };
+export type SNIncidentFilter = {
+  application?: string;
+  integration?: string;
+  proposals?: boolean;
+  excluded?: boolean;
+  limit?: number;
+};
 
 function query(f: Record<string, string | number | boolean | undefined>): string {
   const s = new URLSearchParams();
@@ -200,17 +218,23 @@ export const servicenowApi = {
   test: (id: string) => call<SNTestResult>("POST", `${S}/integrations/${q(id)}/test`),
   webhookSecret: (id: string) => call<{ secret: string }>("POST", `${S}/integrations/${q(id)}/webhook-secret`),
   services: (id: string) => call<{ items: SNService[] }>("GET", `${S}/integrations/${q(id)}/services`),
-  mapService: (id: string, service: string, body: { status: "confirmed" | "ignored" | "none"; application_id?: string }) =>
-    call<SNService>("PUT", `${S}/integrations/${q(id)}/services/${q(service)}`, body),
-  accept: (id: string, ids: string[]) => call<{ confirmed: number }>("POST", `${S}/integrations/${q(id)}/services/accept`, { ids }),
+  mapService: (
+    id: string,
+    service: string,
+    body: { status: "confirmed" | "ignored" | "none"; application_id?: string },
+  ) => call<SNService>("PUT", `${S}/integrations/${q(id)}/services/${q(service)}`, body),
+  accept: (id: string, ids: string[]) =>
+    call<{ confirmed: number }>("POST", `${S}/integrations/${q(id)}/services/accept`, { ids }),
   discover: (id: string) => call<SNDiscoverResult>("POST", `${S}/integrations/${q(id)}/discover`),
   sync: (id: string, full = false) => call<{ run_id: string }>("POST", `${S}/integrations/${q(id)}/sync?full=${full}`),
   runs: (id: string) => call<{ items: SNRun[] }>("GET", `${S}/integrations/${q(id)}/runs`),
   incidents: (f: SNIncidentFilter = {}) => call<{ items: SNIncident[] }>("GET", `${S}/incidents${query(f)}`),
-  changes: (f: { application?: string; integration?: string; limit?: number } = {}) => call<{ items: SNChange[] }>("GET", `${S}/changes${query(f)}`),
+  changes: (f: { application?: string; integration?: string; limit?: number } = {}) =>
+    call<{ items: SNChange[] }>("GET", `${S}/changes${query(f)}`),
   proposal: (id: string) => call<SNProposal>("GET", `${S}/incidents/${q(id)}/proposal`),
   /** Crea l'incidente di Regia dalla proposta e lo collega all'incidente di ServiceNow. */
   promote: (id: string, in_: IncidentInput) => call<IncidentView>("POST", `${S}/incidents/${q(id)}/promote`, in_),
-  decide: (id: string, status: SNDoraStatus) => call<SNIncident>("POST", `${S}/incidents/${q(id)}/decision`, { status }),
+  decide: (id: string, status: SNDoraStatus) =>
+    call<SNIncident>("POST", `${S}/incidents/${q(id)}/decision`, { status }),
   link: (id: string, incident: string) => call<SNIncident>("POST", `${S}/incidents/${q(id)}/link`, { incident }),
 };

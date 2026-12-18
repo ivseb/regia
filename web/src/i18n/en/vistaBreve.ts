@@ -6,7 +6,8 @@ export default {
   "vistaBreve.brief": "Short view",
   "vistaBreve.full": "Show everything",
   "vistaBreve.showAll": "Show all the details",
-  "vistaBreve.showAllHint": "Data, team reviews, plan, approvals, attachments and history. Come back here with «Short view».",
+  "vistaBreve.showAllHint":
+    "Data, team reviews, plan, approvals, attachments and history. Come back here with «Short view».",
   "vistaBreve.how": "How it is going",
   "vistaBreve.phase": "We are in",
   "vistaBreve.since": { zero: "since today", one: "for {count} day", other: "for {count} days" },
@@ -19,7 +20,10 @@ export default {
   "vistaBreve.decide": "You have to decide: {stage}",
   "vistaBreve.decideAmount": "Amount: {amount}",
   "vistaBreve.goDecide": "Go to the decision",
-  "vistaBreve.claims": { one: "{count} supplier progress claim or delivery to accept", other: "{count} supplier progress claims or deliveries to accept" },
+  "vistaBreve.claims": {
+    one: "{count} supplier progress claim or delivery to accept",
+    other: "{count} supplier progress claims or deliveries to accept",
+  },
   "vistaBreve.open": "Open",
   "vistaBreve.numbers": "The numbers",
   "vistaBreve.none": "—",

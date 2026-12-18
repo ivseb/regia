@@ -46,7 +46,9 @@ export function nomeCampo(field: string): string {
   const [first, ...rest] = field.split(".");
   const base = lookup(`configurazione.ripristino.campo.${first}`) ?? first;
   if (rest.length === 0) return base;
-  const parti = rest.map((p) => (/^\d+$/.test(p) ? `#${Number(p) + 1}` : (lookup(`configurazione.ripristino.parte.${p}`) ?? p)));
+  const parti = rest.map((p) =>
+    /^\d+$/.test(p) ? `#${Number(p) + 1}` : (lookup(`configurazione.ripristino.parte.${p}`) ?? p),
+  );
   return `${base} · ${parti.join(" · ")}`;
 }
 
@@ -87,9 +89,15 @@ export function TabellaCambi({ changes }: { changes: RestoreChange[] }) {
       <table className="w-full border-collapse text-[13px]" data-testid="ripristino-cambi">
         <thead>
           <tr className="text-left text-[12px] text-muted">
-            <th scope="col" className="border-b border-rule py-1 pr-3 font-semibold">{t("configurazione.ripristino.col.campo")}</th>
-            <th scope="col" className="border-b border-rule py-1 pr-3 font-semibold">{t("configurazione.ripristino.col.ora")}</th>
-            <th scope="col" className="border-b border-rule py-1 font-semibold">{t("configurazione.ripristino.col.dopo")}</th>
+            <th scope="col" className="border-b border-rule py-1 pr-3 font-semibold">
+              {t("configurazione.ripristino.col.campo")}
+            </th>
+            <th scope="col" className="border-b border-rule py-1 pr-3 font-semibold">
+              {t("configurazione.ripristino.col.ora")}
+            </th>
+            <th scope="col" className="border-b border-rule py-1 font-semibold">
+              {t("configurazione.ripristino.col.dopo")}
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -115,7 +123,13 @@ export function RipristinaValori({ seq }: { seq: number }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [esito, setEsito] = useState<Esito | null>(null);
-  const preview = useQuery({ queryKey: ["config-restore", seq], queryFn: () => adminApi.restorePreview(seq), enabled: open, retry: false, staleTime: 0 });
+  const preview = useQuery({
+    queryKey: ["config-restore", seq],
+    queryFn: () => adminApi.restorePreview(seq),
+    enabled: open,
+    retry: false,
+    staleTime: 0,
+  });
   const run = useMutation({
     mutationFn: () => adminApi.restore(seq),
     onSuccess: (r) => {
@@ -127,22 +141,38 @@ export function RipristinaValori({ seq }: { seq: number }) {
   if (esito) return <EsitoRipristino esito={esito} />;
   if (!open) {
     return (
-      <button type="button" className="inline-flex min-h-11 w-fit items-center text-[13px] text-accent underline md:min-h-0" onClick={() => setOpen(true)} data-testid="ripristina-valori">
+      <button
+        type="button"
+        className="inline-flex min-h-11 w-fit items-center text-[13px] text-accent underline md:min-h-0"
+        onClick={() => setOpen(true)}
+        data-testid="ripristina-valori"
+      >
         {t("configurazione.ripristino.button")}
       </button>
     );
   }
   const d = preview.data;
   return (
-    <div className="mt-1 flex min-w-0 flex-col gap-2 border-l-2 border-accent pl-3" role="group" aria-label={t("configurazione.ripristino.title")} data-testid="ripristino-pannello">
+    <div
+      className="mt-1 flex min-w-0 flex-col gap-2 border-l-2 border-accent pl-3"
+      role="group"
+      aria-label={t("configurazione.ripristino.title")}
+      data-testid="ripristino-pannello"
+    >
       <p className="m-0 text-[13px] font-semibold">{t("configurazione.ripristino.title")}</p>
       <p className="m-0 text-[12.5px] text-muted">{t("configurazione.ripristino.intro")}</p>
-      {preview.isPending && <p className="m-0 text-[12.5px] text-muted">{t("configurazione.ripristino.caricamento")}</p>}
+      {preview.isPending && (
+        <p className="m-0 text-[12.5px] text-muted">{t("configurazione.ripristino.caricamento")}</p>
+      )}
       <ErrorNote error={preview.error} />
       {d && (
         <>
           <span className="label">{t("configurazione.ripristino.cosaCambia")}</span>
-          {d.changes.length > 0 ? <TabellaCambi changes={d.changes} /> : <p className="m-0 text-[13px] text-muted">{t("configurazione.ripristino.nulla")}</p>}
+          {d.changes.length > 0 ? (
+            <TabellaCambi changes={d.changes} />
+          ) : (
+            <p className="m-0 text-[13px] text-muted">{t("configurazione.ripristino.nulla")}</p>
+          )}
           {d.newer > 0 && (
             <p className="m-0 text-[12.5px] text-flag" data-testid="ripristino-altre">
               {t("configurazione.ripristino.newer", { count: d.newer })}
@@ -152,7 +182,13 @@ export function RipristinaValori({ seq }: { seq: number }) {
       )}
       <ErrorNote error={run.error} />
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn btn-primary" disabled={!d || d.changes.length === 0 || run.isPending} onClick={() => run.mutate()} data-testid="ripristina-conferma">
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={!d || d.changes.length === 0 || run.isPending}
+          onClick={() => run.mutate()}
+          data-testid="ripristina-conferma"
+        >
           {t("configurazione.ripristino.conferma")}
         </button>
         <button type="button" className="btn" onClick={() => setOpen(false)}>

@@ -33,7 +33,9 @@ test("BIA: griglia degli impatti, proposta di MTPD e RTO, valori salvati", async
   await section.getByRole("button", { name: "Usa la proposta" }).click();
   await section.getByRole("button", { name: /^Salva/ }).click();
   await expect
-    .poll(async () => (await call(page.request, "GET", `/api/v1/continuity/bia/${bia.key}`)).rto_minutes, { timeout: 15000 })
+    .poll(async () => (await call(page.request, "GET", `/api/v1/continuity/bia/${bia.key}`)).rto_minutes, {
+      timeout: 15000,
+    })
     .toBe(60);
   const v = await call(page.request, "GET", `/api/v1/continuity/bia/${bia.key}`);
   expect(v.mtpd_minutes).toBe(240);
@@ -46,7 +48,11 @@ test("piano dei test e livello «Continuità» sulla mappa", async ({ page }) =>
   const apps = await call(page.request, "GET", "/api/v1/architecture/applications");
   const pay = apps.items.find((a: { code: string }) => a.code === "PAY");
   const today = new Date().toISOString().slice(0, 10);
-  const tst = await call(page.request, "POST", "/api/v1/continuity/tests", { subject: pay.key, type: "tabletop", planned_on: today });
+  const tst = await call(page.request, "POST", "/api/v1/continuity/tests", {
+    subject: pay.key,
+    type: "tabletop",
+    planned_on: today,
+  });
   await page.goto(`/architettura/continuita/test?anno=${today.slice(0, 4)}`);
   await expect(page.getByRole("heading", { name: "Piano dei test" }).first()).toBeVisible();
   await expect(page.getByText(tst.key).first()).toBeVisible();
@@ -58,7 +64,12 @@ test("piano dei test e livello «Continuità» sulla mappa", async ({ page }) =>
 test("a 375 px: cosa manca, BIA e piano dei test senza scorrimento orizzontale", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await login(page, "admin");
-  for (const path of ["/architettura/continuita", "/architettura/continuita/bia", "/architettura/continuita/test", "/configurazione/continuita"]) {
+  for (const path of [
+    "/architettura/continuita",
+    "/architettura/continuita/bia",
+    "/architettura/continuita/test",
+    "/configurazione/continuita",
+  ]) {
     await page.goto(path);
     await expect(page.locator("main")).toBeVisible();
     await reteFerma(page);

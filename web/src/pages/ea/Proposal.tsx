@@ -19,7 +19,17 @@ export function useDiagramAction(diagram: DiagramView, version: number, reload: 
   });
 }
 type Action = ReturnType<typeof useDiagramAction>;
-export function RecordPanel({ d, action, dirty, edit }: { d: DiagramView; action: Action; dirty: boolean; edit: boolean }) {
+export function RecordPanel({
+  d,
+  action,
+  dirty,
+  edit,
+}: {
+  d: DiagramView;
+  action: Action;
+  dirty: boolean;
+  edit: boolean;
+}) {
   const t = useT(),
     [ref, setRef] = useState("");
   const blocked = dirty || action.isPending;
@@ -44,7 +54,9 @@ export function RecordPanel({ d, action, dirty, edit }: { d: DiagramView; action
                 <button
                   className="text-accent underline"
                   disabled={blocked}
-                  onClick={() => confirm(t("altro.regia.restoreHelp")) && action.mutate({ action: "restore", revision: r.version })}
+                  onClick={() =>
+                    confirm(t("altro.regia.restoreHelp")) && action.mutate({ action: "restore", revision: r.version })
+                  }
                 >
                   {t("altro.regia.restore")}
                 </button>
@@ -64,7 +76,11 @@ export function RecordPanel({ d, action, dirty, edit }: { d: DiagramView; action
             </Link>{" "}
             <small>{r.type}</small>{" "}
             {edit && (
-              <button className="text-muted underline" disabled={blocked} onClick={() => action.mutate({ action: "unlink", ref: r.key })}>
+              <button
+                className="text-muted underline"
+                disabled={blocked}
+                onClick={() => action.mutate({ action: "unlink", ref: r.key })}
+              >
                 {t("altro.regia.removeRef")}
               </button>
             )}
@@ -80,7 +96,13 @@ export function RecordPanel({ d, action, dirty, edit }: { d: DiagramView; action
           >
             <label className="flex flex-col gap-1">
               {t("altro.regia.refKey")}
-              <input required className="field" placeholder="DEM-12" value={ref} onChange={(e) => setRef(e.target.value)} />
+              <input
+                required
+                className="field"
+                placeholder="DEM-12"
+                value={ref}
+                onChange={(e) => setRef(e.target.value)}
+              />
             </label>
             <button className="btn mt-2" disabled={blocked}>
               {t("altro.regia.link")}
@@ -96,7 +118,12 @@ export function RecordPanel({ d, action, dirty, edit }: { d: DiagramView; action
 
 export function RelatedDiagrams({ refKey, via }: { refKey: string; via?: boolean }) {
   const t = useT();
-  const q = useQuery({ queryKey: ["ea", "related", refKey], queryFn: () => eaApi.relatedDiagrams(refKey), staleTime: 60000, retry: false });
+  const q = useQuery({
+    queryKey: ["ea", "related", refKey],
+    queryFn: () => eaApi.relatedDiagrams(refKey),
+    staleTime: 60000,
+    retry: false,
+  });
   if (!q.data?.items?.length) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 text-[13px]">
@@ -112,14 +139,16 @@ export function RelatedDiagrams({ refKey, via }: { refKey: string; via?: boolean
 // Cerca la prima casella libera attorno al centro anche dopo trascinamenti manuali.
 export function nextPosition(nodes: Pos[], center: Pos): Pos {
   if (!nodes.length) return { x: Math.round(center.x - 130), y: Math.round(center.y) };
-  if (nodes.length === 1 && Math.abs(center.x - 130 - nodes[0].x) < 2) return { x: Math.round(center.x + 130), y: Math.round(center.y) };
+  if (nodes.length === 1 && Math.abs(center.x - 130 - nodes[0].x) < 2)
+    return { x: Math.round(center.x + 130), y: Math.round(center.y) };
   for (let ring = 0; ; ring++) {
     for (let offset = 0; offset <= 2 * ring; offset++) {
       const row = offset % 2 === 0 ? offset / 2 : -Math.ceil(offset / 2);
       const col = ring - Math.abs(row);
       for (const x of col ? [col, -col] : [0]) {
         const candidate = { x: Math.round(center.x + x * 260), y: Math.round(center.y + row * 116) };
-        if (nodes.every((n) => Math.abs(n.x - candidate.x) >= 204 || Math.abs(n.y - candidate.y) >= 94)) return candidate;
+        if (nodes.every((n) => Math.abs(n.x - candidate.x) >= 204 || Math.abs(n.y - candidate.y) >= 94))
+          return candidate;
       }
     }
   }
@@ -148,7 +177,11 @@ export function Proposal({ layout: l, update, nodeData, center, selected, select
   const [code, setCode] = useState(""),
     [match, setMatch] = useState(""),
     [rel, setRel] = useState("");
-  const types = useQuery({ queryKey: ["ea", "relation-types"], queryFn: eaApi.relationTypes, enabled: edit && mode === "compare" });
+  const types = useQuery({
+    queryKey: ["ea", "relation-types"],
+    queryFn: eaApi.relationTypes,
+    enabled: edit && mode === "compare",
+  });
   useEffect(() => {
     setMatch("");
     setCode("");
@@ -190,7 +223,10 @@ export function Proposal({ layout: l, update, nodeData, center, selected, select
               const p = center(),
                 id = "p-" + crypto.randomUUID();
               const spot = nextPosition(l.nodes, p);
-              update((x) => ({ ...x, nodes: [...x.nodes, { id, ...spot, shape, title: title.trim(), group: group.trim() }] }));
+              update((x) => ({
+                ...x,
+                nodes: [...x.nodes, { id, ...spot, shape, title: title.trim(), group: group.trim() }],
+              }));
               setTitle("");
               select(id);
             }}
@@ -235,7 +271,10 @@ export function Proposal({ layout: l, update, nodeData, center, selected, select
                   value={sel.title}
                   maxLength={54}
                   onChange={(e) =>
-                    update((x) => ({ ...x, nodes: x.nodes.map((n) => (n.id === sel.id ? { ...n, title: e.target.value } : n)) }))
+                    update((x) => ({
+                      ...x,
+                      nodes: x.nodes.map((n) => (n.id === sel.id ? { ...n, title: e.target.value } : n)),
+                    }))
                   }
                 />
               </label>
@@ -246,7 +285,10 @@ export function Proposal({ layout: l, update, nodeData, center, selected, select
                   value={sel.group ?? ""}
                   maxLength={24}
                   onChange={(e) =>
-                    update((x) => ({ ...x, nodes: x.nodes.map((n) => (n.id === sel.id ? { ...n, group: e.target.value } : n)) }))
+                    update((x) => ({
+                      ...x,
+                      nodes: x.nodes.map((n) => (n.id === sel.id ? { ...n, group: e.target.value } : n)),
+                    }))
                   }
                 />
               </label>
@@ -271,7 +313,12 @@ export function Proposal({ layout: l, update, nodeData, center, selected, select
               setVerb("");
             }}
           >
-            <Select aria-label={t("altro.regia.from")} className="field" value={from} onChange={(e) => setFrom(e.target.value)}>
+            <Select
+              aria-label={t("altro.regia.from")}
+              className="field"
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+            >
               <option value="">{t("altro.regia.from")}</option>
               {names}
             </Select>
@@ -283,7 +330,12 @@ export function Proposal({ layout: l, update, nodeData, center, selected, select
               value={verb}
               onChange={(e) => setVerb(e.target.value)}
             />
-            <Select aria-label={t("altro.regia.to")} className="field" value={to} onChange={(e) => setTo(e.target.value)}>
+            <Select
+              aria-label={t("altro.regia.to")}
+              className="field"
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+            >
               <option value="">{t("altro.regia.to")}</option>
               {names}
             </Select>
@@ -305,7 +357,8 @@ export function Proposal({ layout: l, update, nodeData, center, selected, select
       ) : null}
       <b>{t("altro.regia.delta")}</b>
       <p className="m-0 text-muted">
-        {t("altro.regia.newNodes")} <strong>{proposals.length}</strong> · {t("altro.regia.newEdges")} <strong>{edges.length}</strong>
+        {t("altro.regia.newNodes")} <strong>{proposals.length}</strong> · {t("altro.regia.newEdges")}{" "}
+        <strong>{edges.length}</strong>
       </p>
       {proposals.map((n) => (
         <button
@@ -326,7 +379,12 @@ export function Proposal({ layout: l, update, nodeData, center, selected, select
           {sel?.shape === "application" && (
             <div className="flex flex-col gap-2 rounded border border-rule p-2">
               <b>{sel.title}</b>
-              <Select className="field" value={match} onChange={(e) => setMatch(e.target.value)} aria-label={t("altro.regia.exists")}>
+              <Select
+                className="field"
+                value={match}
+                onChange={(e) => setMatch(e.target.value)}
+                aria-label={t("altro.regia.exists")}
+              >
                 <option value="">{t("altro.regia.exists")}</option>
                 {[...nodeData.values()]
                   .filter((n) => n.type === "application" && !l.nodes.some((x) => x.id === n.id))
@@ -363,7 +421,12 @@ export function Proposal({ layout: l, update, nodeData, center, selected, select
             </div>
           )}
           {edges.some((e) => nodeData.has(e.source) && nodeData.has(e.target)) && (
-            <Select className="field" value={rel} aria-label={t("altro.regia.rel")} onChange={(e) => setRel(e.target.value)}>
+            <Select
+              className="field"
+              value={rel}
+              aria-label={t("altro.regia.rel")}
+              onChange={(e) => setRel(e.target.value)}
+            >
               <option value="">{t("altro.regia.rel")}</option>
               {types.data?.items
                 .filter((t) => !t.archived && t.category === "dependency")

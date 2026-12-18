@@ -19,7 +19,8 @@ export default {
   "tracciabilita.tipi": "{req} requirements · {work} work items",
   "tracciabilita.tab": "Traceability",
   "tracciabilita.title": "Traceability matrix",
-  "tracciabilita.intro": "Includes linked requests and work from each area. A missing test case alone does not mean verification is missing. Check the verification method for each requirement.",
+  "tracciabilita.intro":
+    "Includes linked requests and work from each area. A missing test case alone does not mean verification is missing. Check the verification method for each requirement.",
   "tracciabilita.soloNonCoperti": "Only without test cases",
   "tracciabilita.soloDifetti": "Only with open defects",
   "tracciabilita.scarica": "Download CSV",

@@ -6,11 +6,12 @@ export default {
   "notifiche.prefill": "Prefill from the template",
   "notifiche.prefill_busy": "Preparing the draft…",
   "notifiche.prefilled": {
-    one: "Draft prepared from the \"{name}\" template: {count} field still to write.",
-    other: "Draft prepared from the \"{name}\" template: {count} fields still to write.",
+    one: 'Draft prepared from the "{name}" template: {count} field still to write.',
+    other: 'Draft prepared from the "{name}" template: {count} fields still to write.',
   },
   "notifiche.recipient": "Recipient: {recipient}.",
-  "notifiche.check": "Check the fields marked \"da verificare\" and the references before sending: Regia does not send the notification.",
+  "notifiche.check":
+    'Check the fields marked "da verificare" and the references before sending: Regia does not send the notification.',
 
   // Voluntary notifications
   "notifiche.voluntary.title": "Voluntary notifications",
@@ -20,7 +21,8 @@ export default {
   "notifiche.voluntary.nis2_volontaria": "NIS2 · voluntary notification (Art. 30)",
   "notifiche.voluntary.create": "Prepare the voluntary notification",
   "notifiche.voluntary.mandatory": "The incident must already be notified under this regime.",
-  "notifiche.voluntary.regime_inactive": "The DORA regime is not active: the DORA scheme is switched off in the configuration.",
+  "notifiche.voluntary.regime_inactive":
+    "The DORA regime is not active: the DORA scheme is switched off in the configuration.",
   "notifiche.voluntary.exists": "Already created: see above.",
   "notifiche.voluntary.badge": "voluntary · no deadline",
 } satisfies Translation<typeof it>;

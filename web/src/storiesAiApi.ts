@@ -31,7 +31,14 @@ export type AIStoryProposals = {
   proposals: AIStoryProposal[];
 };
 
-export type AIStoryAccept = { id: string; title?: string; description?: string; criteria?: string; points?: number; no_points?: boolean };
+export type AIStoryAccept = {
+  id: string;
+  title?: string;
+  description?: string;
+  criteria?: string;
+  points?: number;
+  no_points?: boolean;
+};
 
 export type AIStoryDecided = {
   created: { id: string; story_id: string; story_key: string; title: string; edited: boolean }[];
@@ -45,5 +52,6 @@ const base = (epic: string) => `/work/elements/${q(epic)}/ai-stories`;
 export const storiesAiApi = {
   open: (epic: string) => call<AIStoryProposals>("GET", base(epic)),
   propose: (epic: string) => call<AIStoryProposals>("POST", base(epic)),
-  decide: (epic: string, d: { accept?: AIStoryAccept[]; discard?: string[] }) => call<AIStoryDecided>("POST", `${base(epic)}/decide`, d),
+  decide: (epic: string, d: { accept?: AIStoryAccept[]; discard?: string[] }) =>
+    call<AIStoryDecided>("POST", `${base(epic)}/decide`, d),
 };

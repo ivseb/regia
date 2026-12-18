@@ -13,10 +13,12 @@ export default {
   "agenda.nostraNota": "Note from whoever booked: {note}",
 
   "agenda.organo.prenotabile": "Bookable",
-  "agenda.organo.prenotabileAiuto": "The body publishes windows and whoever brings a project or a request books one. Booking puts the item on the agenda.",
+  "agenda.organo.prenotabileAiuto":
+    "The body publishes windows and whoever brings a project or a request books one. Booking puts the item on the agenda.",
   "agenda.organo.minuti": "Minutes per item",
   "agenda.organo.giorni": "Days for the outcome",
-  "agenda.organo.giorniAiuto": "After the meeting Regia proposes this date, in working days, for the promised outcome. The body can change it.",
+  "agenda.organo.giorniAiuto":
+    "After the meeting Regia proposes this date, in working days, for the promised outcome. The body can change it.",
 
   "agenda.finestre.titolo": "Windows of {body}",
   "agenda.finestre.libere": { one: "{count} free window", other: "{count} free windows" },
@@ -28,7 +30,8 @@ export default {
   "agenda.finestre.confermaAnnulla": "Cancel the window",
 
   "agenda.pubblica.titolo": "Publish windows",
-  "agenda.pubblica.aiuto": "One window per week, on the same day and at the same time. Each item gets {minutes} minutes. Publishing the same dates again creates no duplicates.",
+  "agenda.pubblica.aiuto":
+    "One window per week, on the same day and at the same time. Each item gets {minutes} minutes. Publishing the same dates again creates no duplicates.",
   "agenda.pubblica.dal": "Starting from",
   "agenda.pubblica.giorno": "Day of the week",
   "agenda.pubblica.ora": "Start time",
@@ -40,7 +43,8 @@ export default {
   "agenda.pubblica.fatto": "Windows published: {created}. Already there: {existing}.",
 
   "agenda.elemento.titolo": "Body agendas",
-  "agenda.elemento.aiuto": "Book a body's window to bring this item to it: the item joins the agenda with your note and attachments. After the meeting the body says when it will give the outcome.",
+  "agenda.elemento.aiuto":
+    "Book a body's window to bring this item to it: the item joins the agenda with your note and attachments. After the meeting the body says when it will give the outcome.",
   "agenda.elemento.prenota": "Book {body}",
   "agenda.elemento.nessunOrgano": "No body has a bookable agenda.",
   "agenda.elemento.prenotazioni": "Bookings",
@@ -62,7 +66,8 @@ export default {
   "agenda.prenota.nota": "Note for the body",
   "agenda.prenota.notaEsempio": "What you are asking the body, for example an opinion on the architecture",
   "agenda.prenota.allegati": "Attachments",
-  "agenda.prenota.allegatiAiuto": "Choose which of the item's attachments to make available to the meeting, or upload a new file.",
+  "agenda.prenota.allegatiAiuto":
+    "Choose which of the item's attachments to make available to the meeting, or upload a new file.",
   "agenda.prenota.nessunAllegato": "The item has no attachments yet.",
   "agenda.prenota.carica": "Upload an attachment",
   "agenda.prenota.caricamento": "Uploading…",

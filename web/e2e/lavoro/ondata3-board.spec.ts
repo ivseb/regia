@@ -12,7 +12,11 @@ async function nuovoTeam(req: Parameters<typeof call>[0], prefix: string) {
   return { team, space };
 }
 
-test("modello Kanban con anteprima, colonna a due fasi, spostamento e WIP superato", async ({ page, playwright, baseURL }) => {
+test("modello Kanban con anteprima, colonna a due fasi, spostamento e WIP superato", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const { team, space } = await nuovoTeam(req, "Team kanban");
   const anna = await memberId(req, "Anna Moretti");
@@ -74,18 +78,30 @@ test("modello Kanban con anteprima, colonna a due fasi, spostamento e WIP supera
   await expect(page.getByTestId("wip-superato")).toHaveCount(0);
   // La board sposta la card subito; il salvataggio può arrivare un attimo dopo, sotto carico:
   // il secondo spostamento parte solo a salvataggio fatto.
-  await expect.poll(async () => (await call(req, "GET", `/api/v1/elements/${bugs[0].key}`)).element.state).toBe("In corso");
+  await expect
+    .poll(async () => (await call(req, "GET", `/api/v1/elements/${bugs[0].key}`)).element.state)
+    .toBe("In corso");
   await page.getByRole("article", { name: new RegExp(`^${bugs[1].key} `) }).dragTo(doing);
   await expect(doing).toHaveAccessibleName("In corso: 2 elementi");
   await expect(page.getByTestId("wip-superato")).toContainText("Oltre il limite: 2 su 1");
   await req.dispose();
 });
 
-test("un team senza configurazione ha una colonna per fase; a 375 px niente scorrimento orizzontale", async ({ page, playwright, baseURL }) => {
+test("un team senza configurazione ha una colonna per fase; a 375 px niente scorrimento orizzontale", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const { team, space } = await nuovoTeam(req, "Team base");
   const board = await call(req, "GET", `/api/v1/work/spaces/${space}/board`);
-  expect(board.columns.map((c: { name: string }) => c.name)).toEqual(["Da fare", "In corso", "In revisione", "Da verificare", "Fatto"]);
+  expect(board.columns.map((c: { name: string }) => c.name)).toEqual([
+    "Da fare",
+    "In corso",
+    "In revisione",
+    "Da verificare",
+    "Fatto",
+  ]);
   expect(board.settings.custom).toBe(false);
   await req.dispose();
 

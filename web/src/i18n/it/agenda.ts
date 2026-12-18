@@ -14,10 +14,12 @@ export default {
   "agenda.nostraNota": "Nota di chi ha prenotato: {note}",
 
   "agenda.organo.prenotabile": "Prenotabile",
-  "agenda.organo.prenotabileAiuto": "L'organo pubblica delle finestre e chi porta un progetto o una richiesta ne prenota una. La prenotazione mette il punto all'ordine del giorno.",
+  "agenda.organo.prenotabileAiuto":
+    "L'organo pubblica delle finestre e chi porta un progetto o una richiesta ne prenota una. La prenotazione mette il punto all'ordine del giorno.",
   "agenda.organo.minuti": "Minuti per iniziativa",
   "agenda.organo.giorni": "Giorni per l'esito",
-  "agenda.organo.giorniAiuto": "Dopo la seduta Regia propone questa data, in giorni lavorativi, per l'esito promesso. L'organo la può cambiare.",
+  "agenda.organo.giorniAiuto":
+    "Dopo la seduta Regia propone questa data, in giorni lavorativi, per l'esito promesso. L'organo la può cambiare.",
 
   "agenda.finestre.titolo": "Finestre di {body}",
   "agenda.finestre.libere": { one: "{count} finestra libera", other: "{count} finestre libere" },
@@ -29,7 +31,8 @@ export default {
   "agenda.finestre.confermaAnnulla": "Annulla la finestra",
 
   "agenda.pubblica.titolo": "Pubblica finestre",
-  "agenda.pubblica.aiuto": "Una finestra per settimana, sullo stesso giorno e alla stessa ora. Ogni iniziativa ha {minutes} minuti. Ripubblicare le stesse date non duplica niente.",
+  "agenda.pubblica.aiuto":
+    "Una finestra per settimana, sullo stesso giorno e alla stessa ora. Ogni iniziativa ha {minutes} minuti. Ripubblicare le stesse date non duplica niente.",
   "agenda.pubblica.dal": "A partire dal",
   "agenda.pubblica.giorno": "Giorno della settimana",
   "agenda.pubblica.ora": "Ora di inizio",
@@ -41,7 +44,8 @@ export default {
   "agenda.pubblica.fatto": "Finestre pubblicate: {created}. Già presenti: {existing}.",
 
   "agenda.elemento.titolo": "Agenda degli organi",
-  "agenda.elemento.aiuto": "Prenota la finestra di un organo per portare qui l'iniziativa: il punto entra all'ordine del giorno con la tua nota e gli allegati. Dopo la seduta l'organo dice entro quando darà l'esito.",
+  "agenda.elemento.aiuto":
+    "Prenota la finestra di un organo per portare qui l'iniziativa: il punto entra all'ordine del giorno con la tua nota e gli allegati. Dopo la seduta l'organo dice entro quando darà l'esito.",
   "agenda.elemento.prenota": "Prenota {body}",
   "agenda.elemento.nessunOrgano": "Nessun organo ha un'agenda prenotabile.",
   "agenda.elemento.prenotazioni": "Prenotazioni",
@@ -63,7 +67,8 @@ export default {
   "agenda.prenota.nota": "Nota per l'organo",
   "agenda.prenota.notaEsempio": "Che cosa chiedi all'organo, per esempio il parere sull'architettura",
   "agenda.prenota.allegati": "Allegati",
-  "agenda.prenota.allegatiAiuto": "Scegli quali allegati dell'iniziativa mettere a disposizione della seduta, oppure carica un file nuovo.",
+  "agenda.prenota.allegatiAiuto":
+    "Scegli quali allegati dell'iniziativa mettere a disposizione della seduta, oppure carica un file nuovo.",
   "agenda.prenota.nessunAllegato": "L'iniziativa non ha ancora allegati.",
   "agenda.prenota.carica": "Carica un allegato",
   "agenda.prenota.caricamento": "Caricamento in corso…",
@@ -105,7 +110,8 @@ export default {
 
   "agenda.storia.book": "ha prenotato la finestra del {when} di {body}",
   "agenda.storia.cancel": "ha annullato la prenotazione della finestra del {when} di {body}",
-  "agenda.storia.removed": "Il punto è stato tolto dall'ordine del giorno di {body} del {when}: la prenotazione è annullata",
+  "agenda.storia.removed":
+    "Il punto è stato tolto dall'ordine del giorno di {body} del {when}: la prenotazione è annullata",
   "agenda.storia.promise": "{body} ha promesso l'esito entro il {date}",
   "agenda.storia.deliver": "{body} ha consegnato l'esito",
   "agenda.storia.deliverLate": "{body} ha consegnato l'esito in ritardo",

@@ -26,7 +26,7 @@ function slugOf(name: string): string {
 }
 
 /** Cambia organizzazione come fa il menu e porta dove indicato. */
-function useEnter(to: string, guide=false) {
+function useEnter(to: string, guide = false) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   return useMutation({
@@ -34,7 +34,7 @@ function useEnter(to: string, guide=false) {
     onSuccess: (m) => {
       qc.setQueryData(["me"], m);
       qc.resetQueries({ predicate: (q) => !(q.queryKey.length === 1 && q.queryKey[0] === "me") });
-      if(guide) navigate({to:"/configurazione/avvio",search:{tab:"guida"}});
+      if (guide) navigate({ to: "/configurazione/avvio", search: { tab: "guida" } });
       else navigate({ to: to as never });
     },
   });
@@ -43,14 +43,20 @@ function useEnter(to: string, guide=false) {
 export function OrganizationsPage() {
   const t = useT();
   const me = useMe();
-  const list = useQuery({ queryKey: ["platform-tenants"], queryFn: organizationsApi.list, enabled: !!me.data?.is_platform_admin });
+  const list = useQuery({
+    queryKey: ["platform-tenants"],
+    queryFn: organizationsApi.list,
+    enabled: !!me.data?.is_platform_admin,
+  });
   const [done, setDone] = useState<NewOrgResult | null>(null);
   return (
     <>
       <PageHeader path={t("organizzazioni.path")} title={t("organizzazioni.title")} />
       <div className="flex max-w-[860px] flex-col gap-6 px-4 pb-12 md:px-7">
         {me.data && !me.data.is_platform_admin ? (
-          <p role="alert" className="m-0 text-muted">{t("organizzazioni.riservato")}</p>
+          <p role="alert" className="m-0 text-muted">
+            {t("organizzazioni.riservato")}
+          </p>
         ) : (
           <>
             <p className="m-0 max-w-3xl text-muted">{t("organizzazioni.intro")}</p>
@@ -123,7 +129,9 @@ function Row({ org, member }: { org: OrgRow; member: boolean }) {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
-              <button type="submit" className="btn btn-primary" disabled={rename.isPending || !name.trim()}>{t("organizzazioni.rinomina.salva")}</button>
+              <button type="submit" className="btn btn-primary" disabled={rename.isPending || !name.trim()}>
+                {t("organizzazioni.rinomina.salva")}
+              </button>
               <button
                 type="button"
                 className="btn"
@@ -141,11 +149,16 @@ function Row({ org, member }: { org: OrgRow; member: boolean }) {
           )}
           <span className="font-mono text-[12px] text-muted">{org.slug}</span>
         </div>
-        <span className={`text-[12.5px] ${suspended ? "font-semibold text-fg" : "text-muted"}`} data-testid={`org-stato-${org.slug}`} aria-label={t("organizzazioni.stato.etichetta")}>
+        <span
+          className={`text-[12.5px] ${suspended ? "font-semibold text-fg" : "text-muted"}`}
+          data-testid={`org-stato-${org.slug}`}
+          aria-label={t("organizzazioni.stato.etichetta")}
+        >
           {suspended ? t("organizzazioni.stato.sospesa") : t("organizzazioni.stato.attiva")}
         </span>
         <span className="text-[12.5px] text-muted">
-          {LANGUAGES.find((l) => l.key === org.language)?.name} · {org.base_currency} · {t("organizzazioni.elenco.persone", { count: org.members })} · {date(org.created_at)}
+          {LANGUAGES.find((l) => l.key === org.language)?.name} · {org.base_currency} ·{" "}
+          {t("organizzazioni.elenco.persone", { count: org.members })} · {date(org.created_at)}
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -167,18 +180,32 @@ function Row({ org, member }: { org: OrgRow; member: boolean }) {
           <span className="text-[12.5px] text-muted">{t("organizzazioni.elenco.nonMembro")}</span>
         ) : null}
         {!editing && (
-          <button className="btn" onClick={() => setEditing(true)}>{t("organizzazioni.rinomina")}</button>
+          <button className="btn" onClick={() => setEditing(true)}>
+            {t("organizzazioni.rinomina")}
+          </button>
         )}
         {suspended ? (
-          <button className="btn" disabled={reactivate.isPending} onClick={() => reactivate.mutate()}>{t("organizzazioni.riattiva")}</button>
+          <button className="btn" disabled={reactivate.isPending} onClick={() => reactivate.mutate()}>
+            {t("organizzazioni.riattiva")}
+          </button>
         ) : current ? (
           <span className="text-[12.5px] text-muted">{t("organizzazioni.sospendi.stessa")}</span>
         ) : (
-          <ConfirmButton label={t("organizzazioni.sospendi")} confirm={t("organizzazioni.sospendi.sicuro")} danger pending={suspend.isPending} onConfirm={() => suspend.mutate()} />
+          <ConfirmButton
+            label={t("organizzazioni.sospendi")}
+            confirm={t("organizzazioni.sospendi.sicuro")}
+            danger
+            pending={suspend.isPending}
+            onConfirm={() => suspend.mutate()}
+          />
         )}
       </div>
-      {!suspended && !current && <span className="text-[12.5px] text-muted">{t("organizzazioni.sospendi.effetto")}</span>}
-      {!member && !suspended && <span className="text-[12.5px] text-muted">{t("organizzazioni.dUfficio.effetto")}</span>}
+      {!suspended && !current && (
+        <span className="text-[12.5px] text-muted">{t("organizzazioni.sospendi.effetto")}</span>
+      )}
+      {!member && !suspended && (
+        <span className="text-[12.5px] text-muted">{t("organizzazioni.dUfficio.effetto")}</span>
+      )}
       <ErrorNote error={rename.error ?? suspend.error ?? reactivate.error ?? enter.error ?? enterByAdmin.error} />
     </li>
   );
@@ -196,7 +223,14 @@ function CreateForm({ onDone }: { onDone: (r: NewOrgResult) => void }) {
   const [currency, setCurrency] = useState("EUR");
   const [adminEmail, setAdminEmail] = useState("");
   const create = useInvioUnico({
-    mutationFn: () => organizationsApi.create({ name, slug, language, base_currency: currency, admin_email: adminEmail.trim() || undefined }),
+    mutationFn: () =>
+      organizationsApi.create({
+        name,
+        slug,
+        language,
+        base_currency: currency,
+        admin_email: adminEmail.trim() || undefined,
+      }),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["platform-tenants"] });
       qc.invalidateQueries({ queryKey: ["me"] });
@@ -214,7 +248,9 @@ function CreateForm({ onDone }: { onDone: (r: NewOrgResult) => void }) {
     >
       <h2 className="m-0 text-[16px] font-bold">{t("organizzazioni.nuova.title")}</h2>
       <div className="flex flex-col gap-1.5">
-        <label htmlFor={ids[0]} className="label">{t("organizzazioni.nuova.nome")}</label>
+        <label htmlFor={ids[0]} className="label">
+          {t("organizzazioni.nuova.nome")}
+        </label>
         <input
           id={ids[0]}
           className="field"
@@ -228,7 +264,9 @@ function CreateForm({ onDone }: { onDone: (r: NewOrgResult) => void }) {
         />
       </div>
       <div className="flex flex-col gap-1.5">
-        <label htmlFor={ids[1]} className="label">{t("organizzazioni.nuova.slug")}</label>
+        <label htmlFor={ids[1]} className="label">
+          {t("organizzazioni.nuova.slug")}
+        </label>
         <input
           id={ids[1]}
           className="field font-mono"
@@ -244,22 +282,49 @@ function CreateForm({ onDone }: { onDone: (r: NewOrgResult) => void }) {
       </div>
       <div className="flex flex-wrap gap-4">
         <div className="flex min-w-[200px] flex-1 flex-col gap-1.5">
-          <label htmlFor={ids[2]} className="label">{t("organizzazioni.nuova.lingua")}</label>
-          <Select id={ids[2]} className="field" value={language} onChange={(e) => setLanguage(e.target.value as "it" | "en")}>
+          <label htmlFor={ids[2]} className="label">
+            {t("organizzazioni.nuova.lingua")}
+          </label>
+          <Select
+            id={ids[2]}
+            className="field"
+            value={language}
+            onChange={(e) => setLanguage(e.target.value as "it" | "en")}
+          >
             {LANGUAGES.map((l) => (
-              <option key={l.key} value={l.key} lang={l.key}>{l.name}</option>
+              <option key={l.key} value={l.key} lang={l.key}>
+                {l.name}
+              </option>
             ))}
           </Select>
           <span className="text-[12.5px] text-muted">{t("organizzazioni.nuova.linguaHelp")}</span>
         </div>
         <div className="flex min-w-[140px] flex-col gap-1.5">
-          <label htmlFor={ids[3]} className="label">{t("organizzazioni.nuova.valuta")}</label>
-          <input id={ids[3]} className="field font-mono uppercase" required maxLength={3} value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} />
+          <label htmlFor={ids[3]} className="label">
+            {t("organizzazioni.nuova.valuta")}
+          </label>
+          <input
+            id={ids[3]}
+            className="field font-mono uppercase"
+            required
+            maxLength={3}
+            value={currency}
+            onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+          />
         </div>
       </div>
       <div className="flex flex-col gap-1.5">
-        <label htmlFor={ids[4]} className="label">{t("organizzazioni.nuova.altroAdmin")}</label>
-        <input id={ids[4]} className="field" type="email" autoComplete="off" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} />
+        <label htmlFor={ids[4]} className="label">
+          {t("organizzazioni.nuova.altroAdmin")}
+        </label>
+        <input
+          id={ids[4]}
+          className="field"
+          type="email"
+          autoComplete="off"
+          value={adminEmail}
+          onChange={(e) => setAdminEmail(e.target.value)}
+        />
         <span className="text-[12.5px] text-muted">{t("organizzazioni.nuova.altroAdminHelp")}</span>
       </div>
       <ErrorNote error={create.error} />
@@ -274,19 +339,25 @@ function CreateForm({ onDone }: { onDone: (r: NewOrgResult) => void }) {
 
 function Done({ res, onAgain }: { res: NewOrgResult; onAgain: () => void }) {
   const t = useT();
-  const enter = useEnter("/configurazione/avvio",true);
+  const enter = useEnter("/configurazione/avvio", true);
   const enterPeople = useEnter("/configurazione/persone");
   const link = res.invite?.link;
   const href = link ? (link.url ?? `${window.location.origin}${link.path}`) : "";
   return (
-    <section className="flex flex-col gap-4 border border-rule p-4" aria-label={t("organizzazioni.fatto.title", { name: res.name })} data-testid="organizzazione-creata">
+    <section
+      className="flex flex-col gap-4 border border-rule p-4"
+      aria-label={t("organizzazioni.fatto.title", { name: res.name })}
+      data-testid="organizzazione-creata"
+    >
       <h2 className="m-0 text-[16px] font-bold">{t("organizzazioni.fatto.title", { name: res.name })}</h2>
       <p className="m-0">{t("organizzazioni.fatto.testo")}</p>
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary" disabled={enter.isPending} onClick={() => enter.mutate(res.tenant_id)}>
           {t("organizzazioni.entra")}
         </button>
-        <button className="btn" onClick={onAgain}>{t("organizzazioni.fatto.altra")}</button>
+        <button className="btn" onClick={onAgain}>
+          {t("organizzazioni.fatto.altra")}
+        </button>
       </div>
       <ErrorNote error={enter.error} />
       <div className="flex flex-col gap-2 border-t border-hair pt-3" data-testid="organizzazione-persone">
@@ -305,11 +376,27 @@ function Done({ res, onAgain }: { res: NewOrgResult; onAgain: () => void }) {
       </div>
       {res.invite && (
         <div className="flex flex-col gap-1.5 border-t border-hair pt-3" data-testid="organizzazione-invito">
-          <p className="m-0">{res.invite.emailed ? t("organizzazioni.invito.inviato", { email: res.invite.email }) : t("organizzazioni.invito.copia", { email: res.invite.email })}</p>
-          {link && <input className="field font-mono" readOnly aria-label={t("organizzazioni.invito.link")} value={href} onFocus={(e) => e.currentTarget.select()} />}
+          <p className="m-0">
+            {res.invite.emailed
+              ? t("organizzazioni.invito.inviato", { email: res.invite.email })
+              : t("organizzazioni.invito.copia", { email: res.invite.email })}
+          </p>
+          {link && (
+            <input
+              className="field font-mono"
+              readOnly
+              aria-label={t("organizzazioni.invito.link")}
+              value={href}
+              onFocus={(e) => e.currentTarget.select()}
+            />
+          )}
         </div>
       )}
-      {res.invite_error && <p role="alert" className="m-0 text-muted">{t("organizzazioni.invito.errore")}</p>}
+      {res.invite_error && (
+        <p role="alert" className="m-0 text-muted">
+          {t("organizzazioni.invito.errore")}
+        </p>
+      )}
     </section>
   );
 }

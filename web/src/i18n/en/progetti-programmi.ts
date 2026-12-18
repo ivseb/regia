@@ -8,7 +8,8 @@ export default {
   "progetti.programmi.title": "Programmes",
   "progetti.programmi.new": "New programme",
   "progetti.programmi.emptyTitle": "No programmes",
-  "progetti.programmi.emptyText": "A programme groups several projects with a common goal and shows their numbers together.",
+  "progetti.programmi.emptyText":
+    "A programme groups several projects with a common goal and shows their numbers together.",
   "progetti.programmi.form": "New programme",
   "progetti.programmi.name": "Programme name",
   "progetti.programmi.description": "Description (optional)",
@@ -26,7 +27,10 @@ export default {
   "progetti.programmi.lateCount": { one: "{count} late", other: "{count} late" },
   "progetti.programmi.onTime": "None",
   "progetti.programmi.loadError": "The list of programmes did not load.",
-  "progetti.programmi.overview.progressSub": { one: "{count} project in the programme", other: "{count} projects in the programme" },
+  "progetti.programmi.overview.progressSub": {
+    one: "{count} project in the programme",
+    other: "{count} projects in the programme",
+  },
   "progetti.programmi.overview.dates": "Forecast dates",
   "progetti.programmi.overview.baselineEnd": "End in baseline: {date}",
   "progetti.programmi.overview.claims": "Progress claims to accept",
@@ -48,7 +52,8 @@ export default {
   "progetti.programmi.table.noPm": "No PM",
   "progetti.programmi.table.onBaseline": "on track",
   "progetti.programmi.roadmap.title": "Project roadmap",
-  "progetti.programmi.roadmap.aria": "Roadmap: one row per project, with a bar from the start to the forecast end and the milestones",
+  "progetti.programmi.roadmap.aria":
+    "Roadmap: one row per project, with a bar from the start to the forecast end and the milestones",
   "progetti.programmi.roadmap.axis": "Months",
   "progetti.programmi.roadmap.today": "Today",
   "progetti.programmi.roadmap.noDates": "no dates",

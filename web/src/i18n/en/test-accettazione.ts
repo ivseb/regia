@@ -22,7 +22,8 @@ export default {
   "test.exit.title": "Exit criteria",
   "test.exit.intro": "When the cycle can be called finished. To ask for acceptance all of them must be met.",
   "test.exit.defaultsTitle": "Default exit criteria",
-  "test.exit.defaultsIntro": "For each cycle type, the values used to judge a cycle finished. A cycle can have its own criteria.",
+  "test.exit.defaultsIntro":
+    "For each cycle type, the values used to judge a cycle finished. A cycle can have its own criteria.",
   "test.exit.met": "All the criteria are met.",
   "test.exit.unmet": "Some criteria are not met.",
   "test.exit.metWithin": "The criteria are met within the tolerated thresholds.",
@@ -70,10 +71,15 @@ export default {
   "test.firma.back": "Back to the portal",
   "test.firma.loading": "Loading what you have to sign…",
   "test.firma.acceptance": "Acceptance of a test cycle",
-  "test.firma.acceptanceIntroClosed": "The team asks you to accept the acceptance test “{cycle}” of project {project}: testing is finished. If the result is fine for you, sign.",
-  "test.firma.acceptanceIntroOpen": "The team asks you to accept the acceptance test “{cycle}” of project {project}. Testing is still open: what you see is today's result.",
+  "test.firma.acceptanceIntroClosed":
+    "The team asks you to accept the acceptance test “{cycle}” of project {project}: testing is finished. If the result is fine for you, sign.",
+  "test.firma.acceptanceIntroOpen":
+    "The team asks you to accept the acceptance test “{cycle}” of project {project}. Testing is still open: what you see is today's result.",
   "test.firma.sum.title": "Before signing, look at these points:",
-  "test.firma.sum.allGood": { one: "The only test passed and there are no open defects.", other: "All {count} tests passed and there are no open defects." },
+  "test.firma.sum.allGood": {
+    one: "The only test passed and there are no open defects.",
+    other: "All {count} tests passed and there are no open defects.",
+  },
   "test.firma.sum.failed": { one: "1 test did not pass", other: "{count} tests did not pass" },
   "test.firma.sum.notRun": { one: "1 test was not run", other: "{count} tests were not run" },
   "test.firma.sum.grave": { one: "1 serious defect is still open", other: "{count} serious defects are still open" },
@@ -83,10 +89,14 @@ export default {
   "test.firma.asked": "{by} asked you, on {date}.",
   "test.firma.question": "Do you have a question before deciding?",
   "test.firma.questionTo": "Write to {email}",
-  "test.firma.changed": "The cycle data has changed since then (for example a case run again). To decide on the current data, reject with a reason and ask for a new request.",
-  "test.firma.ifSignAcc": "You accept the test: the project can move on towards the release. The team receives your signature.",
-  "test.firma.ifSignDoc": "You approve this version of the document: it becomes the one that counts. The author receives your signature.",
-  "test.firma.ifReject": "You do not accept: the team receives your note and must fix things before asking you again. Write the note to reject.",
+  "test.firma.changed":
+    "The cycle data has changed since then (for example a case run again). To decide on the current data, reject with a reason and ask for a new request.",
+  "test.firma.ifSignAcc":
+    "You accept the test: the project can move on towards the release. The team receives your signature.",
+  "test.firma.ifSignDoc":
+    "You approve this version of the document: it becomes the one that counts. The author receives your signature.",
+  "test.firma.ifReject":
+    "You do not accept: the team receives your note and must fix things before asking you again. Write the note to reject.",
   "test.firma.confirm.title": "Confirm",
   "test.firma.confirm.signAcc": "Do you confirm signing the acceptance? You cannot undo it from here.",
   "test.firma.confirm.signDoc": "Do you confirm approving this version? You cannot undo it from here.",
@@ -100,12 +110,14 @@ export default {
   "test.firma.decided.rejectedMine": "You rejected on {when}.",
   "test.firma.acceptanceIntroDecided": "Acceptance test “{cycle}” of project {project}.",
   "test.firma.documentIntroDecided": "Version {version} of “{title}”.",
-  "test.firma.atSign.summary": "When it was signed ({when}): {met} of {total} criteria met, {passed} of {cases} cases passed, open defects: {defects}.",
+  "test.firma.atSign.summary":
+    "When it was signed ({when}): {met} of {total} criteria met, {passed} of {cases} cases passed, open defects: {defects}.",
   "test.firma.atSign.none": "This decision predates the data snapshot: what you see below is today's result.",
   "test.firma.decided.skipped": "Your signature is no longer needed: the request is closed.",
   "test.firma.decided.note": "Note: {note}",
   "test.firma.document": "Document to approve",
-  "test.firma.documentIntro": "Read version {version} of “{title}” and decide. You only see this version, not the rest of the space.",
+  "test.firma.documentIntro":
+    "Read version {version} of “{title}” and decide. You only see this version, not the rest of the space.",
   "test.firma.docMeta": "Version {version}, by {author}.",
   "test.firma.cases": "Test cases",
   "test.firma.casesHint": "The latest result of each case in the cycle.",
@@ -138,7 +150,8 @@ export default {
   "test.sev.unknown": "Not stated",
 
   "test.gate.name": "Signed UAT",
-  "test.gate.help": "The release passes only if the application and version have an acceptance cycle signed by the business.",
+  "test.gate.help":
+    "The release passes only if the application and version have an acceptance cycle signed by the business.",
   "test.gate.kinds": "Cycles that count as acceptance",
 
   "test.storia.acceptance_requested": "asked for acceptance of cycle “{cycle}”",

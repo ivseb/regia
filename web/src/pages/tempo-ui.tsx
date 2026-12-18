@@ -27,7 +27,9 @@ export function TempoTabs({ active }: { active: "timesheet" | "report" | "team" 
         >
           {t(label)}
           {key === "timesheet" && toApprove > 0 && (
-            <span className="border border-flag px-1.5 text-[11.5px] font-semibold text-flag tabular">{t("lavoro.tempoui.toApprove", { count: toApprove })}</span>
+            <span className="border border-flag px-1.5 text-[11.5px] font-semibold text-flag tabular">
+              {t("lavoro.tempoui.toApprove", { count: toApprove })}
+            </span>
           )}
         </Link>
       ))}
@@ -41,9 +43,14 @@ export function LoadBar({ minutes, capacity, label }: { minutes: number; capacit
   return (
     <span className="flex items-center gap-2" aria-label={label}>
       <span className="relative block h-1.5 min-w-[48px] flex-1 bg-hair" aria-hidden="true">
-        <span className={`absolute inset-y-0 left-0 ${pct > 100 ? "bg-flag" : "bg-m-work"}`} style={{ width: `${Math.min(pct, 100)}%` }} />
+        <span
+          className={`absolute inset-y-0 left-0 ${pct > 100 ? "bg-flag" : "bg-m-work"}`}
+          style={{ width: `${Math.min(pct, 100)}%` }}
+        />
       </span>
-      <span className={`w-10 text-right font-mono text-[11.5px] tabular ${pct > 100 ? "text-flag" : "text-muted"}`}>{capacity > 0 ? `${Math.round(pct)}%` : "—"}</span>
+      <span className={`w-10 text-right font-mono text-[11.5px] tabular ${pct > 100 ? "text-flag" : "text-muted"}`}>
+        {capacity > 0 ? `${Math.round(pct)}%` : "—"}
+      </span>
     </span>
   );
 }

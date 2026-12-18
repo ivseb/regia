@@ -14,21 +14,42 @@ import {
 } from "../src/selectLogic.ts";
 
 const o = (value: string, label: string, extra: Partial<Opt> = {}): Opt => ({ value, label, ...extra });
-const people = [o("1", "Anna Moretti"), o("2", "Marco Rossi"), o("3", "Àlvaro Núñez"), o("4", "Rossana Bianchi", { detail: "richiedente" }), o("5", "Giulia Marchi")];
+const people = [
+  o("1", "Anna Moretti"),
+  o("2", "Marco Rossi"),
+  o("3", "Àlvaro Núñez"),
+  o("4", "Rossana Bianchi", { detail: "richiedente" }),
+  o("5", "Giulia Marchi"),
+];
 
 test("la ricerca ignora maiuscole e accenti e vuole tutte le parole", () => {
   assert.equal(fold("Àlvaro"), "alvaro");
-  assert.deepEqual(filterOpts(people, "alvaro").map((x) => x.value), ["3"]);
-  assert.deepEqual(filterOpts(people, "ross").map((x) => x.value), ["4", "2"]);
-  assert.deepEqual(filterOpts(people, "anna mor").map((x) => x.value), ["1"]);
-  assert.deepEqual(filterOpts(people, "moretti anna").map((x) => x.value), ["1"]);
+  assert.deepEqual(
+    filterOpts(people, "alvaro").map((x) => x.value),
+    ["3"],
+  );
+  assert.deepEqual(
+    filterOpts(people, "ross").map((x) => x.value),
+    ["4", "2"],
+  );
+  assert.deepEqual(
+    filterOpts(people, "anna mor").map((x) => x.value),
+    ["1"],
+  );
+  assert.deepEqual(
+    filterOpts(people, "moretti anna").map((x) => x.value),
+    ["1"],
+  );
   assert.deepEqual(filterOpts(people, "zzz"), []);
 });
 
 test("l'inizio della parola vale più del testo in mezzo; il dettaglio conta poco", () => {
   const r = filterOpts(people, "mar").map((x) => x.value);
   assert.deepEqual(r, ["2", "5"]); // Marco, Marchi: entrambe all'inizio; resta l'ordine di partenza
-  assert.deepEqual(filterOpts(people, "richiedente").map((x) => x.value), ["4"]);
+  assert.deepEqual(
+    filterOpts(people, "richiedente").map((x) => x.value),
+    ["4"],
+  );
 });
 
 test("senza ricerca: nessuno, io, recenti e attuale in cima, il resto dopo senza doppioni", () => {
@@ -41,23 +62,44 @@ test("senza ricerca: nessuno, io, recenti e attuale in cima, il resto dopo senza
     current: [o("3", "Àlvaro Núñez")],
     serverFiltered: true,
   });
-  assert.deepEqual(flatten(s).map((x) => x.value), ["", "2", "5", "3", "1", "4"]);
-  assert.deepEqual(s.map((x) => x.title), [undefined, undefined, "Recenti", "Attuale", "Tutti"]);
+  assert.deepEqual(
+    flatten(s).map((x) => x.value),
+    ["", "2", "5", "3", "1", "4"],
+  );
+  assert.deepEqual(
+    s.map((x) => x.title),
+    [undefined, undefined, "Recenti", "Attuale", "Tutti"],
+  );
 });
 
 test("con la ricerca restano solo le corrispondenze", () => {
   const s = buildSections({ opts: people, query: "gi", none: o("", "Nessuno"), me: o("2", "io") });
-  assert.deepEqual(flatten(s).map((x) => x.value), ["5"]);
+  assert.deepEqual(
+    flatten(s).map((x) => x.value),
+    ["5"],
+  );
 });
 
 test("scelta multipla: le voci già scelte non si ripropongono", () => {
   const s = buildSections({ opts: people, query: "", multiple: true, selected: ["1", "3"], me: o("1", "io") });
-  assert.deepEqual(flatten(s).map((x) => x.value), ["2", "4", "5"]);
+  assert.deepEqual(
+    flatten(s).map((x) => x.value),
+    ["2", "4", "5"],
+  );
 });
 
 test("i gruppi (optgroup) restano raggruppati", () => {
-  const s = buildSections({ opts: [o("a", "A", { group: "Gruppi" }), o("b", "B", { group: "Gruppi" }), o("c", "C", { group: "Persone" })], query: "" });
-  assert.deepEqual(s.map((x) => [x.title, x.opts.length]), [["Gruppi", 2], ["Persone", 1]]);
+  const s = buildSections({
+    opts: [o("a", "A", { group: "Gruppi" }), o("b", "B", { group: "Gruppi" }), o("c", "C", { group: "Persone" })],
+    query: "",
+  });
+  assert.deepEqual(
+    s.map((x) => [x.title, x.opts.length]),
+    [
+      ["Gruppi", 2],
+      ["Persone", 1],
+    ],
+  );
 });
 
 test("frecce, Home, End e Pagina saltano le voci disabilitate", () => {
@@ -92,5 +134,17 @@ test("recenti: in testa, senza doppioni, al massimo RECENT_MAX, e resistono a un
   mem.set("regia.selettore.recenti.rotto", "{non json");
   assert.deepEqual(loadRecents(store, "rotto"), []);
   assert.deepEqual(loadRecents(undefined, "x"), []);
-  assert.deepEqual(pushRecent({ getItem: () => null, setItem: () => { throw new Error("pieno"); } }, "x", "1"), ["1"]);
+  assert.deepEqual(
+    pushRecent(
+      {
+        getItem: () => null,
+        setItem: () => {
+          throw new Error("pieno");
+        },
+      },
+      "x",
+      "1",
+    ),
+    ["1"],
+  );
 });

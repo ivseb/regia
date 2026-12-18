@@ -69,10 +69,18 @@ export function whenText(w: When, f: Fmt): string {
     const tops = (f.context ?? []).map((r) => boundsOf(r.when, f.kind).lte).filter((x): x is number => x != null);
     // K10: «In tutti gli altri casi» solo se ci sono altri casi; con una regola sola vale sempre.
     const others = (f.context?.length ?? 0) > 1;
-    s = tops.length > 0 && !w.driver ? f.say("chi.approva.soglia.oltre", { v: boundText(Math.max(...tops), f) }) : others || w.driver ? f.say("chi.approva.soglia.altrimenti") : f.say("chi.approva.soglia.sempre");
+    s =
+      tops.length > 0 && !w.driver
+        ? f.say("chi.approva.soglia.oltre", { v: boundText(Math.max(...tops), f) })
+        : others || w.driver
+          ? f.say("chi.approva.soglia.altrimenti")
+          : f.say("chi.approva.soglia.sempre");
   }
   // K7: una regola appena creata non ha ancora né limiti né condizione: «Nuovo caso», non un titolo vuoto.
-  return [s, w.driver ? f.say("chi.approva.soglia.driver", { driver: w.driver }) : "", cond].filter(Boolean).join(" · ") || f.say("chi.approva.nuovoCaso");
+  return (
+    [s, w.driver ? f.say("chi.approva.soglia.driver", { driver: w.driver }) : "", cond].filter(Boolean).join(" · ") ||
+    f.say("chi.approva.nuovoCaso")
+  );
 }
 
 /**
@@ -83,7 +91,10 @@ export function thresholdLabel(rules: Rule[], i: number, f: Fmt): string {
   const w = rules[i].when;
   if (isCatchAll(w)) {
     if (rules.length === 1) return f.say("chi.approva.soglia.sempre");
-    const before = rules.slice(0, i).map((r) => boundsOf(r.when, f.kind).lte).filter((x): x is number => x != null);
+    const before = rules
+      .slice(0, i)
+      .map((r) => boundsOf(r.when, f.kind).lte)
+      .filter((x): x is number => x != null);
     if (before.length > 0) return f.say("chi.approva.soglia.oltre", { v: boundText(Math.max(...before), f) });
   }
   return whenText(w, { ...f, context: f.context ?? rules });
@@ -103,9 +114,12 @@ export function modeText(s: Step, names: string[], say: Say): string {
   if (names.length < 2 && !hasRole) return "";
   // Un ruolo solo ripeterebbe il nome scritto subito sopra («Sponsor» e «Devono firmare tutti: Sponsor»), ma può
   // essere coperto da più persone e «tutti / ne basta uno» conta ancora: la regola si scrive senza il nome (N28).
-  if (names.length === 1) return (s.mode ?? "all") === "any" ? say("chi.approva.modo.fraUnoRuolo") : say("chi.approva.modo.fraTuttiRuolo");
+  if (names.length === 1)
+    return (s.mode ?? "all") === "any" ? say("chi.approva.modo.fraUnoRuolo") : say("chi.approva.modo.fraTuttiRuolo");
   const list = names.join(say("chi.approva.e"));
-  return (s.mode ?? "all") === "any" ? say("chi.approva.modo.fraUno", { names: list }) : say("chi.approva.modo.fraTutti", { names: list });
+  return (s.mode ?? "all") === "any"
+    ? say("chi.approva.modo.fraUno", { names: list })
+    : say("chi.approva.modo.fraTutti", { names: list });
 }
 
 /** I passi in una riga: «Sponsor → PMO e Finanza → Comitato investimenti». */
@@ -126,13 +140,18 @@ const asStrings = (v: unknown): string[] => (Array.isArray(v) ? (v as string[]) 
 /** K9: «Il passo 2 (PMO) non ha nessuno su 12 documenti: …»; il rimedio dipende da cosa c'è nel passo. */
 export function stepWithoutPeopleText(p: Record<string, unknown>, say: Say): string {
   const kind = p.kind === "group" || p.kind === "body" ? p.kind : "member";
-  return say(`chi.approva.cambia.passoVuoto.${kind}`, { n: Number(p.step ?? 1), name: String(p.name ?? ""), count: Number(p.count ?? 0) });
+  return say(`chi.approva.cambia.passoVuoto.${kind}`, {
+    n: Number(p.step ?? 1),
+    name: String(p.name ?? ""),
+    count: Number(p.count ?? 0),
+  });
 }
 
 /** Dove si rimedia a un passo senza nessuno: il gruppo, l'organo o la persona. */
 export function stepWithoutPeopleLink(p: Record<string, unknown>): { to: string; search?: Record<string, string> } {
   const id = String(p.id ?? "");
-  if (p.kind === "group") return { to: "/configurazione/persone", search: { tab: "gruppi", ...(id ? { sel: id } : {}) } };
+  if (p.kind === "group")
+    return { to: "/configurazione/persone", search: { tab: "gruppi", ...(id ? { sel: id } : {}) } };
   if (p.kind === "body") return { to: "/governance" };
   return { to: "/configurazione/persone", search: { tab: "membri", ...(id ? { sel: id } : {}) } };
 }
@@ -149,10 +168,22 @@ export function changeText(c: PolicyChange, f: Fmt): string {
       return f.say("chi.approva.cambia.tolta", { soglia: whenText(asWhen(p.when), f), passi: line(p.steps) });
     case "threshold_changed":
       return p.steps_after !== undefined
-        ? f.say("chi.approva.cambia.sogliaPassi", { prima: whenText(asWhen(p.before), f), dopo: whenText(asWhen(p.after), f), passiPrima: line(p.steps_before), passiDopo: line(p.steps_after) })
-        : f.say("chi.approva.cambia.soglia", { prima: whenText(asWhen(p.before), f), dopo: whenText(asWhen(p.after), f) });
+        ? f.say("chi.approva.cambia.sogliaPassi", {
+            prima: whenText(asWhen(p.before), f),
+            dopo: whenText(asWhen(p.after), f),
+            passiPrima: line(p.steps_before),
+            passiDopo: line(p.steps_after),
+          })
+        : f.say("chi.approva.cambia.soglia", {
+            prima: whenText(asWhen(p.before), f),
+            dopo: whenText(asWhen(p.after), f),
+          });
     case "steps_changed":
-      return f.say("chi.approva.cambia.passi", { soglia: whenText(asWhen(p.when), f), prima: line(p.steps_before), dopo: line(p.steps_after) });
+      return f.say("chi.approva.cambia.passi", {
+        soglia: whenText(asWhen(p.when), f),
+        prima: line(p.steps_before),
+        dopo: line(p.steps_after),
+      });
     case "outcome_changed": {
       const o = p.outcome === "reject" ? "reject" : p.outcome === "defer" ? "defer" : "approve";
       return f.say(`chi.approva.cambia.esito.${o}`, { prima: phase(p.before), dopo: phase(p.after) });
@@ -164,11 +195,21 @@ export function changeText(c: PolicyChange, f: Fmt): string {
         ? f.say("chi.approva.cambia.scadenza", { prima: Number(p.before ?? 0), dopo: Number(p.after ?? 0) })
         : f.say("chi.approva.cambia.scadenzaTolta");
     case "role_missing_open":
-      return f.say("chi.approva.cambia.ruoloMancante", { role: String(p.role ?? ""), count: Number(p.count ?? 0), ...cosaDi(f, Number(p.count ?? 0)) });
+      return f.say("chi.approva.cambia.ruoloMancante", {
+        role: String(p.role ?? ""),
+        count: Number(p.count ?? 0),
+        ...cosaDi(f, Number(p.count ?? 0)),
+      });
     case "step_independence_changed":
-      return f.say(p.after ? "progetti.governance.reviewAdded" : "progetti.governance.reviewRemoved", { n: Number(p.step ?? 1), rule: whenText(asWhen(p.when), f) });
+      return f.say(p.after ? "progetti.governance.reviewAdded" : "progetti.governance.reviewRemoved", {
+        n: Number(p.step ?? 1),
+        rule: whenText(asWhen(p.when), f),
+      });
     case "step_mode_changed":
-      return f.say(p.after === "any" ? "chi.approva.cambia.modoUno" : "chi.approva.cambia.modoTutti", { n: Number(p.step ?? 1), names: asStrings(p.names).join(f.say("chi.approva.e")) });
+      return f.say(p.after === "any" ? "chi.approva.cambia.modoUno" : "chi.approva.cambia.modoTutti", {
+        n: Number(p.step ?? 1),
+        names: asStrings(p.names).join(f.say("chi.approva.e")),
+      });
     case "step_without_people":
       return stepWithoutPeopleText(p, f.say);
     default:
@@ -178,7 +219,14 @@ export function changeText(c: PolicyChange, f: Fmt): string {
 
 /** Una copia profonda delle regole (la bozza non tocca i dati letti). */
 export function copyRules(rules: Rule[]): Rule[] {
-  return rules.map((r) => ({ when: { ...r.when }, steps: r.steps.map((s) => ({ approvers: s.approvers.map((a) => ({ ...a })), ...(s.mode ? { mode: s.mode } : {}), ...(s.independent ? { independent: true } : {}) })) }));
+  return rules.map((r) => ({
+    when: { ...r.when },
+    steps: r.steps.map((s) => ({
+      approvers: s.approvers.map((a) => ({ ...a })),
+      ...(s.mode ? { mode: s.mode } : {}),
+      ...(s.independent ? { independent: true } : {}),
+    })),
+  }));
 }
 
 /**
@@ -202,7 +250,10 @@ export function addThreshold(rules: Rule[], f: Pick<Fmt, "kind" | "levels">): Ru
   const top = highest.length > 0 ? Math.max(...highest) : undefined;
   let v: number;
   if (f.kind === "risk") {
-    const next = f.levels?.map((l) => l.score).sort((a, b) => a - b).find((s) => top === undefined || s > top);
+    const next = f.levels
+      ?.map((l) => l.score)
+      .sort((a, b) => a - b)
+      .find((s) => top === undefined || s > top);
     v = next ?? (top ?? 0) + 1;
   } else {
     v = top ? top * 2 : 5_000_000;
@@ -214,7 +265,9 @@ export function addThreshold(rules: Rule[], f: Pick<Fmt, "kind" | "levels">): Ru
 
 /** La soglia con il confine cambiato (undefined lo toglie). */
 export function setBound(w: When, which: "lte" | "gt", kind: Thresholds, v: number | undefined): When {
-  const key = (kind === "risk" ? (which === "lte" ? "risk_lte" : "risk_gt") : which === "lte" ? "amount_lte" : "amount_gt") as keyof When;
+  const key = (
+    kind === "risk" ? (which === "lte" ? "risk_lte" : "risk_gt") : which === "lte" ? "amount_lte" : "amount_gt"
+  ) as keyof When;
   const out: When = { ...w };
   if (v === undefined || Number.isNaN(v)) delete out[key];
   else (out as Record<string, unknown>)[key] = v;
@@ -241,7 +294,11 @@ export function cleanRules(rules: Rule[]): Rule[] {
   return rules.map((r) => ({
     when: r.when.if !== undefined && r.when.if.trim() === "" ? omitIf(r.when) : r.when,
     steps: r.steps
-      .map((s) => ({ approvers: s.approvers.filter((a) => (a.role ?? a.body ?? a.group ?? a.member ?? "").trim() !== ""), ...(s.mode ? { mode: s.mode } : {}), ...(s.independent ? { independent: true } : {}) }))
+      .map((s) => ({
+        approvers: s.approvers.filter((a) => (a.role ?? a.body ?? a.group ?? a.member ?? "").trim() !== ""),
+        ...(s.mode ? { mode: s.mode } : {}),
+        ...(s.independent ? { independent: true } : {}),
+      }))
       .filter((s) => s.approvers.length > 0),
   }));
 }
@@ -285,7 +342,15 @@ export function addConditionRule(rules: Rule[]): Rule[] {
 
 // La regola è inserita prima dei casi generali. Le firme della regola di
 // chiusura vengono copiate nella bozza e restano modificabili.
-export const planPhaseNames = ["Requisiti", "Analisi funzionale", "Analisi tecnica", "Sviluppo", "Test e accettazione", "Deployment", "Verifiche post-deployment"];
+export const planPhaseNames = [
+  "Requisiti",
+  "Analisi funzionale",
+  "Analisi tecnica",
+  "Sviluppo",
+  "Test e accettazione",
+  "Deployment",
+  "Verifiche post-deployment",
+];
 export function addPhaseRule(rules: Rule[], phase: string): Rule[] {
   if (!planPhaseNames.includes(phase)) return rules;
   const next = addConditionRule(rules);

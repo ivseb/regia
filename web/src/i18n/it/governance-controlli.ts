@@ -8,7 +8,8 @@ export default {
   "governance.controlli.map_catalogs": "Apri i cataloghi",
   "governance.controlli.aligned": "Lo stato ufficiale coincide con la proposta.",
   "governance.controlli.annulla": "Annulla",
-  "governance.controlli.box_intro": "Il sistema calcola una proposta dai dati di Regia. Lo stato ufficiale cambia solo se un responsabile la conferma.",
+  "governance.controlli.box_intro":
+    "Il sistema calcola una proposta dai dati di Regia. Lo stato ufficiale cambia solo se un responsabile la conferma.",
   "governance.controlli.box_title": "Proposta del sistema",
   "governance.controlli.conferma": "Conferma",
   "governance.controlli.ctl_proposal": "Proposta del sistema: {state}",
@@ -42,7 +43,8 @@ export default {
     one: "Fatto: {count} requisito associato a {control}.",
     other: "Fatto: {count} requisiti associati a {control}.",
   },
-  "governance.controlli.map_intro": "Scegli a sinistra i requisiti senza controllo, a destra il controllo che li copre: l'associazione si applica in blocco e non toglie quelle che ci sono già.",
+  "governance.controlli.map_intro":
+    "Scegli a sinistra i requisiti senza controllo, a destra il controllo che li copre: l'associazione si applica in blocco e non toglie quelle che ci sono già.",
   "governance.controlli.map_missing_count": "{missing} su {total} senza controllo",
   "governance.controlli.map_next": "Avanti: scegli il controllo",
   "governance.controlli.map_none": "Ogni requisito delle normative abilitate ha almeno un controllo.",
@@ -63,7 +65,8 @@ export default {
   },
   "governance.controlli.map_suggested": "Suggeriti",
   "governance.controlli.map_title": "Mappatura guidata",
-  "governance.controlli.map_view_readonly": "Puoi guardare i suggerimenti, ma associare i requisiti spetta alla compliance.",
+  "governance.controlli.map_view_readonly":
+    "Puoi guardare i suggerimenti, ma associare i requisiti spetta alla compliance.",
   "governance.controlli.cov_full": "piena",
   "governance.controlli.cov_partial": "parziale",
   "governance.controlli.non_conferma": "Non confermare",
@@ -85,7 +88,8 @@ export default {
   "governance.controlli.reason_at_risk": "A rischio perché la condizione «a rischio se» è soddisfatta.",
   "governance.controlli.reason_effective": "Efficace perché la condizione «efficace se» è soddisfatta.",
   "governance.controlli.reason_none": "Nessuna regola: scegli i dati e la soglia che fanno calcolare la proposta.",
-  "governance.controlli.reason_not_assessed": "Non valutato: né «efficace se» né «a rischio se» sono soddisfatte con i dati di oggi.",
+  "governance.controlli.reason_not_assessed":
+    "Non valutato: né «efficace se» né «a rischio se» sono soddisfatte con i dati di oggi.",
   "governance.controlli.registra": "Registra la decisione",
   "governance.controlli.risk_cve_line": "{cve} · {severity} · {app} · eccezione n. {n}",
   "governance.controlli.risk_cves": "Vulnerabilità accettate collegate al rischio",
@@ -96,7 +100,8 @@ export default {
   },
   "governance.controlli.risk_expiry": "prossima scadenza {date}",
   "governance.controlli.risk_incidents": "Si è concretizzato in",
-  "governance.controlli.risk_no_controls": "Nessun controllo di trattamento collegato: collegane uno con la sua chiave nel campo qui sopra.",
+  "governance.controlli.risk_no_controls":
+    "Nessun controllo di trattamento collegato: collegane uno con la sua chiave nel campo qui sopra.",
   "governance.controlli.risk_not_operational": "non ancora in esercizio",
   "governance.controlli.risk_pending": "proposta in attesa: {state}",
   "governance.controlli.risk_title": "Controlli di trattamento",
@@ -105,7 +110,8 @@ export default {
   "governance.controlli.rule_define": "Definisci la regola",
   "governance.controlli.rule_edit": "Modifica la regola",
   "governance.controlli.rule_effective_when": "Efficace se",
-  "governance.controlli.rule_help": "Le condizioni usano i dati calcolati sul perimetro del controllo. «A rischio se» prevale su «efficace se».",
+  "governance.controlli.rule_help":
+    "Le condizioni usano i dati calcolati sul perimetro del controllo. «A rischio se» prevale su «efficace se».",
   "governance.controlli.rule_never": "mai",
   "governance.controlli.rule_name": "Nome della regola",
   "governance.controlli.rule_remove": "Togli la regola",

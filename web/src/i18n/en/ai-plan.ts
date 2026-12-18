@@ -15,7 +15,8 @@ export default {
   "ai.plan.none": "No phase",
   "ai.plan.from": "Earliest start",
   "ai.plan.goal": "Goal and constraints, optional",
-  "ai.plan.send": "I authorize sending the goal, summary, requirements and visible planning data to the organization’s model. Estimates are indicative.",
+  "ai.plan.send":
+    "I authorize sending the goal, summary, requirements and visible planning data to the organization’s model. Estimates are indicative.",
   "ai.plan.generate": "Generate suggestion",
   "ai.plan.recover": "Suggest recovery options",
   "ai.plan.voice": "Item to move",
@@ -50,11 +51,14 @@ export default {
   "ai.live.background": "AI analysis running",
   "ai.live.hint": "AI feature",
   "ai.live.guide": "Where to use AI",
-  "ai.live.explain": "The symbol identifies AI features. Review proposals before applying them. Availability depends on your permissions and organization settings.",
+  "ai.live.explain":
+    "The symbol identifies AI features. Review proposals before applying them. Availability depends on your permissions and organization settings.",
   "ai.live.demand": "Start requests from a document. Find impact suggestions in Analysis.",
-  "ai.live.projects": "Import a BR from New project. In Plan suggest activities or simulate a delay. Add revisions in Documents.",
-  "ai.live.work": "Open an epic for story suggestions. Open Tests in a story for test cases. Suggest regression coverage in a cycle.",
+  "ai.live.projects":
+    "Import a BR from New project. In Plan suggest activities or simulate a delay. Add revisions in Documents.",
+  "ai.live.work":
+    "Open an epic for story suggestions. Open Tests in a story for test cases. Suggest regression coverage in a cycle.",
   "ai.live.grc": "Suggest answers in reviews. Check for missing links in controls and evidence.",
   "ai.live.cards": "Summarize an item, identify decision gaps and prepare a draft in its details.",
-  "ai.live.wiki": "Enable personal wiki notes from your profile."
+  "ai.live.wiki": "Enable personal wiki notes from your profile.",
 } satisfies Translation<typeof it>;

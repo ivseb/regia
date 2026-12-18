@@ -10,7 +10,8 @@ export const quarterLabel = (q: string, t: TFn) => t("datiDomanda.quarter", { n:
 export function periodLabel(from: string | null | undefined, to: string | null | undefined, t: TFn): string {
   if (!from || !to) return "";
   if (from === to) return quarterLabel(from, t);
-  if (from.slice(0, 4) === to.slice(0, 4)) return t("datiDomanda.periodSameYear", { from: from.slice(6), to: to.slice(6), year: to.slice(0, 4) });
+  if (from.slice(0, 4) === to.slice(0, 4))
+    return t("datiDomanda.periodSameYear", { from: from.slice(6), to: to.slice(6), year: to.slice(0, 4) });
   return t("datiDomanda.periodRange", { from: quarterLabel(from, t), to: quarterLabel(to, t) });
 }
 

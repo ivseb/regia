@@ -15,7 +15,10 @@ import { fmtDate, loc } from "../../i18n/format";
 import { useT } from "../../i18n/react";
 import { ElencoVerifichePartenza } from "../change/ElencoVerifiche";
 
-const dayNames = () => Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(loc(), { weekday: "short" }).format(new Date(2024, 0, i + 1)));
+const dayNames = () =>
+  Array.from({ length: 7 }, (_, i) =>
+    new Intl.DateTimeFormat(loc(), { weekday: "short" }).format(new Date(2024, 0, i + 1)),
+  );
 const NO_WINDOW: CabWindow = { days: [1, 2, 3, 4, 5], from: "08:00", to: "18:00", timezone: "Europe/Rome" };
 
 export function ModelliStandardPage() {
@@ -47,11 +50,19 @@ export function ModelliStandardPage() {
         )}
         {list.isLoading && <Loading />}
         <ErrorNote error={list.error} />
-        {list.data && list.data.items.length === 0 && !creating && <EmptyState title={t("cab.modelli.vuoto.title")} text={t("cab.modelli.vuoto.text")} />}
+        {list.data && list.data.items.length === 0 && !creating && (
+          <EmptyState title={t("cab.modelli.vuoto.title")} text={t("cab.modelli.vuoto.text")} />
+        )}
         {list.data && list.data.items.length > 0 && (
           <ul className="m-0 flex list-none flex-col p-0" data-testid="elenco-modelli">
             {list.data.items.map((m) => (
-              <ModelloRiga key={m.id} m={m} open={open === m.key} onToggle={() => setOpen(open === m.key ? null : m.key)} canWrite={canWrite} />
+              <ModelloRiga
+                key={m.id}
+                m={m}
+                open={open === m.key}
+                onToggle={() => setOpen(open === m.key ? null : m.key)}
+                canWrite={canWrite}
+              />
             ))}
           </ul>
         )}
@@ -68,10 +79,24 @@ function Validita({ m }: { m: ChangeModel }) {
   return <span className={m.revoke_proposed_at ? "text-flag" : "text-muted"}>{m.why || t("cab.modelli.nonVale")}</span>;
 }
 
-function ModelloRiga({ m, open, onToggle, canWrite }: { m: ChangeModel; open: boolean; onToggle: () => void; canWrite: boolean }) {
+function ModelloRiga({
+  m,
+  open,
+  onToggle,
+  canWrite,
+}: {
+  m: ChangeModel;
+  open: boolean;
+  onToggle: () => void;
+  canWrite: boolean;
+}) {
   return (
     <li className="border-b border-hair" data-testid={`modello-${m.key}`}>
-      <button className="flex w-full flex-wrap items-baseline gap-x-3 gap-y-0.5 py-3 text-left" aria-expanded={open} onClick={onToggle}>
+      <button
+        className="flex w-full flex-wrap items-baseline gap-x-3 gap-y-0.5 py-3 text-left"
+        aria-expanded={open}
+        onClick={onToggle}
+      >
         <span className="font-mono text-[12.5px] text-accent">{m.key}</span>
         <span className="min-w-0 flex-1 font-semibold">{m.title}</span>
         <span className="border border-rule px-1.5 text-[12px]">{m.state}</span>
@@ -106,10 +131,19 @@ function ModelloDettaglio({ m, canWrite }: { m: ChangeModel; canWrite: boolean }
     setSample(String(m.sample_rate));
   }, [m.condition, m.window, m.valid_until, m.sample_rate]);
   const days = dayNames();
-  const dirty = condition !== m.condition || JSON.stringify(win) !== JSON.stringify(m.window) || until !== (m.valid_until ?? "") || sample !== String(m.sample_rate);
+  const dirty =
+    condition !== m.condition ||
+    JSON.stringify(win) !== JSON.stringify(m.window) ||
+    until !== (m.valid_until ?? "") ||
+    sample !== String(m.sample_rate);
   const save = useInvioUnico({
     mutationFn: () =>
-      cabApi.update(m.key, { condition, ...(win ? { window: win } : { clear_window: true }), valid_until: until, sample_rate: Number(sample) || 0 }),
+      cabApi.update(m.key, {
+        condition,
+        ...(win ? { window: win } : { clear_window: true }),
+        valid_until: until,
+        sample_rate: Number(sample) || 0,
+      }),
     onSuccess: refresh,
   });
   const ask = useInvioUnico({ mutationFn: () => api.transition(m.id, "In approvazione"), onSuccess: refresh });
@@ -140,7 +174,9 @@ function ModelloDettaglio({ m, canWrite }: { m: ChangeModel; canWrite: boolean }
       {m.description && <p className="m-0 text-muted">{m.description}</p>}
       {m.revoke_proposed_at && (
         <div className="flex flex-col gap-1 border border-flag p-3" role="status" data-testid="revoca-proposta">
-          <span className="font-semibold">{t("cab.modelli.revoca.proposta", { date: fmtDate(m.revoke_proposed_at) })}</span>
+          <span className="font-semibold">
+            {t("cab.modelli.revoca.proposta", { date: fmtDate(m.revoke_proposed_at) })}
+          </span>
           {m.revoke_reason && <span className="text-[13px]">{m.revoke_reason}</span>}
           <span className="text-[12.5px] text-muted">{t("cab.modelli.revoca.nota")}</span>
         </div>
@@ -166,7 +202,11 @@ function ModelloDettaglio({ m, canWrite }: { m: ChangeModel; canWrite: boolean }
           <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
             <legend className="label mb-1 p-0">{t("cab.modelli.finestra")}</legend>
             <label className="flex items-center gap-2 text-[13px]">
-              <input type="checkbox" checked={win !== null} onChange={(e) => setWin(e.target.checked ? NO_WINDOW : null)} />
+              <input
+                type="checkbox"
+                checked={win !== null}
+                onChange={(e) => setWin(e.target.checked ? NO_WINDOW : null)}
+              />
               {t("cab.modelli.finestraSolo")}
             </label>
             {win && (
@@ -180,7 +220,12 @@ function ModelloDettaglio({ m, canWrite }: { m: ChangeModel; canWrite: boolean }
                         type="button"
                         aria-pressed={on}
                         className={`border px-2 py-1 text-[12.5px] ${on ? "border-accent bg-sel font-semibold" : "border-hair"}`}
-                        onClick={() => setWin({ ...win, days: on ? win.days.filter((x) => x !== i + 1) : [...win.days, i + 1].sort() })}
+                        onClick={() =>
+                          setWin({
+                            ...win,
+                            days: on ? win.days.filter((x) => x !== i + 1) : [...win.days, i + 1].sort(),
+                          })
+                        }
                       >
                         {d}
                       </button>
@@ -189,9 +234,21 @@ function ModelloDettaglio({ m, canWrite }: { m: ChangeModel; canWrite: boolean }
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-[13px]">
                   {t("cab.modelli.dalle")}
-                  <input type="time" className="field w-28 py-1 font-mono" aria-label={t("cab.modelli.dalle")} value={win.from} onChange={(e) => setWin({ ...win, from: e.target.value })} />
+                  <input
+                    type="time"
+                    className="field w-28 py-1 font-mono"
+                    aria-label={t("cab.modelli.dalle")}
+                    value={win.from}
+                    onChange={(e) => setWin({ ...win, from: e.target.value })}
+                  />
                   {t("cab.modelli.alle")}
-                  <input type="time" className="field w-28 py-1 font-mono" aria-label={t("cab.modelli.alle")} value={win.to} onChange={(e) => setWin({ ...win, to: e.target.value })} />
+                  <input
+                    type="time"
+                    className="field w-28 py-1 font-mono"
+                    aria-label={t("cab.modelli.alle")}
+                    value={win.to}
+                    onChange={(e) => setWin({ ...win, to: e.target.value })}
+                  />
                   <span className="text-[12px] text-muted">{win.timezone}</span>
                 </div>
               </>
@@ -200,11 +257,23 @@ function ModelloDettaglio({ m, canWrite }: { m: ChangeModel; canWrite: boolean }
           <div className="flex flex-wrap items-end gap-4">
             <label className="flex flex-col gap-1">
               <span className="label">{t("cab.modelli.scadenza")}</span>
-              <input type="date" className="field w-auto font-mono" value={until} onChange={(e) => setUntil(e.target.value)} />
+              <input
+                type="date"
+                className="field w-auto font-mono"
+                value={until}
+                onChange={(e) => setUntil(e.target.value)}
+              />
             </label>
             <label className="flex flex-col gap-1">
               <span className="label">{t("cab.modelli.campione")}</span>
-              <input type="number" min={0} max={100} className="field w-24 font-mono" value={sample} onChange={(e) => setSample(e.target.value)} />
+              <input
+                type="number"
+                min={0}
+                max={100}
+                className="field w-24 font-mono"
+                value={sample}
+                onChange={(e) => setSample(e.target.value)}
+              />
             </label>
             <p className="m-0 basis-full text-[12px] text-muted">{t("cab.modelli.campioneAiuto")}</p>
           </div>
@@ -213,7 +282,13 @@ function ModelloDettaglio({ m, canWrite }: { m: ChangeModel; canWrite: boolean }
             <button className="btn" disabled={save.isPending || !dirty}>
               {t("cab.modelli.salva")}
             </button>
-            <button type="button" className="btn btn-primary" disabled={ask.isPending || dirty || !m.condition.trim()} onClick={() => ask.mutate()} data-testid="chiedi-approvazione">
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={ask.isPending || dirty || !m.condition.trim()}
+              onClick={() => ask.mutate()}
+              data-testid="chiedi-approvazione"
+            >
               {t("cab.modelli.chiedi")}
             </button>
             {dirty && <span className="text-[12.5px] text-muted">{t("cab.modelli.salvaPrima")}</span>}
@@ -258,7 +333,12 @@ function ModelloDettaglio({ m, canWrite }: { m: ChangeModel; canWrite: boolean }
         >
           <label className="flex flex-col gap-1">
             <span className="label">{t("cab.modelli.revoca.perche")}</span>
-            <textarea className="field min-h-16" required value={revokeWhy} onChange={(e) => setRevokeWhy(e.target.value)} />
+            <textarea
+              className="field min-h-16"
+              required
+              value={revokeWhy}
+              onChange={(e) => setRevokeWhy(e.target.value)}
+            />
           </label>
           <p className="m-0 text-[12.5px] text-muted">{t("cab.modelli.revoca.effetto")}</p>
           <div className="flex gap-2">
@@ -282,7 +362,12 @@ function ModelloDettaglio({ m, canWrite }: { m: ChangeModel; canWrite: boolean }
         >
           <label className="flex flex-col gap-1">
             <span className="label">{t("cab.modelli.riapriPerche")}</span>
-            <textarea className="field min-h-16" required value={reopenWhy} onChange={(e) => setReopenWhy(e.target.value)} />
+            <textarea
+              className="field min-h-16"
+              required
+              value={reopenWhy}
+              onChange={(e) => setReopenWhy(e.target.value)}
+            />
           </label>
           <p className="m-0 text-[12.5px] text-muted">{t("cab.modelli.riapriEffetto")}</p>
           <div className="flex gap-2">
@@ -304,7 +389,10 @@ function NuovoModello({ onDone, onCancel }: { onDone: (m: ChangeModel) => void; 
   const t = useT();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const create = useInvioUnico({ mutationFn: () => cabApi.create({ title: title.trim(), description: description.trim() }), onSuccess: onDone });
+  const create = useInvioUnico({
+    mutationFn: () => cabApi.create({ title: title.trim(), description: description.trim() }),
+    onSuccess: onDone,
+  });
   return (
     <form
       className="flex max-w-xl flex-col gap-3 border border-rule p-4"
@@ -317,7 +405,14 @@ function NuovoModello({ onDone, onCancel }: { onDone: (m: ChangeModel) => void; 
       <SectionTitle>{t("cab.modelli.nuovo")}</SectionTitle>
       <label className="flex flex-col gap-1">
         <span className="label">{t("cab.modelli.nome")}</span>
-        <input className="field" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("cab.modelli.nomeEsempio")} />
+        <input
+          className="field"
+          required
+          maxLength={200}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder={t("cab.modelli.nomeEsempio")}
+        />
       </label>
       <label className="flex flex-col gap-1">
         <span className="label">{t("cab.modelli.descrizione")}</span>

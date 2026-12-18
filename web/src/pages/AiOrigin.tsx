@@ -7,7 +7,11 @@ export function OriginBadge({ origin }: { origin?: string }) {
   const t = useT();
   if (origin !== "mcp") return null;
   return (
-    <span className="border border-rule px-1.5 text-[12px] whitespace-nowrap text-muted" title={t("ai.origin.mcpTitle")} data-testid="origine-mcp">
+    <span
+      className="border border-rule px-1.5 text-[12px] whitespace-nowrap text-muted"
+      title={t("ai.origin.mcpTitle")}
+      data-testid="origine-mcp"
+    >
       {t("ai.origin.mcp")}
     </span>
   );

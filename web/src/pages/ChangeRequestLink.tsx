@@ -48,15 +48,26 @@ export function ChangeRequestLink({ number, request, canLink, emptyText, classNa
       >
         <label className="flex min-w-[260px] flex-1 flex-col gap-1">
           <span className="label text-muted">{t("selettori.change.richiesta")}</span>
-          <EntitySelect kind="element" types={["business_request"]} memory="change-richiesta" value={pick} onChange={setPick} placeholder={t("selettori.change.cerca")} />
+          <EntitySelect
+            kind="element"
+            types={["business_request"]}
+            memory="change-richiesta"
+            value={pick}
+            onChange={setPick}
+            placeholder={t("selettori.change.cerca")}
+          />
         </label>
-        <button className="btn btn-primary" disabled={!pick || save.isPending}>{t("selettori.change.collega")}</button>
+        <button className="btn btn-primary" disabled={!pick || save.isPending}>
+          {t("selettori.change.collega")}
+        </button>
         {request && (
           <button type="button" className="btn" disabled={save.isPending} onClick={() => save.mutate("")}>
             {t("selettori.change.stacca")}
           </button>
         )}
-        <button type="button" className="btn" onClick={() => setEditing(false)}>{t("selettori.annulla")}</button>
+        <button type="button" className="btn" onClick={() => setEditing(false)}>
+          {t("selettori.annulla")}
+        </button>
         <span className="w-full text-[12px] text-muted">{t("selettori.change.aiuto")}</span>
         <ErrorNote error={save.error} />
       </form>
@@ -65,7 +76,10 @@ export function ChangeRequestLink({ number, request, canLink, emptyText, classNa
     <p className={`m-0 min-w-0 break-words ${className ?? ""}`}>
       {request ? (
         <>
-          <Link to="/e/$key" params={{ key: request.key }} className="font-mono">{request.key}</Link> {request.title}
+          <Link to="/e/$key" params={{ key: request.key }} className="font-mono">
+            {request.key}
+          </Link>{" "}
+          {request.title}
         </>
       ) : (
         <span className="text-muted">{emptyText ?? t("selettori.change.nessuna")}</span>
@@ -73,7 +87,12 @@ export function ChangeRequestLink({ number, request, canLink, emptyText, classNa
       {canLink && (
         <>
           {" "}
-          <button type="button" className="touch-44 text-[12.5px] text-accent underline" onClick={() => setEditing(true)} data-testid="apri-collega-change">
+          <button
+            type="button"
+            className="touch-44 text-[12.5px] text-accent underline"
+            onClick={() => setEditing(true)}
+            data-testid="apri-collega-change"
+          >
             {request ? t("selettori.change.cambia") : t("selettori.change.apri")}
           </button>
         </>

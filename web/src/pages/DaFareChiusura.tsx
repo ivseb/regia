@@ -14,7 +14,15 @@ import { useRefreshTodo, type DoneMsg } from "./DaFareParti";
 
 type Mode = null | "close" | "reply";
 
-export function CloseAskedActions({ it, onDone, open }: { it: TodoItem; onDone: (msg: DoneMsg) => void; open: React.ReactNode }) {
+export function CloseAskedActions({
+  it,
+  onDone,
+  open,
+}: {
+  it: TodoItem;
+  onDone: (msg: DoneMsg) => void;
+  open: React.ReactNode;
+}) {
   const t = useT();
   const refresh = useRefreshTodo();
   const [mode, setMode] = useState<Mode>(null);
@@ -31,11 +39,21 @@ export function CloseAskedActions({ it, onDone, open }: { it: TodoItem; onDone: 
     <div className="flex flex-col gap-2">
       <div role="group" className="flex flex-wrap items-center gap-2">
         {canClose && (
-          <button type="button" className="btn btn-primary touch-44" aria-expanded={mode === "close"} onClick={() => setMode(mode === "close" ? null : "close")}>
+          <button
+            type="button"
+            className="btn btn-primary touch-44"
+            aria-expanded={mode === "close"}
+            onClick={() => setMode(mode === "close" ? null : "close")}
+          >
             {t("ritiroRichiedente.todo.close")}
           </button>
         )}
-        <button type="button" className={`btn touch-44 ${canClose ? "" : "btn-primary"}`} aria-expanded={mode === "reply"} onClick={() => setMode(mode === "reply" ? null : "reply")}>
+        <button
+          type="button"
+          className={`btn touch-44 ${canClose ? "" : "btn-primary"}`}
+          aria-expanded={mode === "reply"}
+          onClick={() => setMode(mode === "reply" ? null : "reply")}
+        >
           {t("ritiroRichiedente.todo.reply")}
         </button>
         {open}
@@ -44,16 +62,26 @@ export function CloseAskedActions({ it, onDone, open }: { it: TodoItem; onDone: 
       {mode && (
         <form
           className="flex max-w-2xl flex-col gap-2 border-l-2 border-flag pl-3"
-          aria-label={t(mode === "close" ? "ritiroRichiedente.todo.closeTitle" : "ritiroRichiedente.todo.replyTitle", { key: it.key ?? "" })}
+          aria-label={t(mode === "close" ? "ritiroRichiedente.todo.closeTitle" : "ritiroRichiedente.todo.replyTitle", {
+            key: it.key ?? "",
+          })}
           onSubmit={(e) => {
             e.preventDefault();
             if (mode === "close" || note.trim()) m.mutate();
           }}
         >
-          <p className="m-0 text-[13px]">{t(mode === "close" ? "ritiroRichiedente.todo.closeWhat" : "ritiroRichiedente.todo.replyWhat")}</p>
+          <p className="m-0 text-[13px]">
+            {t(mode === "close" ? "ritiroRichiedente.todo.closeWhat" : "ritiroRichiedente.todo.replyWhat")}
+          </p>
           <label className="flex flex-col gap-1">
             <span className="label text-muted">{t("ritiroRichiedente.todo.note")}</span>
-            <textarea className="field min-h-16" required={mode === "reply"} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
+            <textarea
+              className="field min-h-16"
+              required={mode === "reply"}
+              maxLength={2000}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
           </label>
           <div className="flex flex-wrap gap-2">
             <button className="btn btn-primary touch-44" disabled={m.isPending || (mode === "reply" && !note.trim())}>
@@ -96,7 +124,12 @@ export function MeetingProposalActions({ it, onDone }: { it: TodoItem; onDone: (
     <div className="flex flex-col gap-2">
       <div role="group" className="flex flex-wrap items-center gap-2">
         {it.context_id ? (
-          <button type="button" className="btn btn-primary touch-44" disabled={add.isPending} onClick={() => add.mutate()}>
+          <button
+            type="button"
+            className="btn btn-primary touch-44"
+            disabled={add.isPending}
+            onClick={() => add.mutate()}
+          >
             {t("comitato.todo.add")}
           </button>
         ) : (
@@ -107,7 +140,12 @@ export function MeetingProposalActions({ it, onDone }: { it: TodoItem; onDone: (
             </Link>
           </>
         )}
-        <button type="button" className="btn touch-44" aria-expanded={declining} onClick={() => setDeclining(!declining)}>
+        <button
+          type="button"
+          className="btn touch-44"
+          aria-expanded={declining}
+          onClick={() => setDeclining(!declining)}
+        >
           {t("comitato.todo.decline")}
         </button>
       </div>
@@ -124,7 +162,13 @@ export function MeetingProposalActions({ it, onDone }: { it: TodoItem; onDone: (
           <p className="m-0 text-[13px]">{t("comitato.todo.declineWhat")}</p>
           <label className="flex flex-col gap-1">
             <span className="label text-muted">{t("comitato.todo.declineWhy")}</span>
-            <textarea className="field min-h-16" required maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
+            <textarea
+              className="field min-h-16"
+              required
+              maxLength={2000}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
           </label>
           <div className="flex flex-wrap gap-2">
             <button className="btn btn-primary touch-44" disabled={decline.isPending || !note.trim()}>

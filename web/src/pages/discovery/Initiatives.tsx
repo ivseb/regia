@@ -175,7 +175,16 @@ function Outcome({ d, l }: { d: Desk; l: Connection }) {
                 className="btn btn-primary"
                 disabled={d.busy}
                 onClick={() =>
-                  d.save({ action: "project", id: l.id, version: l.version, consent: true, project: l.confidential ? "" : project }, () => show(false))
+                  d.save(
+                    {
+                      action: "project",
+                      id: l.id,
+                      version: l.version,
+                      consent: true,
+                      project: l.confidential ? "" : project,
+                    },
+                    () => show(false),
+                  )
                 }
               >
                 {t("project")}

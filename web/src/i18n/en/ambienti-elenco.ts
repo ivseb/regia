@@ -14,7 +14,8 @@ export default {
   "ambienti.elenco.azioni": "Actions",
   "ambienti.elenco.senza_applicazione": "no application",
   "ambienti.elenco.modifica_nome": "Edit {service} in {environment}",
-  "ambienti.elenco.vuoto": "No installations yet. They come from the deployments pipelines declare, or are added from an application's “Services and releases” tab.",
+  "ambienti.elenco.vuoto":
+    "No installations yet. They come from the deployments pipelines declare, or are added from an application's “Services and releases” tab.",
   "ambienti.elenco.vuoto_filtri": "No installations match these filters.",
   "ambienti.elenco.troncato": "Showing the first {n}: narrow the list with the filters.",
 } satisfies Source;

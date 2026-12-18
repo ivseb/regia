@@ -6,7 +6,14 @@
  * Lo scorrimento verticale con cui la decisione si vede intera, il meno possibile e mai oltre il titolo.
  * Le misure sono quelle di getBoundingClientRect (relative alla finestra) più lo scorrimento attuale.
  */
-export function decisionScroll(p: { scrollY: number; viewport: number; titleTop: number; decisionTop: number; decisionBottom: number; margin?: number }): number {
+export function decisionScroll(p: {
+  scrollY: number;
+  viewport: number;
+  titleTop: number;
+  decisionTop: number;
+  decisionBottom: number;
+  margin?: number;
+}): number {
   const margin = p.margin ?? 16;
   // Già in vista tutta: non si muove nulla.
   if (p.decisionTop >= 0 && p.decisionBottom + margin <= p.viewport) return p.scrollY;

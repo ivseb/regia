@@ -8,7 +8,10 @@ test("decisione già in vista: non si scorre", () => {
 });
 
 test("decisione sotto: si scorre il minimo per vederla intera", () => {
-  assert.equal(decisionScroll({ scrollY: 0, viewport: 900, titleTop: 400, decisionTop: 1000, decisionBottom: 1100 }), 216);
+  assert.equal(
+    decisionScroll({ scrollY: 0, viewport: 900, titleTop: 400, decisionTop: 1000, decisionBottom: 1100 }),
+    216,
+  );
 });
 
 test("telefono: lo scorrimento si ferma prima di nascondere il titolo", () => {

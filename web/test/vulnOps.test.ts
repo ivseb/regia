@@ -2,7 +2,16 @@
 // nascosto, stato del tipo nel catalogo, SHA da approvare, limiti, dettagli tecnici. `pnpm test` (node:test).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { daApprovare, dettagli, doveSbloccare, gruppoStato, limitiNonValidi, pulsante, shaBreve, statoDelTipo } from "../src/vulnOps.ts";
+import {
+  daApprovare,
+  dettagli,
+  doveSbloccare,
+  gruppoStato,
+  limitiNonValidi,
+  pulsante,
+  shaBreve,
+  statoDelTipo,
+} from "../src/vulnOps.ts";
 
 test("gruppi degli stati: in corso, riuscite, fallite, fermate", () => {
   assert.equal(gruppoStato("checking"), "active");
@@ -53,7 +62,13 @@ test("stato del tipo nel catalogo: la migliore fra le azioni attive di quel tipo
 
 test("SHA da approvare: unici, con i servizi, senza gli approvati e senza gli errori", () => {
   const f = (service: string, sha: string, error = "") => ({ service, sha, error });
-  const files = [f("ordini", "aaa"), f("pagamenti", "bbb"), f("catalogo", "aaa"), f("rotto", "", "404"), f("vecchio", "ccc")];
+  const files = [
+    f("ordini", "aaa"),
+    f("pagamenti", "bbb"),
+    f("catalogo", "aaa"),
+    f("rotto", "", "404"),
+    f("vecchio", "ccc"),
+  ];
   assert.deepEqual(daApprovare(files, [{ sha: "ccc" }]), [
     { sha: "aaa", services: ["ordini", "catalogo"] },
     { sha: "bbb", services: ["pagamenti"] },
@@ -71,11 +86,22 @@ test("SHA breve: i primi 12 caratteri", () => {
 test("limiti: gli stessi intervalli del server", () => {
   assert.deepEqual(limitiNonValidi({ per_service_hour: 6, per_tenant_hour: 60, window_minutes: 30 }), []);
   assert.deepEqual(limitiNonValidi({ per_service_hour: 1, per_tenant_hour: 10000, window_minutes: 0 }), []);
-  assert.deepEqual(limitiNonValidi({ per_service_hour: 0, per_tenant_hour: 10001, window_minutes: 1441 }), ["per_service_hour", "per_tenant_hour", "window_minutes"]);
-  assert.deepEqual(limitiNonValidi({ per_service_hour: 2.5, per_tenant_hour: 60, window_minutes: -1 }), ["per_service_hour", "window_minutes"]);
+  assert.deepEqual(limitiNonValidi({ per_service_hour: 0, per_tenant_hour: 10001, window_minutes: 1441 }), [
+    "per_service_hour",
+    "per_tenant_hour",
+    "window_minutes",
+  ]);
+  assert.deepEqual(limitiNonValidi({ per_service_hour: 2.5, per_tenant_hour: 60, window_minutes: -1 }), [
+    "per_service_hour",
+    "window_minutes",
+  ]);
 });
 
 test("dettagli tecnici: solo le voci con un valore, nell'ordine dato", () => {
   const op = { engine: "github", sha: "abc", run_id: "", run_url: null, expected_ref: "regia/op-3", detail: undefined };
-  assert.deepEqual(dettagli(op, ["engine", "sha", "run_id", "expected_ref", "detail"]), [["engine", "github"], ["sha", "abc"], ["expected_ref", "regia/op-3"]]);
+  assert.deepEqual(dettagli(op, ["engine", "sha", "run_id", "expected_ref", "detail"]), [
+    ["engine", "github"],
+    ["sha", "abc"],
+    ["expected_ref", "regia/op-3"],
+  ]);
 });

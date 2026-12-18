@@ -7,7 +7,8 @@ import { login } from "../fixtures";
 test.use({ locale: "en-US" });
 
 // Parole dell'interfaccia italiana che in inglese non devono comparire (i dati demo non le usano come testo fisso).
-const ITALIANO = /\b(Annulla|Salva|Elimina|Nessun[ao]?|Nuov[ao]|Cerca|Chiudi|Apri|Importa|Spazi|Impostazioni|Modifica|Architettura|Configurazione|Crea|Aggiungi|Esporta|Conferma|Torna)\b/;
+const ITALIANO =
+  /\b(Annulla|Salva|Elimina|Nessun[ao]?|Nuov[ao]|Cerca|Chiudi|Apri|Importa|Spazi|Impostazioni|Modifica|Architettura|Configurazione|Crea|Aggiungi|Esporta|Conferma|Torna)\b/;
 
 async function senzaItaliano(page: Page, dove: string) {
   const testo = await page.locator("body").innerText();

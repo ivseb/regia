@@ -8,7 +8,8 @@ export default {
   "lavoro.cabina.ranking": "Ranking and cut line",
   "lavoro.cabina.roadmap": "Roadmap with the cut line",
   "lavoro.cabina.capacity": "Team capacity",
-  "lavoro.cabina.capacityHelp": "Load of the requests above the line plus the rest of the plan, against each team's weekly capacity. Tap a team to see who occupies it.",
+  "lavoro.cabina.capacityHelp":
+    "Load of the requests above the line plus the rest of the plan, against each team's weekly capacity. Tap a team to see who occupies it.",
   "lavoro.cabina.scenarios": "Scenarios",
   "lavoro.cabina.outBadge": "Below the cut",
   "lavoro.cabina.csv": "Export CSV",
@@ -20,7 +21,8 @@ export default {
   "lavoro.cabina.plafond": "Fiscal-year budget {name}: {envelope} · approved {allocated} · remaining {residual}",
   "lavoro.cabina.src.allocation": "Remaining allocation of {unit}, {period}: {amount}.",
   "lavoro.cabina.src.fiscalYear": "Budget of fiscal year {name}, linked to Finance.",
-  "lavoro.cabina.src.plafond": "Starting from the remaining budget of fiscal year {name} ({amount}): the Portfolio isn't linked to Finance yet.",
+  "lavoro.cabina.src.plafond":
+    "Starting from the remaining budget of fiscal year {name} ({amount}): the Portfolio isn't linked to Finance yet.",
   "lavoro.cabina.src.manual": "Value set by hand.",
   "lavoro.cabina.src.simulation": "Simulation: the saved budget doesn't change.",
   "lavoro.cabina.src.none": "No budget: type one or link a fiscal year in Finance.",

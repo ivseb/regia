@@ -73,7 +73,14 @@ function walk(n: Node, on: Set<string>): string {
   if (n.nodeType === 3) return (n.nodeValue ?? "").replace(/ /g, " ").replace(/​/g, "");
   if (!(n instanceof HTMLElement)) return "";
   const tag = n.tagName;
-  const mark = tag === "STRONG" || tag === "B" ? "**" : tag === "EM" || tag === "I" ? "*" : tag === "S" || tag === "STRIKE" || tag === "DEL" ? "~~" : "";
+  const mark =
+    tag === "STRONG" || tag === "B"
+      ? "**"
+      : tag === "EM" || tag === "I"
+        ? "*"
+        : tag === "S" || tag === "STRIKE" || tag === "DEL"
+          ? "~~"
+          : "";
   if (tag === "BR") return "\n";
   if (tag === "CODE") return wrap("`", n.textContent?.replace(/​/g, "") ?? "");
   const nextOn = mark && !on.has(mark) ? new Set(on).add(mark) : on;
@@ -90,7 +97,10 @@ function walk(n: Node, on: Set<string>): string {
 
 /** Markdown in linea del contenuto di un elemento (o di un frammento). */
 export function readInline(root: Node): string {
-  return [...root.childNodes].map((c) => walk(c, new Set())).join("").replace(/\n+$/, "");
+  return [...root.childNodes]
+    .map((c) => walk(c, new Set()))
+    .join("")
+    .replace(/\n+$/, "");
 }
 
 /** Numero di caratteri di testo dall'inizio dell'elemento al punto indicato. */

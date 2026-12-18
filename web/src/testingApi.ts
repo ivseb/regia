@@ -28,7 +28,15 @@ export type CaseBrief = {
   last_run_at: string | null;
 };
 
-export type Cover = { id: string; key: string; title: string; type: string; type_name: string; state: string; state_category: string };
+export type Cover = {
+  id: string;
+  key: string;
+  title: string;
+  type: string;
+  type_name: string;
+  state: string;
+  state_category: string;
+};
 
 export type CaseView = CaseBrief & {
   space_key: string;
@@ -46,10 +54,25 @@ export type CaseView = CaseBrief & {
   can: { edit: boolean };
 };
 
-export type CaseVersion = { version: number; preconditions: string; steps: Step[]; created_by: string; created_at: string };
+export type CaseVersion = {
+  version: number;
+  preconditions: string;
+  steps: Step[];
+  created_by: string;
+  created_at: string;
+};
 
 export type Plan = { space: TestSpace; folders: Folder[]; items: CaseBrief[]; total: number; can: Can };
-export type PlanFilter = { space: string; folder?: string; deep?: boolean; q?: string; kind?: string; state?: string; limit?: number; offset?: number };
+export type PlanFilter = {
+  space: string;
+  folder?: string;
+  deep?: boolean;
+  q?: string;
+  kind?: string;
+  state?: string;
+  limit?: number;
+  offset?: number;
+};
 
 export type CaseInput = {
   space: string;
@@ -77,7 +100,12 @@ export type CaseUpdate = {
 };
 
 export type CoveredCase = CaseBrief & { via: Cover | null };
-export type Coverage = { element: Cover; cases: CoveredCase[]; summary: { cases: number; passed: number; failed: number; not_run: number }; can: Can };
+export type Coverage = {
+  element: Cover;
+  cases: CoveredCase[];
+  summary: { cases: number; passed: number; failed: number; not_run: number };
+  can: Can;
+};
 
 // Casi di test proposti dall'AI per una story (funzione «casi_test»).
 export type AICaseProposal = {
@@ -92,7 +120,14 @@ export type AICaseProposal = {
   origin?: "regia" | "mcp";
   created_at: string;
 };
-export type AICaseProposals = { story: string; story_id: string; space_key: string; existing?: number; skipped?: number; proposals: AICaseProposal[] };
+export type AICaseProposals = {
+  story: string;
+  story_id: string;
+  space_key: string;
+  existing?: number;
+  skipped?: number;
+  proposals: AICaseProposal[];
+};
 // Regressione per rischio di un ciclo (funzione «regressione», AI facoltativa).
 export type RiskReason = {
   kind: "changed" | "files" | "failed" | "bugs" | "dependent" | "application";
@@ -117,7 +152,14 @@ export type RegressionProposal = {
   status: string;
   created_at: string;
 };
-export type ServiceChanges = { service_id: string; service: string; basis: "release" | "unreleased"; from: string | null; to: string; commits: number };
+export type ServiceChanges = {
+  service_id: string;
+  service: string;
+  basis: "release" | "unreleased";
+  from: string | null;
+  to: string;
+  commits: number;
+};
 export type RegressionView = {
   proposals: RegressionProposal[];
   ai_ready: boolean;
@@ -128,10 +170,21 @@ export type RegressionView = {
   files?: number;
   dependents?: number;
 };
-export type RegressionDecided = { added: string[]; failed: { id: string; case_key: string; error: string }[]; discarded: number; proposals: RegressionProposal[] };
+export type RegressionDecided = {
+  added: string[];
+  failed: { id: string; case_key: string; error: string }[];
+  discarded: number;
+  proposals: RegressionProposal[];
+};
 
 export type AICaseAccept = { id: string; title?: string; preconditions?: string; steps?: Step[] };
-export type AICaseDecision = { element: string; space?: string; folder_id?: string; accept?: AICaseAccept[]; discard?: string[] };
+export type AICaseDecision = {
+  element: string;
+  space?: string;
+  folder_id?: string;
+  accept?: AICaseAccept[];
+  discard?: string[];
+};
 export type AICaseDecided = {
   created: { id: string; case_id: string; case_key: string; title: string; edited: boolean }[];
   failed: { id: string; title: string; error: string }[];
@@ -139,7 +192,15 @@ export type AICaseDecided = {
   proposals: AICaseProposal[];
 };
 
-export type Counts = { planned: number; passed: number; failed: number; blocked: number; not_completed: number; no_run: number; na: number };
+export type Counts = {
+  planned: number;
+  passed: number;
+  failed: number;
+  blocked: number;
+  not_completed: number;
+  no_run: number;
+  na: number;
+};
 export type CycleBrief = {
   id: string;
   name: string;
@@ -158,7 +219,14 @@ export type CycleBrief = {
   project: Ref | null;
   acceptance_status: AcceptanceStatus;
 };
-export const CYCLE_KINDS = ["sistema", "integrazione", "accettazione", "regressione", "prestazioni", "sicurezza"] as const;
+export const CYCLE_KINDS = [
+  "sistema",
+  "integrazione",
+  "accettazione",
+  "regressione",
+  "prestazioni",
+  "sicurezza",
+] as const;
 export type CycleKind = (typeof CYCLE_KINDS)[number];
 export type AcceptanceStatus = "none" | "requested" | "signed" | "rejected";
 export type DefectLimits = { critical?: number; high?: number; medium?: number };
@@ -170,7 +238,15 @@ export type ExitCriteria = {
   max_open_defects?: DefectLimits;
   requirements_covered?: boolean;
 };
-export type ExitLine = { key: string; want: number; got: number; total: number; ok: boolean; items: string[]; text: string };
+export type ExitLine = {
+  key: string;
+  want: number;
+  got: number;
+  total: number;
+  ok: boolean;
+  items: string[];
+  text: string;
+};
 export type ExitResult = { met: boolean; kind: string; criteria: ExitCriteria; lines: ExitLine[] };
 export type AcceptanceView = {
   status: AcceptanceStatus;
@@ -203,7 +279,16 @@ export type CycleItem = {
   defects: number;
   folder_path: string;
 };
-export type DefectBrief = { id: string; key: string; summary: string; status: string; open: boolean; severity: string; url: string; element_key: string | null };
+export type DefectBrief = {
+  id: string;
+  key: string;
+  summary: string;
+  status: string;
+  open: boolean;
+  severity: string;
+  url: string;
+  element_key: string | null;
+};
 export type CycleView = CycleBrief & {
   description: string;
   items: CycleItem[];
@@ -231,14 +316,29 @@ export type CycleInput = Partial<{
   project: string;
   exit_criteria: ExitCriteria;
 }>;
-export type CycleFilter = { application?: string; status?: string; mine?: boolean; q?: string; kind?: string; project?: string };
+export type CycleFilter = {
+  application?: string;
+  status?: string;
+  mine?: boolean;
+  q?: string;
+  kind?: string;
+  project?: string;
+};
 
 /** Ciò che si firma dal passo: il riepilogo del ciclo di accettazione o la versione di un documento controllato. */
 export type AcceptanceReview = {
   cycle: CycleBrief;
   project: Ref;
   exit: ExitResult;
-  cases: { key: string; title: string; status: Outcome; defects: number; revision?: number; library_revision?: number; case_state?: string }[];
+  cases: {
+    key: string;
+    title: string;
+    status: Outcome;
+    defects: number;
+    revision?: number;
+    library_revision?: number;
+    case_state?: string;
+  }[];
   defects: { key: string; summary: string; severity: string }[];
   matrix: { rows: TraceRow[]; kinds: string[]; total: number; shown: number; uncovered: number };
   status: AcceptanceStatus;
@@ -247,12 +347,24 @@ export type AcceptanceReview = {
   snapshot_at?: string;
   changed?: boolean;
 };
-export type PageToSign = { key: string; title: string; space: string; version: number; author: string; note: string; created_at: string; body: string; stage: string };
+export type PageToSign = {
+  key: string;
+  title: string;
+  space: string;
+  version: number;
+  author: string;
+  note: string;
+  created_at: string;
+  body: string;
+  stage: string;
+};
 /** La decisione già presa sul passo (C23): la pagina la mostra invece dei pulsanti. */
 export type StepDecided = { outcome: string; by: string; at: string; note: string; mine?: boolean };
-export type StepSign = ({ kind: "test_acceptance"; review: AcceptanceReview } | { kind: "page"; page: PageToSign }) & { decided?: StepDecided | null;
+export type StepSign = ({ kind: "test_acceptance"; review: AcceptanceReview } | { kind: "page"; page: PageToSign }) & {
+  decided?: StepDecided | null;
   /** Chi ha chiesto la firma, per fargli una domanda prima di decidere (C20). */
-  asked?: { by: string; email?: string; at: string } | null };
+  asked?: { by: string; email?: string; at: string } | null;
+};
 
 export type TraceRow = {
   source_key?: string;
@@ -267,11 +379,33 @@ export type TraceRow = {
   open_defects: Ref[];
   covered: boolean;
 };
-export type TraceMatrix = { truncated: boolean; project: Ref; kinds: string[]; rows: TraceRow[]; summary: { total: number; uncovered: number; with_defects: number } };
+export type TraceMatrix = {
+  truncated: boolean;
+  project: Ref;
+  kinds: string[];
+  rows: TraceRow[];
+  summary: { total: number; uncovered: number; with_defects: number };
+};
 
 export type StepStatus = "passed" | "failed" | "blocked" | "na" | "no_run";
-export type RunStep = { position: number; action: string; expected: string; data: string; status: StepStatus; actual: string; bug: Ref | null; executed_at: string | null };
-export type CycleRef = { id: string; name: string; version: string; environment: string; change_number: string; application: string };
+export type RunStep = {
+  position: number;
+  action: string;
+  expected: string;
+  data: string;
+  status: StepStatus;
+  actual: string;
+  bug: Ref | null;
+  executed_at: string | null;
+};
+export type CycleRef = {
+  id: string;
+  name: string;
+  version: string;
+  environment: string;
+  change_number: string;
+  application: string;
+};
 export type RunView = {
   variant?: string;
   id: string;
@@ -313,8 +447,20 @@ export type MyItem = CycleItem & { cycle: CycleRef };
 
 export type AttachmentLink = { name: string; size: number; url: string };
 
-export type ImportOptions = { history_from?: string; runs: boolean; run_steps: boolean; defects: boolean; users: Record<string, string> };
-export type ImportInput = { integration: string; project: string; space?: string; application?: string; options: ImportOptions };
+export type ImportOptions = {
+  history_from?: string;
+  runs: boolean;
+  run_steps: boolean;
+  defects: boolean;
+  users: Record<string, string>;
+};
+export type ImportInput = {
+  integration: string;
+  project: string;
+  space?: string;
+  application?: string;
+  options: ImportOptions;
+};
 export type ImportView = {
   id: string;
   integration_id: string;
@@ -361,8 +507,10 @@ export const testingApi = {
   setup: () => call<{ ready: true }>("POST", `${B}/setup`),
   spaces: () => call<{ items: TestSpace[] }>("GET", `${B}/spaces`),
   plan: (f: PlanFilter) => call<Plan>("GET", `${B}/plan${qs(f)}`),
-  createFolder: (space: string, name: string, parent_id?: string | null) => call<Folder>("POST", `${B}/folders`, { space, name, parent_id: parent_id ?? null }),
-  updateFolder: (id: string, patch: { name?: string; parent_id?: string; position?: number }) => call<Folder>("PUT", `${B}/folders/${q(id)}`, patch),
+  createFolder: (space: string, name: string, parent_id?: string | null) =>
+    call<Folder>("POST", `${B}/folders`, { space, name, parent_id: parent_id ?? null }),
+  updateFolder: (id: string, patch: { name?: string; parent_id?: string; position?: number }) =>
+    call<Folder>("PUT", `${B}/folders/${q(id)}`, patch),
   deleteFolder: (id: string) => call<void>("DELETE", `${B}/folders/${q(id)}`),
   createCase: (c: CaseInput) => call<CaseView>("POST", `${B}/cases`, c),
   getCase: (ref: string) => call<CaseView>("GET", `${B}/cases/${q(ref)}`),
@@ -376,7 +524,8 @@ export const testingApi = {
   aiDecide: (d: AICaseDecision) => call<AICaseDecided>("POST", `${B}/ai/proposals/decide`, d),
   regressionOpen: (cycle: string) => call<RegressionView>("GET", `${B}/cycles/${q(cycle)}/regression`),
   regressionPropose: (cycle: string) => call<RegressionView>("POST", `${B}/cycles/${q(cycle)}/regression`),
-  regressionDecide: (cycle: string, d: { accept?: string[]; discard?: string[] }) => call<RegressionDecided>("POST", `${B}/cycles/${q(cycle)}/regression/decide`, d),
+  regressionDecide: (cycle: string, d: { accept?: string[]; discard?: string[] }) =>
+    call<RegressionDecided>("POST", `${B}/cycles/${q(cycle)}/regression/decide`, d),
   caseRuns: (ref: string) => call<{ items: CaseRun[] }>("GET", `${B}/cases/${q(ref)}/runs`),
 
   cycles: (f: CycleFilter = {}) => call<{ items: CycleBrief[] }>("GET", `${B}/cycles${qs(f)}`),
@@ -386,32 +535,49 @@ export const testingApi = {
   requestAcceptance: (id: string) => call<CycleView>("POST", `${B}/cycles/${q(id)}/acceptance`),
   stepSign: (step: string) => call<StepSign>("GET", `/approvals/steps/${q(step)}/firma`),
   traceability: (project: string, f: { uncovered?: boolean; defects?: boolean } = {}) =>
-    call<TraceMatrix>("GET", `/projects/${q(project)}/traceability${qs({ uncovered: f.uncovered, defects: f.defects })}`),
+    call<TraceMatrix>(
+      "GET",
+      `/projects/${q(project)}/traceability${qs({ uncovered: f.uncovered, defects: f.defects })}`,
+    ),
   traceabilityCsv: (project: string) => `/api/v1/projects/${q(project)}/traceability.csv`,
-  planCases: (id: string, p: { from_cycle?: string; variants?: string[]; cases?: string[]; folder?: string; deep?: boolean; assignee?: string }) =>
-    call<{ added: number; skipped: number }>("POST", `${B}/cycles/${q(id)}/items`, p),
+  planCases: (
+    id: string,
+    p: {
+      from_cycle?: string;
+      variants?: string[];
+      cases?: string[];
+      folder?: string;
+      deep?: boolean;
+      assignee?: string;
+    },
+  ) => call<{ added: number; skipped: number }>("POST", `${B}/cycles/${q(id)}/items`, p),
   assignItem: (id: string, assignee: string) => call<void>("PUT", `${B}/items/${q(id)}`, { assignee }),
   removeItem: (id: string) => call<void>("DELETE", `${B}/items/${q(id)}`),
   startRun: (itemId: string) => call<RunView>("POST", `${B}/items/${q(itemId)}/runs`),
   mine: () => call<{ items: MyItem[] }>("GET", `${B}/mine`),
   run: (id: string) => call<RunView>("GET", `${B}/runs/${q(id)}`),
-  recordStep: (id: string, n: number, s: { status?: StepStatus; actual?: string }) => call<RunView>("PUT", `${B}/runs/${q(id)}/steps/${n}`, s),
+  recordStep: (id: string, n: number, s: { status?: StepStatus; actual?: string }) =>
+    call<RunView>("PUT", `${B}/runs/${q(id)}/steps/${n}`, s),
   bugFromStep: (id: string, n: number, b: { space?: string; title?: string; priority?: string; notes?: string }) =>
     call<RunView>("POST", `${B}/runs/${q(id)}/steps/${n}/bug`, b),
   /** Collega al passo un bug che c'è già (anche a esecuzione conclusa). */
   linkBug: (id: string, n: number, bug: string) => call<RunView>("PUT", `${B}/runs/${q(id)}/steps/${n}/bug`, { bug }),
   /** Stacca dal passo il bug collegato. */
   unlinkBug: (id: string, n: number) => call<RunView>("DELETE", `${B}/runs/${q(id)}/steps/${n}/bug`),
-  finishRun: (id: string, f: { status?: string; notes?: string } = {}) => call<RunView>("POST", `${B}/runs/${q(id)}/finish`, f),
+  finishRun: (id: string, f: { status?: string; notes?: string } = {}) =>
+    call<RunView>("POST", `${B}/runs/${q(id)}/finish`, f),
   abortRun: (id: string) => call<void>("DELETE", `${B}/runs/${q(id)}`),
   settings: () => call<TestSettings>("GET", `${B}/settings`),
-  saveSettings: (p: { source?: TestSource; junit_space?: string; exit_defaults?: Record<string, ExitCriteria> }) => call<TestSettings>("PUT", `${B}/settings`, p),
-  setAppSource: (app: string, source: TestSource | "") => call<TestSettings>("PUT", `${B}/settings/applications/${q(app)}`, { source }),
+  saveSettings: (p: { source?: TestSource; junit_space?: string; exit_defaults?: Record<string, ExitCriteria> }) =>
+    call<TestSettings>("PUT", `${B}/settings`, p),
+  setAppSource: (app: string, source: TestSource | "") =>
+    call<TestSettings>("PUT", `${B}/settings/applications/${q(app)}`, { source }),
   imports: () => call<{ items: ImportView[] }>("GET", `${B}/alm-imports`),
   importSources: () => call<{ items: ImportSource[] }>("GET", `${B}/alm-imports/sources`),
   importPreview: (i: ImportInput) => call<ImportPreview>("POST", `${B}/alm-imports/preview`, i),
   startImport: (i: ImportInput) => call<ImportView>("POST", `${B}/alm-imports`, i),
-  importAction: (id: string, action: "cancel" | "retry" | "rollback") => call<ImportView>("POST", `${B}/alm-imports/${q(id)}/${action}`),
+  importAction: (id: string, action: "cancel" | "retry" | "rollback") =>
+    call<ImportView>("POST", `${B}/alm-imports/${q(id)}/${action}`),
 };
 
 export { executedPct } from "./pages/test/contesto";
@@ -455,5 +621,7 @@ export function folderPathOf(id: string | null, byId: Map<string, Folder>): stri
 
 /** Passi da salvare: senza le righe del tutto vuote. */
 export function cleanSteps(steps: Step[]): Step[] {
-  return steps.map((s) => ({ action: s.action.trim(), expected: s.expected.trim(), data: s.data.trim() })).filter((s) => s.action || s.expected || s.data);
+  return steps
+    .map((s) => ({ action: s.action.trim(), expected: s.expected.trim(), data: s.data.trim() }))
+    .filter((s) => s.action || s.expected || s.data);
 }

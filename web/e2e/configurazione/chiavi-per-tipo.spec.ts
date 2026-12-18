@@ -8,20 +8,39 @@ import { apiAs, call, login, mostraTutteDaFare, uniq } from "../fixtures";
 
 type Detail = { element: { key: string; title: string }; previous_keys?: string[] };
 
-test("un work package nasce WP-n e un impatto IMP-n; progetto e richiesta tengono la chiave dello spazio", async ({ page, playwright, baseURL }) => {
+test("un work package nasce WP-n e un impatto IMP-n; progetto e richiesta tengono la chiave dello spazio", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const project = await call<{ key: string }>(req, "POST", "/api/v1/projects", { title: uniq("Chiavi per tipo"), template: "agile", no_phases: true });
+  const project = await call<{ key: string }>(req, "POST", "/api/v1/projects", {
+    title: uniq("Chiavi per tipo"),
+    template: "agile",
+    no_phases: true,
+  });
   expect(project.key).toMatch(/^PRJ-\d+$/);
   const wpTitle = uniq("Pacchetto con la sua chiave");
   const wp = await call<{ id: string; key: string }>(req, "POST", `/api/v1/projects/${project.key}/items`, {
-    kind: "work_package", title: wpTitle, delivery_mode: "waterfall", start: "2031-03-01", end: "2031-04-30",
+    kind: "work_package",
+    title: wpTitle,
+    delivery_mode: "waterfall",
+    start: "2031-03-01",
+    end: "2031-04-30",
   });
   expect(wp.key).toMatch(/^WP-\d+$/);
 
-  const app = await call<{ id: string }>(req, "POST", "/api/v1/architecture/applications", { name: uniq("Applicazione chiavi") });
-  const br = await call<{ key: string }>(req, "POST", "/api/v1/demand/requests", { title: uniq("Richiesta con impatto") });
+  const app = await call<{ id: string }>(req, "POST", "/api/v1/architecture/applications", {
+    name: uniq("Applicazione chiavi"),
+  });
+  const br = await call<{ key: string }>(req, "POST", "/api/v1/demand/requests", {
+    title: uniq("Richiesta con impatto"),
+  });
   expect(br.key).toMatch(/^DEM-\d+$/);
-  const imp = await call<{ key: string }>(req, "POST", `/api/v1/demand/requests/${br.key}/impacts`, { application_id: app.id, estimate_effort_days: 3 });
+  const imp = await call<{ key: string }>(req, "POST", `/api/v1/demand/requests/${br.key}/impacts`, {
+    application_id: app.id,
+    estimate_effort_days: 3,
+  });
   expect(imp.key).toMatch(/^IMP-\d+$/);
   await req.dispose();
 
@@ -35,9 +54,17 @@ test("un work package nasce WP-n e un impatto IMP-n; progetto e richiesta tengon
   await expect(page.locator("header").getByText(imp.key, { exact: true }).first()).toBeVisible();
 });
 
-test("un indirizzo con la chiave di prima porta alla chiave nuova e la sostituisce", async ({ page, playwright, baseURL }) => {
+test("un indirizzo con la chiave di prima porta alla chiave nuova e la sostituisce", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const wps = await call<{ items: { key: string }[] }>(req, "GET", `/api/v1/elements?q=${encodeURIComponent("tipo: work_package")}`);
+  const wps = await call<{ items: { key: string }[] }>(
+    req,
+    "GET",
+    `/api/v1/elements?q=${encodeURIComponent("tipo: work_package")}`,
+  );
   let found: Detail | undefined;
   for (const it of wps.items) {
     const d = await call<Detail>(req, "GET", `/api/v1/elements/${it.key}`);

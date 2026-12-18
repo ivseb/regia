@@ -8,10 +8,13 @@ export default {
   "deroghe.nav.scadenze": "Scadenze",
   "deroghe.nav.classi": "Deroghe ed eccezioni",
   "deroghe.indice.classi.t": "Classi di deroga",
-  "deroghe.indice.classi.d": "Quanto dura una deroga o un'eccezione, quante volte si rinnova, con quanto preavviso e chi la decide.",
-  "deroghe.indice.classi.k": "deroghe eccezioni classi durata massima rinnovi preavviso piano di rimedio ratifica politica",
+  "deroghe.indice.classi.d":
+    "Quanto dura una deroga o un'eccezione, quante volte si rinnova, con quanto preavviso e chi la decide.",
+  "deroghe.indice.classi.k":
+    "deroghe eccezioni classi durata massima rinnovi preavviso piano di rimedio ratifica politica",
   "deroghe.indice.scadenze.t": "Scadenze di deroghe ed eccezioni",
-  "deroghe.indice.scadenze.d": "Tutte le deroghe, le eccezioni, i piani di rimedio e le loro tappe in un elenco solo, per data.",
+  "deroghe.indice.scadenze.d":
+    "Tutte le deroghe, le eccezioni, i piani di rimedio e le loro tappe in un elenco solo, per data.",
   "deroghe.indice.scadenze.k": "scadenze deroghe eccezioni piani rimedio tappe rinnovo revoca ritardo",
   "deroghe.todo.open": "Apri le scadenze",
 
@@ -31,7 +34,8 @@ export default {
 
   "deroghe.scadenze.path": "Rischi e conformità · Scadenze",
   "deroghe.scadenze.title": "Scadenze",
-  "deroghe.scadenze.intro": "Deroghe, eccezioni, piani di rimedio e tappe in un elenco solo, per mese. Da qui si rinnova, si revoca o si segna una tappa come fatta.",
+  "deroghe.scadenze.intro":
+    "Deroghe, eccezioni, piani di rimedio e tappe in un elenco solo, per mese. Da qui si rinnova, si revoca o si segna una tappa come fatta.",
   "deroghe.scadenze.filters": "Filtri delle scadenze",
   "deroghe.scadenze.f.kind": "Tipo",
   "deroghe.scadenze.f.all": "Tutti",
@@ -64,7 +68,8 @@ export default {
 
   "deroghe.classi.path": "Configurazione · Deroghe ed eccezioni",
   "deroghe.classi.title": "Deroghe ed eccezioni",
-  "deroghe.classi.intro": "Ogni classe dice quanto dura una deroga, un'eccezione o un piano di rimedio, quante volte si rinnova, con quanto preavviso e chi la decide. Senza classe valgono i limiti generali e i rinnovi sono senza limite.",
+  "deroghe.classi.intro":
+    "Ogni classe dice quanto dura una deroga, un'eccezione o un piano di rimedio, quante volte si rinnova, con quanto preavviso e chi la decide. Senza classe valgono i limiti generali e i rinnovi sono senza limite.",
   "deroghe.classi.emptyTitle": "Nessuna classe",
   "deroghe.classi.emptyText": "Aggiungi una classe per fissare durata e rinnovi massimi.",
   "deroghe.classi.summary": "fino a {days} giorni, {renewals} rinnovi, preavviso {notice} giorni",
@@ -73,7 +78,8 @@ export default {
   "deroghe.classi.save": "Salva la classe",
   "deroghe.classi.f.name": "Nome",
   "deroghe.classi.f.key": "Chiave",
-  "deroghe.classi.f.keyHint": "Lettere minuscole, cifre e trattini bassi; la usi in «Chi approva» come classe_deroga. Non si cambia dopo.",
+  "deroghe.classi.f.keyHint":
+    "Lettere minuscole, cifre e trattini bassi; la usi in «Chi approva» come classe_deroga. Non si cambia dopo.",
   "deroghe.classi.f.appliesTo": "Si applica a",
   "deroghe.classi.f.condition": "Quando vale",
   "deroghe.classi.f.always": "sempre",
@@ -94,12 +100,17 @@ export default {
   "deroghe.fact.rinnovo": "Numero del rinnovo",
 
   "deroghe.ratifica.setting": "Ratifica in seduta delle decisioni prese fuori seduta",
-  "deroghe.ratifica.settingHint": "Quando l'organo decide fuori seduta, la decisione torna in seduta per essere ratificata. Resta valida anche se non è ratificata.",
-  "deroghe.ratifica.title": { one: "Da ratificare: {count} decisione fuori seduta", other: "Da ratificare: {count} decisioni fuori seduta" },
+  "deroghe.ratifica.settingHint":
+    "Quando l'organo decide fuori seduta, la decisione torna in seduta per essere ratificata. Resta valida anche se non è ratificata.",
+  "deroghe.ratifica.title": {
+    one: "Da ratificare: {count} decisione fuori seduta",
+    other: "Da ratificare: {count} decisioni fuori seduta",
+  },
   "deroghe.ratifica.by": "{name}, il {date}",
   "deroghe.ratifica.hint": "Si ratificano in seduta, dal punto dell'ordine del giorno.",
 
   "deroghe.notif.ratified": "{body} ha ratificato in seduta la decisione su {key} (fase {stage})",
-  "deroghe.notif.not_ratified": "{body} non ha ratificato in seduta la decisione su {key} (fase {stage}): la decisione resta, ma va rivista",
+  "deroghe.notif.not_ratified":
+    "{body} non ha ratificato in seduta la decisione su {key} (fase {stage}): la decisione resta, ma va rivista",
   "deroghe.notif.stepLate": "Tappa {step} del piano di rimedio {exception} su {key} scaduta il {due}",
 } satisfies Source;

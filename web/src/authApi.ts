@@ -29,7 +29,8 @@ export const mfaApi = {
   login: (email: string, password: string) => call<LoginResult>("POST", "/auth/login", { email, password }),
   verify: (code: string) => call<Me>("POST", "/auth/mfa/verify", { code }),
   challengeSetup: () => call<MfaSetup>("POST", "/auth/mfa/setup"),
-  challengeConfirm: (code: string) => call<{ me: Me; recovery_codes: string[] }>("POST", "/auth/mfa/setup/confirm", { code }),
+  challengeConfirm: (code: string) =>
+    call<{ me: Me; recovery_codes: string[] }>("POST", "/auth/mfa/setup/confirm", { code }),
 
   status: () => call<MfaStatus>("GET", "/me/mfa"),
   setup: () => call<MfaSetup>("POST", "/me/mfa/setup"),
@@ -38,11 +39,21 @@ export const mfaApi = {
   recoveryCodes: (code: string) => call<{ recovery_codes: string[] }>("POST", "/me/mfa/recovery-codes", { code }),
 };
 
-export type InviteInfo = { tenant: string; display_name: string; email: string; needs_password: boolean; sso_only: boolean; expires_at: string };
+export type InviteInfo = {
+  tenant: string;
+  display_name: string;
+  email: string;
+  needs_password: boolean;
+  sso_only: boolean;
+  expires_at: string;
+};
 
 export const linksApi = {
   invitation: (token: string) => call<InviteInfo>("GET", `/auth/invitations/${encodeURIComponent(token)}`),
-  accept: (token: string, body: { display_name: string; password: string }) => call<void>("POST", `/auth/invitations/${encodeURIComponent(token)}/accept`, body),
-  reset: (token: string) => call<{ email: string; expires_at: string }>("GET", `/auth/password-reset/${encodeURIComponent(token)}`),
-  setPassword: (token: string, password: string) => call<void>("POST", `/auth/password-reset/${encodeURIComponent(token)}`, { password }),
+  accept: (token: string, body: { display_name: string; password: string }) =>
+    call<void>("POST", `/auth/invitations/${encodeURIComponent(token)}/accept`, body),
+  reset: (token: string) =>
+    call<{ email: string; expires_at: string }>("GET", `/auth/password-reset/${encodeURIComponent(token)}`),
+  setPassword: (token: string, password: string) =>
+    call<void>("POST", `/auth/password-reset/${encodeURIComponent(token)}`, { password }),
 };

@@ -17,14 +17,24 @@ async function axeSerious(page: Page, selector: string): Promise<{ id: string; t
   await page.addScriptTag({ path: axePath });
   return page.evaluate(async (sel) => {
     // @ts-expect-error axe è globale dopo addScriptTag
-    const r = await window.axe.run(sel, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
+    const r = await window.axe.run(sel, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      resultTypes: ["violations"],
+    });
     return r.violations
       .filter((v: { impact: string }) => v.impact === "serious" || v.impact === "critical")
-      .map((v: { id: string; nodes: { target: string[] }[] }) => ({ id: v.id, targets: v.nodes.slice(0, 5).map((n) => n.target) }));
+      .map((v: { id: string; nodes: { target: string[] }[] }) => ({
+        id: v.id,
+        targets: v.nodes.slice(0, 5).map((n) => n.target),
+      }));
   }, selector);
 }
 
-test("triage: vista per CVE, «non ci riguarda» per un'applicazione e barra delle fasi", async ({ page, playwright, baseURL }) => {
+test("triage: vista per CVE, «non ci riguarda» per un'applicazione e barra delle fasi", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   test.setTimeout(120_000);
   const tag = Date.now().toString(36).toUpperCase().slice(-5) + Math.floor(Math.random() * 100);
   const digits = tag.replace(/\D/g, "").padEnd(5, "7").slice(0, 5);
@@ -40,34 +50,70 @@ test("triage: vista per CVE, «non ci riguarda» per un'applicazione e barra del
   await call(req, "POST", "/api/v1/architecture/applications/import", {
     csv: `codice;nome;criticita;funzione_critica;classificazione_dati;team;asset\n${codeA};${nameA};alta;no;personali;Team ${codeA};\n${codeB};${nameB};alta;no;personali;Team ${codeB};\n`,
   });
-  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", { name: `CI ${codeA}`, scopes: ["devsecops.write"] });
+  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", {
+    name: `CI ${codeA}`,
+    scopes: ["devsecops.write"],
+  });
   const ci = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${token}` } });
   const at = new Date(Date.now() - 5 * 86_400_000).toISOString();
   for (const code of [codeA, codeB]) {
-    const service = { name: `svc-${code.toLowerCase()}`, repository: `triage/${code.toLowerCase()}`, application: code };
-    await call(ci, "POST", "/api/v1/devsecops/releases", { format: "regia.devsecops/v1", service, version: "2.0.0", environment: "prod", at });
+    const service = {
+      name: `svc-${code.toLowerCase()}`,
+      repository: `triage/${code.toLowerCase()}`,
+      application: code,
+    };
+    await call(ci, "POST", "/api/v1/devsecops/releases", {
+      format: "regia.devsecops/v1",
+      service,
+      version: "2.0.0",
+      environment: "prod",
+      at,
+    });
     await call(ci, "POST", "/api/v1/devsecops/vuln-reports", {
-      format: "regia.devsecops/v1", service, version: "2.0.0", scanned_at: at,
+      format: "regia.devsecops/v1",
+      service,
+      version: "2.0.0",
+      scanned_at: at,
       report: {
-        matches: [{
-          vulnerability: {
-            id: cve, severity: "Critical", fix: { versions: ["2.17.1"], state: "fixed" },
-            knownExploited: [{ cve, vendorProject: "Apache", product: "Log4j" }],
-            epss: [{ cve, epss: 0.9, percentile: 0.99, date: at.slice(0, 10) }],
+        matches: [
+          {
+            vulnerability: {
+              id: cve,
+              severity: "Critical",
+              fix: { versions: ["2.17.1"], state: "fixed" },
+              knownExploited: [{ cve, vendorProject: "Apache", product: "Log4j" }],
+              epss: [{ cve, epss: 0.9, percentile: 0.99, date: at.slice(0, 10) }],
+            },
+            artifact: {
+              name: "log4j-core",
+              version: "2.14.1",
+              type: "java-archive",
+              purl: "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1",
+            },
           },
-          artifact: { name: "log4j-core", version: "2.14.1", type: "java-archive", purl: "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1" },
-        }],
+        ],
       },
     });
   }
   await ci.dispose();
   await expect
-    .poll(async () => {
-      const r = await call<{ items: { application: string | null }[] }>(req, "GET", `/api/v1/devsecops/vuln/items?q=${cve}&stage=all`);
-      return r.items.map((i) => i.application).sort();
-    }, { timeout: 20_000 })
+    .poll(
+      async () => {
+        const r = await call<{ items: { application: string | null }[] }>(
+          req,
+          "GET",
+          `/api/v1/devsecops/vuln/items?q=${cve}&stage=all`,
+        );
+        return r.items.map((i) => i.application).sort();
+      },
+      { timeout: 20_000 },
+    )
     .toEqual([nameA, nameB].sort());
-  const kev = await call<{ items: { kev: boolean; epss: number | null }[] }>(req, "GET", `/api/v1/devsecops/vuln/items?q=${cve}&kev=1`);
+  const kev = await call<{ items: { kev: boolean; epss: number | null }[] }>(
+    req,
+    "GET",
+    `/api/v1/devsecops/vuln/items?q=${cve}&kev=1`,
+  );
   expect(kev.items).toHaveLength(2);
   for (const i of kev.items) {
     expect(i.kev).toBe(true);
@@ -108,8 +154,13 @@ test("triage: vista per CVE, «non ci riguarda» per un'applicazione e barra del
   await expect(form.getByRole("radio", { name: /^Ci riguarda/ })).not.toBeChecked();
   await form.getByRole("radio", { name: "Non ci riguarda", exact: true }).check();
   await scegli(form.getByRole("combobox", { name: /Applicazione/ }), nameA);
-  await scegli(form.getByRole("combobox", { name: /Perché non ci riguarda/ }), "il codice vulnerabile non viene mai eseguito");
-  await form.getByLabel("Come lo sai").fill("La ricerca JNDI non è mai chiamata: verificato sul codice e sulla configurazione.");
+  await scegli(
+    form.getByRole("combobox", { name: /Perché non ci riguarda/ }),
+    "il codice vulnerabile non viene mai eseguito",
+  );
+  await form
+    .getByLabel("Come lo sai")
+    .fill("La ricerca JNDI non è mai chiamata: verificato sul codice e sulla configurazione.");
   await expect(form.getByLabel("Vale fino al")).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
   await expect(form).toContainText(`Vale per: ${nameA}`);
   await reteFerma(page);
@@ -131,7 +182,9 @@ test("triage: vista per CVE, «non ci riguarda» per un'applicazione e barra del
 
   // L'indirizzo riapre la stessa CVE con il dettaglio aggiornato.
   await page.reload();
-  await expect(page.getByTestId("dettaglio-cve").getByRole("row").filter({ hasText: nameA })).toContainText("non ci riguarda");
+  await expect(page.getByTestId("dettaglio-cve").getByRole("row").filter({ hasText: nameA })).toContainText(
+    "non ci riguarda",
+  );
 
   // --- Vulnerabilità: resta da correggere solo quella dell'applicazione B, con la barra delle fasi.
   await page.getByRole("button", { name: "Elenco completo" }).click();

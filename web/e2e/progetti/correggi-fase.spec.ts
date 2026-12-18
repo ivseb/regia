@@ -3,7 +3,11 @@
 import { test, expect } from "@playwright/test";
 import { advance, apiAs, call, login, newRequest, uniq } from "../fixtures";
 
-test("richiesta ritirata per errore: anteprima in frasi, motivazione obbligatoria, torna in Inviata", async ({ page, playwright, baseURL }) => {
+test("richiesta ritirata per errore: anteprima in frasi, motivazione obbligatoria, torna in Inviata", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const { id, key } = await newRequest(req, uniq("Ritirata per errore"));
   await advance(req, id, "Ritirata");

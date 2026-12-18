@@ -4,7 +4,8 @@ import type { Source } from "../types";
 export default {
   "mappa.path": "processi / mappa d'insieme",
   "mappa.title": "Mappa dei processi",
-  "mappa.intro": "Come funzionano tutti i processi pubblicati: le fasi in fila e, agganciati a ogni fase, i team coinvolti, le valutazioni, le approvazioni e le azioni. Sola lettura.",
+  "mappa.intro":
+    "Come funzionano tutti i processi pubblicati: le fasi in fila e, agganciati a ogni fase, i team coinvolti, le valutazioni, le approvazioni e le azioni. Sola lettura.",
   "mappa.vuota": "Nessun processo pubblicato. Quando ce n'è uno, qui vedi come funziona.",
   "mappa.configura": "Configura i processi",
   "mappa.versione": "versione {n}",

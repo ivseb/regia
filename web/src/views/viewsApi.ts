@@ -32,10 +32,25 @@ export type SavedView = {
   updated_at: string;
 };
 
-export type ViewInput = { page: string; name: string; kind: ViewKind; query: string; settings: ViewSettings; scope: ViewScope; group_id?: string | null };
+export type ViewInput = {
+  page: string;
+  name: string;
+  kind: ViewKind;
+  query: string;
+  settings: ViewSettings;
+  scope: ViewScope;
+  group_id?: string | null;
+};
 export type ViewPatch = Partial<Omit<ViewInput, "page">>;
 
-export type FavoriteView = { id: string; page: string; name: string; query: string; count: number | null; more: boolean };
+export type FavoriteView = {
+  id: string;
+  page: string;
+  name: string;
+  query: string;
+  count: number | null;
+  more: boolean;
+};
 
 const q = encodeURIComponent;
 
@@ -47,7 +62,8 @@ export const viewsApi = {
   remove: (id: string) => call<void>("DELETE", `/views/${q(id)}`),
   duplicate: (id: string, name?: string) => call<SavedView>("POST", `/views/${q(id)}/duplicate`, { name: name ?? "" }),
   favorite: (id: string, favorite: boolean) => call<void>("PUT", `/views/${q(id)}/favorite`, { favorite }),
-  setDefault: (page: string, viewId: string | null, forWhom: "me" | "tenant") => call<void>("PUT", "/views/default", { page, view_id: viewId ?? "", for: forWhom }),
+  setDefault: (page: string, viewId: string | null, forWhom: "me" | "tenant") =>
+    call<void>("PUT", "/views/default", { page, view_id: viewId ?? "", for: forWhom }),
   favorites: () => call<{ items: FavoriteView[] }>("GET", "/views/favorites"),
   groups: () => call<{ items: { id: string; name: string }[] }>("GET", "/views/groups"),
 };

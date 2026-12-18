@@ -5,10 +5,14 @@
 import { test, expect } from "@playwright/test";
 import { apiAs, call, login, mostraTutteDaFare } from "../fixtures";
 
-test("chi non ha il ruolo vede «Rilasci» in Delivery e il pulsante disattivato con chi lo concede", async ({ page }) => {
+test("chi non ha il ruolo vede «Rilasci» in Delivery e il pulsante disattivato con chi lo concede", async ({
+  page,
+}) => {
   await login(page, "dev2");
   await page.goto("/richieste");
-  const voce = page.getByRole("navigation", { name: "Navigazione principale" }).getByRole("link", { name: "Rilasci", exact: true });
+  const voce = page
+    .getByRole("navigation", { name: "Navigazione principale" })
+    .getByRole("link", { name: "Rilasci", exact: true });
   await expect(voce).toBeVisible();
   await voce.click();
   await expect(page).toHaveURL(/\/rilasci$/);
@@ -23,9 +27,17 @@ test("chi non ha il ruolo vede «Rilasci» in Delivery e il pulsante disattivato
   await expect(page.getByTestId("apri-pianifica-disattivo")).toBeDisabled();
 });
 
-test("la finestra del rilascio si legge nella pagina e nel calendario, e dal calendario si pianifica per quel giorno", async ({ page, playwright, baseURL }) => {
+test("la finestra del rilascio si legge nella pagina e nel calendario, e dal calendario si pianifica per quel giorno", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
-  const rnd = Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 5).padEnd(5, "x");
+  const rnd = Math.random()
+    .toString(36)
+    .replace(/[^a-z]/g, "")
+    .slice(0, 5)
+    .padEnd(5, "x");
   const code = `FN${rnd}`.toUpperCase();
   const appName = `Portale finestre ${rnd}`;
   await call(admin.req, "POST", "/api/v1/architecture/applications", { name: appName, code });
@@ -35,16 +47,22 @@ test("la finestra del rilascio si legge nella pagina e nel calendario, e dal cal
   // configurazione delle prove), qualunque sia il fuso della macchina che lancia la prova.
   const oggi = new Date();
   const g15 = `${oggi.getFullYear()}-${String(oggi.getMonth() + 1).padStart(2, "0")}-15`;
-  const offset = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Rome", timeZoneName: "longOffset" })
-    .formatToParts(new Date(`${g15}T12:00:00Z`))
-    .find((p) => p.type === "timeZoneName")!.value.replace("GMT", "") || "+00:00";
+  const offset =
+    new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Rome", timeZoneName: "longOffset" })
+      .formatToParts(new Date(`${g15}T12:00:00Z`))
+      .find((p) => p.type === "timeZoneName")!
+      .value.replace("GMT", "") || "+00:00";
   const inizio = new Date(`${g15}T21:00:00${offset}`);
   const fine = new Date(`${g15}T23:30:00${offset}`);
   const rm = await apiAs(playwright, baseURL!, "rilasci");
   const versione = `7.${Date.now() % 100000}.0`;
   const giorno = g15;
   const creato = await call<{ plan: { id: string } }>(rm.req, "POST", "/api/v1/devsecops/release-plans", {
-    version: versione, application: code, planned_for: giorno, window_start: inizio.toISOString(), window_end: fine.toISOString(),
+    version: versione,
+    application: code,
+    planned_for: giorno,
+    window_start: inizio.toISOString(),
+    window_end: fine.toISOString(),
   });
   await rm.req.dispose();
 
@@ -60,8 +78,12 @@ test("la finestra del rilascio si legge nella pagina e nel calendario, e dal cal
 
   // Il calendario: il rilascio sta nella griglia del mese, con la finestra nel suggerimento.
   await page.goto("/change/calendario");
-  await expect(page.getByRole("navigation", { name: "Rilasci" }).getByRole("link", { name: "Calendario dei change" })).toHaveAttribute("aria-current", "page");
-  const evento = page.locator("div.grid-cols-7").getByRole("button", { name: new RegExp(versione.replace(/\./g, "\\.")) });
+  await expect(
+    page.getByRole("navigation", { name: "Rilasci" }).getByRole("link", { name: "Calendario dei change" }),
+  ).toHaveAttribute("aria-current", "page");
+  const evento = page
+    .locator("div.grid-cols-7")
+    .getByRole("button", { name: new RegExp(versione.replace(/\./g, "\\.")) });
   await expect(evento).toBeVisible();
   await expect(evento).toHaveAttribute("title", /21:00/);
   await page.screenshot({ path: "test-results/rilasci-calendario.png", fullPage: true });
@@ -77,7 +99,9 @@ test("la finestra del rilascio si legge nella pagina e nel calendario, e dal cal
   // Chi non ha il ruolo non ha il «+» nelle celle.
   await login(page, "dev2");
   await page.goto("/change/calendario");
-  await expect(page.locator("div.grid-cols-7").getByRole("button", { name: new RegExp(versione.replace(/\./g, "\\.")) })).toBeVisible();
+  await expect(
+    page.locator("div.grid-cols-7").getByRole("button", { name: new RegExp(versione.replace(/\./g, "\\.")) }),
+  ).toBeVisible();
   await expect(page.getByTestId("pianifica-nel-giorno")).toHaveCount(0);
   await expect(page.getByTestId("apri-pianifica-disattivo")).toBeDisabled();
 });
@@ -88,7 +112,9 @@ test("a 375 px la pagina dei rilasci e il calendario non scorrono di lato", asyn
   for (const url of ["/rilasci", "/change/calendario"]) {
     await page.goto(url);
     await expect(page.getByTestId("apri-pianifica-disattivo")).toBeVisible();
-    const largo = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
+    const largo = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    );
     expect(largo, url).toBe(false);
     await page.screenshot({ path: `test-results/rilasci-375${url.replace(/\//g, "-")}.png`, fullPage: true });
   }
@@ -116,9 +142,17 @@ test("ogni rilascio del pannello dice uno stato solo, in testa e nella riga", as
   await page.screenshot({ path: "test-results/rilasci-pannello-stato.png", fullPage: true });
 });
 
-test("le cose da decidere del DevSecOps arrivano in «Da fare» e la vista d'insieme ha il plurale giusto", async ({ page, playwright, baseURL }) => {
+test("le cose da decidere del DevSecOps arrivano in «Da fare» e la vista d'insieme ha il plurale giusto", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
-  const dec = await call<{ items: unknown[]; products: number; total: number }>(admin.req, "GET", "/api/v1/devsecops/decisions");
+  const dec = await call<{ items: unknown[]; products: number; total: number }>(
+    admin.req,
+    "GET",
+    "/api/v1/devsecops/decisions",
+  );
   await admin.req.dispose();
   await login(page, "admin");
   await page.goto("/da-fare");
@@ -136,5 +170,6 @@ test("le cose da decidere del DevSecOps arrivano in «Da fare» e la vista d'ins
   await expect(page.getByRole("heading", { name: "Vista d'insieme", level: 1 })).toBeVisible();
   // Il riepilogo non scrive mai «1 prodotti».
   await expect(page.getByTestId("decidere-riepilogo")).not.toContainText(/\b1 prodotti/);
-  if (dec.items.length > 0 && dec.products === 1 && dec.total > 1) await expect(page.getByTestId("decidere-riepilogo")).toContainText(`in 1 prodotto su ${dec.total}`);
+  if (dec.items.length > 0 && dec.products === 1 && dec.total > 1)
+    await expect(page.getByTestId("decidere-riepilogo")).toContainText(`in 1 prodotto su ${dec.total}`);
 });

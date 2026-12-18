@@ -16,8 +16,10 @@ export function confrontoCertificato(before: Sample, after: Sample) {
     const v = c.test_totals;
     return { executed: v.counted ? v.executed : null, failed: v.counted ? v.failed : null, approvals: approvals(c) };
   };
-  const left = counts(before), right = counts(after);
+  const left = counts(before),
+    right = counts(after);
   const changes = (["executed", "failed", "approvals"] as const)
-    .filter((k) => left[k] !== right[k]).map((k) => ({ key: k, before: left[k], after: right[k] }));
+    .filter((k) => left[k] !== right[k])
+    .map((k) => ({ key: k, before: left[k], after: right[k] }));
   return { added: different(after, before), removed: different(before, after), changes };
 }

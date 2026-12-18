@@ -6,19 +6,28 @@ import { apiAs, call, expectNoHorizontalScroll, login, uniq } from "../fixtures"
 const pad = (n: number) => String(n).padStart(2, "0");
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-test("calendario dei change: un blocco condiviso si aggiunge, si vede e si toglie", async ({ page, playwright, baseURL }) => {
+test("calendario dei change: un blocco condiviso si aggiunge, si vede e si toglie", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const label = uniq("Chiusura contabile");
   const today = new Date();
   // Il blocco di prova sta nel mese corrente, tra il 2 e il 3 se possibile, per non coprire «oggi».
   const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() === 2 ? 5 : 2);
-  const created = await call<{ id: string }>(req, "POST", "/api/v1/change-blackouts", { from: ymd(day), to: ymd(day), label, environments: ["prod"] });
+  const created = await call<{ id: string }>(req, "POST", "/api/v1/change-blackouts", {
+    from: ymd(day),
+    to: ymd(day),
+    label,
+    environments: ["prod"],
+  });
 
   // Un change vero, con la sua finestra nel mese corrente.
   const apps = await call<{ items: { code: string }[] }>(req, "GET", "/api/v1/architecture/applications");
   const titoloChange = uniq("Aggiornamento del motore tariffe");
   const finestra = new Date(today.getFullYear(), today.getMonth(), 15, 21, 0);
-  const change = await call<{ key: string }>(req, "POST", "/api/v1/changes", {
+  await call<{ key: string }>(req, "POST", "/api/v1/changes", {
     title: titoloChange,
     class: "Normale",
     applications: [apps.items[0].code],
@@ -32,7 +41,9 @@ test("calendario dei change: un blocco condiviso si aggiunge, si vede e si togli
   // La voce di menu porta qui, e il change sta nella griglia con il suo colore di classe.
   await expect(page.getByRole("link", { name: "Calendario dei change" }).first()).toBeVisible();
   await expect(page.locator("div.grid-cols-7").getByText(titoloChange).first()).toBeVisible();
-  const elenco = page.getByRole("region", { name: "Blocchi dei rilasci" }).or(page.locator("section").filter({ hasText: "Blocchi dei rilasci" }).last());
+  const elenco = page
+    .getByRole("region", { name: "Blocchi dei rilasci" })
+    .or(page.locator("section").filter({ hasText: "Blocchi dei rilasci" }).last());
   await expect(elenco.getByText(label)).toBeVisible();
   // La griglia del mese mostra il blocco nella sua cella.
   await expect(page.locator("div.grid-cols-7").getByText(label)).toBeVisible();
@@ -80,7 +91,14 @@ test("gate di rilascio: la regola finestra ha gli interruttori del change", asyn
     mode: "warn",
     override_enabled: true,
     override_hours: 24,
-    rules: [{ kind: "window", enabled: true, level: "warn", params: { days: [1, 2, 3, 4, 5], from: "08:00", to: "18:00", timezone: "Europe/Rome", blackouts: [] } }],
+    rules: [
+      {
+        kind: "window",
+        enabled: true,
+        level: "warn",
+        params: { days: [1, 2, 3, 4, 5], from: "08:00", to: "18:00", timezone: "Europe/Rome", blackouts: [] },
+      },
+    ],
   });
   await login(page, "admin");
   await page.goto("/configurazione/gate");
@@ -96,7 +114,9 @@ test("gate di rilascio: la regola finestra ha gli interruttori del change", asyn
   await expect(uso).toBeChecked();
   await expect(emergenza).toBeChecked();
   // La bozza dice cosa cambia, a parole.
-  await expect(page.getByRole("region", { name: "Bozza e pubblicazione" })).toContainText("vale la finestra del change");
+  await expect(page.getByRole("region", { name: "Bozza e pubblicazione" })).toContainText(
+    "vale la finestra del change",
+  );
   await call(req, "DELETE", `/api/v1/devsecops/gate/policies/${env}`);
   await req.dispose();
 });

@@ -51,7 +51,8 @@ export default {
   "pianodoc.cambia.ricalcolo": "Le condizioni cambiate valgono a ogni ricalcolo del piano di un progetto.",
   "pianodoc.cambia.esistenti": {
     one: "{count} documento già esistente nei progetti resta com'è: autore, approvatori e modello valgono solo per quelli che nascono da ora.",
-    other: "{count} documenti già esistenti nei progetti restano come sono: autore, approvatori e modello valgono solo per quelli che nascono da ora.",
+    other:
+      "{count} documenti già esistenti nei progetti restano come sono: autore, approvatori e modello valgono solo per quelli che nascono da ora.",
   },
   "pianodoc.cambia.ripristino": "Stai tornando alla versione {n}: salvando diventa la versione in vigore.",
   "pianodoc.storico.titolo": "Versioni precedenti",

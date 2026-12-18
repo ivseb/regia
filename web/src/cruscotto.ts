@@ -3,7 +3,14 @@
 import type { EnvColumn, Origine } from "./ambienti";
 
 export type Coppia = { critical: number; high: number };
-export type Gravita = Coppia & { medium: number; low: number; kev: number; fixable: number; image: Coppia; app: Coppia };
+export type Gravita = Coppia & {
+  medium: number;
+  low: number;
+  kev: number;
+  fixable: number;
+  image: Coppia;
+  app: Coppia;
+};
 export type InstallazioneOggi = {
   service_id: string;
   service: string;
@@ -39,7 +46,15 @@ export type InstallazioneOggi = {
   series: ([number, number] | null)[];
   week: Coppia & { known: boolean; blocking: boolean; stale: boolean };
 };
-export type Arrivo = { service_id: string; environment: string; version: string; release_id: string; at: string; change: string; change_title: string };
+export type Arrivo = {
+  service_id: string;
+  environment: string;
+  version: string;
+  release_id: string;
+  at: string;
+  change: string;
+  change_title: string;
+};
 export type Cruscotto = {
   points: string[];
   environments: EnvColumn[];
@@ -74,10 +89,15 @@ const PROVA: Record<Solo, (x: InstallazioneOggi) => boolean> = {
 /** L'indirizzo della pagina: i filtri, come raggruppare la griglia e il periodo. */
 export type CruscottoSearch = FiltriCruscotto & { per?: Gruppo; giorni?: Periodo };
 
-const inAmbiente = (x: InstallazioneOggi, env?: string) => (!env ? x.production : env === "tutti" || x.environment === env);
+const inAmbiente = (x: InstallazioneOggi, env?: string) =>
+  !env ? x.production : env === "tutti" || x.environment === env;
 
 /** Le installazioni del filtro. `senza`: i filtri da ignorare (un grafico non si restringe da solo). */
-export function filtra(items: InstallazioneOggi[], f: FiltriCruscotto, senza: (keyof FiltriCruscotto)[] = []): InstallazioneOggi[] {
+export function filtra(
+  items: InstallazioneOggi[],
+  f: FiltriCruscotto,
+  senza: (keyof FiltriCruscotto)[] = [],
+): InstallazioneOggi[] {
   const vale = (k: keyof FiltriCruscotto) => !senza.includes(k);
   return items.filter(
     (x) =>
@@ -102,10 +122,15 @@ export function somma(items: InstallazioneOggi[]): Somma {
 }
 
 /** L'andamento: critiche e alte a ogni istante, e quante installazioni erano analizzate allora. Nessuna: null. */
-export function andamento(items: InstallazioneOggi[], n: number): ({ critical: number; high: number; analizzate: number } | null)[] {
+export function andamento(
+  items: InstallazioneOggi[],
+  n: number,
+): ({ critical: number; high: number; analizzate: number } | null)[] {
   return Array.from({ length: n }, (_, i) => {
     const v = items.map((x) => x.series[i]).filter((s) => !!s);
-    return v.length === 0 ? null : { critical: v.reduce((a, s) => a + s[0], 0), high: v.reduce((a, s) => a + s[1], 0), analizzate: v.length };
+    return v.length === 0
+      ? null
+      : { critical: v.reduce((a, s) => a + s[0], 0), high: v.reduce((a, s) => a + s[1], 0), analizzate: v.length };
   });
 }
 
@@ -113,17 +138,26 @@ export function andamento(items: InstallazioneOggi[], n: number): ({ critical: n
  * La differenza con sette giorni fa, solo sulle installazioni analizzate sia allora sia oggi: un servizio collegato
  * ieri non è un peggioramento. null: non c'è niente di confrontabile.
  */
-export function rispettoASettimana(items: InstallazioneOggi[], che: "critical" | "high"): { diff: number; su: number } | null {
+export function rispettoASettimana(
+  items: InstallazioneOggi[],
+  che: "critical" | "high",
+): { diff: number; su: number } | null {
   const v = items.filter((x) => x.week.known && x.today);
   return v.length === 0 ? null : { diff: v.reduce((a, x) => a + (x.today?.[che] ?? 0) - x.week[che], 0), su: v.length };
 }
 
 /** Quanti servizi (non installazioni) soddisfano la condizione. */
-export const servizi = (items: InstallazioneOggi[], se: (x: InstallazioneOggi) => boolean): number => new Set(items.filter(se).map((x) => x.service_id)).size;
+export const servizi = (items: InstallazioneOggi[], se: (x: InstallazioneOggi) => boolean): number =>
+  new Set(items.filter(se).map((x) => x.service_id)).size;
 
 export type RigaGruppo = { key: string; title: string; items: InstallazioneOggi[] };
 /** I gruppi della griglia; un'applicazione può stare in più asset. Prima chi ha più critiche, poi più alte. */
-export function gruppi(items: InstallazioneOggi[], per: Gruppo, assets: { ref: string; title: string }[], nessuno: string): RigaGruppo[] {
+export function gruppi(
+  items: InstallazioneOggi[],
+  per: Gruppo,
+  assets: { ref: string; title: string }[],
+  nessuno: string,
+): RigaGruppo[] {
   const by = new Map<string, RigaGruppo>();
   const add = (key: string, title: string, x: InstallazioneOggi) => {
     const g = by.get(key) ?? { key, title, items: [] };
@@ -144,7 +178,10 @@ const peggiore = (a: Coppia, b: Coppia) => b.critical - a.critical || b.high - a
 const zero: Coppia = { critical: 0, high: 0 };
 /** Dalla più grave; a pari numeri prima chi non è mai stato analizzato, poi per nome. */
 export const perGravita = (a: InstallazioneOggi, b: InstallazioneOggi): number =>
-  peggiore(a.today ?? zero, b.today ?? zero) || Number(!!a.today) - Number(!!b.today) || a.service.localeCompare(b.service) || a.environment.localeCompare(b.environment);
+  peggiore(a.today ?? zero, b.today ?? zero) ||
+  Number(!!a.today) - Number(!!b.today) ||
+  a.service.localeCompare(b.service) ||
+  a.environment.localeCompare(b.environment);
 
 export type UscitaInsieme = { key: string; change: string; title: string; at: string; items: Arrivo[] };
 /** Gli arrivi raggruppati per change: i servizi usciti insieme stanno insieme. Senza change, uno per uno. */

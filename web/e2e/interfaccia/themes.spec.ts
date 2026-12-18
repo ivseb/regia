@@ -7,7 +7,9 @@ const html = (page: Page) => page.locator("html");
 /** Luminanza approssimata dello sfondo della pagina (0 nero, 1 bianco). */
 const bgLuma = (page: Page) =>
   page.evaluate(() => {
-    const [r, g, b] = getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g)!.map(Number);
+    const [r, g, b] = getComputedStyle(document.body)
+      .backgroundColor.match(/[\d.]+/g)!
+      .map(Number);
     return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
   });
 

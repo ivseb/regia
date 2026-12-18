@@ -7,17 +7,22 @@ export default {
   "ai.tool.wiki_scrivi": "scrittura nella wiki",
 
   // Seguito dell'ondata 3: analisi alla creazione nei form del lavoro e dell'architettura.
-  "ai.triage.helpDuplicates": "Cerca elementi simili dello stesso tipo che potrebbero essere lo stesso, solo fra quelli che vedi.",
-  "ai.triage.helpOther": "Cerca elementi simili dello stesso tipo e propone i valori dei campi: accetti tu, uno per uno.",
+  "ai.triage.helpDuplicates":
+    "Cerca elementi simili dello stesso tipo che potrebbero essere lo stesso, solo fra quelli che vedi.",
+  "ai.triage.helpOther":
+    "Cerca elementi simili dello stesso tipo e propone i valori dei campi: accetti tu, uno per uno.",
   "ai.triage.runDuplicates": "Cerca duplicati",
 
   "ai.wiki.title": "La mia wiki",
   "ai.wiki.path": "profilo / wiki",
-  "ai.wiki.intro": "Le tue pagine di appunti su progetti, comitati, priorità e decisioni. Sono private: le vedi solo tu, finché non ne condividi una.",
-  "ai.wiki.introAI": "Le pagine pertinenti diventano il contesto dell'assistente (al massimo circa {tokens} token per domanda).",
+  "ai.wiki.intro":
+    "Le tue pagine di appunti su progetti, comitati, priorità e decisioni. Sono private: le vedi solo tu, finché non ne condividi una.",
+  "ai.wiki.introAI":
+    "Le pagine pertinenti diventano il contesto dell'assistente (al massimo circa {tokens} token per domanda).",
   "ai.wiki.manualOnly": "Senza l'AI accesa la wiki si scrive a mano.",
   "ai.wiki.profileLink": "Apri la mia wiki",
-  "ai.wiki.profileText": "Appunti personali in Markdown, con i link agli elementi. Con l'AI accesa l'assistente li tiene aggiornati.",
+  "ai.wiki.profileText":
+    "Appunti personali in Markdown, con i link agli elementi. Con l'AI accesa l'assistente li tiene aggiornati.",
 
   "ai.wiki.ai.title": "Aggiornamento con l'assistente",
   "ai.wiki.ai.auto": "Lascia che l'assistente tenga aggiornata la wiki",
@@ -60,7 +65,8 @@ export default {
   "ai.wiki.scope.organization": "con tutta l'organizzazione",
   "ai.wiki.scope.chosen": "con te",
   "ai.wiki.exportAll": "Esporta tutta la wiki",
-  "ai.wiki.exportAllHelp": "Un archivio .zip con un file Markdown per pagina; i link tra le tue pagine diventano link ai file.",
+  "ai.wiki.exportAllHelp":
+    "Un archivio .zip con un file Markdown per pagina; i link tra le tue pagine diventano link ai file.",
   "ai.wiki.exportPage": "Esporta in Markdown",
 
   "ai.wiki.log.title": "Registro delle modifiche",
@@ -129,5 +135,6 @@ export default {
   "ai.wiki.addOpen": "Apri la pagina",
   "ai.wiki.addHelp": "Si aggiunge in fondo alla pagina; l'assistente lo terrà presente al prossimo aggiornamento.",
   "ai.wiki.sideTitle": "La mia wiki",
-  "ai.notif.wiki_failed": "L'aggiornamento della tua wiki con l'assistente non è riuscito: apri la wiki per vedere il motivo.",
+  "ai.notif.wiki_failed":
+    "L'aggiornamento della tua wiki con l'assistente non è riuscito: apri la wiki per vedere il motivo.",
 } satisfies Source;

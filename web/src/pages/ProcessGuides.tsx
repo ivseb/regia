@@ -23,7 +23,8 @@ export function ProcessGuides({ proc }: { proc: ProcessInfo }) {
   const phases = (proc.draft ?? proc.current)?.phases ?? [];
   const refresh = () => qc.invalidateQueries({ queryKey: ["process", proc.key, "guides"] });
   const add = useMutation({
-    mutationFn: () => api.addGuide(proc.key, { phase: phase || null, kind, title: title.trim(), target: target.trim() }),
+    mutationFn: () =>
+      api.addGuide(proc.key, { phase: phase || null, kind, title: title.trim(), target: target.trim() }),
     onSuccess: () => {
       setTitle("");
       setTarget("");
@@ -34,7 +35,11 @@ export function ProcessGuides({ proc }: { proc: ProcessInfo }) {
   const items = q.data?.items ?? [];
   const where = (g: Guide) => (g.phase ? g.phase : t("configurazione.versioni.guides.wholeProcess"));
   return (
-    <section id="guide" className="flex scroll-mt-4 flex-col gap-3" aria-label={t("configurazione.versioni.guides.title")}>
+    <section
+      id="guide"
+      className="flex scroll-mt-4 flex-col gap-3"
+      aria-label={t("configurazione.versioni.guides.title")}
+    >
       <SectionTitle>{t("configurazione.versioni.guides.title")}</SectionTitle>
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("configurazione.versioni.guides.intro")}</p>
       <ErrorNote error={q.error} />
@@ -42,13 +47,26 @@ export function ProcessGuides({ proc }: { proc: ProcessInfo }) {
       {items.length > 0 && (
         <ul className="m-0 flex list-none flex-col border-y border-hair p-0">
           {items.map((g) => (
-            <li key={g.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair py-2 last:border-b-0">
+            <li
+              key={g.id}
+              className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair py-2 last:border-b-0"
+            >
               <span className="label w-full text-muted md:w-44">{where(g)}</span>
               <span className="text-[12px] text-muted">{t(`configurazione.versioni.guides.kind.${g.kind}`)}</span>
-              <a className="min-w-0 flex-1 break-words text-accent" href={guideHref(g)} target={g.kind === "knowledge" ? undefined : "_blank"} rel="noopener noreferrer">
+              <a
+                className="min-w-0 flex-1 break-words text-accent"
+                href={guideHref(g)}
+                target={g.kind === "knowledge" ? undefined : "_blank"}
+                rel="noopener noreferrer"
+              >
                 {g.title}
               </a>
-              <button className="text-[12.5px] text-danger underline" disabled={remove.isPending} onClick={() => remove.mutate(g.id)} aria-label={t("configurazione.versioni.guides.removeNamed", { title: g.title })}>
+              <button
+                className="text-[12.5px] text-danger underline"
+                disabled={remove.isPending}
+                onClick={() => remove.mutate(g.id)}
+                aria-label={t("configurazione.versioni.guides.removeNamed", { title: g.title })}
+              >
                 {t("configurazione.versioni.guides.remove")}
               </button>
             </li>
@@ -67,7 +85,9 @@ export function ProcessGuides({ proc }: { proc: ProcessInfo }) {
           <Select className="field" value={phase} onChange={(e) => setPhase(e.target.value)}>
             <option value="">{t("configurazione.versioni.guides.wholeProcess")}</option>
             {phases.map((p) => (
-              <option key={p.name} value={p.name}>{p.name}</option>
+              <option key={p.name} value={p.name}>
+                {p.name}
+              </option>
             ))}
           </Select>
         </label>
@@ -75,7 +95,9 @@ export function ProcessGuides({ proc }: { proc: ProcessInfo }) {
           <span className="label">{t("configurazione.versioni.guides.field.kind")}</span>
           <Select className="field" value={kind} onChange={(e) => setKind(e.target.value as Guide["kind"])}>
             {(["link", "document", "knowledge"] as const).map((k) => (
-              <option key={k} value={k}>{t(`configurazione.versioni.guides.kind.${k}`)}</option>
+              <option key={k} value={k}>
+                {t(`configurazione.versioni.guides.kind.${k}`)}
+              </option>
             ))}
           </Select>
         </label>
@@ -89,7 +111,9 @@ export function ProcessGuides({ proc }: { proc: ProcessInfo }) {
             className="field"
             required
             value={target}
-            placeholder={t(isKb ? "configurazione.versioni.guides.targetKnowledge" : "configurazione.versioni.guides.targetUrl")}
+            placeholder={t(
+              isKb ? "configurazione.versioni.guides.targetKnowledge" : "configurazione.versioni.guides.targetUrl",
+            )}
             onChange={(e) => setTarget(e.target.value)}
           />
         </label>

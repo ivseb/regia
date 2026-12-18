@@ -6,20 +6,26 @@ export default {
   "configurazione.prova.path": "configurazione / ambiente di prova",
   "configurazione.prova.title": "Ambiente di prova",
   "configurazione.prova.nav": "Ambiente di prova",
-  "configurazione.prova.intro": "Prima di cambiare processi, tipi, campi e gate di rilascio in uso, provali in un ambiente di prova: una copia separata della configurazione. Quando va bene, promuovi nel principale solo ciò che scegli.",
+  "configurazione.prova.intro":
+    "Prima di cambiare processi, tipi, campi e gate di rilascio in uso, provali in un ambiente di prova: una copia separata della configurazione. Quando va bene, promuovi nel principale solo ciò che scegli.",
 
   "configurazione.prova.scope.title": "Cosa si copia e cosa si promuove",
   "configurazione.prova.scope.copia": "Si copia:",
-  "configurazione.prova.scope.copiaTesto": "tipi, campi e opzioni, spazi, processi pubblicati, gate di rilascio, organi di governo, tipi di valutazione, cataloghi di requisiti e le impostazioni dei moduli. Se lo chiedi, anche un piccolo campione di elementi con titoli generici e senza testi, valori né persone.",
+  "configurazione.prova.scope.copiaTesto":
+    "tipi, campi e opzioni, spazi, processi pubblicati, gate di rilascio, organi di governo, tipi di valutazione, cataloghi di requisiti e le impostazioni dei moduli. Se lo chiedi, anche un piccolo campione di elementi con titoli generici e senza testi, valori né persone.",
   "configurazione.prova.scope.promuovi": "Si promuove:",
-  "configurazione.prova.scope.promuoviTesto": "campi (con le opzioni), tipi (con i loro campi), processi (come versione nuova pubblicata: le richieste già avviate restano sulla loro, le sposti dalla pagina Processi), gate di rilascio, organi di governo e cataloghi di requisiti. Ogni promozione finisce nel registro di audit di entrambi gli ambienti.",
+  "configurazione.prova.scope.promuoviTesto":
+    "campi (con le opzioni), tipi (con i loro campi), processi (come versione nuova pubblicata: le richieste già avviate restano sulla loro, le sposti dalla pagina Processi), gate di rilascio, organi di governo e cataloghi di requisiti. Ogni promozione finisce nel registro di audit di entrambi gli ambienti.",
   "configurazione.prova.scope.no": "Non si copia né si promuove:",
-  "configurazione.prova.scope.noTesto": "persone, ruoli e permessi, dati e documenti veri, importi e budget, regole di applicabilità e di efficacia dei controlli, integrazioni e token.",
+  "configurazione.prova.scope.noTesto":
+    "persone, ruoli e permessi, dati e documenti veri, importi e budget, regole di applicabilità e di efficacia dei controlli, integrazioni e token.",
 
   "configurazione.prova.none.title": "Non hai ancora un ambiente di prova",
-  "configurazione.prova.none.text": "Creandolo si prepara un'organizzazione di prova collegata a questa, di cui sei l'amministratore. La trovi nel menu delle organizzazioni; una barra in cima ricorda sempre dove ti trovi.",
+  "configurazione.prova.none.text":
+    "Creandolo si prepara un'organizzazione di prova collegata a questa, di cui sei l'amministratore. La trovi nel menu delle organizzazioni; una barra in cima ricorda sempre dove ti trovi.",
   "configurazione.prova.none.sample": "Includi un campione anonimizzato di elementi",
-  "configurazione.prova.none.sampleHelp": "Pochi elementi per tipo, con titolo generico e senza testi, valori dei campi né persone.",
+  "configurazione.prova.none.sampleHelp":
+    "Pochi elementi per tipo, con titolo generico e senza testi, valori dei campi né persone.",
   "configurazione.prova.none.create": "Crea l'ambiente di prova",
   "configurazione.prova.none.creating": "Creo l'ambiente di prova…",
 
@@ -32,18 +38,25 @@ export default {
   "configurazione.prova.linked.entra": "Entra nell'ambiente di prova",
   "configurazione.prova.linked.tornaPrincipale": "Torna al principale",
   "configurazione.prova.linked.ricrea": "Ricrea la prova",
-  "configurazione.prova.linked.ricreaSpiega": "La prova ricomincia da una copia nuova del principale: le modifiche non promosse e gli elementi creati nella prova si perdono.",
+  "configurazione.prova.linked.ricreaSpiega":
+    "La prova ricomincia da una copia nuova del principale: le modifiche non promosse e gli elementi creati nella prova si perdono.",
   "configurazione.prova.linked.ricreaConferma": "Sì, ricrea la prova",
   "configurazione.prova.linked.ricreo": "Ricreo la prova…",
 
   "configurazione.prova.promuovi.title": "Promuovi nel principale",
-  "configurazione.prova.promuovi.dallaProva": "Ecco cosa hai cambiato qui rispetto alla copia di partenza. Scegli cosa portare nel principale.",
-  "configurazione.prova.promuovi.dalPrincipale": "Ecco cosa la prova ha cambiato rispetto alla copia di partenza. Per promuovere, scegli cosa portare nel principale.",
+  "configurazione.prova.promuovi.dallaProva":
+    "Ecco cosa hai cambiato qui rispetto alla copia di partenza. Scegli cosa portare nel principale.",
+  "configurazione.prova.promuovi.dalPrincipale":
+    "Ecco cosa la prova ha cambiato rispetto alla copia di partenza. Per promuovere, scegli cosa portare nel principale.",
   "configurazione.prova.promuovi.nessuna": "Nessuna differenza: la prova è uguale al principale.",
-  "configurazione.prova.promuovi.fatto": {"one": "Promosso {count} oggetto nel principale.", "other": "Promossi {count} oggetti nel principale."},
-  "configurazione.prova.promuovi.bottone": {"one": "Promuovi {count} oggetto", "other": "Promuovi {count} oggetti"},
+  "configurazione.prova.promuovi.fatto": {
+    one: "Promosso {count} oggetto nel principale.",
+    other: "Promossi {count} oggetti nel principale.",
+  },
+  "configurazione.prova.promuovi.bottone": { one: "Promuovi {count} oggetto", other: "Promuovi {count} oggetti" },
   "configurazione.prova.promuovi.promuovo": "Promuovo…",
-  "configurazione.prova.promuovi.nota": "Tutto o niente: se un oggetto non è valido nel principale, non cambia nulla. I processi diventano una versione nuova pubblicata.",
+  "configurazione.prova.promuovi.nota":
+    "Tutto o niente: se un oggetto non è valido nel principale, non cambia nulla. I processi diventano una versione nuova pubblicata.",
   "configurazione.prova.promuovi.scegli": "Promuovi «{name}»",
 
   "configurazione.prova.kind.field": "Campi",
@@ -56,7 +69,8 @@ export default {
   "configurazione.prova.change.modified": "modificato",
   "configurazione.prova.change.removed": "tolto",
   "configurazione.prova.cosaCambia": "Cosa cambia",
-  "configurazione.prova.conflitto": "Anche il principale è cambiato dopo la copia: promuovendo si sostituisce la sua versione. Non è preselezionato.",
+  "configurazione.prova.conflitto":
+    "Anche il principale è cambiato dopo la copia: promuovendo si sostituisce la sua versione. Non è preselezionato.",
   "configurazione.prova.nessunDettaglio": "Nessun altro dettaglio.",
   "configurazione.prova.nelPrincipale": "Nel principale",
   "configurazione.prova.nellaProva": "Nella prova",
@@ -106,5 +120,8 @@ export default {
 
   "configurazione.prova.storico.title": "Promozioni fatte",
   "configurazione.prova.storico.vuoto": "Nessuna promozione ancora.",
-  "configurazione.prova.storico.riga": {"one": "{date} · {who} · {count} oggetto", "other": "{date} · {who} · {count} oggetti"},
+  "configurazione.prova.storico.riga": {
+    one: "{date} · {who} · {count} oggetto",
+    other: "{date} · {who} · {count} oggetti",
+  },
 } satisfies Source;

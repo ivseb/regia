@@ -11,17 +11,25 @@ export type ReviewsTab = "campagne" | "applicazioni" | "scadenze";
 /** Sotto-navigazione di Revisione degli accessi. */
 export function ReviewsNav({ active }: { active: ReviewsTab | "campagna" | "applicazione" }) {
   const t = useT();
-  const cls = (on: boolean) => `shrink-0 pb-2.5 no-underline ${on ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`;
+  const cls = (on: boolean) =>
+    `shrink-0 pb-2.5 no-underline ${on ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`;
   const tabs: { k: ReviewsTab; label: string }[] = [
     { k: "campagne", label: t("accessi.nav.campaigns") },
     { k: "applicazioni", label: t("accessi.nav.applications") },
     { k: "scadenze", label: t("accessi.nav.expiring") },
   ];
-  const on = (k: ReviewsTab) => active === k || (k === "campagne" && active === "campagna") || (k === "applicazioni" && active === "applicazione");
+  const on = (k: ReviewsTab) =>
+    active === k || (k === "campagne" && active === "campagna") || (k === "applicazioni" && active === "applicazione");
   return (
     <nav aria-label={t("accessi.nav.label")} className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7">
       {tabs.map((x) => (
-        <Link key={x.k} to="/configurazione/revisioni-accessi" search={{ tab: x.k }} className={cls(on(x.k))} aria-current={on(x.k) ? "page" : undefined}>
+        <Link
+          key={x.k}
+          to="/configurazione/revisioni-accessi"
+          search={{ tab: x.k }}
+          className={cls(on(x.k))}
+          aria-current={on(x.k) ? "page" : undefined}
+        >
           {x.label}
         </Link>
       ))}
@@ -32,7 +40,11 @@ export function ReviewsNav({ active }: { active: ReviewsTab | "campagna" | "appl
 export function StatusChip({ c }: { c: Pick<Campaign, "status" | "overdue"> }) {
   const t = useT();
   if (c.status === "open" && c.overdue) return <Tag tone="danger">{t("accessi.status.overdue")}</Tag>;
-  return <Tag tone={c.status === "open" ? "accent" : c.status === "closed" ? "ok" : "muted"}>{t(`accessi.status.${c.status}`)}</Tag>;
+  return (
+    <Tag tone={c.status === "open" ? "accent" : c.status === "closed" ? "ok" : "muted"}>
+      {t(`accessi.status.${c.status}`)}
+    </Tag>
+  );
 }
 
 export function DueText({ due, status }: { due: string | null; status: string }) {
@@ -43,7 +55,17 @@ export function DueText({ due, status }: { due: string | null; status: string })
   return (
     <span className={late ? "text-danger" : ""}>
       {fmtDate(due)}
-      {status === "open" && <span className="text-muted"> · {d < 0 ? t("accessi.due.late", { count: -d }) : d === 0 ? t("accessi.due.today") : t("accessi.due.in", { count: d })}</span>}
+      {status === "open" && (
+        <span className="text-muted">
+          {" "}
+          ·{" "}
+          {d < 0
+            ? t("accessi.due.late", { count: -d })
+            : d === 0
+              ? t("accessi.due.today")
+              : t("accessi.due.in", { count: d })}
+        </span>
+      )}
     </span>
   );
 }
@@ -64,7 +86,13 @@ const OUTCOME_TONE: Record<Outcome, "muted" | "accent" | "ok" | "flag" | "danger
 export function OutcomeChip({ it }: { it: Pick<Item, "outcome" | "outcome_code"> }) {
   const t = useT();
   if (it.outcome === "none") return null;
-  const reason = it.outcome_code && it.outcome_code !== "manual" && it.outcome_code !== "import" && it.outcome_code !== "idp_verified" ? t(`accessi.code.${it.outcome_code}` as never) : "";
+  const reason =
+    it.outcome_code &&
+    it.outcome_code !== "manual" &&
+    it.outcome_code !== "import" &&
+    it.outcome_code !== "idp_verified"
+      ? t(`accessi.code.${it.outcome_code}` as never)
+      : "";
   return (
     <Tag tone={OUTCOME_TONE[it.outcome]} title={reason || undefined}>
       {t(`accessi.outcome.${it.outcome}`)}
@@ -89,19 +117,56 @@ export function ItemHints({ it }: { it: Item }) {
   const s = it.snapshot;
   const str = (k: string) => (typeof s[k] === "string" ? (s[k] as string) : "");
   const hints: ReactNode[] = [];
-  if (str("email")) hints.push(<span key="e" className="break-all">{str("email")}</span>);
-  if (str("account_key") && str("account_key") !== str("email")) hints.push(<span key="k" className="font-mono">{str("account_key")}</span>);
+  if (str("email"))
+    hints.push(
+      <span key="e" className="break-all">
+        {str("email")}
+      </span>,
+    );
+  if (str("account_key") && str("account_key") !== str("email"))
+    hints.push(
+      <span key="k" className="font-mono">
+        {str("account_key")}
+      </span>,
+    );
   const last = str("last_login_at");
-  hints.push(<span key="l">{last ? t("accessi.hint.lastLogin", { date: fmtDate(last) }) : t("accessi.hint.neverLogged")}</span>);
-  if (s.dormant === true && last) hints.push(<span key="d" className="text-flag">{t("accessi.hint.dormant")}</span>);
-  if (s.admin === true || s.privileged === true) hints.push(<span key="a" className="font-semibold text-flag">{t("accessi.hint.privileged")}</span>);
+  hints.push(
+    <span key="l">{last ? t("accessi.hint.lastLogin", { date: fmtDate(last) }) : t("accessi.hint.neverLogged")}</span>,
+  );
+  if (s.dormant === true && last)
+    hints.push(
+      <span key="d" className="text-flag">
+        {t("accessi.hint.dormant")}
+      </span>,
+    );
+  if (s.admin === true || s.privileged === true)
+    hints.push(
+      <span key="a" className="font-semibold text-flag">
+        {t("accessi.hint.privileged")}
+      </span>,
+    );
   if (s.idp_managed === true) hints.push(<span key="i">{t("accessi.hint.idp")}</span>);
-  if (s.member_status === "suspended") hints.push(<span key="s" className="font-semibold text-danger">{t("accessi.hint.memberSuspended")}</span>);
-  if (s.member_status === "none") hints.push(<span key="n" className="text-flag">{t("accessi.hint.unmatched")}</span>);
+  if (s.member_status === "suspended")
+    hints.push(
+      <span key="s" className="font-semibold text-danger">
+        {t("accessi.hint.memberSuspended")}
+      </span>,
+    );
+  if (s.member_status === "none")
+    hints.push(
+      <span key="n" className="text-flag">
+        {t("accessi.hint.unmatched")}
+      </span>,
+    );
   if (str("member_type") === "requester") hints.push(<span key="r">{t("accessi.hint.requester")}</span>);
-  if (typeof s.stakeholder_roles === "number" && it.kind === "membership") hints.push(<span key="sr">{t("accessi.hint.stakeholder", { count: s.stakeholder_roles })}</span>);
-  if (str("expires_at") || str("access_until")) hints.push(<span key="x">{t("accessi.hint.expires", { date: fmtDate(str("expires_at") || str("access_until")) })}</span>);
-  if (typeof s.members === "number" && it.kind === "group_role") hints.push(<span key="m">{t("accessi.hint.groupMembers", { count: s.members })}</span>);
+  if (typeof s.stakeholder_roles === "number" && it.kind === "membership")
+    hints.push(<span key="sr">{t("accessi.hint.stakeholder", { count: s.stakeholder_roles })}</span>);
+  if (str("expires_at") || str("access_until"))
+    hints.push(
+      <span key="x">{t("accessi.hint.expires", { date: fmtDate(str("expires_at") || str("access_until")) })}</span>,
+    );
+  if (typeof s.members === "number" && it.kind === "group_role")
+    hints.push(<span key="m">{t("accessi.hint.groupMembers", { count: s.members })}</span>);
   return <span className="flex flex-wrap gap-x-2 gap-y-0.5 text-[12px] text-muted">{hints}</span>;
 }
 
@@ -121,7 +186,13 @@ export function itemTitle(t: ReturnType<typeof useT>, it: Item): string {
 }
 
 /** Decisione su una voce: conferma subito, revoca con la nota. */
-export function DecideButtons({ pending, onDecide }: { pending: boolean; onDecide: (decision: "keep" | "revoke", note: string) => void }) {
+export function DecideButtons({
+  pending,
+  onDecide,
+}: {
+  pending: boolean;
+  onDecide: (decision: "keep" | "revoke", note: string) => void;
+}) {
   const t = useT();
   const [note, setNote] = useState<string | null>(null);
   if (note !== null) {
@@ -138,16 +209,24 @@ export function DecideButtons({ pending, onDecide }: { pending: boolean; onDecid
           <textarea className="field min-h-[56px]" value={note} onChange={(e) => setNote(e.target.value)} autoFocus />
         </label>
         <span className="flex gap-2">
-          <button className="btn btn-danger py-1" disabled={pending || !note.trim()}>{t("accessi.decide.revokeNow")}</button>
-          <button type="button" className="btn py-1" onClick={() => setNote(null)}>{t("configurazione.common.annulla")}</button>
+          <button className="btn btn-danger py-1" disabled={pending || !note.trim()}>
+            {t("accessi.decide.revokeNow")}
+          </button>
+          <button type="button" className="btn py-1" onClick={() => setNote(null)}>
+            {t("configurazione.common.annulla")}
+          </button>
         </span>
       </form>
     );
   }
   return (
     <span className="flex gap-2">
-      <button type="button" className="btn py-1" disabled={pending} onClick={() => onDecide("keep", "")}>{t("accessi.decide.keep")}</button>
-      <button type="button" className="btn py-1 text-danger" disabled={pending} onClick={() => setNote("")}>{t("accessi.decide.revoke")}</button>
+      <button type="button" className="btn py-1" disabled={pending} onClick={() => onDecide("keep", "")}>
+        {t("accessi.decide.keep")}
+      </button>
+      <button type="button" className="btn py-1 text-danger" disabled={pending} onClick={() => setNote("")}>
+        {t("accessi.decide.revoke")}
+      </button>
     </span>
   );
 }

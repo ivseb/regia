@@ -17,7 +17,8 @@ export default {
   "accordatura3.vulnerabilita.triage.manca_justification": "il motivo",
   "accordatura3.vulnerabilita.triage.manca_note": "«come lo sai»",
   "accordatura3.vulnerabilita.triage.manca_until": "una data valida",
-  "accordatura3.vulnerabilita.triage.non_puoi": "La dichiarazione la scrive chi fa sicurezza, oppure il referente del team per le proprie applicazioni.",
+  "accordatura3.vulnerabilita.triage.non_puoi":
+    "La dichiarazione la scrive chi fa sicurezza, oppure il referente del team per le proprie applicazioni.",
 
   // Scheda delle eccezioni.
   "accordatura3.vulnerabilita.vista.eccezioni_triage": "Eccezioni e triage",

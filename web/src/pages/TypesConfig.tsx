@@ -9,7 +9,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../api";
 import { typesConfigRoute } from "../router";
 import { PageHeader } from "../shell";
-import { MODULE_LABELS, TYPE_COLORS, TYPE_ICONS, TypeChip, TypeMark, typesApi, type TypeConfig, type TypeUpdate } from "../typesApi";
+import {
+  MODULE_LABELS,
+  TYPE_COLORS,
+  TYPE_ICONS,
+  TypeChip,
+  TypeMark,
+  typesApi,
+  type TypeConfig,
+  type TypeUpdate,
+} from "../typesApi";
 import { ErrorNote, Loading, SectionTitle, ago, useInvioUnico } from "../ui";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
@@ -71,11 +80,14 @@ export function TypesConfig() {
       />
       <div className="flex min-h-0 flex-1 flex-wrap">
         <div className="min-w-0 flex-[999_1_520px] px-4 pb-8 md:px-7">
-          <p className="m-0 mb-4 max-w-[640px] text-muted">
-            {t("configurazione.types.ogniTipoHaUn")}
-          </p>
+          <p className="m-0 mb-4 max-w-[640px] text-muted">{t("configurazione.types.ogniTipoHaUn")}</p>
           <label className="mb-3 flex items-center gap-2">
-            <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
+            <input
+              type="checkbox"
+              className="size-4 accent-[var(--accent)]"
+              checked={archived}
+              onChange={(e) => setArchived(e.target.checked)}
+            />
             <span>{t("configurazione.common.mostraGliArchiviati")}</span>
           </label>
           {list.isPending && <Loading />}
@@ -94,9 +106,18 @@ export function TypesConfig() {
           ))}
         </div>
         {tipo && list.data && (
-          <aside ref={editor} aria-label={t("configurazione.types.schedaDelTipo")} className="flex min-w-0 flex-[1_1_420px] flex-col gap-5 border-l border-rule px-4 py-5 md:px-6">
+          <aside
+            ref={editor}
+            aria-label={t("configurazione.types.schedaDelTipo")}
+            className="flex min-w-0 flex-[1_1_420px] flex-col gap-5 border-l border-rule px-4 py-5 md:px-6"
+          >
             {tipo === NEW ? (
-              <NewType items={items} creatable={list.data.creatable_modules} onCreated={(t) => go(t.key)} onClose={() => go()} />
+              <NewType
+                items={items}
+                creatable={list.data.creatable_modules}
+                onCreated={(t) => go(t.key)}
+                onClose={() => go()}
+              />
             ) : selected ? (
               <TypeForm key={selected.key} t={selected} onClose={() => go()} />
             ) : (
@@ -117,10 +138,17 @@ const rank = (m: string) => {
 function TypeRow({ t, on, onSelect }: { t: TypeConfig; on: boolean; onSelect: () => void }) {
   return (
     <li className={`border-b border-hair ${on ? "bg-sel" : "hover:bg-sel/50"}`}>
-      <button type="button" onClick={onSelect} aria-current={on ? "true" : undefined} className="flex w-full min-w-0 items-center gap-3 border-0 bg-transparent px-1 py-2.5 text-left text-fg">
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-current={on ? "true" : undefined}
+        className="flex w-full min-w-0 items-center gap-3 border-0 bg-transparent px-1 py-2.5 text-left text-fg"
+      >
         <TypeMark icon={t.icon} color={t.color} name={t.name} size={26} />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className={`min-w-0 [overflow-wrap:anywhere] font-semibold ${t.archived ? "text-muted" : ""}`}>{t.name}</span>
+          <span className={`min-w-0 [overflow-wrap:anywhere] font-semibold ${t.archived ? "text-muted" : ""}`}>
+            {t.name}
+          </span>
           <span className="min-w-0 [overflow-wrap:anywhere] font-mono text-[11.5px] text-muted">{t.key}</span>
         </span>
         <span className="flex shrink-0 flex-wrap justify-end gap-x-3 gap-y-0.5 text-[12px] text-muted tabular">
@@ -145,20 +173,45 @@ function Labeled({ label, hint, children }: { label: string; hint?: string; chil
 }
 
 /** Scelta dell'icona e del colore, con la palette del tema. */
-function Look({ icon, color, name, onIcon, onColor }: { icon: string; color: string; name: string; onIcon: (i: string) => void; onColor: (c: string) => void }) {
+function Look({
+  icon,
+  color,
+  name,
+  onIcon,
+  onColor,
+}: {
+  icon: string;
+  color: string;
+  name: string;
+  onIcon: (i: string) => void;
+  onColor: (c: string) => void;
+}) {
   const t = useT();
   return (
     <>
       <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
         <legend className="label mb-1.5 p-0">{t("configurazione.types.icona")}</legend>
         <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-8">
-          <button type="button" aria-pressed={icon === ""} aria-label={t("configurazione.types.inizialeDelNome")} title={t("configurazione.types.inizialeDelNome")} onClick={() => onIcon("")}
-            className={`btn flex items-center justify-center p-1 ${icon === "" ? "border-accent bg-sel" : ""}`}>
+          <button
+            type="button"
+            aria-pressed={icon === ""}
+            aria-label={t("configurazione.types.inizialeDelNome")}
+            title={t("configurazione.types.inizialeDelNome")}
+            onClick={() => onIcon("")}
+            className={`btn flex items-center justify-center p-1 ${icon === "" ? "border-accent bg-sel" : ""}`}
+          >
             <TypeMark color={color} name={name} size={24} />
           </button>
           {Object.entries(TYPE_ICONS).map(([k, g]) => (
-            <button key={k} type="button" aria-pressed={icon === k} aria-label={g.label} title={g.label} onClick={() => onIcon(k)}
-              className={`btn flex items-center justify-center p-1 ${icon === k ? "border-accent bg-sel" : ""}`}>
+            <button
+              key={k}
+              type="button"
+              aria-pressed={icon === k}
+              aria-label={g.label}
+              title={g.label}
+              onClick={() => onIcon(k)}
+              className={`btn flex items-center justify-center p-1 ${icon === k ? "border-accent bg-sel" : ""}`}
+            >
               <TypeMark icon={k} color={color} name={name} size={24} />
             </button>
           ))}
@@ -168,8 +221,13 @@ function Look({ icon, color, name, onIcon, onColor }: { icon: string; color: str
         <legend className="label mb-1.5 p-0">{t("configurazione.common.colore")}</legend>
         <div className="flex flex-wrap gap-1.5">
           {TYPE_COLORS.map((c) => (
-            <button key={c.key} type="button" aria-pressed={color === c.key} onClick={() => onColor(c.key)}
-              className={`btn flex items-center gap-1.5 py-1 ${color === c.key ? "border-accent bg-sel" : ""}`}>
+            <button
+              key={c.key}
+              type="button"
+              aria-pressed={color === c.key}
+              onClick={() => onColor(c.key)}
+              className={`btn flex items-center gap-1.5 py-1 ${color === c.key ? "border-accent bg-sel" : ""}`}
+            >
               <span className={`size-3 ${c.bg}`} aria-hidden="true" />
               {c.label}
             </button>
@@ -181,7 +239,19 @@ function Look({ icon, color, name, onIcon, onColor }: { icon: string; color: str
 }
 
 /** Come si vedrà il tipo: riga di una lista e chip. */
-function Preview({ icon, color, name, plural, keyText }: { icon: string; color: string; name: string; plural: string; keyText: string }) {
+function Preview({
+  icon,
+  color,
+  name,
+  plural,
+  keyText,
+}: {
+  icon: string;
+  color: string;
+  name: string;
+  plural: string;
+  keyText: string;
+}) {
   const t = useT();
   const n = name.trim() || t("configurazione.types.typeNameFallback");
   return (
@@ -191,7 +261,9 @@ function Preview({ icon, color, name, plural, keyText }: { icon: string; color: 
         <div className="flex min-w-0 items-center gap-3 border-b border-hair pb-2">
           <TypeMark icon={icon} color={color} name={n} size={22} />
           <span className="font-mono text-[12px] text-accent">{keyText}-12</span>
-          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{t("configurazione.types.titoloDiUnElemento")}</span>
+          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+            {t("configurazione.types.titoloDiUnElemento")}
+          </span>
           <span className="text-[12px] text-muted">{n}</span>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-[12.5px] text-muted">
@@ -238,7 +310,10 @@ function TypeForm({ t, onClose }: { t: TypeConfig; onClose: () => void }) {
         description: d.description,
         icon: d.icon,
         color: d.color,
-        labels: d.enName.trim() || d.enPlural.trim() ? { ...t.labels, en: { name: d.enName, plural: d.enPlural } } : omitEn(t.labels),
+        labels:
+          d.enName.trim() || d.enPlural.trim()
+            ? { ...t.labels, en: { name: d.enName, plural: d.enPlural } }
+            : omitEn(t.labels),
       };
       if (d.portal !== t.portal_enabled) body.portal_enabled = d.portal;
       return typesApi.update(t.key, body);
@@ -254,8 +329,18 @@ function TypeForm({ t, onClose }: { t: TypeConfig; onClose: () => void }) {
     { label: tr("configurazione.common.nome"), before: base.name, after: d.name },
     { label: tr("configurazione.types.nomeAlPlurale"), before: base.plural, after: d.plural },
     { label: tr("configurazione.common.descrizione"), before: base.description, after: d.description },
-    { label: tr("configurazione.types.icona"), before: base.icon, after: d.icon, format: (v) => (v ? (TYPE_ICONS[String(v)]?.label ?? String(v)) : tr("configurazione.types.inizialeDelNome")) },
-    { label: tr("configurazione.common.colore"), before: base.color, after: d.color, format: (v) => TYPE_COLORS.find((c) => c.key === v)?.label ?? String(v || "—") },
+    {
+      label: tr("configurazione.types.icona"),
+      before: base.icon,
+      after: d.icon,
+      format: (v) => (v ? (TYPE_ICONS[String(v)]?.label ?? String(v)) : tr("configurazione.types.inizialeDelNome")),
+    },
+    {
+      label: tr("configurazione.common.colore"),
+      before: base.color,
+      after: d.color,
+      format: (v) => TYPE_COLORS.find((c) => c.key === v)?.label ?? String(v || "—"),
+    },
     { label: tr("configurazione.types.apribileDalPortale"), before: base.portal, after: d.portal },
     { label: tr("configurazione.types.nameEnglish"), before: base.enName, after: d.enName },
     { label: tr("configurazione.types.pluralEnglish"), before: base.enPlural, after: d.enPlural },
@@ -268,12 +353,15 @@ function TypeForm({ t, onClose }: { t: TypeConfig; onClose: () => void }) {
           <span className="font-mono text-[12px] text-accent">{t.key}</span>
           <h2 className="m-0 text-[20px] leading-[1.15] font-bold">{t.name}</h2>
           <span className="text-[12.5px] text-muted">
-            {MODULE_LABELS[t.module] ?? t.module} · {tr("configurazione.types.elementCount", { count: t.elements })} · {tr("configurazione.types.updatedAgo", { when: ago(t.updated_at) })}
+            {MODULE_LABELS[t.module] ?? t.module} · {tr("configurazione.types.elementCount", { count: t.elements })} ·{" "}
+            {tr("configurazione.types.updatedAgo", { when: ago(t.updated_at) })}
             {t.is_system ? tr("configurazione.types.diSistema") : ""}
             {t.archived ? tr("configurazione.types.archiviato") : ""}
           </span>
         </div>
-        <button className="btn py-1" onClick={onClose}>{tr("configurazione.common.chiudi")}</button>
+        <button className="btn py-1" onClick={onClose}>
+          {tr("configurazione.common.chiudi")}
+        </button>
       </div>
       <form
         className="flex flex-col gap-4"
@@ -284,21 +372,49 @@ function TypeForm({ t, onClose }: { t: TypeConfig; onClose: () => void }) {
         <SectionTitle>{tr("configurazione.common.nome")}</SectionTitle>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Labeled label={tr("configurazione.common.nome")}>
-            <input className="field" required maxLength={80} value={d.name} onChange={(e) => set("name", e.target.value)} />
+            <input
+              className="field"
+              required
+              maxLength={80}
+              value={d.name}
+              onChange={(e) => set("name", e.target.value)}
+            />
           </Labeled>
           <Labeled label={tr("configurazione.types.nomeAlPlurale")} hint={tr("configurazione.types.ilNomeAlSingolare")}>
             <input className="field" maxLength={80} value={d.plural} onChange={(e) => set("plural", e.target.value)} />
           </Labeled>
         </div>
         <Labeled label={tr("configurazione.common.descrizione")} hint={tr("configurazione.types.aiutaChiSceglieIl")}>
-          <textarea className="field min-h-16" maxLength={500} value={d.description} onChange={(e) => set("description", e.target.value)} />
+          <textarea
+            className="field min-h-16"
+            maxLength={500}
+            value={d.description}
+            onChange={(e) => set("description", e.target.value)}
+          />
         </Labeled>
         <SectionTitle>{tr("configurazione.common.aspetto")}</SectionTitle>
-        <Look icon={d.icon} color={d.color} name={d.name} onIcon={(v) => set("icon", v)} onColor={(v) => set("color", v)} />
-        <Preview icon={d.icon} color={d.color} name={d.name} plural={d.plural} keyText={t.key.slice(0, 3).toUpperCase()} />
+        <Look
+          icon={d.icon}
+          color={d.color}
+          name={d.name}
+          onIcon={(v) => set("icon", v)}
+          onColor={(v) => set("color", v)}
+        />
+        <Preview
+          icon={d.icon}
+          color={d.color}
+          name={d.name}
+          plural={d.plural}
+          keyText={t.key.slice(0, 3).toUpperCase()}
+        />
         <SectionTitle>{tr("configurazione.types.portale")}</SectionTitle>
         <label className="flex items-start gap-2">
-          <input type="checkbox" className="mt-0.5 size-4 accent-[var(--accent)]" checked={d.portal} onChange={(e) => set("portal", e.target.checked)} />
+          <input
+            type="checkbox"
+            className="mt-0.5 size-4 accent-[var(--accent)]"
+            checked={d.portal}
+            onChange={(e) => set("portal", e.target.checked)}
+          />
           <span className="flex flex-col">
             <span>{tr("configurazione.types.apribileDalPortale")}</span>
             <span className="text-[12px] text-muted">{tr("configurazione.types.iRichiedentiSenzaAccesso")}</span>
@@ -311,7 +427,12 @@ function TypeForm({ t, onClose }: { t: TypeConfig; onClose: () => void }) {
             <input className="field" maxLength={80} value={d.enName} onChange={(e) => set("enName", e.target.value)} />
           </Labeled>
           <Labeled label={tr("configurazione.types.pluralEnglish")}>
-            <input className="field" maxLength={80} value={d.enPlural} onChange={(e) => set("enPlural", e.target.value)} />
+            <input
+              className="field"
+              maxLength={80}
+              value={d.enPlural}
+              onChange={(e) => set("enPlural", e.target.value)}
+            />
           </Labeled>
         </div>
         <BozzaBar
@@ -339,11 +460,23 @@ function TypeForm({ t, onClose }: { t: TypeConfig; onClose: () => void }) {
           </Link>
           {t.process_key ? (
             <span>
-              <Trans k="configurazione.types.appliedProcess" slots={{ link: <Link to="/processi/$key" params={{ key: t.process_key }}>{t.process_name}</Link> }} />
+              <Trans
+                k="configurazione.types.appliedProcess"
+                slots={{
+                  link: (
+                    <Link to="/processi/$key" params={{ key: t.process_key }}>
+                      {t.process_name}
+                    </Link>
+                  ),
+                }}
+              />
             </span>
           ) : (
             <span className="text-muted">
-              <Trans k="configurazione.types.noAppliedProcess" slots={{ link: <Link to="/processi">{tr("configurazione.types.vaiAiProcessi")}</Link> }} />
+              <Trans
+                k="configurazione.types.noAppliedProcess"
+                slots={{ link: <Link to="/processi">{tr("configurazione.types.vaiAiProcessi")}</Link> }}
+              />
             </span>
           )}
         </div>
@@ -353,16 +486,26 @@ function TypeForm({ t, onClose }: { t: TypeConfig; onClose: () => void }) {
         const blocked = t.is_system && !t.archived && t.elements > 0;
         return (
           <section className="flex flex-col gap-2">
-            <SectionTitle>{t.archived ? tr("configurazione.types.tipoArchiviato") : tr("configurazione.common.archivia")}</SectionTitle>
+            <SectionTitle>
+              {t.archived ? tr("configurazione.types.tipoArchiviato") : tr("configurazione.common.archivia")}
+            </SectionTitle>
             <p className="m-0 text-[12.5px] text-muted">
-              {t.archived
-                ? tr("configurazione.types.ilTipoNonCompare")
-                : tr("configurazione.types.ilTipoSparisceDai")}
+              {t.archived ? tr("configurazione.types.ilTipoNonCompare") : tr("configurazione.types.ilTipoSparisceDai")}
             </p>
-            {t.is_system && <p className="m-0 text-[12px] text-muted">{blocked ? tr("configurazione.tipiLavoro.sistemaConElementi", { count: t.elements }) : tr("configurazione.tipiLavoro.sistema")}</p>}
+            {t.is_system && (
+              <p className="m-0 text-[12px] text-muted">
+                {blocked
+                  ? tr("configurazione.tipiLavoro.sistemaConElementi", { count: t.elements })
+                  : tr("configurazione.tipiLavoro.sistema")}
+              </p>
+            )}
             <ErrorNote error={archive.error} />
             <div>
-              <button className={`btn ${t.archived ? "" : "btn-danger"}`} disabled={archive.isPending || blocked} onClick={() => archive.mutate(!t.archived)}>
+              <button
+                className={`btn ${t.archived ? "" : "btn-danger"}`}
+                disabled={archive.isPending || blocked}
+                onClick={() => archive.mutate(!t.archived)}
+              >
                 {t.archived ? tr("configurazione.types.riattivaIlTipo") : tr("configurazione.types.archiviaIlTipo")}
               </button>
             </div>
@@ -380,7 +523,17 @@ function omitEn(l: TypeConfig["labels"]): TypeConfig["labels"] {
 }
 
 /** Procedura in due passi: da quale tipo partire, poi nome e chiave. */
-function NewType({ items, creatable, onCreated, onClose }: { items: TypeConfig[]; creatable: string[]; onCreated: (t: TypeConfig) => void; onClose: () => void }) {
+function NewType({
+  items,
+  creatable,
+  onCreated,
+  onClose,
+}: {
+  items: TypeConfig[];
+  creatable: string[];
+  onCreated: (t: TypeConfig) => void;
+  onClose: () => void;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const [step, setStep] = useState<1 | 2>(1);
@@ -395,10 +548,24 @@ function NewType({ items, creatable, onCreated, onClose }: { items: TypeConfig[]
   const choose = (key: string) => {
     setFrom(key);
     const m = items.find((t) => t.key === key);
-    setD((x) => ({ ...x, icon: m?.icon ?? "", color: m?.color || "accent", module: m && creatable.includes(m.module) ? m.module : x.module }));
+    setD((x) => ({
+      ...x,
+      icon: m?.icon ?? "",
+      color: m?.color || "accent",
+      module: m && creatable.includes(m.module) ? m.module : x.module,
+    }));
   };
   const create = useInvioUnico({
-    mutationFn: () => typesApi.create({ key: d.key, name: d.name, plural_name: d.plural, module: d.module, icon: d.icon, color: d.color, from: from || undefined }),
+    mutationFn: () =>
+      typesApi.create({
+        key: d.key,
+        name: d.name,
+        plural_name: d.plural,
+        module: d.module,
+        icon: d.icon,
+        color: d.color,
+        from: from || undefined,
+      }),
     onSuccess: (t) => {
       qc.invalidateQueries({ queryKey: ["types-admin"] });
       qc.invalidateQueries({ queryKey: ["type-names"] });
@@ -411,15 +578,17 @@ function NewType({ items, creatable, onCreated, onClose }: { items: TypeConfig[]
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <span className="font-mono text-[12px] text-accent">NUOVO TIPO · PASSO {step} DI 2</span>
-          <h2 className="m-0 text-[20px] leading-[1.15] font-bold">{step === 1 ? t("configurazione.types.daDoveParti") : t("configurazione.types.comeSiChiama")}</h2>
+          <h2 className="m-0 text-[20px] leading-[1.15] font-bold">
+            {step === 1 ? t("configurazione.types.daDoveParti") : t("configurazione.types.comeSiChiama")}
+          </h2>
         </div>
-        <button className="btn py-1" onClick={onClose}>{t("configurazione.common.chiudi")}</button>
+        <button className="btn py-1" onClick={onClose}>
+          {t("configurazione.common.chiudi")}
+        </button>
       </div>
       {step === 1 ? (
         <div className="flex flex-col gap-4">
-          <p className="m-0 text-[12.5px] text-muted">
-            {t("configurazione.types.ilTipoNuovoEredita")}
-          </p>
+          <p className="m-0 text-[12.5px] text-muted">{t("configurazione.types.ilTipoNuovoEredita")}</p>
           <fieldset className="m-0 flex flex-col border-0 p-0">
             <legend className="sr-only">{t("configurazione.types.tipoDiPartenza")}</legend>
             <label className="flex items-start gap-3 border-b border-hair py-2.5">
@@ -431,18 +600,30 @@ function NewType({ items, creatable, onCreated, onClose }: { items: TypeConfig[]
             </label>
             {models.map((t) => (
               <label key={t.key} className="flex items-start gap-3 border-b border-hair py-2.5">
-                <input type="radio" name="modello" className="mt-1" checked={from === t.key} onChange={() => choose(t.key)} />
+                <input
+                  type="radio"
+                  name="modello"
+                  className="mt-1"
+                  checked={from === t.key}
+                  onChange={() => choose(t.key)}
+                />
                 <TypeMark icon={t.icon} color={t.color} name={t.name} size={22} />
                 <span className="flex min-w-0 flex-col">
                   <span className="font-semibold">{t.name}</span>
-                  <span className="text-[12px] text-muted">{MODULE_LABELS[t.module] ?? t.module} · {tr("configurazione.types.fieldCount", { count: t.fields })}</span>
+                  <span className="text-[12px] text-muted">
+                    {MODULE_LABELS[t.module] ?? t.module} · {tr("configurazione.types.fieldCount", { count: t.fields })}
+                  </span>
                 </span>
               </label>
             ))}
           </fieldset>
           <div className="flex gap-2">
-            <button className="btn btn-primary" onClick={() => setStep(2)}>{t("configurazione.types.continua")}</button>
-            <button className="btn" onClick={onClose}>{t("configurazione.common.annulla")}</button>
+            <button className="btn btn-primary" onClick={() => setStep(2)}>
+              {t("configurazione.types.continua")}
+            </button>
+            <button className="btn" onClick={onClose}>
+              {t("configurazione.common.annulla")}
+            </button>
           </div>
         </div>
       ) : (
@@ -453,7 +634,9 @@ function NewType({ items, creatable, onCreated, onClose }: { items: TypeConfig[]
             create.mutate();
           }}
         >
-          <p className="m-0 text-[12.5px] text-muted">{model ? t("configurazione.types.startFrom", { name: model.name }) : t("configurazione.types.partiDaZero")}</p>
+          <p className="m-0 text-[12.5px] text-muted">
+            {model ? t("configurazione.types.startFrom", { name: model.name }) : t("configurazione.types.partiDaZero")}
+          </p>
           <Labeled label={t("configurazione.common.nome")}>
             <input
               className="field"
@@ -469,7 +652,12 @@ function NewType({ items, creatable, onCreated, onClose }: { items: TypeConfig[]
           </Labeled>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Labeled label={t("configurazione.types.nomeAlPlurale")}>
-              <input className="field" maxLength={80} value={d.plural} onChange={(e) => set("plural", e.target.value)} />
+              <input
+                className="field"
+                maxLength={80}
+                value={d.plural}
+                onChange={(e) => set("plural", e.target.value)}
+              />
             </Labeled>
             <Labeled label={t("configurazione.common.chiave")} hint={t("configurazione.types.perQueryEApi")}>
               <input
@@ -488,19 +676,39 @@ function NewType({ items, creatable, onCreated, onClose }: { items: TypeConfig[]
             <Labeled label={t("configurazione.types.modulo")} hint={t("configurazione.types.doveCompareIlTipo")}>
               <Select className="field" value={d.module} onChange={(e) => set("module", e.target.value)}>
                 {creatable.map((m) => (
-                  <option key={m} value={m}>{MODULE_LABELS[m] ?? m}</option>
+                  <option key={m} value={m}>
+                    {MODULE_LABELS[m] ?? m}
+                  </option>
                 ))}
               </Select>
             </Labeled>
           ) : (
-            <p className="m-0 text-[12.5px] text-muted">{t("configurazione.types.moduleSame", { module: MODULE_LABELS[model.module] ?? model.module })}</p>
+            <p className="m-0 text-[12.5px] text-muted">
+              {t("configurazione.types.moduleSame", { module: MODULE_LABELS[model.module] ?? model.module })}
+            </p>
           )}
-          <Look icon={d.icon} color={d.color} name={d.name} onIcon={(v) => set("icon", v)} onColor={(v) => set("color", v)} />
-          <Preview icon={d.icon} color={d.color} name={d.name} plural={d.plural} keyText={(d.key || "tip").slice(0, 3).toUpperCase()} />
+          <Look
+            icon={d.icon}
+            color={d.color}
+            name={d.name}
+            onIcon={(v) => set("icon", v)}
+            onColor={(v) => set("color", v)}
+          />
+          <Preview
+            icon={d.icon}
+            color={d.color}
+            name={d.name}
+            plural={d.plural}
+            keyText={(d.key || "tip").slice(0, 3).toUpperCase()}
+          />
           <ErrorNote error={create.error} />
           <div className="flex gap-2">
-            <button className="btn btn-primary" disabled={create.isPending}>{create.isPending ? t("configurazione.types.creazione") : t("configurazione.types.creaIlTipo")}</button>
-            <button type="button" className="btn" onClick={() => setStep(1)}>{t("configurazione.types.indietro")}</button>
+            <button className="btn btn-primary" disabled={create.isPending}>
+              {create.isPending ? t("configurazione.types.creazione") : t("configurazione.types.creaIlTipo")}
+            </button>
+            <button type="button" className="btn" onClick={() => setStep(1)}>
+              {t("configurazione.types.indietro")}
+            </button>
           </div>
         </form>
       )}

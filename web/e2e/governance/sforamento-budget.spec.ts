@@ -5,7 +5,11 @@ import { test, expect } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, newRequest, scegli, uniq } from "../fixtures";
 import { budgetApprovato } from "../budget";
 
-test("una voce che porta speso e impegnato oltre il budget approvato lo dice a chi la registra e sulla richiesta", async ({ page, playwright, baseURL }) => {
+test("una voce che porta speso e impegnato oltre il budget approvato lo dice a chi la registra e sulla richiesta", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   const r = await newRequest(admin.req, uniq("Rinnovo casse"));
   await budgetApprovato(playwright, baseURL!, r.key); // 10.000 €
@@ -33,8 +37,14 @@ test("una voce che porta speso e impegnato oltre il budget approvato lo dice a c
 
   // Lo sponsor della richiesta è stato avvisato.
   const sp = await apiAs(playwright, baseURL!, "sponsor");
-  const { items } = await call<{ items: { kind: string; payload: { event?: string; key?: string } }[] }>(sp.req, "GET", "/api/v1/notifications");
-  expect(items.some((n) => n.kind === "budget" && n.payload.event === "budget_overrun" && n.payload.key === r.key)).toBe(true);
+  const { items } = await call<{ items: { kind: string; payload: { event?: string; key?: string } }[] }>(
+    sp.req,
+    "GET",
+    "/api/v1/notifications",
+  );
+  expect(
+    items.some((n) => n.kind === "budget" && n.payload.event === "budget_overrun" && n.payload.key === r.key),
+  ).toBe(true);
   await sp.req.dispose();
   await admin.req.dispose();
 });

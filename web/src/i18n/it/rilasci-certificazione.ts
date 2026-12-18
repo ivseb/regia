@@ -6,7 +6,8 @@ export default {
   "rilasci.certificazione.preview": "Anteprima · dati modificabili",
   "rilasci.certificazione.issued": "Certificato emesso · versione {n}",
   "rilasci.certificazione.compare": "Confronta i dati attuali con la versione {n}",
-  "rilasci.certificazione.scope": "Il confronto include rilasci, test eseguiti e falliti e numero di approvazioni registrate.",
+  "rilasci.certificazione.scope":
+    "Il confronto include rilasci, test eseguiti e falliti e numero di approvazioni registrate.",
   "rilasci.certificazione.unchanged": "Nessuna variazione in questi dati.",
   "rilasci.certificazione.added": "Aggiunto",
   "rilasci.certificazione.removed": "Rimosso",
@@ -22,20 +23,48 @@ export default {
   "rilasci.certificazione.verdetto.clean": "Nessun rilievo nei dati raccolti.",
   "rilasci.certificazione.verdetto.findings": "Ci sono rilievi: da leggere prima di approvare.",
   "rilasci.certificazione.verdetto.incomplete": "Nessun rilievo, ma i dati sono incompleti.",
-  "rilasci.certificazione.verdetto.nota": "Il verdetto riassume i dati di questo documento: non sostituisce l'approvazione del change.",
-  "rilasci.certificazione.verdetto.manca.test_scope": "Verifica a quale versione e applicazione si riferiscono i test del change.",
-  "rilasci.certificazione.verdetto.manca.incomplete_runs": "Ci sono prove senza un esito conclusivo. Verifica gli esiti e i casi non applicabili.",
-  "rilasci.certificazione.verdetto.manca.tests": "Nessun esito di test per questo change: non vuol dire che i test siano passati.",
+  "rilasci.certificazione.verdetto.nota":
+    "Il verdetto riassume i dati di questo documento: non sostituisce l'approvazione del change.",
+  "rilasci.certificazione.verdetto.manca.test_scope":
+    "Verifica a quale versione e applicazione si riferiscono i test del change.",
+  "rilasci.certificazione.verdetto.manca.incomplete_runs":
+    "Ci sono prove senza un esito conclusivo. Verifica gli esiti e i casi non applicabili.",
+  "rilasci.certificazione.verdetto.manca.tests":
+    "Nessun esito di test per questo change: non vuol dire che i test siano passati.",
   "rilasci.certificazione.verdetto.manca.security": "Nessuna analisi di sicurezza dichiarata al rilascio.",
   "rilasci.certificazione.verdetto.r.tests_failed": { one: "{count} test fallito", other: "{count} test falliti" },
-  "rilasci.certificazione.verdetto.r.tests_not_run": { one: "{count} test bloccato o non eseguito", other: "{count} test bloccati o non eseguiti" },
-  "rilasci.certificazione.verdetto.r.defects_critical": { one: "{count} difetto critico aperto", other: "{count} difetti critici aperti" },
-  "rilasci.certificazione.verdetto.r.defects_high": { one: "{count} difetto alto aperto", other: "{count} difetti alti aperti" },
-  "rilasci.certificazione.verdetto.r.open_bugs": { one: "{count} bug o incidente del rilascio ancora aperto", other: "{count} bug o incidenti del rilascio ancora aperti" },
-  "rilasci.certificazione.verdetto.r.cves_critical": { one: "{count} CVE critica dichiarata al rilascio", other: "{count} CVE critiche dichiarate al rilascio" },
-  "rilasci.certificazione.verdetto.r.gate_failed": { one: "{count} decisione del gate negativa", other: "{count} decisioni del gate negative" },
-  "rilasci.certificazione.verdetto.r.gate_overridden": { one: "{count} gate superato d'ufficio", other: "{count} gate superati d'ufficio" },
-  "rilasci.certificazione.verdetto.r.sonar_failed": { one: "{count} controllo di qualità del codice fallito", other: "{count} controlli di qualità del codice falliti" },
+  "rilasci.certificazione.verdetto.r.tests_not_run": {
+    one: "{count} test bloccato o non eseguito",
+    other: "{count} test bloccati o non eseguiti",
+  },
+  "rilasci.certificazione.verdetto.r.defects_critical": {
+    one: "{count} difetto critico aperto",
+    other: "{count} difetti critici aperti",
+  },
+  "rilasci.certificazione.verdetto.r.defects_high": {
+    one: "{count} difetto alto aperto",
+    other: "{count} difetti alti aperti",
+  },
+  "rilasci.certificazione.verdetto.r.open_bugs": {
+    one: "{count} bug o incidente del rilascio ancora aperto",
+    other: "{count} bug o incidenti del rilascio ancora aperti",
+  },
+  "rilasci.certificazione.verdetto.r.cves_critical": {
+    one: "{count} CVE critica dichiarata al rilascio",
+    other: "{count} CVE critiche dichiarate al rilascio",
+  },
+  "rilasci.certificazione.verdetto.r.gate_failed": {
+    one: "{count} decisione del gate negativa",
+    other: "{count} decisioni del gate negative",
+  },
+  "rilasci.certificazione.verdetto.r.gate_overridden": {
+    one: "{count} gate superato d'ufficio",
+    other: "{count} gate superati d'ufficio",
+  },
+  "rilasci.certificazione.verdetto.r.sonar_failed": {
+    one: "{count} controllo di qualità del codice fallito",
+    other: "{count} controlli di qualità del codice falliti",
+  },
   "rilasci.certificazione.statoVivo": "Dati dal vivo, letti il {when}.",
   "rilasci.certificazione.statoVersione": "Versione {n}, generata il {when} da {by}.",
   "rilasci.certificazione.statoVersioneAnonima": "Versione {n}, generata il {when}.",
@@ -112,11 +141,16 @@ export default {
   "rilasci.certificazione.elementi.fix": "Correzioni",
   "rilasci.certificazione.elementi.other": "Altro",
   "rilasci.certificazione.elementi.nessuno": "Nessun elemento citato dai commit dei rilasci.",
-  "rilasci.certificazione.elementi.nascosti": { one: "{count} elemento non visibile", other: "{count} elementi non visibili" },
+  "rilasci.certificazione.elementi.nascosti": {
+    one: "{count} elemento non visibile",
+    other: "{count} elementi non visibili",
+  },
 
   // Test
-  "rilasci.certificazione.test.totali": "Eseguiti {executed} · superati {passed} · falliti {failed} · bloccati {blocked} · non eseguiti {not_run}",
-  "rilasci.certificazione.test.vuoto": "Nessun ciclo di test collegato a questo change: collega un ciclo dai cicli di test indicando il numero del change. Gli esiti della pipeline compaiono da soli.",
+  "rilasci.certificazione.test.totali":
+    "Eseguiti {executed} · superati {passed} · falliti {failed} · bloccati {blocked} · non eseguiti {not_run}",
+  "rilasci.certificazione.test.vuoto":
+    "Nessun ciclo di test collegato a questo change: collega un ciclo dai cicli di test indicando il numero del change. Gli esiti della pipeline compaiono da soli.",
   "rilasci.certificazione.test.vaiCicli": "Vai ai cicli di test",
   "rilasci.certificazione.test.origine.pipeline": "pipeline",
   "rilasci.certificazione.test.origine.alm": "ALM",
@@ -137,7 +171,10 @@ export default {
   "rilasci.certificazione.difetti.medium": "medi {n}",
   "rilasci.certificazione.difetti.low": "bassi {n}",
   "rilasci.certificazione.difetti.unknown": "senza gravità {n}",
-  "rilasci.certificazione.difetti.altri": { one: "e {count} altro non elencato", other: "e altri {count} non elencati" },
+  "rilasci.certificazione.difetti.altri": {
+    one: "e {count} altro non elencato",
+    other: "e altri {count} non elencati",
+  },
 
   // Sonar
   "rilasci.certificazione.sonar.vuoto": "Nessun controllo di Sonar sui rilasci del change.",
@@ -166,13 +203,15 @@ export default {
 
   // Impostazioni dei rilasci (Configurazione → DevSecOps)
   "rilasci.certificazione.impostazioni.titolo": "Rilasci",
-  "rilasci.certificazione.impostazioni.solaLettura": "Le impostazioni dei rilasci le cambia chi configura il catalogo o l'amministratore.",
+  "rilasci.certificazione.impostazioni.solaLettura":
+    "Le impostazioni dei rilasci le cambia chi configura il catalogo o l'amministratore.",
   "rilasci.certificazione.impostazioni.chiusura": "Chiudi gli elementi citati con fixes, closes o resolves nei commit",
   "rilasci.certificazione.impostazioni.chiusuraAiuto":
     "Spenta per default. Un commit del branch predefinito con «fixes HL-12» sposta l'elemento nella fase finale solo se il suo processo lo consente; altrimenti lascia una nota nella storia dell'elemento.",
   "rilasci.certificazione.impostazioni.eccezioni": "Eccezioni per spazio",
   "rilasci.certificazione.impostazioni.eccezioniAiuto": "Uno spazio senza riga segue l'impostazione generale.",
-  "rilasci.certificazione.impostazioni.nessunaEccezione": "Nessuna eccezione: tutti gli spazi seguono l'impostazione generale.",
+  "rilasci.certificazione.impostazioni.nessunaEccezione":
+    "Nessuna eccezione: tutti gli spazi seguono l'impostazione generale.",
   "rilasci.certificazione.impostazioni.spazio": "Chiave dello spazio",
   "rilasci.certificazione.impostazioni.chiudeSpazio": "Chiusura con le parole chiave in {key}",
   "rilasci.certificazione.impostazioni.si": "sì, chiude",
@@ -181,7 +220,8 @@ export default {
   "rilasci.certificazione.impostazioni.togliSpazio": "Togli l'eccezione di {key}",
   "rilasci.certificazione.impostazioni.togli": "Togli",
   "rilasci.certificazione.impostazioni.sezioni": "Sezioni della certificazione",
-  "rilasci.certificazione.impostazioni.sezioniAiuto": "Le sezioni spente non compaiono nella certificazione; le frecce cambiano l'ordine.",
+  "rilasci.certificazione.impostazioni.sezioniAiuto":
+    "Le sezioni spente non compaiono nella certificazione; le frecce cambiano l'ordine.",
   "rilasci.certificazione.impostazioni.su": "Sposta in su {name}",
   "rilasci.certificazione.impostazioni.giu": "Sposta in giù {name}",
   "rilasci.certificazione.impostazioni.salva": "Salva",

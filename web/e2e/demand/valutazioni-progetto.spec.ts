@@ -14,10 +14,17 @@ async function seriousA11y(page: Page): Promise<unknown[]> {
   await page.addScriptTag({ path: axePath });
   return page.evaluate(async () => {
     // @ts-expect-error axe è globale dopo addScriptTag
-    const r = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
+    const r = await window.axe.run(document, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      resultTypes: ["violations"],
+    });
     return r.violations
       .filter((v: { impact: string }) => v.impact === "serious" || v.impact === "critical")
-      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({ id: v.id, help: v.help, targets: v.nodes.slice(0, 5).map((n) => n.target) }));
+      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({
+        id: v.id,
+        help: v.help,
+        targets: v.nodes.slice(0, 5).map((n) => n.target),
+      }));
   });
 }
 
@@ -54,16 +61,28 @@ test.describe("valutazioni nel progetto", () => {
     // Un progetto con due work package su applicazioni diverse (dati via API).
     const self = (await call(page.request, "GET", "/api/v1/me")).active_tenant.member_id ?? me.active_tenant?.member_id;
     await call(page.request, "POST", "/api/v1/teams", { name: "Web", lead_id: self });
-    await call(page.request, "POST", "/api/v1/architecture/applications/import", { csv: "codice,nome,team,criticita\nCRM,CRM clienti,Web,alta\nSITO,Sito pubblico,Web,bassa\n" });
+    await call(page.request, "POST", "/api/v1/architecture/applications/import", {
+      csv: "codice,nome,team,criticita\nCRM,CRM clienti,Web,alta\nSITO,Sito pubblico,Web,bassa\n",
+    });
     const apps: Record<string, string> = {};
     for (const a of (await call(page.request, "GET", "/api/v1/architecture/applications")).items) apps[a.code] = a.id;
-    const team = (await call(page.request, "GET", "/api/v1/teams")).items.find((x: { name: string }) => x.name === "Web").id;
+    const team = (await call(page.request, "GET", "/api/v1/teams")).items.find(
+      (x: { name: string }) => x.name === "Web",
+    ).id;
     project = await call(page.request, "POST", "/api/v1/projects", { title: "Nuovo CRM", template: "mixed" });
     const item = (title: string, app: string) =>
-      call<El>(page.request, "POST", `/api/v1/projects/${project.key}/items`, { kind: "work_package", title, delivery_mode: "agile", team_id: team, application_id: apps[app], estimate_effort_days: 5 });
+      call<El>(page.request, "POST", `/api/v1/projects/${project.key}/items`, {
+        kind: "work_package",
+        title,
+        delivery_mode: "agile",
+        team_id: team,
+        application_id: apps[app],
+        estimate_effort_days: 5,
+      });
     wp = await item("CRM", "CRM");
     const sito = await item("Sito", "SITO");
-    for (const w of [wp, sito]) await call(page.request, "POST", `/api/v1/elements/${w.id}/transitions`, { to: "Proposto" });
+    for (const w of [wp, sito])
+      await call(page.request, "POST", `/api/v1/elements/${w.id}/transitions`, { to: "Proposto" });
 
     // La regola «entra in Proposto» ha aperto le valutazioni del work package: si vedono nella sua scheda.
     await page.goto(`/e/${wp.key}?scheda=valutazioni`);
@@ -74,15 +93,18 @@ test.describe("valutazioni nel progetto", () => {
 
     // Il progetto le raccoglie tutte e non parte finché sono aperte.
     await page.goto(`/e/${project.key}?scheda=valutazioni`);
-    await expect(page.getByRole("region", { name: "Valutazioni" })).toContainText("3 obbligatorie aperte sui work package");
+    await expect(page.getByRole("region", { name: "Valutazioni" })).toContainText(
+      "3 obbligatorie aperte sui work package",
+    );
     const r = await page.request.post(`/api/v1/elements/${project.id}/transitions`, { data: { to: "In esecuzione" } });
     expect(r.status()).toBe(422);
     // Il motivo dice quante ne mancano (L7), invece della regola generica.
     expect(await r.text()).toMatch(/Mancano \d+ valutazioni obbligatorie/);
-
   });
 
-  test("a 375 px: la scheda delle valutazioni del work package senza scorrimento orizzontale e con axe pulito", async ({ page }) => {
+  test("a 375 px: la scheda delle valutazioni del work package senza scorrimento orizzontale e con axe pulito", async ({
+    page,
+  }) => {
     test.skip(!slug, "serve il test precedente");
     await page.setViewportSize({ width: 375, height: 800 });
     await login(page, "admin", slug);
@@ -91,7 +113,9 @@ test.describe("valutazioni nel progetto", () => {
     await expectNoHorizontalScroll(page);
     expect(await seriousA11y(page)).toEqual([]);
     await page.goto(`/e/${project.key}?scheda=valutazioni`);
-    await expect(page.getByRole("region", { name: "Valutazioni" })).toContainText("obbligatorie aperte sui work package");
+    await expect(page.getByRole("region", { name: "Valutazioni" })).toContainText(
+      "obbligatorie aperte sui work package",
+    );
     await expectNoHorizontalScroll(page);
     expect(await seriousA11y(page)).toEqual([]);
   });

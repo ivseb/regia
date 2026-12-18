@@ -7,7 +7,14 @@
 // ritira; le tolleranze del singolo progetto si cambiano qui.
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { projectKeys, projectsApi, type Baseline, type ChangeRequest, type Deviation, type ProjectPlan } from "../../projectsApi";
+import {
+  projectKeys,
+  projectsApi,
+  type Baseline,
+  type ChangeRequest,
+  type Deviation,
+  type ProjectPlan,
+} from "../../projectsApi";
 import { errorText } from "../../i18n/core";
 import { useT } from "../../i18n/react";
 import { ErrorNote, SectionTitle, date, euro } from "../../ui";
@@ -18,8 +25,15 @@ import { Lucchetto } from "../Blocchi";
 export function BaselinePanel({ plan, refKey }: { plan: ProjectPlan; refKey: string }) {
   const t = useT();
   const qc = useQueryClient();
-  const crs = useQuery({ queryKey: projectKeys.changeRequests(refKey), queryFn: () => projectsApi.changeRequests(refKey) });
-  const bls = useQuery({ queryKey: projectKeys.baselines(refKey), queryFn: () => projectsApi.baselines(refKey), enabled: plan.baseline != null });
+  const crs = useQuery({
+    queryKey: projectKeys.changeRequests(refKey),
+    queryFn: () => projectsApi.changeRequests(refKey),
+  });
+  const bls = useQuery({
+    queryKey: projectKeys.baselines(refKey),
+    queryFn: () => projectsApi.baselines(refKey),
+    enabled: plan.baseline != null,
+  });
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
@@ -52,12 +66,18 @@ export function BaselinePanel({ plan, refKey }: { plan: ProjectPlan; refKey: str
   return (
     <section className="flex flex-col gap-3" aria-label={t("progetti.baseline.title")}>
       <SectionTitle>{t("progetti.baseline.title")}</SectionTitle>
-      <p className="m-0 text-[12.5px] text-muted">{t("progetti.baseline.tolerance", { days: tol.days, pct: tol.budget_pct })}</p>
+      <p className="m-0 text-[12.5px] text-muted">
+        {t("progetti.baseline.tolerance", { days: tol.days, pct: tol.budget_pct })}
+      </p>
       <ToleranceRow plan={plan} refKey={refKey} busy={busy} run={run} />
       {b ? (
         <>
           <p className="m-0" data-testid="baseline-corrente">
-            {t("progetti.baseline.current", { number: b.number, date: date(b.created_at), who: b.created_by ?? t("progetti.common.none") })}
+            {t("progetti.baseline.current", {
+              number: b.number,
+              date: date(b.created_at),
+              who: b.created_by ?? t("progetti.common.none"),
+            })}
           </p>
           {/* Lo stesso linguaggio dei campi bloccati per fase: date e stime cambiano con una change request. */}
           <p className="m-0 flex items-start gap-1.5 text-[12.5px] text-muted" data-testid="baseline-bloccata">
@@ -80,7 +100,9 @@ export function BaselinePanel({ plan, refKey }: { plan: ProjectPlan; refKey: str
                 question={t("progetti.governo.baseline.question")}
                 confirmLabel={t("progetti.governo.baseline.go")}
                 disabled={busy || plan.items.length === 0}
-                onConfirm={() => void run(() => projectsApi.createBaseline(refKey, note)).then((ok) => ok && setNote(""))}
+                onConfirm={() =>
+                  void run(() => projectsApi.createBaseline(refKey, note)).then((ok) => ok && setNote(""))
+                }
               />
             </div>
           )}
@@ -97,19 +119,28 @@ export function BaselinePanel({ plan, refKey }: { plan: ProjectPlan; refKey: str
       )}
       <ErrorNote error={crs.error} />
 
-      {b && (plan.can_edit || plan.can_ask_change) && !open && (
-        asking ? (
-          <AskForm busy={busy} onCancel={() => setAsking(false)} onSubmit={(body) => run(() => projectsApi.createChangeRequest(refKey, body)).then((ok) => ok && setAsking(false))} />
+      {b &&
+        (plan.can_edit || plan.can_ask_change) &&
+        !open &&
+        (asking ? (
+          <AskForm
+            busy={busy}
+            onCancel={() => setAsking(false)}
+            onSubmit={(body) =>
+              run(() => projectsApi.createChangeRequest(refKey, body)).then((ok) => ok && setAsking(false))
+            }
+          />
         ) : (
           <button className="btn touch-44 self-start" onClick={() => setAsking(true)}>
             {t("progetti.baseline.ask")}
           </button>
-        )
-      )}
+        ))}
 
       {b && bls.data && bls.data.items.length > 0 && (
         <details className="text-[13px]">
-          <summary className="cursor-pointer text-muted">{t("progetti.baseline.history", { count: bls.data.items.length })}</summary>
+          <summary className="cursor-pointer text-muted">
+            {t("progetti.baseline.history", { count: bls.data.items.length })}
+          </summary>
           <ul className="m-0 mt-2 flex list-none flex-col p-0">
             {bls.data.items.map((x) => (
               <BaselineRow key={x.id} b={x} />
@@ -127,18 +158,36 @@ function BaselineRow({ b }: { b: Baseline }) {
     <li className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5">
       <span className="font-semibold">{t("progetti.baseline.number", { number: b.number })}</span>
       {b.current && <span className="text-[12px] font-semibold">{t("progetti.baseline.inForce")}</span>}
-      <span className="tabular text-muted">{t("progetti.baseline.span", { from: date(b.start), to: date(b.end) })}</span>
-      <span className="text-muted">{t("progetti.baseline.by", { date: date(b.created_at), who: b.created_by ?? t("progetti.common.none") })}</span>
+      <span className="tabular text-muted">
+        {t("progetti.baseline.span", { from: date(b.start), to: date(b.end) })}
+      </span>
+      <span className="text-muted">
+        {t("progetti.baseline.by", { date: date(b.created_at), who: b.created_by ?? t("progetti.common.none") })}
+      </span>
       {b.change_request && <ItemLink itemKey={b.change_request.key} />}
       {b.note && <span className="basis-full text-muted">{b.note}</span>}
     </li>
   );
 }
 
-function CRRow({ cr, busy, run }: { cr: ChangeRequest; busy: boolean; run: (fn: () => Promise<unknown>) => Promise<boolean> }) {
+function CRRow({
+  cr,
+  busy,
+  run,
+}: {
+  cr: ChangeRequest;
+  busy: boolean;
+  run: (fn: () => Promise<unknown>) => Promise<boolean>;
+}) {
   const t = useT();
   const [reason, setReason] = useState("");
-  const blocked = cr.blocked ? errorText(cr.blocked.code, String(cr.blocked.params?.detail ?? ""), cr.blocked.params as Record<string, string | number>) : null;
+  const blocked = cr.blocked
+    ? errorText(
+        cr.blocked.code,
+        String(cr.blocked.params?.detail ?? ""),
+        cr.blocked.params as Record<string, string | number>,
+      )
+    : null;
   const tone = cr.status === "pending" || cr.status === "draft" ? "font-semibold" : "text-muted";
   return (
     <li className="flex flex-col gap-1.5 border-b border-hair py-2.5" data-testid="change-request">
@@ -165,8 +214,14 @@ function CRRow({ cr, busy, run }: { cr: ChangeRequest; busy: boolean; run: (fn: 
           ))}
         </ul>
       )}
-      {cr.budget_pct != null && cr.budget_pct !== 0 && <p className="m-0 text-[13px] text-muted">{t("progetti.baseline.budgetVariance", { pct: cr.budget_pct > 0 ? `+${cr.budget_pct}` : `${cr.budget_pct}` })}</p>}
-      {cr.status === "approved" && cr.new_baseline != null && <p className="m-0 text-[13px] text-muted">{t("progetti.baseline.became", { number: cr.new_baseline })}</p>}
+      {cr.budget_pct != null && cr.budget_pct !== 0 && (
+        <p className="m-0 text-[13px] text-muted">
+          {t("progetti.baseline.budgetVariance", { pct: cr.budget_pct > 0 ? `+${cr.budget_pct}` : `${cr.budget_pct}` })}
+        </p>
+      )}
+      {cr.status === "approved" && cr.new_baseline != null && (
+        <p className="m-0 text-[13px] text-muted">{t("progetti.baseline.became", { number: cr.new_baseline })}</p>
+      )}
       {cr.status === "draft" && blocked && (
         <p role="status" className="m-0 text-[13px] text-danger">
           {t("progetti.baseline.blocked")} {blocked}
@@ -176,12 +231,26 @@ function CRRow({ cr, busy, run }: { cr: ChangeRequest; busy: boolean; run: (fn: 
         <div className="flex flex-wrap items-end gap-2">
           <label className="flex min-w-64 flex-1 flex-col gap-1">
             <span className="label">{t("progetti.baseline.reasonLabel")}</span>
-            <input className="field" value={reason} maxLength={4000} placeholder={cr.reason} onChange={(e) => setReason(e.target.value)} />
+            <input
+              className="field"
+              value={reason}
+              maxLength={4000}
+              placeholder={cr.reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
           </label>
-          <button className="btn btn-primary touch-44" disabled={busy} onClick={() => run(() => projectsApi.submitChangeRequest(cr.id, reason))}>
+          <button
+            className="btn btn-primary touch-44"
+            disabled={busy}
+            onClick={() => run(() => projectsApi.submitChangeRequest(cr.id, reason))}
+          >
             {t("progetti.baseline.submit")}
           </button>
-          <button className="btn touch-44" disabled={busy} onClick={() => run(() => projectsApi.withdrawChangeRequest(cr.id))}>
+          <button
+            className="btn touch-44"
+            disabled={busy}
+            onClick={() => run(() => projectsApi.withdrawChangeRequest(cr.id))}
+          >
             {t("progetti.baseline.withdraw")}
           </button>
         </div>
@@ -192,7 +261,10 @@ function CRRow({ cr, busy, run }: { cr: ChangeRequest; busy: boolean; run: (fn: 
           <button
             className="btn touch-44"
             disabled={busy}
-            onClick={() => window.confirm(t("progetti.passo5.cr.withdrawConfirm")) && void run(() => projectsApi.withdrawChangeRequest(cr.id))}
+            onClick={() =>
+              window.confirm(t("progetti.passo5.cr.withdrawConfirm")) &&
+              void run(() => projectsApi.withdrawChangeRequest(cr.id))
+            }
           >
             {t("progetti.passo5.cr.withdrawPending")}
           </button>
@@ -211,23 +283,33 @@ function DeviationText({ d }: { d: Deviation }) {
       return (
         <>
           <span className="font-medium">{d.title || d.key}</span>
-          <span className="text-muted">{t(`progetti.passo5.scope.${d.kind === "scope_added" ? "added" : "removed"}`)}</span>
-          {(d.kind === "scope_added" ? d.end : d.baseline_end) && <span className="tabular text-muted">{date(d.kind === "scope_added" ? d.end : d.baseline_end)}</span>}
+          <span className="text-muted">
+            {t(`progetti.passo5.scope.${d.kind === "scope_added" ? "added" : "removed"}`)}
+          </span>
+          {(d.kind === "scope_added" ? d.end : d.baseline_end) && (
+            <span className="tabular text-muted">{date(d.kind === "scope_added" ? d.end : d.baseline_end)}</span>
+          )}
         </>
       );
     case "budget":
       return (
         <>
           <span className="font-medium">{t("progetti.passo5.cr.budget")}</span>
-          <span className="tabular font-semibold text-danger">{t("progetti.passo5.cr.budgetPct", { pct: d.pct != null && d.pct > 0 ? `+${d.pct}` : `${d.pct ?? 0}` })}</span>
+          <span className="tabular font-semibold text-danger">
+            {t("progetti.passo5.cr.budgetPct", { pct: d.pct != null && d.pct > 0 ? `+${d.pct}` : `${d.pct ?? 0}` })}
+          </span>
         </>
       );
   }
   return (
     <>
       <span className="font-medium">{d.kind === "project" ? t("progetti.baseline.projectEnd") : d.title}</span>
-      <span className="tabular text-muted">{t("progetti.baseline.deviation", { from: date(d.baseline_end), to: date(d.end) })}</span>
-      <span className="tabular font-semibold text-danger">{t("progetti.baseline.shift", { sign: "+", count: d.days })}</span>
+      <span className="tabular text-muted">
+        {t("progetti.baseline.deviation", { from: date(d.baseline_end), to: date(d.end) })}
+      </span>
+      <span className="tabular font-semibold text-danger">
+        {t("progetti.baseline.shift", { sign: "+", count: d.days })}
+      </span>
     </>
   );
 }
@@ -236,7 +318,17 @@ function DeviationText({ d }: { d: Deviation }) {
  * Tolleranze del singolo progetto (passo 5): le vede chiunque legga il piano; le cambia chi governa il
  * progetto (PMO, sponsor, governo del portafoglio). Vuoto vuol dire quella del tenant.
  */
-function ToleranceRow({ plan, refKey, busy, run }: { plan: ProjectPlan; refKey: string; busy: boolean; run: (fn: () => Promise<unknown>) => Promise<boolean> }) {
+function ToleranceRow({
+  plan,
+  refKey,
+  busy,
+  run,
+}: {
+  plan: ProjectPlan;
+  refKey: string;
+  busy: boolean;
+  run: (fn: () => Promise<unknown>) => Promise<boolean>;
+}) {
   const t = useT();
   const own = plan.project_tolerance ?? { days: null, budget_pct: null };
   const [editing, setEditing] = useState(false);
@@ -245,7 +337,10 @@ function ToleranceRow({ plan, refKey, busy, run }: { plan: ProjectPlan; refKey: 
   const custom = own.days != null || own.budget_pct != null;
   if (!editing) {
     return (
-      <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted" data-testid="tolleranze-progetto">
+      <p
+        className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted"
+        data-testid="tolleranze-progetto"
+      >
         <span>{custom ? t("progetti.passo5.tol.own") : t("progetti.passo5.tol.tenant")}</span>
         {/* Il link solo a chi modifica il piano: chi ha la sola lettura (anche uno sponsor «Lettore») non lo vede. */}
         {plan.can_edit_tolerance && plan.can_edit && (
@@ -263,17 +358,37 @@ function ToleranceRow({ plan, refKey, busy, run }: { plan: ProjectPlan; refKey: 
       aria-label={t("progetti.passo5.tol.title")}
       onSubmit={(e) => {
         e.preventDefault();
-        void run(() => projectsApi.setTolerance(refKey, { days: num(days), budget_pct: num(pct) })).then((ok) => ok && setEditing(false));
+        void run(() => projectsApi.setTolerance(refKey, { days: num(days), budget_pct: num(pct) })).then(
+          (ok) => ok && setEditing(false),
+        );
       }}
     >
       <p className="m-0 basis-full text-[12.5px] text-muted">{t("progetti.passo5.tol.help")}</p>
       <label className="flex flex-col gap-1">
         <span className="label">{t("progetti.baseline.settings.days")}</span>
-        <input className="field w-32" type="number" min={0} max={365} step={1} value={days} placeholder={t("progetti.passo5.tol.inherit")} onChange={(e) => setDays(e.target.value)} />
+        <input
+          className="field w-32"
+          type="number"
+          min={0}
+          max={365}
+          step={1}
+          value={days}
+          placeholder={t("progetti.passo5.tol.inherit")}
+          onChange={(e) => setDays(e.target.value)}
+        />
       </label>
       <label className="flex flex-col gap-1">
         <span className="label">{t("progetti.baseline.settings.budget")}</span>
-        <input className="field w-32" type="number" min={0} max={100} step={0.5} value={pct} placeholder={t("progetti.passo5.tol.inherit")} onChange={(e) => setPct(e.target.value)} />
+        <input
+          className="field w-32"
+          type="number"
+          min={0}
+          max={100}
+          step={0.5}
+          value={pct}
+          placeholder={t("progetti.passo5.tol.inherit")}
+          onChange={(e) => setPct(e.target.value)}
+        />
       </label>
       <button type="submit" className="btn btn-primary touch-44" disabled={busy}>
         {t("progetti.passo5.tol.save")}
@@ -292,17 +407,27 @@ export function CRProposal({ cr }: { cr: ChangeRequest }) {
   const budget = cr.proposed_budget_cents;
   if (!end && budget == null) return null;
   return (
-    <ul className="m-0 list-none p-0 text-[13px]" aria-label={t("progetti.baseline.changeRequests")} data-testid="cr-proposta">
+    <ul
+      className="m-0 list-none p-0 text-[13px]"
+      aria-label={t("progetti.baseline.changeRequests")}
+      data-testid="cr-proposta"
+    >
       {end && (
         <li data-testid="cr-scadenza" className="tabular">
-          {cr.current_target ? t("progetti.governo.cr.deadline", { from: date(cr.current_target), to: date(end) }) : t("progetti.governo.cr.deadlineNew", { to: date(end) })}
-          {cr.status === "approved" && <span className="ml-2 text-muted">{t("progetti.governo.cr.deadlineApplied")}</span>}
+          {cr.current_target
+            ? t("progetti.governo.cr.deadline", { from: date(cr.current_target), to: date(end) })
+            : t("progetti.governo.cr.deadlineNew", { to: date(end) })}
+          {cr.status === "approved" && (
+            <span className="ml-2 text-muted">{t("progetti.governo.cr.deadlineApplied")}</span>
+          )}
         </li>
       )}
       {budget != null && (
         <li data-testid="cr-budget" className="flex flex-col">
           <span className="tabular">
-            {cr.current_budget_cents != null ? t("progetti.governo.cr.budget", { from: euro(cr.current_budget_cents), to: euro(budget) }) : t("progetti.governo.cr.budgetNew", { to: euro(budget) })}
+            {cr.current_budget_cents != null
+              ? t("progetti.governo.cr.budget", { from: euro(cr.current_budget_cents), to: euro(budget) })
+              : t("progetti.governo.cr.budgetNew", { to: euro(budget) })}
           </span>
           <span className="text-[12.5px] text-muted">{t("progetti.governo.cr.budgetViaFinance")}</span>
         </li>
@@ -311,7 +436,15 @@ export function CRProposal({ cr }: { cr: ChangeRequest }) {
   );
 }
 
-function AskForm({ busy, onCancel, onSubmit }: { busy: boolean; onCancel: () => void; onSubmit: (body: { title?: string; reason: string; proposed_end?: string; proposed_budget_cents?: number }) => void }) {
+function AskForm({
+  busy,
+  onCancel,
+  onSubmit,
+}: {
+  busy: boolean;
+  onCancel: () => void;
+  onSubmit: (body: { title?: string; reason: string; proposed_end?: string; proposed_budget_cents?: number }) => void;
+}) {
   const t = useT();
   const [title, setTitle] = useState("");
   const [reason, setReason] = useState("");
@@ -341,18 +474,44 @@ function AskForm({ busy, onCancel, onSubmit }: { busy: boolean; onCancel: () => 
       </label>
       <label className="flex flex-col gap-1">
         <span className="label">{t("progetti.baseline.reasonLabel")}</span>
-        <textarea className="field min-h-20" required value={reason} maxLength={4000} onChange={(e) => setReason(e.target.value)} />
+        <textarea
+          className="field min-h-20"
+          required
+          value={reason}
+          maxLength={4000}
+          onChange={(e) => setReason(e.target.value)}
+        />
       </label>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label">{t("progetti.governo.cr.proposedEnd")}</span>
-          <input type="date" className="field" value={end} onChange={(e) => setEnd(e.target.value)} aria-describedby="cr-end-help" />
-          <span id="cr-end-help" className="text-[12px] text-muted">{t("progetti.governo.cr.endHelp")}</span>
+          <input
+            type="date"
+            className="field"
+            value={end}
+            onChange={(e) => setEnd(e.target.value)}
+            aria-describedby="cr-end-help"
+          />
+          <span id="cr-end-help" className="text-[12px] text-muted">
+            {t("progetti.governo.cr.endHelp")}
+          </span>
         </label>
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label">{t("progetti.governo.cr.proposedBudget")}</span>
-          <input type="number" inputMode="decimal" min={0} step="0.01" className="field tabular" value={budget} onChange={(e) => setBudget(e.target.value)} aria-describedby="cr-budget-help" aria-invalid={!budgetOk} />
-          <span id="cr-budget-help" className="text-[12px] text-muted">{t("progetti.governo.cr.budgetHelp")}</span>
+          <input
+            type="number"
+            inputMode="decimal"
+            min={0}
+            step="0.01"
+            className="field tabular"
+            value={budget}
+            onChange={(e) => setBudget(e.target.value)}
+            aria-describedby="cr-budget-help"
+            aria-invalid={!budgetOk}
+          />
+          <span id="cr-budget-help" className="text-[12px] text-muted">
+            {t("progetti.governo.cr.budgetHelp")}
+          </span>
         </label>
       </div>
       <div className="flex gap-2">

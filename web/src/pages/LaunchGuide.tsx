@@ -96,7 +96,11 @@ function Wizard({ initial, models }: { initial: LaunchDraft; models: Models }) {
               </label>
             ))}
           </div>
-          <button className="btn justify-self-start" disabled={pending} onClick={() => update({ modules: suggest(plan) })}>
+          <button
+            className="btn justify-self-start"
+            disabled={pending}
+            onClick={() => update({ modules: suggest(plan) })}
+          >
             {t("guidaAvvio.recommend")}
           </button>
           <div className="grid gap-x-4 sm:grid-cols-2">

@@ -44,9 +44,21 @@ export type GraphNode = {
   end_of_support?: string;
 };
 export type GraphEdge = { id: string; type: string; source: string; target: string; attrs?: Record<string, unknown> };
-export type EdgeType = { key: string; outward_name: string; inward_name: string; category: string; impact_direction: "forward" | "reverse" | "none" };
+export type EdgeType = {
+  key: string;
+  outward_name: string;
+  inward_name: string;
+  category: string;
+  impact_direction: "forward" | "reverse" | "none";
+};
 export type NamedKey = { key: string; name: string };
-export type Graph = { nodes: GraphNode[]; edges: GraphEdge[]; edge_types: EdgeType[]; node_types: NamedKey[]; teams: NamedKey[] };
+export type Graph = {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  edge_types: EdgeType[];
+  node_types: NamedKey[];
+  teams: NamedKey[];
+};
 
 export type ImpactItem = {
   level: number;
@@ -63,9 +75,25 @@ export type ImpactItem = {
   via: string;
   path: string[];
 };
-export type ImpactResult = { root: GraphNode; direction: "dependents" | "dependencies"; depth: number; items: ImpactItem[]; cycles: number };
+export type ImpactResult = {
+  root: GraphNode;
+  direction: "dependents" | "dependencies";
+  depth: number;
+  items: ImpactItem[];
+  cycles: number;
+};
 
-export type CapApp = { id: string; key: string; name: string; code: string | null; criticality: Crit | null; dora: boolean; time: TimeRating | null; team: string | null; retired: boolean };
+export type CapApp = {
+  id: string;
+  key: string;
+  name: string;
+  code: string | null;
+  criticality: Crit | null;
+  dora: boolean;
+  time: TimeRating | null;
+  team: string | null;
+  retired: boolean;
+};
 export type Capability = {
   id: string;
   key: string;
@@ -84,7 +112,14 @@ export type Capability = {
   applications: CapApp[];
   assets: { id: string; key: string; name: string }[];
 };
-export type CapabilityInput = Partial<{ name: string; description: string; code: string; parent_id: string; criticality: string; position: number }>;
+export type CapabilityInput = Partial<{
+  name: string;
+  description: string;
+  code: string;
+  parent_id: string;
+  criticality: string;
+  position: number;
+}>;
 
 export type AttrField = { key: string; name: string; kind: "text" | "enum" | "number" | "bool"; values?: string[] };
 export type RelationType = {
@@ -146,7 +181,15 @@ export type Technology = {
   applications: number;
   days_left: number | null;
 };
-export type TechnologyInput = Partial<{ name: string; version: string; vendor: string; category: string; end_of_support: string; end_of_life: string; notes: string }>;
+export type TechnologyInput = Partial<{
+  name: string;
+  version: string;
+  vendor: string;
+  category: string;
+  end_of_support: string;
+  end_of_life: string;
+  notes: string;
+}>;
 
 export type RatApp = {
   id: string;
@@ -166,8 +209,21 @@ export type Rationalization = {
   settings: Settings;
   time_counts: Record<TimeRating | "none", number>;
   applications: RatApp[];
-  duplicates: { capability_id: string; capability_key: string; capability_name: string; path: string[]; applications: RatApp[] }[];
-  end_of_support: { application: RatApp; technology_id: string; technology: string; end_of_support: string | null; end_of_life: string | null; days_left: number }[];
+  duplicates: {
+    capability_id: string;
+    capability_key: string;
+    capability_name: string;
+    path: string[];
+    applications: RatApp[];
+  }[];
+  end_of_support: {
+    application: RatApp;
+    technology_id: string;
+    technology: string;
+    end_of_support: string | null;
+    end_of_life: string | null;
+    days_left: number;
+  }[];
   orphans: RatApp[];
   retiring_with_dependents: RatApp[];
 };
@@ -176,7 +232,14 @@ export type Profile = {
   node: GraphNode;
   relations: Relation[];
   capabilities: { id: string; key: string; name: string; path: string[] }[];
-  technologies: { id: string; name: string; version: string; end_of_support: string | null; end_of_life: string | null; days_left: number | null }[];
+  technologies: {
+    id: string;
+    name: string;
+    version: string;
+    end_of_support: string | null;
+    end_of_life: string | null;
+    days_left: number | null;
+  }[];
   time_note: string;
   dependents: number;
   direct_dependents: number;
@@ -185,11 +248,18 @@ export type Profile = {
   relation_types: RelationType[];
 };
 
-export type DraftEdge = {source:string;target:string;label:string};
-export type DiagramNode = {title?:string;group?:string;shape?:string; id: string; x: number; y: number };
+export type DraftEdge = { source: string; target: string; label: string };
+export type DiagramNode = { title?: string; group?: string; shape?: string; id: string; x: number; y: number };
 export type DiagramNote = { id: string; x: number; y: number; w?: number; text: string };
 export type C4Level = "context" | "container" | "component";
-export type C4Actor = { id: string; name: string; kind: "person" | "role"; description?: string; member_id?: string; label?: string };
+export type C4Actor = {
+  id: string;
+  name: string;
+  kind: "person" | "role";
+  description?: string;
+  member_id?: string;
+  label?: string;
+};
 export type C4Spec = { level: C4Level; root_id: string; actors: C4Actor[]; hidden?: string[] };
 export type C4Node = {
   id: string;
@@ -205,10 +275,26 @@ export type C4Node = {
 };
 export type C4Edge = { id: string; source: string; target: string; label: string; protocol?: string; data?: string };
 /** Cosa il calcolo ha trovato nel catalogo per questa radice e questo livello. */
-export type C4Sources = { dependencies: number; technologies: number; databases: number; services: number; modules: number; assets: number };
-export type C4Model = { level: C4Level; root_id: string; root_name: string; nodes: C4Node[]; edges: C4Edge[]; boundary?: string; missing?: boolean; sources: C4Sources };
+export type C4Sources = {
+  dependencies: number;
+  technologies: number;
+  databases: number;
+  services: number;
+  modules: number;
+  assets: number;
+};
+export type C4Model = {
+  level: C4Level;
+  root_id: string;
+  root_name: string;
+  nodes: C4Node[];
+  edges: C4Edge[];
+  boundary?: string;
+  missing?: boolean;
+  sources: C4Sources;
+};
 export type DiagramLayout = {
-  proposals?:DraftEdge[];
+  proposals?: DraftEdge[];
   nodes: DiagramNode[];
   notes: DiagramNote[];
   edge_types?: string[];
@@ -227,9 +313,33 @@ export type Diagram = {
   updated_by: string | null;
   updated_at: string;
 };
-export type DiagramView = Diagram & { revisions?:{version:number;name:string;updated_by:string|null;updated_at:string}[]; refs?:{key:string;title:string;type:string}[]; nodes: GraphNode[]; edges: GraphEdge[]; edge_types: EdgeType[]; missing: number; c4?: C4Model };
-export type DiagramAction={action:"link"|"unlink"|"restore"|"application"|"match"|"relation";version:number;revision?:number;ref?:string;node?:string;code?:string;edge?:DraftEdge;relation?:string};
-export type DiagramInput = Partial<{ ref:string; name: string; kind: string; description: string; layout: DiagramLayout; version: number }>;
+export type DiagramView = Diagram & {
+  revisions?: { version: number; name: string; updated_by: string | null; updated_at: string }[];
+  refs?: { key: string; title: string; type: string }[];
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  edge_types: EdgeType[];
+  missing: number;
+  c4?: C4Model;
+};
+export type DiagramAction = {
+  action: "link" | "unlink" | "restore" | "application" | "match" | "relation";
+  version: number;
+  revision?: number;
+  ref?: string;
+  node?: string;
+  code?: string;
+  edge?: DraftEdge;
+  relation?: string;
+};
+export type DiagramInput = Partial<{
+  ref: string;
+  name: string;
+  kind: string;
+  description: string;
+  layout: DiagramLayout;
+  version: number;
+}>;
 
 export type EAImportReport = {
   dry_run: boolean;
@@ -243,26 +353,38 @@ export const eaApi = {
   graph: () => call<Graph>("GET", `${B}/graph`),
   impact: (ref: string, direction: "dependents" | "dependencies", depth = 0) =>
     call<ImpactResult>("GET", `${B}/impact/${q(ref)}?direction=${direction}&depth=${depth}`),
-  impactCsvUrl: (ref: string, direction: string, depth = 0) => `/api/v1${B}/impact/${q(ref)}?direction=${direction}&depth=${depth}&format=csv`,
+  impactCsvUrl: (ref: string, direction: string, depth = 0) =>
+    `/api/v1${B}/impact/${q(ref)}?direction=${direction}&depth=${depth}&format=csv`,
   profile: (ref: string) => call<Profile>("GET", `${B}/profile/${q(ref)}`),
 
   capabilities: () => call<{ items: Capability[] }>("GET", `${B}/capabilities`),
   createCapability: (c: CapabilityInput) => call<Capability>("POST", `${B}/capabilities`, c),
   updateCapability: (ref: string, c: CapabilityInput) => call<Capability>("PATCH", `${B}/capabilities/${q(ref)}`, c),
-  linkCapability: (ref: string, elementId: string) => call<void>("POST", `${B}/capabilities/${q(ref)}/links`, { element_id: elementId }),
-  unlinkCapability: (ref: string, elementId: string) => call<void>("DELETE", `${B}/capabilities/${q(ref)}/links/${q(elementId)}`),
+  linkCapability: (ref: string, elementId: string) =>
+    call<void>("POST", `${B}/capabilities/${q(ref)}/links`, { element_id: elementId }),
+  unlinkCapability: (ref: string, elementId: string) =>
+    call<void>("DELETE", `${B}/capabilities/${q(ref)}/links/${q(elementId)}`),
 
   relationTypes: () => call<{ items: RelationType[] }>("GET", `${B}/relation-types`),
   createRelationType: (t: RelationTypeInput) => call<RelationType>("POST", `${B}/relation-types`, t),
-  updateRelationType: (key: string, t: RelationTypeInput) => call<RelationType>("PATCH", `${B}/relation-types/${q(key)}`, t),
-  relations: (category = "", element = "",filter="",offset=0,limit=0) => call<{ items: Relation[];more?:boolean }>("GET", `${B}/relations?category=${q(category)}&element=${q(element)}`+(limit?`&q=${q(filter)}&offset=${offset}&limit=${limit}`:"")),
+  updateRelationType: (key: string, t: RelationTypeInput) =>
+    call<RelationType>("PATCH", `${B}/relation-types/${q(key)}`, t),
+  relations: (category = "", element = "", filter = "", offset = 0, limit = 0) =>
+    call<{ items: Relation[]; more?: boolean }>(
+      "GET",
+      `${B}/relations?category=${q(category)}&element=${q(element)}` +
+        (limit ? `&q=${q(filter)}&offset=${offset}&limit=${limit}` : ""),
+    ),
   createRelation: (type: string, source: string, target: string, attrs: Record<string, unknown> = {}) =>
     call<Relation>("POST", `${B}/relations`, { type, source, target, attrs }),
-  updateRelation: (id: string, attrs: Record<string, unknown>) => call<Relation>("PATCH", `${B}/relations/${q(id)}`, { attrs }),
+  updateRelation: (id: string, attrs: Record<string, unknown>) =>
+    call<Relation>("PATCH", `${B}/relations/${q(id)}`, { attrs }),
   deleteRelation: (id: string) => call<void>("DELETE", `${B}/relations/${q(id)}`),
 
-  setTime: (ref: string, time_rating: string, note: string) => call<void>("PUT", `${B}/applications/${q(ref)}/time`, { time_rating, note }),
-  setTechnologies: (ref: string, ids: string[]) => call<void>("PUT", `${B}/applications/${q(ref)}/technologies`, { technology_ids: ids }),
+  setTime: (ref: string, time_rating: string, note: string) =>
+    call<void>("PUT", `${B}/applications/${q(ref)}/time`, { time_rating, note }),
+  setTechnologies: (ref: string, ids: string[]) =>
+    call<void>("PUT", `${B}/applications/${q(ref)}/technologies`, { technology_ids: ids }),
   technologies: () => call<{ items: Technology[] }>("GET", `${B}/technologies`),
   createTechnology: (t: TechnologyInput) => call<Technology>("POST", `${B}/technologies`, t),
   updateTechnology: (id: string, t: TechnologyInput) => call<Technology>("PATCH", `${B}/technologies/${q(id)}`, t),
@@ -271,19 +393,23 @@ export const eaApi = {
   settings: () => call<Settings>("GET", `${B}/settings`),
   updateSettings: (s: Settings) => call<Settings>("PUT", `${B}/settings`, s),
 
-  relatedDiagrams:(ref:string)=>call<{items:Diagram[]}>("GET",`${B}/related-diagrams/${q(ref)}`),
-  diagramAction:(id:string,action:DiagramAction)=>call<DiagramView>("POST",`${B}/diagrams/${q(id)}/actions`,action),
+  relatedDiagrams: (ref: string) => call<{ items: Diagram[] }>("GET", `${B}/related-diagrams/${q(ref)}`),
+  diagramAction: (id: string, action: DiagramAction) =>
+    call<DiagramView>("POST", `${B}/diagrams/${q(id)}/actions`, action),
   diagrams: () => call<{ items: Diagram[] }>("GET", `${B}/diagrams`),
   diagram: (id: string) => call<DiagramView>("GET", `${B}/diagrams/${q(id)}`),
-  generateC4: (root_id: string, level: C4Level, name?: string) => call<DiagramView>("POST", `${B}/diagrams/c4`, { root_id, level, name }),
+  generateC4: (root_id: string, level: C4Level, name?: string) =>
+    call<DiagramView>("POST", `${B}/diagrams/c4`, { root_id, level, name }),
   createDiagram: (d: DiagramInput) => call<DiagramView>("POST", `${B}/diagrams`, d),
   updateDiagram: (id: string, d: DiagramInput) => call<DiagramView>("PUT", `${B}/diagrams/${q(id)}`, d),
   deleteDiagram: (id: string) => call<void>("DELETE", `${B}/diagrams/${q(id)}`),
 
-  exportUrl: (format: "json" | "csv", what = "") => `/api/v1${B}/catalog/export?format=${format}${what ? `&what=${what}` : ""}`,
+  exportUrl: (format: "json" | "csv", what = "") =>
+    `/api/v1${B}/catalog/export?format=${format}${what ? `&what=${what}` : ""}`,
   importCSV: (kind: "capabilities" | "dependencies", csv: string, dryRun: boolean) =>
     call<EAImportReport>("POST", `${B}/catalog/import${dryRun ? "?dry_run=true" : ""}`, { kind, csv }),
-  importJSON: (json: unknown, dryRun: boolean) => call<EAImportReport>("POST", `${B}/catalog/import${dryRun ? "?dry_run=true" : ""}`, { json }),
+  importJSON: (json: unknown, dryRun: boolean) =>
+    call<EAImportReport>("POST", `${B}/catalog/import${dryRun ? "?dry_run=true" : ""}`, { json }),
 };
 
 /** Permesso di modifica dell'architettura. */

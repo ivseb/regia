@@ -23,10 +23,15 @@ const categoryOf = (d: ElementDetail, phase: string) => d.phases?.find((p) => p.
  * fase di revisione davanti (una fase aperta diversa da quella attuale) e una di chiusura. Senza l'una o
  * l'altra non c'è nulla da riordinare.
  */
-export function trovaRevisione<T extends TransitionView>(d: ElementDetail, list: T[]): { review: T; close: T } | undefined {
+export function trovaRevisione<T extends TransitionView>(
+  d: ElementDetail,
+  list: T[],
+): { review: T; close: T } | undefined {
   if (!LAVORO.includes(d.element.type) || d.element.state_category !== "in_progress") return undefined;
   const open = list.filter((t) => !t.override);
-  const review = open.find((t) => t.forward !== false && categoryOf(d, t.to) === "in_progress" && t.to !== d.element.state);
+  const review = open.find(
+    (t) => t.forward !== false && categoryOf(d, t.to) === "in_progress" && t.to !== d.element.state,
+  );
   const close = open.find((t) => categoryOf(d, t.to) === "done");
   return review && close ? { review, close } : undefined;
 }
@@ -50,7 +55,11 @@ export function useChiRivede(d: ElementDetail, enabled: boolean): string | null 
 export function RegistraOre({ detail }: { detail: ElementDetail }) {
   const t = useT();
   const key = detail.element.key || detail.element.id;
-  const q = useQuery({ queryKey: ["work", "time", key], queryFn: () => workApi.time(key), enabled: LAVORO.includes(detail.element.type) });
+  const q = useQuery({
+    queryKey: ["work", "time", key],
+    queryFn: () => workApi.time(key),
+    enabled: LAVORO.includes(detail.element.type),
+  });
   const [open, setOpen] = useState(false);
   const [saved, setSaved] = useState(false);
   const d = q.data;
@@ -115,9 +124,7 @@ export function CriteriInVista({ detail }: { detail: ElementDetail }) {
           </div>
         )
       )}
-      {canEdit && (
-        <InlineField f={f} detail={detail} canEdit />
-      )}
+      {canEdit && <InlineField f={f} detail={detail} canEdit />}
     </section>
   );
 }

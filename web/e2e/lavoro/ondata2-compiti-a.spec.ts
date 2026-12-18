@@ -9,10 +9,17 @@ import { apiAs, call, login, newRequest, scegli, uniq, valoreScelto } from "../f
 
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
 
-test("risk owner: dal pannello Campi e dal passaggio bloccato al modulo «Valuta e tratta»", async ({ page, playwright, baseURL }) => {
+test("risk owner: dal pannello Campi e dal passaggio bloccato al modulo «Valuta e tratta»", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const rischi = await apiAs(playwright, baseURL!, "rischi");
   const titolo = uniq("Furto di portatili in trasferta");
-  const r = await call<{ key: string }>(rischi.req, "POST", "/api/v1/risks", { title: titolo, owner_id: rischi.me.active_tenant!.member_id });
+  const r = await call<{ key: string }>(rischi.req, "POST", "/api/v1/risks", {
+    title: titolo,
+    owner_id: rischi.me.active_tenant!.member_id,
+  });
   await rischi.req.dispose();
   await login(page, "rischi");
   await page.goto(`/e/${r.key}`);
@@ -56,7 +63,11 @@ test("chi segnala un rischio sa chi lo prende in carico", async ({ page }) => {
   await expect(page.getByRole("heading", { name: titolo })).toBeVisible();
 });
 
-test("segretario: il suo organo in «Nuova seduta», l'inizio fuori data chiesto, la decisione che non sposta la richiesta", async ({ page, playwright, baseURL }) => {
+test("segretario: il suo organo in «Nuova seduta», l'inizio fuori data chiesto, la decisione che non sposta la richiesta", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   const pmo = await apiAs(playwright, baseURL!, "pmo");
   const pmoId = pmo.me.active_tenant!.member_id;
@@ -64,14 +75,21 @@ test("segretario: il suo organo in «Nuova seduta», l'inizio fuori data chiesto
   type Body = { id: string; secretary_id: string | null; chair_id: string | null };
   // Un organo di prova con il PMO segretario e membro, e una richiesta senza approvazioni aperte.
   const body = await call<{ id: string; name: string }>(admin.req, "POST", "/api/v1/governance/bodies", {
-    name: uniq("Tavolo di prova"), kind: "steering", chair_id: adminId, secretary_id: pmoId, members: [{ member_id: pmoId }],
+    name: uniq("Tavolo di prova"),
+    kind: "steering",
+    chair_id: adminId,
+    secretary_id: pmoId,
+    members: [{ member_id: pmoId }],
   });
   const req = await apiAs(playwright, baseURL!, "richiedente");
   const { key } = await newRequest(req.req, uniq("Richiesta per la seduta"));
   await req.req.dispose();
   const titolo = uniq("Seduta anticipata");
   const meeting = await call<{ id: string }>(pmo.req, "POST", "/api/v1/governance/meetings", {
-    body_id: body.id, title: titolo, scheduled_at: new Date(Date.now() + 5 * 86_400_000).toISOString(), propose: false,
+    body_id: body.id,
+    title: titolo,
+    scheduled_at: new Date(Date.now() + 5 * 86_400_000).toISOString(),
+    propose: false,
   });
   await call(pmo.req, "POST", `/api/v1/governance/meetings/${meeting.id}/items`, { element: key });
 
@@ -80,8 +98,13 @@ test("segretario: il suo organo in «Nuova seduta», l'inizio fuori data chiesto
   await page.goto("/governance");
   await page.getByRole("button", { name: "Nuova seduta" }).click();
   const scelto = await valoreScelto(page.getByRole("combobox", { name: "Organo" }));
-  const organo = (await call<{ items: Body[] }>(pmo.req, "GET", "/api/v1/governance/bodies")).items.find((b) => b.id === scelto);
-  expect(organo && (organo.secretary_id === pmoId || organo.chair_id === pmoId), `organo proposto: ${scelto}`).toBeTruthy();
+  const organo = (await call<{ items: Body[] }>(pmo.req, "GET", "/api/v1/governance/bodies")).items.find(
+    (b) => b.id === scelto,
+  );
+  expect(
+    organo && (organo.secretary_id === pmoId || organo.chair_id === pmoId),
+    `organo proposto: ${scelto}`,
+  ).toBeTruthy();
 
   // Iniziare la seduta cinque giorni prima lo dice e chiede «Inizia lo stesso»; il segretario risulta presente.
   await page.goto(`/governance/sedute/${meeting.id}`);
@@ -105,10 +128,18 @@ test("segretario: il suo organo in «Nuova seduta», l'inizio fuori data chiesto
   await pmo.req.dispose();
 });
 
-test("DPO: notifica al Garante nella vista di crisi, chi apre le violazioni, nessuna nota interna", async ({ page, playwright, baseURL }) => {
+test("DPO: notifica al Garante nella vista di crisi, chi apre le violazioni, nessuna nota interna", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   const titolo = uniq("Email ai clienti sbagliati");
-  const b = await call<{ key: string; status: string }>(admin.req, "POST", "/api/v1/privacy/breaches", { title: titolo, detected_at: daysAgo(5), note: "indirizzi email" });
+  const b = await call<{ key: string; status: string }>(admin.req, "POST", "/api/v1/privacy/breaches", {
+    title: titolo,
+    detected_at: daysAgo(5),
+    note: "indirizzi email",
+  });
   expect(b.status).toBe("overdue");
   await admin.req.dispose();
 
@@ -147,7 +178,11 @@ test("chi tiene la privacy e apre incidenti registra la violazione dalla Vista D
   await expect(page.getByRole("link", { name: titolo })).toBeVisible();
 });
 
-test("compliance: dal requisito senza controlli si collega un controllo esistente", async ({ page, playwright, baseURL }) => {
+test("compliance: dal requisito senza controlli si collega un controllo esistente", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const conf = await apiAs(playwright, baseURL!, "conformita");
   // Un requisito valutabile senza controlli, come «Art. 5» di DORA (dal fondo dell'elenco, il meno usato dagli altri test).
   type Cov = { items: { id: string; ref: string; assessable: boolean; controls: number }[] };

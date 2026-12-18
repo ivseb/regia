@@ -14,9 +14,12 @@ import { ErrorNote, useInvioUnico } from "../ui";
 import { useT } from "../i18n/react";
 
 const closed = (c?: string) => c === "done" || c === "cancelled";
-const usable = (tr: TransitionView) => tr.blocked.length === 0 && !tr.comment_required && tr.gates.every((g) => g.passed);
-const categoryOf = (d: ElementDetail, phase: string) => d.phases.find((p) => p.name.toLowerCase() === phase.toLowerCase())?.category;
-const towards = (d: ElementDetail, category: string) => d.transitions.find((tr) => categoryOf(d, tr.to) === category && usable(tr));
+const usable = (tr: TransitionView) =>
+  tr.blocked.length === 0 && !tr.comment_required && tr.gates.every((g) => g.passed);
+const categoryOf = (d: ElementDetail, phase: string) =>
+  d.phases.find((p) => p.name.toLowerCase() === phase.toLowerCase())?.category;
+const towards = (d: ElementDetail, category: string) =>
+  d.transitions.find((tr) => categoryOf(d, tr.to) === category && usable(tr));
 
 /** Chi guarda può chiudere l'elemento: c'è un passaggio verso «fatto», o almeno quello verso «in corso». */
 function canClose(d: ElementDetail): boolean {
@@ -60,7 +63,12 @@ function useClose(ref: string) {
 function Box({ heading, children }: { heading: string; children: ReactNode }) {
   const t = useT();
   return (
-    <div role="region" aria-label={t("percorso.richiesta.now.title")} className="flex flex-col gap-2 border-l-[3px] border-accent bg-sel/40 px-3 py-2.5" data-testid="lavoro-finito">
+    <div
+      role="region"
+      aria-label={t("percorso.richiesta.now.title")}
+      className="flex flex-col gap-2 border-l-[3px] border-accent bg-sel/40 px-3 py-2.5"
+      data-testid="lavoro-finito"
+    >
       <span className="label text-muted">{t("percorso.richiesta.now.title")}</span>
       <span className="font-semibold">{heading}</span>
       {children}
@@ -81,9 +89,17 @@ function EpicDone({ detail }: { detail: ElementDetail }) {
   const key = el.key || el.id;
   const del = useQuery({ queryKey: ["work", "delivery", key], queryFn: () => workApi.delivery(key) });
   // Il work package da cui nasce l'epic (se c'è): dopo l'epic si completa lui.
-  const parent = useQuery({ queryKey: ["element", el.parent_id ?? ""], queryFn: () => api.element(el.parent_id!), enabled: !!el.parent_id, retry: false });
+  const parent = useQuery({
+    queryKey: ["element", el.parent_id ?? ""],
+    queryFn: () => api.element(el.parent_id!),
+    enabled: !!el.parent_id,
+    retry: false,
+  });
   const close = useClose(key);
-  const wp = parent.data?.element.type === "work_package" && !closed(parent.data.element.state_category) ? parent.data.element : undefined;
+  const wp =
+    parent.data?.element.type === "work_package" && !closed(parent.data.element.state_category)
+      ? parent.data.element
+      : undefined;
   const p = del.data?.progress;
   if (el.state_category === "done" && wp) {
     return (
@@ -102,7 +118,12 @@ function EpicDone({ detail }: { detail: ElementDetail }) {
         {wp ? ` ${t("ondata.compiti.c.epic.thenWp", { key: wp.key })}` : ""}
       </span>
       {canClose(detail) ? (
-        <button type="button" className="btn btn-primary touch-44 self-start" disabled={close.isPending} onClick={() => close.mutate()}>
+        <button
+          type="button"
+          className="btn btn-primary touch-44 self-start"
+          disabled={close.isPending}
+          onClick={() => close.mutate()}
+        >
           {t("ondata.compiti.c.epic.close")}
         </button>
       ) : (
@@ -118,8 +139,16 @@ function WorkPackageDone({ detail }: { detail: ElementDetail }) {
   const el = detail.element;
   const key = el.key || el.id;
   // La fase nella chiave: dopo un passaggio dalla testata si rilegge.
-  const item = useQuery({ queryKey: [...projectKeys.item(key), el.state], queryFn: () => projectsApi.item(key), retry: false });
-  const del = useQuery({ queryKey: ["work", "delivery", key, el.state], queryFn: () => workApi.delivery(key), retry: false });
+  const item = useQuery({
+    queryKey: [...projectKeys.item(key), el.state],
+    queryFn: () => projectsApi.item(key),
+    retry: false,
+  });
+  const del = useQuery({
+    queryKey: ["work", "delivery", key, el.state],
+    queryFn: () => workApi.delivery(key),
+    retry: false,
+  });
   const close = useClose(key);
   const it = item.data;
   if (!it || closed(it.state_category) || it.state_category === "todo") return null;
@@ -145,9 +174,16 @@ function WorkPackageDone({ detail }: { detail: ElementDetail }) {
   if (epics.length === 0 && it.progress < 100) return null;
   return (
     <Box heading={t("ondata.compiti.c.wp.done")}>
-      <span className="text-[13.5px]">{epics.length > 0 ? t("ondata.compiti.c.wp.doneEpics") : t("ondata.compiti.c.wp.doneProgress")}</span>
+      <span className="text-[13.5px]">
+        {epics.length > 0 ? t("ondata.compiti.c.wp.doneEpics") : t("ondata.compiti.c.wp.doneProgress")}
+      </span>
       {canClose(detail) ? (
-        <button type="button" className="btn btn-primary touch-44 self-start" disabled={close.isPending} onClick={() => close.mutate()}>
+        <button
+          type="button"
+          className="btn btn-primary touch-44 self-start"
+          disabled={close.isPending}
+          onClick={() => close.mutate()}
+        >
           {t("ondata.compiti.c.wp.complete")}
         </button>
       ) : (

@@ -2,9 +2,15 @@
 // (nessuno, io, recenti, attuale) e movimento con la tastiera. Nessuna dipendenza da React o dal
 // DOM, così si prova con `node --test` (web/test/select.test.ts).
 
-export type Opt = { value: string; label: string; detail?: string; disabled?: boolean; group?: string;
+export type Opt = {
+  value: string;
+  label: string;
+  detail?: string;
+  disabled?: boolean;
+  group?: string;
   /** Un membro esterno che fa solo richieste (dato stabile, indipendente dalla lingua del `detail`). */
-  requester?: boolean };
+  requester?: boolean;
+};
 export type Section = { title?: string; opts: Opt[] };
 
 /** Da questo numero di voci statiche in su compare il campo di ricerca. */
@@ -100,7 +106,12 @@ export function buildSections(i: BuildInput): Section[] {
   pin("Recenti", i.recents ?? []);
   if (!i.multiple) pin("Attuale", i.current ?? []);
   const rest = i.opts.filter((o) => !used.has(o.value) && !hide(o));
-  if (rest.length) out.push(...(out.length && !rest.some((o) => o.group) ? [{ title: i.serverFiltered ? "Tutti" : undefined, opts: rest }] : groupedIfAny(rest)));
+  if (rest.length)
+    out.push(
+      ...(out.length && !rest.some((o) => o.group)
+        ? [{ title: i.serverFiltered ? "Tutti" : undefined, opts: rest }]
+        : groupedIfAny(rest)),
+    );
   return out;
 }
 
@@ -114,7 +125,11 @@ export function flatten(sections: Section[]): Opt[] {
 }
 
 /** Nuova voce attiva dopo un tasto, saltando le voci disabilitate; -1 se non ce ne sono. */
-export function moveActive(opts: Opt[], from: number, key: "ArrowDown" | "ArrowUp" | "Home" | "End" | "PageDown" | "PageUp"): number {
+export function moveActive(
+  opts: Opt[],
+  from: number,
+  key: "ArrowDown" | "ArrowUp" | "Home" | "End" | "PageDown" | "PageUp",
+): number {
   const ok = (i: number) => i >= 0 && i < opts.length && !opts[i].disabled;
   const first = opts.findIndex((o) => !o.disabled);
   if (first < 0) return -1;

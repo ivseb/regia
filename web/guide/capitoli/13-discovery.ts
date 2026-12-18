@@ -24,7 +24,11 @@ const F: Film = {
 film(F, async (s) => {
   const page = s.page,
     api = page.request;
-  if (!["localhost", "e2e.localhost", "127.0.0.1"].includes(new URL(process.env.E2E_URL || "http://e2e.localhost").hostname))
+  if (
+    !["localhost", "e2e.localhost", "127.0.0.1"].includes(
+      new URL(process.env.E2E_URL || "http://e2e.localhost").hostname,
+    )
+  )
     throw Error("Usa il laboratorio locale.");
   const t = (en: string, it: string) => s.t(en, it);
   const slug = "ds-film-" + randomUUID().slice(0, 8);
@@ -44,7 +48,8 @@ film(F, async (s) => {
     ),
   });
   let rev = 1;
-  const post = async (action: string, data: object) => call(api, "POST", path + "/" + id, { tenant, action, rev, ...data });
+  const post = async (action: string, data: object) =>
+    call(api, "POST", path + "/" + id, { tenant, action, rev, ...data });
   const personal = t("Interview notes", "Appunti di intervista"),
     shared = t("Meeting minutes", "Verbale della riunione");
   await post("source", {
@@ -79,7 +84,9 @@ film(F, async (s) => {
       "Verificare il rischio per ambiente e guidare il business nella scrittura del BR.",
     ),
   );
-  const tasks = [{ title: t("Validate with users", "Verifica con gli utenti"), start: "2027-01-11", end: "2027-01-15" }];
+  const tasks = [
+    { title: t("Validate with users", "Verifica con gli utenti"), start: "2027-01-11", end: "2027-01-15" },
+  ];
   const a = await note(
     "candidate",
     t("Vulnerabilities", "Vulnerabilità"),

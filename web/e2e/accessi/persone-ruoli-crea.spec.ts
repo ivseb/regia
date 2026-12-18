@@ -5,7 +5,9 @@
 import { test, expect } from "@playwright/test";
 import { apiAs, call, createTenant, expectNoHorizontalScroll, login, newRequest, scegli, uniq } from "../fixtures";
 
-test("project manager: «Aggiungi persona», «Chi fa cosa» e «Ruoli sugli oggetti» dicono come si dà", async ({ page }) => {
+test("project manager: «Aggiungi persona», «Chi fa cosa» e «Ruoli sugli oggetti» dicono come si dà", async ({
+  page,
+}) => {
   await login(page, "admin");
   await page.goto("/configurazione/persone");
   await page.getByRole("button", { name: "Aggiungi persona" }).click();
@@ -24,12 +26,21 @@ test("project manager: «Aggiungi persona», «Chi fa cosa» e «Ruoli sugli ogg
   await expect(page.getByTestId("ruoli-oggetto-come")).toContainText("«Persone»");
 });
 
-test("catalogo del portale: «Crea un campo nuovo» lo crea, lo collega al tipo e lo mette nel passo", async ({ page, playwright, baseURL }) => {
+test("catalogo del portale: «Crea un campo nuovo» lo crea, lo collega al tipo e lo mette nel passo", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const sfx = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e3).toString(36)}`;
   const typeKey = `domanda_${sfx}`;
   const typeName = `Domanda ${sfx}`;
   const admin = await apiAs(playwright, baseURL!, "admin");
-  await call(admin.req, "POST", "/api/v1/types", { key: typeKey, name: typeName, from: "business_request", module: "strategy" });
+  await call(admin.req, "POST", "/api/v1/types", {
+    key: typeKey,
+    name: typeName,
+    from: "business_request",
+    module: "strategy",
+  });
 
   await login(page, "admin");
   await page.goto("/configurazione/portale");
@@ -50,12 +61,20 @@ test("catalogo del portale: «Crea un campo nuovo» lo crea, lo collega al tipo 
   await expect(step1.getByText("Data di go-live").first()).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Data di go-live: obbligatorio" })).toBeChecked();
   // Il campo esiste ed è collegato al tipo della voce.
-  const campo = await call<{ types: { key?: string; type?: string }[] }>(admin.req, "GET", "/api/v1/fields/data_di_go_live");
+  const campo = await call<{ types: { key?: string; type?: string }[] }>(
+    admin.req,
+    "GET",
+    "/api/v1/fields/data_di_go_live",
+  );
   expect(JSON.stringify(campo)).toContain(typeKey);
   await admin.req.dispose();
 });
 
-test("cambio di organizzazione: «Vai» per un indirizzo dell'altra e «da fare» altrove", async ({ page, playwright, baseURL }) => {
+test("cambio di organizzazione: «Vai» per un indirizzo dell'altra e «da fare» altrove", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   const titolo = uniq("Richiesta nell'altra");
   const { key } = await newRequest(admin.req, titolo);
@@ -69,7 +88,11 @@ test("cambio di organizzazione: «Vai» per un indirizzo dell'altra e «da fare�
   expect(dove.items.length).toBe(1);
   const fuori = await call<{ items: unknown[] }>(admin.req, "GET", "/api/v1/me/dove?key=NESSUNA-99999");
   expect(fuori.items).toHaveLength(0);
-  const altrove = await call<{ items: { tenant_id: string; total: number }[] }>(admin.req, "GET", "/api/v1/me/da-fare-altrove");
+  const altrove = await call<{ items: { tenant_id: string; total: number }[] }>(
+    admin.req,
+    "GET",
+    "/api/v1/me/da-fare-altrove",
+  );
   expect(altrove.items.some((x) => x.tenant_id !== altra.tenant_id)).toBeTruthy();
   await admin.req.dispose();
 
@@ -85,7 +108,11 @@ test("cambio di organizzazione: «Vai» per un indirizzo dell'altra e «da fare�
 test.describe("telefono (375 px)", () => {
   test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
 
-  test("«+ Crea» non compare in Configurazione; nella seduta le decisioni sono pulsanti in griglia", async ({ page, playwright, baseURL }) => {
+  test("«+ Crea» non compare in Configurazione; nella seduta le decisioni sono pulsanti in griglia", async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
     await login(page, "admin");
     await page.goto("/configurazione/persone");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -99,17 +126,26 @@ test.describe("telefono (375 px)", () => {
     const me = await call(admin.req, "GET", "/api/v1/me");
     const meId = me.active_tenant.member_id as string;
     const body = await call<{ id: string }>(admin.req, "POST", "/api/v1/governance/bodies", {
-      name: uniq("Tavolo telefono"), kind: "steering", chair_id: meId, members: [{ member_id: meId }],
+      name: uniq("Tavolo telefono"),
+      kind: "steering",
+      chair_id: meId,
+      members: [{ member_id: meId }],
     });
     const req = await apiAs(playwright, baseURL!, "richiedente");
     const { key } = await newRequest(req.req, uniq("Richiesta da decidere"));
     await req.req.dispose();
     const meeting = await call<{ id: string }>(admin.req, "POST", "/api/v1/governance/meetings", {
-      body_id: body.id, title: uniq("Seduta telefono"), scheduled_at: new Date(Date.now() + 86_400_000).toISOString(), location: "Sala B", propose: false,
+      body_id: body.id,
+      title: uniq("Seduta telefono"),
+      scheduled_at: new Date(Date.now() + 86_400_000).toISOString(),
+      location: "Sala B",
+      propose: false,
     });
     await call(admin.req, "POST", `/api/v1/governance/meetings/${meeting.id}/items`, { element: key });
     await call(admin.req, "POST", `/api/v1/governance/meetings/${meeting.id}/status`, { status: "held" });
-    await call(admin.req, "PUT", `/api/v1/governance/meetings/${meeting.id}/attendance`, { attendance: [{ member_id: meId, present: true }] });
+    await call(admin.req, "PUT", `/api/v1/governance/meetings/${meeting.id}/attendance`, {
+      attendance: [{ member_id: meId, present: true }],
+    });
     await admin.req.dispose();
 
     await page.goto(`/governance/sedute/${meeting.id}`);

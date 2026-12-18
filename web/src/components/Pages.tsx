@@ -1,7 +1,14 @@
 import { useState } from "react";
 import { useT } from "../i18n/react";
 
-type PagesProps = { page: number; more: boolean; change: (page: number) => void; total?: number; size?: number; busy?: boolean };
+type PagesProps = {
+  page: number;
+  more: boolean;
+  change: (page: number) => void;
+  total?: number;
+  size?: number;
+  busy?: boolean;
+};
 
 export function Pages({ page, more, change, total, size = 25, busy = false }: PagesProps) {
   const t = useT();
@@ -33,11 +40,25 @@ export function usePages<T>(rows: readonly T[], key: string, size = 25, focus = 
   return {
     items: rows.slice(start, start + size),
     start,
-    controls: <Pages page={page} size={size} total={rows.length} more={rows.length > start + size} change={(p) => set({ page: p, key })} />,
+    controls: (
+      <Pages
+        page={page}
+        size={size}
+        total={rows.length}
+        more={rows.length > start + size}
+        change={(p) => set({ page: p, key })}
+      />
+    ),
   };
 }
 
-export function useFilteredPages<T>(rows: readonly T[], describe: (item: T) => unknown[], limit: number | { size: number; searchLabel: string } = 25, focus = -1, reset = "") {
+export function useFilteredPages<T>(
+  rows: readonly T[],
+  describe: (item: T) => unknown[],
+  limit: number | { size: number; searchLabel: string } = 25,
+  focus = -1,
+  reset = "",
+) {
   const t = useT();
   const { size, searchLabel } = typeof limit === "number" ? { size: limit, searchLabel: "" } : limit;
   const [value, setValue] = useState({ reset, word: "" });

@@ -40,9 +40,15 @@ test("chi amministra vede tutte le azioni pronte", () => {
 });
 
 test("un responsabile d'area vede solo le azioni della sua area", () => {
-  const revisioni = me(["element.read"], [{ area: "reviews", all: false, objects: [{ area: "reviews", kind: "review_template", key: "q", name: "Q" }] }]);
+  const revisioni = me(
+    ["element.read"],
+    [{ area: "reviews", all: false, objects: [{ area: "reviews", kind: "review_template", key: "q", name: "Q" }] }],
+  );
   assert.deepEqual(az(cosaFare(revisioni)), ["azDomanda"]);
-  const processi = me(["element.read"], [{ area: "processes", all: false, objects: [{ area: "processes", kind: "process", key: "p", name: "P" }] }]);
+  const processi = me(
+    ["element.read"],
+    [{ area: "processes", all: false, objects: [{ area: "processes", kind: "process", key: "p", name: "P" }] }],
+  );
   assert.deepEqual(az(cosaFare(processi)).sort(), ["azCampo", "azIndietro"]);
   assert.deepEqual(az(cosaFare(me(["element.read", "devsecops.admin"]))), ["azSla"]);
   assert.deepEqual(az(cosaFare(me(["element.read", "grc.admin"]))), ["azNorma"]);
@@ -50,7 +56,10 @@ test("un responsabile d'area vede solo le azioni della sua area", () => {
 });
 
 test("un modulo spento toglie le sue azioni", () => {
-  const senza = { ...me(["*"]), active_tenant: { ...me(["*"]).active_tenant!, modules: { devsecops: false, grc: false, demand: false } } } as Me;
+  const senza = {
+    ...me(["*"]),
+    active_tenant: { ...me(["*"]).active_tenant!, modules: { devsecops: false, grc: false, demand: false } },
+  } as Me;
   assert.deepEqual(az(cosaFare(senza)).sort(), ["azCampo", "azIndietro"]);
 });
 

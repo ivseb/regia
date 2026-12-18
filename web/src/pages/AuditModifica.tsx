@@ -35,7 +35,15 @@ export function ModificaIncarico({ eng, onClose }: { eng: EngagementDetail; onCl
     },
   });
   return (
-    <form className="flex max-w-[640px] flex-col gap-3 border-y border-hair py-3" aria-label={tr("gestibile.audit.modifica")} onSubmit={(e) => { e.preventDefault(); m.mutate(); }} data-testid="modifica-incarico">
+    <form
+      className="flex max-w-[640px] flex-col gap-3 border-y border-hair py-3"
+      aria-label={tr("gestibile.audit.modifica")}
+      onSubmit={(e) => {
+        e.preventDefault();
+        m.mutate();
+      }}
+      data-testid="modifica-incarico"
+    >
       <label className="flex flex-col gap-1">
         <span className="label text-muted">{tr("governance.auditor.new_name")}</span>
         <input className="field" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -54,16 +62,41 @@ export function ModificaIncarico({ eng, onClose }: { eng: EngagementDetail; onCl
         <span className="label text-muted">{tr("governance.auditor.new_controls")}</span>
         {changeControls ? (
           <>
-            <EntitySelect kind="element" types={["control"]} multiple className="field" value={controls} onChange={setControls} hints={hints} aria-label={tr("governance.auditor.new_controls")} />
+            <EntitySelect
+              kind="element"
+              types={["control"]}
+              multiple
+              className="field"
+              value={controls}
+              onChange={setControls}
+              hints={hints}
+              aria-label={tr("governance.auditor.new_controls")}
+            />
             <span className="text-[12px] text-muted">{tr("gestibile.audit.controlli_aiuto")}</span>
           </>
         ) : (
-          <button type="button" className="touch-44 self-start text-[12.5px] text-accent underline" onClick={() => setChangeControls(true)}>{tr("gestibile.audit.cambia_controlli", { count: eng.controls })}</button>
+          <button
+            type="button"
+            className="touch-44 self-start text-[12.5px] text-accent underline"
+            onClick={() => setChangeControls(true)}
+          >
+            {tr("gestibile.audit.cambia_controlli", { count: eng.controls })}
+          </button>
         )}
       </div>
       <label className="flex flex-col gap-1">
         <span className="label text-muted">{tr("governance.auditor.new_apps")}</span>
-        <EntitySelect kind="application" multiple className="field" value={apps} hints={hints} onChange={(v) => { setApps(v); setAppsTouched(true); }} />
+        <EntitySelect
+          kind="application"
+          multiple
+          className="field"
+          value={apps}
+          hints={hints}
+          onChange={(v) => {
+            setApps(v);
+            setAppsTouched(true);
+          }}
+        />
       </label>
       <label className="flex flex-col gap-1">
         <span className="label text-muted">{tr("governance.auditor.new_note")}</span>
@@ -71,8 +104,12 @@ export function ModificaIncarico({ eng, onClose }: { eng: EngagementDetail; onCl
       </label>
       <ErrorNote error={m.error} />
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-primary touch-44" disabled={m.isPending || !title.trim()}>{tr("gestibile.salva")}</button>
-        <button type="button" className="btn touch-44" onClick={onClose}>{tr("governance.auditor.cancel")}</button>
+        <button className="btn btn-primary touch-44" disabled={m.isPending || !title.trim()}>
+          {tr("gestibile.salva")}
+        </button>
+        <button type="button" className="btn touch-44" onClick={onClose}>
+          {tr("governance.auditor.cancel")}
+        </button>
       </div>
     </form>
   );

@@ -23,7 +23,8 @@ export default {
   "tastiera.help.comment": "Commenta",
   "tastiera.help.follow": "Segui o smetti di seguire",
   "tastiera.help.copy": "Copia il link",
-  "tastiera.help.note": "Le lettere non agiscono mentre scrivi in un campo. Le pagine di «Vai a» sono quelle del tuo menu.",
+  "tastiera.help.note":
+    "Le lettere non agiscono mentre scrivi in un campo. Le pagine di «Vai a» sono quelle del tuo menu.",
   // Pagine di «g» + lettera
   "tastiera.go.requests": "Richieste",
   "tastiera.go.dashboard": "Cruscotto",
@@ -51,7 +52,8 @@ export default {
   "tastiera.create.creating": "Creazione…",
   "tastiera.create.cancel": "Annulla",
   "tastiera.create.hint": "⌘ Invio per creare",
-  "tastiera.create.none": "Non puoi creare nulla da qui: in questa organizzazione non hai i permessi o i moduli sono spenti.",
+  "tastiera.create.none":
+    "Non puoi creare nulla da qui: in questa organizzazione non hai i permessi o i moduli sono spenti.",
   "tastiera.create.loading": "Caricamento…",
   "tastiera.created": "Creato {key}.",
   "tastiera.kind.request": "Richiesta",

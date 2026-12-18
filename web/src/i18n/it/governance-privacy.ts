@@ -37,8 +37,10 @@ export default {
   "governance.privacy.home.dpiaMissing": "DPIA mancanti",
   "governance.privacy.home.dpiaReview": "DPIA in revisione",
   "governance.privacy.home.unlinked": "Applicazioni con dati personali senza trattamento",
-  "governance.privacy.home.firstRun": "Il registro è vuoto. Comincia dai trattamenti che già svolgi: ogni attività che usa dati personali di clienti, dipendenti o fornitori.",
-  "governance.privacy.home.allClear": "Niente da fare adesso: ogni trattamento ha la base giuridica, le DPIA necessarie ci sono e nessuna violazione aspetta la notifica.",
+  "governance.privacy.home.firstRun":
+    "Il registro è vuoto. Comincia dai trattamenti che già svolgi: ogni attività che usa dati personali di clienti, dipendenti o fornitori.",
+  "governance.privacy.home.allClear":
+    "Niente da fare adesso: ogni trattamento ha la base giuridica, le DPIA necessarie ci sono e nessuna violazione aspetta la notifica.",
   "governance.privacy.home.breachesTitle": "Violazioni con la notifica da fare",
   "governance.privacy.home.allBreaches": "Tutte le violazioni",
   "governance.privacy.home.noBasisTitle": "Trattamenti senza base giuridica",
@@ -53,12 +55,14 @@ export default {
   "governance.privacy.treatment.new": "Nuovo trattamento",
   "governance.privacy.treatment.csv": "Esporta il CSV",
   "governance.privacy.treatment.showArchived": "Mostra anche gli archiviati",
-  "governance.privacy.treatment.help": "Registro delle attività di trattamento (art. 30 GDPR): finalità, base giuridica, categorie di interessati e di dati, destinatari, trasferimenti extra UE, conservazione e applicazioni che lo supportano.",
+  "governance.privacy.treatment.help":
+    "Registro delle attività di trattamento (art. 30 GDPR): finalità, base giuridica, categorie di interessati e di dati, destinatari, trasferimenti extra UE, conservazione e applicazioni che lo supportano.",
   "governance.privacy.treatment.empty": "Nessun trattamento registrato.",
   "governance.privacy.treatment.archived": "Archiviato",
   "governance.privacy.treatment.noBasis": "Base giuridica da indicare",
   "governance.privacy.treatment.extraEu": "trasferimenti extra UE",
-  "governance.privacy.treatment.legalNote": "Riferimenti: basi giuridiche all'art. 6 GDPR, criteri per la DPIA all'art. 35 GDPR.",
+  "governance.privacy.treatment.legalNote":
+    "Riferimenti: basi giuridiche all'art. 6 GDPR, criteri per la DPIA all'art. 35 GDPR.",
   "governance.privacy.f.name": "Nome del trattamento",
   "governance.privacy.f.purpose": "Finalità",
   "governance.privacy.f.basis": "Base giuridica",
@@ -86,8 +90,10 @@ export default {
 
   // DPIA
   "governance.privacy.dpia.title": "DPIA · {name}",
-  "governance.privacy.dpia.help": "Valutazione d'impatto sulla protezione dei dati (art. 35 GDPR) per i trattamenti ad alto rischio. Collega i rischi del registro rischi e le misure dei controlli.",
-  "governance.privacy.dpia.empty": "Nessun trattamento richiede una DPIA. Se ne segni uno ad alto rischio, compare qui.",
+  "governance.privacy.dpia.help":
+    "Valutazione d'impatto sulla protezione dei dati (art. 35 GDPR) per i trattamenti ad alto rischio. Collega i rischi del registro rischi e le misure dei controlli.",
+  "governance.privacy.dpia.empty":
+    "Nessun trattamento richiede una DPIA. Se ne segni uno ad alto rischio, compare qui.",
   "governance.privacy.dpia.legalNote": "Riferimento: art. 35 GDPR.",
   "governance.privacy.dpia.required": "DPIA necessaria",
   "governance.privacy.dpia.missing": "DPIA da avviare",
@@ -107,7 +113,8 @@ export default {
   "governance.privacy.dpia.f.controlsHint": "Dai controlli della conformità.",
   "governance.privacy.dpia.f.controlsPh": "Cerca un controllo",
   "governance.privacy.dpia.f.review": "Questionario «DPIA preliminare»",
-  "governance.privacy.dpia.f.reviewHint": "La valutazione già compilata nelle valutazioni delle richieste: si riusa, non si ripete.",
+  "governance.privacy.dpia.f.reviewHint":
+    "La valutazione già compilata nelle valutazioni delle richieste: si riusa, non si ripete.",
   "governance.privacy.dpia.f.reviewNone": "Nessuna",
   "governance.privacy.dpia.f.reviewNoneAvailable": "Non ci sono valutazioni «DPIA preliminare» da riusare.",
   "governance.privacy.dpia.f.opinion": "Parere del DPO",
@@ -122,10 +129,13 @@ export default {
   "governance.privacy.dpia.reopen": "Riapri",
 
   // Violazioni
-  "governance.privacy.breach.help": "Gli incidenti che il DPO ha segnato come violazione di dati personali. La notifica all'autorità di controllo è dovuta senza ingiustificato ritardo e, ove possibile, entro {hours} ore da quando se ne è venuti a conoscenza: qui si conta dalla rilevazione.",
-  "governance.privacy.breach.legalNote": "Riferimento: art. 33 GDPR, notifica all'autorità di controllo entro 72 ore dal momento in cui se ne viene a conoscenza.",
+  "governance.privacy.breach.help":
+    "Gli incidenti che il DPO ha segnato come violazione di dati personali. La notifica all'autorità di controllo è dovuta senza ingiustificato ritardo e, ove possibile, entro {hours} ore da quando se ne è venuti a conoscenza: qui si conta dalla rilevazione.",
+  "governance.privacy.breach.legalNote":
+    "Riferimento: art. 33 GDPR, notifica all'autorità di controllo entro 72 ore dal momento in cui se ne viene a conoscenza.",
   "governance.privacy.breach.showAll": "Mostra anche gli altri incidenti",
-  "governance.privacy.breach.empty": "Nessuna violazione segnata. Gli incidenti che toccano dati personali compaiono qui sotto, in «Da valutare», finché non decidi se sono una violazione.",
+  "governance.privacy.breach.empty":
+    "Nessuna violazione segnata. Gli incidenti che toccano dati personali compaiono qui sotto, in «Da valutare», finché non decidi se sono una violazione.",
   "governance.privacy.breach.detected": "Rilevata il {when}",
   "governance.privacy.breach.clock": "Orologio delle 72 ore",
   "governance.privacy.breach.deadline": "Notifica entro {hours} ore",
@@ -159,12 +169,14 @@ export default {
   "governance.privacy.breach.clear": "Azzera la registrazione",
 
   // Flussi
-  "governance.privacy.flows.help": "Per ogni trattamento, le applicazioni che lo supportano e le dipendenze tra loro dal grafo dell'architettura, con i dati dichiarati nel catalogo.",
+  "governance.privacy.flows.help":
+    "Per ogni trattamento, le applicazioni che lo supportano e le dipendenze tra loro dal grafo dell'architettura, con i dati dichiarati nel catalogo.",
   "governance.privacy.flows.unlinkedTitle": "Applicazioni con dati personali senza trattamento",
   "governance.privacy.flows.unlinkedNone": "Ogni applicazione con dati personali ha un trattamento.",
   "governance.privacy.flows.createTreatment": "Crea il trattamento",
   "governance.privacy.flows.noTreatments": "Nessun trattamento nel registro: i flussi si vedono dopo il primo.",
-  "governance.privacy.flows.exposed": "{count} applicazioni vicine hanno dati personali ma non fanno parte di questo trattamento.",
+  "governance.privacy.flows.exposed":
+    "{count} applicazioni vicine hanno dati personali ma non fanno parte di questo trattamento.",
   "governance.privacy.flows.apps": "Applicazioni del trattamento",
   "governance.privacy.flows.deps": "Dipendenze",
   "governance.privacy.flows.inTreatment": "nel trattamento",

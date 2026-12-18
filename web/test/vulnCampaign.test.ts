@@ -3,11 +3,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  CHIUSI, STATI, aggiornamentiDi, applicazioniAggiornamenti, contaStati, daGuardare, giorniAllaScadenza, jsonLeggibile, ordinaAggiornamenti, ordinaBersagli,
-  percentuale, pesoStrada, problemiPolitica, dataOraLocale, stradaPeggiore,
+  CHIUSI,
+  STATI,
+  aggiornamentiDi,
+  applicazioniAggiornamenti,
+  contaStati,
+  daGuardare,
+  giorniAllaScadenza,
+  jsonLeggibile,
+  ordinaAggiornamenti,
+  ordinaBersagli,
+  percentuale,
+  pesoStrada,
+  problemiPolitica,
+  dataOraLocale,
+  stradaPeggiore,
 } from "../src/vulnCampaign.ts";
-
-const GIORNO = 86_400_000;
 
 test("le strade vanno dalla più leggera alla più invasiva, come nel server", () => {
   assert.ok(pesoStrada("lockfile") < pesoStrada("direct"));
@@ -52,7 +63,10 @@ test("bersagli: prima quelli in ritardo e da fare, poi per nome", () => {
     { state: "todo", service: "b" },
     { state: "boh", service: "c" },
   ]);
-  assert.deepEqual(xs.map((x) => `${x.state}:${x.service}`), ["late:m", "todo:b", "todo:z", "released:a", "boh:c"]);
+  assert.deepEqual(
+    xs.map((x) => `${x.state}:${x.service}`),
+    ["late:m", "todo:b", "todo:z", "released:a", "boh:c"],
+  );
 });
 
 test("giorni alla scadenza: oggi è 0, ieri -1, senza data null", () => {
@@ -78,7 +92,10 @@ test("aggiornamenti: prima quelli bloccati, poi gli override, poi i più vecchi"
     { ref: "3", risk: "locked", opened_at: "2026-12-02T00:00:00Z" },
     { ref: "4", risk: "ok", opened_at: "2026-10-01T00:00:00Z" },
   ]);
-  assert.deepEqual(xs.map((x) => x.ref), ["3", "2", "4", "1"]);
+  assert.deepEqual(
+    xs.map((x) => x.ref),
+    ["3", "2", "4", "1"],
+  );
   assert.equal(daGuardare(xs), 2);
 });
 
@@ -94,9 +111,18 @@ test("aggiornamenti: le applicazioni per nome, quelle senza applicazione in fond
     { key: "APP-2", name: "Ordini", count: 2, risky: 1 },
     { key: "", name: "", count: 1, risky: 1 },
   ]);
-  assert.deepEqual(aggiornamentiDi(xs, "").map((x) => x.ref), ["1", "2", "3", "4"]);
-  assert.deepEqual(aggiornamentiDi(xs, "APP-2").map((x) => x.ref), ["1", "4"]);
-  assert.deepEqual(aggiornamentiDi(xs, "-").map((x) => x.ref), ["2"]);
+  assert.deepEqual(
+    aggiornamentiDi(xs, "").map((x) => x.ref),
+    ["1", "2", "3", "4"],
+  );
+  assert.deepEqual(
+    aggiornamentiDi(xs, "APP-2").map((x) => x.ref),
+    ["1", "4"],
+  );
+  assert.deepEqual(
+    aggiornamentiDi(xs, "-").map((x) => x.ref),
+    ["2"],
+  );
 });
 
 test("politica di Renovate: criticità mancanti, giorni fuori scala, unione da sé sulle critiche", () => {
@@ -109,9 +135,15 @@ test("politica di Renovate: criticità mancanti, giorni fuori scala, unione da s
   };
   assert.deepEqual(problemiPolitica(ok, crits, 90), []);
   assert.deepEqual(problemiPolitica({ ...ok, critical: undefined as never }, crits, 90), ["renovate_classes"]);
-  assert.deepEqual(problemiPolitica({ ...ok, low: { min_release_age_days: 120, automerge: "patch" } }, crits, 90), ["renovate_days"]);
-  assert.deepEqual(problemiPolitica({ ...ok, medium: { min_release_age_days: 1.5, automerge: "patch" } }, crits, 90), ["renovate_days"]);
-  assert.deepEqual(problemiPolitica({ ...ok, critical: { min_release_age_days: 14, automerge: "patch" } }, crits, 90), ["renovate_automerge_critical"]);
+  assert.deepEqual(problemiPolitica({ ...ok, low: { min_release_age_days: 120, automerge: "patch" } }, crits, 90), [
+    "renovate_days",
+  ]);
+  assert.deepEqual(problemiPolitica({ ...ok, medium: { min_release_age_days: 1.5, automerge: "patch" } }, crits, 90), [
+    "renovate_days",
+  ]);
+  assert.deepEqual(problemiPolitica({ ...ok, critical: { min_release_age_days: 14, automerge: "patch" } }, crits, 90), [
+    "renovate_automerge_critical",
+  ]);
   assert.deepEqual(problemiPolitica(null, crits, 90), ["renovate_classes"]);
 });
 

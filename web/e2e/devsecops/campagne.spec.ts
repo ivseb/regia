@@ -19,14 +19,24 @@ async function axeSerious(page: Page, selector: string): Promise<{ id: string; t
   await page.addScriptTag({ path: axePath });
   return page.evaluate(async (sel) => {
     // @ts-expect-error axe è globale dopo addScriptTag
-    const r = await window.axe.run(sel, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
+    const r = await window.axe.run(sel, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      resultTypes: ["violations"],
+    });
     return r.violations
       .filter((v: { impact: string }) => v.impact === "serious" || v.impact === "critical")
-      .map((v: { id: string; nodes: { target: string[] }[] }) => ({ id: v.id, targets: v.nodes.slice(0, 5).map((n) => n.target) }));
+      .map((v: { id: string; nodes: { target: string[] }[] }) => ({
+        id: v.id,
+        targets: v.nodes.slice(0, 5).map((n) => n.target),
+      }));
   }, selector);
 }
 
-test("campagne: aperta dalla CVE, bersagli che avanzano, strada peggiore, Renovate in rosso, chiusura con nota", async ({ page, playwright, baseURL }) => {
+test("campagne: aperta dalla CVE, bersagli che avanzano, strada peggiore, Renovate in rosso, chiusura con nota", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   test.setTimeout(150_000);
   const tag = Date.now().toString(36).toUpperCase().slice(-5) + Math.floor(Math.random() * 100);
   const digits = tag.replace(/\D/g, "").padEnd(5, "7").slice(0, 5);
@@ -41,19 +51,37 @@ test("campagne: aperta dalla CVE, bersagli che avanzano, strada peggiore, Renova
   await call(req, "POST", "/api/v1/architecture/applications/import", {
     csv: `codice;nome;criticita;funzione_critica;classificazione_dati;team;asset\n${code};${name};media;no;personali;Team ${code};\n`,
   });
-  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", { name: `CI ${code}`, scopes: ["devsecops.write"] });
+  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", {
+    name: `CI ${code}`,
+    scopes: ["devsecops.write"],
+  });
   const ci = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${token}` } });
   const at = new Date(Date.now() - 36 * 3_600_000).toISOString();
   for (const svc of [svcA, svcB]) {
     const service = { name: svc, repository: `negozio/${svc}`, application: code };
-    await call(ci, "POST", "/api/v1/devsecops/releases", { format: "regia.devsecops/v1", service, version: "2.0.0", environment: "prod", at });
+    await call(ci, "POST", "/api/v1/devsecops/releases", {
+      format: "regia.devsecops/v1",
+      service,
+      version: "2.0.0",
+      environment: "prod",
+      at,
+    });
     await call(ci, "POST", "/api/v1/devsecops/vuln-reports", {
-      format: "regia.devsecops/v1", service, version: "2.0.0", scanner: "grype", scanned_at: at,
-      vulnerabilities: [{ id: cve, severity: "critical", package: "express", version: "4.19.2", fixed_in: "4.21.0", layer: "app" }],
+      format: "regia.devsecops/v1",
+      service,
+      version: "2.0.0",
+      scanner: "grype",
+      scanned_at: at,
+      vulnerabilities: [
+        { id: cve, severity: "critical", package: "express", version: "4.19.2", fixed_in: "4.21.0", layer: "app" },
+      ],
     });
   }
   await expect
-    .poll(async () => (await call<{ total: number }>(req, "GET", `/api/v1/devsecops/vuln/items?q=${cve}&stage=all`)).total, { timeout: 20_000 })
+    .poll(
+      async () => (await call<{ total: number }>(req, "GET", `/api/v1/devsecops/vuln/items?q=${cve}&stage=all`)).total,
+      { timeout: 20_000 },
+    )
     .toBe(2);
 
   // --- Dalla vista per CVE: «Apri una campagna» con una ricetta nuova.
@@ -65,7 +93,7 @@ test("campagne: aperta dalla CVE, bersagli che avanzano, strada peggiore, Renova
   await expect(dlg.getByLabel("Nome della campagna")).toHaveValue(`${cve} in express`);
   await expect(dlg).toContainText("48 ore dalla prima rilevazione critica");
   const due = dlg.locator('input[type="datetime-local"]');
-  const ms = await due.evaluate(e => new Date((e as HTMLInputElement).value).getTime());
+  const ms = await due.evaluate((e) => new Date((e as HTMLInputElement).value).getTime());
   expect(Math.abs(ms - Date.parse(at) - 48 * 3_600_000)).toBeLessThan(60_000);
   await expect(dlg).toContainText(/Restano (11|12) h/);
   // Una ricetta nuova: se una prova precedente ne ha lasciata una su express, il modulo la propone.
@@ -94,23 +122,45 @@ test("campagne: aperta dalla CVE, bersagli che avanzano, strada peggiore, Renova
   await expect(tecnici).toContainText("direct");
 
   await reteFerma(page);
-  expect(await axeSerious(page, '[data-testid="dettaglio-campagna"]'), "accessibilità del dettaglio della campagna").toEqual([]);
+  expect(
+    await axeSerious(page, '[data-testid="dettaglio-campagna"]'),
+    "accessibilità del dettaglio della campagna",
+  ).toEqual([]);
 
   // --- Il correttore forza express con un override su negozio-web: avanza, ma con una strada peggiore.
   const serviceB = { name: svcB, repository: `negozio/${svcB}`, application: code };
   await call(ci, "POST", "/api/v1/devsecops/fix-attempts", {
-    format: "regia.devsecops/v1", service: serviceB, ref: "fix/express", base_version: "2.0.0", version: "2.0.1", status: "ready", engine: "correttore",
+    format: "regia.devsecops/v1",
+    service: serviceB,
+    ref: "fix/express",
+    base_version: "2.0.0",
+    version: "2.0.1",
+    status: "ready",
+    engine: "correttore",
     changes: [{ package: "express", from: "4.19.2", to: "4.21.0", strategy: "override", parent: "body-parser" }],
     checks: [{ name: "test", before: "passed", after: "passed" }],
     fixed: [cve],
   });
   // Renovate: un aggiornamento che tocca express, bloccato dalla correzione appena arrivata.
   await call(ci, "POST", "/api/v1/devsecops/dependency-updates", {
-    format: "regia.devsecops/v1", service: serviceB, engine: "renovate",
+    format: "regia.devsecops/v1",
+    service: serviceB,
+    engine: "renovate",
     updates: [
-      { ref: "renovate/express-4.x", title: "Aggiorna express alla 4.20.0", url: `https://git.example.test/negozio/${svcB}/pull/12`, update_type: "minor", opened_at: new Date(Date.now() - 3 * 86_400_000).toISOString(),
-        packages: [{ name: "express", from: "4.19.2", to: "4.20.0" }] },
-      { ref: "renovate/lodash-4.x", title: "Aggiorna lodash alla 4.17.22", update_type: "patch", packages: [{ name: "lodash", from: "4.17.21", to: "4.17.22" }] },
+      {
+        ref: "renovate/express-4.x",
+        title: "Aggiorna express alla 4.20.0",
+        url: `https://git.example.test/negozio/${svcB}/pull/12`,
+        update_type: "minor",
+        opened_at: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+        packages: [{ name: "express", from: "4.19.2", to: "4.20.0" }],
+      },
+      {
+        ref: "renovate/lodash-4.x",
+        title: "Aggiorna lodash alla 4.17.22",
+        update_type: "patch",
+        packages: [{ name: "lodash", from: "4.17.21", to: "4.17.22" }],
+      },
     ],
   });
   await ci.dispose();
@@ -121,7 +171,9 @@ test("campagne: aperta dalla CVE, bersagli che avanzano, strada peggiore, Renova
   await expect(b.locator("[data-stato]")).not.toHaveAttribute("data-stato", "todo");
   await expect(b).toContainText(/FX-\d+/);
   await expect(b.getByTestId("strada-peggiore")).toContainText("Forzare la versione (override)");
-  await expect(page.getByTestId("riga-campagna").filter({ hasText: cmp })).toContainText("1 con una strada peggiore della ricetta");
+  await expect(page.getByTestId("riga-campagna").filter({ hasText: cmp })).toContainText(
+    "1 con una strada peggiore della ricetta",
+  );
 
   // --- Chiudere con un servizio ancora aperto chiede il perché.
   await det2.getByRole("button", { name: "Chiudi la campagna" }).click();
@@ -136,9 +188,17 @@ test("campagne: aperta dalla CVE, bersagli che avanzano, strada peggiore, Renova
   await expect(page.getByTestId("riga-campagna").filter({ hasText: cmp })).toContainText(/chiusa (il |l')/);
 
   // --- Renovate nel dettaglio dell'applicazione: l'aggiornamento di express è in rosso e viene prima.
-  const ups = await call<{ items: { service_id: string; ref: string; risk: string }[] }>(req, "GET", `/api/v1/devsecops/dependency-updates?service=${svcB}`);
+  const ups = await call<{ items: { service_id: string; ref: string; risk: string }[] }>(
+    req,
+    "GET",
+    `/api/v1/devsecops/dependency-updates?service=${svcB}`,
+  );
   expect(ups.items.find((u) => u.ref === "renovate/express-4.x")?.risk).toBe("locked");
-  const view = await call<{ application_key: string }>(req, "GET", `/api/v1/devsecops/renovate/services/${ups.items[0].service_id}`);
+  const view = await call<{ application_key: string }>(
+    req,
+    "GET",
+    `/api/v1/devsecops/renovate/services/${ups.items[0].service_id}`,
+  );
   await req.dispose();
   await page.goto(`/e/${view.application_key}?scheda=produzione`);
   const rnv = page.getByTestId("renovate-servizio");
@@ -162,10 +222,15 @@ test("campagne: aperta dalla CVE, bersagli che avanzano, strada peggiore, Renova
   const aggiornamenti = page.getByTestId("tabella-aggiornamenti").getByRole("row").filter({ hasText: svcB });
   await expect(aggiornamenti).toContainText("Renovate");
   await aggiornamenti.getByText("2 proposte aperte").click();
-  await expect(aggiornamenti.getByRole("link", { name: "Aggiorna express alla 4.20.0" })).toHaveAttribute("href", `https://git.example.test/negozio/${svcB}/pull/12`);
+  await expect(aggiornamenti.getByRole("link", { name: "Aggiorna express alla 4.20.0" })).toHaveAttribute(
+    "href",
+    `https://git.example.test/negozio/${svcB}/pull/12`,
+  );
   await expect(aggiornamenti).toContainText("lodash 4.17.21 → 4.17.22");
   await reteFerma(page);
-  expect(await axeSerious(page, '[data-testid="tabella-aggiornamenti"]'), "accessibilità degli aggiornamenti").toEqual([]);
+  expect(await axeSerious(page, '[data-testid="tabella-aggiornamenti"]'), "accessibilità degli aggiornamenti").toEqual(
+    [],
+  );
 
   // --- La politica di Renovate in Configurazione → Vulnerabilità.
   await page.goto("/configurazione/vulnerabilita?scheda=renovate");

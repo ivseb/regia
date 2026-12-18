@@ -7,7 +7,8 @@ export default {
   "governance.controlli.map_catalogs": "Open catalogs",
   "governance.controlli.aligned": "The official status matches the proposal.",
   "governance.controlli.annulla": "Cancel",
-  "governance.controlli.box_intro": "The system calculates a proposal from Regia data. The official status changes only when a manager confirms it.",
+  "governance.controlli.box_intro":
+    "The system calculates a proposal from Regia data. The official status changes only when a manager confirms it.",
   "governance.controlli.box_title": "System proposal",
   "governance.controlli.conferma": "Confirm",
   "governance.controlli.ctl_proposal": "System proposal: {state}",
@@ -16,7 +17,8 @@ export default {
   "governance.controlli.decision_line": "Proposal {proposed}, {decision} by {by} on {date}",
   "governance.controlli.decision_not_confirmed": "not confirmed",
   "governance.controlli.decision_note": "Note",
-  "governance.controlli.dismissed": "You already chose not to confirm this proposal: you will see it again if the data changes.",
+  "governance.controlli.dismissed":
+    "You already chose not to confirm this proposal: you will see it again if the data changes.",
   "governance.controlli.fact_evidenze_scadute": "Expired evidence",
   "governance.controlli.fact_evidenze_valide": "Valid evidence",
   "governance.controlli.fact_gate_falliti_90g": "Failed gates in the last 90 days",
@@ -41,7 +43,8 @@ export default {
     one: "Done: {count} requirement mapped to {control}.",
     other: "Done: {count} requirements mapped to {control}.",
   },
-  "governance.controlli.map_intro": "Pick the requirements without a control on the left and the control that covers them on the right: the mapping is applied in bulk and keeps the existing ones.",
+  "governance.controlli.map_intro":
+    "Pick the requirements without a control on the left and the control that covers them on the right: the mapping is applied in bulk and keeps the existing ones.",
   "governance.controlli.map_missing_count": "{missing} of {total} without a control",
   "governance.controlli.map_next": "Next: pick the control",
   "governance.controlli.map_none": "Every requirement of the enabled regulations has at least one control.",
@@ -62,7 +65,8 @@ export default {
   },
   "governance.controlli.map_suggested": "Suggested",
   "governance.controlli.map_title": "Guided mapping",
-  "governance.controlli.map_view_readonly": "You can look at the suggestions, but mapping requirements is up to compliance.",
+  "governance.controlli.map_view_readonly":
+    "You can look at the suggestions, but mapping requirements is up to compliance.",
   "governance.controlli.cov_full": "full",
   "governance.controlli.cov_partial": "partial",
   "governance.controlli.non_conferma": "Do not confirm",
@@ -84,7 +88,8 @@ export default {
   "governance.controlli.reason_at_risk": "At risk because the “at risk if” condition is met.",
   "governance.controlli.reason_effective": "Effective because the “effective if” condition is met.",
   "governance.controlli.reason_none": "No rule: pick the data and threshold that produce the proposal.",
-  "governance.controlli.reason_not_assessed": "Not assessed: neither “effective if” nor “at risk if” is met with today's data.",
+  "governance.controlli.reason_not_assessed":
+    "Not assessed: neither “effective if” nor “at risk if” is met with today's data.",
   "governance.controlli.registra": "Record the decision",
   "governance.controlli.risk_cve_line": "{cve} · {severity} · {app} · exception no. {n}",
   "governance.controlli.risk_cves": "Accepted vulnerabilities linked to the risk",
@@ -104,7 +109,8 @@ export default {
   "governance.controlli.rule_define": "Define the rule",
   "governance.controlli.rule_edit": "Edit the rule",
   "governance.controlli.rule_effective_when": "Effective if",
-  "governance.controlli.rule_help": "Conditions use the data calculated on the control's scope. “At risk if” wins over “effective if”.",
+  "governance.controlli.rule_help":
+    "Conditions use the data calculated on the control's scope. “At risk if” wins over “effective if”.",
   "governance.controlli.rule_never": "never",
   "governance.controlli.rule_name": "Rule name",
   "governance.controlli.rule_remove": "Remove the rule",

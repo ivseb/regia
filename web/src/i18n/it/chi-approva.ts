@@ -3,7 +3,8 @@ import type { Source } from "../types";
 
 export default {
   "chi.approva.tab": "Chi approva",
-  "chi.approva.intro": "Chi deve approvare, in che ordine e oltre quali soglie. Una modifica vale per le approvazioni che si aprono da quando la pubblichi.",
+  "chi.approva.intro":
+    "Chi deve approvare, in che ordine e oltre quali soglie. Una modifica vale per le approvazioni che si aprono da quando la pubblichi.",
   "chi.approva.nessuna": "Qui non ci sono approvazioni da configurare.",
   "chi.approva.daCreare": "Nessuno è stato ancora scelto: scegli chi approva e pubblica.",
   "chi.approva.nessunoScelto": "Nessuno è stato ancora scelto. Lo sceglie chi gestisce quest'area.",
@@ -101,19 +102,24 @@ export default {
   "chi.approva.indice.passo": "{names} ({how})",
   "chi.approva.indice.uno": "uno",
   "chi.approva.indice.tutti": "tutti",
-  "chi.approva.storico":"Versioni precedenti",
+  "chi.approva.storico": "Versioni precedenti",
   "chi.approva.versione": "Versione {n}",
   "chi.approva.inVigore": "in vigore",
   "chi.approva.scrittaDa": "scritta da {who} il {when}",
   "chi.approva.iniziale": "quella di partenza",
   "chi.approva.sostituitaDa": "sostituita da {who} il {when}",
   "chi.approva.qualcuno": "qualcuno",
-  "chi.approva.nota.rischi": "Vale la prima soglia che corrisponde al punteggio del rischio residuo. Chi chiede l'accettazione non può deciderla.",
-  "chi.approva.nota.deroghe": "Vale la prima soglia che corrisponde al livello di rischio della deroga. Chi chiede la deroga non la approva mai.",
-  "chi.approva.nota.gate": "Un override passa da chi non l'ha chiesto, un passo dopo l'altro: una persona precisa oppure chi ha un ruolo sull'applicazione.",
-  "chi.approva.nota.budget": "Vale la prima soglia che corrisponde all'importo. Una soglia senza nessuno che approva vuol dire che non serve approvazione.",
+  "chi.approva.nota.rischi":
+    "Vale la prima soglia che corrisponde al punteggio del rischio residuo. Chi chiede l'accettazione non può deciderla.",
+  "chi.approva.nota.deroghe":
+    "Vale la prima soglia che corrisponde al livello di rischio della deroga. Chi chiede la deroga non la approva mai.",
+  "chi.approva.nota.gate":
+    "Un override passa da chi non l'ha chiesto, un passo dopo l'altro: una persona precisa oppure chi ha un ruolo sull'applicazione.",
+  "chi.approva.nota.budget":
+    "Vale la prima soglia che corrisponde all'importo. Una soglia senza nessuno che approva vuol dire che non serve approvazione.",
   "chi.approva.nota.documenti": "Chi rivede e chi approva i documenti controllati, in tutti gli spazi.",
   "chi.approva.avanzate": "Opzioni avanzate",
-  "chi.approva.avanzateHelp": "I passi come testo: passi separati da →, approvatori dello stesso passo da +, «organo:<tipo>» per un organo e «membro:<id>» per una persona. Si applica uscendo dal campo.",
+  "chi.approva.avanzateHelp":
+    "I passi come testo: passi separati da →, approvatori dello stesso passo da +, «organo:<tipo>» per un organo e «membro:<id>» per una persona. Si applica uscendo dal campo.",
   "chi.approva.avanzatePassi": "Passi di «{soglia}»",
 } satisfies Source;

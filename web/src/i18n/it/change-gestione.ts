@@ -4,19 +4,22 @@ import type { Source } from "../types";
 export default {
   "change.nuovo.apri": "Nuovo change",
   "change.nuovo.titolo": "Nuovo change",
-  "change.nuovo.aiuto": "Registra un change di esercizio. Parte in «Registrato»: poi scrivi il piano di rollback e chiedi l'autorizzazione dalla sua scheda.",
+  "change.nuovo.aiuto":
+    "Registra un change di esercizio. Parte in «Registrato»: poi scrivi il piano di rollback e chiedi l'autorizzazione dalla sua scheda.",
   "change.nuovo.titoloCampo": "Titolo",
   "change.nuovo.titoloEsempio": "Aggiornamento del database dei pagamenti",
   "change.nuovo.classe": "Classe",
   "change.nuovo.classe.Standard": "Standard",
   "change.nuovo.classe.Normale": "Normale",
   "change.nuovo.classe.Emergenza": "Emergenza",
-  "change.nuovo.classeAiuto": "Standard: segue un modello già approvato. Normale: passa dall'autorizzazione. Emergenza: urgente, la decide il CAB ristretto.",
+  "change.nuovo.classeAiuto":
+    "Standard: segue un modello già approvato. Normale: passa dall'autorizzazione. Emergenza: urgente, la decide il CAB ristretto.",
   "change.nuovo.applicazioni": "Applicazioni toccate",
   "change.nuovo.applicazioniAiuto": "Si scelgono dal catalogo; si possono cambiare dopo dalla scheda.",
   "change.nuovo.inizio": "Inizio della finestra",
   "change.nuovo.fine": "Fine della finestra",
-  "change.nuovo.finestraAiuto": "Facoltativa ora: la finestra si scrive anche dopo, ma serve prima di chiedere l'autorizzazione.",
+  "change.nuovo.finestraAiuto":
+    "Facoltativa ora: la finestra si scrive anche dopo, ma serve prima di chiedere l'autorizzazione.",
   "change.nuovo.ordine": "La fine della finestra deve venire dopo l'inizio.",
   "change.nuovo.crea": "Registra il change",
   "change.nuovo.annulla": "Annulla",
@@ -28,7 +31,8 @@ export default {
   "change.apps.togli": "Togli",
   "change.apps.togliAria": "Togli {name} dal change",
   "change.apps.confermaTitolo": "Togliere {name} dal change?",
-  "change.apps.confermaTesto": "L'applicazione non sarà più tra quelle toccate. Il rilascio già pianificato per lei non cambia.",
+  "change.apps.confermaTesto":
+    "L'applicazione non sarà più tra quelle toccate. Il rilascio già pianificato per lei non cambia.",
   "change.apps.confermaSi": "Sì, togli",
   "change.apps.annulla": "Annulla",
   "change.apps.chiuso": "Il change è chiuso: le applicazioni non si cambiano più.",
@@ -46,7 +50,8 @@ export default {
   "change.checks.annulla": "Annulla",
   "change.checks.vuoto": "Nessuna verifica in elenco. Aggiungine una: serve a consegnare il change all'esercizio.",
   "change.modello.titolo": "Verifiche di partenza dei change",
-  "change.modello.aiuto": "Ogni change che entra in osservazione parte con queste voci. Chi lo segue può aggiungerne o toglierne sul singolo change.",
+  "change.modello.aiuto":
+    "Ogni change che entra in osservazione parte con queste voci. Chi lo segue può aggiungerne o toglierne sul singolo change.",
   "change.modello.vuoto": "Nessuna voce: i change nuovi partono senza verifiche.",
   "change.modello.voce": "Voce {n}",
   "change.modello.nuova": "Nuova voce",

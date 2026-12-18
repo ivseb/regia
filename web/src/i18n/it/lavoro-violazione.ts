@@ -2,5 +2,6 @@
 import type { Source } from "../types";
 
 export default {
-  "lavoro.notifications.risk.privacy_breach_possible": "<f>Possibile violazione di dati personali</f>: {key}, notifica al Garante entro {due}",
+  "lavoro.notifications.risk.privacy_breach_possible":
+    "<f>Possibile violazione di dati personali</f>: {key}, notifica al Garante entro {due}",
 } satisfies Source;

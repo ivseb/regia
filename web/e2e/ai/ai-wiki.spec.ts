@@ -74,7 +74,10 @@ test.describe("AI, ondata 4: wiki personale", () => {
   test("senza AI: pagina scritta a mano, link, differenze e annullamento", async ({ page }) => {
     await login(page, "admin", TENANT);
     await setAI(page.request, false);
-    const el = await call<{ key: string }>(page.request, "POST", "/api/v1/demand/requests", { title: uniq("Archivio dei verbali"), description: "Testo." });
+    const el = await call<{ key: string }>(page.request, "POST", "/api/v1/demand/requests", {
+      title: uniq("Archivio dei verbali"),
+      description: "Testo.",
+    });
     await page.goto("/profilo");
     await page.getByRole("link", { name: "Apri la mia wiki" }).click();
     await expect(page.getByRole("heading", { name: "La mia wiki", level: 1 })).toBeVisible();
@@ -90,7 +93,9 @@ test.describe("AI, ondata 4: wiki personale", () => {
     await expect(box.getByRole("link", { name: el.key })).toHaveAttribute("href", `/e/${el.key}`);
 
     await box.getByRole("button", { name: "Modifica" }).click();
-    await box.getByLabel("Testo (Markdown)").fill(`## Da seguire\n\n- ${el.key}: verbali\n- Decisione: approvato il budget`);
+    await box
+      .getByLabel("Testo (Markdown)")
+      .fill(`## Da seguire\n\n- ${el.key}: verbali\n- Decisione: approvato il budget`);
     await box.getByRole("button", { name: "Salva" }).click();
     await expect(box.locator(".kb-page").getByText("Decisione: approvato il budget")).toBeVisible();
 
@@ -98,7 +103,9 @@ test.describe("AI, ondata 4: wiki personale", () => {
     const hist = box.getByRole("list", { name: "Versioni della pagina" });
     await expect(hist.getByRole("listitem")).toHaveCount(2);
     await hist.getByRole("listitem").first().getByRole("button", { name: "Differenze" }).click();
-    await expect(box.getByRole("region", { name: "Differenze della versione 2" })).toContainText("+ - Decisione: approvato il budget");
+    await expect(box.getByRole("region", { name: "Differenze della versione 2" })).toContainText(
+      "+ - Decisione: approvato il budget",
+    );
     await hist.getByRole("listitem").first().getByRole("button", { name: "Annulla" }).click();
     await expect(box.locator(".kb-page").getByText("Decisione: approvato il budget")).toHaveCount(0);
     await expect(hist.getByRole("listitem")).toHaveCount(3);
@@ -114,7 +121,10 @@ test.describe("AI, ondata 4: wiki personale", () => {
   test("aggiungi alla wiki dalla scheda", async ({ page }) => {
     await login(page, "admin", TENANT);
     const title = uniq("Portale fornitori");
-    const el = await call<{ key: string }>(page.request, "POST", "/api/v1/demand/requests", { title, description: "Testo." });
+    const el = await call<{ key: string }>(page.request, "POST", "/api/v1/demand/requests", {
+      title,
+      description: "Testo.",
+    });
     await page.goto(`/e/${el.key}`);
     await apriSezione(page, "La mia wiki");
     const add = page.getByTestId("aggiungi-wiki");
@@ -131,7 +141,10 @@ test.describe("AI, ondata 4: wiki personale", () => {
   test("con l'AI: l'assistente aggiorna la wiki, la modifica si annulla dal registro", async ({ page }) => {
     await login(page, "admin", TENANT);
     await setAI(page.request, true);
-    const el = await call<{ key: string }>(page.request, "POST", "/api/v1/demand/requests", { title: uniq("Firma digitale"), description: "Testo." });
+    const el = await call<{ key: string }>(page.request, "POST", "/api/v1/demand/requests", {
+      title: uniq("Firma digitale"),
+      description: "Testo.",
+    });
 
     // La risposta dell'assistente si aggiunge alla wiki.
     await page.goto("/profilo/wiki");
@@ -152,7 +165,9 @@ test.describe("AI, ondata 4: wiki personale", () => {
     await ai.getByLabel("Lascia che l'assistente tenga aggiornata la wiki").check();
     await expect(ai.getByLabel("Lascia che l'assistente tenga aggiornata la wiki")).toBeChecked();
     await ai.getByRole("button", { name: "Aggiorna adesso" }).click();
-    await expect(ai.getByTestId("wiki-stato")).toContainText(/Ultimo aggiornamento .*: 1 pagina cambiata\./, { timeout: 20_000 });
+    await expect(ai.getByTestId("wiki-stato")).toContainText(/Ultimo aggiornamento .*: 1 pagina cambiata\./, {
+      timeout: 20_000,
+    });
     const pages = page.getByRole("list", { name: "Pagine" });
     const prio = pages.getByRole("listitem").filter({ hasText: "Le mie priorità" });
     await expect(prio).toContainText("assistente");
@@ -181,14 +196,19 @@ test.describe("AI, ondata 4: wiki personale", () => {
     const spaces = await call<{ items: { team: string; key: string }[] }>(page.request, "GET", "/api/v1/work/spaces");
     const space = spaces.items.find((s) => s.team === team)!.key;
     const word = uniq("Certificato").replace(/\W/g, "");
-    const old = await call<{ key: string }>(page.request, "POST", `/api/v1/work/spaces/${space}/items`, { type: "task", title: `Rinnovo ${word} portale` });
+    const old = await call<{ key: string }>(page.request, "POST", `/api/v1/work/spaces/${space}/items`, {
+      type: "task",
+      title: `Rinnovo ${word} portale`,
+    });
     await page.goto(`/delivery/board?spazio=${space}&sprint=tutti`);
     await page.getByRole("button", { name: "Nuovo elemento" }).click();
     await page.getByRole("radio", { name: "Task" }).click();
     await page.getByLabel("Titolo").fill(`Rinnovare ${word} portale`);
     const box = page.getByTestId("assistente-creazione");
     await box.getByRole("button", { name: "Cerca duplicati e proponi i campi" }).click();
-    await expect(box.getByRole("list", { name: "Forse esiste già" }).getByRole("link", { name: old.key })).toBeVisible();
+    await expect(
+      box.getByRole("list", { name: "Forse esiste già" }).getByRole("link", { name: old.key }),
+    ).toBeVisible();
   });
 
   test("a 375 px: niente scorrimento orizzontale, axe e target tattili", async ({ page }) => {
@@ -204,7 +224,12 @@ test.describe("AI, ondata 4: wiki personale", () => {
     await page.getByRole("list", { name: "Pagine" }).getByRole("link", { name: "Comitato IT" }).click();
     const box = page.getByTestId("wiki-pagina");
     await box.getByRole("button", { name: "Storia" }).click();
-    await box.getByRole("list", { name: "Versioni della pagina" }).getByRole("listitem").first().getByRole("button", { name: "Differenze" }).click();
+    await box
+      .getByRole("list", { name: "Versioni della pagina" })
+      .getByRole("listitem")
+      .first()
+      .getByRole("button", { name: "Differenze" })
+      .click();
     await expect(box.getByRole("region", { name: /Differenze della versione/ })).toBeVisible();
     await expectNoHorizontalScroll(page);
     expect(await seriousA11y(page)).toEqual([]);

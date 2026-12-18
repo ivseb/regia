@@ -50,7 +50,13 @@ export type SumBudget = {
 };
 
 /** Il controllo «serve il budget approvato» nel processo, per chi lo amministra (engine/controllo_budget.go). */
-export type BudgetCheck = { process_key: string; process_name: string; steps: string[]; mode: "off" | "soft" | "strict"; draft: boolean };
+export type BudgetCheck = {
+  process_key: string;
+  process_name: string;
+  steps: string[];
+  mode: "off" | "soft" | "strict";
+  draft: boolean;
+};
 
 export type SumRankArea = {
   unit_id: string;
@@ -94,7 +100,16 @@ export type SumReview = {
   impact?: string;
 };
 
-export type SumRisk = { key: string; title: string; phase: string; band?: string; tone?: string; over_appetite: boolean; via?: string; no_access?: boolean };
+export type SumRisk = {
+  key: string;
+  title: string;
+  phase: string;
+  band?: string;
+  tone?: string;
+  over_appetite: boolean;
+  via?: string;
+  no_access?: boolean;
+};
 
 export type RequestSummary = {
   key: string;
@@ -130,7 +145,16 @@ export type App360 = {
   team_lead: string | null;
   actions: SummaryAction[];
   deps: { dependencies: App360Node[]; dependents: App360Node[] } | null;
-  requests: { key: string; title: string; state: string; state_category: string; request_key: string; request_title: string; request_state: string; request_category: string }[];
+  requests: {
+    key: string;
+    title: string;
+    state: string;
+    state_category: string;
+    request_key: string;
+    request_title: string;
+    request_state: string;
+    request_category: string;
+  }[];
   requests_open: number;
   vulns: {
     open: number;
@@ -140,18 +164,41 @@ export type App360 = {
     critical_prod: number;
     kev_open?: number;
     exceptions: number;
-    items: { id: string; cve: string; severity: string; package: string | null; due_at: string | null; days_left: number | null; overdue: boolean }[];
+    items: {
+      id: string;
+      cve: string;
+      severity: string;
+      package: string | null;
+      due_at: string | null;
+      days_left: number | null;
+      overdue: boolean;
+    }[];
   } | null;
   releases: {
     services: number;
     on_pipeline: number;
     stale: number;
     unscanned: number;
-    latest: { service: string; environment: string; production: boolean; version: string; at: string; checks_status: string; request_key: string | null }[];
+    latest: {
+      service: string;
+      environment: string;
+      production: boolean;
+      version: string;
+      at: string;
+      checks_status: string;
+      request_key: string | null;
+    }[];
   } | null;
   gate: {
     configured: boolean;
-    cells: { environment: string; production: boolean; result: string; mode: string; version?: string; failing_reasons: number }[];
+    cells: {
+      environment: string;
+      production: boolean;
+      result: string;
+      mode: string;
+      version?: string;
+      failing_reasons: number;
+    }[];
     failing: number;
     overrides_pending: number;
   } | null;
@@ -167,7 +214,15 @@ export type App360 = {
   } | null;
   risks: SumRisk[];
   risks_open: number;
-  incidents: { key: string; title: string; state: string; state_category: string; detected_at: string; major: boolean; no_access?: boolean }[];
+  incidents: {
+    key: string;
+    title: string;
+    state: string;
+    state_category: string;
+    detected_at: string;
+    major: boolean;
+    no_access?: boolean;
+  }[];
   incidents_open: number;
   documents: { key: string; title: string; space: string; controlled: boolean }[];
   has_risks: boolean;
@@ -181,5 +236,6 @@ export type App360 = {
 export const schedaApi = {
   request: (ref: string) => call<RequestSummary>("GET", `/elements/${q(ref)}/summary`),
   application: (ref: string) => call<App360>("GET", `/architecture/applications/${q(ref)}/360`),
-  setBudgetCheck: (ref: string, mode: BudgetCheck["mode"]) => call<BudgetCheck>("POST", `/elements/${q(ref)}/budget-check`, { mode }),
+  setBudgetCheck: (ref: string, mode: BudgetCheck["mode"]) =>
+    call<BudgetCheck>("POST", `/elements/${q(ref)}/budget-check`, { mode }),
 };

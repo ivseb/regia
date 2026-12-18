@@ -6,8 +6,24 @@ import type { PolicyDetail } from "./chiApprovaApi";
 import type { PlanRow, PlanTemplate } from "./pianodocApi";
 import type { ReportSettings } from "./reportApi";
 
-export type ProgettoReview = { key: string; name: string; scope: "project" | "work_package"; mandatory: boolean; team: string; template: string; can_edit: boolean };
-export type ProgettoBody = { id: string; name: string; kind_name: string; where: ("gate" | "change_request")[]; by_kind: boolean; bookable: boolean; from_model: string };
+export type ProgettoReview = {
+  key: string;
+  name: string;
+  scope: "project" | "work_package";
+  mandatory: boolean;
+  team: string;
+  template: string;
+  can_edit: boolean;
+};
+export type ProgettoBody = {
+  id: string;
+  name: string;
+  kind_name: string;
+  where: ("gate" | "change_request")[];
+  by_kind: boolean;
+  bookable: boolean;
+  from_model: string;
+};
 
 export type ProgettoView = {
   default_template: string;

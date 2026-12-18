@@ -7,17 +7,40 @@ import { accediPerVista, pagineStatiche } from "./pagine";
 
 // 1474 riproduce il pannello Capability, 768 e 790 includono la barra laterale aperta.
 const risoluzioni = [
-  [1474, 900], [1366, 768], [1280, 800], [1024, 768],
-  [790, 1024], [768, 1024], [390, 844], [350, 700],
+  [1474, 900],
+  [1366, 768],
+  [1280, 800],
+  [1024, 768],
+  [790, 1024],
+  [768, 1024],
+  [390, 844],
+  [350, 700],
 ];
 const viste = [
   "/configurazione/avvio?tab=guida",
-  "/change/calendario?vista=registro", "/change/calendario?vista=registro&filtro=decisioni", "/rilasci?vista=pianificazione",
-  "/e/PRJ-1", "/e/PRJ-1?scheda=piano", "/e/ARC-6", "/e/DEM-3?scheda=analisi",
-  "/e/DEM-3?scheda=requisiti", "/e/DEM-5", "/e/WEB-1", "/e/RIS-1", "/e/INC-1", "/e/CHG-1",
-  "/processi/demand_standard", "/richieste/DEM-3/piano", "/conformita?tab=controlli",
-  "/conformita?tab=evidenze", "/rilasci?elenco=true", "/documenti/spazi/DOC", "/documenti/DOC-1",
-  "/elenco/impatti", "/elenco/asset", "/architettura/mappa?nodo=ARC-6",
+  "/change/calendario?vista=registro",
+  "/change/calendario?vista=registro&filtro=decisioni",
+  "/rilasci?vista=pianificazione",
+  "/e/PRJ-1",
+  "/e/PRJ-1?scheda=piano",
+  "/e/ARC-6",
+  "/e/DEM-3?scheda=analisi",
+  "/e/DEM-3?scheda=requisiti",
+  "/e/DEM-5",
+  "/e/WEB-1",
+  "/e/RIS-1",
+  "/e/INC-1",
+  "/e/CHG-1",
+  "/processi/demand_standard",
+  "/richieste/DEM-3/piano",
+  "/conformita?tab=controlli",
+  "/conformita?tab=evidenze",
+  "/rilasci?elenco=true",
+  "/documenti/spazi/DOC",
+  "/documenti/DOC-1",
+  "/elenco/impatti",
+  "/elenco/asset",
+  "/architettura/mappa?nodo=ARC-6",
 ];
 const dettagli = [
   ["/rilasci", "devsecops/releases"],
@@ -40,7 +63,13 @@ async function stabilizza(page: Page) {
 }
 
 async function verifica(page: Page, info: TestInfo, path: string, utente = "admin") {
-  const anomalie: { path: string; utente: string; width: number; height: number; problemi: ReturnType<typeof misuraLeggibilita> }[] = [];
+  const anomalie: {
+    path: string;
+    utente: string;
+    width: number;
+    height: number;
+    problemi: ReturnType<typeof misuraLeggibilita>;
+  }[] = [];
   for (const [width, height] of risoluzioni) {
     await test.step(`${width} × ${height}`, async () => {
       await page.setViewportSize({ width, height });
@@ -55,13 +84,17 @@ async function verifica(page: Page, info: TestInfo, path: string, utente = "admi
       const y = problemi.find((p) => p.righe)?.y ?? 0;
       await page.evaluate((pos) => scrollTo({ top: Math.max(0, pos - 150), behavior: "instant" }), y);
       await info.attach(`leggibilita-${width}x${height}.png`, {
-        body: await page.screenshot({ animations: "disabled" }), contentType: "image/png",
+        body: await page.screenshot({ animations: "disabled" }),
+        contentType: "image/png",
       });
       await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
     });
   }
   if (anomalie.length) {
-    await info.attach("leggibilita.json", { body: Buffer.from(JSON.stringify(anomalie, null, 2)), contentType: "application/json" });
+    await info.attach("leggibilita.json", {
+      body: Buffer.from(JSON.stringify(anomalie, null, 2)),
+      contentType: "application/json",
+    });
   }
   expect(anomalie, `${path} (${utente})`).toEqual([]);
 }
@@ -73,9 +106,13 @@ async function apri(page: Page, path: string) {
   await expect(titolo).toBeVisible();
   await reteFerma(page, 2500);
   await expect(titolo).toHaveText(/\S/);
-  await expect(titolo).not.toHaveText(/^(accedi|accesso negato|pagina non trovata|modulo (spento|disattivato)|errore|caricamento.*)$/i);
-  if (path === "/discovery") await expect(page.getByTestId("discovery").getByRole("button", { name: /Nuova Discovery/ })).toBeVisible();
-  if (path === "/configurazione/avvio?tab=guida") await expect(page.getByRole("button", { name: /1 · Obiettivi/ })).toBeVisible();
+  await expect(titolo).not.toHaveText(
+    /^(accedi|accesso negato|pagina non trovata|modulo (spento|disattivato)|errore|caricamento.*)$/i,
+  );
+  if (path === "/discovery")
+    await expect(page.getByTestId("discovery").getByRole("button", { name: /Nuova Discovery/ })).toBeVisible();
+  if (path === "/configurazione/avvio?tab=guida")
+    await expect(page.getByRole("button", { name: /1 · Obiettivi/ })).toBeVisible();
   expect(new URL(page.url()).pathname).toBe(path.split("?")[0]);
 }
 
@@ -91,7 +128,8 @@ test.describe("Leggibilità", { tag: "@leggibilita" }, () => {
       <div hidden style="width:6px;word-break:break-all">Elemento nascosto</div>
       <div style="width:6px;word-break:break-all;visibility:hidden">Altro nascosto</div>`);
     expect(await page.evaluate(misuraLeggibilita)).toMatchObject([
-      { causa: "pagina più larga della finestra" }, { causa: "testo compresso", testo: "Gateway pagamenti" },
+      { causa: "pagina più larga della finestra" },
+      { causa: "testo compresso", testo: "Gateway pagamenti" },
     ]);
   });
 
@@ -103,14 +141,25 @@ test.describe("Leggibilità", { tag: "@leggibilita" }, () => {
       </div>`);
     const overlaps = async () => (await page.evaluate(misuraNellaPagina, 375)).filter((d) => d.tipo === "e");
     expect(await overlaps()).toHaveLength(0);
-    await page.locator("#next").evaluate((el) => { el.style.marginLeft = "-12px"; });
+    await page.locator("#next").evaluate((el) => {
+      el.style.marginLeft = "-12px";
+    });
     expect(await overlaps()).toHaveLength(1);
   });
 
   test("tutti i moduli, anche quelli su attivazione, hanno pagine operative in prova", async ({ page }) => {
     await login(page, "admin");
-    const { items } = await call<{ items: { key: string; enabled: boolean }[] }>(page.request, "GET", "/api/v1/tenant/modules");
-    const moduli = new Set(pagineStatiche.filter((p) => !p.startsWith("/configurazione/")).map(moduleOfPath).filter(Boolean));
+    const { items } = await call<{ items: { key: string; enabled: boolean }[] }>(
+      page.request,
+      "GET",
+      "/api/v1/tenant/modules",
+    );
+    const moduli = new Set(
+      pagineStatiche
+        .filter((p) => !p.startsWith("/configurazione/"))
+        .map(moduleOfPath)
+        .filter(Boolean),
+    );
     expect(items.filter((m) => !m.enabled).map((m) => m.key)).toEqual(["discovery"]);
     expect([...moduli].sort()).toEqual(items.map((m) => m.key).sort());
     expect(pagineStatiche).toContain("/architettura/capability");
@@ -141,11 +190,18 @@ test.describe("Leggibilità", { tag: "@leggibilita" }, () => {
   test("Report del tempo · costo parziale con ore senza tariffa", async ({ page }, info) => {
     await login(page, "admin");
     const totale = { minutes: 600, estimate: 660, cost_cents: 50000, cost_missing_minutes: 150 };
-    await page.route("**/api/v1/work/time/report?*", (route) => route.fulfill({ json: {
-      dim1: "person", dim2: "space", scope: "all", can_cost: true,
-      groups: [{ key: "persona", label: "Persona del gruppo di lavoro", capacity: 2400, ...totale }],
-      total: { key: "", label: "", ...totale },
-    } }));
+    await page.route("**/api/v1/work/time/report?*", (route) =>
+      route.fulfill({
+        json: {
+          dim1: "person",
+          dim2: "space",
+          scope: "all",
+          can_cost: true,
+          groups: [{ key: "persona", label: "Persona del gruppo di lavoro", capacity: 2400, ...totale }],
+          total: { key: "", label: "", ...totale },
+        },
+      }),
+    );
     await apri(page, "/tempo/report");
     await expect(page.locator("tfoot").getByRole("link", { name: /senza tariffa/i })).toBeVisible();
     await verifica(page, info, "/tempo/report");
@@ -153,10 +209,23 @@ test.describe("Leggibilità", { tag: "@leggibilita" }, () => {
 
   test("Elenco test · più applicazioni, esito e conteggio", async ({ page }, info) => {
     await login(page, "admin");
-    await page.route(/\/api\/v1\/security-tests(?:\?.*)?$/, (route) => route.fulfill({ json: { items: [{
-      id: "esempio", key: "PT-2", kind: "audit", applications: [{ code: "CRM-CLI" }, { code: "POL-CORE" }],
-      stage: "concluded", outcome: "superato_con_rilievi", open_findings: 1,
-    }] } }));
+    await page.route(/\/api\/v1\/security-tests(?:\?.*)?$/, (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            {
+              id: "esempio",
+              key: "PT-2",
+              kind: "audit",
+              applications: [{ code: "CRM-CLI" }, { code: "POL-CORE" }],
+              stage: "concluded",
+              outcome: "superato_con_rilievi",
+              open_findings: 1,
+            },
+          ],
+        },
+      }),
+    );
     await apri(page, "/sicurezza/test");
     await expect(page.getByText(/CRM-CLI, POL-CORE/)).toBeVisible();
     await verifica(page, info, "/sicurezza/test");
@@ -168,9 +237,15 @@ test.describe("Leggibilità", { tag: "@leggibilita" }, () => {
       const response = await route.fetch();
       const data = await response.json();
       const persona = { id: "esempio", name: "Revisore dimostrativo" };
-      await route.fulfill({ response, json: {
-        ...data, page: { ...data.page, controlled: true }, reviewers: [persona], approvers: [persona],
-      } });
+      await route.fulfill({
+        response,
+        json: {
+          ...data,
+          page: { ...data.page, controlled: true },
+          reviewers: [persona],
+          approvers: [persona],
+        },
+      });
     });
     await apri(page, "/documenti/DOC-1");
     const pannello = page.getByTestId("chi-firma-e-perche");

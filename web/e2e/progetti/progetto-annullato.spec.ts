@@ -6,9 +6,16 @@ import { test, expect } from "@playwright/test";
 import { advance, apiAs, call, createTenant, expectNoHorizontalScroll, login, uniq } from "../fixtures";
 
 type Finance = { fiscal_years: { id: string; status: string }[]; categories: { id: string }[] };
-type Detail = { element: { id: string; key: string; state: string }; approvals: { status: string; steps: { id: string; can_decide: boolean }[] }[] };
+type Detail = {
+  element: { id: string; key: string; state: string };
+  approvals: { status: string; steps: { id: string; can_decide: boolean }[] }[];
+};
 
-test("progetto annullato: la richiesta torna a chi governa la domanda, che la chiude o la rimette in portafoglio", async ({ page, playwright, baseURL }) => {
+test("progetto annullato: la richiesta torna a chi governa la domanda, che la chiude o la rimette in portafoglio", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   test.setTimeout(150_000);
   const slug = `ann-${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`;
   const plat = await apiAs(playwright, baseURL!, "admin");
@@ -21,31 +28,66 @@ test("progetto annullato: la richiesta torna a chi governa la domanda, che la ch
   const decide = async (key: string) => {
     const d = await call<Detail>(req, "GET", `/api/v1/elements/${key}`);
     for (const a of d.approvals.filter((x) => x.status === "pending")) {
-      for (const s of a.steps.filter((x) => x.can_decide)) await call(req, "POST", `/api/v1/approvals/steps/${s.id}/decision`, { decision: "approved", comment: "Va bene" });
+      for (const s of a.steps.filter((x) => x.can_decide))
+        await call(req, "POST", `/api/v1/approvals/steps/${s.id}/decision`, {
+          decision: "approved",
+          comment: "Va bene",
+        });
     }
   };
 
   // --- La richiesta arriva in portafoglio e nasce il progetto ------------------------------------------------
-  const unit = await call<{ id: string }>(req, "POST", "/api/v1/org-units", { name: uniq("Unità"), kind: "business_unit" });
+  const unit = await call<{ id: string }>(req, "POST", "/api/v1/org-units", {
+    name: uniq("Unità"),
+    kind: "business_unit",
+  });
   const titolo = uniq("Apertura del conto online");
   const br = await call<{ id: string; key: string }>(req, "POST", "/api/v1/demand/requests", {
-    title: titolo, description: "Un bisogno del business.", sponsor_id: me, requesting_unit_id: unit.id, estimate_high_cents: 500_000,
-    fields: { obiettivi: "- Uno", requisiti_business: "- Uno", benefici_attesi: "Meno code", perimetro_vincoli: "Nessuno" },
+    title: titolo,
+    description: "Un bisogno del business.",
+    sponsor_id: me,
+    requesting_unit_id: unit.id,
+    estimate_high_cents: 500_000,
+    fields: {
+      obiettivi: "- Uno",
+      requisiti_business: "- Uno",
+      benefici_attesi: "Meno code",
+      perimetro_vincoli: "Nessuno",
+    },
   });
   await advance(req, br.id, "Candidata", "In messa a punto");
   const ov = await call<Finance>(req, "GET", "/api/v1/finance/overview");
-  const fy = ov.fiscal_years.find((f) => f.status === "open")?.id
-    ?? (await call<{ id: string }>(req, "POST", "/api/v1/finance/fiscal-years", { name: "E2E 9100", start_date: "9100-01-01", end_date: "9100-12-31" })).id;
-  const cat = ov.categories[0]?.id ?? (await call<{ id: string }>(req, "POST", "/api/v1/finance/categories", { name: "Servizi", nature: "opex" })).id;
-  const b = await call<{ id: string }>(req, "POST", "/api/v1/finance/budgets", { element: br.key, fiscal_year_id: fy, note: "Budget della prova", lines: [{ cost_category_id: cat, amount_cents: 500_000 }] });
+  const fy =
+    ov.fiscal_years.find((f) => f.status === "open")?.id ??
+    (
+      await call<{ id: string }>(req, "POST", "/api/v1/finance/fiscal-years", {
+        name: "E2E 9100",
+        start_date: "9100-01-01",
+        end_date: "9100-12-31",
+      })
+    ).id;
+  const cat =
+    ov.categories[0]?.id ??
+    (await call<{ id: string }>(req, "POST", "/api/v1/finance/categories", { name: "Servizi", nature: "opex" })).id;
+  const b = await call<{ id: string }>(req, "POST", "/api/v1/finance/budgets", {
+    element: br.key,
+    fiscal_year_id: fy,
+    note: "Budget della prova",
+    lines: [{ cost_category_id: cat, amount_cents: 500_000 }],
+  });
   await call(req, "POST", `/api/v1/finance/budgets/${b.id}/submit`);
   await decide(br.key);
   await call(req, "PATCH", `/api/v1/demand/requests/${br.id}`, { period_from: "2027-Q1", period_to: "2027-Q3" });
   await advance(req, br.id, "Verifica del budget");
   await decide(br.key);
   expect((await call<Detail>(req, "GET", `/api/v1/elements/${br.key}`)).element.state).toBe("In portafoglio");
-  const prj = (await call<{ project: { id: string; key: string } }>(req, "GET", `/api/v1/demand/requests/${br.key}/project`)).project;
-  await call(req, "POST", `/api/v1/elements/${prj.id}/transitions`, { to: "Annullato", comment: "Il fornitore si è ritirato" });
+  const prj = (
+    await call<{ project: { id: string; key: string } }>(req, "GET", `/api/v1/demand/requests/${br.key}/project`)
+  ).project;
+  await call(req, "POST", `/api/v1/elements/${prj.id}/transitions`, {
+    to: "Annullato",
+    comment: "Il fornitore si è ritirato",
+  });
   expect((await call<Detail>(req, "GET", `/api/v1/elements/${br.key}`)).element.state).toBe("Progetto annullato");
 
   // --- «Da fare» porta alla richiesta -----------------------------------------------------------------------
@@ -65,7 +107,9 @@ test("progetto annullato: la richiesta torna a chi governa la domanda, che la ch
   await expect(rimetti).not.toHaveClass(/btn-quiet/);
   await expect(page.getByText("chi l'aveva mandata la corregge", { exact: false })).toHaveCount(0);
   await expect(page.getByText("decidi tu che cosa farne", { exact: false })).toBeVisible();
-  await expect(page.getByTestId("progetto-annullato")).toContainText(`Il progetto ${prj.key} di questa richiesta è stato annullato`);
+  await expect(page.getByTestId("progetto-annullato")).toContainText(
+    `Il progetto ${prj.key} di questa richiesta è stato annullato`,
+  );
   await expect(page.getByTestId("progetto-nato")).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("progetto-annullato-1400.png"), fullPage: false });
   await page.setViewportSize({ width: 375, height: 812 });
@@ -77,9 +121,18 @@ test("progetto annullato: la richiesta torna a chi governa la domanda, che la ch
   // --- Rimetterla in portafoglio chiede il motivo e fa nascere un progetto nuovo ------------------------------
   await rimetti.click();
   await page.getByRole("textbox").last().fill("Si riparte con un altro fornitore");
-  await page.getByRole("button", { name: /Conferma|Rimetti in portafoglio/ }).last().click();
-  await expect.poll(async () => (await call<Detail>(req, "GET", `/api/v1/elements/${br.key}`)).element.state).toBe("In portafoglio");
-  const nuovo = (await call<{ project: { key: string }; cancelled: boolean }>(req, "GET", `/api/v1/demand/requests/${br.key}/project`));
+  await page
+    .getByRole("button", { name: /Conferma|Rimetti in portafoglio/ })
+    .last()
+    .click();
+  await expect
+    .poll(async () => (await call<Detail>(req, "GET", `/api/v1/elements/${br.key}`)).element.state)
+    .toBe("In portafoglio");
+  const nuovo = await call<{ project: { key: string }; cancelled: boolean }>(
+    req,
+    "GET",
+    `/api/v1/demand/requests/${br.key}/project`,
+  );
   expect(nuovo.cancelled).toBe(false);
   expect(nuovo.project.key).not.toBe(prj.key);
   await req.dispose();

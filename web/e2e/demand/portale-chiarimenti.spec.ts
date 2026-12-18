@@ -3,7 +3,11 @@
 import { test, expect } from "@playwright/test";
 import { advance, apiAs, expectNoHorizontalScroll, login, mostraTuttoPortale, newRequest, uniq } from "../fixtures";
 
-test("il demand manager chiede un chiarimento, il richiedente lo vede in cima e risponde dal portale", async ({ page, playwright, baseURL }) => {
+test("il demand manager chiede un chiarimento, il richiedente lo vede in cima e risponde dal portale", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const ric = await apiAs(playwright, baseURL!, "richiedente");
   const title = uniq("Cruscotto ordini");
   const { id, key } = await newRequest(ric.req, title);
@@ -68,10 +72,16 @@ test("il demand manager chiede un chiarimento, il richiedente lo vede in cima e 
   await page.setViewportSize({ width: 1400, height: 900 });
   await login(page, "dm");
   await page.goto(`/e/${key}`);
-  await expect(page.getByTestId("chiedi-chiarimento").getByTestId("chiarimento-risposto")).toContainText("Circa 40 persone.");
+  await expect(page.getByTestId("chiedi-chiarimento").getByTestId("chiarimento-risposto")).toContainText(
+    "Circa 40 persone.",
+  );
 });
 
-test("home del portale: una sola lista di bozze, e la richiesta inviata si segnala da correggere", async ({ page, playwright, baseURL }) => {
+test("home del portale: una sola lista di bozze, e la richiesta inviata si segnala da correggere", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const ric = await apiAs(playwright, baseURL!, "richiedente");
   const bozza = uniq("Badge ospiti");
   await newRequest(ric.req, bozza, { send: false });
@@ -91,7 +101,9 @@ test("home del portale: una sola lista di bozze, e la richiesta inviata si segna
   // Inviata: il blocco del richiedente tiene il modulo chiuso, ma non si resta senza strada: «Segnala una correzione».
   await page.goto(`/portale/richieste/${key}`);
   await page.getByTestId("correzione-apri").click();
-  await page.getByRole("textbox", { name: "Che cosa va corretto" }).fill("Il piano giusto è il primo, non il piano terra.");
+  await page
+    .getByRole("textbox", { name: "Che cosa va corretto" })
+    .fill("Il piano giusto è il primo, non il piano terra.");
   await page.getByRole("button", { name: "Invia la segnalazione" }).click();
   await expect(page.getByTestId("correzione-segnalata")).toBeVisible();
   await expectNoHorizontalScroll(page);

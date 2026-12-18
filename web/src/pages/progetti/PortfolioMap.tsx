@@ -4,7 +4,14 @@
 // filtrano. Il budget di chi non lo vede resta «non visibile».
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { projectKeys, projectsApi, type AreaSignal, type PortfolioProject, type Signal, type Signals } from "../../projectsApi";
+import {
+  projectKeys,
+  projectsApi,
+  type AreaSignal,
+  type PortfolioProject,
+  type Signal,
+  type Signals,
+} from "../../projectsApi";
 import { Select } from "../../select";
 import { EmptyState } from "../../emptyState";
 import { ErrorNote, Loading } from "../../ui";
@@ -45,7 +52,11 @@ export function PortfolioMap() {
   const programs = q.data?.programs ?? [];
   const groups = useMemo(() => {
     if (!group || programs.length === 0) return [{ id: "all", title: "", items: rows }];
-    const out = programs.map((pg) => ({ id: pg.id, title: `${pg.key} ${pg.title}`, items: rows.filter((r) => r.program?.id === pg.id) }));
+    const out = programs.map((pg) => ({
+      id: pg.id,
+      title: `${pg.key} ${pg.title}`,
+      items: rows.filter((r) => r.program?.id === pg.id),
+    }));
     out.push({ id: "-", title: t("progetti.passo6.map.noProgram"), items: rows.filter((r) => !r.program) });
     return out.filter((g) => g.items.length > 0);
   }, [rows, programs, group, t]);
@@ -57,15 +68,29 @@ export function PortfolioMap() {
   return (
     <div className="flex flex-col gap-4" data-testid="mappa-semafori">
       <p className="m-0 text-[12.5px] text-muted">{t("progetti.passo6.map.help")}</p>
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-2" role="group" aria-label={t("progetti.passo6.map.filters")}>
+      <div
+        className="flex flex-wrap items-end gap-x-4 gap-y-2"
+        role="group"
+        aria-label={t("progetti.passo6.map.filters")}
+      >
         <label className="flex flex-col gap-1">
           <span className="label">{t("progetti.passo6.map.search")}</span>
-          <input type="search" className="field w-full sm:w-56" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} />
+          <input
+            type="search"
+            className="field w-full sm:w-56"
+            value={f.text}
+            onChange={(e) => setF({ ...f, text: e.target.value })}
+          />
         </label>
         {programs.length > 0 && (
           <label className="flex flex-col gap-1">
             <span className="label">{t("progetti.passo6.map.program")}</span>
-            <Select className="field w-full sm:w-56" aria-label={t("progetti.passo6.map.program")} value={f.program} onChange={(e) => setF({ ...f, program: e.target.value })}>
+            <Select
+              className="field w-full sm:w-56"
+              aria-label={t("progetti.passo6.map.program")}
+              value={f.program}
+              onChange={(e) => setF({ ...f, program: e.target.value })}
+            >
               <option value="">{t("progetti.passo6.map.allPrograms")}</option>
               {programs.map((pg) => (
                 <option key={pg.id} value={pg.id}>{`${pg.key} ${pg.title}`}</option>
@@ -76,7 +101,12 @@ export function PortfolioMap() {
         )}
         <label className="flex flex-col gap-1">
           <span className="label">{t("progetti.passo6.map.signal")}</span>
-          <Select className="field w-full sm:w-48" aria-label={t("progetti.passo6.map.signal")} value={f.signal} onChange={(e) => setF({ ...f, signal: e.target.value as Filter["signal"] })}>
+          <Select
+            className="field w-full sm:w-48"
+            aria-label={t("progetti.passo6.map.signal")}
+            value={f.signal}
+            onChange={(e) => setF({ ...f, signal: e.target.value as Filter["signal"] })}
+          >
             <option value="">{t("progetti.passo6.map.allSignals")}</option>
             <option value="problems">{t("progetti.passo6.map.problems")}</option>
             <option value="red">{t("progetti.passo6.map.onlyRed")}</option>
@@ -84,10 +114,17 @@ export function PortfolioMap() {
         </label>
         <label className="flex flex-col gap-1">
           <span className="label">{t("progetti.passo6.map.area")}</span>
-          <Select className="field w-full sm:w-48" aria-label={t("progetti.passo6.map.area")} value={f.area} onChange={(e) => setF({ ...f, area: e.target.value as Filter["area"] })}>
+          <Select
+            className="field w-full sm:w-48"
+            aria-label={t("progetti.passo6.map.area")}
+            value={f.area}
+            onChange={(e) => setF({ ...f, area: e.target.value as Filter["area"] })}
+          >
             <option value="">{t("progetti.passo6.map.allAreas")}</option>
             {AREAS.map((a) => (
-              <option key={a} value={a}>{t(`progetti.passo6.map.areas.${a}`)}</option>
+              <option key={a} value={a}>
+                {t(`progetti.passo6.map.areas.${a}`)}
+              </option>
             ))}
           </Select>
         </label>
@@ -115,7 +152,9 @@ export function PortfolioMap() {
           ))}
         </p>
       )}
-      {q.data && rows.length === 0 && <EmptyState title={t("progetti.passo6.map.emptyTitle")} text={t("progetti.passo6.map.empty")} />}
+      {q.data && rows.length === 0 && (
+        <EmptyState title={t("progetti.passo6.map.emptyTitle")} text={t("progetti.passo6.map.empty")} />
+      )}
       {groups.map((g) =>
         g.items.length === 0 ? null : (
           <section key={g.id} className="flex flex-col gap-2" aria-label={g.title || t("progetti.passo6.map.title")}>
@@ -141,7 +180,9 @@ function Table({ items }: { items: PortfolioProject[] }) {
             <th className={th}>{t("progetti.list.project")}</th>
             <th className={th}>{t("progetti.passo6.map.overall")}</th>
             {AREAS.map((a) => (
-              <th key={a} className={th}>{t(`progetti.passo6.map.areas.${a}`)}</th>
+              <th key={a} className={th}>
+                {t(`progetti.passo6.map.areas.${a}`)}
+              </th>
             ))}
             <th className={th}>{t("progetti.list.progress")}</th>
           </tr>
@@ -154,9 +195,13 @@ function Table({ items }: { items: PortfolioProject[] }) {
                 <div className="font-semibold">{p.title}</div>
                 <div className="text-[12px] text-muted">{p.project_manager ?? t("progetti.list.noPm")}</div>
               </td>
-              <td className={td}><SignalName value={p.signal} className="text-[12.5px]" /></td>
+              <td className={td}>
+                <SignalName value={p.signal} className="text-[12.5px]" />
+              </td>
               {AREAS.map((a) => (
-                <td key={a} className={td} data-area={a}><AreaCell value={p.signals[a]} /></td>
+                <td key={a} className={td} data-area={a}>
+                  <AreaCell value={p.signals[a]} />
+                </td>
               ))}
               <td className={`${td} min-w-[110px]`}>
                 <div className="flex items-center gap-2">
@@ -170,7 +215,11 @@ function Table({ items }: { items: PortfolioProject[] }) {
       </table>
       <ul className="m-0 flex list-none flex-col p-0 md:hidden" aria-label={t("progetti.passo6.map.title")}>
         {items.map((p) => (
-          <li key={p.id} className="flex flex-col gap-1.5 border-b border-hair py-3" data-testid="mappa-progetto-mobile">
+          <li
+            key={p.id}
+            className="flex flex-col gap-1.5 border-b border-hair py-3"
+            data-testid="mappa-progetto-mobile"
+          >
             <div className="flex items-baseline justify-between gap-3">
               <ItemLink itemKey={p.key} />
               <SignalName value={p.signal} className="text-[12.5px]" />
@@ -180,7 +229,9 @@ function Table({ items }: { items: PortfolioProject[] }) {
               {AREAS.map((a) => (
                 <div key={a} className="flex min-w-0 flex-col">
                   <dt className="text-[11.5px] text-muted">{t(`progetti.passo6.map.areas.${a}`)}</dt>
-                  <dd className="m-0"><AreaCell value={p.signals[a]} /></dd>
+                  <dd className="m-0">
+                    <AreaCell value={p.signals[a]} />
+                  </dd>
                 </div>
               ))}
             </dl>

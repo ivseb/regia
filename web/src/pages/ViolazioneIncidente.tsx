@@ -21,7 +21,9 @@ export function ViolazioneIncidente({ p }: { p: IncidentPrivacy }) {
       data-testid="violazione-dati"
       className={`flex flex-col gap-1 border-l-[3px] pl-3 text-[13px] ${p.status === "overdue" ? "border-danger" : pending ? "border-flag" : "border-rule"}`}
     >
-      <p className="m-0 font-semibold">{toAssess ? t("accordatura2.c.privacy.incidenteTitolo") : t("applicazione.breach.title")}</p>
+      <p className="m-0 font-semibold">
+        {toAssess ? t("accordatura2.c.privacy.incidenteTitolo") : t("applicazione.breach.title")}
+      </p>
       <p className="m-0">
         {p.source === "application"
           ? t("applicazione.breach.why.application", { apps: p.applications.join(", ") })
@@ -34,8 +36,12 @@ export function ViolazioneIncidente({ p }: { p: IncidentPrivacy }) {
         </p>
       )}
       {toAssess && <p className="m-0">{t("accordatura2.c.privacy.incidenteDaValutare")}</p>}
-      {p.status === "notified" && <p className="m-0">{t("applicazione.breach.notified", { when: dateTime(p.notified_at) })}</p>}
-      {p.status === "notified_late" && <p className="m-0">{t("applicazione.breach.notifiedLate", { when: dateTime(p.notified_at) })}</p>}
+      {p.status === "notified" && (
+        <p className="m-0">{t("applicazione.breach.notified", { when: dateTime(p.notified_at) })}</p>
+      )}
+      {p.status === "notified_late" && (
+        <p className="m-0">{t("applicazione.breach.notifiedLate", { when: dateTime(p.notified_at) })}</p>
+      )}
       {p.status === "not_required" && <p className="m-0">{t("applicazione.breach.notRequired")}</p>}
       {(pending || toAssess) && (
         <p className="m-0 text-muted">
@@ -47,7 +53,11 @@ export function ViolazioneIncidente({ p }: { p: IncidentPrivacy }) {
         </p>
       )}
       {dpoView && (
-        <Link to="/privacy" search={{ scheda: "violazioni" }} className="self-start text-[12.5px] text-accent underline">
+        <Link
+          to="/privacy"
+          search={{ scheda: "violazioni" }}
+          className="self-start text-[12.5px] text-accent underline"
+        >
           {t("applicazione.breach.open")}
         </Link>
       )}

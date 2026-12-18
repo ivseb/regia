@@ -11,13 +11,15 @@ export default {
   "selettori.change.cambia": "Cambia richiesta",
   "selettori.change.apri": "Collega a una richiesta",
   "selettori.change.nessuna": "Nessuna richiesta collegata al change.",
-  "selettori.change.aiuto": "Lo fanno il demand manager, il PM o il PMO della richiesta. Rilasci, test e certificazione seguono il change.",
+  "selettori.change.aiuto":
+    "Lo fanno il demand manager, il PM o il PMO della richiesta. Rilasci, test e certificazione seguono il change.",
   "selettori.togli": "Togli",
   "selettori.aggiungi": "Aggiungi",
   "selettori.req.requisiti": "Requisiti",
   "selettori.req.cerca": "Cerca per articolo o titolo",
   "selettori.req.primaNormativa": "Scegli prima la normativa",
-  "selettori.req.aiutoParziale": "Scegli la normativa, poi uno o più requisiti; segna «parziale» se il controllo ne copre solo una parte.",
+  "selettori.req.aiutoParziale":
+    "Scegli la normativa, poi uno o più requisiti; segna «parziale» se il controllo ne copre solo una parte.",
   "selettori.regola.riferimenti": "Requisiti",
   "selettori.regola.tutti": "Tutti i requisiti della normativa",
   "selettori.raccolta.titolo": "Raccolte automatiche: da dove arrivano le evidenze",
@@ -36,7 +38,8 @@ export default {
   "selettori.evidenza.perimetro.legal_entity": "Entità legale",
   "selettori.rischio.esposti": "Applicazione, asset, fornitore, progetto, richiesta o controllo da collegare",
   "selettori.rischio.impattati": "Applicazione, asset o rischio da collegare",
-  "selettori.ciclo.sconosciuto": "Regia non conosce un change con il numero {number}: i test entrano nella certificazione e nel gate solo quando la pipeline lo invia. Controlla che sia scritto bene.",
+  "selettori.ciclo.sconosciuto":
+    "Regia non conosce un change con il numero {number}: i test entrano nella certificazione e nel gate solo quando la pipeline lo invia. Controlla che sia scritto bene.",
   "selettori.ciclo.vaBene": "Il numero è giusto",
   "selettori.seduta.cerca": "Cerca richiesta o progetto per titolo",
   "selettori.budget.elemento": "Richiesta o progetto",
@@ -44,7 +47,8 @@ export default {
   "selettori.budget.creaEInvia": "Crea e invia in approvazione",
   "selettori.budget.costi": "Costi",
   "selettori.budget.prepara": "Prepara il budget",
-  "selettori.budget.preparaAiuto": "Apre il budget di questa richiesta con l'esercizio giusto: aggiungi le righe e mandalo in approvazione. Serve prima dell'Approvazione.",
+  "selettori.budget.preparaAiuto":
+    "Apre il budget di questa richiesta con l'esercizio giusto: aggiungi le righe e mandalo in approvazione. Serve prima dell'Approvazione.",
   "selettori.budget.completa": "Completa il budget",
   "selettori.budget.completaAiuto": "La proposta è ancora in bozza: completala e mandala in approvazione.",
   "selettori.seduta.punto": "Richiesta o progetto da aggiungere",

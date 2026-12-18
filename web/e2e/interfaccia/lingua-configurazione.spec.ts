@@ -9,7 +9,8 @@ test.use({ locale: "en-US" });
 
 // Parole dell'interfaccia (non dei dati) che in inglese non devono comparire.
 // «Sicurezza operativa» è il nome di un ruolo, cioè un dato dell'organizzazione (in italiano nella demo).
-const ITALIANO = /\b(Salva|Elimina|Archivia|Aggiungi|Cerca|Chiudi|Descrizione|Facoltativo|Facoltativa|Obbligatorio|Obbligatoria|Scegli|Duplica|Importa|Esporta|Nessuno|Nessun|Persone|Ruoli sugli oggetti|Sicurezza(?! operativa)|Avanzato|Anteprima|Crea il|Modifica|Passaggi|Regole|Proprietà|Gruppi)\b/;
+const ITALIANO =
+  /\b(Salva|Elimina|Archivia|Aggiungi|Cerca|Chiudi|Descrizione|Facoltativo|Facoltativa|Obbligatorio|Obbligatoria|Scegli|Duplica|Importa|Esporta|Nessuno|Nessun|Persone|Ruoli sugli oggetti|Sicurezza(?! operativa)|Avanzato|Anteprima|Crea il|Modifica|Passaggi|Regole|Proprietà|Gruppi)\b/;
 
 async function paginaInInglese(page: Page, path: string, titolo: string | RegExp) {
   await login(page, "admin");
@@ -22,7 +23,10 @@ async function senzaItaliano(page: Page) {
   const testo = await page.getByRole("main").innerText();
   const m = ITALIANO.exec(testo);
   const trovata = m?.[0] ?? null;
-  expect(trovata, `parola italiana «${trovata}» in: …${testo.slice(Math.max(0, (m?.index ?? 0) - 80), (m?.index ?? 0) + 80)}…`).toBeNull();
+  expect(
+    trovata,
+    `parola italiana «${trovata}» in: …${testo.slice(Math.max(0, (m?.index ?? 0) - 80), (m?.index ?? 0) + 80)}…`,
+  ).toBeNull();
 }
 
 test("processi: elenco ed editor in inglese", async ({ page }) => {
@@ -38,7 +42,8 @@ test("processi: elenco ed editor in inglese", async ({ page }) => {
   // L'editor visuale di un processo esistente: uno preciso del nucleo (il ciclo di vita dell'applicazione),
   // non il primo dell'elenco, che cambia con i moduli e porta nomi di fasi e passaggi che sono dati.
   const list = await call(page.request, "GET", "/api/v1/processes");
-  const key = (list.items.find((p: { key: string }) => p.key === "application_standard") ?? list.items[0]).key as string;
+  const key = (list.items.find((p: { key: string }) => p.key === "application_standard") ?? list.items[0])
+    .key as string;
   await page.goto(`/processi/${key}`);
   await expect(page.getByRole("button", { name: "+ Stage" })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Properties of the selected item" })).toBeVisible();

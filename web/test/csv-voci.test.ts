@@ -4,7 +4,10 @@ import assert from "node:assert/strict";
 import { csvToItems, mergeItems, parseCsv } from "../src/pages/configEditors/csvVoci.ts";
 
 test("virgolette, separatore e righe vuote", () => {
-  assert.deepEqual(parseCsv('a;b\n"x;y";"ha ""virgolette"""\n\n'), [["a", "b"], ["x;y", 'ha "virgolette"']]);
+  assert.deepEqual(parseCsv('a;b\n"x;y";"ha ""virgolette"""\n\n'), [
+    ["a", "b"],
+    ["x;y", 'ha "virgolette"'],
+  ]);
 });
 
 test("intestazione e colonne in qualsiasi ordine", () => {

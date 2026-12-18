@@ -25,7 +25,17 @@ export function mainPath(states: State[] | null | undefined): State[] {
 }
 
 /** Barra a segmenti dello stage-gate: fasi completate in --fg, corrente in --accent, future in --hair. */
-export function StageGate({ states, current, size = "sm", names = false }: { states: State[]; current: string; size?: "sm" | "lg"; names?: boolean }) {
+export function StageGate({
+  states,
+  current,
+  size = "sm",
+  names = false,
+}: {
+  states: State[];
+  current: string;
+  size?: "sm" | "lg";
+  names?: boolean;
+}) {
   const t = useT();
   const stateName = useStateName();
   const path = mainPath(states);
@@ -35,7 +45,11 @@ export function StageGate({ states, current, size = "sm", names = false }: { sta
   const w = size === "lg" ? "flex-1" : "w-2.5";
   const showNames = names && size === "lg" && !offPath;
   return (
-    <span role="group" className={`${showNames ? "flex w-full" : "inline-flex"} flex-col gap-1`} aria-label={t("common.phaseLabel", { name: stateName(current, path[idx]?.labels) })}>
+    <span
+      role="group"
+      className={`${showNames ? "flex w-full" : "inline-flex"} flex-col gap-1`}
+      aria-label={t("common.phaseLabel", { name: stateName(current, path[idx]?.labels) })}
+    >
       <span className="flex gap-0.5" aria-hidden="true">
         {path.map((s, i) => (
           <span
@@ -50,15 +64,25 @@ export function StageGate({ states, current, size = "sm", names = false }: { sta
           {/* Con spazio: il nome di ogni fase sotto il suo segmento. */}
           <span className="hidden gap-0.5 md:flex" aria-hidden="true">
             {path.map((s, i) => (
-              <span key={s.id} className={`min-w-0 flex-1 truncate text-[11.5px] ${i === idx ? "font-semibold text-fg" : "text-muted"}`} title={stateName(s.name, s.labels)}>
+              <span
+                key={s.id}
+                className={`min-w-0 flex-1 truncate text-[11.5px] ${i === idx ? "font-semibold text-fg" : "text-muted"}`}
+                title={stateName(s.name, s.labels)}
+              >
                 {stateName(s.name, s.labels)}
               </span>
             ))}
           </span>
           {/* Sul telefono: dove sei, quante fasi, e la prossima. */}
           <span className="text-[12.5px] md:hidden">
-            {t("common.phase")} <span className="font-semibold tabular">{t("common.phaseOf", { n: idx + 1, total: path.length })}</span>
-            {path[idx + 1] && <span className="text-muted"> · {t("common.phaseNext", { name: stateName(path[idx + 1].name, path[idx + 1].labels) })}</span>}
+            {t("common.phase")}{" "}
+            <span className="font-semibold tabular">{t("common.phaseOf", { n: idx + 1, total: path.length })}</span>
+            {path[idx + 1] && (
+              <span className="text-muted">
+                {" "}
+                · {t("common.phaseNext", { name: stateName(path[idx + 1].name, path[idx + 1].labels) })}
+              </span>
+            )}
           </span>
         </>
       )}
@@ -176,7 +200,9 @@ export function ElementTitle({ type, title, confidential }: { type?: string; tit
     <>
       {main}
       {confidential && <ConfidentialMark />}
-      {context && <span className="ml-2 text-[12px] font-normal text-muted">{t("common.contextRequest", { name: context })}</span>}
+      {context && (
+        <span className="ml-2 text-[12px] font-normal text-muted">{t("common.contextRequest", { name: context })}</span>
+      )}
     </>
   );
 }
@@ -277,13 +303,25 @@ export const CHANGE_KINDS: Record<string, string> = {
 };
 
 /** Criticità con il segnale arancione per le applicazioni critiche (regolamentate). */
-export function Criticality({ value, critical, wrap }: { value: string | null | undefined; critical?: boolean; wrap?: boolean }) {
+export function Criticality({
+  value,
+  critical,
+  wrap,
+}: {
+  value: string | null | undefined;
+  critical?: boolean;
+  wrap?: boolean;
+}) {
   const t = useT();
   useCriticalityLabels();
   const norme = useNorme();
   return (
-    <span className={`inline-flex items-center gap-1.5 ${wrap ? "flex-wrap [overflow-wrap:anywhere]" : "whitespace-nowrap"}`}>
-      <span className={value === "critical" || value === "high" ? "font-semibold" : ""}>{value ? CRITICALITY[value] ?? value : "—"}</span>
+    <span
+      className={`inline-flex items-center gap-1.5 ${wrap ? "flex-wrap [overflow-wrap:anywhere]" : "whitespace-nowrap"}`}
+    >
+      <span className={value === "critical" || value === "high" ? "font-semibold" : ""}>
+        {value ? (CRITICALITY[value] ?? value) : "—"}
+      </span>
       {/* «DORA» solo se la norma vale per l'organizzazione, altrimenti «Funzione critica» (norme.ts). */}
       {critical && <EtichettaCritica title={norme.dora ? t("common.doraTitle") : t("common.criticaTitle")} />}
     </span>

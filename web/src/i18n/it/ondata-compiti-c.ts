@@ -9,7 +9,8 @@ export default {
     one: "Hai già una richiesta di questo tipo in bozza",
     other: "Hai già {count} richieste di questo tipo in bozza",
   },
-  "ondata.compiti.c.portal.chooseIntro": "Puoi riprendere da dove avevi lasciato, oppure iniziare una richiesta nuova: la bozza resta com'è e la ritrovi nel portale.",
+  "ondata.compiti.c.portal.chooseIntro":
+    "Puoi riprendere da dove avevi lasciato, oppure iniziare una richiesta nuova: la bozza resta com'è e la ritrovi nel portale.",
   "ondata.compiti.c.portal.resumeNamed": "Riprendi «{title}»",
   "ondata.compiti.c.portal.resume": "Riprendi",
   "ondata.compiti.c.portal.startNew": "Inizia una richiesta nuova",

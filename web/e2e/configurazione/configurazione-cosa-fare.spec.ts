@@ -27,7 +27,10 @@ test("l'amministratore trova «Cosa vuoi fare?» e la ricerca capisce i sinonimi
   await cosa.getByRole("link", { name: /Decidere chi approva/ }).click();
   await expect(page).toHaveURL(/\/configurazione\/chi-approva/);
   await page.goto("/configurazione");
-  await page.getByRole("region", { name: "Cosa vuoi fare?" }).getByRole("link", { name: /Coinvolgere un team/ }).click();
+  await page
+    .getByRole("region", { name: "Cosa vuoi fare?" })
+    .getByRole("link", { name: /Coinvolgere un team/ })
+    .click();
   await expect(page).toHaveURL(/\/configurazione\/coinvolgi/);
 
   // Sinonimi: «chi approva» trova processi e organi, «obbligatorio» i campi.
@@ -45,7 +48,9 @@ test("l'amministratore trova «Cosa vuoi fare?» e la ricerca capisce i sinonimi
   // «Altre N domande» c'è solo con più di sei domande: prima si aspetta che la sezione ci sia.
   await expect(page.getByRole("region", { name: "Cosa vuoi fare?" })).toBeVisible();
   if (await page.getByTestId("cosa-fare-altre").isVisible()) await page.getByTestId("cosa-fare-altre").click();
-  await expect(page.getByRole("region", { name: "Cosa vuoi fare?" }).getByTestId("domanda-sostituisci")).toContainText("Sostituire chi è assente o se ne va");
+  await expect(page.getByRole("region", { name: "Cosa vuoi fare?" }).getByTestId("domanda-sostituisci")).toContainText(
+    "Sostituire chi è assente o se ne va",
+  );
   await page.getByLabel("Cerca una impostazione").fill("obbligatorio");
   await expect(page.getByRole("link", { name: "Apri Campi personalizzati" })).toBeVisible();
   await cerca.fill("legale");

@@ -30,11 +30,15 @@ export const EA_TABS: { id: EaTab; label: Key; to: string; module?: ModuleKey }[
   { id: "continuita", label: "continuita.tab", to: "/architettura/continuita", module: "continuity" },
 ];
 
-const tabClass = (on: boolean) => `shrink-0 pb-2.5 whitespace-nowrap no-underline ${on ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`;
+const tabClass = (on: boolean) =>
+  `shrink-0 pb-2.5 whitespace-nowrap no-underline ${on ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`;
 
 function GroupLabel({ children, first }: { children: ReactNode; first?: boolean }) {
   return (
-    <span aria-hidden="true" className={`label shrink-0 self-start pt-[3px] whitespace-nowrap ${first ? "" : "border-l border-hair pl-6"}`}>
+    <span
+      aria-hidden="true"
+      className={`label shrink-0 self-start pt-[3px] whitespace-nowrap ${first ? "" : "border-l border-hair pl-6"}`}
+    >
       {children}
     </span>
   );
@@ -51,16 +55,34 @@ export function AreaTabs({ catalog, active }: { catalog?: CatalogTab; active?: E
   const canConfigure = canWriteEA(me?.active_tenant?.permissions ?? []);
   return (
     <TabRail>
-      <div role="tablist" aria-label={t("altro.ea.tabs.section")} className="flex items-start gap-6 overflow-x-auto border-b border-hair px-4 md:px-7" data-testid="area-schede">
+      <div
+        role="tablist"
+        aria-label={t("altro.ea.tabs.section")}
+        className="flex items-start gap-6 overflow-x-auto border-b border-hair px-4 md:px-7"
+        data-testid="area-schede"
+      >
         <GroupLabel first>{t("altro.eaordine.gruppoCatalogo")}</GroupLabel>
         {CATALOG_TABS.map((c) => (
-          <Link key={c.id} role="tab" aria-selected={catalog === c.id} to="/architettura" search={{ tab: c.id }} className={tabClass(catalog === c.id)}>
+          <Link
+            key={c.id}
+            role="tab"
+            aria-selected={catalog === c.id}
+            to="/architettura"
+            search={{ tab: c.id }}
+            className={tabClass(catalog === c.id)}
+          >
             {t(c.label)}
           </Link>
         ))}
         <GroupLabel>{t("altro.eaordine.gruppoAnalisi")}</GroupLabel>
         {EA_TABS.filter((tab) => moduleOn(me, tab.module ?? "architecture")).map((tab) => (
-          <Link key={tab.id} role="tab" aria-selected={active === tab.id} to={tab.to} className={tabClass(active === tab.id)}>
+          <Link
+            key={tab.id}
+            role="tab"
+            aria-selected={active === tab.id}
+            to={tab.to}
+            className={tabClass(active === tab.id)}
+          >
             {t(tab.label)}
           </Link>
         ))}
@@ -80,11 +102,27 @@ export function AreaTabs({ catalog, active }: { catalog?: CatalogTab; active?: E
 }
 
 /** Intestazione e schede delle pagine dell'architettura enterprise. */
-export function EaPage({ active, title, actions, children, wide }: { active: EaTab | "impostazioni"; title?: string; actions?: ReactNode; children: ReactNode; wide?: boolean }) {
+export function EaPage({
+  active,
+  title,
+  actions,
+  children,
+  wide,
+}: {
+  active: EaTab | "impostazioni";
+  title?: string;
+  actions?: ReactNode;
+  children: ReactNode;
+  wide?: boolean;
+}) {
   const t = useT();
   return (
     <>
-      <PageHeader path={`${crumbs("governance", "architecture")} / ${active}`} title={title ?? t("altro.ea.tabs.title")} actions={actions} />
+      <PageHeader
+        path={`${crumbs("governance", "architecture")} / ${active}`}
+        title={title ?? t("altro.ea.tabs.title")}
+        actions={actions}
+      />
       <AreaTabs active={active} />
       <div className={wide ? "flex min-w-0 flex-col" : "flex min-w-0 flex-col gap-8 px-4 py-6 md:px-7"}>{children}</div>
     </>

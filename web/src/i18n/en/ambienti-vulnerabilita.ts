@@ -7,10 +7,6 @@ export default {
   "ambienti.vuln.numeri_di": "Figures for: {env}",
   "ambienti.vuln.numeri_di_prod": "Figures for: {env} (production)",
 
-
-
-
-
   "ambienti.vuln.riga.corretta_in_prod": "not in the production version, running here",
   "ambienti.vuln.riga.corretta_altrove": "closed in a newer version, but still running here",
   "ambienti.vuln.riga.risolta_qui_gira": "marked as resolved, still running here",

@@ -1,5 +1,13 @@
 import { createContext, useContext } from "react";
-import { call, portfolioApi, type GovBody, type MeetingDetail, type MeetingInput, type MeetingSummary, type MeetingStatus } from "./api";
+import {
+  call,
+  portfolioApi,
+  type GovBody,
+  type MeetingDetail,
+  type MeetingInput,
+  type MeetingSummary,
+  type MeetingStatus,
+} from "./api";
 import { comitatiApi, cleanConditions, type ConditionInput, type MeetingMore } from "./comitatiApi";
 
 export const CabContext = createContext(false);
@@ -11,24 +19,43 @@ const meeting = (id: string) => `${root}/meetings/${q(id)}`;
 // e CAB ristretto e resta disponibile anche con il portafoglio disattivato.
 export const cabSession = {
   bodies: () => call<Awaited<ReturnType<typeof portfolioApi.bodies>>>("GET", root + "/bodies"),
-  meetings: () => call<{items: MeetingSummary[]}>("GET", root + "/meetings"),
+  meetings: () => call<{ items: MeetingSummary[] }>("GET", root + "/meetings"),
   createBody: (body: Parameters<typeof portfolioApi.createBody>[0]) => call<GovBody>("POST", root + "/bodies", body),
-  updateBody: (id: string, body: Parameters<typeof portfolioApi.createBody>[0]) => call<GovBody>("PATCH", root + "/bodies/" + q(id), body),
+  updateBody: (id: string, body: Parameters<typeof portfolioApi.createBody>[0]) =>
+    call<GovBody>("PATCH", root + "/bodies/" + q(id), body),
   createMeeting: (input: MeetingInput) => call<MeetingDetail>("POST", root + "/meetings", input),
   meeting: (id: string) => call<MeetingMore>("GET", meeting(id)),
-  meetingStatus: (id: string, status: MeetingStatus) => call<MeetingDetail>("POST", meeting(id) + "/status", {status}),
+  meetingStatus: (id: string, status: MeetingStatus) =>
+    call<MeetingDetail>("POST", meeting(id) + "/status", { status }),
   update: (id: string, input: MeetingInput) => call<MeetingMore>("PATCH", meeting(id), input),
-  start: (id:string) => call<MeetingMore>("POST", meeting(id) + "/status", {status:"held"}),
-  cancel: (id:string, reason:string) => call<MeetingMore>("POST", meeting(id)+"/status",{status:"cancelled",reason}),
-  attendance: (id:string, attendance: Parameters<typeof portfolioApi.attendance>[1]) => call<MeetingDetail>("PUT", meeting(id)+"/attendance",{attendance}),
-  addItem: (id:string, element:string) => call<MeetingDetail>("POST", meeting(id)+"/items",{element}),
-  removeItem: (id:string, element:string) => call<MeetingDetail>("DELETE", meeting(id)+"/items/"+q(element)),
-  decide: (id:string, element:string, decision:string, note:string, conditions:ConditionInput[], conflictConfirmed=false, version?:string) =>
-    call<MeetingMore>("POST", meeting(id)+"/items/"+q(element)+"/decision", {decision,note,condition_items:cleanConditions(conditions),conflict_confirmed:conflictConfirmed,evidence_version:version}),
-  correct: (id:string,element:string,input:Parameters<typeof comitatiApi.correct>[2]) => call<MeetingMore>("POST",meeting(id)+"/items/"+q(element)+"/correction",input),
-  saveMinutes: (id:string,text:string) => call<MeetingDetail>("PUT",meeting(id)+"/minutes",{text}),
-  approveMinutes: (id:string) => call<MeetingDetail>("POST",meeting(id)+"/minutes/approve"),
-  compose: (id:string) => call<MeetingMore>("POST",meeting(id)+"/compose"),
+  start: (id: string) => call<MeetingMore>("POST", meeting(id) + "/status", { status: "held" }),
+  cancel: (id: string, reason: string) =>
+    call<MeetingMore>("POST", meeting(id) + "/status", { status: "cancelled", reason }),
+  attendance: (id: string, attendance: Parameters<typeof portfolioApi.attendance>[1]) =>
+    call<MeetingDetail>("PUT", meeting(id) + "/attendance", { attendance }),
+  addItem: (id: string, element: string) => call<MeetingDetail>("POST", meeting(id) + "/items", { element }),
+  removeItem: (id: string, element: string) => call<MeetingDetail>("DELETE", meeting(id) + "/items/" + q(element)),
+  decide: (
+    id: string,
+    element: string,
+    decision: string,
+    note: string,
+    conditions: ConditionInput[],
+    conflictConfirmed = false,
+    version?: string,
+  ) =>
+    call<MeetingMore>("POST", meeting(id) + "/items/" + q(element) + "/decision", {
+      decision,
+      note,
+      condition_items: cleanConditions(conditions),
+      conflict_confirmed: conflictConfirmed,
+      evidence_version: version,
+    }),
+  correct: (id: string, element: string, input: Parameters<typeof comitatiApi.correct>[2]) =>
+    call<MeetingMore>("POST", meeting(id) + "/items/" + q(element) + "/correction", input),
+  saveMinutes: (id: string, text: string) => call<MeetingDetail>("PUT", meeting(id) + "/minutes", { text }),
+  approveMinutes: (id: string) => call<MeetingDetail>("POST", meeting(id) + "/minutes/approve"),
+  compose: (id: string) => call<MeetingMore>("POST", meeting(id) + "/compose"),
 };
 // Espone ai componenti comuni soltanto le operazioni delle sedute.
 export function useMeetingApi() {

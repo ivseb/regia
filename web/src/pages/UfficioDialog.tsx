@@ -44,7 +44,13 @@ export function UfficioDialog() {
         </p>
         <label className="flex flex-col gap-1">
           <span className="label">{t("ufficio.dialog.reason")}</span>
-          <textarea className="field min-h-20" required maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <textarea
+            className="field min-h-20"
+            required
+            maxLength={2000}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
         </label>
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-primary touch-44" disabled={!reason.trim()}>

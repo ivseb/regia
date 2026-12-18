@@ -26,7 +26,8 @@ export default {
   "rilasci.scope.why": "Motivo della variazione",
   "rilasci.scope.change": "Modifica perimetro",
   "rilasci.scope.pick": "Seleziona un rilascio",
-  "rilasci.scope.tip": "Seleziona le righe o trascina una scheda sul rilascio. Il filtro agisce sugli elementi caricati.",
+  "rilasci.scope.tip":
+    "Seleziona le righe o trascina una scheda sul rilascio. Il filtro agisce sugli elementi caricati.",
   "rilasci.scope.drop": "Rilascia qui",
   "rilasci.scope.active": "In esecuzione",
   "rilasci.scope.history": "Storico in produzione",
@@ -41,11 +42,13 @@ export default {
   "rilasci.scope.tests": "Test superati",
   "rilasci.scope.pending": "Da verificare",
   "rilasci.scope.where": "Installata ora",
-  "rilasci.scope.hint": "Per i test contano i casi collegati sulla stessa applicazione e versione. I commit da soli non confermano la consegna.",
+  "rilasci.scope.hint":
+    "Per i test contano i casi collegati sulla stessa applicazione e versione. I commit da soli non confermano la consegna.",
   "rilasci.scope.only": "Verifica gli scostamenti",
   "rilasci.scope.later": "Sposta gli incompleti",
   "rilasci.scope.inScope": "Nel piano",
-  "rilasci.scope.frozenTip": "Salva gli elementi previsti. Le variazioni successive richiedono un responsabile e una motivazione.",
+  "rilasci.scope.frozenTip":
+    "Salva gli elementi previsti. Le variazioni successive richiedono un responsabile e una motivazione.",
   "rilasci.scope.completed": "Piano aggiornato",
   "rilasci.scope.nothing": "Nessun rilascio in programma",
   "rilasci.scope.plannedItems": "Contenuto previsto",
@@ -74,7 +77,8 @@ export default {
   "rilasci.finestra_prima": "Primo rilascio del servizio in questo ambiente: tutti i commit fino al {a}.",
   "rilasci.elementi": "Elementi nel rilascio",
   "rilasci.conteggio": { one: "{count} elemento · {commit} commit", other: "{count} elementi · {commit} commit" },
-  "rilasci.nessun_elemento": "Nessun commit di questo rilascio cita un elemento. I commit si legano agli elementi quando il messaggio contiene la chiave, per esempio HL-12; chi ha il ruolo «Release manager» li aggiunge anche a mano.",
+  "rilasci.nessun_elemento":
+    "Nessun commit di questo rilascio cita un elemento. I commit si legano agli elementi quando il messaggio contiene la chiave, per esempio HL-12; chi ha il ruolo «Release manager» li aggiunge anche a mano.",
   "rilasci.nascosti": "Più {n} elementi che non puoi vedere.",
   "rilasci.continua": "il lavoro prosegue in un rilascio successivo",
   "rilasci.gruppo.new": "Novità",

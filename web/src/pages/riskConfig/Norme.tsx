@@ -32,7 +32,11 @@ export function NormeEditor() {
           <button className="btn btn-primary" disabled={!changed || save.isPending} onClick={() => save.mutate()}>
             {t("rischi.norme.salva")}
           </button>
-          {save.isSuccess && !changed && <span role="status" className="text-[13px] text-muted">{t("rischi.norme.salvata")}</span>}
+          {save.isSuccess && !changed && (
+            <span role="status" className="text-[13px] text-muted">
+              {t("rischi.norme.salvata")}
+            </span>
+          )}
         </div>
       )}
       {save.error && <ErrorNote error={save.error} />}

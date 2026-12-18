@@ -71,15 +71,26 @@ test("assegno un responsabile a un processo, lo usa, lo tolgo", async ({ page, p
     expect((await lead.req.get(`/api/v1/processes/${key}`)).status()).toBe(403);
     expect((await lead.req.get("/api/v1/processes")).status()).toBe(403);
   } finally {
-    const all = await call<{ items: { id: string; key: string }[] }>(adm.req, "GET", `/api/v1/config-owners?area=processes&kind=process&key=${key}`);
+    const all = await call<{ items: { id: string; key: string }[] }>(
+      adm.req,
+      "GET",
+      `/api/v1/config-owners?area=processes&kind=process&key=${key}`,
+    );
     for (const o of all.items) owned.push(o.id);
     for (const id of owned) await adm.req.delete(`/api/v1/config-owners/${id}`);
   }
 });
 
-test("il responsabile di un team valutatore vede i suoi questionari modificabili e gli altri no", async ({ page, playwright, baseURL }) => {
+test("il responsabile di un team valutatore vede i suoi questionari modificabili e gli altri no", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const adm = await apiAs(playwright, baseURL!, "admin");
-  const cfg = await call<{ teams: { key: string; lead_id: string | null; lead: string | null }[]; templates: { key: string }[] }>(adm.req, "GET", "/api/v1/review-config");
+  const cfg = await call<{
+    teams: { key: string; lead_id: string | null; lead: string | null }[];
+    templates: { key: string }[];
+  }>(adm.req, "GET", "/api/v1/review-config");
   const conResp = cfg.teams.find((t) => t.lead_id);
   test.skip(!conResp, "nessun team valutatore con un responsabile nei dati demo");
   // Una persona che non guida nessun team non vede la configurazione delle valutazioni nel menu.

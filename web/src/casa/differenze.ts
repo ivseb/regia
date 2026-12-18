@@ -15,7 +15,9 @@ export function show(v: unknown): string {
 }
 
 /** Campi con il loro prima e dopo: restano solo quelli che cambiano. */
-export function diffFields(fields: { label: string; before: unknown; after: unknown; format?: (v: unknown) => string }[]): Change[] {
+export function diffFields(
+  fields: { label: string; before: unknown; after: unknown; format?: (v: unknown) => string }[],
+): Change[] {
   const out: Change[] = [];
   for (const f of fields) {
     const fmt = f.format ?? show;
@@ -30,15 +32,24 @@ export function diffFields(fields: { label: string; before: unknown; after: unkn
  * Elenchi di voci con un nome (regole, passi, ambienti): aggiunte, tolte e cambiate, ognuna con
  * una frase. `describe` riassume una voce in una riga; `id` è la sua identità tra le due versioni.
  */
-export function diffList<T>(label: string, before: T[], after: T[], id: (x: T, i: number) => string, name: (x: T) => string, describe: (x: T) => string): Change[] {
+export function diffList<T>(
+  label: string,
+  before: T[],
+  after: T[],
+  id: (x: T, i: number) => string,
+  name: (x: T) => string,
+  describe: (x: T) => string,
+): Change[] {
   const out: Change[] = [];
   const b = new Map(before.map((x, i) => [id(x, i), x]));
   const a = new Map(after.map((x, i) => [id(x, i), x]));
   for (const [k, x] of a) {
     const old = b.get(k);
     if (!old) out.push({ label: `${label}: ${name(x)}`, before: tr("casa.bozza.absent"), after: describe(x) });
-    else if (describe(old) !== describe(x)) out.push({ label: `${label}: ${name(x)}`, before: describe(old), after: describe(x) });
+    else if (describe(old) !== describe(x))
+      out.push({ label: `${label}: ${name(x)}`, before: describe(old), after: describe(x) });
   }
-  for (const [k, x] of b) if (!a.has(k)) out.push({ label: `${label}: ${name(x)}`, before: describe(x), after: tr("casa.bozza.removed") });
+  for (const [k, x] of b)
+    if (!a.has(k)) out.push({ label: `${label}: ${name(x)}`, before: describe(x), after: tr("casa.bozza.removed") });
   return out;
 }

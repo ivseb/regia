@@ -48,14 +48,22 @@ export const cabApi = {
   model: (ref: string) => call<ChangeModel>("GET", `/change-models/${q(ref)}`),
   create: (m: ChangeModelInput & { title: string }) => call<ChangeModel>("POST", "/change-models", m),
   update: (ref: string, m: ChangeModelInput) => call<ChangeModel>("PATCH", `/change-models/${q(ref)}`, m),
-  proposeRevocation: (ref: string, reason: string) => call<ChangeModel>("POST", `/change-models/${q(ref)}/revocation`, { reason }),
+  proposeRevocation: (ref: string, reason: string) =>
+    call<ChangeModel>("POST", `/change-models/${q(ref)}/revocation`, { reason }),
   /** «Oggi vera per N change su M», nella forma del costruttore di condizioni. */
   preview: (condition: string) => call<CondCount>("POST", "/change-models/preview", { condition }),
   composeMeeting: (id: string) => call<unknown>("POST", `/governance/meetings/${q(id)}/compose`),
 };
 
 /** Scopi di un punto dell'ordine del giorno, nell'ordine in cui l'interfaccia li raggruppa. */
-export const PURPOSES = ["decisione", "ratifica", "revisione_a_posteriori", "campione", "informazione", "revoca"] as const;
+export const PURPOSES = [
+  "decisione",
+  "ratifica",
+  "revisione_a_posteriori",
+  "campione",
+  "informazione",
+  "revoca",
+] as const;
 export type Purpose = (typeof PURPOSES)[number];
 
 /** Gli esiti che un punto ammette, secondo lo scopo (specchio di governance/agenda.go). */

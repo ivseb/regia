@@ -31,5 +31,7 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  projects: [{ name: "chrome", use: { ...devices["Desktop Chrome"], channel, viewport: { width: 1400, height: 900 } } }],
+  projects: [
+    { name: "chrome", use: { ...devices["Desktop Chrome"], channel, viewport: { width: 1400, height: 900 } } },
+  ],
 });

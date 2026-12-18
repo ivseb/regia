@@ -29,8 +29,10 @@ const portal = "/supplier-portal/security-work";
 export const securityWork = {
   list: (key: string) => call<WorkList>("GET", atTest(key)),
   assign: (key: string, input: Assignment) => call<{ id: string }>("POST", atTest(key), input),
-  review: (key: string, id: string, decision: "approve" | "revoke") => call<void>("POST", `${atTest(key)}/${encodeURIComponent(id)}/${decision}`),
-  approved: (key: string) => call<{ items: WorkRecord[] }>("GET", `/changes/${encodeURIComponent(key)}/external-reports`),
+  review: (key: string, id: string, decision: "approve" | "revoke") =>
+    call<void>("POST", `${atTest(key)}/${encodeURIComponent(id)}/${decision}`),
+  approved: (key: string) =>
+    call<{ items: WorkRecord[] }>("GET", `/changes/${encodeURIComponent(key)}/external-reports`),
   portal: () => call<{ items: WorkSummary[]; now: string }>("GET", portal),
   take: (id: string) => call<void>("POST", `${portal}/${encodeURIComponent(id)}/take`),
   deliver: (id: string, report: string) => call<void>("POST", `${portal}/${encodeURIComponent(id)}/return`, { report }),

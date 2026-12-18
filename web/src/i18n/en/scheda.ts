@@ -24,21 +24,49 @@ export default {
   // What's missing (application)
   "scheda.action.no_owner": "No team or owner assigned",
   "scheda.action.no_service": "No service linked: releases and vulnerabilities can't be read",
-  "scheda.action.vuln_overdue": { one: "{count} vulnerability past its due date", other: "{count} vulnerabilities past their due date" },
-  "scheda.action.vuln_kev": { one: "{count} vulnerability used in attacks worldwide: update the product", other: "{count} vulnerabilities used in attacks worldwide: update the product" },
-  "scheda.action.vuln_critical": { one: "{count} critical vulnerability to fix", other: "{count} critical vulnerabilities to fix" },
-  "scheda.action.gate_fail": { one: "{count} environment blocked by the gate", other: "{count} environments blocked by the gate" },
-  "scheda.action.gate_override": { one: "{count} override request pending", other: "{count} override requests pending" },
-  "scheda.action.pipeline_gap": { one: "{count} pipeline control missing: {detail}", other: "{count} pipeline controls missing: {detail}" },
-  "scheda.action.controls_invalid": { one: "{count} control without valid evidence", other: "{count} controls without valid evidence" },
-  "scheda.action.compliance_gap": { one: "{count} regulatory requirement not covered", other: "{count} regulatory requirements not covered" },
-  "scheda.action.incident_open": { one: "{count} open incident: {detail}", other: "{count} open incidents, the latest: {detail}" },
+  "scheda.action.vuln_overdue": {
+    one: "{count} vulnerability past its due date",
+    other: "{count} vulnerabilities past their due date",
+  },
+  "scheda.action.vuln_kev": {
+    one: "{count} vulnerability used in attacks worldwide: update the product",
+    other: "{count} vulnerabilities used in attacks worldwide: update the product",
+  },
+  "scheda.action.vuln_critical": {
+    one: "{count} critical vulnerability to fix",
+    other: "{count} critical vulnerabilities to fix",
+  },
+  "scheda.action.gate_fail": {
+    one: "{count} environment blocked by the gate",
+    other: "{count} environments blocked by the gate",
+  },
+  "scheda.action.gate_override": {
+    one: "{count} override request pending",
+    other: "{count} override requests pending",
+  },
+  "scheda.action.pipeline_gap": {
+    one: "{count} pipeline control missing: {detail}",
+    other: "{count} pipeline controls missing: {detail}",
+  },
+  "scheda.action.controls_invalid": {
+    one: "{count} control without valid evidence",
+    other: "{count} controls without valid evidence",
+  },
+  "scheda.action.compliance_gap": {
+    one: "{count} regulatory requirement not covered",
+    other: "{count} regulatory requirements not covered",
+  },
+  "scheda.action.incident_open": {
+    one: "{count} open incident: {detail}",
+    other: "{count} open incidents, the latest: {detail}",
+  },
 
   // Request, decision first
   "scheda.req.label": "Request summary",
   "scheda.req.missing": "What's needed to move forward",
   "scheda.req.missingNone": "Nothing is blocking this request.",
-  "scheda.req.blockedTop": "Something is still missing for the next step: you find it at the top, under the step buttons.",
+  "scheda.req.blockedTop":
+    "Something is still missing for the next step: you find it at the top, under the step buttons.",
   "scheda.req.decision": "Decision pending",
   "scheda.req.decisionLine": "{stage}, {amount}",
   "scheda.req.decisionStage": "{stage}",
@@ -76,7 +104,11 @@ export default {
   "scheda.req.deadlineDesired": "wanted by {date}",
   "scheda.req.deadlineNone": "none",
   "scheda.req.period": "expected {period}",
-  "scheda.req.stageDays": { zero: "In this stage since today", one: "In this stage for {count} day", other: "In this stage for {count} days" },
+  "scheda.req.stageDays": {
+    zero: "In this stage since today",
+    one: "In this stage for {count} day",
+    other: "In this stage for {count} days",
+  },
   "scheda.req.reviews": "Open reviews",
   "scheda.req.reviewsNone": "No open reviews.",
   "scheda.req.reviewLine": "{team}, {stage}",

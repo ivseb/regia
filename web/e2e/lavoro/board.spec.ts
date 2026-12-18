@@ -10,7 +10,11 @@ test("board: sposta un elemento, con il blocco del gate", async ({ page, playwri
   await call(req, "POST", "/api/v1/teams", { name: team });
   const spaces = await call(req, "GET", "/api/v1/work/spaces");
   const space = spaces.items.find((s: { team: string }) => s.team === team).key as string;
-  const story = await call(req, "POST", `/api/v1/work/spaces/${space}/items`, { type: "story", title: "Ricerca per codice fiscale", fields: { punti: 3 } });
+  const story = await call(req, "POST", `/api/v1/work/spaces/${space}/items`, {
+    type: "story",
+    title: "Ricerca per codice fiscale",
+    fields: { punti: 3 },
+  });
   await req.dispose();
 
   await login(page, "admin");

@@ -7,7 +7,21 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../api";
-import { aiApi, REASONINGS, usd, type Reasoning, type AIKind, type AIModel, type AIProvider, type AISettings, type AISettingsView, type ProviderInput, type Route, type TierChoice, type TierKey } from "../aiApi";
+import {
+  aiApi,
+  REASONINGS,
+  usd,
+  type Reasoning,
+  type AIKind,
+  type AIModel,
+  type AIProvider,
+  type AISettings,
+  type AISettingsView,
+  type ProviderInput,
+  type Route,
+  type TierChoice,
+  type TierKey,
+} from "../aiApi";
 import { PageHeader } from "../shell";
 import { Select } from "../select";
 import { ErrorNote, Loading, SectionTitle, useInvioUnico } from "../ui";
@@ -46,14 +60,28 @@ function noTools(p: AIProvider | undefined, models: AIModel[], id: string): bool
 }
 
 /** Scelta del ragionamento: vuoto = automatico (o, per una funzione, come il livello). */
-function ReasoningSelect(props: { id: string; label: string; value: Reasoning | undefined; emptyLabel: string; srOnly?: boolean; onChange: (r: Reasoning) => void }) {
+function ReasoningSelect(props: {
+  id: string;
+  label: string;
+  value: Reasoning | undefined;
+  emptyLabel: string;
+  srOnly?: boolean;
+  onChange: (r: Reasoning) => void;
+}) {
   const t = useT();
   return (
     <label className="flex min-w-0 max-w-xs flex-col gap-1">
       <span className={props.srOnly ? "sr-only" : "label"}>{props.label}</span>
-      <Select className="field" data-testid={`ragionamento-${props.id}`} value={props.value ?? ""} onChange={(e) => props.onChange(e.target.value as Reasoning)}>
+      <Select
+        className="field"
+        data-testid={`ragionamento-${props.id}`}
+        value={props.value ?? ""}
+        onChange={(e) => props.onChange(e.target.value as Reasoning)}
+      >
         {REASONINGS.map((r) => (
-          <option key={r} value={r}>{r === "" ? props.emptyLabel : t(`ai.cfg.reasoning.${r}`)}</option>
+          <option key={r} value={r}>
+            {r === "" ? props.emptyLabel : t(`ai.cfg.reasoning.${r}`)}
+          </option>
         ))}
       </Select>
     </label>
@@ -95,7 +123,9 @@ function TierPicker(props: {
           >
             <option value="">{t("ai.cfg.none")}</option>
             {view.providers.map((p) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
             ))}
           </Select>
         </label>
@@ -119,11 +149,18 @@ function TierPicker(props: {
         </label>
       </div>
       {noTools(prov, models, value.model) && (
-        <span className="text-[12.5px]" data-testid="modello-senza-strumenti">{t("ai.cfg6.modelNoTools")}</span>
+        <span className="text-[12.5px]" data-testid="modello-senza-strumenti">
+          {t("ai.cfg6.modelNoTools")}
+        </span>
       )}
       {props.reasoning && (
-        <ReasoningSelect id={id} label={t("ai.cfg.reasoning")} value={value.reasoning} emptyLabel={t("ai.cfg.reasoning.auto")}
-          onChange={(reasoning) => onChange({ ...value, reasoning })} />
+        <ReasoningSelect
+          id={id}
+          label={t("ai.cfg.reasoning")}
+          value={value.reasoning}
+          emptyLabel={t("ai.cfg.reasoning.auto")}
+          onChange={(reasoning) => onChange({ ...value, reasoning })}
+        />
       )}
     </fieldset>
   );
@@ -141,7 +178,17 @@ function toDraft(s: AISettings): Draft {
   return { ...d, routes: { ...d.routes } };
 }
 
-function ProviderForm({ kinds, provider, onDone, onCancel }: { kinds: AIKind[]; provider?: AIProvider; onDone: () => void; onCancel?: () => void }) {
+function ProviderForm({
+  kinds,
+  provider,
+  onDone,
+  onCancel,
+}: {
+  kinds: AIKind[];
+  provider?: AIProvider;
+  onDone: () => void;
+  onCancel?: () => void;
+}) {
   const t = useT();
   const [kind, setKind] = useState(provider?.kind ?? kinds[0]?.key ?? "");
   const [name, setName] = useState(provider?.name ?? "");
@@ -168,13 +215,21 @@ function ProviderForm({ kinds, provider, onDone, onCancel }: { kinds: AIKind[]; 
         base_url: baseURL,
         api_key: cloud === "aws" && awsMode === "iam" ? "" : key,
         remove_key: removeKey,
-        no_tools_models: noTools.split(/[,\n]/).map((s) => s.trim()).filter(Boolean),
+        no_tools_models: noTools
+          .split(/[,\n]/)
+          .map((s) => s.trim())
+          .filter(Boolean),
         price_input_usd: num(priceIn),
         price_output_usd: num(priceOut),
         region,
         project_id: projectId,
       };
-      if (cloud === "aws" && awsMode === "iam") Object.assign(body, { aws_access_key_id: awsKeyId, aws_secret_access_key: awsSecret, aws_session_token: awsToken });
+      if (cloud === "aws" && awsMode === "iam")
+        Object.assign(body, {
+          aws_access_key_id: awsKeyId,
+          aws_secret_access_key: awsSecret,
+          aws_session_token: awsToken,
+        });
       if (cloud === "gcp") body.service_account_json = saJSON;
       return provider ? aiApi.updateProvider(provider.id, body) : aiApi.createProvider({ ...body, kind });
     },
@@ -189,7 +244,14 @@ function ProviderForm({ kinds, provider, onDone, onCancel }: { kinds: AIKind[]; 
   const err = save.error instanceof ApiError ? save.error : null;
   const bad = (f: string) => err?.field === f;
   const savedHint = provider?.has_key ? t("ai.cfg6.credsSaved") : "";
-  const secretInput = (id: string, label: string, value: string, set: (v: string) => void, field: string, help?: string) => (
+  const secretInput = (
+    id: string,
+    label: string,
+    value: string,
+    set: (v: string) => void,
+    field: string,
+    help?: string,
+  ) => (
     <label className="flex flex-col gap-1">
       <span className="label">{label}</span>
       <input
@@ -220,7 +282,9 @@ function ProviderForm({ kinds, provider, onDone, onCancel }: { kinds: AIKind[]; 
           <span className="label">{t("ai.cfg.kind")}</span>
           <Select className="field" value={kind} onChange={(e) => setKind(e.target.value)}>
             {kinds.map((x) => (
-              <option key={x.key} value={x.key}>{kindName(x.key)}</option>
+              <option key={x.key} value={x.key}>
+                {kindName(x.key)}
+              </option>
             ))}
           </Select>
           <span className="text-[12.5px] text-muted">{lookup(`ai.kind.${kind}.help`) ?? ""}</span>
@@ -228,7 +292,14 @@ function ProviderForm({ kinds, provider, onDone, onCancel }: { kinds: AIKind[]; 
       )}
       <label className="flex flex-col gap-1">
         <span className="label">{t("ai.cfg.name")}</span>
-        <input className="field" required maxLength={80} value={name} aria-invalid={bad("name")} onChange={(e) => setName(e.target.value)} />
+        <input
+          className="field"
+          required
+          maxLength={80}
+          value={name}
+          aria-invalid={bad("name")}
+          onChange={(e) => setName(e.target.value)}
+        />
       </label>
       {(k?.needs_url || k?.optional_url) && (
         <label className="flex flex-col gap-1">
@@ -258,12 +329,20 @@ function ProviderForm({ kinds, provider, onDone, onCancel }: { kinds: AIKind[]; 
               placeholder={REGION_EXAMPLE[cloud]}
               onChange={(e) => setRegion(e.target.value.trim())}
             />
-            <span className="text-[12.5px] text-muted">{cloud === "aws" ? t("ai.cfg6.regionAws") : t("ai.cfg6.regionGcp")}</span>
+            <span className="text-[12.5px] text-muted">
+              {cloud === "aws" ? t("ai.cfg6.regionAws") : t("ai.cfg6.regionGcp")}
+            </span>
           </label>
           {cloud === "gcp" && (
             <label className="flex flex-col gap-1">
               <span className="label">{t("ai.cfg6.project")}</span>
-              <input className="field font-mono" maxLength={30} value={projectId} aria-invalid={bad("project_id")} onChange={(e) => setProjectId(e.target.value.trim())} />
+              <input
+                className="field font-mono"
+                maxLength={30}
+                value={projectId}
+                aria-invalid={bad("project_id")}
+                onChange={(e) => setProjectId(e.target.value.trim())}
+              />
               <span className="text-[12.5px] text-muted">{t("ai.cfg6.projectHelp")}</span>
             </label>
           )}
@@ -286,10 +365,25 @@ function ProviderForm({ kinds, provider, onDone, onCancel }: { kinds: AIKind[]; 
             <>
               <label className="flex flex-col gap-1">
                 <span className="label">{t("ai.cfg6.awsKeyId")}</span>
-                <input className="field font-mono" autoComplete="off" spellCheck={false} value={awsKeyId} aria-invalid={bad("aws_access_key_id")} placeholder={savedHint} onChange={(e) => setAwsKeyId(e.target.value.trim())} />
+                <input
+                  className="field font-mono"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={awsKeyId}
+                  aria-invalid={bad("aws_access_key_id")}
+                  placeholder={savedHint}
+                  onChange={(e) => setAwsKeyId(e.target.value.trim())}
+                />
               </label>
               {secretInput("bedrock-segreta", t("ai.cfg6.awsSecret"), awsSecret, setAwsSecret, "aws_secret_access_key")}
-              {secretInput("bedrock-sessione", t("ai.cfg6.awsToken"), awsToken, setAwsToken, "aws_session_token", t("ai.cfg6.awsTokenHelp"))}
+              {secretInput(
+                "bedrock-sessione",
+                t("ai.cfg6.awsToken"),
+                awsToken,
+                setAwsToken,
+                "aws_session_token",
+                t("ai.cfg6.awsTokenHelp"),
+              )}
             </>
           )}
           <span className="text-[12.5px] text-muted">{t("ai.cfg.keyHelp")}</span>
@@ -343,7 +437,13 @@ function ProviderForm({ kinds, provider, onDone, onCancel }: { kinds: AIKind[]; 
       <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
         <label className="flex flex-col gap-1">
           <span className="label">{t("ai.cfg.priceIn")}</span>
-          <input className="field" inputMode="decimal" value={priceIn} aria-invalid={bad("price_input_usd")} onChange={(e) => setPriceIn(e.target.value)} />
+          <input
+            className="field"
+            inputMode="decimal"
+            value={priceIn}
+            aria-invalid={bad("price_input_usd")}
+            onChange={(e) => setPriceIn(e.target.value)}
+          />
         </label>
         <label className="flex flex-col gap-1">
           <span className="label">{t("ai.cfg.priceOut")}</span>
@@ -357,7 +457,9 @@ function ProviderForm({ kinds, provider, onDone, onCancel }: { kinds: AIKind[]; 
           {save.isPending ? t("ai.cfg.saving") : provider ? t("ai.cfg.saveProvider") : t("ai.cfg.addProvider")}
         </button>
         {onCancel && (
-          <button type="button" className="btn" onClick={onCancel}>{t("ai.cfg.cancel")}</button>
+          <button type="button" className="btn" onClick={onCancel}>
+            {t("ai.cfg.cancel")}
+          </button>
         )}
       </div>
     </form>
@@ -371,7 +473,17 @@ function ProviderReason({ error }: { error: unknown }) {
   return reason ? <p className="m-0 text-[13px]">{reason}</p> : null;
 }
 
-function ProviderRow({ p, view, onModels, onChanged }: { p: AIProvider; view: AISettingsView; onModels: (id: string, m: AIModel[]) => void; onChanged: () => void }) {
+function ProviderRow({
+  p,
+  view,
+  onModels,
+  onChanged,
+}: {
+  p: AIProvider;
+  view: AISettingsView;
+  onModels: (id: string, m: AIModel[]) => void;
+  onChanged: () => void;
+}) {
   const t = useT();
   const [editing, setEditing] = useState(false);
   const test = useMutation({
@@ -383,7 +495,17 @@ function ProviderRow({ p, view, onModels, onChanged }: { p: AIProvider; view: AI
   });
   const del = useMutation({ mutationFn: () => aiApi.deleteProvider(p.id), onSuccess: onChanged });
   if (editing) {
-    return <ProviderForm kinds={view.kinds} provider={p} onDone={() => { setEditing(false); onChanged(); }} onCancel={() => setEditing(false)} />;
+    return (
+      <ProviderForm
+        kinds={view.kinds}
+        provider={p}
+        onDone={() => {
+          setEditing(false);
+          onChanged();
+        }}
+        onCancel={() => setEditing(false)}
+      />
+    );
   }
   return (
     <li className="flex flex-col gap-2 border-b border-hair py-3" data-testid="fornitore">
@@ -391,26 +513,46 @@ function ProviderRow({ p, view, onModels, onChanged }: { p: AIProvider; view: AI
         <span className="font-semibold">{p.name}</span>
         <span className="text-[12.5px] text-muted">{kindName(p.kind)}</span>
         {p.base_url && <span className="font-mono text-[12px] text-muted [overflow-wrap:anywhere]">{p.base_url}</span>}
-        {p.region && <span className="font-mono text-[12px] text-muted" data-testid="fornitore-regione">{p.project_id ? `${p.project_id} · ${p.region}` : p.region}</span>}
+        {p.region && (
+          <span className="font-mono text-[12px] text-muted" data-testid="fornitore-regione">
+            {p.project_id ? `${p.project_id} · ${p.region}` : p.region}
+          </span>
+        )}
         <span className="text-[12.5px] text-muted">{p.has_key ? t("ai.cfg.hasKey") : t("ai.cfg.noKey")}</span>
         <span className="text-[12.5px] text-muted">{p.local ? t("ai.cfg.local") : t("ai.cfg.external")}</span>
       </div>
       <div className="flex flex-wrap gap-2">
-        {p.billing_paused && <p role="status" className="m-0 w-full text-flag">{t("ai.reason.billing")}</p>}
+        {p.billing_paused && (
+          <p role="status" className="m-0 w-full text-flag">
+            {t("ai.reason.billing")}
+          </p>
+        )}
         <button className="btn py-1" disabled={test.isPending} onClick={() => test.mutate()}>
           {test.isPending ? t("ai.cfg.checking") : t("ai.cfg6.test")}
         </button>
-        <button className="btn py-1" onClick={() => setEditing(true)}>{t("ai.cfg.edit")}</button>
-        <button className="btn btn-danger py-1" disabled={del.isPending} onClick={() => del.mutate()}>{t("ai.cfg.remove")}</button>
+        <button className="btn py-1" onClick={() => setEditing(true)}>
+          {t("ai.cfg.edit")}
+        </button>
+        <button className="btn btn-danger py-1" disabled={del.isPending} onClick={() => del.mutate()}>
+          {t("ai.cfg.remove")}
+        </button>
       </div>
       {test.data && (
         <div className="flex flex-col gap-1 text-[12.5px]" role="status" data-testid="prova-esito">
           <span className="text-ok">
-            {t("ai.cfg6.testOk", { ms: fmtNumber(test.data.latency_ms) })} {t("ai.cfg.modelsFound", { count: test.data.models.length })}
-            {test.data.models.length > 0 ? `: ${test.data.models.slice(0, 12).map((m) => m.id).join(", ")}` : ""}
+            {t("ai.cfg6.testOk", { ms: fmtNumber(test.data.latency_ms) })}{" "}
+            {t("ai.cfg.modelsFound", { count: test.data.models.length })}
+            {test.data.models.length > 0
+              ? `: ${test.data.models
+                  .slice(0, 12)
+                  .map((m) => m.id)
+                  .join(", ")}`
+              : ""}
           </span>
           {test.data.model && <span>{t("ai.cfg6.testModel", { model: test.data.model })}</span>}
-          {test.data.no_tools.length > 0 && <span>{t("ai.cfg6.testNoTools", { models: test.data.no_tools.join(", ") })}</span>}
+          {test.data.no_tools.length > 0 && (
+            <span>{t("ai.cfg6.testNoTools", { models: test.data.no_tools.join(", ") })}</span>
+          )}
         </div>
       )}
       <ErrorNote error={test.error ?? del.error} />
@@ -419,9 +561,27 @@ function ProviderRow({ p, view, onModels, onChanged }: { p: AIProvider; view: AI
   );
 }
 
-function RouteRow({ f, route, view, loaded, onChange }: { f: AISettingsView["features"][number]; route: Route | undefined; view: AISettingsView; loaded: Record<string, AIModel[]>; onChange: (r: Route | undefined) => void }) {
+function RouteRow({
+  f,
+  route,
+  view,
+  loaded,
+  onChange,
+}: {
+  f: AISettingsView["features"][number];
+  route: Route | undefined;
+  view: AISettingsView;
+  loaded: Record<string, AIModel[]>;
+  onChange: (r: Route | undefined) => void;
+}) {
   const t = useT();
-  const mode = route?.disabled ? "off" : route?.provider_id !== undefined && route.provider_id !== "" ? "model" : route?.model !== undefined ? "model" : (route?.tier ?? "");
+  const mode = route?.disabled
+    ? "off"
+    : route?.provider_id !== undefined && route.provider_id !== ""
+      ? "model"
+      : route?.model !== undefined
+        ? "model"
+        : (route?.tier ?? "");
   const choice: TierChoice = { provider_id: route?.provider_id ?? "", model: route?.model ?? "" };
   const reasoning = route?.reasoning || undefined;
   // Il ragionamento della funzione resta anche quando si cambia livello o modello.
@@ -454,16 +614,31 @@ function RouteRow({ f, route, view, loaded, onChange }: { f: AISettingsView["fea
         </Select>
       </label>
       {mode === "model" && (
-        <TierPicker id={`f-${f.key}`} label={t("ai.cfg.routeModel")} help={t("ai.cfg.routeModelHelp")} value={choice} view={view} loaded={loaded}
-          onChange={(c) => onChange(keep({ provider_id: c.provider_id, model: c.model }))} />
+        <TierPicker
+          id={`f-${f.key}`}
+          label={t("ai.cfg.routeModel")}
+          help={t("ai.cfg.routeModelHelp")}
+          value={choice}
+          view={view}
+          loaded={loaded}
+          onChange={(c) => onChange(keep({ provider_id: c.provider_id, model: c.model }))}
+        />
       )}
-      {mode !== "off" && <ReasoningSelect id={`f-${f.key}`} srOnly label={t("ai.cfg.reasoningFor", { name: featureName(f.key) })} value={reasoning} emptyLabel={t("ai.cfg.reasoningTier")}
-        onChange={(r) => {
-          const base: Route = { ...(route ?? {}) };
-          delete base.reasoning;
-          const next: Route = r ? { ...base, reasoning: r } : base;
-          onChange(Object.keys(next).length ? next : undefined);
-        }} />}
+      {mode !== "off" && (
+        <ReasoningSelect
+          id={`f-${f.key}`}
+          srOnly
+          label={t("ai.cfg.reasoningFor", { name: featureName(f.key) })}
+          value={reasoning}
+          emptyLabel={t("ai.cfg.reasoningTier")}
+          onChange={(r) => {
+            const base: Route = { ...(route ?? {}) };
+            delete base.reasoning;
+            const next: Route = r ? { ...base, reasoning: r } : base;
+            onChange(Object.keys(next).length ? next : undefined);
+          }}
+        />
+      )}
     </li>
   );
 }
@@ -516,17 +691,23 @@ export function AiConfig() {
       <PageHeader
         path={t("ai.cfg.path")}
         title={t("ai.cfg.title")}
-        actions={<Link to="/configurazione/ai/consumo" className="btn">{t("ai.cfg.usageLink")}</Link>}
+        actions={
+          <Link to="/configurazione/ai/consumo" className="btn">
+            {t("ai.cfg.usageLink")}
+          </Link>
+        }
       />
       <div className="flex max-w-[820px] flex-col gap-6 px-4 pb-10 md:px-7">
         <p className="m-0 text-muted">{t("ai.cfg.intro")}</p>
-        {v && <GuidedConfig/>}
+        {v && <GuidedConfig />}
         {view.isPending && <Loading />}
         <ErrorNote error={view.error} />
         {v && draft && (
           <>
             <section aria-labelledby="ai-fornitori" className="flex flex-col gap-2">
-              <SectionTitle><span id="ai-fornitori">{t("ai.cfg.providers")}</span></SectionTitle>
+              <SectionTitle>
+                <span id="ai-fornitori">{t("ai.cfg.providers")}</span>
+              </SectionTitle>
               <p className="m-0 text-[13px] text-muted">{t("ai.cfg.providersHelp")}</p>
               {v.providers.length === 0 && <p className="m-0 text-muted">{t("ai.cfg.noProviders")}</p>}
               <ul className="m-0 list-none p-0">
@@ -535,10 +716,19 @@ export function AiConfig() {
                 ))}
               </ul>
               {adding ? (
-                <ProviderForm kinds={v.kinds} onDone={() => { setAdding(false); refresh(); }} onCancel={() => setAdding(false)} />
+                <ProviderForm
+                  kinds={v.kinds}
+                  onDone={() => {
+                    setAdding(false);
+                    refresh();
+                  }}
+                  onCancel={() => setAdding(false)}
+                />
               ) : (
                 <div>
-                  <button className="btn" onClick={() => setAdding(true)}>{t("ai.cfg.addProvider")}</button>
+                  <button className="btn" onClick={() => setAdding(true)}>
+                    {t("ai.cfg.addProvider")}
+                  </button>
                 </div>
               )}
             </section>
@@ -552,15 +742,39 @@ export function AiConfig() {
               }}
             >
               <section aria-labelledby="ai-livelli" className="flex flex-col gap-3">
-                <SectionTitle><span id="ai-livelli">{t("ai.cfg.tiers")}</span></SectionTitle>
+                <SectionTitle>
+                  <span id="ai-livelli">{t("ai.cfg.tiers")}</span>
+                </SectionTitle>
                 <p className="m-0 text-[13px] text-muted">{t("ai.cfg.tiersHelp")}</p>
-                <TierPicker id="approfondito" tier="approfondito" reasoning label={tierName("approfondito")} help={t("ai.cfg.deepHelp")} value={draft.deep} view={v} loaded={loaded} onChange={(deep) => set({ deep })} />
-                <TierPicker id="rapido" tier="rapido" reasoning label={tierName("rapido")} help={t("ai.cfg.fastHelp")} value={draft.fast} view={v} loaded={loaded} onChange={(fast) => set({ fast })} />
+                <TierPicker
+                  id="approfondito"
+                  tier="approfondito"
+                  reasoning
+                  label={tierName("approfondito")}
+                  help={t("ai.cfg.deepHelp")}
+                  value={draft.deep}
+                  view={v}
+                  loaded={loaded}
+                  onChange={(deep) => set({ deep })}
+                />
+                <TierPicker
+                  id="rapido"
+                  tier="rapido"
+                  reasoning
+                  label={tierName("rapido")}
+                  help={t("ai.cfg.fastHelp")}
+                  value={draft.fast}
+                  view={v}
+                  loaded={loaded}
+                  onChange={(fast) => set({ fast })}
+                />
                 <p className="m-0 text-[12.5px] text-muted">{t("ai.cfg.reasoningHelp")}</p>
               </section>
 
               <section aria-labelledby="ai-funzioni" className="flex flex-col gap-2">
-                <SectionTitle><span id="ai-funzioni">{t("ai.cfg.features")}</span></SectionTitle>
+                <SectionTitle>
+                  <span id="ai-funzioni">{t("ai.cfg.features")}</span>
+                </SectionTitle>
                 <p className="m-0 text-[13px] text-muted">{t("ai.cfg.featuresHelp")}</p>
                 <ul className="m-0 list-none p-0">
                   {v.features.map((f) => (
@@ -582,30 +796,55 @@ export function AiConfig() {
               </section>
 
               <section aria-labelledby="ai-budget" className="flex flex-col gap-3">
-                <SectionTitle><span id="ai-budget">{t("ai.cfg.budget")}</span></SectionTitle>
+                <SectionTitle>
+                  <span id="ai-budget">{t("ai.cfg.budget")}</span>
+                </SectionTitle>
                 <p className="m-0 text-[13px] text-muted">{t("ai.cfg.budgetHelp")}</p>
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   <label className="flex flex-col gap-1">
                     <span className="label">{t("ai.cfg.budgetUsd")}</span>
-                    <input className="field" inputMode="decimal" value={budgetUSD} onChange={(e) => setBudgetUSD(e.target.value)} />
+                    <input
+                      className="field"
+                      inputMode="decimal"
+                      value={budgetUSD}
+                      onChange={(e) => setBudgetUSD(e.target.value)}
+                    />
                   </label>
                   <label className="flex flex-col gap-1">
                     <span className="label">{t("ai.cfg.budgetTokens")}</span>
-                    <input className="field" inputMode="numeric" value={budgetTokens} onChange={(e) => setBudgetTokens(e.target.value)} />
+                    <input
+                      className="field"
+                      inputMode="numeric"
+                      value={budgetTokens}
+                      onChange={(e) => setBudgetTokens(e.target.value)}
+                    />
                   </label>
                 </div>
                 {budget && (
                   <p className="m-0 text-[13px]" role="status" data-testid="budget-stato">
-                    {t("ai.cfg.budgetNow", { month: budget.month, spent: usd(budget.spent_usd), tokens: fmtNumber(budget.tokens) })}
-                    {budget.state !== "none" ? ` ${t(`ai.budget.${budget.state}`, { percent: fmtNumber(Math.floor(budget.percent)) })}` : ""}
+                    {t("ai.cfg.budgetNow", {
+                      month: budget.month,
+                      spent: usd(budget.spent_usd),
+                      tokens: fmtNumber(budget.tokens),
+                    })}
+                    {budget.state !== "none"
+                      ? ` ${t(`ai.budget.${budget.state}`, { percent: fmtNumber(Math.floor(budget.percent)) })}`
+                      : ""}
                   </p>
                 )}
               </section>
 
               <section aria-labelledby="ai-dati" className="flex flex-col gap-3">
-                <SectionTitle><span id="ai-dati">{t("ai.cfg.privacy")}</span></SectionTitle>
+                <SectionTitle>
+                  <span id="ai-dati">{t("ai.cfg.privacy")}</span>
+                </SectionTitle>
                 <label className="flex items-start gap-3">
-                  <input type="checkbox" className="mt-1" checked={draft.mask_personal_data} onChange={(e) => set({ mask_personal_data: e.target.checked })} />
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={draft.mask_personal_data}
+                    onChange={(e) => set({ mask_personal_data: e.target.checked })}
+                  />
                   <span className="flex flex-col gap-1">
                     <span className="font-semibold">{t("ai.cfg.mask")}</span>
                     <span className="text-[13px] text-muted">{t("ai.cfg.maskHelp")}</span>
@@ -614,15 +853,29 @@ export function AiConfig() {
                 </label>
                 <label className="flex max-w-xs flex-col gap-1">
                   <span className="label">{t("ai.cfg.retention")}</span>
-                  <input className="field" type="number" min={1} max={3650} value={draft.retention_days} onChange={(e) => set({ retention_days: Number(e.target.value) })} />
+                  <input
+                    className="field"
+                    type="number"
+                    min={1}
+                    max={3650}
+                    value={draft.retention_days}
+                    onChange={(e) => set({ retention_days: Number(e.target.value) })}
+                  />
                   <span className="text-[12.5px] text-muted">{t("ai.cfg.retentionHelp")}</span>
                 </label>
               </section>
 
               <section aria-labelledby="ai-stato" className="flex flex-col gap-3">
-                <SectionTitle><span id="ai-stato">{t("ai.cfg.state")}</span></SectionTitle>
+                <SectionTitle>
+                  <span id="ai-stato">{t("ai.cfg.state")}</span>
+                </SectionTitle>
                 <label className="flex items-start gap-3">
-                  <input type="checkbox" className="mt-1" checked={draft.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={draft.enabled}
+                    onChange={(e) => set({ enabled: e.target.checked })}
+                  />
                   <span className="flex flex-col gap-1">
                     <span className="font-semibold">{t("ai.cfg.enable")}</span>
                     <span className="text-[13px] text-muted">{t("ai.cfg.enableHelp")}</span>
@@ -631,9 +884,17 @@ export function AiConfig() {
               </section>
 
               <section aria-labelledby="ai-invio" className="flex flex-col gap-3">
-                <SectionTitle><span id="ai-invio">{t("ai.cfg.submitTitle")}</span></SectionTitle>
+                <SectionTitle>
+                  <span id="ai-invio">{t("ai.cfg.submitTitle")}</span>
+                </SectionTitle>
                 <label className="flex items-start gap-3">
-                  <input type="checkbox" className="mt-1" checked={draft.submit_analysis} onChange={(e) => set({ submit_analysis: e.target.checked })} data-testid="analisi-invio" />
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={draft.submit_analysis}
+                    onChange={(e) => set({ submit_analysis: e.target.checked })}
+                    data-testid="analisi-invio"
+                  />
                   <span className="flex flex-col gap-1">
                     <span className="font-semibold">{t("ai.cfg.submit")}</span>
                     <span className="text-[13px] text-muted">{t("ai.cfg.submitHelp")}</span>
@@ -642,10 +903,17 @@ export function AiConfig() {
               </section>
 
               <section aria-labelledby="ai-mcp" className="flex flex-col gap-3">
-                <SectionTitle><span id="ai-mcp">{t("ai.mcp.title")}</span></SectionTitle>
+                <SectionTitle>
+                  <span id="ai-mcp">{t("ai.mcp.title")}</span>
+                </SectionTitle>
                 <p className="m-0 text-[13px] text-muted">{t("ai.mcp.intro")}</p>
                 <label className="flex items-start gap-3">
-                  <input type="checkbox" className="mt-1" checked={draft.mcp_enabled} onChange={(e) => set({ mcp_enabled: e.target.checked })} />
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={draft.mcp_enabled}
+                    onChange={(e) => set({ mcp_enabled: e.target.checked })}
+                  />
                   <span className="flex flex-col gap-1">
                     <span className="font-semibold">{t("ai.mcp.enable")}</span>
                     <span className="text-[13px] text-muted">{t("ai.mcp.enableHelp")}</span>
@@ -653,13 +921,22 @@ export function AiConfig() {
                 </label>
                 <div className="flex flex-col gap-1">
                   <span className="label">{t("ai.mcp.url")}</span>
-                  <code className="block border border-hair bg-side px-2 py-1 font-mono text-[13px] [overflow-wrap:anywhere]" data-testid="mcp-indirizzo">{mcpURL()}</code>
+                  <code
+                    className="block border border-hair bg-side px-2 py-1 font-mono text-[13px] [overflow-wrap:anywhere]"
+                    data-testid="mcp-indirizzo"
+                  >
+                    {mcpURL()}
+                  </code>
                   <span className="text-[12.5px] text-muted">{t("ai.mcp.urlHelp")}</span>
                 </div>
               </section>
 
               <ErrorNote error={save.error} />
-              {save.isSuccess && <p className="m-0 text-ok" role="status">{t("ai.cfg.saved")}</p>}
+              {save.isSuccess && (
+                <p className="m-0 text-ok" role="status">
+                  {t("ai.cfg.saved")}
+                </p>
+              )}
               <div>
                 <button className="btn btn-primary" type="submit" disabled={save.isPending}>
                   {save.isPending ? t("ai.cfg.saving") : t("ai.cfg.save")}

@@ -8,7 +8,8 @@ export default {
   "lavoro.roadmap.view": "Vista",
   "lavoro.roadmap.tabList": "Lista",
   "lavoro.roadmap.tabRoadmap": "Roadmap",
-  "lavoro.roadmap.help": "Ogni barra è una richiesta: i segmenti sono le fasi dello stage-gate, le linee arancioni le scadenze normative. Trascina una barra per spostare tutta la richiesta con i suoi impatti; tocca per aprire il piano.",
+  "lavoro.roadmap.help":
+    "Ogni barra è una richiesta: i segmenti sono le fasi dello stage-gate, le linee arancioni le scadenze normative. Trascina una barra per spostare tutta la richiesta con i suoi impatti; tocca per aprire il piano.",
   "lavoro.roadmap.deadline": "Scadenza normativa: {date}",
   "lavoro.roadmap.desired": "Data desiderata di go-live: {date}",
   "lavoro.roadmap.barTitle": "{key} {title}\n{from} → {to}",
@@ -33,7 +34,8 @@ export default {
   "lavoro.timereport.only": "Solo",
   "lavoro.timereport.removeFilter": "Togli il filtro",
   "lavoro.timereport.scopeTeam": "Vedi le ore tue e delle persone dei team che guidi.",
-  "lavoro.timereport.scopeSelf": "Vedi solo le tue ore: per le altre servono il ruolo di responsabile del team o il permesso sulla finanza.",
+  "lavoro.timereport.scopeSelf":
+    "Vedi solo le tue ore: per le altre servono il ruolo di responsabile del team o il permesso sulla finanza.",
   "lavoro.timereport.reversed": "Il periodo è al contrario: «Dal» viene dopo «Al».",
   "lavoro.timereport.recorded": "Registrato",
   "lavoro.timereport.estimateTip": "Stima degli elementi su cui si è lavorato nel periodo",
@@ -50,14 +52,16 @@ export default {
   "lavoro.timereport.filterOnThis": "Filtra su questo",
   "lavoro.timereport.total": "Totale",
   "lavoro.timereport.allRecords": "Tutte le registrazioni del periodo",
-  "lavoro.timereport.footnote": "Ogni numero apre le registrazioni. La stima è quella degli elementi su cui si è lavorato nel periodo; lo scarto è registrato meno stima.",
+  "lavoro.timereport.footnote":
+    "Ogni numero apre le registrazioni. La stima è quella degli elementi su cui si è lavorato nel periodo; lo scarto è registrato meno stima.",
   "lavoro.timereport.openRecords": "{hours} ore: apri le registrazioni",
   "lavoro.timereport.usageLabel": "{label}: {minutes} su {capacity}",
   "lavoro.timereport.records": { one: "{count} registrazione", other: "{count} registrazioni" },
   "lavoro.timereport.mostRecent": "mostro le più recenti",
   "lavoro.teamspage.path": "timesheet / team e capacità",
   "lavoro.teamspage.title": "Team e capacità",
-  "lavoro.teamspage.intro": "I team si creano e si gestiscono qui: chi ne fa parte, chi è il referente, con quante ore a settimana e che quota del suo tempo, e la board di ciascuno. La capacità del team è la somma: la usano il carico dei team nella pianificazione, il timesheet e il report del tempo. Le applicazioni di ogni team e le metriche di consegna sono in {link}.",
+  "lavoro.teamspage.intro":
+    "I team si creano e si gestiscono qui: chi ne fa parte, chi è il referente, con quante ore a settimana e che quota del suo tempo, e la board di ciascuno. La capacità del team è la somma: la usano il carico dei team nella pianificazione, il timesheet e il report del tempo. Le applicazioni di ogni team e le metriche di consegna sono in {link}.",
   "lavoro.teamspage.architecture": "Architettura",
   "lavoro.teamspage.noTeams": "Nessun team: creane uno qui sopra.",
   "lavoro.teamspage.newLead": "Referente",
@@ -87,7 +91,8 @@ export default {
   "lavoro.teamspage.removeFrom": "Togli {name} dal team",
   "lavoro.teamspage.remove": "Togli",
   "lavoro.teamspage.absences": "Assenze",
-  "lavoro.teamspage.absencesHelp": "Ferie, malattia e permessi riducono la capacità delle settimane (carico dei team e timesheet). Ognuno scrive le proprie; il responsabile quelle del suo team.",
+  "lavoro.teamspage.absencesHelp":
+    "Ferie, malattia e permessi riducono la capacità delle settimane (carico dei team e timesheet). Ognuno scrive le proprie; il responsabile quelle del suo team.",
   "lavoro.teamspage.absPerson": "Persona",
   "lavoro.teamspage.absMe": "Io",
   "lavoro.teamspage.absFrom": "Dal",
@@ -121,8 +126,10 @@ export default {
   "lavoro.plan.noTeam": "Senza team",
   "lavoro.plan.markerDeadline": "scadenza normativa",
   "lavoro.plan.markerDesired": "data desiderata",
-  "lavoro.plan.helpEdit": "Trascina una barra per spostarla, tira i bordi per cambiarne la durata: chi dipende da lei slitta da solo. Le barre tratteggiate sono proposte: trascinale per pianificarle.",
-  "lavoro.plan.helpReadOnly": "Solo lettura: pianificano il demand management, il PMO, gli analisti e i referenti dei team.",
+  "lavoro.plan.helpEdit":
+    "Trascina una barra per spostarla, tira i bordi per cambiarne la durata: chi dipende da lei slitta da solo. Le barre tratteggiate sono proposte: trascinale per pianificarle.",
+  "lavoro.plan.helpReadOnly":
+    "Solo lettura: pianificano il demand management, il PMO, gli analisti e i referenti dei team.",
   "lavoro.plan.helpCritical": "Le barre a pieno contrasto sono il percorso critico.",
   "lavoro.plan.toPlan": "da pianificare",
   "lavoro.plan.daysShort": "{count} gg",
@@ -184,7 +191,8 @@ export default {
   "lavoro.dashboard.crossingTip": "Tempo medio di attraversamento: permanenze concluse",
   "lavoro.dashboard.inPhaseSince": "In fase da",
   "lavoro.dashboard.inPhaseSinceTip": "Da quanto, in media, le richieste aperte sono nella fase",
-  "lavoro.dashboard.phaseNote": "Attraversamento: giorni medi di permanenza nella fase, sulle permanenze concluse. In fase da: età media delle richieste aperte nella fase.",
+  "lavoro.dashboard.phaseNote":
+    "Attraversamento: giorni medi di permanenza nella fase, sulle permanenze concluse. In fase da: età media delle richieste aperte nella fase.",
   "lavoro.dashboard.budgetCosts": "Budget e costi",
   "lavoro.dashboard.finance": "Finanza",
   "lavoro.dashboard.approvedBudget": "Budget approvato",
@@ -198,13 +206,15 @@ export default {
   "lavoro.dashboard.budget": "Budget",
   "lavoro.dashboard.consumption": "Consumo",
   "lavoro.dashboard.byCategory": "Per categoria: {list}",
-  "lavoro.dashboard.detailRestricted": "Il dettaglio per richiesta e per categoria è riservato a chi ha il ruolo Finanza.",
+  "lavoro.dashboard.detailRestricted":
+    "Il dettaglio per richiesta e per categoria è riservato a chi ha il ruolo Finanza.",
   "lavoro.dashboard.ragLatest": "Semafori degli ultimi status report",
   "lavoro.dashboard.ragLight": "Semaforo {color}",
   "lavoro.dashboard.reportLate": " · report in ritardo",
   "lavoro.dashboard.noReports": "Nessuno status report inviato sulle richieste aperte.",
   "lavoro.dashboard.teamLoad": "Carico dei team",
-  "lavoro.dashboard.teamLoadNote": "Prossime otto settimane, tutto il portafoglio: stima degli impatti pianificati sulla capacità del team. 100% = tutta la capacità del team (somma delle ore a settimana dei suoi membri, vedi «Team e capacità»); oltre 100% il team è sovraccarico.",
+  "lavoro.dashboard.teamLoadNote":
+    "Prossime otto settimane, tutto il portafoglio: stima degli impatti pianificati sulla capacità del team. 100% = tutta la capacità del team (somma delle ore a settimana dei suoi membri, vedi «Team e capacità»); oltre 100% il team è sovraccarico.",
   "lavoro.dashboard.noTeams": "Nessun team.",
   "lavoro.dashboard.openImpacts": "Apri gli impatti: {query}",
   "lavoro.dashboard.weekLoad": "Carico per settimana: {list}",
@@ -241,7 +251,8 @@ export default {
   "lavoro.timesheet.rejectedHead": "Respinto:",
   "lavoro.timesheet.rejectedHeadBy": "Respinto da {name}:",
   "lavoro.timesheet.rejectedBody": "{head} {comment} — correggi e invia di nuovo.",
-  "lavoro.timesheet.waiting": "In attesa di {who}: finché non decide, le ore di questa settimana non si modificano. Puoi richiamarla.",
+  "lavoro.timesheet.waiting":
+    "In attesa di {who}: finché non decide, le ore di questa settimana non si modificano. Puoi richiamarla.",
   "lavoro.timesheet.waitingFallback": "approvazione",
   "lavoro.timesheet.approved": "Approvato: la settimana è chiusa.",
   "lavoro.timesheet.approvedBy": "Approvato da {name}: la settimana è chiusa.",
@@ -249,17 +260,24 @@ export default {
   "lavoro.timesheet.personMe": "Io",
   "lavoro.timesheet.keepClosed": "Lascia chiusa",
   "lavoro.timesheet.askCorrection": "Chiedi una correzione",
-  "lavoro.timesheet.correctionHint": "Va corretta? Usa «Chiedi una correzione»: la richiesta arriva a chi l'ha approvata, che può riaprirla.",
-  "lavoro.timesheet.correctionMine": "Hai chiesto una correzione il {date}: «{reason}». Quando chi l'ha approvata riapre la settimana, la correggi e la invii di nuovo.",
-  "lavoro.timesheet.correctionOther": "{name} ha chiesto una correzione il {date}: «{reason}». Riaprila per lasciargliela correggere (poi la approvi di nuovo), oppure lasciala chiusa spiegando perché.",
-  "lavoro.timesheet.lockedWhy": "Le ore fino al {date} sono chiuse da chi amministra il tempo (chiusura del periodo) e non si cambiano più da qui. Per una correzione rivolgiti a {who}.",
-  "lavoro.timesheet.lockedWhyNobody": "Le ore fino al {date} sono chiuse da chi amministra il tempo (chiusura del periodo) e non si cambiano più da qui. Per una correzione rivolgiti all'amministrazione.",
+  "lavoro.timesheet.correctionHint":
+    "Va corretta? Usa «Chiedi una correzione»: la richiesta arriva a chi l'ha approvata, che può riaprirla.",
+  "lavoro.timesheet.correctionMine":
+    "Hai chiesto una correzione il {date}: «{reason}». Quando chi l'ha approvata riapre la settimana, la correggi e la invii di nuovo.",
+  "lavoro.timesheet.correctionOther":
+    "{name} ha chiesto una correzione il {date}: «{reason}». Riaprila per lasciargliela correggere (poi la approvi di nuovo), oppure lasciala chiusa spiegando perché.",
+  "lavoro.timesheet.lockedWhy":
+    "Le ore fino al {date} sono chiuse da chi amministra il tempo (chiusura del periodo) e non si cambiano più da qui. Per una correzione rivolgiti a {who}.",
+  "lavoro.timesheet.lockedWhyNobody":
+    "Le ore fino al {date} sono chiuse da chi amministra il tempo (chiusura del periodo) e non si cambiano più da qui. Per una correzione rivolgiti all'amministrazione.",
   "lavoro.timesheet.askTitle": "Chiedi una correzione",
-  "lavoro.timesheet.askIntro": "La settimana è approvata. La richiesta arriva a {who}: se la riapre, correggi le ore e la invii di nuovo per l'approvazione.",
+  "lavoro.timesheet.askIntro":
+    "La settimana è approvata. La richiesta arriva a {who}: se la riapre, correggi le ore e la invii di nuovo per l'approvazione.",
   "lavoro.timesheet.askLabel": "Cosa va corretto",
   "lavoro.timesheet.askSend": "Invia la richiesta",
   "lavoro.timesheet.reopenTitle": "Riapri la settimana di {name}",
-  "lavoro.timesheet.reopenIntro": "La settimana torna in bozza: la persona corregge le ore e la invia di nuovo, e la correzione passa da una nuova approvazione. La riapertura resta nel registro.",
+  "lavoro.timesheet.reopenIntro":
+    "La settimana torna in bozza: la persona corregge le ore e la invia di nuovo, e la correzione passa da una nuova approvazione. La riapertura resta nel registro.",
   "lavoro.timesheet.reopenLabel": "Motivo (facoltativo, lo leggerà la persona)",
   "lavoro.timesheet.keepClosedTitle": "Lascia chiusa la settimana di {name}",
   "lavoro.timesheet.asksCorrection": "chiede una correzione: «{reason}»",
@@ -268,7 +286,8 @@ export default {
   "lavoro.timesheet.absRange": "{kind} dal {from} al {to}",
   "lavoro.timesheet.absFrom": "{kind} dal {from}",
   "lavoro.timesheet.absHours": " ({hours} h al giorno)",
-  "lavoro.timesheet.autoSave": "Le celle si salvano da sole quando esci o premi Invio. Le ore sono le stesse che registri dagli elementi.",
+  "lavoro.timesheet.autoSave":
+    "Le celle si salvano da sole quando esci o premi Invio. Le ore sono le stesse che registri dagli elementi.",
   "lavoro.timesheet.rejectTitle": "Respingi la settimana di {name}",
   "lavoro.timesheet.badDuration": "Durata non valida: prova 1h30, 1,5, 45m",
   "lavoro.timesheet.item": "Elemento",
@@ -276,7 +295,8 @@ export default {
   "lavoro.timesheet.holiday": "festivo",
   "lavoro.timesheet.absent": "assente {time}",
   "lavoro.timesheet.total": "Totale",
-  "lavoro.timesheet.noRowsEditable": "Nessuna riga: aggiungi un elemento qui sotto, oppure scegli tra quelli suggeriti.",
+  "lavoro.timesheet.noRowsEditable":
+    "Nessuna riga: aggiungi un elemento qui sotto, oppure scegli tra quelli suggeriti.",
   "lavoro.timesheet.noHours": "Nessuna ora in questa settimana.",
   "lavoro.timesheet.estimatePrefix": "stima {time} · ",
   "lavoro.timesheet.loggedLabel": "registrate {time}",
@@ -314,14 +334,16 @@ export default {
   "lavoro.timesheet.rulesTitle": "Regole del tempo",
   "lavoro.timesheet.approvalSection": "Approvazione del timesheet",
   "lavoro.timesheet.requireApproval": "Ogni settimana va inviata e approvata",
-  "lavoro.timesheet.requireApprovalHint": "Se spento le ore si salvano e basta. Una settimana inviata o approvata non si modifica più.",
+  "lavoro.timesheet.requireApprovalHint":
+    "Se spento le ore si salvano e basta. Una settimana inviata o approvata non si modifica più.",
   "lavoro.timesheet.whoApproves": "Chi approva",
   "lavoro.timesheet.modeTeamLead": "Il responsabile del team della persona",
   "lavoro.timesheet.modeMember": "Una persona precisa",
   "lavoro.timesheet.modeAdmin": "Un amministratore",
   "lavoro.timesheet.person": "Persona",
   "lavoro.timesheet.choose": "Scegli…",
-  "lavoro.timesheet.approverNote": "Gli amministratori del tempo possono sempre decidere. Nessuno approva il proprio timesheet, tranne l'amministratore dell'organizzazione, d'ufficio e con una motivazione.",
+  "lavoro.timesheet.approverNote":
+    "Gli amministratori del tempo possono sempre decidere. Nessuno approva il proprio timesheet, tranne l'amministratore dell'organizzazione, d'ufficio e con una motivazione.",
   "lavoro.timesheet.closedPeriod": "Periodo chiuso",
   "lavoro.timesheet.noWriteUntil": "Non si scrive più fino al",
   "lavoro.timesheet.endLastMonth": "Fine del mese scorso",

@@ -7,11 +7,19 @@ import { call, expectNoHorizontalScroll, login, scegli, uniq } from "../fixtures
 /** Un processo nuovo copiato dallo standard delle richieste, con priorità alta (valgono prima gli altri). */
 async function nuovoProcesso(page: Page, priority: number, name = uniq("Processo guidato")) {
   const key = name.toLowerCase().replaceAll(/[^a-z0-9]+/g, "_");
-  await call(page.request, "POST", "/api/v1/processes", { key, name, type: "business_request", priority, copy_from: "demand_standard" });
+  await call(page.request, "POST", "/api/v1/processes", {
+    key,
+    name,
+    type: "business_request",
+    priority,
+    copy_from: "demand_standard",
+  });
   return { key, name };
 }
 
-test("aggiungi un passo: condizione e gate nello stesso riquadro, fase già selezionata e visibile", async ({ page }) => {
+test("aggiungi un passo: condizione e gate nello stesso riquadro, fase già selezionata e visibile", async ({
+  page,
+}) => {
   await login(page, "admin");
   const { key } = await nuovoProcesso(page, 910);
   await page.goto(`/processi/${key}`);
@@ -25,7 +33,10 @@ test("aggiungi un passo: condizione e gate nello stesso riquadro, fase già sele
   // Condizione e gate si compilano qui, nello stesso riquadro.
   await form.getByLabel("Il passo serve solo in certi casi (condizione)").check();
   await form.getByRole("button", { name: "Scrivi come testo" }).first().click();
-  await form.getByRole("textbox", { name: /come testo/ }).first().fill("stima_max: >1000");
+  await form
+    .getByRole("textbox", { name: /come testo/ })
+    .first()
+    .fill("stima_max: >1000");
   await form.getByLabel("Prima di entrare serve un controllo da superare").check();
   const gate = form.getByTestId("passo-gate");
   await gate.getByLabel("Nome del controllo").fill("Stima presente");
@@ -38,14 +49,19 @@ test("aggiungi un passo: condizione e gate nello stesso riquadro, fase già sele
   await expect(form).toHaveCount(0);
   const props = page.getByRole("complementary", { name: "Proprietà dell'elemento selezionato" });
   await expect(props.getByLabel(/^Nome/).first()).toHaveValue("Collaudo utente");
-  const nodo = page.getByRole("group", { name: "Diagramma delle fasi e dei passaggi" }).getByRole("button", { name: /^Collaudo utente/ });
+  const nodo = page
+    .getByRole("group", { name: "Diagramma delle fasi e dei passaggi" })
+    .getByRole("button", { name: /^Collaudo utente/ });
   await expect(nodo).toBeVisible();
   const box = page.locator("#editor-diagram .overflow-x-auto").first();
-  const dentro = await nodo.evaluate((el, b) => {
-    const r = el.getBoundingClientRect();
-    const c = (b as Element).getBoundingClientRect();
-    return r.left >= c.left - 1 && r.right <= c.right + 1;
-  }, await box.elementHandle());
+  const dentro = await nodo.evaluate(
+    (el, b) => {
+      const r = el.getBoundingClientRect();
+      const c = (b as Element).getBoundingClientRect();
+      return r.left >= c.left - 1 && r.right <= c.right + 1;
+    },
+    await box.elementHandle(),
+  );
   expect(dentro, "la fase nuova sta dentro al riquadro del diagramma").toBe(true);
 
   // La definizione salvata ha fase, passaggio con ruolo e condizione, e il gate.
@@ -54,7 +70,9 @@ test("aggiungi un passo: condizione e gate nello stesso riquadro, fase già sele
     const p = await call(page.request, "GET", `/api/v1/processes/${key}`);
     return p.draft ?? p.current;
   };
-  await expect.poll(async () => (await salvata()).phases.map((x: { name: string }) => x.name)).toContain("Collaudo utente");
+  await expect
+    .poll(async () => (await salvata()).phases.map((x: { name: string }) => x.name))
+    .toContain("Collaudo utente");
   const d = await salvata();
   expect(d.phases.map((x: { name: string }) => x.name)).toContain("Collaudo utente");
   const entra = d.transitions.find((t: { to: string }) => t.to === "Collaudo utente");
@@ -88,7 +106,10 @@ test("diagramma: adatta, zoom e centra sulla fase selezionata", async ({ page })
   await page.getByRole("button", { name: "Dimensioni reali" }).click();
   const def = (await call(page.request, "GET", "/api/v1/processes/demand_standard")).current;
   const ultima = def.phases.filter((x: { off_path?: boolean }) => !x.off_path).at(-1).name as string;
-  await diagram.getByRole("button", { name: new RegExp(`^${ultima}`) }).first().click();
+  await diagram
+    .getByRole("button", { name: new RegExp(`^${ultima}`) })
+    .first()
+    .click();
   await page.getByRole("button", { name: "Centra sulla fase" }).click();
   await expect.poll(async () => box.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
 });
@@ -152,7 +173,9 @@ test("accettazione del rischio e scadenze degli incidenti a righe e menu", async
 test.describe("telefono", () => {
   test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
 
-  test("375 px: elenco dei processi come mappa, editor come elenco di passi, rischi senza scorrimento", async ({ page }) => {
+  test("375 px: elenco dei processi come mappa, editor come elenco di passi, rischi senza scorrimento", async ({
+    page,
+  }) => {
     await login(page, "admin");
     await page.goto("/processi");
     await expect(page.getByTestId("mappa-processi")).toBeVisible();

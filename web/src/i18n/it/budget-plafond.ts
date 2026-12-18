@@ -14,7 +14,8 @@ export default {
   // Scheda della richiesta: numeri confrontabili tra loro.
   "budget.plafond.areaApproved": "Budget già approvato: nell'area restano {residual}",
   "budget.plafond.areaInside": "Dentro il budget: chiede {requested}, nell'area restano {residual} disponibili",
-  "budget.plafond.areaOutside": "Sotto la linea di taglio: prima di questa ci sono richieste per {before}, nell'area restano {residual}",
+  "budget.plafond.areaOutside":
+    "Sotto la linea di taglio: prima di questa ci sono richieste per {before}, nell'area restano {residual}",
 
   // Albero dei budget: plafond dell'esercizio e budget approvati senza area.
   "budget.plafond.year.label": "Plafond dell'esercizio",
@@ -22,7 +23,8 @@ export default {
   "budget.plafond.year.approved": "Approvato (tutti i budget)",
   "budget.plafond.year.residual": "Residuo",
   "budget.plafond.unassigned.title": "Budget approvati senza area: {amount} ({count})",
-  "budget.plafond.unassigned.help": "Pesano sul plafond ma non stanno in nessun nodo dell'albero. Assegna un'area a ciascuno perché i totali per area tornino con quelli dell'esercizio.",
+  "budget.plafond.unassigned.help":
+    "Pesano sul plafond ma non stanno in nessun nodo dell'albero. Assegna un'area a ciascuno perché i totali per area tornino con quelli dell'esercizio.",
   "budget.plafond.unassigned.assign": "Assegna l'area",
   // Costi in un periodo chiuso e azioni non disponibili nel periodo chiuso.
   "budget.plafond.closedNote": "Periodo chiuso il {date}: per ripartire o trasferire riapri il periodo.",

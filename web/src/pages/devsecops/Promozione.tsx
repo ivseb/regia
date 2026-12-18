@@ -19,7 +19,9 @@ function bySeverity(list: PromoCVE[]): PromoCVE[] {
     const i = SEV_ORDER.indexOf(s as (typeof SEV_ORDER)[number]);
     return i < 0 ? SEV_ORDER.length : i;
   };
-  return [...list].sort((a, b) => rank(a.severity) - rank(b.severity) || Number(b.kev) - Number(a.kev) || a.cve.localeCompare(b.cve));
+  return [...list].sort(
+    (a, b) => rank(a.severity) - rank(b.severity) || Number(b.kev) - Number(a.kev) || a.cve.localeCompare(b.cve),
+  );
 }
 
 /** «2 critiche, 1 alta»: i conteggi per gravità, dalla più grave. */
@@ -38,7 +40,12 @@ function perGravita(list: PromoCVE[]): string {
 
 /** L'esito a parole, con il suo colore. */
 function Esito({ p }: { p: Promotion }) {
-  if (!p.analyzed) return <span className="font-semibold text-flag" data-testid="promo-esito">{tr("ambienti.promozione.non_si_puo_dire")}</span>;
+  if (!p.analyzed)
+    return (
+      <span className="font-semibold text-flag" data-testid="promo-esito">
+        {tr("ambienti.promozione.non_si_puo_dire")}
+      </span>
+    );
   const critiche = p.introduced.filter((c) => c.severity === "critical").length;
   const kev = p.introduced.some((c) => c.kev);
   let testo: string;
@@ -60,14 +67,19 @@ function Esito({ p }: { p: Promotion }) {
     testo = tr("ambienti.promozione.esito_uguale");
     cls = "text-muted";
   }
-  return <span className={cls} data-testid="promo-esito">{testo}</span>;
+  return (
+    <span className={cls} data-testid="promo-esito">
+      {testo}
+    </span>
+  );
 }
 
 /** I numeri: «toglie 2 critiche · porta 1 alta (1 usata in attacchi nel mondo) · 12 componenti cambiano». */
 function Numeri({ p }: { p: Promotion }) {
   const parts: { key: string; text: string; cls?: string }[] = [];
   if (p.analyzed) {
-    if (p.fixed.length > 0) parts.push({ key: "toglie", text: tr("ambienti.promozione.toglie", { elenco: perGravita(p.fixed) }) });
+    if (p.fixed.length > 0)
+      parts.push({ key: "toglie", text: tr("ambienti.promozione.toglie", { elenco: perGravita(p.fixed) }) });
     if (p.introduced.length > 0) {
       const kev = p.introduced.filter((c) => c.kev).length;
       const extra = kev > 0 ? ` (${tr("ambienti.promozione.di_cui_kev", { count: kev })})` : "";
@@ -75,13 +87,20 @@ function Numeri({ p }: { p: Promotion }) {
     }
   }
   if (p.sbom) {
-    parts.push({ key: "comp", text: tr("ambienti.promozione.componenti", { count: p.added.length + p.removed.length + p.changed.length }) });
+    parts.push({
+      key: "comp",
+      text: tr("ambienti.promozione.componenti", { count: p.added.length + p.removed.length + p.changed.length }),
+    });
   } else {
     parts.push({ key: "comp", text: tr("ambienti.promozione.senza_sbom"), cls: "text-muted" });
   }
   return (
     <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-[12.5px]">
-      {parts.map((x) => <span key={x.key} className={x.cls}>{x.text}</span>)}
+      {parts.map((x) => (
+        <span key={x.key} className={x.cls}>
+          {x.text}
+        </span>
+      ))}
     </span>
   );
 }
@@ -93,13 +112,27 @@ function ElencoCVE({ title, list }: { title: string; list: PromoCVE[] }) {
       <span className="label text-muted">{title}</span>
       <ul className="m-0 flex list-none flex-col p-0">
         {bySeverity(list).map((c) => (
-          <li key={`${c.cve}-${c.package}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1">
-            <Link to="/devsecops/vulnerabilita" search={{ vista: "cve", cve: c.cve }} className="font-mono font-semibold [overflow-wrap:anywhere]">{c.cve}</Link>
+          <li
+            key={`${c.cve}-${c.package}`}
+            className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1"
+          >
+            <Link
+              to="/devsecops/vulnerabilita"
+              search={{ vista: "cve", cve: c.cve }}
+              className="font-mono font-semibold [overflow-wrap:anywhere]"
+            >
+              {c.cve}
+            </Link>
             <SevBadge sev={c.severity} />
             {c.package && <span className="font-mono text-muted [overflow-wrap:anywhere]">{c.package}</span>}
-            {c.fixed_in && <span className="text-muted">{tr("ambienti.promozione.corretta_in", { version: c.fixed_in })}</span>}
+            {c.fixed_in && (
+              <span className="text-muted">{tr("ambienti.promozione.corretta_in", { version: c.fixed_in })}</span>
+            )}
             {c.kev && (
-              <span className="border border-danger px-1 text-[11px] font-semibold whitespace-nowrap text-danger" title={tr("ambienti.promozione.kev_title")}>
+              <span
+                className="border border-danger px-1 text-[11px] font-semibold whitespace-nowrap text-danger"
+                title={tr("ambienti.promozione.kev_title")}
+              >
                 {tr("ambienti.promozione.kev")}
               </span>
             )}
@@ -159,14 +192,21 @@ function Dettaglio({ p }: { p: Promotion }) {
 
 function Passaggio({ p }: { p: Promotion }) {
   return (
-    <li className="flex min-w-0 flex-col gap-1 border-b border-hair py-2.5" data-testid={`promozione-${p.service}-${p.from.name}-${p.to.name}`}>
+    <li
+      className="flex min-w-0 flex-col gap-1 border-b border-hair py-2.5"
+      data-testid={`promozione-${p.service}-${p.from.name}-${p.to.name}`}
+    >
       <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <span className="font-medium">{p.service}</span>
-        <span className="text-muted" aria-hidden="true">·</span>
+        <span className="text-muted" aria-hidden="true">
+          ·
+        </span>
         <span className="whitespace-nowrap">
           {p.from.name} → <span className={p.to.production ? "font-semibold" : undefined}>{p.to.name}</span>
         </span>
-        <span className="text-muted" aria-hidden="true">·</span>
+        <span className="text-muted" aria-hidden="true">
+          ·
+        </span>
         <span className="text-[12.5px] tabular [overflow-wrap:anywhere]">
           {p.to_version
             ? tr("ambienti.promozione.sostituisce", { nuova: p.from_version, vecchia: p.to_version })
@@ -185,15 +225,26 @@ function Passaggio({ p }: { p: Promotion }) {
  * ambienti consecutivi con versioni diverse. Non mostra nulla se non ci sono passaggi.
  */
 export function CosaPortaLaPromozione({ application }: { application: string }) {
-  const q = useQuery({ queryKey: ["devsecops", "promotion", application], queryFn: () => envApi.promotion(application) });
+  const q = useQuery({
+    queryKey: ["devsecops", "promotion", application],
+    queryFn: () => envApi.promotion(application),
+  });
   if (q.isPending) return <Loading className="m-0 text-muted" rows={2} />;
   if (!q.data) return <ErrorNote error={q.error} />;
   if (q.data.items.length === 0) return null;
   return (
-    <section className="flex min-w-0 flex-col gap-1" aria-label={tr("ambienti.promozione.titolo")} data-testid="cosa-porta-la-promozione">
-      <SectionTitle aside={<span className="text-[12px] text-muted">{tr("ambienti.promozione.aside")}</span>}>{tr("ambienti.promozione.titolo")}</SectionTitle>
+    <section
+      className="flex min-w-0 flex-col gap-1"
+      aria-label={tr("ambienti.promozione.titolo")}
+      data-testid="cosa-porta-la-promozione"
+    >
+      <SectionTitle aside={<span className="text-[12px] text-muted">{tr("ambienti.promozione.aside")}</span>}>
+        {tr("ambienti.promozione.titolo")}
+      </SectionTitle>
       <ul className="m-0 flex list-none flex-col p-0">
-        {q.data.items.map((p) => <Passaggio key={`${p.service_id}-${p.from.name}-${p.to.name}`} p={p} />)}
+        {q.data.items.map((p) => (
+          <Passaggio key={`${p.service_id}-${p.from.name}-${p.to.name}`} p={p} />
+        ))}
       </ul>
     </section>
   );

@@ -6,7 +6,8 @@ export default {
   "continuita.module.name": "Continuità operativa",
   "continuita.tab": "Continuità",
   "continuita.title": "Continuità operativa",
-  "continuita.intro": "Quanto a lungo ogni funzione può restare ferma (BIA), cosa promettono applicazioni e fornitori, e dove le dipendenze non tengono il passo. Ogni riga dice cosa manca e porta dove si sistema.",
+  "continuita.intro":
+    "Quanto a lungo ogni funzione può restare ferma (BIA), cosa promettono applicazioni e fornitori, e dove le dipendenze non tengono il passo. Ogni riga dice cosa manca e porta dove si sistema.",
 
   "continuita.nav.label": "Sezioni della continuità",
   "continuita.nav.overview": "Cosa manca",
@@ -46,10 +47,13 @@ export default {
   "continuita.severity.medium": "Gravità media",
 
   "continuita.setup.title": "La continuità non è ancora preparata",
-  "continuita.setup.text": "Preparare la continuità aggiunge all'organizzazione ciò che serve per lavorare, senza toccare i dati che ci sono già:",
+  "continuita.setup.text":
+    "Preparare la continuità aggiunge all'organizzazione ciò che serve per lavorare, senza toccare i dati che ci sono già:",
   "continuita.setup.item1": "i tipi BIA e test di resilienza, con i loro processi di partenza;",
-  "continuita.setup.item2": "la relazione «piano di continuità per» fra una pagina dei documenti e una capability o un'applicazione;",
-  "continuita.setup.item3": "il ruolo Responsabile della continuità e la configurazione di partenza (categorie, orizzonti, tipi di test, soglie).",
+  "continuita.setup.item2":
+    "la relazione «piano di continuità per» fra una pagina dei documenti e una capability o un'applicazione;",
+  "continuita.setup.item3":
+    "il ruolo Responsabile della continuità e la configurazione di partenza (categorie, orizzonti, tipi di test, soglie).",
   "continuita.setup.button": "Prepara la continuità",
   "continuita.setup.running": "Preparazione…",
   "continuita.setup.askAdmin": "Può prepararla chi amministra la continuità o l'organizzazione.",
@@ -93,7 +97,8 @@ export default {
   "continuita.issue.rto_missing_nosource": "{app} non dichiara un RTO, e serve {required}",
   "continuita.issue.dependency_slower": "{app} ha RTO {declared} ma dipende da {other} con RTO {other_value}",
   "continuita.issue.dependency_rto_missing": "{app} dipende da {other}, che non dichiara un RTO",
-  "continuita.issue.critical_not_declared": "La BIA di {cap} è critica, ma {app} non è segnata a supporto di una funzione critica",
+  "continuita.issue.critical_not_declared":
+    "La BIA di {cap} è critica, ma {app} non è segnata a supporto di una funzione critica",
   "continuita.issue.plan_missing": "{subject} è una funzione critica senza piano di continuità approvato",
   "continuita.issue.test_missing": "{subject} è una funzione critica che non ha mai chiuso un test",
   "continuita.issue.test_missing_days": "{subject} è una funzione critica e l'ultimo test chiuso è di {days} giorni fa",
@@ -116,7 +121,8 @@ export default {
   "continuita.action.open_test": "Apri il test",
 
   "continuita.bia.title": "BIA delle capability",
-  "continuita.bia.intro": "Una BIA per capability: per quanto tempo la funzione può restare ferma prima che l'impatto diventi intollerabile, e quindi l'RTO e l'RPO che chiede alle applicazioni che la supportano.",
+  "continuita.bia.intro":
+    "Una BIA per capability: per quanto tempo la funzione può restare ferma prima che l'impatto diventi intollerabile, e quindi l'RTO e l'RPO che chiede alle applicazioni che la supportano.",
   "continuita.bia.tree": "Capability",
   "continuita.bia.count": "{n} su {total} con BIA",
   "continuita.bia.empty": "Nessuna capability. Si creano in Architettura → Capability.",
@@ -134,7 +140,8 @@ export default {
   "continuita.biaSection.title": "Impatto nel tempo",
   "continuita.biaSection.allBia": "Tutte le BIA",
   "continuita.biaSection.capability": "Capability",
-  "continuita.biaSection.configChanged": "La configurazione della continuità è cambiata dopo questa BIA (che usa la versione {v}): controlla categorie e orizzonti prima di approvarla.",
+  "continuita.biaSection.configChanged":
+    "La configurazione della continuità è cambiata dopo questa BIA (che usa la versione {v}): controlla categorie e orizzonti prima di approvarla.",
   "continuita.biaSection.readOnly": "Sola lettura: si modifica in Bozza, con il permesso di scrivere sulla continuità.",
   "continuita.biaSection.grid": "Griglia degli impatti",
   "continuita.biaSection.gridCaption": "Livello d'impatto per categoria (righe) e orizzonte di interruzione (colonne).",
@@ -143,7 +150,8 @@ export default {
   "continuita.biaSection.cellLabel": "{category}, dopo {horizon}",
   "continuita.biaSection.proposal": "Proposta",
   "continuita.biaSection.reason": "Il primo impatto intollerabile è «{category}» dopo {horizon}.",
-  "continuita.biaSection.reasonNone": "Nessuna categoria arriva al livello intollerabile: l'RTO proposto è l'ultimo orizzonte.",
+  "continuita.biaSection.reasonNone":
+    "Nessuna categoria arriva al livello intollerabile: l'RTO proposto è l'ultimo orizzonte.",
   "continuita.biaSection.reasonCritical": "Con un MTPD entro {limit} la funzione si propone critica.",
   "continuita.biaSection.reasonNotCritical": "Critica solo con un MTPD entro {limit}.",
   "continuita.biaSection.useProposal": "Usa la proposta",
@@ -159,14 +167,16 @@ export default {
   "continuita.biaSection.saveFirst": "Salva prima le modifiche",
   "continuita.biaSection.inForce": "In vigore",
   "continuita.biaSection.approvedLine": "Versione {v} approvata il {date} da {by}: MTPD {mtpd}, RTO {rto}, RPO {rpo}.",
-  "continuita.biaSection.neverApproved": "Mai approvata: finché non c'è una versione approvata, il richiesto alle applicazioni non vale.",
+  "continuita.biaSection.neverApproved":
+    "Mai approvata: finché non c'è una versione approvata, il richiesto alle applicazioni non vale.",
   "continuita.biaSection.versionValues": "MTPD {mtpd} · RTO {rto} · RPO {rpo}",
   "continuita.biaSection.settingsVersion": "configurazione v{v}",
   "continuita.biaSection.applications": "Applicazioni della capability",
   "continuita.biaSection.noApplications": "Nessuna applicazione supporta questa capability.",
 
   "continuita.tests.title": "Piano dei test di resilienza",
-  "continuita.tests.intro": "Le funzioni critiche e tutto ciò che ha un test nell'anno, mese per mese. Le righe evidenziate non hanno ancora un test nell'anno.",
+  "continuita.tests.intro":
+    "Le funzioni critiche e tutto ciò che ha un test nell'anno, mese per mese. Le righe evidenziate non hanno ancora un test nell'anno.",
   "continuita.tests.year": "Anno",
   "continuita.tests.prevYear": "Anno precedente",
   "continuita.tests.nextYear": "Anno successivo",
@@ -241,7 +251,8 @@ export default {
   "continuita.map.toggle": "Continuità",
   "continuita.map.node": "RTO {rto} · richiesto {required}",
   "continuita.map.declaredOnly": "RTO {rto}",
-  "continuita.map.legend": "Continuità: sotto i nodi l'RTO dichiarato e il richiesto; in rosso gli archi verso una dipendenza più lenta.",
+  "continuita.map.legend":
+    "Continuità: sotto i nodi l'RTO dichiarato e il richiesto; in rosso gli archi verso una dipendenza più lenta.",
 
   "continuita.contract.commitment": "Ripristino (RTO / RPO)",
   "continuita.contract.values": "RTO {rto} · RPO {rpo}",
@@ -250,12 +261,14 @@ export default {
 
   "continuita.config.path": "configurazione / continuità",
   "continuita.config.title": "Continuità operativa",
-  "continuita.config.intro": "Le regole con cui si compilano le BIA e si pianificano i test. Ogni salvataggio crea una versione: le BIA ricordano quella con cui sono state approvate.",
+  "continuita.config.intro":
+    "Le regole con cui si compilano le BIA e si pianificano i test. Ogni salvataggio crea una versione: le BIA ricordano quella con cui sono state approvate.",
   "continuita.config.version": "Versione {v}",
   "continuita.config.updated": "salvata il {at} da {by}",
   "continuita.config.readOnly": "Sola lettura: la modifica chi amministra la continuità.",
   "continuita.config.categories": "Categorie d'impatto",
-  "continuita.config.categoriesHelp": "Per ogni categoria i livelli dal più lieve al più grave, e da quale livello l'impatto è intollerabile.",
+  "continuita.config.categoriesHelp":
+    "Per ogni categoria i livelli dal più lieve al più grave, e da quale livello l'impatto è intollerabile.",
   "continuita.config.newCategory": "Nuova categoria",
   "continuita.config.name": "Nome",
   "continuita.config.key": "Chiave",
@@ -277,17 +290,22 @@ export default {
   "continuita.config.biaReview": "Revisione della BIA (mesi)",
   "continuita.config.criticalMtpd": "Critica con MTPD entro",
   "continuita.config.criticalHelp": "Una funzione si propone critica quando il suo MTPD è entro {limit}.",
-  "continuita.config.conflict": "Qualcuno ha salvato la configurazione mentre la modificavi. Ricarica per vedere la versione nuova: le tue modifiche non salvate si perdono.",
+  "continuita.config.conflict":
+    "Qualcuno ha salvato la configurazione mentre la modificavi. Ricarica per vedere la versione nuova: le tue modifiche non salvate si perdono.",
   "continuita.config.reload": "Ricarica",
   "continuita.config.save": "Salva la configurazione",
-  "continuita.config.saveHint": "Le BIA già approvate non cambiano; quelle in bozza mostrano che la configurazione è cambiata.",
+  "continuita.config.saveHint":
+    "Le BIA già approvate non cambiano; quelle in bozza mostrano che la configurazione è cambiata.",
   "continuita.config.history": "Storico delle versioni",
   "continuita.config.noHistory": "Nessuna versione precedente.",
   "continuita.config.historyLine": "{categories} categorie · {horizons} orizzonti · {types} tipi di test",
-  "continuita.config.historyThresholds": "Test valido {days} giorni · revisione ogni {months} mesi · critica entro {limit}",
+  "continuita.config.historyThresholds":
+    "Test valido {days} giorni · revisione ogni {months} mesi · critica entro {limit}",
   "continuita.config.collectors": "Controlli GRC che ricevono l'evidenza dei test",
-  "continuita.config.collectorsHelp": "Quando un test passa a «Eseguito» nasce un'evidenza automatica (collettore {collector}) collegata a questi controlli.",
-  "continuita.config.noCollectors": "Nessun controllo iscritto: l'evidenza nasce comunque, ma non copre nessun controllo.",
+  "continuita.config.collectorsHelp":
+    "Quando un test passa a «Eseguito» nasce un'evidenza automatica (collettore {collector}) collegata a questi controlli.",
+  "continuita.config.noCollectors":
+    "Nessun controllo iscritto: l'evidenza nasce comunque, ma non copre nessun controllo.",
   "continuita.config.pickControl": "Scegli un controllo",
   "continuita.config.enroll": "Iscrivi",
   "continuita.config.unenroll": "Togli",

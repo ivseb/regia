@@ -16,7 +16,15 @@ function reasonOf(t: ReturnType<typeof useT>, code: string): string {
   return t("ai.intake.reason.other", { code });
 }
 
-export function AiSubmitAnalysis({ request, canEdit, onChanged }: { request: string; canEdit: boolean; onChanged: () => void }) {
+export function AiSubmitAnalysis({
+  request,
+  canEdit,
+  onChanged,
+}: {
+  request: string;
+  canEdit: boolean;
+  onChanged: () => void;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const qk = ["ai-intake", request];
@@ -44,7 +52,11 @@ export function AiSubmitAnalysis({ request, canEdit, onChanged }: { request: str
   const a = q.data?.analysis;
   if (!canEdit || !a) return null;
   return (
-    <section className="flex flex-col gap-2 border border-hair p-3" aria-labelledby="analisi-invio" data-testid="analisi-invio">
+    <section
+      className="flex flex-col gap-2 border border-hair p-3"
+      aria-labelledby="analisi-invio"
+      data-testid="analisi-invio"
+    >
       <h3 id="analisi-invio" className="label m-0">
         <AiMark busy={a.state === "running"} /> {t("ai.intake.title")}
       </h3>
@@ -125,7 +137,8 @@ function Impacts({ a }: { a: AIIntake }) {
   const t = useT();
   const out = a.impacts_outcome ?? "";
   if (out === "off") return <p className="m-0 text-[13px] text-muted">{t("ai.intake.impactsOff")}</p>;
-  if (out !== "ok") return <p className="m-0 text-[13px] text-muted">{t("ai.intake.impactsError", { reason: reasonOf(t, out) })}</p>;
+  if (out !== "ok")
+    return <p className="m-0 text-[13px] text-muted">{t("ai.intake.impactsError", { reason: reasonOf(t, out) })}</p>;
   if (a.impacts === 0) return <p className="m-0 text-[13px] text-muted">{t("ai.intake.impactsNone")}</p>;
   if (a.open === 0) return <p className="m-0 text-[13px] text-muted">{t("ai.intake.impactsDecided")}</p>;
   return (

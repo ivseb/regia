@@ -8,7 +8,16 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../api";
 import { useMe } from "../../shell";
 import { ErrorNote, SectionTitle, ago } from "../../ui";
-import { canWriteEA, eaApi, type C4Actor, type C4Edge, type C4Model, type C4Node, type DiagramLayout, type DiagramView } from "../../eaApi";
+import {
+  canWriteEA,
+  eaApi,
+  type C4Actor,
+  type C4Edge,
+  type C4Model,
+  type C4Node,
+  type DiagramLayout,
+  type DiagramView,
+} from "../../eaApi";
 import { short, type Pos } from "./graphModel";
 import { exportPNG, exportSVG, fileName, useViewport } from "./canvas";
 import { useT } from "../../i18n/react";
@@ -105,7 +114,7 @@ export function c4Layout(m: C4Model): Map<string, Pos> {
   const layer = new Array<number>(ids.length).fill(0);
   for (let pass = 0; pass < ids.length; pass++) {
     let changed = false;
-    for (const [u, v] of fwd) if (layer[v] < layer[u] + 1) (layer[v] = layer[u] + 1), (changed = true);
+    for (const [u, v] of fwd) if (layer[v] < layer[u] + 1) ((layer[v] = layer[u] + 1), (changed = true));
     if (!changed) break;
   }
   let rows = new Map<number, number[]>();
@@ -199,7 +208,15 @@ function wrap(s: string, max: number, lines: number): string[] {
 }
 
 import { RecordPanel, useDiagramAction } from "./Proposal";
-export function C4Editor({ diagram, onReload, pictureOnly = false }: { diagram: DiagramView; onReload: () => void; pictureOnly?: boolean }) {
+export function C4Editor({
+  diagram,
+  onReload,
+  pictureOnly = false,
+}: {
+  diagram: DiagramView;
+  onReload: () => void;
+  pictureOnly?: boolean;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const nav = useNavigate();
@@ -210,9 +227,22 @@ export function C4Editor({ diagram, onReload, pictureOnly = false }: { diagram: 
   const [name, setName] = useState(diagram.name);
   const [description, setDescription] = useState(diagram.description);
   const [version, setVersion] = useState(diagram.version);
- const action=useDiagramAction(diagram,version,onReload);
- const fork=useMutation({mutationFn:()=>eaApi.createDiagram({name:t("altro.regia.variant")+" · "+diagram.name,kind:"free",layout:{notes:[],nodes:model.nodes.filter(n=>n.id.startsWith("e:")).map(n=>({id:n.id.slice(2),...posOf(n.id)}))}}),
- onSuccess:d=>{qc.invalidateQueries({queryKey:["ea","diagrams"]});nav({to:"/architettura/diagrammi/$id",params:{id:d.id}})}});
+  const action = useDiagramAction(diagram, version, onReload);
+  const fork = useMutation({
+    mutationFn: () =>
+      eaApi.createDiagram({
+        name: t("altro.regia.variant") + " · " + diagram.name,
+        kind: "free",
+        layout: {
+          notes: [],
+          nodes: model.nodes.filter((n) => n.id.startsWith("e:")).map((n) => ({ id: n.id.slice(2), ...posOf(n.id) })),
+        },
+      }),
+    onSuccess: (d) => {
+      qc.invalidateQueries({ queryKey: ["ea", "diagrams"] });
+      nav({ to: "/architettura/diagrammi/$id", params: { id: d.id } });
+    },
+  });
   const [dirty, setDirty] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState<"link" | "tech" | null>(null);
@@ -223,7 +253,8 @@ export function C4Editor({ diagram, onReload, pictureOnly = false }: { diagram: 
   const saved = layout.pos ?? {};
   const moving = useRef<{ id: string; p: Pos } | null>(null);
   const [, force] = useState(0);
-  const posOf = (id: string): Pos => (moving.current?.id === id ? moving.current.p : (saved[id] ?? auto.get(id) ?? { x: 0, y: 0 }));
+  const posOf = (id: string): Pos =>
+    moving.current?.id === id ? moving.current.p : (saved[id] ?? auto.get(id) ?? { x: 0, y: 0 });
 
   const vp = useViewport({
     onTap: (id) => setSelected(id),
@@ -269,10 +300,12 @@ export function C4Editor({ diagram, onReload, pictureOnly = false }: { diagram: 
   };
 
   const save = useMutation({
-    mutationFn: (next?: DiagramLayout) => eaApi.updateDiagram(diagram.id, { name, description, layout: next ?? layout, version }),
+    mutationFn: (next?: DiagramLayout) =>
+      eaApi.updateDiagram(diagram.id, { name, description, layout: next ?? layout, version }),
     onSuccess: (d) => {
       setDirty(false);
-      setVersion(d.version);qc.setQueryData(["ea","diagram",d.id],d);
+      setVersion(d.version);
+      qc.setQueryData(["ea", "diagram", d.id], d);
       if (d.c4) setModel(d.c4);
       setLayout(d.layout);
       setActors(d.layout.c4?.actors ?? []);
@@ -318,58 +351,89 @@ export function C4Editor({ diagram, onReload, pictureOnly = false }: { diagram: 
   }
 
   const surface = (
-          <svg
-            ref={vp.svgRef}
-            className="block h-full w-full touch-none select-none bg-bg font-sans"
-            role="img"
-            aria-label={t("altro.ea.c4.ariaDiagram", { level: LEVELS[spec.level], boxes: model.nodes.length, arrows: model.edges.length })}
-            {...vp.bind}
-          >
-            <defs>
-              <marker id="c4-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-                <path d="M0,0 L10,5 L0,10 z" className="fill-muted" />
-              </marker>
-            </defs>
-            <g ref={vp.gRef}>
-              {box && (
-                <g>
-                  <rect x={box.x} y={box.y} width={box.w} height={box.h} rx={6} className="fill-none stroke-muted" strokeWidth={1.5} strokeDasharray="8 5" />
-                  <text x={box.x + 14} y={box.y + 22} className="fill-fg text-[13px] font-bold">
-                    {short(model.boundary ?? model.root_name, 60)}
-                  </text>
-                  <text x={box.x + 14} y={box.y + 37} className="fill-muted text-[10.5px]">
-                    {t("altro.ea.c4.boundary", { kind: spec.level === "component" ? t("altro.ea.c4.kindAsset") : t("altro.ea.c4.application") })}
-                  </text>
-                </g>
-              )}
-              {model.edges.map((e) => (
-                <Arrow key={e.id + e.source} e={e} a={posOf(e.source)} b={posOf(e.target)} lane={lane.get(e.id + e.source) ?? 0} hot={selected === e.source || selected === e.target} labels={vp.labels} />
-              ))}
-              {model.nodes.map((n) => (
-                <Box key={n.id} n={n} p={posOf(n.id)} selected={selected === n.id} canWrite={canWrite} />
-              ))}
-              <g transform={`translate(${legendX} ${legendY})`}>
-                <text className="fill-fg text-[11px] font-bold">{t("altro.ea.c4.legend")}</text>
-                {present.map((k, i) => {
-                  const st = KIND_STYLE[k];
-                  return (
-                    <g key={k} transform={`translate(${(i % 4) * 150} ${14 + Math.floor(i / 4) * 20})`}>
-                      <rect width={20} height={12} rx={2} className={`${st.fill} ${st.stroke}`} strokeWidth={1.2} />
-                      <text x={28} y={10} className="fill-fg text-[10.5px]">
-                        {KIND_LABEL[k]}
-                      </text>
-                    </g>
-                  );
-                })}
-                <g transform={`translate(0 ${14 + Math.ceil(present.length / 4) * 20})`}>
-                  <line x1={0} y1={6} x2={20} y2={6} className="stroke-muted" strokeWidth={1.4} markerEnd="url(#c4-arrow)" />
-                  <text x={28} y={10} className="fill-fg text-[10.5px]">
-                    {t("altro.ea.c4.arrowLegend")}
-                  </text>
-                </g>
+    <svg
+      ref={vp.svgRef}
+      className="block h-full w-full touch-none select-none bg-bg font-sans"
+      role="img"
+      aria-label={t("altro.ea.c4.ariaDiagram", {
+        level: LEVELS[spec.level],
+        boxes: model.nodes.length,
+        arrows: model.edges.length,
+      })}
+      {...vp.bind}
+    >
+      <defs>
+        <marker
+          id="c4-arrow"
+          viewBox="0 0 10 10"
+          refX="9"
+          refY="5"
+          markerWidth="8"
+          markerHeight="8"
+          orient="auto-start-reverse"
+        >
+          <path d="M0,0 L10,5 L0,10 z" className="fill-muted" />
+        </marker>
+      </defs>
+      <g ref={vp.gRef}>
+        {box && (
+          <g>
+            <rect
+              x={box.x}
+              y={box.y}
+              width={box.w}
+              height={box.h}
+              rx={6}
+              className="fill-none stroke-muted"
+              strokeWidth={1.5}
+              strokeDasharray="8 5"
+            />
+            <text x={box.x + 14} y={box.y + 22} className="fill-fg text-[13px] font-bold">
+              {short(model.boundary ?? model.root_name, 60)}
+            </text>
+            <text x={box.x + 14} y={box.y + 37} className="fill-muted text-[10.5px]">
+              {t("altro.ea.c4.boundary", {
+                kind: spec.level === "component" ? t("altro.ea.c4.kindAsset") : t("altro.ea.c4.application"),
+              })}
+            </text>
+          </g>
+        )}
+        {model.edges.map((e) => (
+          <Arrow
+            key={e.id + e.source}
+            e={e}
+            a={posOf(e.source)}
+            b={posOf(e.target)}
+            lane={lane.get(e.id + e.source) ?? 0}
+            hot={selected === e.source || selected === e.target}
+            labels={vp.labels}
+          />
+        ))}
+        {model.nodes.map((n) => (
+          <Box key={n.id} n={n} p={posOf(n.id)} selected={selected === n.id} canWrite={canWrite} />
+        ))}
+        <g transform={`translate(${legendX} ${legendY})`}>
+          <text className="fill-fg text-[11px] font-bold">{t("altro.ea.c4.legend")}</text>
+          {present.map((k, i) => {
+            const st = KIND_STYLE[k];
+            return (
+              <g key={k} transform={`translate(${(i % 4) * 150} ${14 + Math.floor(i / 4) * 20})`}>
+                <rect width={20} height={12} rx={2} className={`${st.fill} ${st.stroke}`} strokeWidth={1.2} />
+                <text x={28} y={10} className="fill-fg text-[10.5px]">
+                  {KIND_LABEL[k]}
+                </text>
               </g>
-            </g>
-          </svg>
+            );
+          })}
+          <g transform={`translate(0 ${14 + Math.ceil(present.length / 4) * 20})`}>
+            <line x1={0} y1={6} x2={20} y2={6} className="stroke-muted" strokeWidth={1.4} markerEnd="url(#c4-arrow)" />
+            <text x={28} y={10} className="fill-fg text-[10.5px]">
+              {t("altro.ea.c4.arrowLegend")}
+            </text>
+          </g>
+        </g>
+      </g>
+    </svg>
   );
   if (pictureOnly) return surface;
   return (
@@ -379,27 +443,43 @@ export function C4Editor({ diagram, onReload, pictureOnly = false }: { diagram: 
           <Link to="/architettura/diagrammi" className="text-[12.5px] text-accent underline">
             {t("altro.ea.c4.all")}
           </Link>
-          <span className="text-[12.5px] text-muted">
-            {t("altro.ea.c4.header", { level: LEVELS[spec.level] })}
-          </span>
+          <span className="text-[12.5px] text-muted">{t("altro.ea.c4.header", { level: LEVELS[spec.level] })}</span>
           <span className="ml-auto flex flex-wrap gap-1.5">
             <button className="btn px-2.5 py-1" aria-label={t("altro.ea.c4.zoomIn")} onClick={() => vp.zoomAt(1.3)}>
               +
             </button>
-            <button className="btn px-2.5 py-1" aria-label={t("altro.ea.c4.zoomOut")} onClick={() => vp.zoomAt(1 / 1.3)}>
+            <button
+              className="btn px-2.5 py-1"
+              aria-label={t("altro.ea.c4.zoomOut")}
+              onClick={() => vp.zoomAt(1 / 1.3)}
+            >
               −
             </button>
             <button className="btn px-2.5 py-1" onClick={() => vp.fit(points(), 1.5)}>
               {t("altro.ea.c4.fit")}
             </button>
-            <button className="btn px-2.5 py-1" onClick={() => vp.svgRef.current && vp.gRef.current && exportSVG(vp.svgRef.current, vp.gRef.current, fileName(name))}>
+            <button
+              className="btn px-2.5 py-1"
+              onClick={() =>
+                vp.svgRef.current && vp.gRef.current && exportSVG(vp.svgRef.current, vp.gRef.current, fileName(name))
+              }
+            >
               SVG
             </button>
-            <button className="btn px-2.5 py-1" onClick={() => vp.svgRef.current && vp.gRef.current && exportPNG(vp.svgRef.current, vp.gRef.current, fileName(name))}>
+            <button
+              className="btn px-2.5 py-1"
+              onClick={() =>
+                vp.svgRef.current && vp.gRef.current && exportPNG(vp.svgRef.current, vp.gRef.current, fileName(name))
+              }
+            >
               PNG
             </button>
             {canWrite && (
-              <button className="btn btn-primary px-3 py-1" disabled={!dirty || save.isPending} onClick={() => save.mutate(undefined)}>
+              <button
+                className="btn btn-primary px-3 py-1"
+                disabled={!dirty || save.isPending}
+                onClick={() => save.mutate(undefined)}
+              >
                 {dirty ? t("altro.ea.c4.save") : t("altro.ea.c4.saved")}
               </button>
             )}
@@ -420,16 +500,33 @@ export function C4Editor({ diagram, onReload, pictureOnly = false }: { diagram: 
           </p>
         )}
         {!conflict && <ErrorNote error={save.error} />}
-        <div className="flex flex-wrap items-center gap-3 px-4 pb-2 text-[13px] md:px-7"><span className="min-w-0 flex-1 text-muted">{t("altro.regia.c4Explain")}</span>
- {canWrite&&<button className="btn" title={t("altro.regia.forkHelp")} disabled={dirty||save.isPending||fork.isPending} onClick={()=>fork.mutate()}>{t("altro.regia.clone")}</button>}<ErrorNote error={fork.error}/></div>
- <C4Fonti model={model} canWrite={canWrite} onOpen={openAdd} />
+        <div className="flex flex-wrap items-center gap-3 px-4 pb-2 text-[13px] md:px-7">
+          <span className="min-w-0 flex-1 text-muted">{t("altro.regia.c4Explain")}</span>
+          {canWrite && (
+            <button
+              className="btn"
+              title={t("altro.regia.forkHelp")}
+              disabled={dirty || save.isPending || fork.isPending}
+              onClick={() => fork.mutate()}
+            >
+              {t("altro.regia.clone")}
+            </button>
+          )}
+          <ErrorNote error={fork.error} />
+        </div>
+        <C4Fonti model={model} canWrite={canWrite} onOpen={openAdd} />
         <div className="relative h-[60vh] min-h-[360px] border-y border-hair lg:h-[calc(100vh-240px)] lg:min-h-[700px]">
           {surface}
         </div>
-        {model.missing && <p className="m-0 px-4 py-2 text-[12.5px] text-danger md:px-7">{t("altro.ea.c4.rootMissing")}</p>}
+        {model.missing && (
+          <p className="m-0 px-4 py-2 text-[12.5px] text-danger md:px-7">{t("altro.ea.c4.rootMissing")}</p>
+        )}
       </div>
-      <aside className="flex w-full shrink-0 flex-col gap-4 border-hair px-4 py-4 md:px-7 lg:w-[360px] lg:border-l lg:px-5" aria-label={t("altro.ea.c4.panel")}>
- <RecordPanel d={diagram} edit={canWrite} action={action} dirty={dirty||save.isPending}/>
+      <aside
+        className="flex w-full shrink-0 flex-col gap-4 border-hair px-4 py-4 md:px-7 lg:w-[360px] lg:border-l lg:px-5"
+        aria-label={t("altro.ea.c4.panel")}
+      >
+        <RecordPanel d={diagram} edit={canWrite} action={action} dirty={dirty || save.isPending} />
         <SectionTitle>{t("altro.ea.c4.title")}</SectionTitle>
         {canWrite ? (
           <>
@@ -461,9 +558,7 @@ export function C4Editor({ diagram, onReload, pictureOnly = false }: { diagram: 
             {t("altro.ea.c4.levelUpdated", { level: LEVELS[spec.level], when: ago(diagram.updated_at) })}
           </p>
         )}
-        <p className="m-0 text-[12.5px] text-muted">
-          {t("altro.ea.c4.help")}
-        </p>
+        <p className="m-0 text-[12.5px] text-muted">{t("altro.ea.c4.help")}</p>
         {canWrite && (
           <button
             className="btn self-start"
@@ -480,7 +575,11 @@ export function C4Editor({ diagram, onReload, pictureOnly = false }: { diagram: 
         {sel && (
           <section className="flex flex-col gap-2 border-t-2 border-rule pt-3">
             {sel.key && sel.element_id ? (
-              <Link to="/e/$key" params={{ key: sel.key }} className="font-mono text-[12px] text-accent no-underline hover:underline">
+              <Link
+                to="/e/$key"
+                params={{ key: sel.key }}
+                className="font-mono text-[12px] text-accent no-underline hover:underline"
+              >
                 {sel.key}
               </Link>
             ) : (
@@ -492,11 +591,17 @@ export function C4Editor({ diagram, onReload, pictureOnly = false }: { diagram: 
               {sel.tech ? ` · ${sel.tech}` : ""}
             </p>
             {sel.description && <p className="m-0 text-[12.5px]">{sel.description}</p>}
-            {canWrite && sel.kind !== "system" && !(sel.kind === "container" && sel.id === `e:${spec.root_id}`) && !sel.id.startsWith("a:") && (
-              <button className="btn self-start" onClick={() => commitSpec({ hidden: [...(spec.hidden ?? []), sel.id] })}>
-                {t("altro.ea.c4.hide")}
-              </button>
-            )}
+            {canWrite &&
+              sel.kind !== "system" &&
+              !(sel.kind === "container" && sel.id === `e:${spec.root_id}`) &&
+              !sel.id.startsWith("a:") && (
+                <button
+                  className="btn self-start"
+                  onClick={() => commitSpec({ hidden: [...(spec.hidden ?? []), sel.id] })}
+                >
+                  {t("altro.ea.c4.hide")}
+                </button>
+              )}
           </section>
         )}
         {(spec.hidden ?? []).length > 0 && canWrite && (
@@ -525,7 +630,9 @@ export function C4Editor({ diagram, onReload, pictureOnly = false }: { diagram: 
                   aria-label={t("altro.ea.c4.actorKind")}
                   value={a.kind}
                   disabled={!canWrite}
-                  onChange={(e) => setActors(actors.map((x, j) => (j === i ? { ...x, kind: e.target.value as C4Actor["kind"] } : x)))}
+                  onChange={(e) =>
+                    setActors(actors.map((x, j) => (j === i ? { ...x, kind: e.target.value as C4Actor["kind"] } : x)))
+                  }
                 >
                   <option value="person">{t("altro.ea.c4.person")}</option>
                   <option value="role">{t("altro.ea.c4.role")}</option>
@@ -540,7 +647,10 @@ export function C4Editor({ diagram, onReload, pictureOnly = false }: { diagram: 
                 onChange={(e) => setActors(actors.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
               />
               {canWrite && (
-                <button className="self-start text-[12px] text-muted underline hover:text-danger" onClick={() => setActors(actors.filter((_, j) => j !== i))}>
+                <button
+                  className="self-start text-[12px] text-muted underline hover:text-danger"
+                  onClick={() => setActors(actors.filter((_, j) => j !== i))}
+                >
                   {t("altro.ea.c4.remove")}
                 </button>
               )}
@@ -548,10 +658,27 @@ export function C4Editor({ diagram, onReload, pictureOnly = false }: { diagram: 
           ))}
           {canWrite && (
             <div className="flex flex-wrap gap-2">
-              <button className="btn" onClick={() => setActors([...actors, { id: `n${Date.now().toString(36)}`, name: t("altro.ea.c4.newActor"), kind: "role", label: t("altro.ea.c4.newActorLabel") }])}>
+              <button
+                className="btn"
+                onClick={() =>
+                  setActors([
+                    ...actors,
+                    {
+                      id: `n${Date.now().toString(36)}`,
+                      name: t("altro.ea.c4.newActor"),
+                      kind: "role",
+                      label: t("altro.ea.c4.newActorLabel"),
+                    },
+                  ])
+                }
+              >
                 {t("altro.ea.c4.addActor")}
               </button>
-              <button className="btn btn-primary" disabled={save.isPending || JSON.stringify(actors) === JSON.stringify(spec.actors)} onClick={() => commitSpec({ actors })}>
+              <button
+                className="btn btn-primary"
+                disabled={save.isPending || JSON.stringify(actors) === JSON.stringify(spec.actors)}
+                onClick={() => commitSpec({ actors })}
+              >
                 {t("altro.ea.c4.apply")}
               </button>
             </div>
@@ -559,7 +686,11 @@ export function C4Editor({ diagram, onReload, pictureOnly = false }: { diagram: 
         </section>
         {canWrite && (
           <div className="mt-auto flex flex-col gap-1 border-t border-hair pt-3">
-            <button className="btn btn-danger self-start" disabled={remove.isPending} onClick={() => confirm(t("altro.ea.c4.confirmDelete", { name: diagram.name })) && remove.mutate()}>
+            <button
+              className="btn btn-danger self-start"
+              disabled={remove.isPending}
+              onClick={() => confirm(t("altro.ea.c4.confirmDelete", { name: diagram.name })) && remove.mutate()}
+            >
               {t("altro.ea.c4.delete")}
             </button>
             <ErrorNote error={remove.error} />
@@ -570,7 +701,21 @@ export function C4Editor({ diagram, onReload, pictureOnly = false }: { diagram: 
   );
 }
 
-function Arrow({ e, a, b, lane, hot, labels }: { e: C4Edge; a: Pos; b: Pos; lane: number; hot: boolean; labels: boolean }) {
+function Arrow({
+  e,
+  a,
+  b,
+  lane,
+  hot,
+  labels,
+}: {
+  e: C4Edge;
+  a: Pos;
+  b: Pos;
+  lane: number;
+  hot: boolean;
+  labels: boolean;
+}) {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const len = Math.hypot(dx, dy) || 1;
@@ -588,7 +733,15 @@ function Arrow({ e, a, b, lane, hot, labels }: { e: C4Edge; a: Pos; b: Pos; lane
   const rows = 1 + tail.length;
   return (
     <g>
-      <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} className={hot ? "stroke-accent" : "stroke-muted"} strokeWidth={hot ? 2 : 1.4} markerEnd="url(#c4-arrow)" />
+      <line
+        x1={p1.x}
+        y1={p1.y}
+        x2={p2.x}
+        y2={p2.y}
+        className={hot ? "stroke-accent" : "stroke-muted"}
+        strokeWidth={hot ? 2 : 1.4}
+        markerEnd="url(#c4-arrow)"
+      />
       {labels && (
         <g>
           <rect x={mx - w / 2} y={my - 9} width={w} height={rows * 13 + 4} rx={2} className="fill-bg" opacity={0.9} />
@@ -615,27 +768,57 @@ function Box({ n, p, selected, canWrite }: { n: C4Node; p: Pos; selected: boolea
   const desc = n.description ? wrap(n.description, 32, 2) : [];
   const sw = selected ? 3.5 : 1.6;
   return (
-    <g data-id={n.id} data-pos={`${p.x},${p.y}`} transform={`translate(${p.x} ${p.y})`} className={canWrite ? "cursor-move" : "cursor-pointer"}>
+    <g
+      data-id={n.id}
+      data-pos={`${p.x},${p.y}`}
+      transform={`translate(${p.x} ${p.y})`}
+      className={canWrite ? "cursor-move" : "cursor-pointer"}
+    >
       {n.kind === "database" ? (
         <g className={`${st.fill} ${selected ? "stroke-fg" : st.stroke}`} strokeWidth={sw}>
           <path d={`M${x},${y + 12} v${H - 24} a${W / 2},12 0 0 0 ${W},0 v${-(H - 24)}`} />
           <ellipse cx={0} cy={y + 12} rx={W / 2} ry={12} />
         </g>
       ) : (
-        <rect x={x} y={y} width={W} height={H} rx={n.kind === "person" ? 14 : 4} className={`${st.fill} ${selected ? "stroke-fg" : st.stroke}`} strokeWidth={sw} />
+        <rect
+          x={x}
+          y={y}
+          width={W}
+          height={H}
+          rx={n.kind === "person" ? 14 : 4}
+          className={`${st.fill} ${selected ? "stroke-fg" : st.stroke}`}
+          strokeWidth={sw}
+        />
       )}
       {n.kind === "person" && <circle cx={0} cy={y - 8} r={9} className="fill-fg stroke-bg" strokeWidth={2} />}
       {n.criticality === "critical" && <circle cx={x + W - 10} cy={y + 10} r={4} className="fill-danger" />}
       {title.map((l, i) => (
-        <text key={i} x={0} y={y + 24 + i * 16 + (n.kind === "database" ? 14 : 0)} textAnchor="middle" className={`${st.text} text-[13px] font-bold`}>
+        <text
+          key={i}
+          x={0}
+          y={y + 24 + i * 16 + (n.kind === "database" ? 14 : 0)}
+          textAnchor="middle"
+          className={`${st.text} text-[13px] font-bold`}
+        >
           {l}
         </text>
       ))}
-      <text x={0} y={y + 24 + title.length * 16 + (n.kind === "database" ? 14 : 0)} textAnchor="middle" className={`${st.sub} text-[10.5px]`}>
+      <text
+        x={0}
+        y={y + 24 + title.length * 16 + (n.kind === "database" ? 14 : 0)}
+        textAnchor="middle"
+        className={`${st.sub} text-[10.5px]`}
+      >
         {type}
       </text>
       {desc.map((l, i) => (
-        <text key={i} x={0} y={y + 28 + title.length * 16 + 12 + i * 13 + (n.kind === "database" ? 14 : 0)} textAnchor="middle" className={`${st.sub} text-[10.5px]`}>
+        <text
+          key={i}
+          x={0}
+          y={y + 28 + title.length * 16 + 12 + i * 13 + (n.kind === "database" ? 14 : 0)}
+          textAnchor="middle"
+          className={`${st.sub} text-[10.5px]`}
+        >
           {l}
         </text>
       ))}

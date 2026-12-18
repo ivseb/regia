@@ -173,7 +173,8 @@ export default {
   "crisi.problem.status.merged": "unita",
   "crisi.problem.status.closed": "chiusa",
   "crisi.problem.status.draft": "bozza",
-  "crisi.problem.workHint": "Il lavoro nasce nello spazio del team e resta collegato a {app}: lo si vede da entrambe le parti.",
+  "crisi.problem.workHint":
+    "Il lavoro nasce nello spazio del team e resta collegato a {app}: lo si vede da entrambe le parti.",
   "crisi.problem.fieldTitle": "Titolo",
   "crisi.problem.fieldBody": "Descrizione",
   "crisi.problem.fieldTeam": "Team",
@@ -181,7 +182,8 @@ export default {
   "crisi.problem.noTeam": "L'applicazione non ha un team titolare: scegline uno.",
   "crisi.problem.create": "Crea",
   "crisi.problem.cancel": "Annulla",
-  "crisi.problem.exceptionHint": "Il motivo parte da ciò che si sa già: completalo. L'eccezione passa dall'approvazione e il dato della vulnerabilità non cambia.",
+  "crisi.problem.exceptionHint":
+    "Il motivo parte da ciò che si sa già: completalo. L'eccezione passa dall'approvazione e il dato della vulnerabilità non cambia.",
   "crisi.problem.reason": "Motivazione",
   "crisi.problem.until": "Valida fino al",
   "crisi.problem.send": "Chiedi l'approvazione",

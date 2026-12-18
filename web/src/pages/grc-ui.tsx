@@ -4,7 +4,15 @@
 import { Link } from "@tanstack/react-router";
 import { useMe } from "../shell";
 import { date } from "../ui";
-import { EVIDENCE_STATUS, STATUS_NAMES, type Counts, type CoverageStatus, type EvidenceRef, type EvidenceStatus, type Scope } from "../grcApi";
+import {
+  EVIDENCE_STATUS,
+  STATUS_NAMES,
+  type Counts,
+  type CoverageStatus,
+  type EvidenceRef,
+  type EvidenceStatus,
+  type Scope,
+} from "../grcApi";
 import { tr } from "../i18n/core";
 
 const STATUS_STYLE: Record<CoverageStatus, { dot: string; text: string }> = {
@@ -49,14 +57,24 @@ export function CoverageBar({ c, wide }: { c: Counts; wide?: boolean }) {
       <div
         className="flex h-2 flex-1 gap-px bg-hair"
         role="img"
-        aria-label={tr("governance.grcui.coperti_parziali_senza_evidenza_senza", { covered: c.covered, partial: c.partial, no_evidence: c.no_evidence, no_control: c.no_control, applicable: c.applicable })}
+        aria-label={tr("governance.grcui.coperti_parziali_senza_evidenza_senza", {
+          covered: c.covered,
+          partial: c.partial,
+          no_evidence: c.no_evidence,
+          no_control: c.no_control,
+          applicable: c.applicable,
+        })}
       >
         {c.covered > 0 && <span className="cresce h-full bg-ok" style={{ width: w(c.covered) }} />}
         {c.partial > 0 && <span className="cresce h-full bg-muted" style={{ width: w(c.partial) }} />}
-        {c.no_evidence > 0 && <span className="cresce h-full bg-danger opacity-50" style={{ width: w(c.no_evidence) }} />}
+        {c.no_evidence > 0 && (
+          <span className="cresce h-full bg-danger opacity-50" style={{ width: w(c.no_evidence) }} />
+        )}
         {c.no_control > 0 && <span className="cresce h-full bg-danger" style={{ width: w(c.no_control) }} />}
       </div>
-      <span className="w-10 text-right font-mono text-[12.5px] font-semibold tabular">{c.applicable ? `${c.percent}%` : "—"}</span>
+      <span className="w-10 text-right font-mono text-[12.5px] font-semibold tabular">
+        {c.applicable ? `${c.percent}%` : "—"}
+      </span>
     </div>
   );
 }
@@ -64,7 +82,10 @@ export function CoverageBar({ c, wide }: { c: Counts; wide?: boolean }) {
 /** Sigla della normativa: l'arancio è riservato agli elementi normativi. */
 export function FrameworkTag({ k, title }: { k: string; title?: string }) {
   return (
-    <span className="inline-block border border-flag px-1 font-mono text-[10.5px] font-semibold text-flag uppercase" title={title}>
+    <span
+      className="inline-block border border-flag px-1 font-mono text-[10.5px] font-semibold text-flag uppercase"
+      title={title}
+    >
       {k}
     </span>
   );
@@ -79,12 +100,21 @@ export function scopeLabel(s: Scope): string {
 export function EvidenceLink({ e }: { e: EvidenceRef }) {
   return (
     <span className="inline-flex flex-wrap items-baseline gap-x-2">
-      <Link to="/e/$key" params={{ key: e.key }} search={{ scheda: "dettagli" }} className="font-mono text-[12px] font-medium">
+      <Link
+        to="/e/$key"
+        params={{ key: e.key }}
+        search={{ scheda: "dettagli" }}
+        className="font-mono text-[12px] font-medium"
+      >
         {e.key}
       </Link>
       <span className="min-w-0">{e.title}</span>
       <EvidenceMark status={e.status} />
-      {e.valid_until && <span className="text-[12px] text-muted tabular">{tr("governance.requirements.fino_al", { date: date(e.valid_until) })}</span>}
+      {e.valid_until && (
+        <span className="text-[12px] text-muted tabular">
+          {tr("governance.requirements.fino_al", { date: date(e.valid_until) })}
+        </span>
+      )}
     </span>
   );
 }

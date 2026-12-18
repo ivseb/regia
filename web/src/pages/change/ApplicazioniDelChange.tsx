@@ -24,7 +24,7 @@ export function ApplicazioniDelChange({ c, refKey }: { c: ChangeView; refKey: st
       qc.setQueryData(["change", refKey], v);
       void qc.invalidateQueries({ queryKey: ["element", refKey] });
       void qc.invalidateQueries({ queryKey: ["change-calendar"] });
-      for(const key of ["change-register","inbox","cab-file"])void qc.invalidateQueries({queryKey:[key]});
+      for (const key of ["change-register", "inbox", "cab-file"]) void qc.invalidateQueries({ queryKey: [key] });
       setPick("");
       setRemoving(null);
     },
@@ -36,17 +36,30 @@ export function ApplicazioniDelChange({ c, refKey }: { c: ChangeView; refKey: st
   return (
     <section className="flex flex-col gap-2" aria-label={t("change.apps.titolo")} data-testid="change-applicazioni">
       <SectionTitle>{t("change.apps.titolo")}</SectionTitle>
-      {canEdit && c.scope?.revision && !c.scope.review && (c.authorization || c.state==="In autorizzazione") ? <p className="m-0 text-flag text-sm">{t("scala.scope.warn")}</p> : null}
+      {canEdit && c.scope?.revision && !c.scope.review && (c.authorization || c.state === "In autorizzazione") ? (
+        <p className="m-0 text-flag text-sm">{t("scala.scope.warn")}</p>
+      ) : null}
       {apps.length === 0 ? (
         <p className="m-0 text-[13px] text-muted">{t("change.apps.nessuna")}</p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
           {apps.map((a) => (
             <li key={a.key} className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="change-applicazione">
-              <Link to="/e/$key" params={{ key: a.key }} className="touch-44 max-md:inline-flex max-md:items-center font-mono">{a.code || a.key}</Link>
+              <Link
+                to="/e/$key"
+                params={{ key: a.key }}
+                className="touch-44 max-md:inline-flex max-md:items-center font-mono"
+              >
+                {a.code || a.key}
+              </Link>
               <span className="min-w-0 break-words">{a.title}</span>
               {canEdit && removing !== a.key && (
-                <button type="button" className="touch-44 text-[12.5px] text-muted underline" aria-label={t("change.apps.togliAria", { name: a.title })} onClick={() => setRemoving(a.key)}>
+                <button
+                  type="button"
+                  className="touch-44 text-[12.5px] text-muted underline"
+                  aria-label={t("change.apps.togliAria", { name: a.title })}
+                  onClick={() => setRemoving(a.key)}
+                >
                   {t("change.apps.togli")}
                 </button>
               )}
@@ -55,12 +68,28 @@ export function ApplicazioniDelChange({ c, refKey }: { c: ChangeView; refKey: st
         </ul>
       )}
       {target && (
-        <div role="alertdialog" aria-labelledby="togli-app-titolo" className="flex max-w-2xl flex-col gap-2 border-l-[3px] border-flag pl-3" data-testid="conferma-togli-applicazione">
-          <p id="togli-app-titolo" className="m-0 font-semibold">{t("change.apps.confermaTitolo", { name: target.title })}</p>
+        <div
+          role="alertdialog"
+          aria-labelledby="togli-app-titolo"
+          className="flex max-w-2xl flex-col gap-2 border-l-[3px] border-flag pl-3"
+          data-testid="conferma-togli-applicazione"
+        >
+          <p id="togli-app-titolo" className="m-0 font-semibold">
+            {t("change.apps.confermaTitolo", { name: target.title })}
+          </p>
           <p className="m-0 text-[13px] text-muted">{t("change.apps.confermaTesto")}</p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn btn-primary touch-44" disabled={save.isPending} onClick={() => save.mutate({ remove: [target.key] })}>{t("change.apps.confermaSi")}</button>
-            <button type="button" className="btn touch-44" onClick={() => setRemoving(null)}>{t("change.apps.annulla")}</button>
+            <button
+              type="button"
+              className="btn btn-primary touch-44"
+              disabled={save.isPending}
+              onClick={() => save.mutate({ remove: [target.key] })}
+            >
+              {t("change.apps.confermaSi")}
+            </button>
+            <button type="button" className="btn touch-44" onClick={() => setRemoving(null)}>
+              {t("change.apps.annulla")}
+            </button>
           </div>
         </div>
       )}
@@ -84,7 +113,13 @@ export function ApplicazioniDelChange({ c, refKey }: { c: ChangeView; refKey: st
       {showRequest && (
         <div className="flex flex-col gap-1 pt-1" data-testid="change-richiesta">
           <span className="label">{t("change.richiesta.titolo")}</span>
-          <ChangeRequestLink number={c.number} request={c.request ? { key: c.request.key, title: c.request.title } : null} canLink={!!c.can_link_request} emptyText={t("change.richiesta.nessuna")} className="text-[13px]" />
+          <ChangeRequestLink
+            number={c.number}
+            request={c.request ? { key: c.request.key, title: c.request.title } : null}
+            canLink={!!c.can_link_request}
+            emptyText={t("change.richiesta.nessuna")}
+            className="text-[13px]"
+          />
         </div>
       )}
     </section>

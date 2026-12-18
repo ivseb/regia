@@ -15,17 +15,65 @@ export type Sev = "critical" | "high" | "medium" | "low";
 export type Crit = "critical" | "high" | "medium" | "low" | "none";
 export const SEVERITIES: Sev[] = ["critical", "high", "medium", "low"];
 export const CRITICALITIES: Crit[] = ["critical", "high", "medium", "low", "none"];
-export const SEV_NAME: Record<string, string> = { get critical() { return tr("governance.vulnapi.critica"); }, get high() { return tr("governance.vulnapi.alta"); }, get medium() { return tr("governance.vulnapi.media"); }, get low() { return tr("governance.vulnapi.bassa"); }, get info() { return tr("governance.vulnapi.info"); } };
-export const CRIT_NAME: Record<Crit, string> = { get critical() { return critLabel("critical", tr("governance.vulnapi.critica")); }, get high() { return critLabel("high", tr("governance.vulnapi.alta")); }, get medium() { return critLabel("medium", tr("governance.vulnapi.media")); }, get low() { return critLabel("low", tr("governance.vulnapi.bassa")); }, get none() { return tr("governance.vulnapi.non_classificata"); } };
+export const SEV_NAME: Record<string, string> = {
+  get critical() {
+    return tr("governance.vulnapi.critica");
+  },
+  get high() {
+    return tr("governance.vulnapi.alta");
+  },
+  get medium() {
+    return tr("governance.vulnapi.media");
+  },
+  get low() {
+    return tr("governance.vulnapi.bassa");
+  },
+  get info() {
+    return tr("governance.vulnapi.info");
+  },
+};
+export const CRIT_NAME: Record<Crit, string> = {
+  get critical() {
+    return critLabel("critical", tr("governance.vulnapi.critica"));
+  },
+  get high() {
+    return critLabel("high", tr("governance.vulnapi.alta"));
+  },
+  get medium() {
+    return critLabel("medium", tr("governance.vulnapi.media"));
+  },
+  get low() {
+    return critLabel("low", tr("governance.vulnapi.bassa"));
+  },
+  get none() {
+    return tr("governance.vulnapi.non_classificata");
+  },
+};
 export const STAGE_NAME: Record<string, string> = {
-  get open() { return tr("governance.vulnapi.aperta"); },
-  get taken() { return tr("governance.vulnerabilities.presa_in_carico"); },
-  get in_progress() { return tr("governance.vulnapi.in_correzione"); },
-  get exception() { return tr("governance.vulnapi.eccezione"); },
-  get resolved() { return tr("governance.vulnapi.risolta"); },
-  get closed() { return tr("governance.vulnapi.chiusa_automaticamente"); },
-  get false_positive() { return tr("governance.vulnapi.falso_positivo"); },
-  get not_affected() { return tr("vulnerabilita.stadio.not_affected"); },
+  get open() {
+    return tr("governance.vulnapi.aperta");
+  },
+  get taken() {
+    return tr("governance.vulnerabilities.presa_in_carico");
+  },
+  get in_progress() {
+    return tr("governance.vulnapi.in_correzione");
+  },
+  get exception() {
+    return tr("governance.vulnapi.eccezione");
+  },
+  get resolved() {
+    return tr("governance.vulnapi.risolta");
+  },
+  get closed() {
+    return tr("governance.vulnapi.chiusa_automaticamente");
+  },
+  get false_positive() {
+    return tr("governance.vulnapi.falso_positivo");
+  },
+  get not_affected() {
+    return tr("vulnerabilita.stadio.not_affected");
+  },
 };
 
 export type Esc = { name: string; days: number; to: string[] };
@@ -44,7 +92,10 @@ export type Policy = {
   default: boolean;
 };
 
-export type Rule = { when: { risk_lte?: number; risk_gt?: number }; steps: { approvers: { role?: string; body?: string; member?: string }[] }[] };
+export type Rule = {
+  when: { risk_lte?: number; risk_gt?: number };
+  steps: { approvers: { role?: string; body?: string; member?: string }[] }[];
+};
 export type IDName = { id: string; key?: string; name: string };
 export type Config = {
   policy: Policy;
@@ -60,7 +111,12 @@ export type Config = {
 
 export type PreviewCell = { severity: Sev; criticality: Crit; open: number; overdue: number; soon: number };
 export type Totals = { open: number; no_sla: number; overdue: number; soon: number };
-export type Preview = { cells: PreviewCell[]; proposed: Totals; current: Totals; apps: { key: string; name: string; overdue: number; now: number }[] };
+export type Preview = {
+  cells: PreviewCell[];
+  proposed: Totals;
+  current: Totals;
+  apps: { key: string; name: string; overdue: number; now: number }[];
+};
 
 export type Filters = {
   team?: string;
@@ -135,7 +191,14 @@ export type Item = {
   updates?: { ref: string; title: string; url: string | null; to: string }[];
 };
 
-export type VEvent = { at: string; kind: string; from: string | null; to: string | null; note: string; actor: string | null };
+export type VEvent = {
+  at: string;
+  kind: string;
+  from: string | null;
+  to: string | null;
+  note: string;
+  actor: string | null;
+};
 export type Exception = {
   id: string;
   key: string;
@@ -164,8 +227,28 @@ export type Exception = {
   max_renewals?: number | null;
   renewal_of?: string | null;
 };
-export type PlanStep = { id: string; ordinal: number; action: string; due: string; days_left: number; late: boolean; owner: string | null; done: boolean; note: string };
-export type Detail = Item & { event_page?: { total: number }; aliases: string[]; events: VEvent[]; exceptions: Exception[]; others: Item[]; phases?: Fasi; fixes?: FixItem[]; path?: DepPath | null; manual?: ManualInfo };
+export type PlanStep = {
+  id: string;
+  ordinal: number;
+  action: string;
+  due: string;
+  days_left: number;
+  late: boolean;
+  owner: string | null;
+  done: boolean;
+  note: string;
+};
+export type Detail = Item & {
+  event_page?: { total: number };
+  aliases: string[];
+  events: VEvent[];
+  exceptions: Exception[];
+  others: Item[];
+  phases?: Fasi;
+  fixes?: FixItem[];
+  path?: DepPath | null;
+  manual?: ManualInfo;
+};
 
 export type KPIs = {
   open: number;
@@ -292,8 +375,18 @@ export type Statement = {
   can_revoke: boolean;
 };
 export type Handoff = {
-  owner: string; backup: string; ticket: string; change: string; next: string; revision: number;
-  owner_name: string; backup_name: string; owner_active: boolean; backup_active: boolean; by: string; at: string;
+  owner: string;
+  backup: string;
+  ticket: string;
+  change: string;
+  next: string;
+  revision: number;
+  owner_name: string;
+  backup_name: string;
+  owner_active: boolean;
+  backup_active: boolean;
+  by: string;
+  at: string;
 };
 export type CVEDetail = Omit<CVERow, "statements"> & {
   statement_page?: { total: number };
@@ -315,8 +408,20 @@ export type CVEDetail = Omit<CVERow, "statements"> & {
   fixes: FixItem[];
   operations: OpItem[];
 };
-export type CVEFilters = Filters & { stage?: "" | "all" | "untriaged"; due?: "" | "overdue"; sort?: "" | "applications" | "age" | "epss" };
-export type StatementBody = { cve: string; package?: string; application?: string; status: string; justification?: string; note: string; until: string };
+export type CVEFilters = Filters & {
+  stage?: "" | "all" | "untriaged";
+  due?: "" | "overdue";
+  sort?: "" | "applications" | "age" | "epss";
+};
+export type StatementBody = {
+  cve: string;
+  package?: string;
+  application?: string;
+  status: string;
+  justification?: string;
+  note: string;
+  until: string;
+};
 export type StatementResult = { statement: Statement; applied: number; ended: number };
 
 // ---------------------------------------------------------------------
@@ -361,7 +466,13 @@ export type FixItem = {
 export type FixChange = { package: string; from: string; to: string; strategy: string; parent: string; layer: string };
 export type FixCheck = { name: string; before: string; after: string };
 export type FixReason = { level: Verdict; code: string; text: string };
-export type FixDecision = { member: string | null; decision: "approved" | "rejected"; level: string; note: string; at: string };
+export type FixDecision = {
+  member: string | null;
+  decision: "approved" | "rejected";
+  level: string;
+  note: string;
+  at: string;
+};
 export type FixStep = { at: string | null; kind: string; text: string; done: boolean };
 export type FixDetail = FixItem & {
   branch: string;
@@ -386,7 +497,15 @@ export type FixDetail = FixItem & {
   can_withdraw: boolean;
   clean: boolean;
 };
-export type FixStats = { total: number; green: number; yellow: number; red: number; withdrawn: number; pending: number; override_debts: number };
+export type FixStats = {
+  total: number;
+  green: number;
+  yellow: number;
+  red: number;
+  withdrawn: number;
+  pending: number;
+  override_debts: number;
+};
 export type OverrideDebt = {
   service: string;
   service_id: string;
@@ -407,8 +526,23 @@ export type FixPolicy = {
   approvers: "security" | "security_or_lead";
   red_two_people: boolean;
 };
-export type FixPolicyView = { policy: FixPolicy; default: boolean; can_configure: boolean; strategies: string[]; classes: string[]; criticalities: string[] };
-export type FixFilters = { status?: "" | "open" | "pending" | "withdrawn" | "all"; verdict?: string; application?: string; service?: string; q?: string; limit?: number; offset?: number };
+export type FixPolicyView = {
+  policy: FixPolicy;
+  default: boolean;
+  can_configure: boolean;
+  strategies: string[];
+  classes: string[];
+  criticalities: string[];
+};
+export type FixFilters = {
+  status?: "" | "open" | "pending" | "withdrawn" | "all";
+  verdict?: string;
+  application?: string;
+  service?: string;
+  q?: string;
+  limit?: number;
+  offset?: number;
+};
 
 // ---------------------------------------------------------------------
 // Azioni in blocco
@@ -418,7 +552,15 @@ export type DepPath = { kind: "direct" | "transitive" | "unknown"; via: string[]
 export type BulkBody = { ids: string[]; action: string; team?: string; assignee?: string; note?: string };
 /** reserved: quante, tra le saltate, chiude solo chi fa sicurezza o il referente del team owner. */
 export type BulkResult = { changed: number; skipped: number; notes: string[]; reserved?: number };
-export type ExceptionBody = { ids: string[]; reason: string; until: string; compensating?: string; risk?: string; kind?: "eccezione" | "piano_rimedio"; steps?: { action: string; due: string }[] };
+export type ExceptionBody = {
+  ids: string[];
+  reason: string;
+  until: string;
+  compensating?: string;
+  risk?: string;
+  kind?: "eccezione" | "piano_rimedio";
+  steps?: { action: string; due: string }[];
+};
 
 function qs(f: Record<string, string | number | boolean | undefined>): string {
   const p = new URLSearchParams();
@@ -432,37 +574,59 @@ function qs(f: Record<string, string | number | boolean | undefined>): string {
 
 export const vulnApi = {
   dashboard: (f: Filters) => call<Dashboard>("GET", `/devsecops/vuln/dashboard${qs(f)}`),
-  items: (f: Filters) => call<{ items: Item[]; total: number; distinct: number }>("GET", `/devsecops/vuln/items${qs(f)}`),
+  items: (f: Filters) =>
+    call<{ items: Item[]; total: number; distinct: number }>("GET", `/devsecops/vuln/items${qs(f)}`),
   item: (id: string, page: WindowParams) => call<Detail>("GET", `/devsecops/vuln/items/${q(id)}${qs(page)}`),
   bulk: (b: BulkBody) => call<BulkResult>("POST", "/devsecops/vuln/bulk", b),
-  exceptions: (status: string, page: WindowParams) => call<{ items: Exception[]; page: { total: number } }>("GET", `/devsecops/vuln/exceptions${qs({ status, ...page })}`),
+  exceptions: (status: string, page: WindowParams) =>
+    call<{ items: Exception[]; page: { total: number } }>(
+      "GET",
+      `/devsecops/vuln/exceptions${qs({ status, ...page })}`,
+    ),
   requestException: (b: ExceptionBody) => call<{ items: Exception[] }>("POST", "/devsecops/vuln/exceptions", b),
   setRisk: (id: string, risk: string) => call<Exception>("PATCH", `/devsecops/vuln/exceptions/${q(id)}`, { risk }),
-  revoke: (id: string, comment: string) => call<Exception>("POST", `/devsecops/vuln/exceptions/${q(id)}/revoke`, { comment }),
+  revoke: (id: string, comment: string) =>
+    call<Exception>("POST", `/devsecops/vuln/exceptions/${q(id)}/revoke`, { comment }),
   risks: (text = "") => call<{ items: IDName[] }>("GET", `/devsecops/vuln/risks?q=${q(text)}`),
   config: () => call<Config>("GET", "/devsecops/vuln/config"),
   cves: (f: CVEFilters) => call<{ items: CVERow[]; total: number }>("GET", `/devsecops/vuln/cves${qs(f)}`),
-  cve: (cve: string, f: Filters & { search?: string; rows?: boolean } = {}) => call<CVEDetail>("GET", `/devsecops/vuln/cves/${q(cve)}${qs(f)}`),
-  statements: (state: string, page: WindowParams & { search?: string }, cve = "") => call<{ items: Statement[]; page: { total: number } }>("GET", `/devsecops/vuln/statements${qs({ state, ...page, cve, related: !!cve })}`),
+  cve: (cve: string, f: Filters & { search?: string; rows?: boolean } = {}) =>
+    call<CVEDetail>("GET", `/devsecops/vuln/cves/${q(cve)}${qs(f)}`),
+  statements: (state: string, page: WindowParams & { search?: string }, cve = "") =>
+    call<{ items: Statement[]; page: { total: number } }>(
+      "GET",
+      `/devsecops/vuln/statements${qs({ state, ...page, cve, related: !!cve })}`,
+    ),
   createStatement: (b: StatementBody) => call<StatementResult>("POST", "/devsecops/vuln/statements", b),
-  revokeStatement: (id: string, note: string) => call<StatementResult>("POST", `/devsecops/vuln/statements/${q(id)}/revoke`, { note }),
+  revokeStatement: (id: string, note: string) =>
+    call<StatementResult>("POST", `/devsecops/vuln/statements/${q(id)}/revoke`, { note }),
   fixes: (f: FixFilters) => call<{ items: FixItem[]; total: number }>("GET", `/devsecops/vuln/fixes${qs(f)}`),
   fix: (id: string) => call<FixDetail>("GET", `/devsecops/vuln/fixes/${q(id)}`),
-  decideFix: (id: string, decision: "approved" | "rejected", note: string) => call<FixDetail>("POST", `/devsecops/vuln/fixes/${q(id)}/decision`, { decision, note }),
-  withdrawFix: (id: string, note: string) => call<FixDetail>("POST", `/devsecops/vuln/fixes/${q(id)}/withdraw`, { note }),
-  overrideDebts: (page: WindowParams & { search: string }) => call<{ items: OverrideDebt[]; page: { total: number } }>("GET", `/devsecops/vuln/override-debts${qs({ ...page })}`),
+  decideFix: (id: string, decision: "approved" | "rejected", note: string) =>
+    call<FixDetail>("POST", `/devsecops/vuln/fixes/${q(id)}/decision`, { decision, note }),
+  withdrawFix: (id: string, note: string) =>
+    call<FixDetail>("POST", `/devsecops/vuln/fixes/${q(id)}/withdraw`, { note }),
+  overrideDebts: (page: WindowParams & { search: string }) =>
+    call<{ items: OverrideDebt[]; page: { total: number } }>("GET", `/devsecops/vuln/override-debts${qs({ ...page })}`),
   fixPolicy: () => call<FixPolicyView>("GET", "/devsecops/vuln/config/fix-policy"),
-  saveFixPolicy: (p: FixPolicy) => call<{ policy: FixPolicyView; recomputed: number }>("PUT", "/devsecops/vuln/config/fix-policy", p),
+  saveFixPolicy: (p: FixPolicy) =>
+    call<{ policy: FixPolicyView; recomputed: number }>("PUT", "/devsecops/vuln/config/fix-policy", p),
   savePolicy: (p: Policy) => call<{ policy: Policy; recomputed: number }>("PUT", "/devsecops/vuln/config/policy", p),
   previewPolicy: (p: Policy) => call<Preview>("POST", "/devsecops/vuln/config/policy/preview", p),
-  saveExceptionPolicy: (rules: Rule[]) => call<{ id: string; rules: Rule[] }>("PUT", "/devsecops/vuln/config/exception-policy", { rules }),
+  saveExceptionPolicy: (rules: Rule[]) =>
+    call<{ id: string; rules: Rule[] }>("PUT", "/devsecops/vuln/config/exception-policy", { rules }),
 };
 
 // ---------------------------------------------------------------------
 // Utilità condivise dalle due pagine
 
 /** Giorni effettivi di una casella con i fattori DORA ed esposizione (come il server: arrotondati, almeno 1). */
-export function effectiveDays(base: number | null, dora: boolean, exposed: boolean, p: Pick<Policy, "dora_percent" | "exposed_percent">): number | null {
+export function effectiveDays(
+  base: number | null,
+  dora: boolean,
+  exposed: boolean,
+  p: Pick<Policy, "dora_percent" | "exposed_percent">,
+): number | null {
   if (base == null) return null;
   const v = base * (dora ? p.dora_percent / 100 : 1) * (exposed ? p.exposed_percent / 100 : 1);
   return Math.max(1, Math.round(v));

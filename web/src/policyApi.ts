@@ -8,7 +8,17 @@ const q = encodeURIComponent;
 
 export type Mode = "off" | "warn" | "block";
 export const MODES: Mode[] = ["off", "warn", "block"];
-export const MODE_NAME: Record<Mode, string> = { get off() { return tr("governance.pipelinepolicy.spento"); }, get warn() { return tr("governance.pipelinepolicy.avviso"); }, get block() { return tr("governance.pipelinepolicy.blocca"); } };
+export const MODE_NAME: Record<Mode, string> = {
+  get off() {
+    return tr("governance.pipelinepolicy.spento");
+  },
+  get warn() {
+    return tr("governance.pipelinepolicy.avviso");
+  },
+  get block() {
+    return tr("governance.pipelinepolicy.blocca");
+  },
+};
 
 export type Control = { key: string; name: string; help?: string; aliases?: string[] };
 export type PolicyClass = {
@@ -27,7 +37,13 @@ export type PolicyDef = {
   classes: PolicyClass[];
   fallback: PolicyClass;
 };
-export type PolicyVersion = { version: number; note: string; created_at: string; created_by: string | null; definition?: PolicyDef };
+export type PolicyVersion = {
+  version: number;
+  note: string;
+  created_at: string;
+  created_by: string | null;
+  definition?: PolicyDef;
+};
 export type PolicyState = {
   configured: boolean;
   version: number;
@@ -40,29 +56,51 @@ export type PolicyState = {
 export type Change = { kind: string; text: string; stricter?: boolean };
 export type Status = "aderente" | "parziale" | "fuori_politica" | "non_in_pipeline";
 export const STATUS_NAME: Record<Status, string> = {
-  get aderente() { return tr("governance.policyapi.aderente"); },
-  get parziale() { return tr("governance.policyapi.parziale"); },
-  get fuori_politica() { return tr("governance.policyapi.fuori_politica"); },
-  get non_in_pipeline() { return tr("governance.policyapi.non_in_pipeline"); },
+  get aderente() {
+    return tr("governance.policyapi.aderente");
+  },
+  get parziale() {
+    return tr("governance.policyapi.parziale");
+  },
+  get fuori_politica() {
+    return tr("governance.policyapi.fuori_politica");
+  },
+  get non_in_pipeline() {
+    return tr("governance.policyapi.non_in_pipeline");
+  },
 };
 export type Counts = { total: number } & Record<Status, number>;
 export type Impact = {
-  review:{key:string;name:string;team:string;plans:number}[];
-  teams:number;
-  plans:number;
-  unowned:number;
+  review: { key: string; name: string; team: string; plans: number }[];
+  teams: number;
+  plans: number;
+  unowned: number;
   before_configured: boolean;
   before: { apps: Counts; services: Counts };
   after: { apps: Counts; services: Counts };
   changed_apps: number;
   changed_services: number;
   transitions: { from: string; to: string; apps: number; services: number }[];
-  items: { kind: "application" | "service"; id: string; key?: string; name: string; from: string; to: string; of?: string }[];
+  items: {
+    kind: "application" | "service";
+    id: string;
+    key?: string;
+    name: string;
+    from: string;
+    to: string;
+    of?: string;
+  }[];
   changes: Change[];
   problems: { path: string; message: string }[];
 };
 
-export type ControlState = { key: string; name: string; required: Mode; observed?: Mode; status: "ok" | "missing" | "weaker" | "na" };
+export type ControlState = {
+  key: string;
+  name: string;
+  required: Mode;
+  observed?: Mode;
+  status: "ok" | "missing" | "weaker" | "na";
+};
 export type ServiceAdherence = {
   id: string;
   name: string;
@@ -119,7 +157,12 @@ export type ObservedCheck = {
   family?: string;
   group?: string;
 };
-export type ObservedFamily = { key: string; outcome: "" | "passed" | "failed" | "skipped"; checks: number; artifact?: boolean };
+export type ObservedFamily = {
+  key: string;
+  outcome: "" | "passed" | "failed" | "skipped";
+  checks: number;
+  artifact?: boolean;
+};
 export type ObservedArtifact = { at: string; version: string; detail: string };
 export type ObservedService = {
   id: string;
@@ -135,7 +178,15 @@ export type ObservedService = {
   release: ObservedArtifact | null;
   families?: ObservedFamily[];
 };
-export type ObservedControl = { key: string; name: string; services: number; block: number; known: boolean; family?: string; group?: string };
+export type ObservedControl = {
+  key: string;
+  name: string;
+  services: number;
+  block: number;
+  known: boolean;
+  family?: string;
+  group?: string;
+};
 export type ObservedPipelines = {
   services: ObservedService[];
   controls: ObservedControl[];
@@ -154,7 +205,13 @@ export type ObservedPipelines = {
 /** Passaggio della politica precompilata dall'aderenza all'editor della politica (una volta sola). */
 export const PREFILL_KEY = "regia.politica.precompilata";
 
-export type ChecklistItem = { key: string; label: string; state: "ok" | "todo" | "info"; detail?: string; action?: string };
+export type ChecklistItem = {
+  key: string;
+  label: string;
+  state: "ok" | "todo" | "info";
+  detail?: string;
+  action?: string;
+};
 export type AdoptionPR = {
   id: string;
   application_id: string | null;
@@ -173,7 +230,13 @@ export type AdoptionPR = {
   synced_at: string | null;
   closed_at: string | null;
 };
-export type PipelineApp = { configured: boolean; version: number; application: AppAdherence; items: ChecklistItem[]; can_configure: boolean };
+export type PipelineApp = {
+  configured: boolean;
+  version: number;
+  application: AppAdherence;
+  items: ChecklistItem[];
+  can_configure: boolean;
+};
 export type PipelineView = {
   subject: { id: string; key: string; title: string; type: string };
   configured: boolean;
@@ -182,7 +245,16 @@ export type PipelineView = {
   can_configure: boolean;
 };
 
-export type Template = { key: string; name: string; description: string; uses: string; needs: string[]; controls: string[]; stack: string[]; default: boolean };
+export type Template = {
+  key: string;
+  name: string;
+  description: string;
+  uses: string;
+  needs: string[];
+  controls: string[];
+  stack: string[];
+  default: boolean;
+};
 export type AdoptionParam = { key: string; label: string; default?: string; options?: string[] };
 export type AdoptionSource = {
   integration_id: string | null;
@@ -196,7 +268,15 @@ export type AdoptionSource = {
   can_open_pr: boolean | null;
   can_open_pr_reason: string;
 };
-export type AdoptionRepo = { id: string; integration_id: string; full_name: string; default_branch: string; mapped: boolean; suggested: boolean; archived: boolean };
+export type AdoptionRepo = {
+  id: string;
+  integration_id: string;
+  full_name: string;
+  default_branch: string;
+  mapped: boolean;
+  suggested: boolean;
+  archived: boolean;
+};
 export type AdoptionOptions = { sources: AdoptionSource[]; repositories: AdoptionRepo[]; adoptions: AdoptionPR[] };
 export type AdoptionInput = {
   application_id: string;
@@ -207,7 +287,14 @@ export type AdoptionInput = {
   params?: Record<string, string>;
 };
 export type DiffLine = { op: " " | "+" | "-"; text: string };
-export type PreviewFile = { path: string; status: "new" | "changed" | "unchanged"; content: string; diff: DiffLine[]; added: number; removed: number };
+export type PreviewFile = {
+  path: string;
+  status: "new" | "changed" | "unchanged";
+  content: string;
+  diff: DiffLine[];
+  added: number;
+  removed: number;
+};
 export type AdoptionPreview = {
   application: string;
   class: string;
@@ -244,7 +331,13 @@ export type AdoptionSpec = {
     stack?: string[];
   }[];
 };
-export type ProfileItem = { id: string; key: string; name: string; version: number; definition: Record<string, unknown> };
+export type ProfileItem = {
+  id: string;
+  key: string;
+  name: string;
+  version: number;
+  definition: Record<string, unknown>;
+};
 
 /** Scarica un file prodotto da una richiesta POST (lo zip dei file di adozione). */
 async function download(path: string, body: unknown): Promise<{ blob: Blob; name: string }> {
@@ -264,16 +357,27 @@ async function download(path: string, body: unknown): Promise<{ blob: Blob; name
 
 export const polApi = {
   policy: () => call<PolicyState>("GET", "/devsecops/policy?summary=1"),
-  versions: (page: WindowParams) => call<{ items: PolicyVersion[]; page: { total: number } }>("GET", "/devsecops/policy/versions?" + historyQuery(page)),
+  versions: (page: WindowParams) =>
+    call<{ items: PolicyVersion[]; page: { total: number } }>(
+      "GET",
+      "/devsecops/policy/versions?" + historyQuery(page),
+    ),
   save: (definition: PolicyDef, note: string) => call<PolicyState>("PUT", "/devsecops/policy", { definition, note }),
   impact: (definition: PolicyDef) => call<Impact>("POST", "/devsecops/policy/impact", { definition }),
-  diff: (from: number, to: number) => call<{ changes: Change[] }>("GET", `/devsecops/policy/diff?from=${from}&to=${to}`),
+  diff: (from: number, to: number) =>
+    call<{ changes: Change[] }>("GET", `/devsecops/policy/diff?from=${from}&to=${to}`),
   version: (n: number) => call<PolicyVersion>("GET", `/devsecops/policy/versions/${n}`),
   adherence: () => call<Adherence>("GET", "/devsecops/adherence"),
-  pipeline: (ref: string) => call<{ pipeline: PipelineView; adoptions: Record<string, AdoptionPR[]> }>("GET", `/devsecops/elements/${q(ref)}/pipeline`),
+  pipeline: (ref: string) =>
+    call<{ pipeline: PipelineView; adoptions: Record<string, AdoptionPR[]> }>(
+      "GET",
+      `/devsecops/elements/${q(ref)}/pipeline`,
+    ),
   options: (appId: string) => call<AdoptionOptions>("GET", `/devsecops/applications/${q(appId)}/adoption`),
-  syncAdoptions: (appId: string) => call<{ checked: number; adoptions: AdoptionPR[] }>("POST", `/devsecops/applications/${q(appId)}/adoption/sync`),
-  repositories: (text: string) => call<{ items: AdoptionRepo[] }>("GET", `/devsecops/adoption/repositories?q=${q(text)}`),
+  syncAdoptions: (appId: string) =>
+    call<{ checked: number; adoptions: AdoptionPR[] }>("POST", `/devsecops/applications/${q(appId)}/adoption/sync`),
+  repositories: (text: string) =>
+    call<{ items: AdoptionRepo[] }>("GET", `/devsecops/adoption/repositories?q=${q(text)}`),
   preview: (in_: AdoptionInput) => call<AdoptionPreview>("POST", "/devsecops/adoption/preview", in_),
   openPR: (in_: AdoptionInput) => call<AdoptionPR>("POST", "/devsecops/adoption/pull-request", in_),
   download: (in_: AdoptionInput) => download("/devsecops/adoption/download", in_),

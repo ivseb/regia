@@ -3,7 +3,14 @@
 import { call } from "./api";
 
 /** Condizione di una regola. Importi in centesimi; il rischio è un punteggio; `if` è la condizione libera sui dati dell'elemento. */
-export type When = { amount_lte?: number; amount_gt?: number; driver?: string; risk_lte?: number; risk_gt?: number; if?: string };
+export type When = {
+  amount_lte?: number;
+  amount_gt?: number;
+  driver?: string;
+  risk_lte?: number;
+  risk_gt?: number;
+  if?: string;
+};
 /** Un approvatore: ruolo sull'oggetto, organo di governance (il suo id o, nelle politiche di prima, il tipo), gruppo (K9) o persona precisa. */
 export type Approver = { role?: string; body?: string; member?: string; group?: string };
 /** «all»: devono firmare tutti; «any»: ne basta uno (K1). Senza scelta vale «tutti». */
@@ -63,7 +70,19 @@ export type PolicyDetail = PolicySummary & {
   phases: string[];
 };
 
-export type ChangeCode = "rule_added" | "rule_removed" | "threshold_changed" | "steps_changed" | "outcome_changed" | "open_requests" | "none" | "due_days_changed" | "role_missing_open" | "step_without_people" | "step_mode_changed" | "step_independence_changed";
+export type ChangeCode =
+  | "rule_added"
+  | "rule_removed"
+  | "threshold_changed"
+  | "steps_changed"
+  | "outcome_changed"
+  | "open_requests"
+  | "none"
+  | "due_days_changed"
+  | "role_missing_open"
+  | "step_without_people"
+  | "step_mode_changed"
+  | "step_independence_changed";
 export type PolicyChange = { code: ChangeCode; params?: Record<string, unknown> };
 export type PolicyPreview = { changes: PolicyChange[]; open_requests: number; version: number };
 
@@ -91,7 +110,11 @@ export const chiApprovaApi = {
   preview: (id: string, rules: Rules) => call<PolicyPreview>("POST", `/approval-policies/${id}/preview`, { rules }),
   /** `restoredFrom`: la versione da cui si è partiti con «Torna a questa versione» (finisce nell'audit). */
   save: (id: string, version: number, rules: Rules, restoredFrom?: number) =>
-    call<PolicyDetail>("PUT", `/approval-policies/${id}`, { version, rules, ...(restoredFrom ? { restored_from_version: restoredFrom } : {}) }),
+    call<PolicyDetail>("PUT", `/approval-policies/${id}`, {
+      version,
+      rules,
+      ...(restoredFrom ? { restored_from_version: restoredFrom } : {}),
+    }),
   create: (stage: string, rules: Rules) => call<PolicyDetail>("POST", "/approval-policies", { stage, rules }),
   approvers: () => call<{ roles: Choice[]; bodies: Choice[]; groups: Choice[] }>("GET", "/approval-policies/approvers"),
 };

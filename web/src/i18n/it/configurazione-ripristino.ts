@@ -6,11 +6,14 @@ export default {
   // --- Processi: «Riporta la vN in bozza»
   "configurazione.torna.processo.button": "Riporta la v{version} in bozza",
   "configurazione.torna.processo.title": "Riporta la v{version} in bozza",
-  "configurazione.torna.processo.intro": "La definizione della v{version} viene copiata nella bozza. Per chi lavora sulle richieste non cambia niente finché non pubblichi.",
+  "configurazione.torna.processo.intro":
+    "La definizione della v{version} viene copiata nella bozza. Per chi lavora sulle richieste non cambia niente finché non pubblichi.",
   "configurazione.torna.processo.cosaCambia": "Cosa cambia rispetto alla v{current} pubblicata",
-  "configurazione.torna.processo.nessunaPubblicata": "Non c'è una versione pubblicata: la bozza avrà il contenuto della v{version}.",
+  "configurazione.torna.processo.nessunaPubblicata":
+    "Non c'è una versione pubblicata: la bozza avrà il contenuto della v{version}.",
   "configurazione.torna.processo.uguale": "La v{version} è uguale a quella pubblicata: nella bozza non cambia niente.",
-  "configurazione.torna.processo.sostituisce": "C'è già una bozza aperta (v{draft}). Se riporti la v{version}, la bozza di prima viene sostituita e il lavoro non pubblicato va perso.",
+  "configurazione.torna.processo.sostituisce":
+    "C'è già una bozza aperta (v{draft}). Se riporti la v{version}, la bozza di prima viene sostituita e il lavoro non pubblicato va perso.",
   "configurazione.torna.processo.confermaSostituzione": "Ho capito: sostituisci la bozza aperta",
   "configurazione.torna.processo.conferma": "Riporta in bozza",
   "configurazione.torna.processo.annulla": "Annulla",
@@ -18,7 +21,8 @@ export default {
   "configurazione.torna.processo.fatto": "Fatto: la v{version} è nella bozza. Rivedila e pubblicala quando vuoi.",
   // --- «Chi approva»: «Torna a questa versione»
   "configurazione.torna.politica.button": "Torna a questa versione",
-  "configurazione.torna.politica.caricata": "Le regole della versione {n} sono nella modifica. Controlla «Cosa cambia» e pubblica: si crea una versione nuova e lo storico resta com'è.",
+  "configurazione.torna.politica.caricata":
+    "Le regole della versione {n} sono nella modifica. Controlla «Cosa cambia» e pubblica: si crea una versione nuova e lo storico resta com'è.",
   // --- Impostazioni senza versioni: «Ripristina questi valori»
   "configurazione.ripristino.button": "Ripristina questi valori",
   "configurazione.ripristino.title": "Ripristina i valori di prima",
@@ -36,7 +40,8 @@ export default {
   "configurazione.ripristino.annulla": "Annulla",
   "configurazione.ripristino.caricamento": "Controllo cosa cambia…",
   "configurazione.ripristino.fatto": "Fatto: i valori sono tornati quelli di prima.",
-  "configurazione.ripristino.proposta": "La modifica è sensibile: il ripristino è una proposta e va in vigore quando un secondo responsabile la approva.",
+  "configurazione.ripristino.proposta":
+    "La modifica è sensibile: il ripristino è una proposta e va in vigore quando un secondo responsabile la approva.",
   "configurazione.ripristino.propostaLink": "Vedi la proposta",
   "configurazione.ripristino.vuoto": "(vuoto)",
   "configurazione.ripristino.si": "Sì",

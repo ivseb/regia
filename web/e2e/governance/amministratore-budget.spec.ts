@@ -2,16 +2,32 @@
 // in Finanza appena inviato, sulla richiesta e in «Da fare». È d'ufficio: serve la motivazione e resta scritto.
 // Per chi non amministra la separazione resta: vede chi decide e non ha comandi.
 import { test, expect, type Page } from "@playwright/test";
-import { advance, apiAs, call, expectNoHorizontalScroll, login, mostraTutteDaFare, newRequest, uniq } from "../fixtures";
+import {
+  advance,
+  apiAs,
+  call,
+  expectNoHorizontalScroll,
+  login,
+  mostraTutteDaFare,
+  newRequest,
+  uniq,
+} from "../fixtures";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 type Api = Parameters<typeof call>[0];
 
 /** Una richiesta dell'amministratore già stimata: qui lui è chi chiede e, se `sponsor`, anche l'unico che approva. */
 async function richiesta(req: Api, titolo: string, sponsor?: string | null) {
-  const r = await newRequest(req, uniq(titolo), sponsor === undefined ? {} : { extra: { sponsor_id: sponsor ?? undefined } });
+  const r = await newRequest(
+    req,
+    uniq(titolo),
+    sponsor === undefined ? {} : { extra: { sponsor_id: sponsor ?? undefined } },
+  );
   await advance(req, r.id, "Triage", "Valutazione");
-  await call(req, "PATCH", `/api/v1/demand/requests/${r.id}`, { estimate_low_cents: 2_000_000, estimate_high_cents: 3_000_000 });
+  await call(req, "PATCH", `/api/v1/demand/requests/${r.id}`, {
+    estimate_low_cents: 2_000_000,
+    estimate_high_cents: 3_000_000,
+  });
   return r;
 }
 
@@ -21,9 +37,15 @@ async function chiediBudget(page: Page, key: string) {
 }
 
 const stato = async (req: Api, key: string) =>
-  (await call<{ items: { status: string }[] }>(req, "GET", `/api/v1/finance/budgets?element=${key}&all=1`)).items.map((b) => b.status);
+  (await call<{ items: { status: string }[] }>(req, "GET", `/api/v1/finance/budgets?element=${key}&all=1`)).items.map(
+    (b) => b.status,
+  );
 
-test("l'amministratore chiede il budget e lo approva da Finanza, anche se chi decide è un altro", async ({ page, playwright, baseURL }) => {
+test("l'amministratore chiede il budget e lo approva da Finanza, anche se chi decide è un altro", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const { key } = await richiesta(req, "Budget chiesto dall'amministratore");
   await login(page, "admin");
@@ -45,7 +67,10 @@ test("l'amministratore chiede il budget e lo approva da Finanza, anche se chi de
   await page.goto(`/e/${key}`);
   const avviso = page.getByTestId("approvazione-di-altri");
   await expect(avviso).toContainText("aspetta Sponsor · Marta Ferri");
-  await avviso.getByRole("button", { name: "Decidi d'ufficio" }).or(avviso.getByRole("link", { name: "Decidi d'ufficio" })).click();
+  await avviso
+    .getByRole("button", { name: "Decidi d'ufficio" })
+    .or(avviso.getByRole("link", { name: "Decidi d'ufficio" }))
+    .click();
   await expect(page.getByRole("button", { name: "Approva d'ufficio" }).first()).toBeVisible();
 
   // Da Finanza si decide, con il perché. Anche sul telefono.
@@ -62,7 +87,11 @@ test("l'amministratore chiede il budget e lo approva da Finanza, anche se chi de
   await req.dispose();
 });
 
-test("l'amministratore è chi chiede e l'unico che approva: il budget è in «Da fare» e lo approva lì", async ({ page, playwright, baseURL }) => {
+test("l'amministratore è chi chiede e l'unico che approva: il budget è in «Da fare» e lo approva lì", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req, me } = await apiAs(playwright, baseURL!, "admin");
   const { key } = await richiesta(req, "Budget di cui decide chi lo chiede", me.active_tenant!.member_id);
   await login(page, "admin");
@@ -71,7 +100,11 @@ test("l'amministratore è chi chiede e l'unico che approva: il budget è in «Da
 
   await page.goto("/da-fare");
   await mostraTutteDaFare(page);
-  const voce = page.locator("li, article").filter({ hasText: key }).filter({ has: page.getByRole("button", { name: "Approva d'ufficio" }) }).last();
+  const voce = page
+    .locator("li, article")
+    .filter({ hasText: key })
+    .filter({ has: page.getByRole("button", { name: "Approva d'ufficio" }) })
+    .last();
   await expect(voce).toContainText("L'hai chiesta tu: la decidi d'ufficio, con una motivazione");
   await voce.getByRole("button", { name: "Approva d'ufficio" }).click();
   await voce.getByLabel("Perché decidi d'ufficio (resta nella storia)").fill("Sono anche lo sponsor della richiesta");
@@ -82,10 +115,16 @@ test("l'amministratore è chi chiede e l'unico che approva: il budget è in «Da
 
 test("manca lo sponsor: «Crea e invia» lo dice e porta ad assegnarlo", async ({ page, playwright, baseURL }) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const { key } = await newRequest(req, uniq("Budget senza sponsor"), { send: false, extra: { sponsor_id: undefined } });
+  const { key } = await newRequest(req, uniq("Budget senza sponsor"), {
+    send: false,
+    extra: { sponsor_id: undefined },
+  });
   await login(page, "admin");
   await page.goto(`/finanza?richiesta=${key}`);
-  await page.getByTestId("nuovo-budget").getByLabel(/^Importo/i).fill("1000");
+  await page
+    .getByTestId("nuovo-budget")
+    .getByLabel(/^Importo/i)
+    .fill("1000");
   await page.getByRole("button", { name: "Crea e invia in approvazione" }).click();
   await expect(page.getByRole("alert")).toContainText("manca «Sponsor»");
   await page.getByTestId("assegna-ruolo").click();

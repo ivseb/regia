@@ -19,12 +19,23 @@ export const profile = {
   level: ["basic", "company", "regulated"],
   access: ["local", "oidc", "scim", "mixed"],
 } as const;
-export type Plan = { [K in keyof typeof profile]: (typeof profile)[K][number] } & { step: number; modules: ModuleKey[] };
-export type LaunchDraft = { revision: number; plan: Plan; oidc: boolean; local: boolean; mail: boolean; https: boolean };
+export type Plan = { [K in keyof typeof profile]: (typeof profile)[K][number] } & {
+  step: number;
+  modules: ModuleKey[];
+};
+export type LaunchDraft = {
+  revision: number;
+  plan: Plan;
+  oidc: boolean;
+  local: boolean;
+  mail: boolean;
+  https: boolean;
+};
 
 export function suggest(p: Plan): ModuleKey[] {
   const items = new Set<ModuleKey>(p.sector === "tech" ? ["work", "knowledge", "devsecops"] : ["demand"]);
-  if (p.level !== "basic" || p.size !== "small") for (const k of ["projects", "work", "knowledge"] as const) items.add(k);
+  if (p.level !== "basic" || p.size !== "small")
+    for (const k of ["projects", "work", "knowledge"] as const) items.add(k);
   if (p.level === "regulated" || p.sector === "finance" || p.sector === "public") items.add("grc");
   if (p.level === "regulated")
     for (const k of ["demand", "projects", "architecture", "testing", "devsecops", "knowledge", "work"] as const)

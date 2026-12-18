@@ -2,7 +2,14 @@
 // internal/modules/projects/portale.go): ciò che la Panoramica del progetto già calcola, per chi segue la richiesta.
 import type { RAG } from "./reportApi";
 
-export type PortalPlanPhase = { id: string; name: string; ordinal: number; gate_enabled: boolean; gate_status: string; progress: number };
+export type PortalPlanPhase = {
+  id: string;
+  name: string;
+  ordinal: number;
+  gate_enabled: boolean;
+  gate_status: string;
+  progress: number;
+};
 
 export type PortalProject = {
   progress: {

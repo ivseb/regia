@@ -5,19 +5,46 @@
 import { test, expect } from "@playwright/test";
 import { apiAs, call, login, uniq } from "../fixtures";
 
-test("una versione solo pubblicata non risulta in nessun ambiente; una installata in due li mostra entrambi", async ({ page, playwright, baseURL }) => {
-  const tag = Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 5).padEnd(5, "x");
+test("una versione solo pubblicata non risulta in nessun ambiente; una installata in due li mostra entrambi", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const tag = Math.random()
+    .toString(36)
+    .replace(/[^a-z]/g, "")
+    .slice(0, 5)
+    .padEnd(5, "x");
   const ferma = { code: `PF${tag}`.toUpperCase(), name: uniq("Gestore"), svc: `gestore-${tag}`, key: "" };
   const gira = { code: `PG${tag}`.toUpperCase(), name: uniq("Cabina"), svc: `cabina-${tag}`, key: "" };
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  for (const a of [ferma, gira]) a.key = (await call<{ key: string }>(req, "POST", "/api/v1/architecture/applications", { name: a.name, code: a.code })).key;
-  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", { name: `CI ${tag}`, scopes: ["devsecops.write"] });
+  for (const a of [ferma, gira])
+    a.key = (
+      await call<{ key: string }>(req, "POST", "/api/v1/architecture/applications", { name: a.name, code: a.code })
+    ).key;
+  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", {
+    name: `CI ${tag}`,
+    scopes: ["devsecops.write"],
+  });
   const ci = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${token}` } });
   const ago = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString();
   const format = "regia.devsecops/v1";
-  for (const a of [ferma, gira]) await call(ci, "POST", "/api/v1/devsecops/releases", { format, service: { name: a.svc, application: a.code }, version: "0.1.0", at: ago(5) });
+  for (const a of [ferma, gira])
+    await call(ci, "POST", "/api/v1/devsecops/releases", {
+      format,
+      service: { name: a.svc, application: a.code },
+      version: "0.1.0",
+      at: ago(5),
+    });
   for (const environment of ["staging", "prod"])
-    await call(ci, "POST", "/api/v1/devsecops/deployments", { format, service: { name: gira.svc }, version: "0.1.0", environment, status: "succeeded", at: ago(3) });
+    await call(ci, "POST", "/api/v1/devsecops/deployments", {
+      format,
+      service: { name: gira.svc },
+      version: "0.1.0",
+      environment,
+      status: "succeeded",
+      at: ago(3),
+    });
 
   await login(page, "admin");
   for (const width of [1440, 375]) {
@@ -25,7 +52,8 @@ test("una versione solo pubblicata non risulta in nessun ambiente; una installat
 
     // --- Ambienti: quella che gira ha una casella per ambiente; quella ferma sta tra le non installate.
     await page.goto(`/devsecops/ambienti?app=${gira.key}`);
-    for (const env of ["staging", "prod"]) await expect(page.getByTestId(`cella-${gira.svc}-${env}`)).toContainText("0.1.0");
+    for (const env of ["staging", "prod"])
+      await expect(page.getByTestId(`cella-${gira.svc}-${env}`)).toContainText("0.1.0");
     await page.goto("/devsecops/ambienti");
     const ferme = page.getByTestId("non-installate");
     await expect(ferme).toContainText(`${ferma.svc} 0.1.0`);
@@ -44,7 +72,9 @@ test("una versione solo pubblicata non risulta in nessun ambiente; una installat
     await expect(row).toHaveCount(1);
     await expect(row).toContainText(/gira in .*(staging.*prod|prod.*staging)/);
     await page.screenshot({ path: `test-results/pubblicato-rilasci-${width}.png`, fullPage: true });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    ).toBeLessThanOrEqual(0);
   }
 
   // --- La pagina del rilascio dice che è pubblicata, non «in prod».

@@ -5,18 +5,33 @@ import { apiAs, call, login, uniq } from "../fixtures";
 
 test("più applicazioni di un asset escono con un solo change", async ({ page, playwright, baseURL }) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
-  const rnd = Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 5).padEnd(5, "x");
+  const rnd = Math.random()
+    .toString(36)
+    .replace(/[^a-z]/g, "")
+    .slice(0, 5)
+    .padEnd(5, "x");
   const asset = await call<{ id: string }>(admin.req, "POST", "/api/v1/architecture/assets", { name: uniq("Vendere") });
   const nomi = ["Cassa", "Magazzino", "Listini"].map((n) => `${n} ${rnd}`);
   const codici = ["CS", "MG", "LS"].map((c) => `${c}${rnd}`.toUpperCase());
   for (const [i, name] of nomi.entries()) {
-    const a = await call<{ id: string }>(admin.req, "POST", "/api/v1/architecture/applications", { name, code: codici[i] });
-    await admin.req.post(`/api/v1/architecture/assets/${asset.id}/components`, { data: { application_id: a.id, relation: "composed_of" }, headers: { Origin: baseURL! } });
+    const a = await call<{ id: string }>(admin.req, "POST", "/api/v1/architecture/applications", {
+      name,
+      code: codici[i],
+    });
+    await admin.req.post(`/api/v1/architecture/assets/${asset.id}/components`, {
+      data: { application_id: a.id, relation: "composed_of" },
+      headers: { Origin: baseURL! },
+    });
   }
   const assets = await call<{ items: { id: string; key: string }[] }>(admin.req, "GET", "/api/v1/architecture/assets");
   const key = assets.items.find((a) => a.id === asset.id)!.key;
   const push = (i: number, version: string) =>
-    call(admin.req, "POST", "/api/v1/devsecops/releases", { format: "regia.devsecops/v1", service: { name: `svc-${codici[i]!.toLowerCase()}`, application: codici[i] }, version, at: new Date().toISOString() });
+    call(admin.req, "POST", "/api/v1/devsecops/releases", {
+      format: "regia.devsecops/v1",
+      service: { name: `svc-${codici[i]!.toLowerCase()}`, application: codici[i] },
+      version,
+      at: new Date().toISOString(),
+    });
   await push(0, "2.0.0");
   const change = `CHG-${rnd}`.toUpperCase();
 

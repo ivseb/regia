@@ -19,7 +19,8 @@ export default {
   "profile.password": "Password",
   "profile.passwordOff": "disattivata: si entra solo con {name}",
   "profile.passwordEmergency": "resta per le emergenze",
-  "profile.noIdentity": "Nessuna identità {name} collegata: al primo accesso con {name} l'account si collega da solo, se l'email è la stessa e verificata.",
+  "profile.noIdentity":
+    "Nessuna identità {name} collegata: al primo accesso con {name} l'account si collega da solo, se l'email è la stessa e verificata.",
 
   "profile.memberType.standard": "membro",
   "profile.memberType.requester": "richiedente",
@@ -49,17 +50,20 @@ export default {
   "profile.perm.tenant.admin": "Amministrare l'organizzazione",
 
   "profile.language.title": "Lingua",
-  "profile.language.text": "La lingua dell'interfaccia vale per il tuo account in {tenant}. Date, numeri e importi seguono la stessa lingua.",
+  "profile.language.text":
+    "La lingua dell'interfaccia vale per il tuo account in {tenant}. Date, numeri e importi seguono la stessa lingua.",
   "profile.language.follow": "Come l'organizzazione · {name}",
   "profile.language.followBrowser": "Come il browser · {name}",
   "profile.language.followHint": "Segue la scelta dell'amministratore, anche quando cambia.",
   "profile.language.tenantTitle": "Lingua dell'organizzazione",
-  "profile.language.tenantText": "Lingua predefinita per chi lavora in {tenant} e non ha scelto altro nel proprio profilo. Senza una scelta vale la lingua del browser.",
+  "profile.language.tenantText":
+    "Lingua predefinita per chi lavora in {tenant} e non ha scelto altro nel proprio profilo. Senza una scelta vale la lingua del browser.",
   "profile.language.tenantLabel": "Lingua predefinita",
   "profile.language.tenantNone": "Nessuna (lingua del browser)",
 
   "profile.tokens.title": "Token API",
-  "profile.tokens.text": "Per script e integrazioni: {header}. Un token vale solo in {tenant}, con i tuoi permessi o una parte di essi, e smette di valere alla scadenza o alla revoca.",
+  "profile.tokens.text":
+    "Per script e integrazioni: {header}. Un token vale solo in {tenant}, con i tuoi permessi o una parte di essi, e smette di valere alla scadenza o alla revoca.",
   "profile.tokens.created": "Token «{name}» creato. Copialo ora: non sarà più visibile.",
   "profile.tokens.name": "Nome",
   "profile.tokens.namePlaceholder": "es. Report settimanale",
@@ -91,14 +95,16 @@ export default {
   "profile.font.public": "Neutro e istituzionale, nato per i servizi pubblici.",
 
   "profile.look.title": "Aspetto",
-  "profile.look.text": "Tema e font valgono per il tuo account, su ogni dispositivo. Chiaro, scuro o come il sistema si sceglie in fondo al menu e resta su questo browser.",
+  "profile.look.text":
+    "Tema e font valgono per il tuo account, su ogni dispositivo. Chiaro, scuro o come il sistema si sceglie in fondo al menu e resta su questo browser.",
   "profile.look.theme": "Tema",
   "profile.look.font": "Font",
   "profile.look.followOrg": "Come l'organizzazione · {name}",
   "profile.look.followDefault": "Predefinito · {name}",
   "profile.look.followHint": "Segue la scelta dell'amministratore, anche quando cambia.",
   "profile.look.fontWith": "con {mono}",
-  "profile.look.fontNote": "Ogni font ha il suo monospazio per ID e codici e le cifre tabellari per gli importi. Si scarica solo quello scelto.",
+  "profile.look.fontNote":
+    "Ogni font ha il suo monospazio per ID e codici e le cifre tabellari per gli importi. Si scarica solo quello scelto.",
   "profile.look.preview": "Anteprima",
   "profile.look.previewLabel": "Anteprima: {theme} {mode}, font {font}",
   "profile.look.light": "Chiaro",
@@ -107,7 +113,8 @@ export default {
   "profile.look.save": "Salva l'aspetto",
   "profile.look.saved": "Salvato: vale da subito, anche sugli altri dispositivi.",
   "profile.look.tenantTitle": "Aspetto dell'organizzazione",
-  "profile.look.tenantText": "Tema e font predefiniti per chi lavora in {tenant} e non ha scelto altro nel proprio profilo.",
+  "profile.look.tenantText":
+    "Tema e font predefiniti per chi lavora in {tenant} e non ha scelto altro nel proprio profilo.",
   "profile.look.tenantTheme": "Tema predefinito",
   "profile.look.tenantFont": "Font predefinito",
   "profile.look.product": "Prodotto ({name})",
@@ -138,7 +145,9 @@ export default {
   "profile.sample.approve": "Approva",
   "profile.sample.defer": "Rinvia",
   "profile.sample.reject": "Respingi",
-  "profile.look.simpleText": "Chiaro o scuro: scegli quello che ti riposa di più, oppure lascia che segua il tuo dispositivo.",
+  "profile.look.simpleText":
+    "Chiaro o scuro: scegli quello che ti riposa di più, oppure lascia che segua il tuo dispositivo.",
   "profile.more.title": "Altre impostazioni",
-  "profile.more.text": "Impostazioni avanzate: il nome tecnico del sistema di accesso, la wiki personale, temi e caratteri, le app collegate e i token. Per chiedere e seguire le richieste non servono.",
+  "profile.more.text":
+    "Impostazioni avanzate: il nome tecnico del sistema di accesso, la wiki personale, temi e caratteri, le app collegate e i token. Per chiedere e seguire le richieste non servono.",
 } satisfies Source;

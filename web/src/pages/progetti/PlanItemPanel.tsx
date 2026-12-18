@@ -17,7 +17,16 @@ import { useClaimName, useConflictText } from "./shared";
 import { ConfirmStep } from "./ConfirmStep";
 import { PartPanel } from "./ParteProgetto";
 import { PartAccounts, PartHeadline, PartRisks, PartTimeline } from "./ParteCruscotto";
-import { projectKeys, projectsApi, type Dep, type DepKind, type DeliveryMode, type ItemPatch, type PlanItemView, type ProgressEntry } from "../../projectsApi";
+import {
+  projectKeys,
+  projectsApi,
+  type Dep,
+  type DepKind,
+  type DeliveryMode,
+  type ItemPatch,
+  type PlanItemView,
+  type ProgressEntry,
+} from "../../projectsApi";
 
 const MODES: DeliveryMode[] = ["agile", "waterfall", "supplier"];
 const DEP_KINDS: DepKind[] = ["fs", "ss", "ff"];
@@ -34,7 +43,11 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
   const phase = useQuery({ queryKey: ["element", refKey], queryFn: () => api.element(refKey) }).data?.element.state;
   const q = useQuery({ queryKey: [...projectKeys.item(refKey), phase], queryFn: () => projectsApi.item(refKey) });
   const item = q.data;
-  const plan = useQuery({ queryKey: projectKeys.plan(item?.project.key ?? ""), queryFn: () => projectsApi.plan(item!.project.key), enabled: !!item });
+  const plan = useQuery({
+    queryKey: projectKeys.plan(item?.project.key ?? ""),
+    queryFn: () => projectsApi.plan(item!.project.key),
+    enabled: !!item,
+  });
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
@@ -87,16 +100,23 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
   const removeQuestion = [
     t("progetti.gestibili.remove.ask", { title: item.title }),
     activities.length > 0 && t("progetti.gestibili.remove.activities", { count: activities.length }),
-    (item.deps.length > 0 || siblings.some((x) => x.deps.some((d) => d.id === item.id))) && t("progetti.gestibili.remove.deps"),
+    (item.deps.length > 0 || siblings.some((x) => x.deps.some((d) => d.id === item.id))) &&
+      t("progetti.gestibili.remove.deps"),
     wp && item.epics.length > 0 && t("progetti.gestibili.remove.epics", { count: item.epics.length }),
     wp && (item.deliverables > 0 || !!item.supplier_id) && t("progetti.gestibili.remove.supplier"),
     item.in_baseline && t("progetti.gestibili.remove.baseline"),
     t("progetti.gestibili.remove.final"),
-  ].filter(Boolean).join(" ");
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
     <div className="flex max-w-[1000px] flex-col gap-8">
       {wp && aw && on("parte") && (
-        <p role="status" className="m-0 flex max-w-3xl flex-col gap-1 border-l-[3px] border-accent bg-sel/40 px-3 py-2" data-testid="wp-in-attesa">
+        <p
+          role="status"
+          className="m-0 flex max-w-3xl flex-col gap-1 border-l-[3px] border-accent bg-sel/40 px-3 py-2"
+          data-testid="wp-in-attesa"
+        >
           <span className="font-semibold">
             {who && aw.team
               ? t("ondata.compiti.c.wp.awaitingWhoTeam", { who, team: aw.team })
@@ -117,100 +137,194 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
       {wp && view === "piano" && (
         <section className="flex flex-col" aria-label={t("progetti.cruscotto.dates.title")}>
           <SectionTitle>{t("progetti.cruscotto.dates.title")}</SectionTitle>
-          {!item.start && !item.end && <p className="m-0 mb-1 max-w-3xl text-[12.5px] text-muted">{t("progetti.cruscotto.time.noDates")}</p>}
+          {!item.start && !item.end && (
+            <p className="m-0 mb-1 max-w-3xl text-[12.5px] text-muted">{t("progetti.cruscotto.time.noDates")}</p>
+          )}
           <DatesRow item={item} busy={busy} onSave={(a, b) => run(() => projectsApi.schedule(item.id, a, b))} />
           {canEdit && item.in_baseline && (
             <p className="m-0 mt-2 max-w-3xl text-[12.5px] text-muted" data-testid="parte-variazione">
               {t("progetti.cruscotto.change.hint")}{" "}
-              <Link to="/e/$key" params={{ key: item.project.key }} search={{ scheda: "piano" }} className="text-accent">{t("progetti.cruscotto.change.go")}</Link>
+              <Link
+                to="/e/$key"
+                params={{ key: item.project.key }}
+                search={{ scheda: "piano" }}
+                className="text-accent"
+              >
+                {t("progetti.cruscotto.change.go")}
+              </Link>
             </p>
           )}
         </section>
       )}
-      {on("dati") && <section className="flex flex-col" aria-label={t("progetti.voci.project")}>
-        <Row label={t("progetti.voci.project")}>
-          <Link to="/e/$key" params={{ key: item.project.key }} className="text-accent no-underline hover:underline">
-            {item.project.key} · {item.project.title}
-          </Link>
-        </Row>
-        {/* Niente righe vuote: senza valore, la riga c'è solo per chi può compilarla. */}
-        {(canEdit || item.phase || !wp) && <Row label={t("progetti.voci.phase")}>
-          {canEdit ? (
-            <Select className="field w-full sm:w-72" aria-label={t("progetti.voci.phase")} disabled={busy} value={item.phase_id ?? ""} onChange={(e) => patch({ phase_id: e.target.value })}>
-              <option value="">{t("progetti.voci.noPhase")}</option>
-              {phases.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </Select>
-          ) : (
-            <span>{item.phase ?? t("progetti.voci.noPhase")}</span>
+      {on("dati") && (
+        <section className="flex flex-col" aria-label={t("progetti.voci.project")}>
+          <Row label={t("progetti.voci.project")}>
+            <Link to="/e/$key" params={{ key: item.project.key }} className="text-accent no-underline hover:underline">
+              {item.project.key} · {item.project.title}
+            </Link>
+          </Row>
+          {/* Niente righe vuote: senza valore, la riga c'è solo per chi può compilarla. */}
+          {(canEdit || item.phase || !wp) && (
+            <Row label={t("progetti.voci.phase")}>
+              {canEdit ? (
+                <Select
+                  className="field w-full sm:w-72"
+                  aria-label={t("progetti.voci.phase")}
+                  disabled={busy}
+                  value={item.phase_id ?? ""}
+                  onChange={(e) => patch({ phase_id: e.target.value })}
+                >
+                  <option value="">{t("progetti.voci.noPhase")}</option>
+                  {phases.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </Select>
+              ) : (
+                <span>{item.phase ?? t("progetti.voci.noPhase")}</span>
+              )}
+            </Row>
           )}
-        </Row>}
-        {wp && (
-          <>
-            <Row label={t("progetti.voci.deliveryMode")}>
-              <div role="radiogroup" aria-label={t("progetti.voci.deliveryMode")} className="flex flex-wrap gap-1.5">
-                {MODES.map((m) => (
-                  <button key={m} type="button" role="radio" aria-checked={item.delivery_mode === m} disabled={!canEdit || busy || (!!lock && item.delivery_mode !== m)}
-                    className={`btn touch-44 ${item.delivery_mode === m ? "btn-primary" : ""}`}
-                    onClick={() => item.delivery_mode !== m && patch({ delivery_mode: m })}>
-                    {t(`progetti.voci.mode.${m}`)}
-                  </button>
-                ))}
-              </div>
-              {lock && <p className="m-0 mt-1 text-[12.5px] text-muted" data-testid="modo-bloccato">{t(lock === "epic" ? "accordatura.b.mode.lockedEpic" : "accordatura.b.mode.lockedActivities")}</p>}
-            </Row>
-            <Row label={t("progetti.voci.team")}>
-              <Entity kind="team" label={t("progetti.voci.team")} id={item.team_id} name={item.team} canEdit={canEdit} busy={busy} onPick={(v) => patch({ team_id: v })} />
-            </Row>
-            {(canEdit || item.application_id) && <Row label={t("progetti.voci.application")}>
-              <Entity kind="application" label={t("progetti.voci.application")} id={item.application_id} name={item.application} canEdit={canEdit} busy={busy} onPick={(v) => patch({ application_id: v })} />
-            </Row>}
-            {(canEdit || item.supplier_id) && <Row label={t("progetti.voci.supplier")}>
-              <span className="block" data-rimedio="supplier">
-                <Entity kind="supplier" label={t("progetti.voci.supplier")} id={item.supplier_id} name={item.supplier} canEdit={canEdit} busy={busy} onPick={(v) => patch({ supplier_id: v })} />
+          {wp && (
+            <>
+              <Row label={t("progetti.voci.deliveryMode")}>
+                <div role="radiogroup" aria-label={t("progetti.voci.deliveryMode")} className="flex flex-wrap gap-1.5">
+                  {MODES.map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      role="radio"
+                      aria-checked={item.delivery_mode === m}
+                      disabled={!canEdit || busy || (!!lock && item.delivery_mode !== m)}
+                      className={`btn touch-44 ${item.delivery_mode === m ? "btn-primary" : ""}`}
+                      onClick={() => item.delivery_mode !== m && patch({ delivery_mode: m })}
+                    >
+                      {t(`progetti.voci.mode.${m}`)}
+                    </button>
+                  ))}
+                </div>
+                {lock && (
+                  <p className="m-0 mt-1 text-[12.5px] text-muted" data-testid="modo-bloccato">
+                    {t(lock === "epic" ? "accordatura.b.mode.lockedEpic" : "accordatura.b.mode.lockedActivities")}
+                  </p>
+                )}
+              </Row>
+              <Row label={t("progetti.voci.team")}>
+                <Entity
+                  kind="team"
+                  label={t("progetti.voci.team")}
+                  id={item.team_id}
+                  name={item.team}
+                  canEdit={canEdit}
+                  busy={busy}
+                  onPick={(v) => patch({ team_id: v })}
+                />
+              </Row>
+              {(canEdit || item.application_id) && (
+                <Row label={t("progetti.voci.application")}>
+                  <Entity
+                    kind="application"
+                    label={t("progetti.voci.application")}
+                    id={item.application_id}
+                    name={item.application}
+                    canEdit={canEdit}
+                    busy={busy}
+                    onPick={(v) => patch({ application_id: v })}
+                  />
+                </Row>
+              )}
+              {(canEdit || item.supplier_id) && (
+                <Row label={t("progetti.voci.supplier")}>
+                  <span className="block" data-rimedio="supplier">
+                    <Entity
+                      kind="supplier"
+                      label={t("progetti.voci.supplier")}
+                      id={item.supplier_id}
+                      name={item.supplier}
+                      canEdit={canEdit}
+                      busy={busy}
+                      onPick={(v) => patch({ supplier_id: v })}
+                    />
+                  </span>
+                </Row>
+              )}
+            </>
+          )}
+          {item.kind !== "milestone" && (canEdit || item.assignee_id || !wp) && (
+            <Row label={t("progetti.gestibili.assignee")}>
+              <span className="block" data-testid="voce-responsabile">
+                <Entity
+                  kind="member"
+                  label={t("progetti.gestibili.assignee")}
+                  id={item.assignee_id}
+                  name={item.assignee}
+                  canEdit={canEdit}
+                  busy={busy}
+                  onPick={(v) => patch({ assignee_id: v })}
+                />
               </span>
-            </Row>}
-          </>
-        )}
-        {item.kind !== "milestone" && (canEdit || item.assignee_id || !wp) && (
-          <Row label={t("progetti.gestibili.assignee")}>
-            <span className="block" data-testid="voce-responsabile">
-              <Entity kind="member" label={t("progetti.gestibili.assignee")} id={item.assignee_id} name={item.assignee} canEdit={canEdit} busy={busy} onPick={(v) => patch({ assignee_id: v })} />
-            </span>
-          </Row>
-        )}
-        {item.kind !== "milestone" && (
-          <Row label={t("progetti.voci.estimate")}>
-            <span className="flex items-center gap-2">
-              <NumField label={t("progetti.voci.estimate")} value={item.estimate_effort_days} disabled={!canPart || busy} onSave={(n) => patch(n != null ? { estimate_effort_days: n } : { clear: ["estimate_effort_days"] })} />
-              <span className="text-muted">{t("progetti.voci.estimateUnit")}</span>
-            </span>
-          </Row>
-        )}
-        {/* Viene dall'ordine delle aree toccate della richiesta: qui si legge, senza valore la riga non c'è. */}
-        {wp && item.business_priority != null && (
-          <Row label={t("progetti.priorita.business")} help={t("progetti.priorita.businessHelp")}>
-            <span className="tabular" data-testid="voce-priorita">{item.business_priority}</span>
-          </Row>
-        )}
-        {wp && (canEdit || !!item.weight) && (
-          <Row label={t("progetti.voci.weight")} help={t("progetti.voci.weightHelp")}>
-            <NumField label={t("progetti.voci.weight")} value={item.weight} disabled={!canEdit || busy} onSave={(n) => patch({ weight: n ?? 0 })} />
-          </Row>
-        )}
-        {item.kind !== "milestone" && !(wp && view) && (
-          <Row label={t("progetti.voci.progress")}>
-            <span className="flex min-w-0 flex-col gap-1">
-              <ProgressBar percent={item.progress} label={t("progetti.voci.progress")} />
-              <span className="text-[12px] text-muted">{t(`progetti.voci.source.${item.progress_source}`)}</span>
-            </span>
-          </Row>
-        )}
-        {item.kind !== "milestone" && !(wp && view) && <DatesRow item={item} busy={busy} onSave={(a, b) => run(() => projectsApi.schedule(item.id, a, b))} />}
-        {item.kind === "milestone" && <MilestoneRows item={item} busy={busy} onDate={(d) => run(() => projectsApi.schedule(item.id, d, d))} onContractual={(v) => patch({ contractual: v })} />}
-      </section>}
+            </Row>
+          )}
+          {item.kind !== "milestone" && (
+            <Row label={t("progetti.voci.estimate")}>
+              <span className="flex items-center gap-2">
+                <NumField
+                  label={t("progetti.voci.estimate")}
+                  value={item.estimate_effort_days}
+                  disabled={!canPart || busy}
+                  onSave={(n) => patch(n != null ? { estimate_effort_days: n } : { clear: ["estimate_effort_days"] })}
+                />
+                <span className="text-muted">{t("progetti.voci.estimateUnit")}</span>
+              </span>
+            </Row>
+          )}
+          {/* Viene dall'ordine delle aree toccate della richiesta: qui si legge, senza valore la riga non c'è. */}
+          {wp && item.business_priority != null && (
+            <Row label={t("progetti.priorita.business")} help={t("progetti.priorita.businessHelp")}>
+              <span className="tabular" data-testid="voce-priorita">
+                {item.business_priority}
+              </span>
+            </Row>
+          )}
+          {wp && (canEdit || !!item.weight) && (
+            <Row label={t("progetti.voci.weight")} help={t("progetti.voci.weightHelp")}>
+              <NumField
+                label={t("progetti.voci.weight")}
+                value={item.weight}
+                disabled={!canEdit || busy}
+                onSave={(n) => patch({ weight: n ?? 0 })}
+              />
+            </Row>
+          )}
+          {item.kind !== "milestone" && !(wp && view) && (
+            <Row label={t("progetti.voci.progress")}>
+              <span className="flex min-w-0 flex-col gap-1">
+                <ProgressBar percent={item.progress} label={t("progetti.voci.progress")} />
+                <span className="text-[12px] text-muted">{t(`progetti.voci.source.${item.progress_source}`)}</span>
+              </span>
+            </Row>
+          )}
+          {item.kind !== "milestone" && !(wp && view) && (
+            <DatesRow item={item} busy={busy} onSave={(a, b) => run(() => projectsApi.schedule(item.id, a, b))} />
+          )}
+          {item.kind === "milestone" && (
+            <MilestoneRows
+              item={item}
+              busy={busy}
+              onDate={(d) => run(() => projectsApi.schedule(item.id, d, d))}
+              onContractual={(v) => patch({ contractual: v })}
+            />
+          )}
+        </section>
+      )}
 
       {wp && on("parte") && (item.conflicts?.length ?? 0) > 0 && (
-        <section className="flex flex-col gap-2 border-l-2 border-flag pl-3" aria-label={t("progetti.fornitori.conflict.itemTitle")} data-testid="wp-conflitti">
+        <section
+          className="flex flex-col gap-2 border-l-2 border-flag pl-3"
+          aria-label={t("progetti.fornitori.conflict.itemTitle")}
+          data-testid="wp-conflitti"
+        >
           <h3 className="label m-0 text-flag">
             <span aria-hidden="true">▲ </span>
             {t("progetti.fornitori.conflict.itemTitle")}
@@ -222,7 +336,13 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
                 {c.work_package && !c.restricted && (
                   <>
                     {" · "}
-                    <Link to="/e/$key" params={{ key: c.work_package.key }} className="font-mono text-[11.5px] text-accent no-underline hover:underline">{c.work_package.key}</Link>
+                    <Link
+                      to="/e/$key"
+                      params={{ key: c.work_package.key }}
+                      className="font-mono text-[11.5px] text-accent no-underline hover:underline"
+                    >
+                      {c.work_package.key}
+                    </Link>
                   </>
                 )}
               </li>
@@ -231,11 +351,33 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
         </section>
       )}
 
-      {wp && <PartPanel item={item} milestones={milestones} busy={busy} run={run} show={!view ? undefined : view === "parte" ? ["chi"] : view === "conti" ? ["conti"] : view === "piano" ? ["milestone"] : []} />}
+      {wp && (
+        <PartPanel
+          item={item}
+          milestones={milestones}
+          busy={busy}
+          run={run}
+          show={
+            !view
+              ? undefined
+              : view === "parte"
+                ? ["chi"]
+                : view === "conti"
+                  ? ["conti"]
+                  : view === "piano"
+                    ? ["milestone"]
+                    : []
+          }
+        />
+      )}
       {wp && view === "conti" && <PartAccounts item={item} />}
 
-      {wp && view === "piano" && item.delivery_mode !== "supplier" && <SupplierPanel itemId={item.id} projectKey={item.project.key} only="deliverables" />}
-      {wp && on("dati") && item.delivery_mode === "supplier" && <SupplierPanel itemId={item.id} projectKey={item.project.key} />}
+      {wp && view === "piano" && item.delivery_mode !== "supplier" && (
+        <SupplierPanel itemId={item.id} projectKey={item.project.key} only="deliverables" />
+      )}
+      {wp && on("dati") && item.delivery_mode === "supplier" && (
+        <SupplierPanel itemId={item.id} projectKey={item.project.key} />
+      )}
 
       {wp && on("piano") && item.delivery_mode === "agile" && (
         <section className="flex flex-col gap-3" aria-label={t("progetti.voci.epic.title")}>
@@ -243,7 +385,9 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
           {item.epics.length === 0 && <p className="m-0 text-muted">{t("progetti.voci.epic.none")}</p>}
           {item.epics.map((e) => (
             <span key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <Link to="/e/$key" params={{ key: e.key }} className="text-accent no-underline hover:underline">{e.key} · {e.title}</Link>
+              <Link to="/e/$key" params={{ key: e.key }} className="text-accent no-underline hover:underline">
+                {e.key} · {e.title}
+              </Link>
               {canEdit && item.own_epics.includes(e.id) && (
                 <ConfirmStep
                   primary={false}
@@ -258,12 +402,23 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
             </span>
           ))}
           {item.epics.length > 0 && <p className="m-0 text-[12.5px] text-muted">{t("progetti.voci.epic.where")}</p>}
-          {item.epics.length === 0 && !accepted && <p className="m-0 text-[12px] text-muted">{t("ondata.compiti.c.wp.epicAtAcceptance")}</p>}
-          {canEdit && accepted && item.epics.length === 0 && (item.team_id ? (
-            <button className="btn self-start touch-44" disabled={busy} onClick={() => run(() => projectsApi.createEpic(item.id))}>{t("progetti.voci.epic.create")}</button>
-          ) : (
-            <p className="m-0 text-[12px] text-muted">{t("progetti.voci.epic.needTeam")}</p>
-          ))}
+          {item.epics.length === 0 && !accepted && (
+            <p className="m-0 text-[12px] text-muted">{t("ondata.compiti.c.wp.epicAtAcceptance")}</p>
+          )}
+          {canEdit &&
+            accepted &&
+            item.epics.length === 0 &&
+            (item.team_id ? (
+              <button
+                className="btn self-start touch-44"
+                disabled={busy}
+                onClick={() => run(() => projectsApi.createEpic(item.id))}
+              >
+                {t("progetti.voci.epic.create")}
+              </button>
+            ) : (
+              <p className="m-0 text-[12px] text-muted">{t("progetti.voci.epic.needTeam")}</p>
+            ))}
           {canEdit && <LinkEpic busy={busy} onLink={(epic) => run(() => projectsApi.linkEpic(item.id, epic))} />}
         </section>
       )}
@@ -274,28 +429,67 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
           {activities.length === 0 && <p className="m-0 text-muted">{t("progetti.voci.activities.none")}</p>}
           <ul className="m-0 flex list-none flex-col p-0">
             {activities.map((a) => (
-              <li key={a.id} className="grid grid-cols-1 gap-1 border-b border-hair py-2 sm:grid-cols-[minmax(0,1fr)_220px] sm:items-center sm:gap-4">
-                <Link to="/e/$key" params={{ key: a.key }} className="min-w-0 truncate text-accent no-underline hover:underline">{a.key} · {a.title}</Link>
+              <li
+                key={a.id}
+                className="grid grid-cols-1 gap-1 border-b border-hair py-2 sm:grid-cols-[minmax(0,1fr)_220px] sm:items-center sm:gap-4"
+              >
+                <Link
+                  to="/e/$key"
+                  params={{ key: a.key }}
+                  className="min-w-0 truncate text-accent no-underline hover:underline"
+                >
+                  {a.key} · {a.title}
+                </Link>
                 <ProgressBar percent={a.progress} label={a.title} />
               </li>
             ))}
           </ul>
-          {canPart && <AddActivity busy={busy} onAdd={(title) => run(() => projectsApi.createItem(item.project.key, { kind: "plan_activity", parent_id: item.id, title }))} />}
+          {canPart && (
+            <AddActivity
+              busy={busy}
+              onAdd={(title) =>
+                run(() =>
+                  projectsApi.createItem(item.project.key, { kind: "plan_activity", parent_id: item.id, title }),
+                )
+              }
+            />
+          )}
         </section>
       )}
 
       {on("parte") && (item.kind === "plan_activity" || (wp && item.epics.length === 0 && activities.length === 0)) && (
         // Con un fornitore una sola strada per l'avanzamento: «Dichiara un SAL» nel pannello Fornitore.
-        <DeclaredProgress item={item} busy={busy} viaClaims={wp && item.delivery_mode === "supplier" && !!item.supplier_id}
-          onRecord={(p, n) => run(() => projectsApi.recordProgress(item.id, p, n))} />
+        <DeclaredProgress
+          item={item}
+          busy={busy}
+          viaClaims={wp && item.delivery_mode === "supplier" && !!item.supplier_id}
+          onRecord={(p, n) => run(() => projectsApi.recordProgress(item.id, p, n))}
+        />
       )}
 
       {wp && view === "parte" && <PartRisks item={item} />}
 
-      {on("piano") && <Dependencies item={item} others={siblings.filter((x) => x.id !== item.id)} busy={busy} onSave={(deps) => run(() => projectsApi.setDeps(item.id, deps.map((d) => ({ ref: d.id, kind: d.kind, lag: d.lag }))))} />}
+      {on("piano") && (
+        <Dependencies
+          item={item}
+          others={siblings.filter((x) => x.id !== item.id)}
+          busy={busy}
+          onSave={(deps) =>
+            run(() =>
+              projectsApi.setDeps(
+                item.id,
+                deps.map((d) => ({ ref: d.id, kind: d.kind, lag: d.lag })),
+              ),
+            )
+          }
+        />
+      )}
 
       {canEdit && on("dati") && (
-        <section className="flex max-w-3xl flex-col gap-2 border-t border-hair pt-4" aria-label={t("progetti.gestibili.remove.title")}>
+        <section
+          className="flex max-w-3xl flex-col gap-2 border-t border-hair pt-4"
+          aria-label={t("progetti.gestibili.remove.title")}
+        >
           <ConfirmStep
             primary={false}
             className="self-start"
@@ -309,7 +503,10 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
                 await projectsApi.deleteItem(item.id);
                 qc.removeQueries({ queryKey: projectKeys.item(item.id) });
                 qc.removeQueries({ queryKey: projectKeys.item(refKey) });
-                await Promise.all([qc.invalidateQueries({ queryKey: projectKeys.plan(item.project.key) }), qc.invalidateQueries({ queryKey: projectKeys.overview(item.project.key) })]);
+                await Promise.all([
+                  qc.invalidateQueries({ queryKey: projectKeys.plan(item.project.key) }),
+                  qc.invalidateQueries({ queryKey: projectKeys.overview(item.project.key) }),
+                ]);
                 await navigate({ to: "/e/$key", params: { key: item.project.key } });
               })
             }
@@ -329,7 +526,13 @@ function LinkEpic({ busy, onLink }: { busy: boolean; onLink: (epic: string) => v
   const [pick, setPick] = useState("");
   if (!open)
     return (
-      <button type="button" className="btn touch-44 self-start" disabled={busy} onClick={() => setOpen(true)} data-testid="epic-collega">
+      <button
+        type="button"
+        className="btn touch-44 self-start"
+        disabled={busy}
+        onClick={() => setOpen(true)}
+        data-testid="epic-collega"
+      >
         {t("progetti.gestibili.epic.link")}
       </button>
     );
@@ -344,9 +547,22 @@ function LinkEpic({ busy, onLink }: { busy: boolean; onLink: (epic: string) => v
         setOpen(false);
       }}
     >
-      <EntitySelect kind="element" types={["epic"]} className="field w-full sm:w-96" aria-label={t("progetti.gestibili.epic.search")} placeholder={t("progetti.gestibili.epic.search")} value={pick} onChange={setPick} data-testid="epic-cerca" />
-      <button className="btn btn-primary touch-44" disabled={busy || !pick}>{t("progetti.gestibili.epic.attach")}</button>
-      <button type="button" className="btn btn-quiet touch-44" onClick={() => setOpen(false)}>{t("progetti.governo.confirm.cancel")}</button>
+      <EntitySelect
+        kind="element"
+        types={["epic"]}
+        className="field w-full sm:w-96"
+        aria-label={t("progetti.gestibili.epic.search")}
+        placeholder={t("progetti.gestibili.epic.search")}
+        value={pick}
+        onChange={setPick}
+        data-testid="epic-cerca"
+      />
+      <button className="btn btn-primary touch-44" disabled={busy || !pick}>
+        {t("progetti.gestibili.epic.attach")}
+      </button>
+      <button type="button" className="btn btn-quiet touch-44" onClick={() => setOpen(false)}>
+        {t("progetti.governo.confirm.cancel")}
+      </button>
     </form>
   );
 }
@@ -363,19 +579,51 @@ function Row({ label, help, children }: { label: string; help?: string; children
   );
 }
 
-function Entity({ kind, label, id, name, canEdit, busy, onPick }: {
-  kind: "team" | "application" | "supplier" | "member"; label: string; id: string | null; name: string | null; canEdit: boolean; busy: boolean; onPick: (v: string) => void;
+function Entity({
+  kind,
+  label,
+  id,
+  name,
+  canEdit,
+  busy,
+  onPick,
+}: {
+  kind: "team" | "application" | "supplier" | "member";
+  label: string;
+  id: string | null;
+  name: string | null;
+  canEdit: boolean;
+  busy: boolean;
+  onPick: (v: string) => void;
 }) {
   const t = useT();
   if (!canEdit) return <span>{name ?? t("progetti.voci.none")}</span>;
   return (
-    <EntitySelect kind={kind} className="field w-full sm:w-72" aria-label={label} noneLabel={t("progetti.voci.none")} disabled={busy}
-      hints={id && name ? { [id]: name } : undefined} value={id ?? ""} onChange={onPick} />
+    <EntitySelect
+      kind={kind}
+      className="field w-full sm:w-72"
+      aria-label={label}
+      noneLabel={t("progetti.voci.none")}
+      disabled={busy}
+      hints={id && name ? { [id]: name } : undefined}
+      value={id ?? ""}
+      onChange={onPick}
+    />
   );
 }
 
 /** Numero che si salva uscendo dal campo (o con Invio); vuoto = null. */
-function NumField({ label, value, disabled, onSave }: { label: string; value: number | null; disabled: boolean; onSave: (n: number | null) => void }) {
+function NumField({
+  label,
+  value,
+  disabled,
+  onSave,
+}: {
+  label: string;
+  value: number | null;
+  disabled: boolean;
+  onSave: (n: number | null) => void;
+}) {
   const [text, setText] = useState(value == null ? "" : String(value));
   useEffect(() => setText(value == null ? "" : String(value)), [value]);
   const commit = () => {
@@ -384,8 +632,19 @@ function NumField({ label, value, disabled, onSave }: { label: string; value: nu
     if (n !== value) onSave(n);
   };
   return (
-    <input type="number" inputMode="decimal" min={0} step="any" className="field tabular w-28" aria-label={label} disabled={disabled} value={text}
-      onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
+    <input
+      type="number"
+      inputMode="decimal"
+      min={0}
+      step="any"
+      className="field tabular w-28"
+      aria-label={label}
+      disabled={disabled}
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+    />
   );
 }
 
@@ -393,15 +652,41 @@ function AddActivity({ busy, onAdd }: { busy: boolean; onAdd: (title: string) =>
   const t = useT();
   const [title, setTitle] = useState("");
   return (
-    <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (title.trim()) { onAdd(title.trim()); setTitle(""); } }}>
-      <input className="field min-w-0 flex-1" maxLength={200} aria-label={t("progetti.voci.activities.newTitle")} placeholder={t("progetti.voci.activities.newTitle")} value={title} onChange={(e) => setTitle(e.target.value)} />
-      <button type="submit" className="btn touch-44" disabled={busy || !title.trim()}>{t("progetti.voci.activities.add")}</button>
+    <form
+      className="flex flex-wrap gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (title.trim()) {
+          onAdd(title.trim());
+          setTitle("");
+        }
+      }}
+    >
+      <input
+        className="field min-w-0 flex-1"
+        maxLength={200}
+        aria-label={t("progetti.voci.activities.newTitle")}
+        placeholder={t("progetti.voci.activities.newTitle")}
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+      />
+      <button type="submit" className="btn touch-44" disabled={busy || !title.trim()}>
+        {t("progetti.voci.activities.add")}
+      </button>
     </form>
   );
 }
 
 /** Inizio e fine della voce, scritti a mano (anche nel passato): salvano con la stessa chiamata del Gantt. */
-function DatesRow({ item, busy, onSave }: { item: PlanItemView; busy: boolean; onSave: (start: string, end: string) => void }) {
+function DatesRow({
+  item,
+  busy,
+  onSave,
+}: {
+  item: PlanItemView;
+  busy: boolean;
+  onSave: (start: string, end: string) => void;
+}) {
   const t = useT();
   const [start, setStart] = useState(item.start ?? "");
   const [end, setEnd] = useState(item.end ?? "");
@@ -415,7 +700,10 @@ function DatesRow({ item, busy, onSave }: { item: PlanItemView; busy: boolean; o
   const inverted = start !== "" && end !== "" && end < start;
   const msg = half ? t("progetti.governo.dates.both") : inverted ? t("progetti.governo.dates.order") : null;
   return (
-    <Row label={`${t("progetti.governo.dates.start")} / ${t("progetti.governo.dates.end")}`} help={can ? t("progetti.governo.dates.help") : undefined}>
+    <Row
+      label={`${t("progetti.governo.dates.start")} / ${t("progetti.governo.dates.end")}`}
+      help={can ? t("progetti.governo.dates.help") : undefined}
+    >
       <form
         className="flex flex-wrap items-end gap-2"
         data-testid="date-voce"
@@ -426,44 +714,97 @@ function DatesRow({ item, busy, onSave }: { item: PlanItemView; busy: boolean; o
       >
         <label className="flex flex-col gap-1">
           <span className="label">{t("progetti.governo.dates.start")}</span>
-          <input type="date" className="field w-44" disabled={!can || busy} value={start} onChange={(e) => setStart(e.target.value)} />
+          <input
+            type="date"
+            className="field w-44"
+            disabled={!can || busy}
+            value={start}
+            onChange={(e) => setStart(e.target.value)}
+          />
         </label>
         <label className="flex flex-col gap-1">
           <span className="label">{t("progetti.governo.dates.end")}</span>
-          <input type="date" className="field w-44" disabled={!can || busy} value={end} onChange={(e) => setEnd(e.target.value)} />
+          <input
+            type="date"
+            className="field w-44"
+            disabled={!can || busy}
+            value={end}
+            onChange={(e) => setEnd(e.target.value)}
+          />
         </label>
         {can && (
           <button type="submit" className="btn touch-44" disabled={busy || unchanged || !!msg || !start || !end}>
             {t("progetti.governo.dates.save")}
           </button>
         )}
-        {msg && <span role="status" className="basis-full text-[12.5px] text-danger">{msg}</span>}
+        {msg && (
+          <span role="status" className="basis-full text-[12.5px] text-danger">
+            {msg}
+          </span>
+        )}
       </form>
     </Row>
   );
 }
 
-function MilestoneRows({ item, busy, onDate, onContractual }: { item: PlanItemView; busy: boolean; onDate: (d: string) => void; onContractual: (v: boolean) => void }) {
+function MilestoneRows({
+  item,
+  busy,
+  onDate,
+  onContractual,
+}: {
+  item: PlanItemView;
+  busy: boolean;
+  onDate: (d: string) => void;
+  onContractual: (v: boolean) => void;
+}) {
   const t = useT();
   const day = item.end ?? item.start ?? "";
   const reached = item.state_category === "done";
   return (
     <>
       <Row label={t("progetti.voci.milestone.date")}>
-        <input type="date" className="field w-44" aria-label={t("progetti.voci.milestone.date")} disabled={!(item.can_edit || item.can_update) || busy} value={day}
-          onChange={(e) => e.target.value && e.target.value !== day && onDate(e.target.value)} />
+        <input
+          type="date"
+          className="field w-44"
+          aria-label={t("progetti.voci.milestone.date")}
+          disabled={!(item.can_edit || item.can_update) || busy}
+          value={day}
+          onChange={(e) => e.target.value && e.target.value !== day && onDate(e.target.value)}
+        />
       </Row>
       <Row label={t("progetti.voci.milestone.contractual")}>
-        <input type="checkbox" className="size-5 accent-[var(--accent)]" aria-label={t("progetti.voci.milestone.contractual")} disabled={!item.can_edit || busy} checked={item.contractual} onChange={(e) => onContractual(e.target.checked)} />
+        <input
+          type="checkbox"
+          className="size-5 accent-[var(--accent)]"
+          aria-label={t("progetti.voci.milestone.contractual")}
+          disabled={!item.can_edit || busy}
+          checked={item.contractual}
+          onChange={(e) => onContractual(e.target.checked)}
+        />
       </Row>
       <Row label={item.state}>
-        <span className={reached ? "text-ok" : "text-muted"}>{reached ? t("progetti.voci.milestone.reached", { date: date(day) }) : t("progetti.voci.milestone.notReached")}</span>
+        <span className={reached ? "text-ok" : "text-muted"}>
+          {reached
+            ? t("progetti.voci.milestone.reached", { date: date(day) })
+            : t("progetti.voci.milestone.notReached")}
+        </span>
       </Row>
     </>
   );
 }
 
-function DeclaredProgress({ item, busy, viaClaims, onRecord }: { item: PlanItemView; busy: boolean; viaClaims: boolean; onRecord: (percent: number, note: string) => void }) {
+function DeclaredProgress({
+  item,
+  busy,
+  viaClaims,
+  onRecord,
+}: {
+  item: PlanItemView;
+  busy: boolean;
+  viaClaims: boolean;
+  onRecord: (percent: number, note: string) => void;
+}) {
   const t = useT();
   const claim = useClaimName();
   const [percent, setPercent] = useState("");
@@ -476,8 +817,14 @@ function DeclaredProgress({ item, busy, viaClaims, onRecord }: { item: PlanItemV
   // delle dichiarazioni a mano compare solo se c'è.
   if (viaClaims)
     return (
-      <section className="flex flex-col gap-2" aria-label={t("progetti.voci.declared.title")} data-testid="avanzamento-dai-sal">
-        <p className="m-0 text-[12.5px] text-muted">{t("progetti.voci.declared.viaClaims", { name: claim.one, names: claim.many })}</p>
+      <section
+        className="flex flex-col gap-2"
+        aria-label={t("progetti.voci.declared.title")}
+        data-testid="avanzamento-dai-sal"
+      >
+        <p className="m-0 text-[12.5px] text-muted">
+          {t("progetti.voci.declared.viaClaims", { name: claim.one, names: claim.many })}
+        </p>
         {entries.length > 0 && <ProgressHistory entries={entries} />}
       </section>
     );
@@ -485,20 +832,51 @@ function DeclaredProgress({ item, busy, viaClaims, onRecord }: { item: PlanItemV
     <section className="flex flex-col gap-3" aria-label={t("progetti.voci.declared.title")}>
       <SectionTitle>{t("progetti.voci.declared.title")}</SectionTitle>
       {item.can_update && (
-        <form className="grid grid-cols-1 gap-2 sm:grid-cols-[110px_minmax(0,1fr)_auto] sm:items-end" onSubmit={(e) => { e.preventDefault(); if (valid) { onRecord(n, note.trim()); setPercent(""); setNote(""); } }}>
+        <form
+          className="grid grid-cols-1 gap-2 sm:grid-cols-[110px_minmax(0,1fr)_auto] sm:items-end"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (valid) {
+              onRecord(n, note.trim());
+              setPercent("");
+              setNote("");
+            }
+          }}
+        >
           <label className="flex flex-col gap-1">
             <span className="label">{t("progetti.voci.declared.percent")}</span>
-            <input type="number" inputMode="numeric" min={0} max={100} step={1} className="field tabular" value={percent} onChange={(e) => setPercent(e.target.value)} />
+            <input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={100}
+              step={1}
+              className="field tabular"
+              value={percent}
+              onChange={(e) => setPercent(e.target.value)}
+            />
           </label>
           <label className="flex flex-col gap-1">
             <span className="label">{t("progetti.voci.declared.note")}</span>
-            <input className="field" maxLength={500} placeholder={t("progetti.voci.declared.notePlaceholder")} value={note} onChange={(e) => setNote(e.target.value)} />
+            <input
+              className="field"
+              maxLength={500}
+              placeholder={t("progetti.voci.declared.notePlaceholder")}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
           </label>
-          <button type="submit" className="btn btn-primary touch-44" disabled={busy || !valid}>{t("progetti.voci.declared.record")}</button>
+          <button type="submit" className="btn btn-primary touch-44" disabled={busy || !valid}>
+            {t("progetti.voci.declared.record")}
+          </button>
         </form>
       )}
       <h4 className="label m-0 mt-1">{t("progetti.voci.history.title")}</h4>
-      {entries.length === 0 ? <p className="m-0 text-muted">{t("progetti.voci.history.empty")}</p> : <ProgressHistory entries={entries} />}
+      {entries.length === 0 ? (
+        <p className="m-0 text-muted">{t("progetti.voci.history.empty")}</p>
+      ) : (
+        <ProgressHistory entries={entries} />
+      )}
     </section>
   );
 }
@@ -508,7 +886,10 @@ function ProgressHistory({ entries }: { entries: ProgressEntry[] }) {
   return (
     <ul className="m-0 flex list-none flex-col p-0" aria-label={t("progetti.voci.history.title")}>
       {entries.map((e) => (
-        <li key={e.id} className="grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-4 gap-y-0.5 border-b border-hair py-2 sm:grid-cols-[100px_60px_minmax(0,1fr)_160px]">
+        <li
+          key={e.id}
+          className="grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-4 gap-y-0.5 border-b border-hair py-2 sm:grid-cols-[100px_60px_minmax(0,1fr)_160px]"
+        >
           <span className="tabular text-muted">{date(e.date)}</span>
           <span className="tabular font-semibold">{e.percent}%</span>
           <span className="min-w-0 break-words">{e.note}</span>
@@ -519,7 +900,17 @@ function ProgressHistory({ entries }: { entries: ProgressEntry[] }) {
   );
 }
 
-function Dependencies({ item, others, busy, onSave }: { item: PlanItemView; others: { id: string; key: string; title: string }[]; busy: boolean; onSave: (deps: Dep[]) => void }) {
+function Dependencies({
+  item,
+  others,
+  busy,
+  onSave,
+}: {
+  item: PlanItemView;
+  others: { id: string; key: string; title: string }[];
+  busy: boolean;
+  onSave: (deps: Dep[]) => void;
+}) {
   const t = useT();
   const sig = JSON.stringify(item.deps);
   const [deps, setDeps] = useState<Dep[]>(item.deps);
@@ -541,16 +932,55 @@ function Dependencies({ item, others, busy, onSave }: { item: PlanItemView; othe
         {deps.map((d) => {
           const o = label(d.id);
           return (
-            <li key={d.id} className="grid grid-cols-1 gap-2 border-b border-hair py-2 sm:grid-cols-[minmax(0,1fr)_170px_90px_auto] sm:items-center sm:gap-3">
-              {o ? <Link to="/e/$key" params={{ key: o.key }} className="min-w-0 truncate text-accent no-underline hover:underline">{o.key} · {o.title}</Link> : <span className="text-muted">{d.id}</span>}
+            <li
+              key={d.id}
+              className="grid grid-cols-1 gap-2 border-b border-hair py-2 sm:grid-cols-[minmax(0,1fr)_170px_90px_auto] sm:items-center sm:gap-3"
+            >
+              {o ? (
+                <Link
+                  to="/e/$key"
+                  params={{ key: o.key }}
+                  className="min-w-0 truncate text-accent no-underline hover:underline"
+                >
+                  {o.key} · {o.title}
+                </Link>
+              ) : (
+                <span className="text-muted">{d.id}</span>
+              )}
               {canEdit ? (
                 <>
-                  <Select className="field" aria-label={t("progetti.voci.deps.kindLabel")} value={d.kind} onChange={(e) => setDep(d.id, { kind: e.target.value as DepKind })}>
-                    {DEP_KINDS.map((k) => <option key={k} value={k}>{t(`progetti.voci.deps.kind.${k}`)}</option>)}
+                  <Select
+                    className="field"
+                    aria-label={t("progetti.voci.deps.kindLabel")}
+                    value={d.kind}
+                    onChange={(e) => setDep(d.id, { kind: e.target.value as DepKind })}
+                  >
+                    {DEP_KINDS.map((k) => (
+                      <option key={k} value={k}>
+                        {t(`progetti.voci.deps.kind.${k}`)}
+                      </option>
+                    ))}
                   </Select>
-                  <input type="number" min={0} max={365} className="field tabular" aria-label={t("progetti.voci.deps.lag")} title={t("progetti.voci.deps.lag")} value={d.lag}
-                    onChange={(e) => setDep(d.id, { lag: Math.max(0, Math.min(365, Math.trunc(Number(e.target.value) || 0))) })} />
-                  <button type="button" className="btn btn-quiet touch-44" aria-label={t("progetti.voci.deps.remove", { key: o?.key ?? d.id })} onClick={() => setDeps(deps.filter((x) => x.id !== d.id))}>×</button>
+                  <input
+                    type="number"
+                    min={0}
+                    max={365}
+                    className="field tabular"
+                    aria-label={t("progetti.voci.deps.lag")}
+                    title={t("progetti.voci.deps.lag")}
+                    value={d.lag}
+                    onChange={(e) =>
+                      setDep(d.id, { lag: Math.max(0, Math.min(365, Math.trunc(Number(e.target.value) || 0))) })
+                    }
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-quiet touch-44"
+                    aria-label={t("progetti.voci.deps.remove", { key: o?.key ?? d.id })}
+                    onClick={() => setDeps(deps.filter((x) => x.id !== d.id))}
+                  >
+                    ×
+                  </button>
                 </>
               ) : (
                 <>
@@ -569,22 +999,55 @@ function Dependencies({ item, others, busy, onSave }: { item: PlanItemView; othe
               <span className="label">{t("progetti.voci.deps.pick")}</span>
               <Select className="field" value={pick} onChange={(e) => setPick(e.target.value)}>
                 <option value="">{t("progetti.voci.deps.pickNone")}</option>
-                {free.map((o) => <option key={o.id} value={o.id}>{o.key} · {o.title}</option>)}
+                {free.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.key} · {o.title}
+                  </option>
+                ))}
               </Select>
             </label>
             <label className="flex flex-col gap-1">
               <span className="label">{t("progetti.voci.deps.kindLabel")}</span>
               <Select className="field" value={kind} onChange={(e) => setKind(e.target.value as DepKind)}>
-                {DEP_KINDS.map((k) => <option key={k} value={k}>{t(`progetti.voci.deps.kind.${k}`)}</option>)}
+                {DEP_KINDS.map((k) => (
+                  <option key={k} value={k}>
+                    {t(`progetti.voci.deps.kind.${k}`)}
+                  </option>
+                ))}
               </Select>
             </label>
             <label className="flex flex-col gap-1">
               <span className="label">{t("progetti.voci.deps.lag")}</span>
-              <input type="number" min={0} max={365} className="field tabular" value={lag} onChange={(e) => setLag(e.target.value)} />
+              <input
+                type="number"
+                min={0}
+                max={365}
+                className="field tabular"
+                value={lag}
+                onChange={(e) => setLag(e.target.value)}
+              />
             </label>
-            <button type="button" className="btn touch-44" disabled={!pick} onClick={() => { setDeps([...deps, { id: pick, kind, lag: lagN }]); setPick(""); setLag("0"); }}>{t("progetti.voci.deps.add")}</button>
+            <button
+              type="button"
+              className="btn touch-44"
+              disabled={!pick}
+              onClick={() => {
+                setDeps([...deps, { id: pick, kind, lag: lagN }]);
+                setPick("");
+                setLag("0");
+              }}
+            >
+              {t("progetti.voci.deps.add")}
+            </button>
           </div>
-          <button type="button" className="btn btn-primary touch-44 self-start" disabled={busy || !dirty} onClick={() => onSave(deps)}>{t("progetti.voci.deps.save")}</button>
+          <button
+            type="button"
+            className="btn btn-primary touch-44 self-start"
+            disabled={busy || !dirty}
+            onClick={() => onSave(deps)}
+          >
+            {t("progetti.voci.deps.save")}
+          </button>
         </>
       )}
     </section>

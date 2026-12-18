@@ -4,7 +4,12 @@
 import { useId, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { budgetApi, type AllocationNode, type BudgetKind, type ElementAllocation as ElementAllocationBase } from "../../api";
+import {
+  budgetApi,
+  type AllocationNode,
+  type BudgetKind,
+  type ElementAllocation as ElementAllocationBase,
+} from "../../api";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
 import { OptionSelect } from "../../select";
@@ -37,7 +42,13 @@ type Props = {
   lines: SourceLine[];
   kind: BudgetKind;
 } & (
-  | { budget: { id: string; status: string }; element?: undefined; fiscalYear?: undefined; value?: undefined; onChange?: undefined }
+  | {
+      budget: { id: string; status: string };
+      element?: undefined;
+      fiscalYear?: undefined;
+      value?: undefined;
+      onChange?: undefined;
+    }
   | { budget?: undefined; element: string; fiscalYear: string; value: string; onChange: (id: string) => void }
 );
 
@@ -48,7 +59,10 @@ export function BudgetSource({ cur, canWrite, lines, kind, budget, element, fisc
   const labelId = useId();
   const opts = useQuery({
     queryKey: ["budget", "element-allocations", budget?.id ?? element ?? "", fiscalYear ?? ""],
-    queryFn: () => (budget ? budgetApi.elementAllocations({ budget_id: budget.id }) : budgetApi.elementAllocations({ element_id: element, fiscal_year_id: fiscalYear })),
+    queryFn: () =>
+      budget
+        ? budgetApi.elementAllocations({ budget_id: budget.id })
+        : budgetApi.elementAllocations({ element_id: element, fiscal_year_id: fiscalYear }),
     enabled: edit || !!element,
     retry: false,
   });
@@ -56,15 +70,27 @@ export function BudgetSource({ cur, canWrite, lines, kind, budget, element, fisc
     qc.invalidateQueries({ queryKey: ["budget"] });
     qc.invalidateQueries({ queryKey: ["finance"] });
   };
-  const link = useMutation({ mutationFn: (id: string | null) => budgetApi.linkBudget(budget!.id, id), onSuccess: refresh });
+  const link = useMutation({
+    mutationFn: (id: string | null) => budgetApi.linkBudget(budget!.id, id),
+    onSuccess: refresh,
+  });
   const items: ElementAllocation[] = opts.data?.items ?? [];
   const proposed = items.find((o) => o.proposed);
   // In creazione, «vuoto» segue la proposta dell'unità richiedente; «NO_NODE» è la scelta a mano di non collegare.
-  const selectedId = edit ? (opts.data?.linked_id ?? "") : value === NO_NODE ? "" : value ? value : (proposed?.id ?? "");
+  const selectedId = edit
+    ? (opts.data?.linked_id ?? "")
+    : value === NO_NODE
+      ? ""
+      : value
+        ? value
+        : (proposed?.id ?? "");
   const sel = items.find((o) => o.id === selectedId);
   const isAuto = edit ? !!opts.data?.auto && !!sel : !value && !!proposed && selectedId === proposed.id;
   const pick = useRef<HTMLDivElement>(null);
-  const nodeName = (o: ElementAllocation) => [...o.path, o.kind === "unit" ? o.label : o.path.length ? "" : t("budget.link.thisElement")].filter(Boolean).join(" › ");
+  const nodeName = (o: ElementAllocation) =>
+    [...o.path, o.kind === "unit" ? o.label : o.path.length ? "" : t("budget.link.thisElement")]
+      .filter(Boolean)
+      .join(" › ");
   const hidden = edit && !!opts.data?.linked_hidden;
   const editable = canWrite && (!edit || budget.status !== "superseded");
   const options = items.map((o) => ({
@@ -80,9 +106,15 @@ export function BudgetSource({ cur, canWrite, lines, kind, budget, element, fisc
   const overPending = sel && counts && over <= 0 && pending > 0 ? use + pending - sel.available_cents : 0;
 
   return (
-    <section className="flex flex-col gap-2" aria-label={t("budget.link.label")} data-linked={selectedId ? "yes" : "no"}>
+    <section
+      className="flex flex-col gap-2"
+      aria-label={t("budget.link.label")}
+      data-linked={selectedId ? "yes" : "no"}
+    >
       <div className="flex min-w-0 flex-col gap-1">
-        <span className="label text-muted" id={labelId}>{t("budget.link.label")}</span>
+        <span className="label text-muted" id={labelId}>
+          {t("budget.link.label")}
+        </span>
         {editable ? (
           <div className="flex flex-wrap items-center gap-2">
             <div ref={pick} className="min-w-0 flex-1 sm:max-w-md" aria-labelledby={labelId}>
@@ -101,7 +133,13 @@ export function BudgetSource({ cur, canWrite, lines, kind, budget, element, fisc
               />
             </div>
             {edit && selectedId && (
-              <ConfirmButton label={t("budget.link.unlink")} confirm={t("budget.link.unlinkConfirm")} title={t("budget.link.unlinkHelp")} pending={link.isPending} onConfirm={() => link.mutate(null)} />
+              <ConfirmButton
+                label={t("budget.link.unlink")}
+                confirm={t("budget.link.unlinkConfirm")}
+                title={t("budget.link.unlinkHelp")}
+                pending={link.isPending}
+                onConfirm={() => link.mutate(null)}
+              />
             )}
           </div>
         ) : hidden ? (
@@ -120,7 +158,11 @@ export function BudgetSource({ cur, canWrite, lines, kind, budget, element, fisc
           {editable && (
             <>
               {" "}
-              <button type="button" className="touch-44 text-accent underline" onClick={() => pick.current?.querySelector<HTMLElement>("button, [role=combobox], input")?.focus()}>
+              <button
+                type="button"
+                className="touch-44 text-accent underline"
+                onClick={() => pick.current?.querySelector<HTMLElement>("button, [role=combobox], input")?.focus()}
+              >
                 {t("accordatura2.b.link.change")}
               </button>
             </>
@@ -128,20 +170,27 @@ export function BudgetSource({ cur, canWrite, lines, kind, budget, element, fisc
         </p>
       )}
       {!selectedId && !hidden && opts.data && !opts.isPending && opts.data.auto_reason && items.length > 0 && (
-        <p className="m-0 text-[12.5px] text-muted" data-testid="link-auto-reason">{t(`accordatura2.b.link.${opts.data.auto_reason}` as Key)}</p>
+        <p className="m-0 text-[12.5px] text-muted" data-testid="link-auto-reason">
+          {t(`accordatura2.b.link.${opts.data.auto_reason}` as Key)}
+        </p>
       )}
       {hidden && <p className="m-0 text-[12.5px] text-muted">{t("budget.link.hiddenHelp")}</p>}
-      {!editable && !hidden && canWrite === false && <p className="m-0 text-[12px] text-muted">{t("budget.link.readOnly")}</p>}
-      {editable && !selectedId && !opts.isPending && (
+      {!editable && !hidden && canWrite === false && (
+        <p className="m-0 text-[12px] text-muted">{t("budget.link.readOnly")}</p>
+      )}
+      {editable &&
+        !selectedId &&
+        !opts.isPending &&
         // Con nodi sceglibili ma nessuno proposto basta la frase del motivo; senza nodi una sola frase, che dice la verità.
-        !edit && !element ? (
+        (!edit && !element ? (
           <p className="m-0 text-[12px] text-muted">{t("budget.link.needsElement")}</p>
         ) : items.length === 0 ? (
-          <p className="m-0 text-[12px] text-muted" data-testid="link-no-nodes">{t("accordatura3.c.link.noNodes")}</p>
+          <p className="m-0 text-[12px] text-muted" data-testid="link-no-nodes">
+            {t("accordatura3.c.link.noNodes")}
+          </p>
         ) : !opts.data?.auto_reason ? (
           <p className="m-0 text-[12px] text-muted">{t("budget.link.help")}</p>
-        ) : null
-      )}
+        ) : null)}
       {sel && (
         <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-5" data-testid="link-numbers">
           {(
@@ -149,7 +198,9 @@ export function BudgetSource({ cur, canWrite, lines, kind, budget, element, fisc
               ["allocated", t("budget.link.allocated"), mny(sel.allocated_cents, cur)],
               ["others", t("budget.link.others"), mny(sel.others_cents, cur)],
               ...(pending > 0 ? ([["pending", t("budget.tetti.pending"), mny(pending, cur)]] as const) : []),
-              ...(sel.distributed_cents > 0 ? ([["distributed", t("accordatura2.b.link.distributed"), mny(sel.distributed_cents, cur)]] as const) : []),
+              ...(sel.distributed_cents > 0
+                ? ([["distributed", t("accordatura2.b.link.distributed"), mny(sel.distributed_cents, cur)]] as const)
+                : []),
               ["available", t("budget.link.available"), mny(sel.available_cents, cur)],
               ["uses", t("budget.link.uses"), counts ? mny(use, cur) : "—"],
               ["after", t("budget.link.after"), counts ? mny(sel.available_cents - use, cur) : "—"],
@@ -157,7 +208,12 @@ export function BudgetSource({ cur, canWrite, lines, kind, budget, element, fisc
           ).map(([k, label, v]) => (
             <div key={k} className="flex min-w-0 flex-col gap-0.5 border-l-2 border-hair pl-2.5">
               <dt className="label text-muted">{label}</dt>
-              <dd className={`m-0 font-mono text-[14px] font-semibold tabular ${k === "after" && over > 0 ? "text-danger" : ""}`} data-k={k}>{v}</dd>
+              <dd
+                className={`m-0 font-mono text-[14px] font-semibold tabular ${k === "after" && over > 0 ? "text-danger" : ""}`}
+                data-k={k}
+              >
+                {v}
+              </dd>
             </div>
           ))}
         </dl>
@@ -193,14 +249,29 @@ export function NodeBudgets({ node, cur }: { node: AllocationNode; cur: string }
     <div className="flex flex-col gap-2" data-testid="node-budgets">
       <ul className="m-0 flex list-none flex-col p-0">
         {list.map((b) => (
-          <li key={b.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5 text-[13px]">
+          <li
+            key={b.id}
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5 text-[13px]"
+          >
             <span className="min-w-0">
-              {b.restricted ? <VoceRiservata /> : <>
-                <Link to="/e/$key" params={{ key: b.element_key }} className="font-mono text-accent no-underline hover:underline">{b.element_key}</Link>{" "}
-                <span className="break-words">{b.element_title}</span>
-              </>}
+              {b.restricted ? (
+                <VoceRiservata />
+              ) : (
+                <>
+                  <Link
+                    to="/e/$key"
+                    params={{ key: b.element_key }}
+                    className="font-mono text-accent no-underline hover:underline"
+                  >
+                    {b.element_key}
+                  </Link>{" "}
+                  <span className="break-words">{b.element_title}</span>
+                </>
+              )}
             </span>
-            <span className="text-right font-mono tabular" title={t("budget.link.col.total")}>{mny(b.total_cents, cur)}</span>
+            <span className="text-right font-mono tabular" title={t("budget.link.col.total")}>
+              {mny(b.total_cents, cur)}
+            </span>
             <span className="text-[12px] text-muted">
               {versionLabel(b.version, b.kind)} · <span data-status={b.status}>{statusLabel(b.status)}</span>
             </span>
@@ -210,7 +281,9 @@ export function NodeBudgets({ node, cur }: { node: AllocationNode; cur: string }
           </li>
         ))}
       </ul>
-      <p className="m-0 text-[12.5px] text-muted">{t("budget.link.nodeTotal", { amount: mny(committed, cur), allocated: mny(node.allocated_cents, cur) })}</p>
+      <p className="m-0 text-[12.5px] text-muted">
+        {t("budget.link.nodeTotal", { amount: mny(committed, cur), allocated: mny(node.allocated_cents, cur) })}
+      </p>
     </div>
   );
 }

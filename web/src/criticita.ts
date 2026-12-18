@@ -24,7 +24,8 @@ export const criticalityApi = {
     setCriticalityLabels(r.items);
     return r;
   },
-  save: (items: CriticalityLabel[]) => call<{ items: CriticalityLabel[] }>("PUT", "/architecture/criticality-labels", { items }),
+  save: (items: CriticalityLabel[]) =>
+    call<{ items: CriticalityLabel[] }>("PUT", "/architecture/criticality-labels", { items }),
 };
 
 /** Aggiorna il deposito dall'elenco ricevuto dal server (anche dopo un salvataggio). */

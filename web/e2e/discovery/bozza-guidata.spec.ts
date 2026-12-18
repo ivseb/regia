@@ -27,7 +27,10 @@ test("Bozza guidata · consenso, domande, contesto, ripresa, richiesta unica", a
   await page.getByTestId("guided-config").getByRole("button", { name: "Attiva il pilota" }).click();
   await expect(page.getByTestId("guided-config")).toContainText("Bozze guidate attive");
   const provider = await call(api, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Redazione" });
-  await call(api, "PUT", "/api/v1/ai/settings", { enabled: true, deep: { provider_id: provider.id, model: "finto-approfondito" } });
+  await call(api, "PUT", "/api/v1/ai/settings", {
+    enabled: true,
+    deep: { provider_id: provider.id, model: "finto-approfondito" },
+  });
   let sends = 0;
   page.on("request", (r) => {
     if (r.url().includes("/guides/") && r.url().endsWith("/suggest")) sends++;
@@ -93,7 +96,11 @@ test("Bozza guidata · consenso, domande, contesto, ripresa, richiesta unica", a
   const drafts = (await call(api, "GET", "/api/v1/demand/guides")).items;
   expect(drafts).toHaveLength(1);
   expect(drafts[0].published).toBeTruthy();
-  expect((await api.patch("/api/v1/demand/guides/" + drafts[0].id, { data: { tenant, revision, field: "publish" } })).status()).toBe(409);
+  expect(
+    (
+      await api.patch("/api/v1/demand/guides/" + drafts[0].id, { data: { tenant, revision, field: "publish" } })
+    ).status(),
+  ).toBe(409);
 });
 
 test("Bozza guidata · un collega del portale riprende la bozza senza il catalogo tecnico", async ({ page }) => {
@@ -165,7 +172,9 @@ test("Bozza guidata · il portale conserva il suo modulo e genera una sola richi
   expect(sent.published).toBeFalsy();
   expect(
     (
-      await api.patch(path, { data: { tenant, revision: sent.revision, field: "publish", title: "Duplicato", text: "Duplicato" } })
+      await api.patch(path, {
+        data: { tenant, revision: sent.revision, field: "publish", title: "Duplicato", text: "Duplicato" },
+      })
     ).status(),
   ).toBe(409);
   await proceed.click();
@@ -197,7 +206,9 @@ test("Bozza guidata · se il fornitore sospende la generazione il business può 
   await call(page.request, "PUT", "/api/v1/tenant/guided-drafts", { tenant, enabled: true });
   let calls = 0;
   await page.route("**/api/v1/ai/status", (r) =>
-    r.fulfill({ json: { enabled: true, features: { bozze: !calls }, billing_paused: { bozze: !!calls }, budget: { state: "ok" } } }),
+    r.fulfill({
+      json: { enabled: true, features: { bozze: !calls }, billing_paused: { bozze: !!calls }, budget: { state: "ok" } },
+    }),
   );
   await page.route("**/api/v1/demand/guides/*/suggest", (r) => {
     calls++;

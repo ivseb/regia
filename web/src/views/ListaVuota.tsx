@@ -43,7 +43,11 @@ export function ListaVuota({ typeKey }: { typeKey: string }) {
               </Link>
             )}
             {admin && (
-              <Link to="/configurazione/avvio" search={{ tab: "modelli" }} className="touch-44 inline-flex items-center text-accent underline">
+              <Link
+                to="/configurazione/avvio"
+                search={{ tab: "modelli" }}
+                className="touch-44 inline-flex items-center text-accent underline"
+              >
                 {t("lavoro.vuoti.modello")}
               </Link>
             )}

@@ -21,7 +21,6 @@ import { goVisita, stopVisita, VISITA_STEPS, type VisitaStep } from "../visita";
 /** La richiesta della demo. In un'organizzazione senza demo la chiave non c'è e si usa la prima richiesta. */
 const DEMO_REQUEST = "DEM-3";
 
-
 /** I dati dell'esempio: ogni campo manca se nell'organizzazione non c'è (o non si può vedere). */
 export type VisitaExample = {
   request?: { key: string; title: string };
@@ -67,7 +66,9 @@ export async function loadExample(me: Me): Promise<VisitaExample> {
   ex.epic = pc?.delivery?.epics[0]?.key;
   ex.project = proj?.project?.key;
   // Per «commit e produzione» una story già in produzione, se c'è: mostra il codice e la data.
-  const live = prod?.items.find((i) => i.type === "story" && i.production?.release_id) ?? prod?.items.find((i) => i.production?.release_id);
+  const live =
+    prod?.items.find((i) => i.type === "story" && i.production?.release_id) ??
+    prod?.items.find((i) => i.production?.release_id);
   ex.story = live?.key ?? prod?.items[0]?.key;
   ex.release = live?.production?.release_id ?? undefined;
   ex.change = cert?.change.number;
@@ -79,7 +80,13 @@ export function targetOf(step: VisitaStep, ex: VisitaExample): Target | null {
   const r = ex.request?.key;
   // Su una scheda diversa dalla prima si porta in vista la barra delle schede, con la scheda aperta.
   const el = (key: string | undefined, scheda?: string, anchor?: string): Target | null =>
-    key ? { path: `/e/${encodeURIComponent(key)}`, ...(scheda ? { search: { scheda } } : {}), ...(anchor ? { anchor } : {}) } : null;
+    key
+      ? {
+          path: `/e/${encodeURIComponent(key)}`,
+          ...(scheda ? { search: { scheda } } : {}),
+          ...(anchor ? { anchor } : {}),
+        }
+      : null;
   switch (step) {
     case "richiesta":
       return el(r, "sintesi");
@@ -107,16 +114,36 @@ export function targetOf(step: VisitaStep, ex: VisitaExample): Target | null {
 }
 
 const STEP_KEYS: Record<VisitaStep, { title: Key; body: Key; who: Key }> = {
-  richiesta: { title: "visita.step.richiesta.title", body: "visita.step.richiesta.body", who: "visita.step.richiesta.who" },
-  valutazioni: { title: "visita.step.valutazioni.title", body: "visita.step.valutazioni.body", who: "visita.step.valutazioni.who" },
+  richiesta: {
+    title: "visita.step.richiesta.title",
+    body: "visita.step.richiesta.body",
+    who: "visita.step.richiesta.who",
+  },
+  valutazioni: {
+    title: "visita.step.valutazioni.title",
+    body: "visita.step.valutazioni.body",
+    who: "visita.step.valutazioni.who",
+  },
   impatti: { title: "visita.step.impatti.title", body: "visita.step.impatti.body", who: "visita.step.impatti.who" },
-  approvazione: { title: "visita.step.approvazione.title", body: "visita.step.approvazione.body", who: "visita.step.approvazione.who" },
+  approvazione: {
+    title: "visita.step.approvazione.title",
+    body: "visita.step.approvazione.body",
+    who: "visita.step.approvazione.who",
+  },
   progetto: { title: "visita.step.progetto.title", body: "visita.step.progetto.body", who: "visita.step.progetto.who" },
   lavoro: { title: "visita.step.lavoro.title", body: "visita.step.lavoro.body", who: "visita.step.lavoro.who" },
   codice: { title: "visita.step.codice.title", body: "visita.step.codice.body", who: "visita.step.codice.who" },
   rilascio: { title: "visita.step.rilascio.title", body: "visita.step.rilascio.body", who: "visita.step.rilascio.who" },
-  vulnerabilita: { title: "visita.step.vulnerabilita.title", body: "visita.step.vulnerabilita.body", who: "visita.step.vulnerabilita.who" },
-  certificazione: { title: "visita.step.certificazione.title", body: "visita.step.certificazione.body", who: "visita.step.certificazione.who" },
+  vulnerabilita: {
+    title: "visita.step.vulnerabilita.title",
+    body: "visita.step.vulnerabilita.body",
+    who: "visita.step.vulnerabilita.who",
+  },
+  certificazione: {
+    title: "visita.step.certificazione.title",
+    body: "visita.step.certificazione.body",
+    who: "visita.step.certificazione.who",
+  },
   fine: { title: "visita.step.fine.title", body: "visita.step.fine.body", who: "visita.step.fine.who" },
 };
 
@@ -147,7 +174,8 @@ function showAnchor(selector: string): () => void {
   };
 }
 
-const sameSearch = (a: Record<string, unknown>, b: Record<string, string> | undefined) => (b ? Object.entries(b).every(([k, v]) => a[k] === v) : true);
+const sameSearch = (a: Record<string, unknown>, b: Record<string, string> | undefined) =>
+  b ? Object.entries(b).every(([k, v]) => a[k] === v) : true;
 
 export function VisitaGuidata({ me, step: rawStep }: { me: Me; step: number }) {
   const t = useT();
@@ -156,7 +184,11 @@ export function VisitaGuidata({ me, step: rawStep }: { me: Me; step: number }) {
   const total = VISITA_STEPS.length;
   const index = Math.min(rawStep, total - 1);
   const step = VISITA_STEPS[index];
-  const example = useQuery({ queryKey: ["visita", "esempio", me.active_tenant?.tenant_id], queryFn: () => loadExample(me), staleTime: 5 * 60_000 });
+  const example = useQuery({
+    queryKey: ["visita", "esempio", me.active_tenant?.tenant_id],
+    queryFn: () => loadExample(me),
+    staleTime: 5 * 60_000,
+  });
   const ex = example.data;
   const target = ex ? targetOf(step, ex) : null;
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -169,14 +201,19 @@ export function VisitaGuidata({ me, step: rawStep }: { me: Me; step: number }) {
   const targetKey = target ? `${target.path}?${new URLSearchParams(target.search).toString()}` : "";
   useEffect(() => {
     if (!ex) return;
-    const here = location.pathname === target?.path && sameSearch(location.search as Record<string, unknown>, target?.search);
+    const here =
+      location.pathname === target?.path && sameSearch(location.search as Record<string, unknown>, target?.search);
     let live = true;
     let focus = 0;
     // Il fuoco va sul titolo a navigazione finita: prima la pagina che cambia lo perderebbe.
-    const arrived = target && !here ? navigate({ to: target.path as never, search: (target.search ?? {}) as never }) : Promise.resolve();
+    const arrived =
+      target && !here
+        ? navigate({ to: target.path as never, search: (target.search ?? {}) as never })
+        : Promise.resolve();
     void arrived.finally(() => {
       // Se il fuoco è già nel fumetto (frecce, «Avanti») resta dov'è: il titolo nuovo lo annuncia aria-live.
-      if (live && !boxRef.current?.contains(document.activeElement)) focus = window.setTimeout(() => titleRef.current?.focus({ preventScroll: true }), 60);
+      if (live && !boxRef.current?.contains(document.activeElement))
+        focus = window.setTimeout(() => titleRef.current?.focus({ preventScroll: true }), 60);
     });
     const stopAnchor = target?.anchor ? showAnchor(target.anchor) : undefined;
     return () => {
@@ -237,7 +274,13 @@ export function VisitaGuidata({ me, step: rawStep }: { me: Me; step: number }) {
             {t("visita.example", { key: ex.request.key, title: ex.request.title })}
           </p>
         )}
-        <h2 ref={titleRef} id={titleId} tabIndex={-1} aria-live="polite" className="m-0 text-[17px] leading-snug font-bold outline-none focus-visible:underline">
+        <h2
+          ref={titleRef}
+          id={titleId}
+          tabIndex={-1}
+          aria-live="polite"
+          className="m-0 text-[17px] leading-snug font-bold outline-none focus-visible:underline"
+        >
           {t(keys.title)}
         </h2>
         <p id={bodyId} className="m-0 leading-snug">
@@ -260,12 +303,21 @@ export function VisitaGuidata({ me, step: rawStep }: { me: Me; step: number }) {
         {step === "fine" && (
           <ul className="m-0 flex list-none flex-col gap-1 p-0">
             <li>
-              <Link to="/da-fare" className="touch-44 inline-flex items-center text-accent underline" onClick={() => stopVisita()}>
+              <Link
+                to="/da-fare"
+                className="touch-44 inline-flex items-center text-accent underline"
+                onClick={() => stopVisita()}
+              >
                 {t("visita.step.fine.todo")}
               </Link>
             </li>
             <li>
-              <a href={DOCS_COME_FUNZIONA} target="_blank" rel="noreferrer noopener" className="touch-44 inline-flex items-center text-accent underline">
+              <a
+                href={DOCS_COME_FUNZIONA}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="touch-44 inline-flex items-center text-accent underline"
+              >
                 {t("visita.docs")}
                 <span className="sr-only"> {t("visita.newTab")}</span>
               </a>
@@ -283,7 +335,11 @@ export function VisitaGuidata({ me, step: rawStep }: { me: Me; step: number }) {
         <button type="button" className="btn btn-primary touch-44" onClick={next}>
           {last ? t("visita.finish") : t("visita.next")}
         </button>
-        <button type="button" className="touch-44 px-1 text-[12.5px] text-muted underline hover:text-fg" onClick={() => stopVisita()}>
+        <button
+          type="button"
+          className="touch-44 px-1 text-[12.5px] text-muted underline hover:text-fg"
+          onClick={() => stopVisita()}
+        >
           {t("visita.exit")}
         </button>
       </div>

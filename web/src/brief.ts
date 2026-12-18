@@ -98,7 +98,9 @@ export async function readBrief(file: File): Promise<DocumentText> {
       acceptNode(n) {
         const e = n as Element;
         if (blocked.has(e.localName) || e.localName === "p") return NodeFilter.FILTER_REJECT;
-        return e.namespaceURI === ns && ["t", "tab", "br", "cr"].includes(e.localName) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+        return e.namespaceURI === ns && ["t", "tab", "br", "cr"].includes(e.localName)
+          ? NodeFilter.FILTER_ACCEPT
+          : NodeFilter.FILTER_SKIP;
       },
     });
     while (walker.nextNode()) {
@@ -122,7 +124,9 @@ export async function readBrief(file: File): Promise<DocumentText> {
 // Opt-in only. Do not follow Word relationships or decode active/vector formats.
 export async function wordPictures(file: File): Promise<File[]> {
   if (file.size > 16 * 1024 * 1024) throw Error("size");
-  let size = 0, count = 0, entries = 0;
+  let size = 0,
+    count = 0,
+    entries = 0;
   const images = unzipSync(new Uint8Array(await file.arrayBuffer()), {
     filter: (f) => {
       if (++entries > 5000) throw Error("size");
@@ -142,7 +146,8 @@ export async function wordPictures(file: File): Promise<File[]> {
 
 export const liveApps = (catalog: Catalog) =>
   catalog.apps.filter((a) => !a.joined_into && !["cancelled", "done", "retired"].includes(a.state_category));
-const doubt = /\?{1,}|\.{3}|…|xx+|(?:sarà definita|tbc)|da (?:definire|verificare|confermare|chiarire)|\btbd\b|\bto be confirmed\b/i;
+const doubt =
+  /\?{1,}|\.{3}|…|xx+|(?:sarà definita|tbc)|da (?:definire|verificare|confermare|chiarire)|\btbd\b|\bto be confirmed\b/i;
 const unchanged =
   /\b(?:invariat\w*|nessun\w* (?:impatt|modific)\w*|non (?:\w+ ){0,5}(?:modific|vari|impatt|cambi)\w*|unchanged|no change)\b/i;
 const rule =
@@ -183,7 +188,9 @@ export function packet(doc: DocumentText, tenant: string, catalog?: Catalog, hig
   const scores = new Map(lines.map((l) => [l.id, weight(l)]));
   const order = (x: number, y: number) => scores.get(y)! - scores.get(x)! || x - y;
   const exact = (term: string) =>
-    term.length < 3 ? [] : (index.get(term.split(" ")[0]) ?? []).filter((i) => normalized.get(i)!.includes(" " + term + " "));
+    term.length < 3
+      ? []
+      : (index.get(term.split(" ")[0]) ?? []).filter((i) => normalized.get(i)!.includes(" " + term + " "));
   const selected = new Map<number, Passage>();
   let size = 0;
   const take = (id: number, term?: string) => {
@@ -234,9 +241,18 @@ export function packet(doc: DocumentText, tenant: string, catalog?: Catalog, hig
             for (const id of refs) counts.set(id, (counts.get(id) ?? 0) + 1);
           }
         const best = Math.max(0, ...counts.values());
-        const refs = direct.length ? direct : [...counts.keys()].filter((id) => counts.get(id)! >= Math.max(3, best - 1));
+        const refs = direct.length
+          ? direct
+          : [...counts.keys()].filter((id) => counts.get(id)! >= Math.max(3, best - 1));
         const match: Candidate["match"] = codeHits.length ? "code" : direct.length ? "name" : "topic";
-        return { id: a.id, item, match, term, refs: refs.sort(order), score: direct.length ? 100 + direct.length : best };
+        return {
+          id: a.id,
+          item,
+          match,
+          term,
+          refs: refs.sort(order),
+          score: direct.length ? 100 + direct.length : best,
+        };
       })
       .filter((x) => x.refs.length)
       .sort((a, b) => b.score - a.score)
@@ -252,7 +268,11 @@ export function packet(doc: DocumentText, tenant: string, catalog?: Catalog, hig
           };
           return rank(b) - rank(a);
         })
-        .filter((i) => selected.has(i) && (m.match === "topic" || (" " + fold(selected.get(i)!.text) + " ").includes(" " + m.term + " ")));
+        .filter(
+          (i) =>
+            selected.has(i) &&
+            (m.match === "topic" || (" " + fold(selected.get(i)!.text) + " ").includes(" " + m.term + " ")),
+        );
       if (kept.length) apps.push({ ...m.item, match: m.match, refs: kept });
     }
     const known = new Map(live.map((a) => [a.id, a]));
@@ -315,7 +335,8 @@ const stringField = (s: unknown, n = 500) => (typeof s === "string" ? clean(s).s
 const object = (o: unknown): o is Record<string, unknown> => !!o && typeof o === "object" && !Array.isArray(o);
 const items = (a: unknown) => (Array.isArray(a) ? a.filter(object).slice(0, 40) : []);
 const positive = (text: string) =>
-  (rule.test(text) || /\b(?:aggiorn|adegua|integra|propaga|suddivi|inseri|abilit|implement|update|add|send|change)\w*/i.test(text)) &&
+  (rule.test(text) ||
+    /\b(?:aggiorn|adegua|integra|propaga|suddivi|inseri|abilit|implement|update|add|send|change)\w*/i.test(text)) &&
   text.length >= 24;
 function hasTerm(source: string, term: string) {
   return term.length >= 3 && (" " + fold(source) + " ").includes(" " + fold(term) + " ");
@@ -399,7 +420,15 @@ export function readPacket(value: unknown, tenant: string, catalog?: Catalog): P
     tenant,
     scope: catalog ? "internal" : "portal",
     sources: [...sourceIds].map(([id, text]) => ({ id, text })),
-    apps: value.apps.map(({ key, code, name, about, refs, match, via }) => ({ key, code, name, about, refs, match, via })),
+    apps: value.apps.map(({ key, code, name, about, refs, match, via }) => ({
+      key,
+      code,
+      name,
+      about,
+      refs,
+      match,
+      via,
+    })),
     coverage: {
       total: Number(coverage.total),
       media: Number(coverage.media),

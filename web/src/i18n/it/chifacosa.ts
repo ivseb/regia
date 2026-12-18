@@ -21,15 +21,20 @@ export default {
   "chifacosa.offModules": "Non contano i moduli spenti: {names}.",
   "chifacosa.modulesLink": "Moduli",
   "chifacosa.moduleTitle": "Chi lavorerà in «{name}»?",
-  "chifacosa.moduleHint": "Il modulo è acceso. Per queste azioni nessuno ha ancora il ruolo: assegnalo adesso o più tardi da Persone → Chi fa cosa.",
+  "chifacosa.moduleHint":
+    "Il modulo è acceso. Per queste azioni nessuno ha ancora il ruolo: assegnalo adesso o più tardi da Persone → Chi fa cosa.",
   "chifacosa.nobodyBlocking": "Nessuno: il lavoro si ferma",
   "chifacosa.nobodyAdvised": "Nessuno: resta a chi amministra",
   "chifacosa.people": { one: "{count} persona", other: "{count} persone" },
   "chifacosa.pm.name": "Guidare un progetto",
-  "chifacosa.pm.some": { one: "{count} persona guida progetti aperti", other: "{count} persone guidano progetti aperti" },
+  "chifacosa.pm.some": {
+    one: "{count} persona guida progetti aperti",
+    other: "{count} persone guidano progetti aperti",
+  },
   "chifacosa.pm.person": { one: "{name} (1 progetto)", other: "{name} ({count} progetti)" },
   "chifacosa.pm.none": "Nessuno guida un progetto aperto",
-  "chifacosa.pm.how": "Il project manager non è un ruolo dell'organizzazione: si sceglie in ogni progetto. Per lavorarci serve il ruolo «Editor» (o un altro che permetta di modificare elementi).",
+  "chifacosa.pm.how":
+    "Il project manager non è un ruolo dell'organizzazione: si sceglie in ogni progetto. Per lavorarci serve il ruolo «Editor» (o un altro che permetta di modificare elementi).",
   "chifacosa.pm.link": "Vai ai progetti",
   "chifacosa.roles": "Con il ruolo {roles}.",
   "chifacosa.noRoles": "Nessun ruolo dà questo permesso.",
@@ -81,7 +86,8 @@ export default {
   "chifacosa.duty.risk_admin.name": "Valutare e trattare i rischi",
   "chifacosa.duty.risk_admin.hint": "I rischi segnalati restano senza valutazione né trattamento.",
   "chifacosa.duty.incident_manage.name": "Classificare gli incidenti e preparare le notifiche",
-  "chifacosa.duty.incident_manage.hint": "Gli incidenti restano da classificare; le scadenze normative arrivano a chi amministra.",
+  "chifacosa.duty.incident_manage.hint":
+    "Gli incidenti restano da classificare; le scadenze normative arrivano a chi amministra.",
   "chifacosa.duty.grc_admin.name": "Validare le evidenze e gestire i controlli",
   "chifacosa.duty.grc_admin.hint": "Le evidenze restano in bozza: le vedi tu in «Da fare».",
   "chifacosa.duty.grc_audit.name": "Fare audit",

@@ -31,7 +31,12 @@ const hasWords = (s) => /\p{Ll}{2,}/u.test(s) && !BRAND.has(s.trim());
 export function findTexts(code) {
   const out = [];
   const lineAt = (i) => code.slice(0, i).split("\n").length;
-  const add = (i, kind, text) => out.push({ line: lineAt(i), kind, text: text.trim().replace(/\s+/g, " ").slice(0, 60) });
+  const add = (i, kind, text) =>
+    out.push({
+      line: lineAt(i),
+      kind,
+      text: text.trim().replace(/\s+/g, " ").slice(0, 60),
+    });
   const isIdent = (c) => c !== undefined && /[\w$]/.test(c);
   const prevNonSpace = (i) => {
     let j = i - 1;
@@ -75,8 +80,8 @@ export function findTexts(code) {
     while (j < code.length) {
       const c = code[j];
       if (c === "\\") j += 2;
-      else if (c === "[") (cls = true), j++;
-      else if (c === "]") (cls = false), j++;
+      else if (c === "[") ((cls = true), j++);
+      else if (c === "]") ((cls = false), j++);
       else if (c === "/" && !cls) return j + 1;
       else if (c === "\n") return j;
       else j++;
@@ -100,7 +105,8 @@ export function findTexts(code) {
         const e = skipString(i);
         const lit = code.slice(i + 1, e - 1);
         if ((ctx === "child" || ctx === "attr") && !calls.includes(true)) {
-          if (ctx === "attr" ? hasWords(lit) && !(!/\s/.test(lit) && /[-_/]/.test(lit)) : looksLikeText(lit, i, e)) add(i, ctx, lit);
+          if (ctx === "attr" ? hasWords(lit) && !(!/\s/.test(lit) && /[-_/]/.test(lit)) : looksLikeText(lit, i, e))
+            add(i, ctx, lit);
         }
         i = e;
       } else if (c === "`") {
@@ -132,7 +138,14 @@ export function findTexts(code) {
     let j = i + 1;
     let quasi = "";
     const flush = () => {
-      if (quasi && (ctx === "child" || ctx === "attr") && !calls.includes(true) && hasWords(quasi) && (ctx === "attr" || /\s/.test(quasi.trim()))) add(i, ctx, quasi);
+      if (
+        quasi &&
+        (ctx === "child" || ctx === "attr") &&
+        !calls.includes(true) &&
+        hasWords(quasi) &&
+        (ctx === "attr" || /\s/.test(quasi.trim()))
+      )
+        add(i, ctx, quasi);
       quasi = "";
     };
     while (j < code.length && code[j] !== "`") {
@@ -221,24 +234,121 @@ export function findTexts(code) {
   scanCode(0, "code", false);
   // Eccezioni motivate: «i18n-ok» sulla riga del testo o su quella prima.
   const lines = code.split("\n");
-  return out.filter((t) => !/i18n-ok/.test(`${lines[t.line - 2] ?? ""}\n${lines[t.line - 1] ?? ""}`));
+  const exempt = exemptLines(lines);
+  return out.filter((t) => !exempt.has(t.line));
+}
+
+// Righe coperte da un'eccezione «i18n-ok»: il commento vale per l'intera istruzione a cui è attaccato, anche
+// quando la formattazione la distribuisce su più righe. In avanti fino a quando le parentesi aperte dalla riga
+// del commento (o da quella dopo, se il commento sta da solo) si chiudono; all'indietro, se la riga del commento
+// chiude parentesi aperte prima, fino alla riga che le ha aperte.
+function exemptLines(lines) {
+  const depth = (l) => {
+    const c = l.replace(/\/\/.*$/, "").replace(/(["'`])(?:\\.|(?!\1).)*\1/g, "");
+    return (c.match(/[([{]/g) ?? []).length - (c.match(/[)\]}]/g) ?? []).length;
+  };
+  const out = new Set();
+  lines.forEach((l, i) => {
+    if (!/i18n-ok/.test(l)) return;
+    out.add(i + 1);
+    out.add(i + 2);
+    const start = /^\s*(\/\/|\/\*)/.test(l) ? i + 1 : i;
+    // L'istruzione continua finché ci sono parentesi aperte o la riga finisce con un operatore («=», «:», «=>», «?»…).
+    const open = (x) => /(=|:|=>|\?|&&|\|\||\(|\[|\{)\s*$/.test(x.replace(/\/\/.*$/, "").trimEnd());
+    const goesOn = (x) => /^\s*(\?|:|\.|&&|\|\||\+|\))/.test(x ?? "");
+    let d = 0;
+    for (let j = start; j < lines.length; j++) {
+      d += depth(lines[j]);
+      out.add(j + 1);
+      if (d <= 0 && !open(lines[j]) && !goesOn(lines[j + 1])) break;
+    }
+    // Un commento JSX ({/* i18n-ok */}) copre l'elemento che segue, fino alla riga che torna al suo rientro.
+    if (/^\s*\{\/\*/.test(l) && lines[i + 1] !== undefined) {
+      const indent = (x) => x.match(/^\s*/)[0].length;
+      const base = indent(lines[i + 1]);
+      for (
+        let j = i + 2;
+        j < lines.length && (indent(lines[j]) > base || /^\s*(<\/|\/>|\)\}|\}|\))/.test(lines[j]));
+        j++
+      ) {
+        out.add(j + 1);
+        if (indent(lines[j]) === base) break;
+      }
+    }
+    // Un commento spostato sotto la riga che apre l'istruzione («… =>» e poi «// i18n-ok») copre anche quella.
+    if (start > i && i > 0 && open(lines[i - 1])) out.add(i);
+    d = depth(l);
+    for (let j = i - 1; d < 0 && j >= 0; j--) {
+      d += depth(lines[j]);
+      out.add(j + 1);
+    }
+  });
+  return out;
 }
 
 // Testi italiani nelle tabelle di etichette: `const X: Record<K, string> = { chiave: "Testo" }` e proprietà
 // di oggetti come `label: "Testo"`, `title: "Testo"` (il JSX non li vede). I getter `get x() { return tr(…) }`
 // non contano. Le classi CSS, i colori e gli identificativi si riconoscono e si escludono.
-const LABEL_PROPS = new Set(["label", "labels", "title", "name", "text", "help", "hint", "description", "placeholder", "message", "empty", "note", "caption", "heading", "short", "long", "tooltip"]);
+const LABEL_PROPS = new Set([
+  "label",
+  "labels",
+  "title",
+  "name",
+  "text",
+  "help",
+  "hint",
+  "description",
+  "placeholder",
+  "message",
+  "empty",
+  "note",
+  "caption",
+  "heading",
+  "short",
+  "long",
+  "tooltip",
+]);
 const CSS_TOKEN = /^[!a-z0-9:\-[\]/().%#_,]+$/;
-const CSS_WORDS = new Set(["italic", "underline", "uppercase", "lowercase", "block", "inline", "hidden", "flex", "grid", "transparent", "none", "solid", "dashed", "bold", "normal"]);
+const CSS_WORDS = new Set([
+  "italic",
+  "underline",
+  "uppercase",
+  "lowercase",
+  "block",
+  "inline",
+  "hidden",
+  "flex",
+  "grid",
+  "transparent",
+  "none",
+  "solid",
+  "dashed",
+  "bold",
+  "normal",
+]);
 // Nomi uguali in italiano e in inglese (tipi di lavoro, tecnologie, caratteri tipografici): non si traducono.
-const SAME_IN_BOTH = new Set(["Epic", "Story", "Task", "Bug", "Sprint", "Stack", "Atkinson Hyperlegible", "IBM Plex Sans", "Source Sans 3", "Public Sans"]);
-const isClassLike = (v) => v.split(/\s+/).every((tok) => CSS_WORDS.has(tok) || (CSS_TOKEN.test(tok) && /[-:[(/#%.0-9_]/.test(tok)));
+const SAME_IN_BOTH = new Set([
+  "Epic",
+  "Story",
+  "Task",
+  "Bug",
+  "Sprint",
+  "Stack",
+  "Atkinson Hyperlegible",
+  "IBM Plex Sans",
+  "Source Sans 3",
+  "Public Sans",
+]);
+const isClassLike = (v) =>
+  v.split(/\s+/).every((tok) => CSS_WORDS.has(tok) || (CSS_TOKEN.test(tok) && /[-:[(/#%.0-9_]/.test(tok)));
 
 function findTableTexts(code) {
   const out = [];
   const lineAt = (i) => code.slice(0, i).split("\n").length;
   const push = (i, text) => out.push({ line: lineAt(i), kind: "table", text: text.slice(0, 60) });
-  const masked = code.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " ")).replace(/(^|[^:])\/\/.*$/gm, (m, a) => a + " ".repeat(m.length - a.length));
+  const masked = code
+    .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "))
+    .replace(/(^|[^:])\/\/.*$/gm, (m, a) => a + " ".repeat(m.length - a.length));
   // 1) Tabelle dichiarate come Record<…, string> = { … }
   const re = /Record<[^=;]*?\bstring>\s*=\s*\{/g;
   let m;
@@ -258,7 +368,9 @@ function findTableTexts(code) {
       i++;
     }
     const body = masked.slice(start, i - 1);
-    for (const e of body.matchAll(/(?:^|[,{\n])\s*(?:"[^"\n]*"|'[^'\n]*'|[\w$]+|\[[^\]\n]+\])\s*:\s*(["'])((?:\\.|(?!\1).)*)\1\s*(?=[,}\n])/g)) {
+    for (const e of body.matchAll(
+      /(?:^|[,{\n])\s*(?:"[^"\n]*"|'[^'\n]*'|[\w$]+|\[[^\]\n]+\])\s*:\s*(["'])((?:\\.|(?!\1).)*)\1\s*(?=[,}\n])/g,
+    )) {
       const v = e[2];
       if (hasWords(v) && !isClassLike(v) && !SAME_IN_BOTH.has(v)) push(start + e.index + e[0].length - 1, v);
     }
@@ -274,16 +386,19 @@ function findTableTexts(code) {
     push(e.index + 1, v);
   }
   const lines = code.split("\n");
-  return out.filter((t) => !/i18n-ok/.test(`${lines[t.line - 2] ?? ""}\n${lines[t.line - 1] ?? ""}`));
+  const exempt = exemptLines(lines);
+  return out.filter((t) => !exempt.has(t.line));
 }
 
 // Frasi italiane scritte come letterali in qualunque punto del codice (messaggi, ternari, unità): una
 // stringa con uno spazio e una parola italiana tipica, o con una lettera accentata. Le parole chiave
 // della sintassi delle query e dei comandi sono eccezioni segnate con `i18n-ok`.
-const IT_WORDS = /\b(della|delle|degli|dello|nella|nelle|nei|sono|non|che|per|con|una|gli|nessun|nessuna|è|più|già|giorno|giorni|ore|oggi|domani|tutti|tutte|ancora)\b/i;
+const IT_WORDS =
+  /\b(della|delle|degli|dello|nella|nelle|nei|sono|non|che|per|con|una|gli|nessun|nessuna|è|più|già|giorno|giorni|ore|oggi|domani|tutti|tutte|ancora)\b/i;
 function findPhrases(code) {
   const out = [];
   const lines = code.split("\n");
+  const exempt = exemptLines(lines);
   let inBlock = false;
   lines.forEach((l, i) => {
     if (inBlock) {
@@ -291,8 +406,11 @@ function findPhrases(code) {
       return;
     }
     if (/^\s*\/\*/.test(l) && !l.includes("*/")) inBlock = true;
-    if (/^\s*(import|export .* from|\/\/|\*|\/\*|\{\/\*)/.test(l) || /i18n-ok/.test(l) || /i18n-ok/.test(lines[i - 1] ?? "")) return;
-    for (const m of l.replace(/\/\/.*$/, "").replace(/\/\*.*?\*\//g, "").matchAll(/(["'`])((?:\\.|(?!\1).)*)\1/g)) {
+    if (/^\s*(import|export .* from|\/\/|\*|\/\*|\{\/\*)/.test(l) || exempt.has(i + 1)) return;
+    for (const m of l
+      .replace(/\/\/.*$/, "")
+      .replace(/\/\*.*?\*\//g, "")
+      .matchAll(/(["'`])((?:\\.|(?!\1).)*)\1/g)) {
       const v = m[2];
       if (!/\s/.test(v) || !/\p{Ll}{2,}/u.test(v)) continue;
       if (isClassLike(v)) continue;
@@ -336,9 +454,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       const delta = was === undefined ? "" : items.length === was ? "" : `  (era ${was})`;
       console.log(`${String(items.length).padStart(5)}  ${f}${delta}`);
     }
-    if (args.has("--verbose")) for (const [f, items] of rows) for (const t of items) console.log(`  ${f}:${t.line} [${t.kind}] ${t.text}`);
+    if (args.has("--verbose"))
+      for (const [f, items] of rows) for (const t of items) console.log(`  ${f}:${t.line} [${t.kind}] ${t.text}`);
   }
-  console.log(`Testi italiani fuori da t(): ${total} (soglia ${saved.total === Infinity ? "assente" : saved.total}, ${Object.keys(files).length} file)`);
+  console.log(
+    `Testi italiani fuori da t(): ${total} (soglia ${saved.total === Infinity ? "assente" : saved.total}, ${Object.keys(files).length} file)`,
+  );
   if (args.has("--update")) {
     if (total > saved.total) {
       console.error("La soglia non si alza: sposta i testi nel catalogo o segna l'eccezione con «i18n-ok: motivo».");
@@ -348,7 +469,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     writeFileSync(thresholdFile, JSON.stringify({ total, files: counts }, null, 2) + "\n");
     console.log(`Soglia salvata: ${total}`);
   } else if (total > saved.total) {
-    console.error(`Troppi testi fuori dal catalogo: ${total} contro una soglia di ${saved.total}. Usa t() (web/src/i18n, docs/sviluppo/testi-e-lingue.md).`);
+    console.error(
+      `Troppi testi fuori dal catalogo: ${total} contro una soglia di ${saved.total}. Usa t() (web/src/i18n, docs/sviluppo/testi-e-lingue.md).`,
+    );
     process.exit(1);
   } else if (total < saved.total) {
     console.log("Il numero è sceso: abbassa la soglia con `node scripts/check-i18n.mjs --update` e committa il file.");

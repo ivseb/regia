@@ -11,13 +11,16 @@ export default {
   "proof.confirm": "Conferma incarico",
   "proof.old": "Incarico da riconfermare. Il titolare è cambiato o una delle persone non è più attiva.",
   "proof.unknown": "Da assegnare",
-  "proof.ownerHint": "Indica due persone diverse. Il titolare prende in carico questo rilievo. Il sostituto non subentra in automatico.",
+  "proof.ownerHint":
+    "Indica due persone diverse. Il titolare prende in carico questo rilievo. Il sostituto non subentra in automatico.",
   "proof.exclude": "Scegli un sostituto diverso dal titolare.",
-  "proof.refHint": "Sono ammessi codici o URL HTTPS senza credenziali, parametri o frammenti. I sistemi esterni restano invariati.",
+  "proof.refHint":
+    "Sono ammessi codici o URL HTTPS senza credenziali, parametri o frammenti. I sistemi esterni restano invariati.",
   "proof.revision": "Incarico {n} · {who} · {at}",
   "proof.history": "Ultime 25 verifiche di recupero",
   "proof.recovery": "Confronta fonti e ricevute",
-  "proof.scope": "Regia confronta gli identificativi dichiarati con gli eventi ricevuti dopo la ripresa e datati nell’intervallo. Verifica a parte fonti mai viste e invii senza data. Regia non consulta i sistemi esterni.",
+  "proof.scope":
+    "Regia confronta gli identificativi dichiarati con gli eventi ricevuti dopo la ripresa e datati nell’intervallo. Verifica a parte fonti mai viste e invii senza data. Regia non consulta i sistemi esterni.",
   "proof.retention": "Conservazione presso la fonte (giorni)",
   "proof.replay": "Tipo di recupero",
   "proof.select": "Scegli",
@@ -37,9 +40,11 @@ export default {
   "proof.checked": "Verifica del {at} · {who}",
   "proof.receipt": "Ricevuta {id} · {attempts} invii",
   "proof.eventTime": "Evento {event} · ricevuto {received}",
-  "proof.headers": "Per riconciliare gli invii dopo una sospensione, usa X-Regia-Source e X-Regia-Event-ID stabili. Se manca la data nel corpo, aggiungi X-Regia-Event-At in formato RFC 3339. Conserva la ricevuta e il corpo originale per il reinvio.",
+  "proof.headers":
+    "Per riconciliare gli invii dopo una sospensione, usa X-Regia-Source e X-Regia-Event-ID stabili. Se manca la data nel corpo, aggiungi X-Regia-Event-At in formato RFC 3339. Conserva la ricevuta e il corpo originale per il reinvio.",
   "proof.title": "Prove per artefatto e verifiche API",
-  "proof.description": "Una ricevuta attesta l’arrivo di un documento. Verifica gli esiti alla fonte. Le simulazioni API non modificano i gate del rilascio.",
+  "proof.description":
+    "Una ricevuta attesta l’arrivo di un documento. Verifica gli esiti alla fonte. Le simulazioni API non modificano i gate del rilascio.",
   "proof.summary": "Valide {valid} · da verificare {review} · bloccanti {blocked} · mancanti {missing}",
   "proof.missing": "Da acquisire",
   "proof.truncated": "Conteggio parziale sulle ultime 500 prove. Verifica lo storico alla fonte.",
@@ -72,9 +77,11 @@ export default {
   "proof.rule": "Regola",
   "proof.v1": "v1 · avvisi",
   "proof.v2": "v2 · blocchi simulati",
-  "proof.rules": "OpenAPI 3 con percorsi e operationId univoci. Dalla validazione servono le risposte. Alla consegna la v2 richiede anche il riepilogo delle operazioni. Se cambiano specifica o regola occorre ripetere le verifiche.",
+  "proof.rules":
+    "OpenAPI 3 con percorsi e operationId univoci. Dalla validazione servono le risposte. Alla consegna la v2 richiede anche il riepilogo delle operazioni. Se cambiano specifica o regola occorre ripetere le verifiche.",
   "proof.specification": "Specifica OpenAPI in JSON (max 256 KiB)",
-  "proof.privacy": "Invia solo specifiche prive di segreti. Regia conserva impronta, esito e riferimento. La versione in info.version deve coincidere con quella selezionata.",
+  "proof.privacy":
+    "Invia solo specifiche prive di segreti. Regia conserva impronta, esito e riferimento. La versione in info.version deve coincidere con quella selezionata.",
   "proof.sample": "Esempio completo",
   "proof.invalidSample": "Esempio senza risposte",
   "proof.badJson": "Verifica la sintassi JSON.",
@@ -102,8 +109,9 @@ export default {
   "proof.evidenceId": "ID prova",
   "proof.added": "Prova registrata. Controlla l’esito qui sotto.",
   "proof.exposure": "Ultime installazioni riuscite e CVE ancora aperte",
-  "proof.exposureHint": "Inclusi i casi in deroga. Le CVE si riferiscono alla versione indicata per l’ambiente. Sono elencate le prime 25 per ambiente.",
+  "proof.exposureHint":
+    "Inclusi i casi in deroga. Le CVE si riferiscono alla versione indicata per l’ambiente. Sono elencate le prime 25 per ambiente.",
   "proof.stale": "Verifica le scansioni, alcune fonti sono datate.",
   "proof.noScan": "Nessuna scansione con la stessa versione e impronta.",
-  "proof.differentVersion": "Altra versione o impronta"
+  "proof.differentVersion": "Altra versione o impronta",
 } satisfies Source;

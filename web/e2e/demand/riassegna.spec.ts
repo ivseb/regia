@@ -12,17 +12,27 @@ async function requestInApproval(playwright: Parameters<typeof apiAs>[0], baseUR
   await req.dispose();
   const dm = await apiAs(playwright, baseURL, "dm");
   await advance(dm.req, id, "Triage", "Valutazione");
-  await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, { estimate_low_cents: 2_000_000, estimate_high_cents: 3_000_000 });
+  await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, {
+    estimate_low_cents: 2_000_000,
+    estimate_high_cents: 3_000_000,
+  });
   await advance(dm.req, id, "Prioritizzazione");
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
-  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" } });
+  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
+    version: el.element.version,
+    fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
+  });
   await budgetApprovato(playwright, baseURL!, key); // in Approvazione con il budget approvato (N2)
   await advance(dm.req, id, "Approvazione");
   await dm.req.dispose();
   return { id, key };
 }
 
-test("passo fermo dello sponsor: riassegnato con motivazione a un'altra persona, che lo trova da decidere", async ({ page, playwright, baseURL }) => {
+test("passo fermo dello sponsor: riassegnato con motivazione a un'altra persona, che lo trova da decidere", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { key } = await requestInApproval(playwright, baseURL!, "Sponsor assente");
   const motivo = uniq("Sponsor in congedo");
 
@@ -52,7 +62,9 @@ test("passo fermo dello sponsor: riassegnato con motivazione a un'altra persona,
   // La storia della richiesta racconta la riassegnazione.
   await page.goto(`/e/${key}?scheda=attivita`);
   await page.getByRole("radio", { name: "Storia" }).click();
-  await expect(page.getByText(`ha riassegnato un passo di approvazione da Sponsor · Marta Ferri a Paolo Riva, motivo «${motivo}»`)).toBeVisible();
+  await expect(
+    page.getByText(`ha riassegnato un passo di approvazione da Sponsor · Marta Ferri a Paolo Riva, motivo «${motivo}»`),
+  ).toBeVisible();
 
   // La casella della persona nuova riceve il passo, quella dello sponsor no.
   const lead = await apiAs(playwright, baseURL!, "lead");
@@ -65,7 +77,11 @@ test("passo fermo dello sponsor: riassegnato con motivazione a un'altra persona,
   await spo.req.dispose();
 });
 
-test("da telefono: il dialogo sta nello schermo e la motivazione resta obbligatoria", async ({ page, playwright, baseURL }) => {
+test("da telefono: il dialogo sta nello schermo e la motivazione resta obbligatoria", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { key } = await requestInApproval(playwright, baseURL!, "Riassegna da telefono");
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "admin");

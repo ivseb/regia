@@ -79,7 +79,11 @@ function ModelloCsv({ kind }: { kind: ImportWhat }) {
   const t = useT();
   const m = csvModel(kind);
   return (
-    <section className="flex max-w-3xl flex-col gap-2 border border-hair p-3" aria-label={t("casa.import.modelTitle")} data-testid="modello-csv">
+    <section
+      className="flex max-w-3xl flex-col gap-2 border border-hair p-3"
+      aria-label={t("casa.import.modelTitle")}
+      data-testid="modello-csv"
+    >
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 className="m-0 text-[15px] font-bold">{t("casa.import.modelTitle")}</h2>
         <button type="button" className="btn btn-primary ml-auto" onClick={() => downloadCsv(kind)}>
@@ -100,7 +104,16 @@ function CostsPanel() {
   return (
     <>
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">
-        <Trans k="casa.import.costsNote" slots={{ link: <Link to="/finanza" search={{ tab: "costi" }}>{t("casa.import.costsLink")}</Link> }} />
+        <Trans
+          k="casa.import.costsNote"
+          slots={{
+            link: (
+              <Link to="/finanza" search={{ tab: "costi" }}>
+                {t("casa.import.costsLink")}
+              </Link>
+            ),
+          }}
+        />
       </p>
       <CostsImport ov={ov.data} />
     </>
@@ -155,8 +168,15 @@ function ApplicationsImport() {
       {report && (
         <div className="flex flex-col gap-2 border-l-2 border-accent pl-4" aria-live="polite">
           <p className="m-0">
-            {report.dry_run ? t("casa.import.apps.dryResult", { created: report.created, updated: report.updated }) : t("casa.import.apps.doneResult", { created: report.created, updated: report.updated })}
-            {report.errors > 0 && <span className="font-semibold text-danger"> {t("casa.import.apps.errors", { count: report.errors })}</span>}
+            {report.dry_run
+              ? t("casa.import.apps.dryResult", { created: report.created, updated: report.updated })
+              : t("casa.import.apps.doneResult", { created: report.created, updated: report.updated })}
+            {report.errors > 0 && (
+              <span className="font-semibold text-danger">
+                {" "}
+                {t("casa.import.apps.errors", { count: report.errors })}
+              </span>
+            )}
           </p>
           {report.rows
             .filter((r) => r.outcome === "error")
@@ -167,7 +187,12 @@ function ApplicationsImport() {
             ))}
           {report.dry_run && csv && (
             <div className="flex gap-2">
-              <button type="button" className="btn btn-primary" disabled={run.isPending || report.created + report.updated === 0} onClick={() => run.mutate({ text: csv, dry: false })}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={run.isPending || report.created + report.updated === 0}
+                onClick={() => run.mutate({ text: csv, dry: false })}
+              >
                 {t("casa.import.apps.confirm")}
               </button>
               <button

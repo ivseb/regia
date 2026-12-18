@@ -14,11 +14,13 @@ export default {
   "errors.ai.backtest_limit": "At most 100 requests per test.",
   "errors.validation.demand.ai_impacts_nothing": "Choose at least one proposal to create or discard.",
 
-  "errors.ai.mcp_disabled": "The MCP server is not turned on in this organization: an administrator turns it on in Configuration → Artificial intelligence.",
+  "errors.ai.mcp_disabled":
+    "The MCP server is not turned on in this organization: an administrator turns it on in Configuration → Artificial intelligence.",
   "errors.ai.stream_interrupted": "The answer stopped before the end: try again.",
   "errors.auth.token_required": "An API token is needed: Authorization: Bearer followed by the token.",
 
-  "errors.ai.region_invalid": "Invalid region: for AWS for example eu-central-1, for Google Cloud europe-west8, eu or global.",
+  "errors.ai.region_invalid":
+    "Invalid region: for AWS for example eu-central-1, for Google Cloud europe-west8, eu or global.",
   "errors.ai.project_invalid": "Invalid Google Cloud project ID.",
   "errors.ai.fields_invalid": "Invalid form list.",
 
@@ -26,7 +28,8 @@ export default {
   "errors.validation.reviews.section_unknown": "This section does not exist in the template.",
   "errors.validation.reviews.section_hidden": "The section is hidden by the answers given.",
   "errors.validation.reviews.ai_decisions_count": "From 1 to 200 decisions at a time.",
-  "errors.validation.reviews.ai_proposal_gone": "The suggestion is gone: the question already has an answer or was suggested again.",
+  "errors.validation.reviews.ai_proposal_gone":
+    "The suggestion is gone: the question already has an answer or was suggested again.",
   "errors.validation.reviews.ai_proposal_empty": "The suggestion has no value: answer by hand.",
 
   "errors.ai.reasoning_invalid": "Invalid reasoning: automatic, low, medium or high.",
@@ -34,7 +37,8 @@ export default {
   "errors.ai.brief_timeout": "Generation timed out.",
   "errors.ai.brief_invalid": "Invalid excerpts or references.",
   "errors.ai.brief_incomplete": "Incomplete proposal. Shorten the text and retry.",
-  "errors.ai.budget_insufficient": "The monthly AI budget is not enough for this request: try with less text or wait for next month. Everything else works as usual.",
+  "errors.ai.budget_insufficient":
+    "The monthly AI budget is not enough for this request: try with less text or wait for next month. Everything else works as usual.",
   "errors.ai.card_action_invalid": "Unknown assistant action.",
   "errors.ai.draft_invalid": "Unknown draft type: comment, reply or description.",
   "errors.ai.draft_empty": "The draft is empty.",
@@ -58,7 +62,8 @@ export default {
   "errors.wiki.body_invalid": "Text too long: up to 50,000 characters.",
   "errors.wiki.too_many": "The wiki already has 200 pages. Remove some.",
   "errors.wiki.version_invalid": "This version does not exist or is no longer kept.",
-  "errors.wiki.undo_not_latest": "You can only undo the latest change of a page. For older ones, restore a version from the history.",
+  "errors.wiki.undo_not_latest":
+    "You can only undo the latest change of a page. For older ones, restore a version from the history.",
   "errors.wiki.add_invalid": "Choose an item or a text to add.",
   "errors.wiki.text_invalid": "Text too long: up to 8,000 characters.",
   "errors.wiki.space_required": "Choose the Knowledge space.",

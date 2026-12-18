@@ -15,16 +15,24 @@ async function seriousA11y(page: Page): Promise<unknown[]> {
   await page.addScriptTag({ path: axePath });
   return page.evaluate(async () => {
     // @ts-expect-error axe è globale dopo addScriptTag
-    const r = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
+    const r = await window.axe.run(document, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      resultTypes: ["violations"],
+    });
     return r.violations
       .filter((v: { impact: string }) => v.impact === "serious" || v.impact === "critical")
-      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({ id: v.id, help: v.help, targets: v.nodes.slice(0, 5).map((n) => n.target) }));
+      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({
+        id: v.id,
+        help: v.help,
+        targets: v.nodes.slice(0, 5).map((n) => n.target),
+      }));
   });
 }
 
 let TENANT = "";
 let STORY = "";
-const CRITERI = "- Il bonifico sotto soglia parte subito\n- Sopra soglia chiede la conferma\n- Con IBAN errato mostra l'errore";
+const CRITERI =
+  "- Il bonifico sotto soglia parte subito\n- Sopra soglia chiede la conferma\n- Con IBAN errato mostra l'errore";
 
 async function setAI(req: APIRequestContext, on: boolean) {
   await call(req, "PUT", "/api/v1/ai/settings", { enabled: false });
@@ -32,12 +40,19 @@ async function setAI(req: APIRequestContext, on: boolean) {
   const v = await call<{ providers: { id: string }[] }>(req, "GET", "/api/v1/ai/settings");
   for (const p of v.providers) await call(req, "DELETE", `/api/v1/ai/providers/${p.id}`);
   const p = await call<{ id: string }>(req, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Finto e2e" });
-  await call(req, "PUT", "/api/v1/ai/settings", { enabled: true, deep: { provider_id: p.id, model: "finto-approfondito" } });
+  await call(req, "PUT", "/api/v1/ai/settings", {
+    enabled: true,
+    deep: { provider_id: p.id, model: "finto-approfondito" },
+  });
 }
 
 async function openTests(page: Page) {
   await page.goto(`/e/${STORY}`);
-  await page.getByRole("tab", { name: "Test" }).or(page.getByRole("button", { name: "Test", exact: true })).first().click();
+  await page
+    .getByRole("tab", { name: "Test" })
+    .or(page.getByRole("button", { name: "Test", exact: true }))
+    .first()
+    .click();
 }
 
 test.describe("Casi di test dalla story", () => {
@@ -67,7 +82,9 @@ test.describe("Casi di test dalla story", () => {
     await login(page, "admin", TENANT);
     await page.goto(`/e/${STORY}`);
     await expect(page.getByText("Criteri di accettazione").first()).toBeVisible();
-    await expect(page.getByRole("listitem").filter({ hasText: "Sopra soglia chiede la conferma" }).first()).toBeVisible();
+    await expect(
+      page.getByRole("listitem").filter({ hasText: "Sopra soglia chiede la conferma" }).first(),
+    ).toBeVisible();
     await openTests(page);
     await expect(page.getByRole("region", { name: "Test" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Proponi casi di test" })).toHaveCount(0);
@@ -103,7 +120,11 @@ test.describe("Casi di test dalla story", () => {
     await expect(box.getByText("Creati 2 casi:")).toBeVisible();
     const edited = (await box.getByRole("link").last().textContent())!.trim();
     const { req: api } = await apiAs(playwright, baseURL!, "admin", TENANT);
-    const c = await call<{ preconditions: string; step_list: { action: string; expected: string }[] }>(api, "GET", `/api/v1/testing/cases/${edited}`);
+    const c = await call<{ preconditions: string; step_list: { action: string; expected: string }[] }>(
+      api,
+      "GET",
+      `/api/v1/testing/cases/${edited}`,
+    );
     await api.dispose();
     expect(c.preconditions).toBe("Cliente con OTP attivo");
     expect(c.step_list[0].expected).toBe("Chiede il codice OTP");

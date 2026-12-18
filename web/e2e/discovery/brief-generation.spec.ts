@@ -3,7 +3,8 @@ import { expectNoHorizontalScroll, login, uniq, call } from "../fixtures";
 
 const enabled = { enabled: true, features: { bozze: true, impatti: true }, budget: { state: "ok" } };
 const example = {
-  name: "Verbale.txt", mimeType: "text/plain",
+  name: "Verbale.txt",
+  mimeType: "text/plain",
   buffer: Buffer.from("Nuovo riepilogo incassi\nIl portale dovrà pubblicare il riepilogo degli incassi ogni mese."),
 };
 const pane = (page: Page) => page.getByTestId("brief");
@@ -21,7 +22,10 @@ test("un servizio disattivato non offre azioni e la verifica non trasmette estra
   let calls = 0;
   let status: object = { enabled: false };
   await page.route("**/api/v1/ai/status", (r) => r.fulfill({ json: status }));
-  await page.route("**/api/v1/ai/brief", (r) => { calls++; return r.abort(); });
+  await page.route("**/api/v1/ai/brief", (r) => {
+    calls++;
+    return r.abort();
+  });
   const box = await open(page);
   const generate = box.getByRole("button", { name: /Invia estratti/ });
   await expect(generate).toHaveCount(0);
@@ -41,9 +45,15 @@ test("un servizio disattivato non offre azioni e la verifica non trasmette estra
     const clicked = await page.evaluate(() => document.body.hasAttribute("data-brief-click"));
     return r.fulfill({ json: clicked ? { enabled: false } : enabled });
   });
-  await generate.evaluate((button) => button.addEventListener("click", () => {
-    document.body.setAttribute("data-brief-click", "1");
-  }, { capture: true, once: true }));
+  await generate.evaluate((button) =>
+    button.addEventListener(
+      "click",
+      () => {
+        document.body.setAttribute("data-brief-click", "1");
+      },
+      { capture: true, once: true },
+    ),
+  );
   await generate.click();
   await expect(box.getByRole("alert")).toContainText("Generazione non disponibile");
   await expect(generate).toHaveCount(0);
@@ -55,15 +65,21 @@ test("avanzamento, annullamento, scadenza, ripresa e conservazione delle scelte"
   await page.route("**/api/v1/ai/status", (r) => r.fulfill({ json: enabled }));
   let calls = 0;
   let release!: () => void;
-  const wait = new Promise<void>((resolve) => { release = resolve; });
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   await page.route("**/api/v1/ai/brief", async (r) => {
     const n = ++calls;
     expect(r.request().headers().accept).toBe("text/event-stream");
     if (n === 1) await wait;
     const event = (name: string, value: unknown) => `event: ${name}\ndata: ${JSON.stringify(value)}\n\n`;
     const head = event("step", { stage: "generating" }) + event("step", { stage: "heartbeat" });
-    const tail = n === 2 ? event("error", { status: 504, code: "ai.brief_timeout" }) :
-      n === 3 ? "" : event("done", { answer: { title: "Proposta verificabile", summary: "Incassi", requirements: [] } });
+    const tail =
+      n === 2
+        ? event("error", { status: 504, code: "ai.brief_timeout" })
+        : n === 3
+          ? ""
+          : event("done", { answer: { title: "Proposta verificabile", summary: "Incassi", requirements: [] } });
     await r.fulfill({ contentType: "text/event-stream", body: head + tail });
   });
   const box = await open(page);
@@ -102,14 +118,17 @@ test("avanzamento, annullamento, scadenza, ripresa e conservazione delle scelte"
 test("l’origine usa una richiesta visibile, verificata anche sul server", async ({ page }) => {
   const me = await login(page, "admin");
   const title = uniq("Controllo origine");
-  const req = await call<{id: string; key: string}>(page.request, "POST", "/api/v1/demand/requests", { title });
+  const req = await call<{ id: string; key: string }>(page.request, "POST", "/api/v1/demand/requests", { title });
   const box = await open(page);
   await box.getByRole("combobox", { name: "Origine della richiesta" }).click();
   await page.getByRole("option", { name: "Demand in Regia" }).click();
   const check = box.getByRole("button", { name: "Verifica progetto e duplicati" });
   await expect(check).toBeDisabled();
   await box.getByRole("combobox", { name: "Richiesta di origine" }).click();
-  await page.getByRole("option", { name: new RegExp(req.key) }).first().click();
+  await page
+    .getByRole("option", { name: new RegExp(req.key) })
+    .first()
+    .click();
   const done = page.waitForResponse((r) => r.url().endsWith("/projects/brief"));
   await check.click();
   const response = await done;

@@ -73,7 +73,8 @@ function usePicture(id: string) {
     doc: q.data,
     capture: ok && !q.isFetching && !q.isError ? result.capture : undefined,
     error: q.isError || empty || result.error,
-    render: q.data && !empty && !q.isError ? <Render key={id + "-" + q.dataUpdatedAt} doc={q.data} ready={set} /> : null,
+    render:
+      q.data && !empty && !q.isError ? <Render key={id + "-" + q.dataUpdatedAt} doc={q.data} ready={set} /> : null,
   };
 }
 
@@ -112,7 +113,9 @@ export function DiagramPicker({ previous, controlled, upload, insert, close }: P
     [failed, setFailed] = useState(false);
   const list = useQuery({ queryKey: ["ea", "diagrams"], queryFn: eaApi.diagrams, staleTime: 0 });
   const { capture, error, render } = usePicture(id);
-  const choices = (list.data?.items ?? []).filter((d) => d.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
+  const choices = (list.data?.items ?? []).filter((d) =>
+    d.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
+  );
   async function add() {
     if (!capture || busy) return;
     setBusy(true);
@@ -124,7 +127,7 @@ export function DiagramPicker({ previous, controlled, upload, insert, close }: P
       insert({
         image: true,
         url: diagramImage(file.url, doc.id, doc.version, live && !controlled),
-        name: doc.name.replace(/[\[\]\n\r]/g, " ").trim(),
+        name: doc.name.replace(/[[\]\n\r]/g, " ").trim(),
       });
       close();
     } catch {

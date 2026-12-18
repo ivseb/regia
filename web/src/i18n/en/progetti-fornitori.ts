@@ -22,7 +22,8 @@ export default {
   "progetti.fornitori.contactNone": "No contact",
   "progetti.fornitori.contactNoMembers": "The supplier has no contacts among its members.",
   "progetti.fornitori.updates": "The supplier updates on its own",
-  "progetti.fornitori.updatesHelp": "When on, the contact declares progress and delivers the work; when off, the project manager does.",
+  "progetti.fornitori.updatesHelp":
+    "When on, the contact declares progress and delivers the work; when off, the project manager does.",
   "progetti.fornitori.saveContract": "Save the contract",
   "progetti.fornitori.amountsHidden": "Amounts are not visible with your role.",
   "progetti.fornitori.acceptedTotal": "Accepted amounts: {amount}",
@@ -36,7 +37,8 @@ export default {
   "progetti.fornitori.claims.value": "Progress",
   "progetti.fornitori.claims.status": "Status",
   "progetti.fornitori.claims.declare": "Submit a {name}",
-  "progetti.fornitori.claims.declareHelp": "The percentage is the overall one reached: it cannot drop below the last accepted. Only accepted ones raise the progress.",
+  "progetti.fornitori.claims.declareHelp":
+    "The percentage is the overall one reached: it cannot drop below the last accepted. Only accepted ones raise the progress.",
   "progetti.fornitori.claims.percentLabel": "Overall percentage (0-100)",
   "progetti.fornitori.claims.amountLabel": "Amount for the period",
   "progetti.fornitori.claims.periodLabel": "Reference date",
@@ -81,7 +83,10 @@ export default {
   "progetti.fornitori.conflict.restrictedUntil": "Another project also changes {application} until {date}",
   "progetti.fornitori.conflict.restrictedOpen": "Another project also changes {application} in the same period",
   "progetti.fornitori.conflict.mark": "Conflict",
-  "progetti.fornitori.conflict.markTitle": { one: "{count} conflict with another project", other: "{count} conflicts with other projects" },
+  "progetti.fornitori.conflict.markTitle": {
+    one: "{count} conflict with another project",
+    other: "{count} conflicts with other projects",
+  },
   "progetti.fornitori.conflict.count": { one: "{count} conflict", other: "{count} conflicts" },
   "progetti.fornitori.conflict.itemTitle": "Conflicts of this work package",
 

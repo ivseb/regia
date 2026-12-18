@@ -9,7 +9,10 @@ test("i pacchetti ricostruiscono esattamente il catalogo originale", async () =>
   for (const lang of ["it", "en"] as const) {
     const packs = await Promise.all(Object.values(loaders[lang]).map(async (load) => (await load()).default));
     const all = lang === "it" ? it : en;
-    assert.equal(packs.reduce((n, p) => n + Object.keys(p).length, 0), Object.keys(all).length);
+    assert.equal(
+      packs.reduce((n, p) => n + Object.keys(p).length, 0),
+      Object.keys(all).length,
+    );
     assert.deepEqual(Object.assign({}, ...packs), all);
   }
 });

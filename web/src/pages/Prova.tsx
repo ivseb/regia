@@ -17,7 +17,11 @@ export function ProvaPage() {
   const state = useQuery({ queryKey: ["prova"], queryFn: provaApi.state });
   return (
     <>
-      <PageHeader path={t("configurazione.prova.path")} title={t("configurazione.prova.title")} aiuto={t("configurazione.prova.intro")} />
+      <PageHeader
+        path={t("configurazione.prova.path")}
+        title={t("configurazione.prova.title")}
+        aiuto={t("configurazione.prova.intro")}
+      />
       <div className="flex max-w-[860px] flex-col gap-6 px-4 pb-12 md:px-7">
         {state.isPending && <Loading />}
         {!state.data && <ErrorNote error={state.error} />}
@@ -34,9 +38,18 @@ function Scope() {
   return (
     <section className="flex flex-col gap-2" aria-label={t("configurazione.prova.scope.title")}>
       <SectionTitle>{t("configurazione.prova.scope.title")}</SectionTitle>
-      <p className="m-0 text-[13px]"><span className="font-semibold">{t("configurazione.prova.scope.copia")}</span> {t("configurazione.prova.scope.copiaTesto")}</p>
-      <p className="m-0 text-[13px]"><span className="font-semibold">{t("configurazione.prova.scope.promuovi")}</span> {t("configurazione.prova.scope.promuoviTesto")}</p>
-      <p className="m-0 text-[13px] text-muted"><span className="font-semibold">{t("configurazione.prova.scope.no")}</span> {t("configurazione.prova.scope.noTesto")}</p>
+      <p className="m-0 text-[13px]">
+        <span className="font-semibold">{t("configurazione.prova.scope.copia")}</span>{" "}
+        {t("configurazione.prova.scope.copiaTesto")}
+      </p>
+      <p className="m-0 text-[13px]">
+        <span className="font-semibold">{t("configurazione.prova.scope.promuovi")}</span>{" "}
+        {t("configurazione.prova.scope.promuoviTesto")}
+      </p>
+      <p className="m-0 text-[13px] text-muted">
+        <span className="font-semibold">{t("configurazione.prova.scope.no")}</span>{" "}
+        {t("configurazione.prova.scope.noTesto")}
+      </p>
     </section>
   );
 }
@@ -53,7 +66,11 @@ function Create({ canManage }: { canManage: boolean }) {
     },
   });
   return (
-    <section className="flex flex-col gap-3 border border-rule p-4" aria-label={t("configurazione.prova.none.title")} data-testid="prova-crea">
+    <section
+      className="flex flex-col gap-3 border border-rule p-4"
+      aria-label={t("configurazione.prova.none.title")}
+      data-testid="prova-crea"
+    >
       <h2 className="m-0 text-[16px] font-bold">{t("configurazione.prova.none.title")}</h2>
       <p className="m-0 text-muted">{t("configurazione.prova.none.text")}</p>
       <label className="flex min-h-11 items-start gap-2.5">
@@ -88,10 +105,18 @@ function Linked({ s }: { s: ProvaState }) {
   });
   return (
     <>
-      <section className="flex flex-col gap-3 border border-rule p-4" aria-label={t("configurazione.prova.linked.title")} data-testid="prova-collegata">
-        <h2 className="m-0 text-[16px] font-bold">{inProva ? t("configurazione.prova.linked.inProva") : t("configurazione.prova.linked.title")}</h2>
+      <section
+        className="flex flex-col gap-3 border border-rule p-4"
+        aria-label={t("configurazione.prova.linked.title")}
+        data-testid="prova-collegata"
+      >
+        <h2 className="m-0 text-[16px] font-bold">
+          {inProva ? t("configurazione.prova.linked.inProva") : t("configurazione.prova.linked.title")}
+        </h2>
         <p className="m-0">
-          {inProva ? t("configurazione.prova.linked.principale", { name: s.linked?.name ?? "" }) : t("configurazione.prova.linked.prova", { name: s.linked?.name ?? "" })}
+          {inProva
+            ? t("configurazione.prova.linked.principale", { name: s.linked?.name ?? "" })
+            : t("configurazione.prova.linked.prova", { name: s.linked?.name ?? "" })}
         </p>
         <p className="m-0 text-[12.5px] text-muted">
           {t("configurazione.prova.linked.date", { created: date(s.created_at), refreshed: date(s.refreshed_at) })}
@@ -99,22 +124,37 @@ function Linked({ s }: { s: ProvaState }) {
         </p>
         <div className="flex flex-wrap gap-2">
           {s.linked && (
-            <button className="btn btn-primary" disabled={enter.isPending} onClick={() => enter.mutate(s.linked!.tenant_id)}>
+            <button
+              className="btn btn-primary"
+              disabled={enter.isPending}
+              onClick={() => enter.mutate(s.linked!.tenant_id)}
+            >
               {inProva ? t("configurazione.prova.linked.tornaPrincipale") : t("configurazione.prova.linked.entra")}
             </button>
           )}
           {s.can_manage && !confirm && (
-            <button className="btn" onClick={() => setConfirm(true)}>{t("configurazione.prova.linked.ricrea")}</button>
+            <button className="btn" onClick={() => setConfirm(true)}>
+              {t("configurazione.prova.linked.ricrea")}
+            </button>
           )}
         </div>
         {confirm && (
-          <div role="alertdialog" aria-label={t("configurazione.prova.linked.ricrea")} className="flex flex-col gap-2 border border-flag p-3" data-testid="prova-ricrea">
+          <div
+            role="alertdialog"
+            aria-label={t("configurazione.prova.linked.ricrea")}
+            className="flex flex-col gap-2 border border-flag p-3"
+            data-testid="prova-ricrea"
+          >
             <p className="m-0 text-[13px]">{t("configurazione.prova.linked.ricreaSpiega")}</p>
             <div className="flex flex-wrap gap-2">
               <button className="btn btn-primary" disabled={recreate.isPending} onClick={() => recreate.mutate()}>
-                {recreate.isPending ? t("configurazione.prova.linked.ricreo") : t("configurazione.prova.linked.ricreaConferma")}
+                {recreate.isPending
+                  ? t("configurazione.prova.linked.ricreo")
+                  : t("configurazione.prova.linked.ricreaConferma")}
               </button>
-              <button className="btn" onClick={() => setConfirm(false)}>{t("configurazione.common.annulla")}</button>
+              <button className="btn" onClick={() => setConfirm(false)}>
+                {t("configurazione.common.annulla")}
+              </button>
             </div>
           </div>
         )}
@@ -160,14 +200,26 @@ function Promote({ inProva }: { inProva: boolean }) {
     setOff(next);
   };
   return (
-    <section className="flex flex-col gap-3" aria-label={t("configurazione.prova.promuovi.title")} data-testid="prova-promuovi">
+    <section
+      className="flex flex-col gap-3"
+      aria-label={t("configurazione.prova.promuovi.title")}
+      data-testid="prova-promuovi"
+    >
       <SectionTitle>{t("configurazione.prova.promuovi.title")}</SectionTitle>
-      <p className="m-0 text-[13px] text-muted">{inProva ? t("configurazione.prova.promuovi.dallaProva") : t("configurazione.prova.promuovi.dalPrincipale")}</p>
+      <p className="m-0 text-[13px] text-muted">
+        {inProva ? t("configurazione.prova.promuovi.dallaProva") : t("configurazione.prova.promuovi.dalPrincipale")}
+      </p>
       {diff.isPending && <Loading />}
       <ErrorNote error={diff.error} />
-      {diff.data && items.length === 0 && <p className="m-0 text-muted" role="status">{t("configurazione.prova.promuovi.nessuna")}</p>}
+      {diff.data && items.length === 0 && (
+        <p className="m-0 text-muted" role="status">
+          {t("configurazione.prova.promuovi.nessuna")}
+        </p>
+      )}
       {done !== null && (
-        <p role="status" className="m-0 font-semibold text-ok" data-testid="prova-promosso">{t("configurazione.prova.promuovi.fatto", { count: done })}</p>
+        <p role="status" className="m-0 font-semibold text-ok" data-testid="prova-promosso">
+          {t("configurazione.prova.promuovi.fatto", { count: done })}
+        </p>
       )}
       {PROVA_KINDS.map((kind) => {
         const rows = items.filter((i) => i.kind === kind);
@@ -183,8 +235,14 @@ function Promote({ inProva }: { inProva: boolean }) {
       })}
       {items.length > 0 && (
         <div className="flex flex-wrap items-center gap-3">
-          <button className="btn btn-primary" disabled={picked.length === 0 || promote.isPending} onClick={() => promote.mutate()}>
-            {promote.isPending ? t("configurazione.prova.promuovi.promuovo") : t("configurazione.prova.promuovi.bottone", { count: picked.length })}
+          <button
+            className="btn btn-primary"
+            disabled={picked.length === 0 || promote.isPending}
+            onClick={() => promote.mutate()}
+          >
+            {promote.isPending
+              ? t("configurazione.prova.promuovi.promuovo")
+              : t("configurazione.prova.promuovi.bottone", { count: picked.length })}
           </button>
           <span className="text-[12.5px] text-muted">{t("configurazione.prova.promuovi.nota")}</span>
         </div>
@@ -205,29 +263,51 @@ function ItemRow({ item, on, onToggle }: { item: ProvaItem; on: boolean; onToggl
   const [open, setOpen] = useState(false);
   const defChanges = item.before_def || item.after_def ? diffDefinitions(item.before_def, item.after_def, t) : [];
   return (
-    <div className="flex flex-col border-b border-hair py-1" data-testid={`prova-voce-${item.kind}-${item.key}`} data-change={item.change}>
+    <div
+      className="flex flex-col border-b border-hair py-1"
+      data-testid={`prova-voce-${item.kind}-${item.key}`}
+      data-change={item.change}
+    >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <label className="flex min-h-11 min-w-0 flex-1 basis-56 items-center gap-2.5">
-          <input type="checkbox" className="size-5 shrink-0" checked={on} onChange={onToggle} aria-label={t("configurazione.prova.promuovi.scegli", { name: item.name })} />
+          <input
+            type="checkbox"
+            className="size-5 shrink-0"
+            checked={on}
+            onChange={onToggle}
+            aria-label={t("configurazione.prova.promuovi.scegli", { name: item.name })}
+          />
           <span className="min-w-0 break-words font-semibold">{item.name}</span>
         </label>
-        <span className="font-mono text-[11.5px] text-muted">{t(`configurazione.prova.change.${item.change}` as Key)}</span>
+        <span className="font-mono text-[11.5px] text-muted">
+          {t(`configurazione.prova.change.${item.change}` as Key)}
+        </span>
         <button className="btn btn-quiet touch-44 text-[13px]" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           {t("configurazione.prova.cosaCambia")}
         </button>
       </div>
-      {item.conflict && <p role="note" className="m-0 pb-1 pl-8 text-[12.5px] text-danger">{t("configurazione.prova.conflitto")}</p>}
+      {item.conflict && (
+        <p role="note" className="m-0 pb-1 pl-8 text-[12.5px] text-danger">
+          {t("configurazione.prova.conflitto")}
+        </p>
+      )}
       {open && (
         <ul className="m-0 flex list-none flex-col gap-2 p-0 pb-2 pl-0 md:pl-8" data-testid="prova-cosa-cambia">
-          {item.changes.length === 0 && defChanges.length === 0 && <li className="text-[13px] text-muted">{t("configurazione.prova.nessunDettaglio")}</li>}
+          {item.changes.length === 0 && defChanges.length === 0 && (
+            <li className="text-[13px] text-muted">{t("configurazione.prova.nessunDettaglio")}</li>
+          )}
           {item.changes.map((c, i) => (
             <ChangeLine key={i} c={c} />
           ))}
           {defChanges.map((c, i) => (
             <li key={`d${i}`} className="flex flex-col gap-0.5 border-b border-hair pb-2 text-[13px]">
               <span className="font-semibold">{c.label}</span>
-              <span className="break-words text-muted">{t("configurazione.prova.nelPrincipale")}: {c.before}</span>
-              <span className="break-words">{t("configurazione.prova.nellaProva")}: {c.after}</span>
+              <span className="break-words text-muted">
+                {t("configurazione.prova.nelPrincipale")}: {c.before}
+              </span>
+              <span className="break-words">
+                {t("configurazione.prova.nellaProva")}: {c.after}
+              </span>
             </li>
           ))}
         </ul>
@@ -237,11 +317,47 @@ function ItemRow({ item, on, onToggle }: { item: ProvaItem; on: boolean; onToggl
 }
 
 const ATTRS = new Set([
-  "name", "description", "data_type", "multi", "settings", "aliases", "help", "default", "archived", "options", "plural_name", "icon", "color", "portal",
-  "labels", "fields", "type", "priority", "applies_when", "mode", "rules", "override_enabled", "override_hours", "kind", "approval_limit_cents", "quorum",
-  "inline_decision", "definition", "required", "ordinal", "private", "show_in_list", "condition", "section", "visible_when", "required_from", "category",
+  "name",
+  "description",
+  "data_type",
+  "multi",
+  "settings",
+  "aliases",
+  "help",
+  "default",
+  "archived",
+  "options",
+  "plural_name",
+  "icon",
+  "color",
+  "portal",
+  "labels",
+  "fields",
+  "type",
+  "priority",
+  "applies_when",
+  "mode",
+  "rules",
+  "override_enabled",
+  "override_hours",
+  "kind",
+  "approval_limit_cents",
+  "quorum",
+  "inline_decision",
+  "definition",
+  "required",
+  "ordinal",
+  "private",
+  "show_in_list",
+  "condition",
+  "section",
+  "visible_when",
+  "required_from",
+  "category",
   // Blocchi per fase (migrazione 0181): dei campi e dei dati del modulo, con il modo dei predefiniti.
-  "editable_until", "data_locks", "lock_mode",
+  "editable_until",
+  "data_locks",
+  "lock_mode",
 ]);
 
 function ChangeLine({ c }: { c: ProvaChange }) {
@@ -250,57 +366,115 @@ function ChangeLine({ c }: { c: ProvaChange }) {
   let label = lab(c.attr);
   if (c.attr === "data_locks" && c.sub) {
     // Blocco per fase di un dato del modulo: «fino a Valutazione» → «fino a Triage» (vuoto = mai bloccato).
-    const until = (v: unknown) => (v ? t("rifiniture.prova.finoA", { phase: String(v) }) : t("rifiniture.prova.maiBloccato"));
+    const until = (v: unknown) =>
+      v ? t("rifiniture.prova.finoA", { phase: String(v) }) : t("rifiniture.prova.maiBloccato");
     return (
       <li className="flex flex-col gap-0.5 border-b border-hair pb-2 text-[13px]">
         <span className="font-semibold">{t("rifiniture.prova.blocco", { name: c.sub_name || c.sub })}</span>
-        <span className="break-words text-muted">{t("configurazione.prova.nelPrincipale")}: {until(c.before)}</span>
-        <span className="break-words">{t("configurazione.prova.nellaProva")}: {until(c.after)}</span>
+        <span className="break-words text-muted">
+          {t("configurazione.prova.nelPrincipale")}: {until(c.before)}
+        </span>
+        <span className="break-words">
+          {t("configurazione.prova.nellaProva")}: {until(c.after)}
+        </span>
       </li>
     );
   }
   if (c.attr === "lock_mode") {
-    const mode = (v: unknown) => t(`rifiniture.prova.modo.${v === "configured" || v === "proposed" || v === "dismissed" ? v : "default"}`);
+    const mode = (v: unknown) =>
+      t(`rifiniture.prova.modo.${v === "configured" || v === "proposed" || v === "dismissed" ? v : "default"}`);
     return (
       <li className="flex flex-col gap-0.5 border-b border-hair pb-2 text-[13px]">
         <span className="font-semibold">{lab(c.attr)}</span>
-        <span className="break-words text-muted">{t("configurazione.prova.nelPrincipale")}: {mode(c.before)}</span>
-        <span className="break-words">{t("configurazione.prova.nellaProva")}: {mode(c.after)}</span>
+        <span className="break-words text-muted">
+          {t("configurazione.prova.nelPrincipale")}: {mode(c.before)}
+        </span>
+        <span className="break-words">
+          {t("configurazione.prova.nellaProva")}: {mode(c.after)}
+        </span>
       </li>
     );
   }
   if (c.sub) {
-    const sub = c.attr === "options" ? t("configurazione.prova.sub.option", { name: c.sub }) : t("configurazione.prova.sub.field", { name: c.sub });
+    const sub =
+      c.attr === "options"
+        ? t("configurazione.prova.sub.option", { name: c.sub })
+        : t("configurazione.prova.sub.field", { name: c.sub });
     label = c.detail && c.detail !== "+" && c.detail !== "-" ? `${sub} · ${lab(c.detail)}` : sub;
   }
   if (c.detail === "+" || c.detail === "-") {
     return (
       <li className="border-b border-hair pb-2 text-[13px]">
-        <span className="font-semibold">{label}</span> — {c.detail === "+" ? t("configurazione.prova.sub.added") : t("configurazione.prova.sub.removed")}
+        <span className="font-semibold">{label}</span> —{" "}
+        {c.detail === "+" ? t("configurazione.prova.sub.added") : t("configurazione.prova.sub.removed")}
       </li>
     );
   }
   return (
     <li className="flex flex-col gap-0.5 border-b border-hair pb-2 text-[13px]">
       <span className="font-semibold">{label}</span>
-      <span className="break-words text-muted">{t("configurazione.prova.nelPrincipale")}: {short(c.before)}</span>
-      <span className="break-words">{t("configurazione.prova.nellaProva")}: {short(c.after)}</span>
+      <span className="break-words text-muted">
+        {t("configurazione.prova.nelPrincipale")}: {short(c.before)}
+      </span>
+      <span className="break-words">
+        {t("configurazione.prova.nellaProva")}: {short(c.after)}
+      </span>
     </li>
   );
 }
 
 /** Differenze di un processo, in parole: fasi, passaggi, gate e regole (come «Cosa è applicato»). */
-function diffDefinitions(before: Definition | undefined, after: Definition | undefined, t: ReturnType<typeof useT>): Change[] {
+function diffDefinitions(
+  before: Definition | undefined,
+  after: Definition | undefined,
+  t: ReturnType<typeof useT>,
+): Change[] {
   const b = before ?? ({ phases: [], transitions: [] } as unknown as Definition);
   const a = after ?? ({ phases: [], transitions: [] } as unknown as Definition);
-  const phase = (x: Definition["phases"][number]) => `${x.category}${x.description ? ` · ${x.description}` : ""}${x.off_path ? ` · ${t("configurazione.avvio.fuoriPercorso")}` : ""}`;
+  const phase = (x: Definition["phases"][number]) =>
+    `${x.category}${x.description ? ` · ${x.description}` : ""}${x.off_path ? ` · ${t("configurazione.avvio.fuoriPercorso")}` : ""}`;
   const step = (x: Definition["transitions"][number]) =>
-    [x.label, (x.roles ?? []).join(", "), (x.gates ?? []).length ? `${t("configurazione.avvio.gate")}: ${(x.gates ?? []).join(", ")}` : "", x.when ?? ""].filter(Boolean).join(" · ") || "—";
+    [
+      x.label,
+      (x.roles ?? []).join(", "),
+      (x.gates ?? []).length ? `${t("configurazione.avvio.gate")}: ${(x.gates ?? []).join(", ")}` : "",
+      x.when ?? "",
+    ]
+      .filter(Boolean)
+      .join(" · ") || "—";
   return [
-    ...diffList(t("configurazione.avvio.fase"), b.phases ?? [], a.phases ?? [], (x) => x.name, (x) => x.name, phase),
-    ...diffList(t("configurazione.avvio.passaggio"), b.transitions ?? [], a.transitions ?? [], (x) => `${(x.from ?? []).join("+")}>${x.to}`, (x) => `${(x.from ?? []).join(", ")} → ${x.to}`, step),
-    ...diffList(t("configurazione.avvio.gate"), b.gates ?? [], a.gates ?? [], (x) => x.key, (x) => x.name || x.key, (x) => x.condition || x.check || x.message || "—"),
-    ...diffList(t("configurazione.avvio.regola"), b.rules ?? [], a.rules ?? [], (x) => x.key, (x) => x.name || x.key, (x) => `${x.on}${x.when ? ` · ${x.when}` : ""} · ${(x.actions ?? []).map((k) => k.kind).join(", ")}`),
+    ...diffList(
+      t("configurazione.avvio.fase"),
+      b.phases ?? [],
+      a.phases ?? [],
+      (x) => x.name,
+      (x) => x.name,
+      phase,
+    ),
+    ...diffList(
+      t("configurazione.avvio.passaggio"),
+      b.transitions ?? [],
+      a.transitions ?? [],
+      (x) => `${(x.from ?? []).join("+")}>${x.to}`,
+      (x) => `${(x.from ?? []).join(", ")} → ${x.to}`,
+      step,
+    ),
+    ...diffList(
+      t("configurazione.avvio.gate"),
+      b.gates ?? [],
+      a.gates ?? [],
+      (x) => x.key,
+      (x) => x.name || x.key,
+      (x) => x.condition || x.check || x.message || "—",
+    ),
+    ...diffList(
+      t("configurazione.avvio.regola"),
+      b.rules ?? [],
+      a.rules ?? [],
+      (x) => x.key,
+      (x) => x.name || x.key,
+      (x) => `${x.on}${x.when ? ` · ${x.when}` : ""} · ${(x.actions ?? []).map((k) => k.kind).join(", ")}`,
+    ),
   ];
 }
 
@@ -318,8 +492,16 @@ function History() {
       {h.data && rows.length === 0 && <p className="m-0 text-muted">{t("configurazione.prova.storico.vuoto")}</p>}
       {rows.map((r) => (
         <div key={r.id} className="flex flex-col gap-0.5 border-b border-hair py-2" data-testid="prova-storico-riga">
-          <span className="text-[13px] font-semibold">{t("configurazione.prova.storico.riga", { date: date(r.promoted_at), who: r.promoted_by || "—", count: r.items.length })}</span>
-          <span className="break-words text-[12.5px] text-muted">{r.items.map((i) => `${t(`configurazione.prova.kind.${i.kind}` as Key)}: ${i.name}`).join(" · ")}</span>
+          <span className="text-[13px] font-semibold">
+            {t("configurazione.prova.storico.riga", {
+              date: date(r.promoted_at),
+              who: r.promoted_by || "—",
+              count: r.items.length,
+            })}
+          </span>
+          <span className="break-words text-[12.5px] text-muted">
+            {r.items.map((i) => `${t(`configurazione.prova.kind.${i.kind}` as Key)}: ${i.name}`).join(" · ")}
+          </span>
         </div>
       ))}
     </section>

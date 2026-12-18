@@ -9,10 +9,22 @@ import { Markdown } from "../markdown";
 import { useT } from "../i18n/react";
 import { CRProposal } from "./progetti/ProjectBaseline";
 
-export function CrDaDecidere({ projectKey, stage, fallback }: { projectKey: string; stage: string; fallback: ReactNode }) {
+export function CrDaDecidere({
+  projectKey,
+  stage,
+  fallback,
+}: {
+  projectKey: string;
+  stage: string;
+  fallback: ReactNode;
+}) {
   const t = useT();
   const crKey = /\b[A-Z][A-Z0-9]*-\d+\b/.exec(stage)?.[0];
-  const list = useQuery({ queryKey: ["project-change-requests", projectKey], queryFn: () => projectsApi.changeRequests(projectKey), retry: false });
+  const list = useQuery({
+    queryKey: ["project-change-requests", projectKey],
+    queryFn: () => projectsApi.changeRequests(projectKey),
+    retry: false,
+  });
   const cr = list.data?.items.find((c) => (crKey ? c.key === crKey : c.status === "pending"));
   if (!cr) return <>{fallback}</>;
   return (
@@ -20,7 +32,11 @@ export function CrDaDecidere({ projectKey, stage, fallback }: { projectKey: stri
       <p className="m-0 text-[14px] font-semibold" data-testid="decisione-cr-titolo">
         <span className="font-mono text-[12.5px] text-muted">{cr.key}</span> {cr.title}
       </p>
-      {cr.reason && <div className="max-w-2xl"><Markdown text={cr.reason} /></div>}
+      {cr.reason && (
+        <div className="max-w-2xl">
+          <Markdown text={cr.reason} />
+        </div>
+      )}
       <CRProposal cr={cr} />
       <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-muted" data-testid="decisione-cr-esito">
         <li>{t("portale.decisioni.cr.ifApprove")}</li>

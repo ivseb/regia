@@ -7,8 +7,8 @@ export type FileKind = "pdf" | "docx";
 type Run = { text: string; bold?: boolean; italic?: boolean; link?: string; code?: boolean; strike?: boolean };
 type Picture = { data: string; width: number; height: number; alt: string };
 type Block = {
-  destination?:string;
-  target?:string;
+  destination?: string;
+  target?: string;
   runs: Run[];
   heading?: number;
   code?: boolean;
@@ -36,7 +36,8 @@ function inline(node: Node, style: Omit<Run, "text"> = {}): Run[] {
   if (tag === "I" || tag === "EM") next.italic = true;
   if (tag === "CODE") next.code = true;
   if (tag === "S" || tag === "DEL") next.strike = true;
-  if (node instanceof HTMLAnchorElement && ["http:", "https:", "mailto:"].includes(node.protocol)) next.link = node.href;
+  if (node instanceof HTMLAnchorElement && ["http:", "https:", "mailto:"].includes(node.protocol))
+    next.link = node.href;
   return Array.from(node.childNodes).flatMap((n) => inline(n, next));
 }
 
@@ -58,7 +59,12 @@ async function picture(img: HTMLImageElement): Promise<Picture | undefined> {
     bmp.close();
     if (!ctx) return;
     const ratio = Math.min(1, 590 / c.width, 720 / c.height);
-    return { data: c.toDataURL("image/png"), width: Math.round(c.width * ratio), height: Math.round(c.height * ratio), alt: img.alt };
+    return {
+      data: c.toDataURL("image/png"),
+      width: Math.round(c.width * ratio),
+      height: Math.round(c.height * ratio),
+      alt: img.alt,
+    };
   } catch {
     return;
   }
@@ -90,10 +96,14 @@ async function blocks(root: HTMLElement): Promise<Block[]> {
       const id = ++group;
       let index = 0;
       for (const li of el.children) {
-        const list = li.querySelector('input[type="checkbox"]') ? undefined : { group: id, depth, number: tag === "OL" ? ++index : 0 };
-        out.push({ runs: inline(li), list, target:li.getAttribute("data-target") ?? undefined });
+        const list = li.querySelector('input[type="checkbox"]')
+          ? undefined
+          : { group: id, depth, number: tag === "OL" ? ++index : 0 };
+        out.push({ runs: inline(li), list, target: li.getAttribute("data-target") ?? undefined });
         await images(li);
-        for (const child of li.querySelectorAll<HTMLElement>(":scope > ul,:scope > ol,:scope > span > ol,:scope > span > ul"))
+        for (const child of li.querySelectorAll<HTMLElement>(
+          ":scope > ul,:scope > ol,:scope > span > ol,:scope > span > ul",
+        ))
           await visit(child, depth + 1);
       }
       return;
@@ -118,7 +128,7 @@ async function blocks(root: HTMLElement): Promise<Block[]> {
     const start = out.length;
     for (const child of el.children)
       if (child instanceof HTMLElement) await visit(child, depth, quote || tag === "BLOCKQUOTE" || tag === "ASIDE");
-    if (el.dataset.destination && out[start])out[start].destination=el.dataset.destination;
+    if (el.dataset.destination && out[start]) out[start].destination = el.dataset.destination;
     if (el.style.breakBefore === "page" && start > 0 && out[start]) out[start].page = true;
   }
   async function images(el: Element) {
@@ -134,7 +144,10 @@ async function blocks(root: HTMLElement): Promise<Block[]> {
 }
 
 async function pdf(items: Block[], info: Info) {
-  const [{ default: engine }, { default: fonts }] = await Promise.all([import("pdfmake/build/pdfmake"), import("pdfmake/build/vfs_fonts")]);
+  const [{ default: engine }, { default: fonts }] = await Promise.all([
+    import("pdfmake/build/pdfmake"),
+    import("pdfmake/build/vfs_fonts"),
+  ]);
   engine.addVirtualFileSystem(fonts);
   const runs = (rs: Run[]): Content[] =>
     rs.map((r) => ({
@@ -173,8 +186,8 @@ async function pdf(items: Block[], info: Info) {
     const prefix = b.list ? [text(b.list.number ? b.list.number + ".  " : "•  ")] : [];
     return {
       text: runs([...prefix, ...b.runs]),
-      ...(b.destination ? {id:b.destination}:{}),
-      ...(b.target ? {linkToDestination:b.target,decoration:"underline" as const}:{}),
+      ...(b.destination ? { id: b.destination } : {}),
+      ...(b.target ? { linkToDestination: b.target, decoration: "underline" as const } : {}),
       margin: [indent, b.heading ? 9 : 0, 0, b.meta ? 2 : 6],
       fontSize: b.heading ? [22, 16, 13, 12, 11, 11][b.heading - 1] : b.meta ? 9 : b.code ? 9.5 : 10.5,
       bold: !!b.heading,
@@ -191,7 +204,13 @@ async function pdf(items: Block[], info: Info) {
     pageMargins: [48, 62, 48, 57],
     defaultStyle: { lineHeight: 1.24 },
     content,
-    header: { text: info.company + "     /     " + info.stamp, margin: [48, 25, 48, 0], fontSize: 8, color: "#" + teal, bold: true },
+    header: {
+      text: info.company + "     /     " + info.stamp,
+      margin: [48, 25, 48, 0],
+      fontSize: 8,
+      color: "#" + teal,
+      bold: true,
+    },
     footer: (n, total) => ({
       columns: [
         { text: info.stamp, link: info.source },
@@ -241,7 +260,12 @@ async function word(items: Block[], info: Info) {
       const { width, height, data, alt } = b.picture;
       return new Paragraph({
         children: [
-          new w.ImageRun({ type: "png", data, transformation: { width, height }, altText: { name: alt, title: alt, description: alt } }),
+          new w.ImageRun({
+            type: "png",
+            data,
+            transformation: { width, height },
+            altText: { name: alt, title: alt, description: alt },
+          }),
         ],
       });
     }
@@ -270,14 +294,21 @@ async function word(items: Block[], info: Info) {
     }
     const level = Math.min(8, b.list?.depth ?? 0);
     return new Paragraph({
-      children: b.destination ? [new w.Bookmark({id:b.destination,children:runs(b.runs)})]
-        : b.target ? [new w.InternalHyperlink({anchor:b.target,children:runs(b.runs)})] : runs(b.runs),
+      children: b.destination
+        ? [new w.Bookmark({ id: b.destination, children: runs(b.runs) })]
+        : b.target
+          ? [new w.InternalHyperlink({ anchor: b.target, children: runs(b.runs) })]
+          : runs(b.runs),
       pageBreakBefore: b.page,
       heading: b.heading ? headings[b.heading - 1] : undefined,
       keepNext: !!b.heading,
       ...(b.meta ? { style: "InfoLine" } : {}),
       ...(b.quote ? { indent: { left: 340 } } : {}),
-      ...(b.list ? (b.list.number ? { numbering: { reference: "steps", level, instance: b.list.group } } : { bullet: { level } }) : {}),
+      ...(b.list
+        ? b.list.number
+          ? { numbering: { reference: "steps", level, instance: b.list.group } }
+          : { bullet: { level } }
+        : {}),
       spacing: { before: b.heading ? 180 : items[index - 1]?.rows ? 145 : 0, after: b.meta ? 40 : 110 },
     });
   });
@@ -310,7 +341,9 @@ async function word(items: Block[], info: Info) {
     },
     sections: [
       {
-        properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1280, bottom: 1240, left: 1030, right: 1030 } } },
+        properties: {
+          page: { size: { width: 11906, height: 16838 }, margin: { top: 1280, bottom: 1240, left: 1030, right: 1030 } },
+        },
         headers: {
           default: new w.Header({
             children: [
@@ -327,7 +360,10 @@ async function word(items: Block[], info: Info) {
               new Paragraph({
                 style: "InfoLine",
                 children: [
-                  new ExternalHyperlink({ link: info.source, children: [new TextRun({ text: info.stamp, style: "Hyperlink" })] }),
+                  new ExternalHyperlink({
+                    link: info.source,
+                    children: [new TextRun({ text: info.stamp, style: "Hyperlink" })],
+                  }),
                   new TextRun({ children: ["      ·      ", w.PageNumber.CURRENT, " / ", w.PageNumber.TOTAL_PAGES] }),
                 ],
               }),

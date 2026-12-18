@@ -57,13 +57,22 @@ async function loadCatalog() {
     eaApi.capabilities().catch(() => null),
     eaApi.graph().catch(() => null),
   ]);
-  return { catalog: { apps: apps.items, capabilities: caps?.items ?? [], edges: graph?.edges ?? [] }, partial: !caps || !graph };
+  return {
+    catalog: { apps: apps.items, capabilities: caps?.items ?? [], edges: graph?.edges ?? [] },
+    partial: !caps || !graph,
+  };
 }
 
 export default function BriefPanel(props: Props) {
   const { tenant, internal, analysis } = props;
   const t = useT();
-  const status = useQuery({ queryKey: ["ai-status", tenant], queryFn: aiApi.status, staleTime: 0, refetchOnMount: "always", retry: false });
+  const status = useQuery({
+    queryKey: ["ai-status", tenant],
+    queryFn: aiApi.status,
+    staleTime: 0,
+    refetchOnMount: "always",
+    retry: false,
+  });
   const [includePictures, setPictures] = useState(false);
   const [scan, setScan] = useState<{ file: File; word?: { doc: DocumentText; images: File[] } }>();
   const [text, setText] = useState("");
@@ -77,7 +86,11 @@ export default function BriefPanel(props: Props) {
   const generation = useBriefGeneration();
   const configured = !status.isError && !status.isPending;
   const blocked = status.data?.budget?.state === "blocked";
-  const available = props.generation && configured && status.data?.enabled && status.data.features?.bozze &&
+  const available =
+    props.generation &&
+    configured &&
+    status.data?.enabled &&
+    status.data.features?.bozze &&
     (!data?.apps.length || status.data.features.impatti);
   const billing = status.data?.billing_paused?.bozze || (data?.apps.length && status.data?.billing_paused?.impatti);
   const online = available && !blocked && !billing && generation.error !== "billing";
@@ -113,7 +126,8 @@ export default function BriefPanel(props: Props) {
         setPreview({
           data,
           ...(props.project && preview && JSON.stringify(preview.data.sources) === JSON.stringify(data.sources)
-            ? { fingerprint: preview.fingerprint, filename: preview.filename } : {}),
+            ? { fingerprint: preview.fingerprint, filename: preview.filename }
+            : {}),
           visible,
           partial,
           edited: value.edited === true,
@@ -130,9 +144,15 @@ export default function BriefPanel(props: Props) {
         const data = packet(parsed, tenant, catalog, highlighted);
         let fingerprint: string | undefined;
         if (props.project && crypto.subtle) {
-          const content = parsed.lines.map((l) => l.text).join(" ").normalize("NFC");
-          fingerprint = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(content))))
-            .map((b) => b.toString(16).padStart(2, "0")).join("");
+          const content = parsed.lines
+            .map((l) => l.text)
+            .join(" ")
+            .normalize("NFC");
+          fingerprint = Array.from(
+            new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(content))),
+          )
+            .map((b) => b.toString(16).padStart(2, "0"))
+            .join("");
         }
         setPreview({ data, visible, partial, draft: review(data), fingerprint, filename: file?.name });
       }
@@ -196,11 +216,16 @@ export default function BriefPanel(props: Props) {
       {input(false)}
       {localFiles && input(true)}
       {scan && canScan && (
-        <BriefScan tenant={tenant} {...scan} busy={busy} onUse={(value, ids) => prepare(scan.file, false, value, ids)}
+        <BriefScan
+          tenant={tenant}
+          {...scan}
+          busy={busy}
+          onUse={(value, ids) => prepare(scan.file, false, value, ids)}
           onClose={() => {
             setScan(undefined);
             setFailure(undefined);
-          }} />
+          }}
+        />
       )}
       {!preview && !scan && (
         <>
@@ -217,8 +242,13 @@ export default function BriefPanel(props: Props) {
           <p className="m-0 text-muted">{t(canScan ? "lavoro.br.scan.supported" : "lavoro.br.supported")}</p>
           {canScan && (
             <label className="flex items-start gap-2">
-              <input type="checkbox" className="mt-1" checked={includePictures} disabled={busy}
-                onChange={(e) => setPictures(e.target.checked)} />
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={includePictures}
+                disabled={busy}
+                onChange={(e) => setPictures(e.target.checked)}
+              />
               {t("lavoro.br.scan.include")}
             </label>
           )}
@@ -271,51 +301,98 @@ export default function BriefPanel(props: Props) {
           </div>
           {preview.partial && <div className="text-flag">{t("lavoro.br.partial")}</div>}
           <div className="rounded-lg border border-hair bg-sel p-3">
-            <strong>{t("lavoro.br.counter", { n: data.sources.length, total: data.coverage.total, tables: data.coverage.tables })}</strong>
+            <strong>
+              {t("lavoro.br.counter", {
+                n: data.sources.length,
+                total: data.coverage.total,
+                tables: data.coverage.tables,
+              })}
+            </strong>
             {!!(data.coverage.media + data.coverage.embedded + data.coverage.comments) && (
               <p className="mb-0 mt-1 text-muted">
-                {t("lavoro.br.omitted", { media: data.coverage.media, embedded: data.coverage.embedded, comments: data.coverage.comments })}
+                {t("lavoro.br.omitted", {
+                  media: data.coverage.media,
+                  embedded: data.coverage.embedded,
+                  comments: data.coverage.comments,
+                })}
               </p>
             )}
             {laws(data.sources).length > 1 && (
-              <p className="mb-0 mt-2 font-semibold text-flag">{t("lavoro.br.warning", { refs: laws(data.sources).join(" · ") })}</p>
+              <p className="mb-0 mt-2 font-semibold text-flag">
+                {t("lavoro.br.warning", { refs: laws(data.sources).join(" · ") })}
+              </p>
             )}
           </div>
           {!preview.result && (
             <>
-              {generation.stage && (
-                <GenerationProgress stage={generation.stage} cancel={generation.cancel} />
+              {generation.stage && <GenerationProgress stage={generation.stage} cancel={generation.cancel} />}
+              {generation.error && (
+                <p role="alert" className="m-0 font-semibold text-flag">
+                  {t(`lavoro.br.gen.${generation.error}`)}
+                </p>
               )}
-              {generation.error && <p role="alert" className="m-0 font-semibold text-flag">{t(`lavoro.br.gen.${generation.error}`)}</p>}
-              {!!billing && !generation.error && <p role="status" className="m-0 text-flag">{t("lavoro.br.gen.billing")}</p>}
-              {available && blocked && !generation.error && <p role="status" className="m-0 text-flag">{t("lavoro.br.gen.budget")}</p>}
+              {!!billing && !generation.error && (
+                <p role="status" className="m-0 text-flag">
+                  {t("lavoro.br.gen.billing")}
+                </p>
+              )}
+              {available && blocked && !generation.error && (
+                <p role="status" className="m-0 text-flag">
+                  {t("lavoro.br.gen.budget")}
+                </p>
+              )}
               {online && !generation.stage && (
                 <>
                   <label className="flex items-start gap-2">
-                    <input type="checkbox" disabled={busy} checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+                    <input
+                      type="checkbox"
+                      disabled={busy}
+                      checked={consent}
+                      onChange={(e) => setConsent(e.target.checked)}
+                    />
                     {t("lavoro.br.consent")}
                   </label>
-                  <button type="button" disabled={!consent || busy} className="btn btn-primary self-start" onClick={generate}>
+                  <button
+                    type="button"
+                    disabled={!consent || busy}
+                    className="btn btn-primary self-start"
+                    onClick={generate}
+                  >
                     <AiMark /> {t("lavoro.br.send")}
                   </button>
                 </>
               )}
-              {localFiles && !generation.stage && (online ? (
-                <details>
-                  <summary className="cursor-pointer text-muted">{t("lavoro.br.scan.alternative")}</summary>
-                  {alternatives}
-                </details>
-              ) : alternatives)}
+              {localFiles &&
+                !generation.stage &&
+                (online ? (
+                  <details>
+                    <summary className="cursor-pointer text-muted">{t("lavoro.br.scan.alternative")}</summary>
+                    {alternatives}
+                  </details>
+                ) : (
+                  alternatives
+                ))}
             </>
           )}
           {props.project ? (
             <ProjectImport target={props.project.ref} {...preview} busy={busy} setBusy={setBusy} />
           ) : (
-            <Review key={String(!!preview.result)} {...props} preview={preview} busy={busy} setBusy={setBusy} error={setFailure} />
+            <Review
+              key={String(!!preview.result)}
+              {...props}
+              preview={preview}
+              busy={busy}
+              setBusy={setBusy}
+              error={setFailure}
+            />
           )}
           {localFiles && preview.remote && preview.result && (
             <div>
-              <button type="button" className="btn" onClick={() => download({ packet: data, ...preview.result }, "brief.regia.json")}>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => download({ packet: data, ...preview.result }, "brief.regia.json")}
+              >
                 {t("lavoro.br.export")}
               </button>
               <p className="text-muted">
@@ -330,7 +407,12 @@ export default function BriefPanel(props: Props) {
   );
 }
 
-type ReviewProps = Props & { preview: Preview; busy: boolean; setBusy: (busy: boolean) => void; error: (v?: Failure) => void };
+type ReviewProps = Props & {
+  preview: Preview;
+  busy: boolean;
+  setBusy: (busy: boolean) => void;
+  error: (v?: Failure) => void;
+};
 function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error, targets }: ReviewProps) {
   const t = useT();
   const { draft, data, visible, result } = preview;
@@ -344,7 +426,9 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
   const [driver, setDriver] = useState(draft.driver);
   const sources = new Map(data.sources.map((s) => [s.id, s.text]));
   const target = (key: string) =>
-    targets?.find((f) => f.key === key && f.data_type === "text" && !f.multi && !f.archived && !f.locked && f.visible !== false);
+    targets?.find(
+      (f) => f.key === key && f.data_type === "text" && !f.multi && !f.archived && !f.locked && f.visible !== false,
+    );
   const usage = result?.usage;
   const indirect = data.apps.filter((a) => !draft.impacts.some((h) => h.key === a.key));
   const select = (key: string, label: string, disabled = false) => (
@@ -372,7 +456,9 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
   );
   const note = (h: Suggestion) => notes[h.key] ?? h.why;
   const appLabel = (key: string) => [visible.get(key)?.code, visible.get(key)?.name].filter(Boolean).join(" · ");
-  const selected = draft.impacts.filter((h) => picked.has(h.key) && !saved.has(h.key) && !analysis?.existing.has(visible.get(h.key)!.id));
+  const selected = draft.impacts.filter(
+    (h) => picked.has(h.key) && !saved.has(h.key) && !analysis?.existing.has(visible.get(h.key)!.id),
+  );
   const kind = (h: Suggestion) => t(`lavoro.br.${h.kind}`);
   const line = (h: Suggestion) =>
     [
@@ -441,7 +527,9 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
   const describe = (key: "requirements" | "questions") =>
     reviewed(key).flatMap((r, i) =>
       picked.has(key + i)
-        ? [`- ${r.text} (${t("lavoro.br.source", { id: r.ref })})${r.test ? "\n  " + t("lavoro.br.test") + " · " + r.test : ""}`]
+        ? [
+            `- ${r.text} (${t("lavoro.br.source", { id: r.ref })})${r.test ? "\n  " + t("lavoro.br.test") + " · " + r.test : ""}`,
+          ]
         : [],
     );
   const incomplete = (["requirements", "questions"] as const).some((key) =>
@@ -505,17 +593,33 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
     <>
       {result && (
         <div className="flex flex-wrap gap-2 text-[13px] text-muted">
-          <strong>{preview.edited ? t("lavoro.br.edited") : preview.remote ? t("lavoro.br.online") : t("lavoro.br.local")}</strong>
+          <strong>
+            {preview.edited ? t("lavoro.br.edited") : preview.remote ? t("lavoro.br.online") : t("lavoro.br.local")}
+          </strong>
           {usage && [usage.input, usage.output, usage.ms].every(Number.isFinite) && (
-            <span>{t("lavoro.br.usage", { input: usage.input, output: usage.output, seconds: (usage.ms / 1000).toFixed(1) })}</span>
+            <span>
+              {t("lavoro.br.usage", {
+                input: usage.input,
+                output: usage.output,
+                seconds: (usage.ms / 1000).toFixed(1),
+              })}
+            </span>
           )}
-          {preview.remote && typeof usage?.usd === "number" && <span>{t("lavoro.br.cost", { usd: usage.usd.toFixed(4) })}</span>}
+          {preview.remote && typeof usage?.usd === "number" && (
+            <span>{t("lavoro.br.cost", { usd: usage.usd.toFixed(4) })}</span>
+          )}
         </div>
       )}
       {result && (
         <div className="flex flex-wrap gap-2 text-[13px] font-semibold">
-          {!analysis && <span className="rounded-md bg-sel px-2 py-1">{t("lavoro.br.countR", { n: draft.requirements.length })}</span>}
-          {!analysis && <span className="rounded-md bg-sel px-2 py-1">{t("lavoro.br.countQ", { n: draft.questions.length })}</span>}
+          {!analysis && (
+            <span className="rounded-md bg-sel px-2 py-1">
+              {t("lavoro.br.countR", { n: draft.requirements.length })}
+            </span>
+          )}
+          {!analysis && (
+            <span className="rounded-md bg-sel px-2 py-1">{t("lavoro.br.countQ", { n: draft.questions.length })}</span>
+          )}
           {data.scope === "internal" && (
             <span className="rounded-md bg-sel px-2 py-1">{t("lavoro.br.countI", { n: draft.impacts.length })}</span>
           )}
@@ -547,7 +651,13 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
           <div className="grid min-w-0 gap-3 md:grid-cols-[2fr_1fr]">
             <label className="min-w-0 font-semibold">
               {t("lavoro.br.title")}
-              <input className="field mt-1" maxLength={500} disabled={busy} value={title} onChange={(e) => setTitle(e.target.value)} />
+              <input
+                className="field mt-1"
+                maxLength={500}
+                disabled={busy}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
             </label>
             <label className="min-w-0 font-semibold">
               {t("lavoro.br.driver")}
@@ -653,11 +763,14 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
           })}
           {!!indirect.length && (
             <details className="border-t border-hair py-2">
-              <summary className="cursor-pointer font-semibold">{t("lavoro.br.indirect", { count: indirect.length })}</summary>
+              <summary className="cursor-pointer font-semibold">
+                {t("lavoro.br.indirect", { count: indirect.length })}
+              </summary>
               <p>{t("lavoro.br.indirectText")}</p>
               {indirect.map((a) => (
                 <div className="py-2" key={a.key}>
-                  {appLabel(a.key)} {a.match === "link" && a.via && visible.has(a.via) ? t("lavoro.br.via", { key: a.via }) : ""}
+                  {appLabel(a.key)}{" "}
+                  {a.match === "link" && a.via && visible.has(a.via) ? t("lavoro.br.via", { key: a.via }) : ""}
                   {source(a.refs[0])}
                 </div>
               ))}
@@ -667,7 +780,12 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
       )}
       {analysis ? (
         draft.impacts.length > 0 && (
-          <button type="button" className="btn btn-primary self-start" disabled={!selected.length || busy} onClick={save}>
+          <button
+            type="button"
+            className="btn btn-primary self-start"
+            disabled={!selected.length || busy}
+            onClick={save}
+          >
             {t("lavoro.br.save", { count: selected.length })}
           </button>
         )

@@ -36,7 +36,16 @@ function lex(s: string): Tok[] {
 
 const SORT = new Set(["ordina", "ordinamento", "sort", "order"]);
 const BY = new Set(["per", "by"]);
-const DIR = new Set(["asc", "desc", "crescente", "decrescente", "ascendente", "discendente", "ascending", "descending"]);
+const DIR = new Set([
+  "asc",
+  "desc",
+  "crescente",
+  "decrescente",
+  "ascendente",
+  "discendente",
+  "ascending",
+  "descending",
+]);
 const OR = new Set(["oppure", "or"]);
 const OP = /^(>=|<=|>|<|=)$/;
 
@@ -47,7 +56,9 @@ export function unquote(v: string): string {
 /** Un valore con gli spazi o i simboli della sintassi va tra virgolette. */
 export function quoteValue(v: string): string {
   if (v.startsWith('"')) return v;
-  return /[\s:,"]|\.\./.test(v) && !/^(>=|<=|>|<|=)\S+$/.test(v) && !/^\S*\.\.\S*$/.test(v) ? `"${v.replace(/"/g, "")}"` : v;
+  return /[\s:,"]|\.\./.test(v) && !/^(>=|<=|>|<|=)\S+$/.test(v) && !/^\S*\.\.\S*$/.test(v)
+    ? `"${v.replace(/"/g, "")}"`
+    : v;
 }
 
 const isName = (t?: Tok) => !!t && (t.kind === "word" || t.kind === "quoted");
@@ -138,7 +149,9 @@ export function parseQuery(src: string): Part[] {
       out.push({ kind: "text", raw });
     } else if (p.kind === "clause") {
       // Campo ripetuto = valori in alternativa: un solo chip.
-      const same = out.find((o): o is Clause => o.kind === "clause" && o.field.toLowerCase() === p.field.toLowerCase() && o.neg === p.neg);
+      const same = out.find(
+        (o): o is Clause => o.kind === "clause" && o.field.toLowerCase() === p.field.toLowerCase() && o.neg === p.neg,
+      );
       if (same) same.values.push(...p.values.filter((v) => !same.values.includes(v)));
       else out.push({ ...p, values: [...p.values] });
     } else out.push(p);

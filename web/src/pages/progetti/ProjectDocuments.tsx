@@ -27,7 +27,11 @@ export function ProjectDocuments({ refKey }: { refKey: string }) {
   const writable = (spaces.data?.items ?? []).filter((s) => s.rights.write);
   // Un documento del piano si mostra una volta sola, con lo stato del piano (verifica di usabilità, P6): qui restano le pagine
   // che il piano non conosce. La query è quella della scheda del piano, che sta sopra.
-  const plan = useQuery({ queryKey: ["pianodoc", "project", refKey], queryFn: () => pianodocApi.forProject(refKey), retry: false });
+  const plan = useQuery({
+    queryKey: ["pianodoc", "project", refKey],
+    queryFn: () => pianodocApi.forProject(refKey),
+    retry: false,
+  });
   const inPlan = new Set((plan.data?.items ?? []).map((x) => x.page_key).filter(Boolean));
   const items = (docs.data?.items ?? []).filter((d) => !inPlan.has(d.key));
 
@@ -56,7 +60,13 @@ export function ProjectDocuments({ refKey }: { refKey: string }) {
   const actions =
     writable.length > 0 ? (
       <div className="flex flex-wrap items-start gap-2">
-        <button type="button" className="btn btn-primary touch-44" aria-expanded={writable.length > 1 ? choosing : undefined} disabled={create.isPending} onClick={writeSheet}>
+        <button
+          type="button"
+          className="btn btn-primary touch-44"
+          aria-expanded={writable.length > 1 ? choosing : undefined}
+          disabled={create.isPending}
+          onClick={writeSheet}
+        >
           {t("progetti.documenti.write")}
         </button>
         <button type="button" className="btn touch-44" aria-expanded={linking} onClick={() => setLinking((l) => !l)}>
@@ -66,10 +76,16 @@ export function ProjectDocuments({ refKey }: { refKey: string }) {
     ) : null;
 
   return (
-    <section className="flex min-w-0 flex-col gap-4" data-testid="progetto-documenti" aria-label={t("progetti.documenti.title")}>
+    <section
+      className="flex min-w-0 flex-col gap-4"
+      data-testid="progetto-documenti"
+      aria-label={t("progetti.documenti.title")}
+    >
       <ProjectBriefHistory refKey={refKey} />
       <PianoDocumentaleScheda refKey={refKey} />
-      <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length || ""}</span>}>{t("progetti.documenti.title")}</SectionTitle>
+      <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length || ""}</span>}>
+        {t("progetti.documenti.title")}
+      </SectionTitle>
       <p className="m-0 max-w-2xl text-[13px] text-muted">{t("progetti.documenti.intro")}</p>
       {actions}
       {choosing && writable.length > 1 && (
@@ -118,15 +134,22 @@ export function ProjectDocuments({ refKey }: { refKey: string }) {
       )}
       <ErrorNote error={docs.error ?? spaces.error ?? create.error ?? link.error} />
       {items.length === 0 ? (
-        inPlan.size > 0 ? null : <EmptyState title={t("progetti.documenti.emptyTitle")} text={t("progetti.documenti.emptyText")} />
+        inPlan.size > 0 ? null : (
+          <EmptyState title={t("progetti.documenti.emptyTitle")} text={t("progetti.documenti.emptyText")} />
+        )
       ) : (
         <ul className="m-0 flex list-none flex-col p-0" data-testid="progetto-documenti-elenco">
           {items.map((d) => (
             <li key={d.key} className="border-b border-hair py-2">
-              <Link to="/documenti/$key" params={{ key: d.key }} className="flex min-w-0 flex-col gap-0.5 text-fg no-underline hover:text-accent">
+              <Link
+                to="/documenti/$key"
+                params={{ key: d.key }}
+                className="flex min-w-0 flex-col gap-0.5 text-fg no-underline hover:text-accent"
+              >
                 <span className="min-w-0 break-words font-semibold">{d.title}</span>
                 <span className="text-[12px] text-muted">
-                  <span className="font-mono">{d.key}</span> · {d.space_name} · {t("progetti.documenti.updated", { date: date(d.updated_at) })}
+                  <span className="font-mono">{d.key}</span> · {d.space_name} ·{" "}
+                  {t("progetti.documenti.updated", { date: date(d.updated_at) })}
                   {d.via === "ref" ? ` · ${t("knowledge.sections.cited")}` : ""}
                   {d.controlled && d.state ? ` · ${d.state}` : ""}
                 </span>

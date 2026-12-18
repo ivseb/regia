@@ -42,8 +42,14 @@ export default {
   "rilasci.certificazione.fascicolo.check.ok": "passed",
   "rilasci.certificazione.fascicolo.check.ko": "failed",
   "rilasci.certificazione.fascicolo.check.non_applicabile": "not applicable",
-  "rilasci.certificazione.verdetto.r.change_checks_ko": { one: "{count} check after the release failed", other: "{count} checks after the release failed" },
-  "rilasci.certificazione.verdetto.r.change_conditions_open": { one: "{count} CAB condition still open", other: "{count} CAB conditions still open" },
+  "rilasci.certificazione.verdetto.r.change_checks_ko": {
+    one: "{count} check after the release failed",
+    other: "{count} checks after the release failed",
+  },
+  "rilasci.certificazione.verdetto.r.change_conditions_open": {
+    one: "{count} CAB condition still open",
+    other: "{count} CAB conditions still open",
+  },
   "rilasci.certificazione.fascicolo.via.standard": "standard model",
   "rilasci.certificazione.fascicolo.via.responsabile": "application owner",
   "rilasci.certificazione.fascicolo.via.cab": "CAB",

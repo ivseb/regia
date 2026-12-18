@@ -5,12 +5,25 @@
 import { test, expect } from "@playwright/test";
 import { advance, apiAs, call, login, newRequest, uniq } from "../fixtures";
 
-test("richiesta: la stima cancellata si svuota; dalla Prioritizzazione la massima si cambia ma non si toglie, e la pagina dice perché", async ({ page, playwright, baseURL }) => {
+test("richiesta: la stima cancellata si svuota; dalla Prioritizzazione la massima si cambia ma non si toglie, e la pagina dice perché", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const dm = await apiAs(playwright, baseURL!, "dm");
   const { id, key } = await newRequest(dm.req, uniq("Archivio delle fatture"));
   await advance(dm.req, id, "Triage", "Valutazione");
-  await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, { estimate_low_cents: 2_000_000, estimate_high_cents: 3_000_000, estimate_effort_days: 12 });
-  const stime = async () => (await call(dm.req, "GET", `/api/v1/elements/${id}`)).demand as { estimate_low_cents: number | null; estimate_high_cents: number | null; estimate_effort_days: number | null };
+  await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, {
+    estimate_low_cents: 2_000_000,
+    estimate_high_cents: 3_000_000,
+    estimate_effort_days: 12,
+  });
+  const stime = async () =>
+    (await call(dm.req, "GET", `/api/v1/elements/${id}`)).demand as {
+      estimate_low_cents: number | null;
+      estimate_high_cents: number | null;
+      estimate_effort_days: number | null;
+    };
 
   await login(page, "dm");
   await page.goto(`/e/${key}?scheda=dettagli`);
@@ -23,14 +36,20 @@ test("richiesta: la stima cancellata si svuota; dalla Prioritizzazione la massim
   await form.getByLabel("Giorni/persona").fill("");
   await form.getByRole("button", { name: "Salva" }).click();
   await expect(sezione.getByTestId("dati-salvati")).toContainText("Salvato");
-  expect(await stime()).toMatchObject({ estimate_low_cents: null, estimate_high_cents: 3_000_000, estimate_effort_days: null });
+  expect(await stime()).toMatchObject({
+    estimate_low_cents: null,
+    estimate_high_cents: 3_000_000,
+    estimate_effort_days: null,
+  });
 
   // In Prioritizzazione la stima massima serve al processo: il modulo lo dice sotto il campo, il rifiuto
   // spiega perché e offre «Correggi la fase»; il valore resta.
   await advance(dm.req, id, "Prioritizzazione");
   await page.goto(`/e/${key}?scheda=dettagli`);
   await sezione.getByRole("button", { name: "Modifica", exact: true }).click();
-  await expect(form.getByTestId("serve-stima_max")).toContainText("Serve da «Prioritizzazione» in poi: si cambia, non si svuota.");
+  await expect(form.getByTestId("serve-stima_max")).toContainText(
+    "Serve da «Prioritizzazione» in poi: si cambia, non si svuota.",
+  );
   await form.getByLabel("Massimo k€").fill("");
   await form.getByRole("button", { name: "Salva" }).click();
   const errore = form.getByTestId("serve-errore");
@@ -46,12 +65,25 @@ test("richiesta: la stima cancellata si svuota; dalla Prioritizzazione la massim
   await dm.req.dispose();
 });
 
-test("contratto del fornitore: preavviso e costo annuo cancellati si svuotano", async ({ page, playwright, baseURL }) => {
+test("contratto del fornitore: preavviso e costo annuo cancellati si svuotano", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const p = await call(req, "POST", "/api/v1/ict/providers", { name: uniq("Fornitore dei backup") });
   const ref = uniq("BK");
-  const c = await call(req, "POST", `/api/v1/ict/providers/${p.key}/contracts`, { reference: ref, services: "Backup gestito", notice_days: 60, annual_cost_cents: 4_800_000 });
-  const contratto = async () => (await call(req, "GET", "/api/v1/ict/contracts")).items.find((x: { id: string }) => x.id === c.id) as { notice_days: number | null; annual_cost_cents: number | null };
+  const c = await call(req, "POST", `/api/v1/ict/providers/${p.key}/contracts`, {
+    reference: ref,
+    services: "Backup gestito",
+    notice_days: 60,
+    annual_cost_cents: 4_800_000,
+  });
+  const contratto = async () =>
+    (await call(req, "GET", "/api/v1/ict/contracts")).items.find((x: { id: string }) => x.id === c.id) as {
+      notice_days: number | null;
+      annual_cost_cents: number | null;
+    };
 
   await login(page, "admin");
   await page.goto(`/e/${p.key}`);
@@ -59,7 +91,11 @@ test("contratto del fornitore: preavviso e costo annuo cancellati si svuotano", 
   await page.getByRole("button", { name: "modifica", exact: true }).click();
   await page.getByLabel("Preavviso (giorni)").fill("");
   await page.getByLabel("Costo annuo").fill("");
-  await page.getByLabel("Preavviso (giorni)").locator("xpath=ancestor::form").getByRole("button", { name: /^Salva/ }).click();
+  await page
+    .getByLabel("Preavviso (giorni)")
+    .locator("xpath=ancestor::form")
+    .getByRole("button", { name: /^Salva/ })
+    .click();
   // Il modulo si chiude a salvataggio avvenuto: la riga torna, senza più il preavviso.
   await expect(page.getByRole("button", { name: "modifica", exact: true })).toBeVisible();
   await expect(page.getByText("preavviso 60 giorni")).toHaveCount(0);

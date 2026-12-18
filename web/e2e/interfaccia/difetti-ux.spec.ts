@@ -130,7 +130,8 @@ test("documento Knowledge a 1024 px: titolo a capo tra le parole e testo vicino 
     return out;
   });
   expect(lines.join("")).toBe(title);
-  for (const l of lines.slice(0, -1)) expect(l.endsWith(" ") || l.endsWith("-"), `riga spezzata a metà parola: «${l}»`).toBeTruthy();
+  for (const l of lines.slice(0, -1))
+    expect(l.endsWith(" ") || l.endsWith("-"), `riga spezzata a metà parola: «${l}»`).toBeTruthy();
   const body = page.getByRole("heading", { name: "Scopo" });
   await expect(body).toBeVisible();
   const top = (await body.boundingBox())!.y;

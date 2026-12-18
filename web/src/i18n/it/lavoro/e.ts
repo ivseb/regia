@@ -4,7 +4,8 @@ import type { Source } from "../../types";
 export default {
   "lavoro.backlog.title": "Backlog e sprint",
   "lavoro.backlog.noSpace": "Nessuno spazio di delivery",
-  "lavoro.backlog.noSpaceText": "Uno spazio raccoglie il lavoro di un team: backlog, sprint e board. Si crea dalla pagina Team (Timesheet → Team).",
+  "lavoro.backlog.noSpaceText":
+    "Uno spazio raccoglie il lavoro di un team: backlog, sprint e board. Si crea dalla pagina Team (Timesheet → Team).",
   "lavoro.backlog.goTeams": "Vai ai team",
   "lavoro.backlog.name": "Backlog",
   "lavoro.backlog.newItem": "Nuovo elemento",
@@ -19,12 +20,14 @@ export default {
   "lavoro.backlog.closedSprints": "Sprint chiusi di recente",
   "lavoro.backlog.reopenSprint": "Riapri",
   "lavoro.backlog.reopenTitle": "Riapri {sprint}",
-  "lavoro.backlog.reopenIntro": "Lo sprint torna attivo con gli elementi che aveva; l'impegno fotografato all'avvio resta quello. Si riapre solo se nessun altro sprint è attivo.",
+  "lavoro.backlog.reopenIntro":
+    "Lo sprint torna attivo con gli elementi che aveva; l'impegno fotografato all'avvio resta quello. Si riapre solo se nessun altro sprint è attivo.",
   "lavoro.backlog.reopenReason": "Perché lo riapri",
   "lavoro.backlog.cancelSprint": "Annulla lo sprint",
   "lavoro.backlog.cancelTitle": "Annulla {sprint}",
   "lavoro.backlog.cancelIntro": "Lo sprint non si farà: gli elementi pianificati tornano nel backlog.",
-  "lavoro.backlog.cancelIntroActive": "Per uno sprint avviato per errore: si annulla e gli elementi non chiusi tornano nel backlog. Se invece lo sprint è finito, chiudilo.",
+  "lavoro.backlog.cancelIntroActive":
+    "Per uno sprint avviato per errore: si annulla e gli elementi non chiusi tornano nel backlog. Se invece lo sprint è finito, chiudilo.",
   "lavoro.backlog.cancelReason": "Perché lo annulli",
   "lavoro.backlog.sprintTip": "Punti impegnati nello sprint, punti già fatti, elementi chiusi sul totale",
   "lavoro.backlog.sprintStats": "{points} pt impegnati · {done} fatti · {closed} di {total} chiusi",
@@ -57,12 +60,16 @@ export default {
   "lavoro.backlog.createSprint": "Crea lo sprint",
   "lavoro.backlog.closeTitle": "Chiudi {title}",
   "lavoro.backlog.allClosed": "Tutti gli elementi sono chiusi.",
-  "lavoro.backlog.openWhere": { one: "{count} elemento non è chiuso: dove vanno?", other: "{count} elementi non sono chiusi: dove vanno?" },
+  "lavoro.backlog.openWhere": {
+    one: "{count} elemento non è chiuso: dove vanno?",
+    other: "{count} elementi non sono chiusi: dove vanno?",
+  },
   "lavoro.backlog.destination": "Destinazione degli incompiuti",
   "lavoro.backlog.backToBacklog": "Tornano nel backlog",
   "lavoro.backlog.unitPoints": "punti",
   "lavoro.backlog.unitItems": "elementi",
-  "lavoro.backlog.summary": "Burndown di {title}: restano {remaining} {unit} su {scope}; impegno all'avvio {committed}.",
+  "lavoro.backlog.summary":
+    "Burndown di {title}: restano {remaining} {unit} su {scope}; impegno all'avvio {committed}.",
   "lavoro.backlog.burndownSprint": "Burndown dello sprint",
   "lavoro.backlog.burndownOf": "Burndown · {title}",
   "lavoro.backlog.remaining": "Restano {n}",
@@ -175,7 +182,8 @@ export default {
   "lavoro.board.forbidden": "non hai i permessi per questo passaggio",
   "lavoro.board.teamsTitle": "Board dei team",
   "lavoro.board.noSpace": "Nessuno spazio di delivery",
-  "lavoro.board.noSpaceText": "Uno spazio raccoglie il lavoro di un team: board, backlog e sprint. Si crea dalla pagina Team (Timesheet → Team), nasce con il team, oppure da solo quando un team accetta l'impatto di una richiesta.",
+  "lavoro.board.noSpaceText":
+    "Uno spazio raccoglie il lavoro di un team: board, backlog e sprint. Si crea dalla pagina Team (Timesheet → Team), nasce con il team, oppure da solo quando un team accetta l'impatto di una richiesta.",
   "lavoro.board.goTeams": "Vai ai team",
   "lavoro.board.overWip": "oltre il limite WIP",
   "lavoro.board.columns": "Colonne",
@@ -201,7 +209,8 @@ export default {
   "lavoro.board.needsReason": "Il passaggio a «{phase}» chiede una motivazione",
   "lavoro.board.confirmMove": "Conferma lo spostamento",
   "lavoro.board.settingsOf": "Impostazioni della board {key}",
-  "lavoro.board.settingsHelp": "Le colonne sono le fasi dei processi di story, task e bug: si cambiano dall'editor dei processi. Qui il limite WIP di ogni colonna (0 = nessuno): quando è superato la colonna si evidenzia.",
+  "lavoro.board.settingsHelp":
+    "Le colonne sono le fasi dei processi di story, task e bug: si cambiano dall'editor dei processi. Qui il limite WIP di ogni colonna (0 = nessuno): quando è superato la colonna si evidenzia.",
   "lavoro.board.column": "Colonna",
   "lavoro.board.phases": "Fasi",
   "lavoro.board.wipOf": "Limite WIP di {name}",

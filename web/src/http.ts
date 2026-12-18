@@ -23,12 +23,21 @@ export class ApiError extends Error {
   }
 }
 
-export async function call<T>(method: string, path: string, body?: unknown, reason?: string, signal?: AbortSignal): Promise<T> {
+export async function call<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  reason?: string,
+  signal?: AbortSignal,
+): Promise<T> {
   // Una scheda in anteprima resta in sola lettura anche se un'altra scheda ne è uscita.
-  if (typeof document !== "undefined" && document.documentElement?.dataset?.preview === "on"
-    && !["GET", "HEAD", "OPTIONS"].includes(method)
-    && !(method === "DELETE" && path === "/admin/impersonation")
-    && !(method === "POST" && path === "/auth/logout")) {
+  if (
+    typeof document !== "undefined" &&
+    document.documentElement?.dataset?.preview === "on" &&
+    !["GET", "HEAD", "OPTIONS"].includes(method) &&
+    !(method === "DELETE" && path === "/admin/impersonation") &&
+    !(method === "POST" && path === "/auth/logout")
+  ) {
     throw new ApiError(403, "impersonation.read_only", tr("errors.impersonation.read_only"));
   }
   const headers: Record<string, string> = body === undefined ? {} : { "Content-Type": "application/json" };
@@ -48,9 +57,18 @@ export async function call<T>(method: string, path: string, body?: unknown, reas
     if (given) return call<T>(method, path, body, given, signal);
   }
   if (!res.ok)
-    throw new ApiError(res.status, data.code ?? "unknown", data.detail ?? res.statusText, data.field, data.problems,
-      typeof data.pos === "number" ? { pos: data.pos, end: data.end } : undefined, data.params, data.effects);
+    throw new ApiError(
+      res.status,
+      data.code ?? "unknown",
+      data.detail ?? res.statusText,
+      data.field,
+      data.problems,
+      typeof data.pos === "number" ? { pos: data.pos, end: data.end } : undefined,
+      data.params,
+      data.effects,
+    );
   // Quattro occhi: la modifica sensibile non è stata applicata ma proposta (202). Il guscio lo dice a chi l'ha fatta.
-  if (res.status === 202 && data.proposed === true) window.dispatchEvent(new CustomEvent("regia:proposed", { detail: data }));
+  if (res.status === 202 && data.proposed === true)
+    window.dispatchEvent(new CustomEvent("regia:proposed", { detail: data }));
   return data as T;
 }

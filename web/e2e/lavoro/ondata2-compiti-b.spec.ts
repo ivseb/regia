@@ -12,8 +12,12 @@ test("admin: i ruoli dicono a cosa servono e quelli per le macchine stanno a par
   await page.goto("/configurazione/persone?sel=nuovo");
   const persone = page.getByTestId("ruoli-persone");
   await expect(persone.getByRole("checkbox", { name: "Tester" })).toBeVisible();
-  await expect(persone.getByText("Esegue i test dei cicli passo per passo e apre i bug dai passi falliti.")).toBeVisible();
-  await expect(persone.getByText("Pianifica i rilasci, collega gli elementi e genera la certificazione del change.")).toBeVisible();
+  await expect(
+    persone.getByText("Esegue i test dei cicli passo per passo e apre i bug dai passi falliti."),
+  ).toBeVisible();
+  await expect(
+    persone.getByText("Pianifica i rilasci, collega gli elementi e genera la certificazione del change."),
+  ).toBeVisible();
   // I ruoli tecnici non stanno fra quelli delle persone: sono in un riquadro chiuso.
   await expect(persone.getByRole("checkbox", { name: "Pipeline", exact: true })).toHaveCount(0);
   const macchine = page.getByTestId("ruoli-macchine");
@@ -23,18 +27,26 @@ test("admin: i ruoli dicono a cosa servono e quelli per le macchine stanno a par
   await expect(page.getByText(/segretario e membri di un comitato non sono ruoli/)).toBeVisible();
 });
 
-test("admin: nella scheda di un'altra persona il sostituto decide «al posto di» lei", async ({ page, playwright, baseURL }) => {
+test("admin: nella scheda di un'altra persona il sostituto decide «al posto di» lei", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const id = await memberId(req, "Marco Ricci");
   await req.dispose();
   await login(page, "admin");
   await page.goto(`/configurazione/persone?sel=${id}`);
   const sezione = page.getByTestId("sostituti");
-  await expect(sezione.getByTestId("sostituti-ambito")).toContainText("Decide al posto di Marco Ricci i passi di approvazione che aspettano Marco Ricci");
+  await expect(sezione.getByTestId("sostituti-ambito")).toContainText(
+    "Decide al posto di Marco Ricci i passi di approvazione che aspettano Marco Ricci",
+  );
   await expect(sezione.getByTestId("sostituti-ambito")).not.toContainText("al posto tuo");
 });
 
-test("admin: «Tutta l'area» di Chi approva dice che copre tutti gli iter e suggerisce un solo oggetto", async ({ page }) => {
+test("admin: «Tutta l'area» di Chi approva dice che copre tutti gli iter e suggerisce un solo oggetto", async ({
+  page,
+}) => {
   await login(page, "admin");
   await page.goto("/configurazione/persone?tab=responsabili");
   await page.getByTestId("responsabili-area-approvals").click();
@@ -57,7 +69,9 @@ test("responsabile di area senza delega: /processi spiega cosa serve e a chi chi
   await expect(page.getByText("operazione non consentita")).toHaveCount(0);
 });
 
-test("senza ruolo Tester: piano e cicli dicono quale ruolo serve e chi lo concede; il piano sono le cartelle", async ({ page }) => {
+test("senza ruolo Tester: piano e cicli dicono quale ruolo serve e chi lo concede; il piano sono le cartelle", async ({
+  page,
+}) => {
   await login(page, "dev2");
   await page.goto("/test");
   await expect(page.getByTestId("piano-cartelle")).toContainText("il piano sono le cartelle");
@@ -71,7 +85,9 @@ test("senza ruolo Tester: piano e cicli dicono quale ruolo serve e chi lo conced
   await expect(cicli).toContainText("Admin Demo");
 });
 
-test("architetto: Architettura parte dalle applicazioni; le dipendenze del lavoro stanno a parte e dicono cosa sono", async ({ page }) => {
+test("architetto: Architettura parte dalle applicazioni; le dipendenze del lavoro stanno a parte e dicono cosa sono", async ({
+  page,
+}) => {
   await login(page, "arch");
   await page.goto("/architettura");
   await expect(page.getByRole("tab", { name: "Applicazioni" })).toHaveAttribute("aria-selected", "true");
@@ -86,18 +102,28 @@ test("architetto: Architettura parte dalle applicazioni; le dipendenze del lavor
   await expect(app.getByRole("link", { name: /Backend API clienti/ }).first()).toBeVisible();
   await expect(app.getByText("WP-2")).toHaveCount(0);
   await expect(lavoro).toContainText("non sono applicazioni");
-  await expect(lavoro.getByTestId("dipendenza-tipo").filter({ hasText: "WP-2" }).first()).toContainText(/di PRJ-1 · WP-2/);
-  await expect(lavoro.getByTestId("dipendenza-tipo").filter({ hasText: "IMP-2" }).first()).toContainText(/di DEM-3 · IMP-2/);
+  await expect(lavoro.getByTestId("dipendenza-tipo").filter({ hasText: "WP-2" }).first()).toContainText(
+    /di PRJ-1 · WP-2/,
+  );
+  await expect(lavoro.getByTestId("dipendenza-tipo").filter({ hasText: "IMP-2" }).first()).toContainText(
+    /di DEM-3 · IMP-2/,
+  );
 });
 
-test("continuità: la scheda dell'applicazione mostra le capability con la BIA, e «Avvia la BIA» la crea con il titolare", async ({ page, playwright, baseURL }) => {
+test("continuità: la scheda dell'applicazione mostra le capability con la BIA, e «Avvia la BIA» la crea con il titolare", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const app = await call(req, "POST", "/api/v1/architecture/applications", { name: uniq("App continuità") });
   const capName = uniq("Incassi online");
   const cap = await call(req, "POST", "/api/v1/architecture/capabilities", { name: capName });
   await call(req, "POST", "/api/v1/architecture/relations", { type: "supports", source: app.id, target: cap.id });
   // L'applicazione dei dati demo che serve «Bonifici e giroconti» (codice PAY): la chiave non si dà per scontata.
-  const pay = (await call(req, "GET", "/api/v1/architecture/applications")).items.find((a: { code: string }) => a.code === "PAY");
+  const pay = (await call(req, "GET", "/api/v1/architecture/applications")).items.find(
+    (a: { code: string }) => a.code === "PAY",
+  );
   await req.dispose();
 
   await login(page, "admin");
@@ -111,14 +137,20 @@ test("continuità: la scheda dell'applicazione mostra le capability con la BIA, 
 
   // Un'applicazione nuova: la capability senza BIA si avvia da qui.
   await page.goto(`/e/${app.key}`);
-  const riga = page.getByRole("tabpanel", { name: "Sintesi" }).getByTestId("continuita-capability").getByRole("listitem").filter({ hasText: capName });
+  const riga = page
+    .getByRole("tabpanel", { name: "Sintesi" })
+    .getByTestId("continuita-capability")
+    .getByRole("listitem")
+    .filter({ hasText: capName });
   await expect(riga).toContainText("Nessuna BIA");
   await riga.getByRole("button", { name: /^Avvia la BIA di / }).click();
   await expect(page).toHaveURL(/\/e\/BIA-\d+$/);
   await expect(page.getByTestId("bia-titolare")).toHaveText("Admin Demo");
 });
 
-test("documenti: «Nuovo documento» con lo spazio, poi «Rendilo controllato» chiede revisori e approvatori", async ({ page }) => {
+test("documenti: «Nuovo documento» con lo spazio, poi «Rendilo controllato» chiede revisori e approvatori", async ({
+  page,
+}) => {
   await login(page, "dev");
   await page.goto("/documenti");
   await page.getByRole("button", { name: "Nuovo documento" }).click();
@@ -128,7 +160,7 @@ test("documenti: «Nuovo documento» con lo spazio, poi «Rendilo controllato» 
   await dialog.getByLabel("Titolo").fill(titolo);
   await dialog.getByRole("button", { name: /^Crea/ }).click();
   await expect(page).toHaveURL(/\/documenti\/bozze\//);
-  await page.getByRole("button", {name:"Condividi nello spazio"}).click();
+  await page.getByRole("button", { name: "Condividi nello spazio" }).click();
   await expect(page).toHaveURL(/\/documenti\/DOC-\d+/);
   const key = /\/documenti\/(DOC-\d+)/.exec(page.url())![1];
 
@@ -140,7 +172,10 @@ test("documenti: «Nuovo documento» con lo spazio, poi «Rendilo controllato» 
   await expect(finestra.getByTestId("controllo-servono")).toBeVisible();
   await expect(finestra.getByRole("button", { name: "Salva" })).toBeDisabled();
   // K6: le persone si scelgono da un elenco con ricerca (come altrove nell'app), non da una lista lunga di caselle.
-  for (const [ruolo, persona] of [["Revisori", "Anna Moretti"], ["Approvatori", "Marco Gallo"]] as const) {
+  for (const [ruolo, persona] of [
+    ["Revisori", "Anna Moretti"],
+    ["Approvatori", "Marco Gallo"],
+  ] as const) {
     await finestra.getByRole("combobox", { name: ruolo }).click();
     await page.getByRole("combobox", { name: /^Cerca/ }).fill(persona);
     await page.getByRole("option", { name: persona }).first().click();
@@ -152,11 +187,16 @@ test("documenti: «Nuovo documento» con lo spazio, poi «Rendilo controllato» 
   await expect(page.getByTestId("non-controllato")).toHaveCount(0);
 });
 
-test("«+ Crea»: un editor segnala un rischio dal modulo giusto; chi gestisce il catalogo crea un'applicazione", async ({ page }) => {
+test("«+ Crea»: un editor segnala un rischio dal modulo giusto; chi gestisce il catalogo crea un'applicazione", async ({
+  page,
+}) => {
   await login(page, "dev");
   await page.goto("/richieste");
   await expect(page.getByRole("heading", { name: "Richieste", level: 1 })).toBeVisible();
-  await page.getByRole("button", { name: /^\+ Crea/ }).first().click();
+  await page
+    .getByRole("button", { name: /^\+ Crea/ })
+    .first()
+    .click();
   const crea = page.getByRole("dialog", { name: "Crea" });
   await scegli(crea.getByRole("combobox", { name: "Che cosa" }), "Segnala un rischio");
   await expect(crea.getByTestId("crea-segnala")).toContainText("si compila nel modulo dei Rischi");
@@ -166,7 +206,10 @@ test("«+ Crea»: un editor segnala un rischio dal modulo giusto; chi gestisce i
 
   await login(page, "arch");
   await page.goto("/architettura");
-  await page.getByRole("button", { name: /^\+ Crea/ }).first().click();
+  await page
+    .getByRole("button", { name: /^\+ Crea/ })
+    .first()
+    .click();
   // Da Architettura il tipo proposto è l'applicazione.
   await expect(crea.getByRole("combobox", { name: "Che cosa" })).toContainText("Applicazione");
   const nome = uniq("Sportello rapido");

@@ -16,9 +16,17 @@ export function DaFareAgenda({ items }: { items: AgendaTodo[] }) {
       {items.map((x) => (
         <Card key={x.id} label={`${x.key} ${x.title}`}>
           <div className="flex flex-col gap-0.5" data-testid="dafare-agenda">
-            <span className="text-[15px] font-semibold break-words">{x.kind === "promise" ? t("agenda.dafare.prometti", { body: x.body }) : t("agenda.dafare.consegna", { body: x.body })}</span>
+            <span className="text-[15px] font-semibold break-words">
+              {x.kind === "promise"
+                ? t("agenda.dafare.prometti", { body: x.body })
+                : t("agenda.dafare.consegna", { body: x.body })}
+            </span>
             <span className="flex flex-wrap items-baseline gap-x-2 text-[12.5px] text-muted">
-              <Link to="/e/$key" params={{ key: x.key }} className="font-mono font-medium text-accent no-underline hover:underline">
+              <Link
+                to="/e/$key"
+                params={{ key: x.key }}
+                className="font-mono font-medium text-accent no-underline hover:underline"
+              >
                 {x.key}
               </Link>
               <span>{x.title}</span>
@@ -26,10 +34,16 @@ export function DaFareAgenda({ items }: { items: AgendaTodo[] }) {
           </div>
           {x.due && (
             <span className="flex flex-wrap gap-1.5">
-              <Chip tone={x.late ? "danger" : ""}>{x.late ? t("agenda.inRitardo", { date: dayOf(x.due) }) : t("agenda.entro", { date: dayOf(x.due) })}</Chip>
+              <Chip tone={x.late ? "danger" : ""}>
+                {x.late ? t("agenda.inRitardo", { date: dayOf(x.due) }) : t("agenda.entro", { date: dayOf(x.due) })}
+              </Chip>
             </span>
           )}
-          <Link to="/governance/sedute/$id" params={{ id: x.meeting_id }} className="btn touch-44 self-start no-underline">
+          <Link
+            to="/governance/sedute/$id"
+            params={{ id: x.meeting_id }}
+            className="btn touch-44 self-start no-underline"
+          >
             {t("agenda.dafare.apri")}
           </Link>
         </Card>

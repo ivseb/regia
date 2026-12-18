@@ -31,17 +31,41 @@ export type TodoDecision = InboxItem & {
   to_reject?: string;
   to_defer?: string;
   /** Eccezione su vulnerabilità: che cosa si chiede di non correggere, perché e fino a quando. */
-  vuln_exception?: { code: string; reason: string; compensating: string; until: string; requested_by: string; total: number;
-    findings: { id: string; cve: string; package: string; severity: string }[] };
+  vuln_exception?: {
+    code: string;
+    reason: string;
+    compensating: string;
+    until: string;
+    requested_by: string;
+    total: number;
+    findings: { id: string; cve: string; package: string; severity: string }[];
+  };
   /** Override del gate e deroghe: i dati per decidere senza aprire altro; per tutti, chi ha chiesto. */
-  context?: { requested_by?: string; application?: string; environment?: string; version?: string; hours?: number;
-    requirement?: string; reason?: string; compensating?: string; until?: string;
+  context?: {
+    requested_by?: string;
+    application?: string;
+    environment?: string;
+    version?: string;
+    hours?: number;
+    requirement?: string;
+    reason?: string;
+    compensating?: string;
+    until?: string;
     /** Cancello di fase: la fase, quella che segue e i documenti che il piano chiede in questa. */
-    phase?: string; next_phase?: string; documents?: { title: string; approved: boolean }[] };
+    phase?: string;
+    next_phase?: string;
+    documents?: { title: string; approved: boolean }[];
+  };
   /** Le prime righe della descrizione della richiesta. */
   summary?: string;
   /** Change request di progetto: il motivo e che cosa cambia. */
-  change?: { reason: string; proposed_end: string | null; current_target: string | null; proposed_budget_cents: number | null; current_budget_cents: number | null };
+  change?: {
+    reason: string;
+    proposed_end: string | null;
+    current_target: string | null;
+    proposed_budget_cents: number | null;
+    current_budget_cents: number | null;
+  };
 };
 
 export type TodoReview = {
@@ -110,7 +134,15 @@ export type TodoImpact = {
 };
 
 /** correction: settimana approvata di cui la persona chiede la correzione (reason): si riapre o si lascia chiusa. */
-export type TodoWeek = { kind: "submit" | "approve" | "correction"; week: string; minutes: number; member_id?: string; member?: string; days?: number[]; reason?: string };
+export type TodoWeek = {
+  kind: "submit" | "approve" | "correction";
+  week: string;
+  minutes: number;
+  member_id?: string;
+  member?: string;
+  days?: number[];
+  reason?: string;
+};
 export type TodoReport = { id: string; key: string; title: string; due: string; late: boolean; draft: boolean };
 export type TodoCounts = {
   decisions: number;
@@ -319,4 +351,10 @@ export type BornEpic = { key: string; title: string; board: string };
 /** Posto in un organo: presidente, segretario o membro. */
 export type BodyRole = { id: string; name: string; role: "chair" | "secretary" | "member" };
 
-export type MyProfile = { profiles: string[]; roles: string[]; object_roles: string[]; teams: string[]; bodies?: BodyRole[] };
+export type MyProfile = {
+  profiles: string[];
+  roles: string[];
+  object_roles: string[];
+  teams: string[];
+  bodies?: BodyRole[];
+};

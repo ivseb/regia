@@ -3,14 +3,18 @@ import type it from "../it/errors-configurazione";
 
 export default {
   // Errors when editing an application and its kinds of data (usability review, B2 and G32).
-  "errors.validation.architecture.data_kind": "«{value}» is not a kind of data we know: choose from personal, special categories, criminal records, financial, credentials, none.",
+  "errors.validation.architecture.data_kind":
+    "«{value}» is not a kind of data we know: choose from personal, special categories, criminal records, financial, credentials, none.",
   "errors.validation.architecture.data_none_alone": "«None of these» can't go with the other kinds of data.",
-  "errors.validation.architecture.data_company_only": "«Company data only» qualifies financial data or credentials: choose at least one.",
-  "errors.validation.architecture.name_ambiguous": "More than one application is called «{name}»: put the code in the row.",
+  "errors.validation.architecture.data_company_only":
+    "«Company data only» qualifies financial data or credentials: choose at least one.",
+  "errors.validation.architecture.name_ambiguous":
+    "More than one application is called «{name}»: put the code in the row.",
 
   "errors.validation.avvio.model_unavailable": "This template is not available yet.",
   "errors.validation.avvio.nothing_to_restore": "The process is already the starting one: there is nothing to restore.",
-  "errors.validation.avvio.restore_invalid": "The starting process is not compatible with the current data: fix the missing references first.",
+  "errors.validation.avvio.restore_invalid":
+    "The starting process is not compatible with the current data: fix the missing references first.",
   "errors.validation.avvio.step_invalid": "This step has no starting content to confirm.",
 
   "errors.validation.avvisi.event": "Choose when the notice should go out.",
@@ -22,31 +26,37 @@ export default {
   "errors.validation.avvisi.recipient_unknown": "One of the recipients no longer exists: choose another.",
 
   // Validation errors of calculated fields (see it/errors-campi-calcolati.ts).
-  "errors.validation.fields.computed_readonly": "A calculated field is not typed in: it is worked out from the other fields. To change it, override the value and write the reason.",
+  "errors.validation.fields.computed_readonly":
+    "A calculated field is not typed in: it is worked out from the other fields. To change it, override the value and write the reason.",
   "errors.validation.fields.override_reason_required": "To override the value you need to write the reason.",
-  "errors.validation.fields.override_value": "The overridden value is not valid: pick one of the field's values, or a number for a percentage.",
+  "errors.validation.fields.override_value":
+    "The overridden value is not valid: pick one of the field's values, or a number for a percentage.",
   "errors.validation.fields.formula_required": "A calculated field needs a formula.",
   "errors.validation.fields.formula_kind": "The calculation is a two-way table or a percentage.",
   "errors.validation.fields.formula_field": "A field named in the formula does not exist.",
   "errors.validation.fields.formula_enum": "Rows and columns must be list fields with a single value.",
   "errors.validation.fields.formula_numeric": "The chosen field is not numeric.",
   "errors.validation.fields.formula_options": "Enter the possible results.",
-  "errors.validation.fields.formula_cell": "The table names a row or a column that no longer exists: reopen the table and fix it.",
+  "errors.validation.fields.formula_cell":
+    "The table names a row or a column that no longer exists: reopen the table and fix it.",
   "errors.validation.fields.formula_cell_value": "A table cell has a value that is not among the possible results.",
   "errors.validation.fields.formula_rate": "Give the percentage or the field that holds it, not both.",
   "errors.validation.fields.formula_cycle": "The formula creates a loop: a field would end up depending on itself.",
 
   // Errori delle chiavi con prefisso per tipo (engine/chiavi.go): i prefissi non sono chiavi di spazio.
-  "errors.validation.space_key_reserved": "The key {key} is reserved: it is the key prefix of an item type (e.g. WP-3, TC-12). Choose another one.",
+  "errors.validation.space_key_reserved":
+    "The key {key} is reserved: it is the key prefix of an item type (e.g. WP-3, TC-12). Choose another one.",
 
   // Errors
   "errors.validation.risk.entity_parent_self": "An entity cannot be its own parent.",
   "errors.validation.risk.entity_excluded_before_included": "The exclusion date is before the inclusion date.",
-  "errors.validation.risk.notification_no_template": "This scheme has no notification template (DORA, NIS2 or voluntary notifications).",
+  "errors.validation.risk.notification_no_template":
+    "This scheme has no notification template (DORA, NIS2 or voluntary notifications).",
   "errors.validation.risk.voluntary_mandatory": "The incident must already be notified under this regime.",
   "errors.validation.risk.voluntary_regime_inactive": "The DORA regime is not active in this organisation.",
 
-  "errors.validation.approval.body_not_configured": "No “{body}” board is configured: create it in Governance, or change who approves in “Who approves”.",
+  "errors.validation.approval.body_not_configured":
+    "No “{body}” board is configured: create it in Governance, or change who approves in “Who approves”.",
   "errors.validation.approval.engine_unavailable": "The approval engine isn't available.",
   "errors.validation.approval.no_approver": "No approver for “{label}”.",
   "errors.validation.approval.no_approvers_for_case": "The policy “{policy}” has no approvers for this case.",
@@ -58,21 +68,29 @@ export default {
   "errors.validation.demand.period_both": "Enter both the start and the end quarter.",
   "errors.validation.demand.period_format": "Invalid quarter.",
   "errors.validation.demand.period_range": "The end quarter comes before the start quarter.",
-  "errors.validation.demand.period_from_plan": "The request's dates come from the plan of its impacts: move them from the plan.",
+  "errors.validation.demand.period_from_plan":
+    "The request's dates come from the plan of its impacts: move them from the plan.",
   "errors.validation.finance.allocation_negative": "The allocation of “{label}” can't go negative.",
   "errors.validation.finance.amount_not_positive": "The amount must be positive.",
-  "errors.validation.approval.no_conditions": "This approval cannot have conditions: approve it, or reject it and say why.",
+  "errors.validation.approval.no_conditions":
+    "This approval cannot have conditions: approve it, or reject it and say why.",
   "errors.validation.finance.base_currency_no_rate": "The base currency has no exchange rate.",
   "errors.validation.finance.budget_already_approved": "The budget is already approved. Create a revision.",
-  "errors.validation.finance.budget_exceeds_allocation": "The budget ({budget}) exceeds the allocation of “{label}”: {available} available out of {allocated}.",
-  "errors.validation.finance.budget_needs_allocation": "The budget does not draw from any node, but “{label}” has an allocation in this fiscal year: pick the node it draws from before submitting.",
+  "errors.validation.finance.budget_exceeds_allocation":
+    "The budget ({budget}) exceeds the allocation of “{label}”: {available} available out of {allocated}.",
+  "errors.validation.finance.budget_needs_allocation":
+    "The budget does not draw from any node, but “{label}” has an allocation in this fiscal year: pick the node it draws from before submitting.",
   "errors.validation.finance.budget_no_approved": "There is no approved budget to revise.",
   "errors.validation.finance.budget_no_lines": "The version has no lines.",
-  "errors.validation.finance.budget_only_draft_editable": "Only draft versions can be edited. Revise an approved one with a new version.",
-  "errors.validation.finance.budget_pending_transfers": "The approved version has pending transfers. Decide them before revising.",
+  "errors.validation.finance.budget_only_draft_editable":
+    "Only draft versions can be edited. Revise an approved one with a new version.",
+  "errors.validation.finance.budget_pending_transfers":
+    "The approved version has pending transfers. Decide them before revising.",
   "errors.validation.finance.budget_too_many_lines": "A version can have at most 500 lines.",
-  "errors.validation.finance.carry_needs_approval": "Carrying {amount} over to the next period needs your explicit approval.",
-  "errors.validation.finance.children_exceed": "“{label}”: its children ({children}) would exceed the allocation ({amount}).",
+  "errors.validation.finance.carry_needs_approval":
+    "Carrying {amount} over to the next period needs your explicit approval.",
+  "errors.validation.finance.children_exceed":
+    "“{label}”: its children ({children}) would exceed the allocation ({amount}).",
   "errors.validation.finance.committed_floor": "{amount} is already committed. The allocation can't drop below that.",
   "errors.validation.finance.cost_category_inactive": "This cost category is no longer active.",
   "errors.validation.finance.csv_changed_preview": "The file differs from the one you previewed. Preview it again.",
@@ -86,14 +104,17 @@ export default {
   "errors.validation.finance.csv_unreadable": "The file is empty or can't be read as CSV.",
   "errors.validation.finance.date_not_future": "The date can't be in the future.",
   "errors.validation.finance.end_before_start": "The end must come after the start.",
-  "errors.validation.finance.envelope_multi_period": "The fiscal year has several periods. Edit the budget of each period (the sum is {sum}).",
+  "errors.validation.finance.envelope_multi_period":
+    "The fiscal year has several periods. Edit the budget of each period (the sum is {sum}).",
   "errors.validation.finance.ev_baseline_invalid": "The baseline must be an approved version of the project budget.",
   "errors.validation.finance.ev_disabled": "Earned value isn't enabled for this project.",
   "errors.validation.finance.exchange_rate_missing": "The exchange rate is missing ({detail}). Enter it.",
   "errors.validation.finance.fiscal_year_closed": "The fiscal year is closed.",
   "errors.validation.finance.free_allocation_off": "Free allocation is turned off. Finance must approve.",
-  "errors.validation.finance.granularity_has_allocations": "The fiscal year already has allocations, so its period split can't change.",
-  "errors.validation.finance.granularity_plafond_set": "The fiscal-year budget is already recorded, so the period split can't change.",
+  "errors.validation.finance.granularity_has_allocations":
+    "The fiscal year already has allocations, so its period split can't change.",
+  "errors.validation.finance.granularity_plafond_set":
+    "The fiscal-year budget is already recorded, so the period split can't change.",
   "errors.validation.finance.hourly_not_positive": "The hourly rate must be positive.",
   "errors.validation.finance.import_file_changed": "The file differs from the one you tested. Run the test again.",
   "errors.validation.finance.import_not_preview": "This run isn't a preview waiting for confirmation.",
@@ -106,14 +127,17 @@ export default {
   "errors.validation.finance.mapping_no_columns": "Map at least one column of the file.",
   "errors.validation.finance.mode_no_previous_period": "There is no previous period to copy from.",
   "errors.validation.finance.next_period_closed": "The next period is already closed or closing.",
-  "errors.validation.finance.next_period_has_allocations": "The next period already has allocations, so the closing can no longer be undone.",
+  "errors.validation.finance.next_period_has_allocations":
+    "The next period already has allocations, so the closing can no longer be undone.",
   "errors.validation.finance.no_closing_to_undo": "There is no closing to undo.",
-  "errors.validation.finance.node_has_allocated": "The node still has {amount} allocated. Zero the allocation before archiving it.",
+  "errors.validation.finance.node_has_allocated":
+    "The node still has {amount} allocated. Zero the allocation before archiving it.",
   "errors.validation.finance.node_has_budgets": "Some project budgets draw from this node.",
   "errors.validation.finance.node_has_children": "Archive the nodes below it first. There are {n}.",
   "errors.validation.finance.percent_over_100": "The percentages add up to {sum}%. The maximum is 100%.",
   "errors.validation.finance.period_closed": "The period is closed.",
-  "errors.validation.finance.period_closing_finance_only": "The period is closing. Only finance can change allocations.",
+  "errors.validation.finance.period_closing_finance_only":
+    "The period is closing. Only finance can change allocations.",
   "errors.validation.finance.period_must_be_open_or_closing": "The period must be open or closing.",
   "errors.validation.finance.period_not_closed": "The period isn't closed.",
   "errors.validation.finance.period_not_planning": "The period isn't in planning.",
@@ -123,8 +147,10 @@ export default {
   "errors.validation.finance.ranking_none": "No ranked requests for these units.",
   "errors.validation.finance.rate_in_use": "The rate is used by entries that aren't calculated from hours.",
   "errors.validation.finance.rate_not_positive": "The exchange rate must be positive.",
-  "errors.validation.finance.rate_overlap": "The validity overlaps another rate for the same subject. Close that one first.",
-  "errors.validation.finance.reserve_exceeded": "This exceeds the reserve of “{label}” by {excess} ({allocated} allocated, {split} already split).",
+  "errors.validation.finance.rate_overlap":
+    "The validity overlaps another rate for the same subject. Close that one first.",
+  "errors.validation.finance.reserve_exceeded":
+    "This exceeds the reserve of “{label}” by {excess} ({allocated} allocated, {split} already split).",
   "errors.validation.finance.root_not_archivable": "The root can't be archived.",
   "errors.validation.finance.target_not_child": "One of the recipients isn't a child of this node.",
   "errors.validation.finance.target_percent_missing": "“{label}”: the percentage is missing.",
@@ -133,18 +159,23 @@ export default {
   "errors.validation.finance.target_unit_or_item": "Each recipient is either a unit or an item.",
   "errors.validation.finance.targets_none": "There are no recipients. Choose the units or items to split among.",
   "errors.validation.finance.targets_too_many": "At most 300 recipients at a time.",
-  "errors.validation.finance.threshold_not_positive": "The threshold must be positive. To remove it, use the dedicated action.",
-  "errors.validation.finance.transfer_ancestor": "A node and the nodes below it can't exchange money by transfer. Use an allocation instead.",
-  "errors.validation.finance.transfer_available": "“{label}” has {amount} available (reserve and remainder, minus pending transfers).",
+  "errors.validation.finance.threshold_not_positive":
+    "The threshold must be positive. To remove it, use the dedicated action.",
+  "errors.validation.finance.transfer_ancestor":
+    "A node and the nodes below it can't exchange money by transfer. Use an allocation instead.",
+  "errors.validation.finance.transfer_available":
+    "“{label}” has {amount} available (reserve and remainder, minus pending transfers).",
   "errors.validation.finance.transfer_insufficient": "Not enough available on the source line ({available}).",
   "errors.validation.finance.transfer_line_same": "The destination line must differ from the source line.",
   "errors.validation.finance.transfer_lines_same_year": "The lines must belong to the same fiscal year.",
   "errors.validation.finance.transfer_no_approver": "No manager can approve the transfer. Ask finance.",
   "errors.validation.finance.transfer_no_common_node": "The nodes have no ancestor in common.",
   "errors.validation.finance.transfer_node_same": "The destination node must differ from the source node.",
-  "errors.validation.finance.transfer_nodes_not_visible": "Both nodes must be visible to whoever requests the transfer. Moving money between different areas is up to finance.",
+  "errors.validation.finance.transfer_nodes_not_visible":
+    "Both nodes must be visible to whoever requests the transfer. Moving money between different areas is up to finance.",
   "errors.validation.finance.transfer_nodes_same_period": "The nodes must belong to the same period.",
-  "errors.validation.finance.transfer_only_approved_lines": "You can only transfer between lines of current approved budgets.",
+  "errors.validation.finance.transfer_only_approved_lines":
+    "You can only transfer between lines of current approved budgets.",
   "errors.validation.finance.transfer_root": "The root can't be transferred.",
   "errors.validation.finance.unit_archived": "The unit is archived.",
   "errors.validation.finance.unit_has_children": "Archive the units below it first. There are {n}.",
@@ -161,20 +192,25 @@ export default {
   "errors.validation.governance.attendance_locked": "The meeting is {status}. Attendance can no longer change.",
   "errors.validation.governance.attendee_not_member": "The member isn't part of the governance board.",
   "errors.validation.governance.body_archived": "The governance board is archived.",
-  "errors.validation.governance.datetime_invalid": "Invalid date and time. Use RFC 3339 (for example 2027-01-12T15:00:00+01:00).",
-  "errors.validation.governance.decisions_after": "Decisions are recorded once the meeting has taken place (it is now {status}).",
+  "errors.validation.governance.datetime_invalid":
+    "Invalid date and time. Use RFC 3339 (for example 2027-01-12T15:00:00+01:00).",
+  "errors.validation.governance.decisions_after":
+    "Decisions are recorded once the meeting has taken place (it is now {status}).",
   "errors.validation.governance.link_https": "The link must start with https://.",
-  "errors.validation.governance.meeting_status_locked": "The meeting is {status}. Its date and place can no longer change.",
+  "errors.validation.governance.meeting_status_locked":
+    "The meeting is {status}. Its date and place can no longer change.",
   "errors.validation.governance.minutes_after_meeting": "The minutes are written once the meeting has taken place.",
   "errors.validation.governance.minutes_already_approved": "The minutes are already approved.",
   "errors.validation.governance.minutes_approve_after": "The minutes are approved once the meeting has taken place.",
   "errors.validation.governance.minutes_approved_locked": "The minutes are approved and can't be edited.",
   "errors.validation.governance.minutes_via_approval": "The meeting becomes minuted once the minutes are approved.",
   "errors.validation.governance.quorum_min": "The quorum is at least 1.",
-  "errors.validation.governance.quorum_missing": "Quorum not reached: {present} voting members present, {required} required.",
+  "errors.validation.governance.quorum_missing":
+    "Quorum not reached: {present} voting members present, {required} required.",
   "errors.validation.governance.text_too_long": "The text is too long.",
   "errors.validation.grc.catalog_items_too_many": "At most 5000 entries per catalog.",
-  "errors.validation.grc.catalog_no_requirements": "The catalog has no requirements to assess. Add some before publishing.",
+  "errors.validation.grc.catalog_no_requirements":
+    "The catalog has no requirements to assess. Add some before publishing.",
   "errors.validation.grc.catalog_text_too_long": "The description, publisher, or jurisdiction is too long.",
   "errors.validation.grc.collectors_too_many": "At most 20 automatic collectors.",
   "errors.validation.grc.csv_empty": "The CSV is empty.",
@@ -187,7 +223,8 @@ export default {
   "errors.validation.grc.item_is_group": "{ref} groups other entries. Link the entries below it.",
   "errors.validation.grc.item_kind_invalid": "Entry type not allowed. Choose one of {kinds}.",
   "errors.validation.grc.item_parent_order": "The parent “{parent}” of {ref} must come first.",
-  "errors.validation.grc.item_ref_invalid": "The reference “{ref}” isn't valid (1 to 64 characters, not starting with “:”).",
+  "errors.validation.grc.item_ref_invalid":
+    "The reference “{ref}” isn't valid (1 to 64 characters, not starting with “:”).",
   "errors.validation.grc.item_ref_repeated": "The reference “{ref}” appears twice.",
   "errors.validation.grc.item_summary_too_long": "The summary of {ref} is too long (2000 characters at most).",
   "errors.validation.grc.item_title_required": "A title is required for {ref} (300 characters at most).",
@@ -214,18 +251,23 @@ export default {
   "errors.validation.grc.too_many_decisions": "Too many decisions at once.",
   "errors.validation.grc.valid_until_before_start": "The expiry must come after the start of validity.",
   "errors.validation.grc.valid_until_past": "The expiry date has already passed.",
-  "errors.validation.grc.version_already_published": "Version “{version}” of {key} is already published. Enter a new version number.",
+  "errors.validation.grc.version_already_published":
+    "Version “{version}” of {key} is already published. Enter a new version number.",
   "errors.validation.grc.version_text_too_long": "The source, license note, or notes are too long.",
   "errors.validation.planning.dependency_cycle": "The dependencies between impacts form a cycle ({key}).",
   "errors.validation.planning.duration_too_long": "The duration is too long (5 years at most).",
   "errors.validation.planning.end_before_start": "The end is before the start.",
   "errors.validation.policy.rule_no_step": "Rule {rule}: at least one approval step is required.",
-  "errors.validation.policy.step_approver_kind": "Rule {rule}, step {step}: each approver must be a role, a board, or a member.",
+  "errors.validation.policy.step_approver_kind":
+    "Rule {rule}, step {step}: each approver must be a role, a board, or a member.",
   "errors.validation.policy.step_no_approvers": "Rule {rule}, step {step}: no approvers.",
   "errors.validation.portfolio.not_ranked": "The request isn't in the ranking (stage {stage}).",
-  "errors.validation.portfolio.position_first_available": "Regulatory obligations stay at the top. The first available position is {first}.",
-  "errors.validation.portfolio.position_mandatory_top": "Regulatory obligations stay at the top. Choose a position between 1 and {max}.",
-  "errors.validation.portfolio.scorecard_new_version": "Version {version} of the scorecard has been published in the meantime. Reload and score again.",
+  "errors.validation.portfolio.position_first_available":
+    "Regulatory obligations stay at the top. The first available position is {first}.",
+  "errors.validation.portfolio.position_mandatory_top":
+    "Regulatory obligations stay at the top. Choose a position between 1 and {max}.",
+  "errors.validation.portfolio.scorecard_new_version":
+    "Version {version} of the scorecard has been published in the meantime. Reload and score again.",
   "errors.validation.portfolio.scorecard_no_criteria": "The scorecard has no criteria.",
   "errors.validation.portfolio.scorecard_unpublished": "No scorecard is published for this request type.",
   "errors.validation.portfolio.vote_not_level": "The score for “{name}” isn't a level on the scale ({min}-{max}).",
@@ -235,32 +277,40 @@ export default {
   "errors.validation.requirements.baseline_element": "Baselines apply to requests and impacts.",
   "errors.validation.requirements.catalog_unpublished": "The catalog {catalog} has no published version.",
   "errors.validation.requirements.cell_already": "The cell is already {status}.",
-  "errors.validation.requirements.cell_not_ready": "Only a cell that is ready for verification can be verified (it is now {status}).",
+  "errors.validation.requirements.cell_not_ready":
+    "Only a cell that is ready for verification can be verified (it is now {status}).",
   "errors.validation.requirements.compensating_too_long": "The compensating measures are too long.",
   "errors.validation.requirements.condition_error": "Invalid condition: {detail}",
   "errors.validation.requirements.element_kind": "Requirements are created on requests and impacts.",
   "errors.validation.requirements.evidence_too_many": "At most 20 links and 20 attachments per verification.",
-  "errors.validation.requirements.exception_rule_thresholds": "Rule {rule}: waiver rules only support the risk_lte and risk_gt thresholds.",
+  "errors.validation.requirements.exception_rule_thresholds":
+    "Rule {rule}: waiver rules only support the risk_lte and risk_gt thresholds.",
   "errors.validation.requirements.expires_future": "The expiry date must be in the future.",
   "errors.validation.requirements.impact_already": "{impact} is already {status} or has a waiver in progress.",
   "errors.validation.requirements.impact_not_of_request": "The impact doesn't belong to this request.",
   "errors.validation.requirements.matrix_element": "The requirements matrix belongs to a request or an impact.",
   "errors.validation.requirements.missing": "Some verifications are missing: {detail}",
   "errors.validation.requirements.no_impact_in_request": "The application has no impact in request {request}.",
-  "errors.validation.requirements.no_waiver_policy": "No waiver approval policy is active. Set one up under Configuration → Requirements.",
+  "errors.validation.requirements.no_waiver_policy":
+    "No waiver approval policy is active. Set one up under Configuration → Requirements.",
   "errors.validation.requirements.not_for_impact": "The requirement doesn't apply to this impact.",
   "errors.validation.requirements.process_no_stage": "The waiver process has no stage for “{stage}”.",
-  "errors.validation.requirements.process_no_waiver_stage": "The waiver process has no submission stage. Ask whoever configures processes to add one.",
+  "errors.validation.requirements.process_no_waiver_stage":
+    "The waiver process has no submission stage. Ask whoever configures processes to add one.",
   "errors.validation.requirements.risk_level_gone": "The risk level “{level}” is no longer configured. Update it.",
   "errors.validation.requirements.risk_levels_order": "Levels must be in ascending score order.",
   "errors.validation.requirements.text_too_long": "The text or category is too long.",
   "errors.validation.requirements.scope_fixed": "The scope can only change on a request's requirements.",
-  "errors.validation.requirements.scope_confidential": "The new scope has a different confidentiality: the scope can't be changed.",
-  "errors.validation.requirements.scope_cells_worked": "Some cells are already worked ({count}: implemented, verified or covered by an exception) and are not lost: the scope can't be narrowed.",
+  "errors.validation.requirements.scope_confidential":
+    "The new scope has a different confidentiality: the scope can't be changed.",
+  "errors.validation.requirements.scope_cells_worked":
+    "Some cells are already worked ({count}: implemented, verified or covered by an exception) and are not lost: the scope can't be narrowed.",
   "errors.validation.requirements.scope_duplicate": "The same catalog requirement already exists on the new scope.",
-  "errors.validation.requirements.verification_after_stage": "The verification criterion can only change before implementation.",
+  "errors.validation.requirements.verification_after_stage":
+    "The verification criterion can only change before implementation.",
   "errors.validation.requirements.verification_error": "Verification isn't possible: {detail}",
-  "errors.validation.requirements.waiver_expired": "The waiver's expiry has passed. Update it before asking for approval.",
+  "errors.validation.requirements.waiver_expired":
+    "The waiver's expiry has passed. Update it before asking for approval.",
   "errors.validation.requirements.waiver_max_days": "A waiver lasts at most {max} days.",
   "errors.validation.requirements.waiver_no_cells": "There are no cells of the requirement to cover with a waiver.",
   "errors.validation.requirements.waiver_not_cells": "Some impacts aren't cells of the requirement.",
@@ -292,47 +342,61 @@ export default {
   "errors.validation.reviews.outcome_key_invalid": "Invalid key. Use lowercase letters, digits, and “_”.",
   "errors.validation.reviews.outcome_needs_prescription": "“{label}” requires at least one accepted directive.",
   "errors.validation.reviews.outcome_repeated": "The outcome “{key}” appears twice.",
-  "errors.validation.reviews.outcome_with_prescriptions": "There are accepted directives. Choose an outcome that comes with directives.",
+  "errors.validation.reviews.outcome_with_prescriptions":
+    "There are accepted directives. Choose an outcome that comes with directives.",
   "errors.validation.reviews.polarity_invalid": "Polarity not allowed. Choose positive, conditional, or negative.",
-  "errors.validation.reviews.prescription_manual_only": "Only manually added directives can be removed. Dismiss proposed ones instead.",
+  "errors.validation.reviews.prescription_manual_only":
+    "Only manually added directives can be removed. Dismiss proposed ones instead.",
   "errors.validation.reviews.prescriptions_in_review": "Directives and the outcome are decided during the team review.",
-  "errors.validation.reviews.prescriptions_pending": "Confirm or dismiss the {n} proposed directives before the outcome.",
-  "errors.validation.reviews.process_no_final_transition": "The review process has no system transition from “{state}” to a final stage.",
+  "errors.validation.reviews.prescriptions_pending":
+    "Confirm or dismiss the {n} proposed directives before the outcome.",
+  "errors.validation.reviews.process_no_final_transition":
+    "The review process has no system transition from “{state}” to a final stage.",
   "errors.validation.reviews.question_unknown": "This question doesn't exist in this template.",
   "errors.validation.reviews.template_unpublished": "The questionnaire template “{template}” has no published version.",
   "errors.validation.reviews.type_archived": "The type “{name}” is archived.",
   "errors.validation.risk.acceptance_max_3y": "An acceptance lasts three years at most.",
-  "errors.validation.risk.acceptance_pending": "The acceptance is awaiting approval. Residual risk and treatment can't change now.",
-  "errors.validation.risk.acceptance_rule_thresholds": "Rule {rule}: acceptance rules only support the risk_lte and risk_gt thresholds.",
+  "errors.validation.risk.acceptance_pending":
+    "The acceptance is awaiting approval. Residual risk and treatment can't change now.",
+  "errors.validation.risk.acceptance_rule_thresholds":
+    "Rule {rule}: acceptance rules only support the risk_lte and risk_gt thresholds.",
   "errors.validation.risk.appetite_range": "The attention threshold is between 0 and {max}.",
-  "errors.validation.risk.band_gap": "Bands must be in order, with no gaps or overlaps. Band {key} must start at {start}.",
+  "errors.validation.risk.band_gap":
+    "Bands must be in order, with no gaps or overlaps. Band {key} must start at {start}.",
   "errors.validation.risk.band_last": "The last band must reach the maximum score, {max}.",
   "errors.validation.risk.band_name_missing": "Band {key} needs a name.",
   "errors.validation.risk.columns_too_many": "The register can have at most 80 columns.",
   "errors.validation.risk.content_before_send": "Write the content you sent before recording the submission.",
   "errors.validation.risk.contract_end_before_start": "The contract ends before it starts.",
   "errors.validation.risk.country_code": "Enter the country as a two-letter ISO code (for example IT).",
-  "errors.validation.risk.country_code_value": "The country “{country}” isn't valid. Use a two-letter ISO code (for example IT, DE).",
+  "errors.validation.risk.country_code_value":
+    "The country “{country}” isn't valid. Use a two-letter ISO code (for example IT, DE).",
   "errors.validation.risk.criterion_error": "Criterion {key}: {detail}",
   "errors.validation.risk.criterion_incomplete": "Criterion {key} needs a name and a condition.",
   "errors.validation.risk.currency_code": "Enter the currency as a three-letter ISO code (for example EUR).",
   "errors.validation.risk.datetime_invalid": "Invalid date and time. Use ISO 8601 (for example 2026-11-24T09:30:00Z).",
   "errors.validation.risk.detected_future": "The detection time can't be in the future.",
-  "errors.validation.risk.grain": "Choose rows per contract (contract), provider (provider), entity (entity) or entity and contract (entity_contract).",
-  "errors.validation.risk.incident_link_kind": "An incident links to applications, assets (services), or risks (not to “{kind}”).",
+  "errors.validation.risk.grain":
+    "Choose rows per contract (contract), provider (provider), entity (entity) or entity and contract (entity_contract).",
+  "errors.validation.risk.incident_link_kind":
+    "An incident links to applications, assets (services), or risks (not to “{kind}”).",
   "errors.validation.risk.incidents_not_configured": "Incidents aren't set up in this organization.",
   "errors.validation.risk.levels_order": "Level values run from 1 to {n}, in order.",
-  "errors.validation.risk.link_target_kind": "A risk links to applications, assets, ICT providers, projects, requests, or controls (not to “{kind}”).",
+  "errors.validation.risk.link_target_kind":
+    "A risk links to applications, assets, ICT providers, projects, requests, or controls (not to “{kind}”).",
   "errors.validation.risk.matrix_levels": "Likelihood from 1 to {likelihood} and impact from 1 to {impact}.",
-  "errors.validation.risk.matrix_levels_in_use": "{n} risks use levels the new matrix doesn't have. Reassess them first.",
+  "errors.validation.risk.matrix_levels_in_use":
+    "{n} risks use levels the new matrix doesn't have. Reassess them first.",
   "errors.validation.risk.matrix_missing": "No risk matrix is configured.",
-  "errors.validation.risk.no_acceptance_policy": "No acceptance policy is active. Set one up under Risks and incidents → Configuration.",
+  "errors.validation.risk.no_acceptance_policy":
+    "No acceptance policy is active. Set one up under Risks and incidents → Configuration.",
   "errors.validation.risk.not_configured": "Risks aren't set up in this organization.",
   "errors.validation.risk.notification_already_sent": "The notification was already sent.",
   "errors.validation.risk.notification_sent_locked": "The notification was already sent, so its content stays as sent.",
   "errors.validation.risk.outcome_rule_error": "Outcome rule: {detail}",
   "errors.validation.risk.plan_too_long": "The treatment plan is too long.",
-  "errors.validation.risk.process_no_acceptance_stage": "The risk process has no acceptance stage. Ask whoever configures processes to add one.",
+  "errors.validation.risk.process_no_acceptance_stage":
+    "The risk process has no acceptance stage. Ask whoever configures processes to add one.",
   "errors.validation.risk.process_no_stage": "The risk process has no stage for “{stage}”.",
   "errors.validation.risk.providers_not_configured": "ICT providers aren't set up in this organization.",
   "errors.validation.risk.reference_channel_too_long": "The reference or channel is too long.",
@@ -341,8 +405,10 @@ export default {
   "errors.validation.risk.residual_over_inherent": "Residual risk can't exceed inherent risk.",
   "errors.validation.risk.send_already_recorded": "The submission is already recorded.",
   "errors.validation.risk.sent_future": "The submission time can't be in the future.",
-  "errors.validation.risk.stage_term_duration": "Stage {key}: the deadline is in hours or days, positive, and at most 400 days.",
-  "errors.validation.risk.stage_term_from": "Stage {key}: the deadline must start from “detected”, “classified”, or “stage:<previous stage>” (not “{from}”).",
+  "errors.validation.risk.stage_term_duration":
+    "Stage {key}: the deadline is in hours or days, positive, and at most 400 days.",
+  "errors.validation.risk.stage_term_from":
+    "Stage {key}: the deadline must start from “detected”, “classified”, or “stage:<previous stage>” (not “{from}”).",
   "errors.validation.risk.stage_terms_count": "Stage {key} needs 1 to 4 deadlines.",
   "errors.validation.risk.stages_too_many": "At most 10 notification stages.",
   "errors.validation.risk.subcontractors_too_many": "At most 50 subcontractors.",
@@ -354,10 +420,14 @@ export default {
   "errors.validation.scheda.view360_application": "The 360 view belongs to an application.",
   "errors.validation.projects.cr_budget": "The new budget cannot be negative.",
   "errors.validation.finance.approved_amount_not_last": "The approved amount is set in the last step of the approval.",
-  "errors.validation.finance.approved_amount_positive": "The approved amount must be greater than zero: to not approve the budget, reject it.",
-  "errors.validation.finance.approved_amount_over": "The approved amount ({approved}) cannot exceed the submitted one ({presented}).",
-  "errors.validation.finance.budget_over_ceiling": "The budget ({budget}) takes the approved total of the year over the ceiling of {ceiling}: {approved} already approved, {available} available.",
-  "errors.validation.finance.cost_period_closed": "The date falls in {period}, which is already closed: reopen the period or use a later date.",
+  "errors.validation.finance.approved_amount_positive":
+    "The approved amount must be greater than zero: to not approve the budget, reject it.",
+  "errors.validation.finance.approved_amount_over":
+    "The approved amount ({approved}) cannot exceed the submitted one ({presented}).",
+  "errors.validation.finance.budget_over_ceiling":
+    "The budget ({budget}) takes the approved total of the year over the ceiling of {ceiling}: {approved} already approved, {available} available.",
+  "errors.validation.finance.cost_period_closed":
+    "The date falls in {period}, which is already closed: reopen the period or use a later date.",
 
   // Validation messages of the devsecops, work, architecture, knowledge, import, report and views modules: one code per case, with the server parameters as placeholders.
   "errors.validation.architecture.attr_list_values": "Attribute «{key}»: a list needs values.",
@@ -372,8 +442,10 @@ export default {
   "errors.validation.architecture.c4_hidden_too_many": "Too many hidden nodes.",
   "errors.validation.architecture.c4_level_invalid": "This level doesn't apply to {type}.",
   "errors.validation.architecture.c4_root_invalid": "The item is not an application or a logical asset of the graph.",
-  "errors.validation.architecture.c4_generate": "C4 diagrams are generated from an application or a logical asset: pick the item instead of drawing it by hand.",
-  "errors.validation.architecture.capability_cycle": "A capability can't sit inside itself or one of its sub-capabilities.",
+  "errors.validation.architecture.c4_generate":
+    "C4 diagrams are generated from an application or a logical asset: pick the item instead of drawing it by hand.",
+  "errors.validation.architecture.capability_cycle":
+    "A capability can't sit inside itself or one of its sub-capabilities.",
   "errors.validation.architecture.capability_depth": "Too many levels: at most {max}.",
   "errors.validation.architecture.capability_parent": "Invalid parent: {detail}",
   "errors.validation.architecture.catalog_too_big": "The catalog is too large.",
@@ -398,8 +470,10 @@ export default {
   "errors.validation.architecture.relation_attr_unknown": "The attribute «{key}» is not part of the relationship type.",
   "errors.validation.architecture.relation_no_attrs": "This relationship type has no attributes.",
   "errors.validation.architecture.relation_type_archived": "The relationship type «{name}» is archived.",
-  "errors.validation.architecture.relation_type_not_allowed": "«{name}» doesn't allow {side} the type {type} (allowed: {allowed}).",
-  "errors.validation.architecture.relations_violate_types": "{count} existing relationships would not respect the allowed types.",
+  "errors.validation.architecture.relation_type_not_allowed":
+    "«{name}» doesn't allow {side} the type {type} (allowed: {allowed}).",
+  "errors.validation.architecture.relations_violate_types":
+    "{count} existing relationships would not respect the allowed types.",
   "errors.validation.architecture.technologies_missing": "One or more technologies don't exist.",
   "errors.validation.devsecops.approval_unavailable": "The approvals engine is not available.",
   "errors.validation.devsecops.approver_choice": "Approver {n}: choose a member or a role.",
@@ -408,10 +482,13 @@ export default {
   "errors.validation.devsecops.check_unnamed": "Check {row} has no name.",
   "errors.validation.devsecops.checks_too_many": "At most 200 checks.",
   "errors.validation.devsecops.dora_period_invalid": "The period or scope is not valid.",
-  "errors.validation.devsecops.dora_thresholds_ascending": "{metric}: the thresholds must increase from elite to medium.",
-  "errors.validation.devsecops.dora_thresholds_descending": "{metric}: the thresholds must decrease from elite to medium and stay above zero.",
+  "errors.validation.devsecops.dora_thresholds_ascending":
+    "{metric}: the thresholds must increase from elite to medium.",
+  "errors.validation.devsecops.dora_thresholds_descending":
+    "{metric}: the thresholds must decrease from elite to medium and stay above zero.",
   "errors.validation.devsecops.dora_thresholds_invalid": "{metric}: the thresholds are not valid.",
-  "errors.validation.devsecops.escalation_order": "Steps must be in chronological order: step {step} is not after the previous one.",
+  "errors.validation.devsecops.escalation_order":
+    "Steps must be in chronological order: step {step} is not after the previous one.",
   "errors.validation.devsecops.escalation_step_days": "Step {step}: days must be between -90 and 365.",
   "errors.validation.devsecops.escalation_step_notify": "Step {step}: say who to notify.",
   "errors.validation.devsecops.escalation_too_many": "At most 8 escalation steps.",
@@ -419,9 +496,12 @@ export default {
   "errors.validation.devsecops.evidence_too_many": "At most 300 rows.",
   "errors.validation.devsecops.evidence_validity": "Row {row}: validity must be between 1 and 3650 days.",
   "errors.validation.devsecops.exception_closed": "The exception is already closed.",
-  "errors.validation.devsecops.exception_no_policy": "No exception approval policy: set one up in Configuration → Vulnerability rules.",
-  "errors.validation.devsecops.exception_none_eligible": "None of the chosen vulnerabilities is open to fix or free of a pending request.",
-  "errors.validation.devsecops.exception_service_no_app": "Vulnerabilities of a service with no application cannot be given an exception: link the service to an application first.",
+  "errors.validation.devsecops.exception_no_policy":
+    "No exception approval policy: set one up in Configuration → Vulnerability rules.",
+  "errors.validation.devsecops.exception_none_eligible":
+    "None of the chosen vulnerabilities is open to fix or free of a pending request.",
+  "errors.validation.devsecops.exception_service_no_app":
+    "Vulnerabilities of a service with no application cannot be given an exception: link the service to an application first.",
   "errors.validation.devsecops.exception_too_long": "An exception can last {max} at most.",
   "errors.validation.devsecops.exception_until_past": "The exception's expiry must be in the future.",
   "errors.validation.devsecops.gate_mode": "The mode is off, warn or block.",
@@ -432,13 +512,16 @@ export default {
   "errors.validation.devsecops.gate_rules_too_many": "At most {max} rules.",
   "errors.validation.devsecops.hotfix_words_too_many": "At most 20 words.",
   "errors.validation.devsecops.override_closed": "The override is already closed.",
-  "errors.validation.devsecops.override_hours_range": "The duration must be between 1 and {max} hours, the environment's maximum.",
-  "errors.validation.devsecops.override_no_approvers": "No override approvers: set them up in Configuration → Release gates.",
+  "errors.validation.devsecops.override_hours_range":
+    "The duration must be between 1 and {max} hours, the environment's maximum.",
+  "errors.validation.devsecops.override_no_approvers":
+    "No override approvers: set them up in Configuration → Release gates.",
   "errors.validation.devsecops.override_not_allowed": "Overrides are not allowed for the {env} environment.",
   "errors.validation.devsecops.override_only_fail": "Only a decision that failed can be overridden.",
   "errors.validation.devsecops.override_reason_too_long": "The reason is too long.",
   "errors.validation.devsecops.pipeline_ref_scope": "A pipeline belongs to a logical asset or an application.",
-  "errors.validation.devsecops.rule_approver_kind": "Rule {rule}, step {step}: each approver is a role, a body or a person.",
+  "errors.validation.devsecops.rule_approver_kind":
+    "Rule {rule}, step {step}: each approver is a role, a body or a person.",
   "errors.validation.devsecops.rule_needs_step": "Rule {rule}: at least one approval step is required.",
   "errors.validation.devsecops.rule_score_only": "Rule {rule}: only score thresholds apply (1 low to 4 critical).",
   "errors.validation.devsecops.rule_step_no_approvers": "Rule {rule}, step {step}: no approvers.",
@@ -448,17 +531,20 @@ export default {
   "errors.validation.devsecops.sbom_too_many_components": "Too many components: at most {max}.",
   "errors.validation.devsecops.service_other_app": "The service {service} belongs to another application.",
   "errors.validation.devsecops.vuln_bulk_limit": "At most {max} vulnerabilities at a time.",
-  "errors.validation.devsecops.vuln_days_range": "Days must be between 1 and 3650 (severity {severity}, criticality {criticality}).",
+  "errors.validation.devsecops.vuln_days_range":
+    "Days must be between 1 and 3650 (severity {severity}, criticality {criticality}).",
   "errors.validation.devsecops.vulns_too_many": "Too many vulnerabilities in one report: at most {max}.",
   "errors.validation.importer.analysis_not_ready": "The analysis isn't ready yet.",
   "errors.validation.importer.api_limit": "At most {max} items per import.",
   "errors.validation.importer.base_url_invalid": "{detail}",
-  "errors.validation.importer.credentials_rejected": "{host} rejected the credentials (HTTP {status}): check the token, email and read permissions.",
+  "errors.validation.importer.credentials_rejected":
+    "{host} rejected the credentials (HTTP {status}): check the token, email and read permissions.",
   "errors.validation.importer.delimiter_single": "The separator is a single character.",
   "errors.validation.importer.field_archived": "{source}: the field «{field}» is archived.",
   "errors.validation.importer.field_type_unsupported": "{source}: fields of type {type} can't be imported.",
   "errors.validation.importer.file_no_rows": "The file has no rows after the header.",
-  "errors.validation.importer.file_not_export": "The file doesn't look like an export from {system}: the Summary column is missing.",
+  "errors.validation.importer.file_not_export":
+    "The file doesn't look like an export from {system}: the Summary column is missing.",
   "errors.validation.importer.file_unreadable": "{detail}",
   "errors.validation.importer.import_running": "An import is running: wait for it to finish.",
   "errors.validation.importer.jira_email_needed": "Jira Cloud needs the email of the account that owns the token.",
@@ -471,30 +557,39 @@ export default {
   "errors.validation.importer.project_empty": "No items found: check the project key and the token's permissions.",
   "errors.validation.importer.rollback_status": "Only completed or interrupted imports can be undone.",
   "errors.validation.importer.server_http": "{host} answered HTTP {status}: {detail}",
-  "errors.validation.importer.space_not_team": "Space {key} is not a team space: choose a team's space or create a new one.",
+  "errors.validation.importer.space_not_team":
+    "Space {key} is not a team space: choose a team's space or create a new one.",
   "errors.validation.importer.state_not_startable": "The import can't be started in this state ({status}).",
-  "errors.validation.importer.token_for_attachments": "To download attachments the API token is needed again: it isn't stored.",
-  "errors.validation.importer.token_lost": "The API token is no longer in memory: enter it again and resume the import.",
+  "errors.validation.importer.token_for_attachments":
+    "To download attachments the API token is needed again: it isn't stored.",
+  "errors.validation.importer.token_lost":
+    "The API token is no longer in memory: enter it again and resume the import.",
   "errors.validation.importer.token_unused": "This run doesn't use an API.",
-  "errors.validation.importer.work_not_configured": "Work management isn't set up: run \"regia tenant provision\".",
+  "errors.validation.importer.work_not_configured": 'Work management isn\'t set up: run "regia tenant provision".',
   "errors.validation.knowledge.audience_cannot_read": "The chosen audience has nobody who can read the space.",
   "errors.validation.knowledge.audience_too_many": "Too many entries: at most {max}.",
   "errors.validation.knowledge.campaign_closed": "The campaign is closed.",
   "errors.validation.knowledge.campaigns_limit": "Too many campaigns on this page (at most {max}).",
-  "errors.validation.knowledge.controlled_delete": "An approved controlled document can't be deleted: make it obsolete.",
-  "errors.validation.knowledge.controlled_locked": "The document has already been in review or approved: it stays controlled, but it can be made obsolete.",
-  "errors.validation.knowledge.export_too_many": "Too many pages to export at once (at most {max}): choose a page and its subpages.",
+  "errors.validation.knowledge.controlled_delete":
+    "An approved controlled document can't be deleted: make it obsolete.",
+  "errors.validation.knowledge.controlled_locked":
+    "The document has already been in review or approved: it stays controlled, but it can be made obsolete.",
+  "errors.validation.knowledge.export_too_many":
+    "Too many pages to export at once (at most {max}): choose a page and its subpages.",
   "errors.validation.knowledge.move_space_archived": "The destination space is archived.",
   "errors.validation.knowledge.move_space_type": "The destination space does not accept pages.",
   "errors.validation.knowledge.move_not_pages": "Something under the page is not a page: the space can't be changed.",
-  "errors.validation.knowledge.move_in_review": "A controlled document under review can't be moved: wait for the outcome or withdraw it from review.",
+  "errors.validation.knowledge.move_in_review":
+    "A controlled document under review can't be moved: wait for the outcome or withdraw it from review.",
   "errors.validation.knowledge.move_confidential": "A confidential page does not change space.",
-  "errors.validation.knowledge.page_in_review": "The document is under review: edit it after the outcome, or withdraw it from review.",
+  "errors.validation.knowledge.page_in_review":
+    "The document is under review: edit it after the outcome, or withdraw it from review.",
   "errors.validation.knowledge.page_obsolete": "The document is obsolete and can't be edited any more.",
   "errors.validation.knowledge.page_parent_descendant": "A page can't sit inside one of its own subpages.",
   "errors.validation.knowledge.page_parent_self": "A page can't sit inside itself.",
   "errors.validation.knowledge.page_self_link": "A page can't document itself.",
-  "errors.validation.knowledge.periodic_review_na": "Periodic review is confirmed on an approved controlled document that has a period.",
+  "errors.validation.knowledge.periodic_review_na":
+    "Periodic review is confirmed on an approved controlled document that has a period.",
   "errors.validation.knowledge.position_reference": "The reference page is not among its siblings.",
   "errors.validation.knowledge.quote_too_long": "Select a phrase of at most {max} characters.",
   "errors.validation.knowledge.reading_due_past": "The due date has already passed.",
@@ -502,10 +597,12 @@ export default {
   "errors.validation.knowledge.reading_version_stale": "The version to read is {version}: reload the page.",
   "errors.validation.knowledge.reminder_too_soon": "You already sent a reminder at {time}: try again later.",
   "errors.validation.knowledge.reviewers_space": "Reviewers and approvers must be able to read space {space}.",
-  "errors.validation.knowledge.role_admin_not_assignable": "The organization administrator role can't be assigned on a space.",
+  "errors.validation.knowledge.role_admin_not_assignable":
+    "The organization administrator role can't be assigned on a space.",
   "errors.validation.knowledge.role_no_access": "The role grants neither read nor write access to items.",
   "errors.validation.knowledge.space_access": "Access: open or restricted.",
-  "errors.validation.knowledge.template_key_format": "Template key: lowercase letters, digits and _, starting with a letter.",
+  "errors.validation.knowledge.template_key_format":
+    "Template key: lowercase letters, digits and _, starting with a letter.",
   "errors.validation.knowledge.threads_limit": "The page already has {max} discussions: resolve or delete some.",
   "errors.validation.knowledge.version_current": "It is already the current version.",
   "errors.validation.knowledge.zip_no_markdown": "The zip has no Markdown (.md) file.",
@@ -526,7 +623,8 @@ export default {
   "errors.validation.report.portal_type_unavailable": "This request type isn't available in the portal.",
   "errors.validation.report.regulatory_too_many": "At most 8 indicators.",
   "errors.validation.report.status_no_previous": "There is no previous report to compare with.",
-  "errors.validation.report.status_in_project": "This request is part of a project: write the status report on the project.",
+  "errors.validation.report.status_in_project":
+    "This request is part of a project: write the status report on the project.",
   "errors.validation.report.status_not_awaiting": "The report isn't awaiting acknowledgement.",
   "errors.validation.report.status_other_requests": "The reports belong to different requests.",
   "errors.validation.report.status_period_inverted": "The period starts after it ends.",
@@ -549,9 +647,10 @@ export default {
   "errors.validation.work.absence_range": "The period runs from the first to the last day, one year at most.",
   "errors.validation.work.approver_mode": "Who approves: the team lead, a specific person or an administrator.",
   "errors.validation.work.bulk_blocked": "{count} items are blocked: nothing was changed.",
-  "errors.validation.work.bulk_delete_alone": "\"delete\" must stand alone: it can't be combined with other commands.",
+  "errors.validation.work.bulk_delete_alone": '"delete" must stand alone: it can\'t be combined with other commands.',
   "errors.validation.work.bulk_delete_children": "It has {count} child items: delete or move them first.",
-  "errors.validation.work.bulk_delete_logged": "It has logged time: costs aren't lost, so cancel it instead of deleting it.",
+  "errors.validation.work.bulk_delete_logged":
+    "It has logged time: costs aren't lost, so cancel it instead of deleting it.",
   "errors.validation.work.bulk_delete_requests": "Requests can't be deleted in bulk.",
   "errors.validation.work.bulk_sprint_types": "Only stories, tasks and bugs can be planned into a sprint.",
   "errors.validation.work.bulk_too_many": "At most {max} items at a time.",
@@ -569,7 +668,8 @@ export default {
   "errors.validation.work.hours_in_future": "You can't log time in the future.",
   "errors.validation.work.impact_no_team": "The impact has no owning team.",
   "errors.validation.work.lane_parent": "A {type} item can't sit under {parent_type} {parent}.",
-  "errors.validation.work.not_provisioned": "The module isn't set up for this organization: run \"regia tenant provision\".",
+  "errors.validation.work.not_provisioned":
+    'The module isn\'t set up for this organization: run "regia tenant provision".',
   "errors.validation.work.own_timesheet": "You can't decide on your own timesheet.",
   "errors.validation.work.parent_type": "A {type} item sits under {parents} in the same space.",
   "errors.validation.work.period_locked": "The period up to {date} is closed: no more time can be logged.",
@@ -578,7 +678,8 @@ export default {
   "errors.validation.work.space_key_exhausted": "No free key left for {key}.",
   "errors.validation.work.sprint_close_active": "Only an active sprint can be closed.",
   "errors.validation.work.sprint_end_before_start": "The end is before the start.",
-  "errors.validation.work.sprint_move_target": "The destination must be an open sprint in the same space, other than this one.",
+  "errors.validation.work.sprint_move_target":
+    "The destination must be an open sprint in the same space, other than this one.",
   "errors.validation.work.sprint_no_phase": "The sprint's process has no {category} phase.",
   "errors.validation.work.sprint_not_open": "Sprint {sprint} is {state}: it doesn't accept items.",
   "errors.validation.work.sprint_other_space": "{sprint} is not a sprint of space {space}.",
@@ -596,26 +697,31 @@ export default {
   "errors.validation.work.no_correction": "There is no correction request for this week.",
   "errors.validation.work.sprint_reopen_closed": "Only a closed sprint can be reopened.",
   "errors.validation.work.sprint_cancel_open": "Only a planned or active sprint can be cancelled.",
-  "errors.validation.work.sprint_cancel_active_process": "The sprint process does not allow cancelling an active sprint: whoever manages processes applies the proposal from the sprint page.",
+  "errors.validation.work.sprint_cancel_active_process":
+    "The sprint process does not allow cancelling an active sprint: whoever manages processes applies the proposal from the sprint page.",
   "errors.validation.work.week_submitted": "The week of {date} has been submitted: recall it to edit it.",
 
   "errors.platform.admin_required": "Only the instance's super administrator can manage organizations.",
   "errors.validation.organizzazioni.name_invalid": "Write the organization's name (120 characters at most).",
-  "errors.validation.organizzazioni.slug_invalid": "Invalid identifier: lowercase letters, digits and hyphens, 2 to 63 characters.",
-  "errors.validation.organizzazioni.slug_taken": "An organization with this identifier already exists: choose another one.",
+  "errors.validation.organizzazioni.slug_invalid":
+    "Invalid identifier: lowercase letters, digits and hyphens, 2 to 63 characters.",
+  "errors.validation.organizzazioni.slug_taken":
+    "An organization with this identifier already exists: choose another one.",
   "errors.validation.organizzazioni.language_invalid": "Unsupported language.",
   "errors.validation.organizzazioni.currency_invalid": "Invalid currency: a three-letter code, for example EUR.",
   "errors.validation.organizzazioni.admin_email_invalid": "The other administrator's email address is not valid.",
-  "errors.platform.cannot_suspend_current": "You can't suspend the organization you are working in: enter another one first.",
+  "errors.platform.cannot_suspend_current":
+    "You can't suspend the organization you are working in: enter another one first.",
   "errors.platform.tenant_not_found": "This organization no longer exists.",
   "errors.tenant.suspended": "The organization is suspended: contact the instance administrator.",
 
   "errors.validation.element.correct_phase_not_needed": "There is no stage it has already been through to go back to.",
   "errors.validation.element.correct_phase_target": "You can only go back to a stage it has already been through.",
-  "errors.validation.process.proposal_not_needed": "The process already has this update, or it is not needed in the current stage.",
+  "errors.validation.process.proposal_not_needed":
+    "The process already has this update, or it is not needed in the current stage.",
   "errors.validation.percorso.of_request": "The path belongs to a request or an impact.",
 
   "errors.auth.setup_denied": "Invalid or expired code, or instance already configured. Reload to check.",
   "errors.auth.setup_fields": "Check your details. Use a password with at least 12 characters and up to 256 bytes.",
-  "errors.validation.avvio.stale": "Someone updated the configuration. Reload the guide to continue."
+  "errors.validation.avvio.stale": "Someone updated the configuration. Reload the guide to continue.",
 } satisfies Translation<typeof it>;

@@ -4,17 +4,29 @@
 import { test, expect } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, newRequest, scegli, uniq } from "../fixtures";
 
-test("campagna: creazione, apertura, censimento con la linea, chiusura con la baseline e 375 px", async ({ page, playwright, baseURL }) => {
+test("campagna: creazione, apertura, censimento con la linea, chiusura con la baseline e 375 px", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   // Un esercizio lontano dall'anno corrente (gli esercizi non si sovrappongono), con un plafond di 1.000 €. Resta «in
   // pianificazione»: budgetApprovato degli altri test prende il primo esercizio aperto, e questo plafond lo farebbe sforare.
   const year = 5000 + test.info().parallelIndex * 1000 + Math.floor(Math.random() * 900);
   const fyName = uniq("ES");
-  await call(req, "POST", "/api/v1/finance/fiscal-years", { name: fyName, start_date: `${year}-01-01`, end_date: `${year}-12-31`, envelope_cents: 100_000, status: "planning" });
+  await call(req, "POST", "/api/v1/finance/fiscal-years", {
+    name: fyName,
+    start_date: `${year}-01-01`,
+    end_date: `${year}-12-31`,
+    envelope_cents: 100_000,
+    status: "planning",
+  });
   // Quattro richieste da 300 €: le prime tre stanno nel plafond, la quarta no.
   const keys: string[] = [];
   for (const n of ["Uno", "Due", "Tre", "Quattro"]) {
-    const r = await newRequest(req, uniq(`Richiesta ${n}`), { extra: { estimate_low_cents: 30_000, estimate_high_cents: 30_000 } });
+    const r = await newRequest(req, uniq(`Richiesta ${n}`), {
+      extra: { estimate_low_cents: 30_000, estimate_high_cents: 30_000 },
+    });
     keys.push(r.key);
   }
 
@@ -39,7 +51,9 @@ test("campagna: creazione, apertura, censimento con la linea, chiusura con la ba
 
   // Il censimento: tre dentro, una oltre, la linea tra la terza e la quarta.
   await expect(page.getByTestId("riga-censimento")).toHaveCount(4);
-  const esiti = await page.getByTestId("riga-censimento").evaluateAll((rows) => rows.map((r) => r.getAttribute("data-inside")));
+  const esiti = await page
+    .getByTestId("riga-censimento")
+    .evaluateAll((rows) => rows.map((r) => r.getAttribute("data-inside")));
   expect(esiti).toEqual(["si", "si", "si", "no"]);
   await expect(page.getByTestId("linea-plafond")).toBeVisible();
   await expect(page.getByTestId("cifra-dentro")).toContainText("900 €");
@@ -85,7 +99,13 @@ test("campagna: creazione, apertura, censimento con la linea, chiusura con la ba
 test("campagna: l'elenco mostra la fase corrente e la barra del plafond", async ({ page, playwright, baseURL }) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const year = 5000 + test.info().parallelIndex * 1000 + 950 + Math.floor(Math.random() * 40);
-  const fy = await call<{ id: string }>(req, "POST", "/api/v1/finance/fiscal-years", { name: uniq("ES"), start_date: `${year}-01-01`, end_date: `${year}-12-31`, envelope_cents: 500_000, status: "planning" });
+  const fy = await call<{ id: string }>(req, "POST", "/api/v1/finance/fiscal-years", {
+    name: uniq("ES"),
+    start_date: `${year}-01-01`,
+    end_date: `${year}-12-31`,
+    envelope_cents: 500_000,
+    status: "planning",
+  });
   const titolo = uniq("Campagna elenco");
   await call(req, "POST", "/api/v1/demand/campaigns", { fiscal_year_id: fy.id, title: titolo });
   await login(page, "admin");

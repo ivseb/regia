@@ -55,7 +55,8 @@ export default {
   "configurazione.audit.action.devsecops.vuln_manual": "Rilievo inserito a mano tra le vulnerabilità",
   "configurazione.audit.action.devsecops.vuln_policy": "Politica delle vulnerabilità modificata",
   "configurazione.audit.action.devsecops.vuln_report": "Rapporto sulle vulnerabilità caricato",
-  "configurazione.audit.action.devsecops.vuln_exception_policy": "Politica delle eccezioni alle vulnerabilità modificata",
+  "configurazione.audit.action.devsecops.vuln_exception_policy":
+    "Politica delle eccezioni alle vulnerabilità modificata",
   "configurazione.audit.action.devsecops.vuln_exception_requested": "Eccezione a una vulnerabilità richiesta",
   "configurazione.audit.action.devsecops.vuln_exception_approved": "Eccezione a una vulnerabilità approvata",
   "configurazione.audit.action.devsecops.vuln_exception_rejected": "Eccezione a una vulnerabilità respinta",

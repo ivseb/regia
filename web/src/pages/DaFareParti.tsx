@@ -45,7 +45,11 @@ export function DoneNote({ msg }: { msg: DoneMsg }) {
     <span className="ml-3 inline-flex flex-wrap items-baseline gap-x-2" data-testid="dafare-fatto">
       <span className="font-semibold text-ok">{msg.text}</span>
       {msg.link && (
-        <Link to={msg.link.to as never} params={msg.link.params as never} className="font-semibold text-accent underline">
+        <Link
+          to={msg.link.to as never}
+          params={msg.link.params as never}
+          className="font-semibold text-accent underline"
+        >
           {msg.link.label}
         </Link>
       )}
@@ -57,7 +61,19 @@ export function DoneNote({ msg }: { msg: DoneMsg }) {
 export function useRefreshTodo() {
   const qc = useQueryClient();
   return () => {
-    for (const k of [["todo"], ["inbox"], ["reviews"], ["requirements"], ["tempo"], ["notifications"], ["work"], ["element"], ["elements"], ["projects"], ["testing"]])
+    for (const k of [
+      ["todo"],
+      ["inbox"],
+      ["reviews"],
+      ["requirements"],
+      ["tempo"],
+      ["notifications"],
+      ["work"],
+      ["element"],
+      ["elements"],
+      ["projects"],
+      ["testing"],
+    ])
       qc.invalidateQueries({ queryKey: k });
   };
 }
@@ -70,7 +86,25 @@ export const VOCI_IN_VISTA = 5;
  * in testa, le ordina chi la usa) e «Mostra tutte (N)» che apre il resto sul posto. Con `closed` parte
  * chiusa, con il numero nel titolo; si apre dal titolo e anche dal salto della barra delle sezioni.
  */
-export function Section({ id, title, count, hint, children, limit = VOCI_IN_VISTA, closed = false, keep = false }: { id: string; title: string; count: number; hint?: string; children: ReactNode; limit?: number; closed?: boolean; /** Resta anche senza voci: c'è ancora un esito da leggere (L18). */ keep?: boolean }) {
+export function Section({
+  id,
+  title,
+  count,
+  hint,
+  children,
+  limit = VOCI_IN_VISTA,
+  closed = false,
+  keep = false,
+}: {
+  id: string;
+  title: string;
+  count: number;
+  hint?: string;
+  children: ReactNode;
+  limit?: number;
+  closed?: boolean;
+  /** Resta anche senza voci: c'è ancora un esito da leggere (L18). */ keep?: boolean;
+}) {
   const t = useT();
   const [open, setOpen] = useState(!closed);
   const [all, setAll] = useState(false);
@@ -96,24 +130,39 @@ export function Section({ id, title, count, hint, children, limit = VOCI_IN_VIST
   return (
     <section id={id} aria-labelledby={`${id}-t`} className="flex scroll-mt-16 flex-col gap-1.5">
       <div className="flex items-center gap-1 border-b border-hair">
-      <h2 id={`${id}-t`} className={`label m-0 ${closed ? "min-w-0 flex-1" : "flex items-baseline gap-2 py-1"}`}>
-        {closed ? (
-          <button type="button" aria-expanded={open} aria-controls={`${id}-l`} className="touch-44 flex w-full items-center gap-2 py-1 text-left font-bold md:min-h-0 md:items-baseline" onClick={() => setOpen(!open)}>
-            {heading}
-            <span className="ml-auto text-[12.5px] font-normal text-accent underline">{open ? t("dafare.sec.hide") : t("dafare.sec.show")}</span>
-          </button>
-        ) : (
-          heading
-        )}
-      </h2>
-      {spiega.bottone}
+        <h2 id={`${id}-t`} className={`label m-0 ${closed ? "min-w-0 flex-1" : "flex items-baseline gap-2 py-1"}`}>
+          {closed ? (
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={`${id}-l`}
+              className="touch-44 flex w-full items-center gap-2 py-1 text-left font-bold md:min-h-0 md:items-baseline"
+              onClick={() => setOpen(!open)}
+            >
+              {heading}
+              <span className="ml-auto text-[12.5px] font-normal text-accent underline">
+                {open ? t("dafare.sec.hide") : t("dafare.sec.show")}
+              </span>
+            </button>
+          ) : (
+            heading
+          )}
+        </h2>
+        {spiega.bottone}
       </div>
       {open && (
         <>
           {spiega.testo}
-          <ul id={`${id}-l`} className="m-0 flex list-none flex-col p-0">{shown}</ul>
+          <ul id={`${id}-l`} className="m-0 flex list-none flex-col p-0">
+            {shown}
+          </ul>
           {items.length > limit && (
-            <button type="button" aria-expanded={all} className="touch-44 self-start text-[13px] text-accent underline md:min-h-0" onClick={() => setAll(!all)}>
+            <button
+              type="button"
+              aria-expanded={all}
+              className="touch-44 self-start text-[13px] text-accent underline md:min-h-0"
+              onClick={() => setAll(!all)}
+            >
               {all ? t("dafare.sec.fewer") : t("dafare.sec.all", { count: items.length })}
             </button>
           )}

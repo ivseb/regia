@@ -24,7 +24,15 @@ const confCls: Record<string, string> = {
   bassa: "text-flag",
 };
 
-export function AiImpactProposals({ request, canEdit, onCreated }: { request: string; canEdit: boolean; onCreated: () => void }) {
+export function AiImpactProposals({
+  request,
+  canEdit,
+  onCreated,
+}: {
+  request: string;
+  canEdit: boolean;
+  onCreated: () => void;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const me = useMe();
@@ -81,7 +89,12 @@ export function AiImpactProposals({ request, canEdit, onCreated }: { request: st
   const n = props.filter((p) => picked[p.id]).length;
   const busy = propose.isPending || decide.isPending;
   return (
-    <section id="impatti-proposti" className="flex scroll-mt-4 flex-col gap-2 border border-hair p-3" aria-label={t("ai.impatti.title")} data-testid="proposte-impatti">
+    <section
+      id="impatti-proposti"
+      className="flex scroll-mt-4 flex-col gap-2 border border-hair p-3"
+      aria-label={t("ai.impatti.title")}
+      data-testid="proposte-impatti"
+    >
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="label m-0 flex-1">{t("ai.impatti.title")}</h3>
         {featureReady && (
@@ -91,7 +104,9 @@ export function AiImpactProposals({ request, canEdit, onCreated }: { request: st
         )}
       </div>
       {!featureReady && <p className="m-0 text-[12.5px] text-muted">{t("ai.origin.mcpOnly")}</p>}
-      {featureReady && props.length === 0 && !propose.isPending && !done && <p className="m-0 text-[12.5px] text-muted">{t("ai.impatti.help")}</p>}
+      {featureReady && props.length === 0 && !propose.isPending && !done && (
+        <p className="m-0 text-[12.5px] text-muted">{t("ai.impatti.help")}</p>
+      )}
       {propose.isPending && (
         <p className="m-0 text-muted" role="status">
           {t("ai.impatti.working")}
@@ -144,7 +159,12 @@ export function AiImpactProposals({ request, canEdit, onCreated }: { request: st
             ))}
           </ul>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn btn-primary py-1.5" disabled={busy || n === 0} onClick={() => decide.mutate(false)}>
+            <button
+              type="button"
+              className="btn btn-primary py-1.5"
+              disabled={busy || n === 0}
+              onClick={() => decide.mutate(false)}
+            >
               {t("ai.impatti.create", { n })}
             </button>
             <button type="button" className="btn py-1.5" disabled={busy || n === 0} onClick={() => decide.mutate(true)}>
@@ -188,10 +208,16 @@ function ProposalItem({
           <span className="text-[12px] text-muted">· {p.team ?? t("ai.impatti.noTeam")}</span>
         </label>
         <span className="flex flex-wrap items-center gap-x-2 text-[12px]">
-          <span className={confCls[p.confidence] ?? "text-muted"}>{t(`ai.impatti.confidence.${p.confidence}` as Key)}</span>
+          <span className={confCls[p.confidence] ?? "text-muted"}>
+            {t(`ai.impatti.confidence.${p.confidence}` as Key)}
+          </span>
           <OriginBadge origin={p.origin} />
           {p.at_submit && (
-            <span className="border border-rule px-1.5 text-[12px] whitespace-nowrap text-muted" title={t("ai.intake.badgeTitle")} data-testid="origine-invio">
+            <span
+              className="border border-rule px-1.5 text-[12px] whitespace-nowrap text-muted"
+              title={t("ai.intake.badgeTitle")}
+              data-testid="origine-invio"
+            >
               {t("ai.intake.badge")}
             </span>
           )}

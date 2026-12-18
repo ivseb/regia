@@ -3,25 +3,48 @@
 import { test, expect } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, uniq } from "../fixtures";
 
-test("il project manager collega i rischi ai suoi progetti e toglie solo i suoi", async ({ page, playwright, baseURL }) => {
+test("il project manager collega i rischi ai suoi progetti e toglie solo i suoi", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const pm = await apiAs(playwright, baseURL!, "dm");
-  const perms = (await call<{ active_tenant: { permissions: string[] } }>(pm.req, "GET", "/api/v1/me")).active_tenant.permissions;
+  const perms = (await call<{ active_tenant: { permissions: string[] } }>(pm.req, "GET", "/api/v1/me")).active_tenant
+    .permissions;
   expect(perms).not.toContain("risk.admin");
   expect(perms).not.toContain("tenant.admin");
-  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", { title: uniq("Progetto con rischi"), template: "agile", no_phases: true });
-  const altro = await call<{ key: string }>(req, "POST", "/api/v1/projects", { title: uniq("Progetto di altri"), template: "agile", no_phases: true });
-  await call(req, "PUT", `/api/v1/elements/${p.key}/stakeholders/project_manager`, { reason: "prova", member_id: pm.me.active_tenant!.member_id, replace: true });
+  const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", {
+    title: uniq("Progetto con rischi"),
+    template: "agile",
+    no_phases: true,
+  });
+  const altro = await call<{ key: string }>(req, "POST", "/api/v1/projects", {
+    title: uniq("Progetto di altri"),
+    template: "agile",
+    no_phases: true,
+  });
+  await call(req, "PUT", `/api/v1/elements/${p.key}/stakeholders/project_manager`, {
+    reason: "prova",
+    member_id: pm.me.active_tenant!.member_id,
+    replace: true,
+  });
   const titolo = uniq("Fornitore in ritardo");
   const mio = await call<{ key: string }>(req, "POST", "/api/v1/risks", { title: titolo });
-  const suo = await call<{ key: string }>(req, "POST", "/api/v1/risks", { title: uniq("Rischio del risk manager"), targets: [p.key] });
+  const suo = await call<{ key: string }>(req, "POST", "/api/v1/risks", {
+    title: uniq("Rischio del risk manager"),
+    targets: [p.key],
+  });
 
   await login(page, "dm");
   await page.goto(`/e/${p.key}`);
   await page.getByTestId("rischi-collega").click();
   // Anche il pulsante si chiama «Cerca un rischio…»: il campo di ricerca è il secondo.
   await page.getByTestId("rischi-cerca").click();
-  await page.getByRole("combobox", { name: /^Cerca/ }).last().fill(titolo);
+  await page
+    .getByRole("combobox", { name: /^Cerca/ })
+    .last()
+    .fill(titolo);
   await page.getByRole("option").filter({ hasText: titolo }).first().click();
   await page.getByRole("button", { name: "Collega", exact: true }).click();
   const togli = page.getByTestId(`rischio-togli-${mio.key}`);

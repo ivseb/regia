@@ -13,7 +13,14 @@ import { useT } from "../i18n/react";
 import { fmtDateTime } from "../i18n/format";
 import { ChangeList } from "../casa/Bozza";
 import { ConfirmButton } from "./adminUi";
-import { kindName, proposalTitle, proposalChanges, quattroOcchiApi, statusKey, type Proposal } from "../quattroOcchiApi";
+import {
+  kindName,
+  proposalTitle,
+  proposalChanges,
+  quattroOcchiApi,
+  statusKey,
+  type Proposal,
+} from "../quattroOcchiApi";
 
 const TABS = ["todo", "mine", "decided"] as const;
 type Tab = (typeof TABS)[number];
@@ -28,7 +35,18 @@ function useIsAdmin() {
 function useRefresh() {
   const qc = useQueryClient();
   return () => {
-    for (const k of [["config-proposals"], ["todo"], ["notifications"], ["approval-policies"], ["chi-approva"], ["risk-config"], ["requirement-config"], ["gate"], ["processes"], ["grc"]])
+    for (const k of [
+      ["config-proposals"],
+      ["todo"],
+      ["notifications"],
+      ["approval-policies"],
+      ["chi-approva"],
+      ["risk-config"],
+      ["requirement-config"],
+      ["gate"],
+      ["processes"],
+      ["grc"],
+    ])
       void qc.invalidateQueries({ queryKey: k });
   };
 }
@@ -42,23 +60,39 @@ export function ModifichePage() {
   const isAdmin = useIsAdmin();
   const list = useQuery({
     queryKey: ["config-proposals", "list", tab],
-    queryFn: () => quattroOcchiApi.list(tab === "todo" ? { todo: true } : tab === "mine" ? { status: "pending", mine: true } : { status: "all" }),
+    queryFn: () =>
+      quattroOcchiApi.list(
+        tab === "todo" ? { todo: true } : tab === "mine" ? { status: "pending", mine: true } : { status: "all" },
+      ),
   });
   const items = (list.data?.items ?? []).filter((p) => tab !== "decided" || p.status !== "pending");
   return (
     <>
-      <PageHeader path={t("configurazione.quattroOcchi.path")} title={t("configurazione.quattroOcchi.title")} aiuto={t("configurazione.quattroOcchi.intro")} />
+      <PageHeader
+        path={t("configurazione.quattroOcchi.path")}
+        title={t("configurazione.quattroOcchi.title")}
+        aiuto={t("configurazione.quattroOcchi.intro")}
+      />
       <div className="flex max-w-4xl flex-col gap-6 px-4 pb-12 md:px-7" data-testid="modifiche-pagina">
         <div role="group" aria-label={t("configurazione.quattroOcchi.title")} className="flex flex-wrap gap-2">
           {TABS.map((k) => (
-            <button key={k} type="button" className={`btn touch-44 ${tab === k ? "btn-primary" : ""}`} aria-pressed={tab === k} onClick={() => setTab(k)} data-testid={`modifiche-tab-${k}`}>
+            <button
+              key={k}
+              type="button"
+              className={`btn touch-44 ${tab === k ? "btn-primary" : ""}`}
+              aria-pressed={tab === k}
+              onClick={() => setTab(k)}
+              data-testid={`modifiche-tab-${k}`}
+            >
               {t(`configurazione.quattroOcchi.tab.${k}` as const)}
             </button>
           ))}
         </div>
         <ErrorNote error={list.error} />
         {list.isPending && <Loading className="text-muted" />}
-        {list.data && items.length === 0 && <p className="m-0 text-muted">{t(`configurazione.quattroOcchi.empty.${tab}` as const)}</p>}
+        {list.data && items.length === 0 && (
+          <p className="m-0 text-muted">{t(`configurazione.quattroOcchi.empty.${tab}` as const)}</p>
+        )}
         {items.length > 0 && (
           <ul className="m-0 flex list-none flex-col p-0" data-testid="modifiche-elenco">
             {items.map((p) => (
@@ -76,12 +110,19 @@ function ProposalRow({ p }: { p: Proposal }) {
   const t = useT();
   return (
     <li className="flex flex-col gap-1 border-b border-hair py-3" data-testid="modifica-riga">
-      <Link to="/configurazione/modifiche/$id" params={{ id: p.id }} className="text-[15px] font-semibold text-accent underline">
+      <Link
+        to="/configurazione/modifiche/$id"
+        params={{ id: p.id }}
+        className="text-[15px] font-semibold text-accent underline"
+      >
         {proposalTitle(p)}
       </Link>
       <span className="text-[12.5px] text-muted">
-        {t("configurazione.quattroOcchi.row.by", { name: p.proposed_by ?? "—" })} · {fmtDateTime(p.proposed_at)} · {t(statusKey(p.status))}
-        {p.decided_by ? ` · ${t("configurazione.quattroOcchi.row.decidedBy", { status: t(statusKey(p.status)), name: p.decided_by })}` : ""}
+        {t("configurazione.quattroOcchi.row.by", { name: p.proposed_by ?? "—" })} · {fmtDateTime(p.proposed_at)} ·{" "}
+        {t(statusKey(p.status))}
+        {p.decided_by
+          ? ` · ${t("configurazione.quattroOcchi.row.decidedBy", { status: t(statusKey(p.status)), name: p.decided_by })}`
+          : ""}
       </span>
     </li>
   );
@@ -125,7 +166,10 @@ export function ModificaPage() {
   const pending = p?.status === "pending";
   return (
     <>
-      <PageHeader path={t("configurazione.quattroOcchi.path")} title={p ? proposalTitle(p) : t("configurazione.quattroOcchi.title")} />
+      <PageHeader
+        path={t("configurazione.quattroOcchi.path")}
+        title={p ? proposalTitle(p) : t("configurazione.quattroOcchi.title")}
+      />
       <div className="flex max-w-3xl flex-col gap-5 px-4 pb-12 md:px-7" data-testid="modifica-pagina">
         <Link to="/configurazione/modifiche" className="text-[12.5px] text-accent underline">
           {t("configurazione.quattroOcchi.back")}
@@ -138,24 +182,52 @@ export function ModificaPage() {
               <p className="m-0 font-semibold" data-testid="modifica-stato">
                 {t(statusKey(p.status))}
               </p>
-              <p className="m-0 text-muted">{t("configurazione.quattroOcchi.detail.proposed", { name: p.proposed_by ?? "—", when: fmtDateTime(p.proposed_at) })}</p>
+              <p className="m-0 text-muted">
+                {t("configurazione.quattroOcchi.detail.proposed", {
+                  name: p.proposed_by ?? "—",
+                  when: fmtDateTime(p.proposed_at),
+                })}
+              </p>
               {p.decided_at && (
-                <p className="m-0 text-muted">{t("configurazione.quattroOcchi.detail.decided", { status: t(statusKey(p.status)), name: p.decided_by ?? "—", when: fmtDateTime(p.decided_at) })}</p>
+                <p className="m-0 text-muted">
+                  {t("configurazione.quattroOcchi.detail.decided", {
+                    status: t(statusKey(p.status)),
+                    name: p.decided_by ?? "—",
+                    when: fmtDateTime(p.decided_at),
+                  })}
+                </p>
               )}
-              {p.decision_note && <p className="m-0">{t("configurazione.quattroOcchi.detail.note", { note: p.decision_note })}</p>}
+              {p.decision_note && (
+                <p className="m-0">{t("configurazione.quattroOcchi.detail.note", { note: p.decision_note })}</p>
+              )}
             </section>
-            <section aria-labelledby="mod-cosa" className="flex flex-col gap-2 border border-hair border-l-2 border-l-accent bg-sel/40 p-3">
+            <section
+              aria-labelledby="mod-cosa"
+              className="flex flex-col gap-2 border border-hair border-l-2 border-l-accent bg-sel/40 p-3"
+            >
               <h2 id="mod-cosa" className="m-0 text-[13px] font-semibold">
                 {t("configurazione.quattroOcchi.detail.what")}
               </h2>
-              {changes.length > 0 ? <ChangeList changes={changes} testId="modifica-differenze" /> : <p className="m-0 text-muted">{t("configurazione.quattroOcchi.detail.noChanges")}</p>}
+              {changes.length > 0 ? (
+                <ChangeList changes={changes} testId="modifica-differenze" />
+              ) : (
+                <p className="m-0 text-muted">{t("configurazione.quattroOcchi.detail.noChanges")}</p>
+              )}
             </section>
             {pending && p.stale && (
               <p role="alert" className="m-0 border-l-2 border-flag pl-3 text-flag" data-testid="modifica-superata">
                 {t("configurazione.quattroOcchi.detail.stale")}
               </p>
             )}
-            {pending && !p.can_approve && <p className="m-0 text-muted">{t(p.can_withdraw ? "configurazione.quattroOcchi.detail.mineHint" : "configurazione.quattroOcchi.detail.waitHint")}</p>}
+            {pending && !p.can_approve && (
+              <p className="m-0 text-muted">
+                {t(
+                  p.can_withdraw
+                    ? "configurazione.quattroOcchi.detail.mineHint"
+                    : "configurazione.quattroOcchi.detail.waitHint",
+                )}
+              </p>
+            )}
             {done && (
               <p role="status" className="m-0 font-semibold text-ok">
                 {done}
@@ -166,16 +238,34 @@ export function ModificaPage() {
               <div className="flex flex-wrap items-center gap-2">
                 {p.can_approve && !rejecting && (
                   <>
-                    <button type="button" className="btn btn-primary touch-44" disabled={approve.isPending || p.stale} onClick={() => approve.mutate()} data-testid="modifica-approva">
-                      {approve.isPending ? t("configurazione.quattroOcchi.approving") : t("configurazione.quattroOcchi.approve")}
+                    <button
+                      type="button"
+                      className="btn btn-primary touch-44"
+                      disabled={approve.isPending || p.stale}
+                      onClick={() => approve.mutate()}
+                      data-testid="modifica-approva"
+                    >
+                      {approve.isPending
+                        ? t("configurazione.quattroOcchi.approving")
+                        : t("configurazione.quattroOcchi.approve")}
                     </button>
-                    <button type="button" className="btn touch-44" onClick={() => setRejecting(true)} data-testid="modifica-rifiuta">
+                    <button
+                      type="button"
+                      className="btn touch-44"
+                      onClick={() => setRejecting(true)}
+                      data-testid="modifica-rifiuta"
+                    >
                       {t("configurazione.quattroOcchi.reject")}
                     </button>
                   </>
                 )}
                 {p.can_withdraw && !rejecting && (
-                  <ConfirmButton label={t("configurazione.quattroOcchi.withdraw")} confirm={t("configurazione.quattroOcchi.withdraw.confirm")} pending={withdraw.isPending} onConfirm={() => withdraw.mutate()} />
+                  <ConfirmButton
+                    label={t("configurazione.quattroOcchi.withdraw")}
+                    confirm={t("configurazione.quattroOcchi.withdraw.confirm")}
+                    pending={withdraw.isPending}
+                    onConfirm={() => withdraw.mutate()}
+                  />
                 )}
               </div>
             )}
@@ -190,10 +280,23 @@ export function ModificaPage() {
                 <label htmlFor="mod-motivo" className="font-semibold">
                   {t("configurazione.quattroOcchi.reject.label")}
                 </label>
-                <textarea id="mod-motivo" className="min-h-24 w-full border border-rule bg-bg p-2" value={note} onChange={(e) => setNote(e.target.value)} required maxLength={2000} data-testid="modifica-motivo" />
+                <textarea
+                  id="mod-motivo"
+                  className="min-h-24 w-full border border-rule bg-bg p-2"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  required
+                  maxLength={2000}
+                  data-testid="modifica-motivo"
+                />
                 <span className="text-[12.5px] text-muted">{t("configurazione.quattroOcchi.reject.hint")}</span>
                 <div className="flex flex-wrap gap-2">
-                  <button type="submit" className="btn btn-danger touch-44" disabled={!note.trim() || reject.isPending} data-testid="modifica-rifiuta-conferma">
+                  <button
+                    type="submit"
+                    className="btn btn-danger touch-44"
+                    disabled={!note.trim() || reject.isPending}
+                    data-testid="modifica-rifiuta-conferma"
+                  >
                     {t("configurazione.quattroOcchi.reject.confirm")}
                   </button>
                   <button type="button" className="btn touch-44" onClick={() => setRejecting(false)}>
@@ -236,21 +339,37 @@ function SensitiveSettingsPanel({ isAdmin }: { isAdmin: boolean }) {
     setDraft(current.includes(k) ? current.filter((x) => x !== k) : [...current, k]);
   };
   return (
-    <section aria-labelledby="mod-sens" className="flex max-w-3xl flex-col gap-3 border-t-2 border-rule pt-4" data-testid="modifiche-sensibili">
+    <section
+      aria-labelledby="mod-sens"
+      className="flex max-w-3xl flex-col gap-3 border-t-2 border-rule pt-4"
+      data-testid="modifiche-sensibili"
+    >
       <h2 id="mod-sens" className="m-0 text-[17px] font-bold">
         {t("configurazione.quattroOcchi.settings.title")}
       </h2>
       <p className="m-0 text-muted">{t("configurazione.quattroOcchi.settings.intro")}</p>
-      {!isAdmin && <p className="m-0 text-[12.5px] text-muted">{t("configurazione.quattroOcchi.settings.adminOnly")}</p>}
+      {!isAdmin && (
+        <p className="m-0 text-[12.5px] text-muted">{t("configurazione.quattroOcchi.settings.adminOnly")}</p>
+      )}
       <ErrorNote error={q.error ?? save.error} />
       {q.isPending && <Loading className="text-muted" />}
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
         {items.map((i) => (
           <li key={i.kind}>
             <label className="flex min-h-11 items-start gap-2 md:min-h-0">
-              <input type="checkbox" className="mt-1" checked={current.includes(i.kind)} disabled={!isAdmin || save.isPending} onChange={() => toggle(i.kind)} data-testid={`sensibile-${i.kind}`} />
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={current.includes(i.kind)}
+                disabled={!isAdmin || save.isPending}
+                onChange={() => toggle(i.kind)}
+                data-testid={`sensibile-${i.kind}`}
+              />
               <span>
-                {kindName(i.kind)} <span className="text-[12px] text-muted">· {t(`configurazione.quattroOcchi.area.${i.area}` as never)}</span>
+                {kindName(i.kind)}{" "}
+                <span className="text-[12px] text-muted">
+                  · {t(`configurazione.quattroOcchi.area.${i.area}` as never)}
+                </span>
               </span>
             </label>
           </li>
@@ -258,7 +377,13 @@ function SensitiveSettingsPanel({ isAdmin }: { isAdmin: boolean }) {
       </ul>
       {isAdmin && (
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className="btn btn-primary touch-44" disabled={draft === null || save.isPending} onClick={() => save.mutate(current)} data-testid="sensibili-salva">
+          <button
+            type="button"
+            className="btn btn-primary touch-44"
+            disabled={draft === null || save.isPending}
+            onClick={() => save.mutate(current)}
+            data-testid="sensibili-salva"
+          >
             {t("configurazione.quattroOcchi.settings.save")}
           </button>
           {saved && (

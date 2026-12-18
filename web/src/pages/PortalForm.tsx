@@ -42,7 +42,17 @@ export type Form = {
   sponsor_name: string;
 };
 
-export const EMPTY: Form = { title: "", description: "", requesting_unit_id: "", driver: "", is_mandatory: false, regulatory_deadline: "", desired_date: "", sponsor_id: "", sponsor_name: "" };
+export const EMPTY: Form = {
+  title: "",
+  description: "",
+  requesting_unit_id: "",
+  driver: "",
+  is_mandatory: false,
+  regulatory_deadline: "",
+  desired_date: "",
+  sponsor_id: "",
+  sponsor_name: "",
+};
 
 /**
  * La voce come la vede il richiedente: senza i campi obbligatori solo da una fase interna (es. «Piano di rilascio ·
@@ -78,7 +88,17 @@ export function formOf(d?: Pick<PortalDraft, "title" | "data">): { f: Form; cust
   };
 }
 
-export function Field({ label, hint, required, children }: { label: string; hint?: string; required?: boolean; children: ReactNode }) {
+export function Field({
+  label,
+  hint,
+  required,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  required?: boolean;
+  children: ReactNode;
+}) {
   return (
     <label className="flex flex-col gap-1.5">
       <span className="label">
@@ -103,17 +123,29 @@ export function entryFacts(entry: EntryView, f: Form, custom: Record<string, unk
 
 const stdVisible = (s: StepField, facts: Facts) => !s.visible_when || evalCondition(compiled(s.visible_when), facts);
 // La scadenza normativa compare solo con l'obbligo spuntato: nascosta, non si chiede.
-const stdShown = (s: StepField, f: Form, facts: Facts) => stdVisible(s, facts) && (s.key !== "regulatory_deadline" || f.is_mandatory);
+const stdShown = (s: StepField, f: Form, facts: Facts) =>
+  stdVisible(s, facts) && (s.key !== "regulatory_deadline" || f.is_mandatory);
 
 /** Titolo di un passo: quello scelto, altrimenti il nome di prodotto del modello o «Passo N». */
 export function useStepTitle() {
   const t = useT();
   return (s: { title?: string; preset?: string }, index: number) =>
-    s.title || (s.preset === "context" ? t("lavoro.portal.stepContext") : s.preset === "details" ? t("lavoro.portal.stepDetails") : t("lavoro.catalogo.stepN", { n: index + 1 }));
+    s.title ||
+    (s.preset === "context"
+      ? t("lavoro.portal.stepContext")
+      : s.preset === "details"
+        ? t("lavoro.portal.stepDetails")
+        : t("lavoro.catalogo.stepN", { n: index + 1 }));
 }
 
 /** Mancano campi obbligatori visibili in questo passo? */
-export function stepIncomplete(entry: EntryView, step: StepView, f: Form, custom: Record<string, unknown>, facts: Facts): boolean {
+export function stepIncomplete(
+  entry: EntryView,
+  step: StepView,
+  f: Form,
+  custom: Record<string, unknown>,
+  facts: Facts,
+): boolean {
   return step.fields.some((sf) => {
     if (!sf.required || !stdShown(sf, f, facts)) return false;
     if (sf.std) {
@@ -149,16 +181,38 @@ export function useMissingInStep() {
 }
 
 /** Il primo passo: che cosa serve, sempre presente. */
-export function FirstStep({ entry, f, set, extra }: { entry: EntryView; f: Form; set: (k: keyof Form) => (e: { target: { value: string } }) => void; extra?: ReactNode }) {
+export function FirstStep({
+  entry,
+  f,
+  set,
+  extra,
+}: {
+  entry: EntryView;
+  f: Form;
+  set: (k: keyof Form) => (e: { target: { value: string } }) => void;
+  extra?: ReactNode;
+}) {
   const t = useT();
   return (
     <>
-      {entry.intro && <div className="max-w-2xl text-muted"><Markdown text={entry.intro} /></div>}
-      <Field label={entry.title_label || t("lavoro.portal.whatLabel")} hint={entry.title_label ? undefined : t("lavoro.portal.whatHint")} required>
+      {entry.intro && (
+        <div className="max-w-2xl text-muted">
+          <Markdown text={entry.intro} />
+        </div>
+      )}
+      <Field
+        label={entry.title_label || t("lavoro.portal.whatLabel")}
+        hint={entry.title_label ? undefined : t("lavoro.portal.whatHint")}
+        required
+      >
         <input className="field text-[16px] font-semibold" maxLength={500} value={f.title} onChange={set("title")} />
       </Field>
       {extra}
-      <Field label={entry.desc_label || t("lavoro.portal.needLabel")} hint={entry.desc_label ? undefined : t("lavoro.portal.needHint")} required={entry.desc_required}>
+      <Field
+        label={entry.desc_label || t("lavoro.portal.needLabel")}
+        hint={entry.desc_label ? undefined : t("lavoro.portal.needHint")}
+        required={entry.desc_required}
+      >
         <textarea className="field min-h-40 leading-relaxed" value={f.description} onChange={set("description")} />
       </Field>
     </>
@@ -193,7 +247,11 @@ export function StepBody({
   const label = (s: StepField, def: string) => s.label || def;
   return (
     <>
-      {step.intro && <div className="max-w-2xl text-muted"><Markdown text={step.intro} /></div>}
+      {step.intro && (
+        <div className="max-w-2xl text-muted">
+          <Markdown text={step.intro} />
+        </div>
+      )}
       {std.map((s) => {
         switch (s.key) {
           case "requesting_unit_id":
@@ -201,9 +259,15 @@ export function StepBody({
               <Field key={s.key} label={label(s, t("lavoro.portal.unitLabel"))} hint={s.help} required={s.required}>
                 <Select className="field" value={f.requesting_unit_id} onChange={set("requesting_unit_id")}>
                   <option value="">{t("lavoro.portal.choose")}</option>
-                  {units.map((u) => <option key={u.key} value={u.key}>{u.name}</option>)}
+                  {units.map((u) => (
+                    <option key={u.key} value={u.key}>
+                      {u.name}
+                    </option>
+                  ))}
                 </Select>
-                {!!myUnit && f.requesting_unit_id === myUnit && <span className="text-[12.5px] text-muted">{t("dafare.portal.unitFromProfile")}</span>}
+                {!!myUnit && f.requesting_unit_id === myUnit && (
+                  <span className="text-[12.5px] text-muted">{t("dafare.portal.unitFromProfile")}</span>
+                )}
               </Field>
             );
           case "driver":
@@ -212,7 +276,11 @@ export function StepBody({
                 <Field label={label(s, t("lavoro.portal.whyLabel"))} hint={s.help} required={s.required}>
                   <Select className="field" value={f.driver} onChange={set("driver")}>
                     <option value="">{t("lavoro.portal.dontKnow")}</option>
-                    {Object.entries(DRIVERS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                    {Object.entries(DRIVERS).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
                   </Select>
                 </Field>
                 {/* Un esempio per voce: chi chiede non conosce la differenza tra «strategico» e «operativo». */}
@@ -230,7 +298,12 @@ export function StepBody({
             );
           case "desired_date":
             return (
-              <Field key={s.key} label={label(s, t("lavoro.portal.whenLabel"))} hint={s.help ?? t("lavoro.portal.whenHint")} required={s.required}>
+              <Field
+                key={s.key}
+                label={label(s, t("lavoro.portal.whenLabel"))}
+                hint={s.help ?? t("lavoro.portal.whenHint")}
+                required={s.required}
+              >
                 <input type="date" className="field max-w-xs" value={f.desired_date} onChange={set("desired_date")} />
               </Field>
             );
@@ -238,7 +311,12 @@ export function StepBody({
             return (
               <div key={s.key} className="flex flex-col gap-3 border-t border-hair pt-4">
                 <label className="flex min-h-11 items-center gap-2">
-                  <input type="checkbox" className="size-5 accent-[var(--accent)]" checked={f.is_mandatory} onChange={(e) => setF({ ...f, is_mandatory: e.target.checked })} />
+                  <input
+                    type="checkbox"
+                    className="size-5 accent-[var(--accent)]"
+                    checked={f.is_mandatory}
+                    onChange={(e) => setF({ ...f, is_mandatory: e.target.checked })}
+                  />
                   <span className="font-semibold">{label(s, t("lavoro.portal.mandatory"))}</span>
                 </label>
                 {s.help && <span className="text-[12.5px] text-muted">{s.help}</span>}
@@ -247,7 +325,12 @@ export function StepBody({
           case "regulatory_deadline":
             return f.is_mandatory ? (
               <Field key={s.key} label={label(s, t("lavoro.portal.deadlineLabel"))} hint={s.help} required={s.required}>
-                <input type="date" className="field max-w-xs" value={f.regulatory_deadline} onChange={set("regulatory_deadline")} />
+                <input
+                  type="date"
+                  className="field max-w-xs"
+                  value={f.regulatory_deadline}
+                  onChange={set("regulatory_deadline")}
+                />
               </Field>
             ) : null;
         }
@@ -262,8 +345,10 @@ export function StepBody({
   );
 }
 
-const unitStep = (entry: EntryView) => entry.steps.findIndex((s) => s.fields.some((x) => x.std && x.key === "requesting_unit_id"));
-const unitRequired = (entry: EntryView) => entry.steps.some((s) => s.fields.some((x) => x.std && x.key === "requesting_unit_id" && x.required));
+const unitStep = (entry: EntryView) =>
+  entry.steps.findIndex((s) => s.fields.some((x) => x.std && x.key === "requesting_unit_id"));
+const unitRequired = (entry: EntryView) =>
+  entry.steps.some((s) => s.fields.some((x) => x.std && x.key === "requesting_unit_id" && x.required));
 
 /** Le voci che chi riceve la richiesta dovrebbe chiedere e che il modulo non rende obbligatorie: il bisogno raccontato e, se il modulo la chiede, l'unità. */
 export function missingForSend(entry: EntryView, f: Form): ("need" | "unit")[] {
@@ -287,7 +372,19 @@ export function stepOfMissing(entry: EntryView, m: "need" | "unit"): number {
 }
 
 /** «Controlla e invia»: il riepilogo di tutto ciò che si è scritto, con le voci vuote in evidenza («non indicata»). */
-export function ReviewStep({ entry, f, custom, units, files }: { entry: EntryView; f: Form; custom: Record<string, unknown>; units: NamedKey[]; files?: PortalDraftFile[] }) {
+export function ReviewStep({
+  entry,
+  f,
+  custom,
+  units,
+  files,
+}: {
+  entry: EntryView;
+  f: Form;
+  custom: Record<string, unknown>;
+  units: NamedKey[];
+  files?: PortalDraftFile[];
+}) {
   const t = useT();
   const facts = entryFacts(entry, f, custom);
   const none = t("accordatura.c.portale.nonIndicata");
@@ -296,18 +393,42 @@ export function ReviewStep({ entry, f, custom, units, files }: { entry: EntryVie
     { label: entry.title_label || t("lavoro.portal.sumRequest"), value: f.title, req: true },
     { label: entry.desc_label || t("lavoro.portal.sumNeed"), value: f.description.trim(), req: !!entry.desc_required },
   ];
-  if (entry.sponsor === "requester") rows.push({ label: t("portale.ritorno.sponsor"), value: f.sponsor_name || t("portale.ritorno.sponsorLater"), req: false });
+  if (entry.sponsor === "requester")
+    rows.push({
+      label: t("portale.ritorno.sponsor"),
+      value: f.sponsor_name || t("portale.ritorno.sponsorLater"),
+      req: false,
+    });
   // Nell'ordine dei passi e con le stesse etichette che il richiedente ha visto compilando.
   for (const st of entry.steps) {
     for (const sf of st.fields) {
       if (!stdVisible(sf, facts)) continue;
       if (sf.std) {
         const req = !!sf.required;
-        if (sf.key === "requesting_unit_id") rows.push({ label: sf.label || t("lavoro.portal.unitLabel"), value: units.find((u) => u.key === f.requesting_unit_id)?.name ?? "", req });
-        else if (sf.key === "driver") rows.push({ label: sf.label || t("lavoro.portal.whyLabel"), value: f.driver ? DRIVERS[f.driver] : "", req });
-        else if (sf.key === "desired_date") rows.push({ label: sf.label || t("lavoro.portal.whenLabel"), value: f.desired_date ? date(f.desired_date) : "", req });
+        if (sf.key === "requesting_unit_id")
+          rows.push({
+            label: sf.label || t("lavoro.portal.unitLabel"),
+            value: units.find((u) => u.key === f.requesting_unit_id)?.name ?? "",
+            req,
+          });
+        else if (sf.key === "driver")
+          rows.push({ label: sf.label || t("lavoro.portal.whyLabel"), value: f.driver ? DRIVERS[f.driver] : "", req });
+        else if (sf.key === "desired_date")
+          rows.push({
+            label: sf.label || t("lavoro.portal.whenLabel"),
+            value: f.desired_date ? date(f.desired_date) : "",
+            req,
+          });
         else if (sf.key === "is_mandatory") {
-          rows.push({ label: sf.label || t("lavoro.portal.mandatory"), value: f.is_mandatory ? (f.regulatory_deadline ? t("lavoro.portal.yesDeadline", { date: date(f.regulatory_deadline) }) : t("lavoro.portal.yes")) : "", req });
+          rows.push({
+            label: sf.label || t("lavoro.portal.mandatory"),
+            value: f.is_mandatory
+              ? f.regulatory_deadline
+                ? t("lavoro.portal.yesDeadline", { date: date(f.regulatory_deadline) })
+                : t("lavoro.portal.yes")
+              : "",
+            req,
+          });
         }
         continue;
       }
@@ -316,19 +437,37 @@ export function ReviewStep({ entry, f, custom, units, files }: { entry: EntryVie
       const v = custom[sf.key];
       rows.push({
         label: fv.name,
-        value: isEmpty(v) ? "" : (Array.isArray(v) ? (v as unknown[]) : [v]).map((x) => fv.options?.find((o) => o.id === x)?.name ?? String(x)).join(", "),
+        value: isEmpty(v)
+          ? ""
+          : (Array.isArray(v) ? (v as unknown[]) : [v])
+              .map((x) => fv.options?.find((o) => o.id === x)?.name ?? String(x))
+              .join(", "),
         req: !!sf.required,
       });
     }
   }
-  if (files) rows.push({ label: t("portale.nuova.files.title"), value: files.map((x) => x.name).join(", "), req: false });
+  if (files)
+    rows.push({ label: t("portale.nuova.files.title"), value: files.map((x) => x.name).join(", "), req: false });
   return (
     <dl className="m-0 flex flex-col">
       {rows.map((r, i) => (
-        <div key={`${r.label}-${i}`} className="grid grid-cols-1 gap-0.5 border-b border-hair py-2 sm:grid-cols-[160px_minmax(0,1fr)] sm:gap-4">
+        <div
+          key={`${r.label}-${i}`}
+          className="grid grid-cols-1 gap-0.5 border-b border-hair py-2 sm:grid-cols-[160px_minmax(0,1fr)] sm:gap-4"
+        >
           <dt className="text-muted">{r.label}</dt>
           <dd className={`m-0 break-words whitespace-pre-line ${r.value ? "" : "text-muted italic"}`}>
-            {r.value || (r.req ? <><span className="text-flag not-italic" aria-hidden="true">• </span>{none}</> : t("portale.nuova.optionalEmpty"))}
+            {r.value ||
+              (r.req ? (
+                <>
+                  <span className="text-flag not-italic" aria-hidden="true">
+                    •{" "}
+                  </span>
+                  {none}
+                </>
+              ) : (
+                t("portale.nuova.optionalEmpty")
+              ))}
           </dd>
         </div>
       ))}
@@ -348,9 +487,15 @@ export function SponsorField({ entry, f, setF }: { entry: EntryView; f: Form; se
     const id = window.setTimeout(() => setTyped(text.trim()), 300);
     return () => window.clearTimeout(id);
   }, [text]);
-  const found = useQuery({ queryKey: ["portal", "people", typed], queryFn: () => reportApi.portalPeople(typed), enabled: entry.sponsor === "requester" && typed.length >= 2 });
+  const found = useQuery({
+    queryKey: ["portal", "people", typed],
+    queryFn: () => reportApi.portalPeople(typed),
+    enabled: entry.sponsor === "requester" && typed.length >= 2,
+  });
   if (entry.sponsor !== "requester") {
-    return entry.sponsor_text ? <p className="m-0 border-l-2 border-hair pl-3 text-[13px] text-muted">{entry.sponsor_text}</p> : null;
+    return entry.sponsor_text ? (
+      <p className="m-0 border-l-2 border-hair pl-3 text-[13px] text-muted">{entry.sponsor_text}</p>
+    ) : null;
   }
   if (f.sponsor_id) {
     return (
@@ -370,20 +515,37 @@ export function SponsorField({ entry, f, setF }: { entry: EntryView; f: Form; se
   return (
     <div className="flex flex-col gap-1.5">
       <Field label={t("portale.ritorno.sponsor")} hint={t("portale.ritorno.sponsorHint")}>
-        <input type="search" className="field max-w-md" placeholder={t("portale.ritorno.sponsorSearch")} value={text} onChange={(e) => setText(e.target.value)} />
+        <input
+          type="search"
+          className="field max-w-md"
+          placeholder={t("portale.ritorno.sponsorSearch")}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
       </Field>
       {items.length > 0 && (
-        <ul className="m-0 flex max-w-md list-none flex-col border border-hair p-0" aria-label={t("portale.ritorno.sponsorResults")}>
+        <ul
+          className="m-0 flex max-w-md list-none flex-col border border-hair p-0"
+          aria-label={t("portale.ritorno.sponsorResults")}
+        >
           {items.map((p) => (
             <li key={p.key} className="border-b border-hair last:border-b-0">
-              <button type="button" className="touch-44 w-full px-3 py-2 text-left hover:bg-sel/60" onClick={() => setF({ ...f, sponsor_id: p.key, sponsor_name: p.name })}>
+              <button
+                type="button"
+                className="touch-44 w-full px-3 py-2 text-left hover:bg-sel/60"
+                onClick={() => setF({ ...f, sponsor_id: p.key, sponsor_name: p.name })}
+              >
                 {p.name}
               </button>
             </li>
           ))}
         </ul>
       )}
-      {typed.length >= 2 && found.data && items.length === 0 && <span role="status" className="text-[12.5px] text-muted">{t("portale.ritorno.sponsorNone", { text: typed })}</span>}
+      {typed.length >= 2 && found.data && items.length === 0 && (
+        <span role="status" className="text-[12.5px] text-muted">
+          {t("portale.ritorno.sponsorNone", { text: typed })}
+        </span>
+      )}
     </div>
   );
 }
@@ -396,13 +558,23 @@ const PATHS: Record<string, string> = {
   shield: "M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.500-7-4.500-7-9V6zM9 12l2 2 4-4",
   briefcase: "M4 8h16v11H4zM9 8V5h6v3M4 13h16",
   tool: "M14 6a4 4 0 0 0 5 5l-9 9a2 2 0 0 1-3-3l9-9a4 4 0 0 0-2-2zM16 4l4 4",
-  people: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3.500 2.500-6 6-6s6 2.500 6 6M17 9a2.500 2.500 0 1 0 0-5M17 14c2.500 0 4 2 4 5",
+  people:
+    "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3.500 2.500-6 6-6s6 2.500 6 6M17 9a2.500 2.500 0 1 0 0-5M17 14c2.500 0 4 2 4 5",
   chart: "M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6",
   mail: "M3 6h18v12H3zM3 7l9 7 9-7",
 };
 export function CatalogIcon({ name, className = "size-6" }: { name: string; className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.700" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.700"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <path d={PATHS[name] ?? PATHS.doc} />
     </svg>
   );

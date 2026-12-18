@@ -9,7 +9,16 @@ const q = encodeURIComponent;
 // ---------------------------------------------------------------------
 // Timesheet
 
-export type TSDay = { date: string; workday: boolean; holiday: boolean; absence: number; capacity: number; locked: boolean; future: boolean; total: number };
+export type TSDay = {
+  date: string;
+  workday: boolean;
+  holiday: boolean;
+  absence: number;
+  capacity: number;
+  locked: boolean;
+  future: boolean;
+  total: number;
+};
 export type TSRow = {
   id: string;
   key: string;
@@ -33,7 +42,16 @@ export type TimeSettings = {
   max_day_minutes: number;
   can_edit: boolean;
 };
-export type Absence = { id: string; member_id: string; member: string; from: string; to: string; kind: string; hours_per_day: number | null; note: string | null };
+export type Absence = {
+  id: string;
+  member_id: string;
+  member: string;
+  from: string;
+  to: string;
+  kind: string;
+  hours_per_day: number | null;
+  note: string | null;
+};
 export type Timesheet = {
   member_id: string;
   member: string;
@@ -68,7 +86,15 @@ export type Timesheet = {
   projects: TSSuggestion[];
 };
 /** Settimana inviata da decidere o, con `correction`, settimana approvata di cui si chiede la correzione. */
-export type PendingWeek = { member_id: string; member: string; week: string; minutes: number; submitted_at: string; capacity: number; correction?: string };
+export type PendingWeek = {
+  member_id: string;
+  member: string;
+  week: string;
+  minutes: number;
+  submitted_at: string;
+  capacity: number;
+  correction?: string;
+};
 export type CellInput = { element: string; date: string; duration: string };
 
 // ---------------------------------------------------------------------
@@ -95,7 +121,18 @@ export type TimeReport = {
   scope: "all" | "team" | "own";
   can_cost: boolean;
 };
-export type TimeFilter = { from: string; to: string; person?: string; team?: string; space?: string; epic?: string; request?: string; element?: string; week?: string; month?: string };
+export type TimeFilter = {
+  from: string;
+  to: string;
+  person?: string;
+  team?: string;
+  space?: string;
+  epic?: string;
+  request?: string;
+  element?: string;
+  week?: string;
+  month?: string;
+};
 export type TimeRecord = {
   id: string;
   date: string;
@@ -142,8 +179,23 @@ export type BulkCommand = {
   comment?: string;
   label?: string;
 };
-export type BulkItem = { id: string; key: string; title: string; status: "ok" | "unchanged" | "blocked"; changes?: string[]; reason?: string };
-export type BulkResult = { dry_run: boolean; applied: number; unchanged: number; blocked: number; items: BulkItem[]; summary: string; command_id?: string };
+export type BulkItem = {
+  id: string;
+  key: string;
+  title: string;
+  status: "ok" | "unchanged" | "blocked";
+  changes?: string[];
+  reason?: string;
+};
+export type BulkResult = {
+  dry_run: boolean;
+  applied: number;
+  unchanged: number;
+  blocked: number;
+  items: BulkItem[];
+  summary: string;
+  command_id?: string;
+};
 export type BulkContext = {
   members: { id: string; name: string }[];
   phases: string[];
@@ -180,15 +232,37 @@ export type TeamView = {
   capacity_days: number;
   can_manage: boolean;
 };
-export type TeamMemberInput = { member_id: string; lead?: boolean; role?: string; allocation_pct?: number; weekly_hours?: number; clear_hours?: boolean };
-export type AbsenceInput = { member_id?: string; from: string; to?: string; kind?: string; hours_per_day?: number | null; note?: string };
+export type TeamMemberInput = {
+  member_id: string;
+  lead?: boolean;
+  role?: string;
+  allocation_pct?: number;
+  weekly_hours?: number;
+  clear_hours?: boolean;
+};
+export type AbsenceInput = {
+  member_id?: string;
+  from: string;
+  to?: string;
+  kind?: string;
+  hours_per_day?: number | null;
+  note?: string;
+};
 
 // Etichette lette al momento dell'uso (getter): seguono la lingua corrente.
 export const ABSENCE_KINDS: Record<string, string> = {
-  get ferie() { return tr("lavoro.tempo.absVacation"); },
-  get malattia() { return tr("lavoro.tempo.absSick"); },
-  get permesso() { return tr("lavoro.tempo.absLeave"); },
-  get altro() { return tr("lavoro.tempo.absOther"); },
+  get ferie() {
+    return tr("lavoro.tempo.absVacation");
+  },
+  get malattia() {
+    return tr("lavoro.tempo.absSick");
+  },
+  get permesso() {
+    return tr("lavoro.tempo.absLeave");
+  },
+  get altro() {
+    return tr("lavoro.tempo.absOther");
+  },
 };
 
 export const tempoApi = {
@@ -205,17 +279,28 @@ export const tempoApi = {
   withdraw: (week: string) => call<Timesheet>("POST", "/work/timesheet/withdraw", { week }),
   decide: (member: string, week: string, approve: boolean, comment?: string) =>
     call<Timesheet>("POST", "/work/timesheet/decide", { member, week, approve, comment: comment ?? "" }),
-  reopen: (member: string, week: string, reason?: string) => call<void>("POST", "/work/timesheet/reopen", { member, week, reason: reason ?? "" }),
-  askCorrection: (week: string, reason: string) => call<Timesheet>("POST", "/work/timesheet/correction", { week, reason }),
+  reopen: (member: string, week: string, reason?: string) =>
+    call<void>("POST", "/work/timesheet/reopen", { member, week, reason: reason ?? "" }),
+  askCorrection: (week: string, reason: string) =>
+    call<Timesheet>("POST", "/work/timesheet/correction", { week, reason }),
   declineCorrection: (member: string, week: string, reason: string) =>
     call<Timesheet>("POST", "/work/timesheet/correction/decline", { member, week, reason }),
   pending: () => call<{ items: PendingWeek[] }>("GET", "/work/timesheet/pending"),
   settings: () => call<TimeSettings>("GET", "/work/time/settings"),
-  saveSettings: (s: Partial<{ require_approval: boolean; approver_mode: string; approver_id: string; locked_until: string; max_day_minutes: number }>) =>
-    call<TimeSettings>("PUT", "/work/time/settings", s),
+  saveSettings: (
+    s: Partial<{
+      require_approval: boolean;
+      approver_mode: string;
+      approver_id: string;
+      locked_until: string;
+      max_day_minutes: number;
+    }>,
+  ) => call<TimeSettings>("PUT", "/work/time/settings", s),
 
-  report: (f: TimeFilter, group: string) => call<TimeReport>("GET", `/work/time/report?${filterQuery(f)}&group=${q(group)}`),
-  reportCsvUrl: (f: TimeFilter, group: string) => `/api/v1/work/time/report?${filterQuery(f)}&group=${q(group)}&format=csv`,
+  report: (f: TimeFilter, group: string) =>
+    call<TimeReport>("GET", `/work/time/report?${filterQuery(f)}&group=${q(group)}`),
+  reportCsvUrl: (f: TimeFilter, group: string) =>
+    `/api/v1/work/time/report?${filterQuery(f)}&group=${q(group)}&format=csv`,
   records: (f: TimeFilter) => call<TimeRecords>("GET", `/work/time/records?${filterQuery(f)}`),
   recordsCsvUrl: (f: TimeFilter) => `/api/v1/work/time/records?${filterQuery(f)}&format=csv`,
 
@@ -232,8 +317,10 @@ export const tempoApi = {
   undoBulk: () => call<UndoResult>("POST", "/work/bulk/undo"),
 
   teams: () => call<{ items: TeamView[] }>("GET", "/work/teams"),
-  saveTeamMember: (team: string, m: TeamMemberInput) => call<{ items: TeamView[] }>("PUT", `/work/teams/${q(team)}/members`, m),
-  removeTeamMember: (team: string, member: string) => call<{ items: TeamView[] }>("DELETE", `/work/teams/${q(team)}/members/${q(member)}`),
+  saveTeamMember: (team: string, m: TeamMemberInput) =>
+    call<{ items: TeamView[] }>("PUT", `/work/teams/${q(team)}/members`, m),
+  removeTeamMember: (team: string, member: string) =>
+    call<{ items: TeamView[] }>("DELETE", `/work/teams/${q(team)}/members/${q(member)}`),
   absences: (o: { member?: string; from?: string; to?: string } = {}) => {
     const p = new URLSearchParams();
     for (const [k, v] of Object.entries(o)) if (v) p.set(k, v);
@@ -299,6 +386,7 @@ export function dayLabel(s: string): { name: string; num: string; month: string 
 export function weekLabel(week: string): string {
   const a = parseDay(week);
   const b = parseDay(addDays(week, 6));
-  const f = (d: Date, y: boolean) => d.toLocaleDateString(loc(), { day: "numeric", month: "short", ...(y ? { year: "numeric" } : {}) });
+  const f = (d: Date, y: boolean) =>
+    d.toLocaleDateString(loc(), { day: "numeric", month: "short", ...(y ? { year: "numeric" } : {}) });
   return `${f(a, false)} – ${f(b, true)}`;
 }

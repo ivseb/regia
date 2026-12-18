@@ -6,7 +6,16 @@ import { call } from "../../api";
 import { Pages, useFilteredPages } from "../../components/Pages";
 import { Loading, ErrorNote } from "../../ui";
 import { Sezione } from "./parti";
-type Supplier = { id: string; name: string; services: number; unknown: number; issues: number; accepted: number; overdue: number; kev: number };
+type Supplier = {
+  id: string;
+  name: string;
+  services: number;
+  unknown: number;
+  issues: number;
+  accepted: number;
+  overdue: number;
+  kev: number;
+};
 type Risk = {
   id: string;
   environment_id: string;
@@ -46,7 +55,8 @@ export function useExposure(status: string, page: number, application = "", orig
   const params = new URLSearchParams({ status, application, origin, mine: mine ? "1" : "", offset: String(25 * page) });
   return useQuery({
     queryKey: ["pannelli", "exposure", params.toString()],
-    queryFn: ({ signal }) => call<Exposure>("GET", "/devsecops/vuln/exposure?" + params.toString(), undefined, undefined, signal),
+    queryFn: ({ signal }) =>
+      call<Exposure>("GET", "/devsecops/vuln/exposure?" + params.toString(), undefined, undefined, signal),
     enabled,
     refetchInterval: 60000,
   });
@@ -164,7 +174,9 @@ export function Esposizione({ application = "", origin = "" }: { application?: s
                           .join(" · ")}
                       </strong>
                       {!r.exposure && <div className="text-muted">{tr("presidio.unstamped")}</div>}
-                      {["closed", "resolved"].includes(r.stage) && <div className="text-flag">{tr("presidio.fixCheck")}</div>}
+                      {["closed", "resolved"].includes(r.stage) && (
+                        <div className="text-flag">{tr("presidio.fixCheck")}</div>
+                      )}
                     </div>
                     <div className="min-w-0">
                       <b>{r.owner || r.team || tr("presidio.noOwner")}</b>
@@ -174,7 +186,8 @@ export function Esposizione({ application = "", origin = "" }: { application?: s
                         </div>
                       ) : r.due_at ? (
                         <div className={r.overdue ? "text-danger" : ""}>
-                          {tr(r.overdue ? "presidio.overdue" : "presidio.due")} · {new Date(r.due_at).toLocaleDateString()}
+                          {tr(r.overdue ? "presidio.overdue" : "presidio.due")} ·{" "}
+                          {new Date(r.due_at).toLocaleDateString()}
                         </div>
                       ) : null}
                     </div>

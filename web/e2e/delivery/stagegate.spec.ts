@@ -37,5 +37,10 @@ test("stage-gate: gate della stima bloccato con il motivo, poi avanzamento", asy
   // La storia registra il passaggio.
   await page.getByRole("tab", { name: "Attività" }).click();
   await page.getByRole("radio", { name: "Tutto" }).click(); // l'attività si apre sui commenti
-  await expect(page.getByRole("tabpanel", { name: "Attività" }).getByText(/Prioritizzazione/).first()).toBeVisible();
+  await expect(
+    page
+      .getByRole("tabpanel", { name: "Attività" })
+      .getByText(/Prioritizzazione/)
+      .first(),
+  ).toBeVisible();
 });

@@ -5,7 +5,8 @@ import type { Source } from "../types";
 export default {
   "simula.open": "Simula un utente",
   "simula.title": "Simula un utente",
-  "simula.intro": "Scegli una persona per vedere Regia in sola lettura o operare con i suoi permessi. L’audit registra chi ha avviato la sessione. Puoi uscire dalla barra in basso.",
+  "simula.intro":
+    "Scegli una persona per vedere Regia in sola lettura o operare con i suoi permessi. L’audit registra chi ha avviato la sessione. Puoi uscire dalla barra in basso.",
   "simula.preview": "Vedi come · sola lettura",
   "simula.operational": "Simulazione operativa · modifiche reali",
   "simula.warning": "In modalità operativa le modifiche sono reali e vengono registrate anche a tuo nome.",

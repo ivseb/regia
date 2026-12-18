@@ -4,7 +4,8 @@ import type it from "../it/configurazione-elenco-etichette";
 
 export default {
   "configurazione.elencoEtichette.title": "Labels",
-  "configurazione.elencoEtichette.intro": "The labels items carry. If one is wrong, rename or delete it: it applies to every item.",
+  "configurazione.elencoEtichette.intro":
+    "The labels items carry. If one is wrong, rename or delete it: it applies to every item.",
   "configurazione.elencoEtichette.uses": { zero: "never used", one: "used {count} time", other: "used {count} times" },
   "configurazione.elencoEtichette.rename": "Rename",
   "configurazione.elencoEtichette.delete": "Delete",

@@ -25,7 +25,9 @@ import { DataKindsPicker, dataText, joinKinds } from "./DatiApplicazione";
 type App = NonNullable<ElementDetail["application"]>;
 
 const AffidataA = lazy(() => import("./fornitori/AffidataA").then((m) => ({ default: m.AffidataA })));
-const ContinuityBlock = lazy(() => import("./continuita/ContinuityBlock").then((m) => ({ default: m.ContinuityBlock })));
+const ContinuityBlock = lazy(() =>
+  import("./continuita/ContinuityBlock").then((m) => ({ default: m.ContinuityBlock })),
+);
 
 // Valori suggeriti per l'hosting: sono dati salvati così come sono (la privacy e i filtri li leggono),
 // non testi dell'interfaccia, quindi non passano dal catalogo delle traduzioni.
@@ -63,20 +65,36 @@ export function ApplicationFacts({ app }: { app: App }) {
     [t("lavoro.elementsections.code"), app.code ?? "—"],
     [t("lavoro.elementsections.teamOwner"), app.team ?? "—"],
     [t("applicazione.origin"), t(`applicazione.origin.${app.origin ?? "internal"}`)],
-    [t("lavoro.elementsections.criticality"), <Criticality value={app.criticality} critical={app.supports_critical_function} />],
+    [
+      t("lavoro.elementsections.criticality"),
+      <Criticality value={app.criticality} critical={app.supports_critical_function} />,
+    ],
     [t("lavoro.elementsections.data"), dataText(app)],
     [t("applicazione.hosting"), app.hosting ?? "—"],
-    [t("applicazione.rtoRpo"), app.rto_minutes != null || app.rpo_minutes != null ? `${fmtMinutes(app.rto_minutes)} / ${fmtMinutes(app.rpo_minutes)}` : "—"],
+    [
+      t("applicazione.rtoRpo"),
+      app.rto_minutes != null || app.rpo_minutes != null
+        ? `${fmtMinutes(app.rto_minutes)} / ${fmtMinutes(app.rpo_minutes)}`
+        : "—",
+    ],
     [t("lavoro.elementsections.logicalAssets"), app.assets.join(", ") || "—"],
   ];
   return (
     <>
-      <section ref={ref} className="flex scroll-mt-4 flex-col gap-2" aria-label={t("lavoro.elementsections.application")}>
+      <section
+        ref={ref}
+        className="flex scroll-mt-4 flex-col gap-2"
+        aria-label={t("lavoro.elementsections.application")}
+      >
         <SectionTitle
           aside={
             canEdit &&
             !editing && (
-              <button type="button" className="text-[12px] text-accent underline" onClick={() => (setEditing(true), setSaved(false), setFocus(""))}>
+              <button
+                type="button"
+                className="text-[12px] text-accent underline"
+                onClick={() => (setEditing(true), setSaved(false), setFocus(""))}
+              >
                 {t("applicazione.edit")}
               </button>
             )
@@ -85,7 +103,9 @@ export function ApplicationFacts({ app }: { app: App }) {
           {t("lavoro.elementsections.application")}
         </SectionTitle>
         {moduleOn(me, "devsecops") && has("element.read") && !editing && (
-          <Link className="self-start" to="/configurazione/collegamenti" search={{ app: app.id } as never}>{t("adozione.titleGuide")}</Link>
+          <Link className="self-start" to="/configurazione/collegamenti" search={{ app: app.id } as never}>
+            {t("adozione.titleGuide")}
+          </Link>
         )}
         {!editing && (
           <dl className="m-0 grid grid-cols-[120px_minmax(0,1fr)]">
@@ -107,7 +127,9 @@ export function ApplicationFacts({ app }: { app: App }) {
             {t("applicazione.saved")}
           </p>
         )}
-        {editing && <EditApplication app={app} full={full} focus={focus} onClose={(ok) => (setEditing(false), setSaved(ok))} />}
+        {editing && (
+          <EditApplication app={app} full={full} focus={focus} onClose={(ok) => (setEditing(false), setSaved(ok))} />
+        )}
       </section>
       {moduleOn(me, "grc") && <ApplicationProviders app={app} />}
       {/* «Continuità» subito sotto i dati dell'applicazione (seconda verifica per compiti, ondata B):
@@ -122,7 +144,17 @@ export function ApplicationFacts({ app }: { app: App }) {
   );
 }
 
-function EditApplication({ app, full, focus, onClose }: { app: App; full: boolean; focus: string; onClose: (saved: boolean) => void }) {
+function EditApplication({
+  app,
+  full,
+  focus,
+  onClose,
+}: {
+  app: App;
+  full: boolean;
+  focus: string;
+  onClose: (saved: boolean) => void;
+}) {
   const t = useT();
   useCriticalityLabels();
   const norme = useNorme();
@@ -145,7 +177,9 @@ function EditApplication({ app, full, focus, onClose }: { app: App; full: boolea
   });
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
-    const el = (focus && document.getElementById(focus)) || formRef.current?.querySelector<HTMLElement>("input:not([disabled]), select:not([disabled])");
+    const el =
+      (focus && document.getElementById(focus)) ||
+      formRef.current?.querySelector<HTMLElement>("input:not([disabled]), select:not([disabled])");
     el?.focus();
   }, [focus]);
   const bad = (v: string) => v.trim() !== "" && toMinutes(v, "min") == null;
@@ -204,7 +238,12 @@ function EditApplication({ app, full, focus, onClose }: { app: App; full: boolea
             aria-invalid={bad(f[k]) || undefined}
             aria-describedby={`app-${k}-hint`}
           />
-          <Select className="field w-28" aria-label={t(`applicazione.${k}`)} value={f[unitKey]} onChange={(e) => setF({ ...f, [unitKey]: e.target.value as DurationUnit })}>
+          <Select
+            className="field w-28"
+            aria-label={t(`applicazione.${k}`)}
+            value={f[unitKey]}
+            onChange={(e) => setF({ ...f, [unitKey]: e.target.value as DurationUnit })}
+          >
             {(["min", "h", "d"] as const).map((u) => (
               <option key={u} value={u}>
                 {t(`applicazione.unit.${u}`)}
@@ -229,21 +268,45 @@ function EditApplication({ app, full, focus, onClose }: { app: App; full: boolea
         if (!bad(f.rto) && !bad(f.rpo)) save.mutate();
       }}
     >
-      {!full && <p className="m-0 border-l-[3px] border-accent pl-3 text-[13px] sm:col-span-2">{t("applicazione.continuityOnly")}</p>}
+      {!full && (
+        <p className="m-0 border-l-[3px] border-accent pl-3 text-[13px] sm:col-span-2">
+          {t("applicazione.continuityOnly")}
+        </p>
+      )}
       <label className="flex flex-col gap-1">
         <span className="label">{t("lavoro.elementsections.code")}</span>
-        <input className="field font-mono" value={f.code} onChange={set("code")} disabled={!full} maxLength={60} aria-describedby="app-code-hint" />
+        <input
+          className="field font-mono"
+          value={f.code}
+          onChange={set("code")}
+          disabled={!full}
+          maxLength={60}
+          aria-describedby="app-code-hint"
+        />
         <span id="app-code-hint" className="text-[12px] text-muted">
           {t("applicazione.codeHint")}
         </span>
       </label>
       <label className="flex flex-col gap-1">
         <span className="label">{t("lavoro.elementsections.teamOwner")}</span>
-        <EntitySelect kind="team" noneLabel="—" className="field" value={f.team} onChange={(v) => setF({ ...f, team: v })} disabled={!full} />
+        <EntitySelect
+          kind="team"
+          noneLabel="—"
+          className="field"
+          value={f.team}
+          onChange={(v) => setF({ ...f, team: v })}
+          disabled={!full}
+        />
       </label>
       <label className="flex flex-col gap-1">
         <span className="label">{t("applicazione.origin")}</span>
-        <Select className="field" value={f.origin} onChange={set("origin")} disabled={!full} aria-describedby="app-origin-hint">
+        <Select
+          className="field"
+          value={f.origin}
+          onChange={set("origin")}
+          disabled={!full}
+          aria-describedby="app-origin-hint"
+        >
           <option value="internal">{t("applicazione.origin.internal")}</option>
           <option value="third_party">{t("applicazione.origin.third_party")}</option>
         </Select>
@@ -263,7 +326,12 @@ function EditApplication({ app, full, focus, onClose }: { app: App; full: boolea
         </Select>
       </label>
       <label className="flex items-center gap-2 self-end pb-2">
-        <input id="app-critica" type="checkbox" checked={f.critical} onChange={(e) => setF({ ...f, critical: e.target.checked })} />
+        <input
+          id="app-critica"
+          type="checkbox"
+          checked={f.critical}
+          onChange={(e) => setF({ ...f, critical: e.target.checked })}
+        />
         <span>{norme.dora ? t("applicazione.critical") : t("shell.ritocchi.funzioneCritica")}</span>
       </label>
       <div className="sm:col-span-2">
@@ -271,7 +339,15 @@ function EditApplication({ app, full, focus, onClose }: { app: App; full: boolea
       </div>
       <label className="flex flex-col gap-1 sm:col-span-2">
         <span className="label">{t("applicazione.hosting")}</span>
-        <input className="field" value={f.hosting} onChange={set("hosting")} disabled={!full} maxLength={60} list="app-hosting-esempi" aria-describedby="app-hosting-hint" />
+        <input
+          className="field"
+          value={f.hosting}
+          onChange={set("hosting")}
+          disabled={!full}
+          maxLength={60}
+          list="app-hosting-esempi"
+          aria-describedby="app-hosting-hint"
+        />
         <datalist id="app-hosting-esempi">
           {HOSTING_ESEMPI.map((h) => (
             <option key={h} value={h} />
@@ -303,7 +379,11 @@ function EditApplication({ app, full, focus, onClose }: { app: App; full: boolea
 function ApplicationProviders({ app }: { app: App }) {
   const t = useT();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["app-providers", app.id], queryFn: () => riskApi.applicationProviders(app.id), retry: false });
+  const q = useQuery({
+    queryKey: ["app-providers", app.id],
+    queryFn: () => riskApi.applicationProviders(app.id),
+    retry: false,
+  });
   const [pick, setPick] = useState("");
   const done = () => {
     setPick("");
@@ -311,13 +391,25 @@ function ApplicationProviders({ app }: { app: App }) {
     qc.invalidateQueries({ queryKey: ["element"] });
   };
   const link = useMutation({ mutationFn: () => riskApi.linkApp(pick, app.id), onSuccess: done });
-  const unlink = useMutation({ mutationFn: (provider: string) => riskApi.unlinkApp(provider, app.id), onSuccess: done });
+  const unlink = useMutation({
+    mutationFn: (provider: string) => riskApi.unlinkApp(provider, app.id),
+    onSuccess: done,
+  });
   if (!q.data) return null; // senza permessi o con il modulo spento il blocco non c'è
   const linked = new Set(q.data.providers.map((p) => p.id));
   return (
-    <section className="flex flex-col gap-2" aria-label={t("applicazione.providers.title")} data-testid="fornitori-applicazione">
+    <section
+      className="flex flex-col gap-2"
+      aria-label={t("applicazione.providers.title")}
+      data-testid="fornitori-applicazione"
+    >
       <SectionTitle>{t("applicazione.providers.title")}</SectionTitle>
-      <RefList items={q.data.providers} empty={t("applicazione.providers.empty")} onRemove={q.data.can_edit ? (r) => unlink.mutate(r.id) : undefined} busy={unlink.isPending} />
+      <RefList
+        items={q.data.providers}
+        empty={t("applicazione.providers.empty")}
+        onRemove={q.data.can_edit ? (r) => unlink.mutate(r.id) : undefined}
+        busy={unlink.isPending}
+      />
       {q.data.can_edit ? (
         <>
           <form

@@ -3,7 +3,17 @@ import { Link } from "@tanstack/react-router";
 import { useT } from "../i18n/react";
 import type { AzioneNome } from "../azioniProntaApi";
 
-export function AzioneLink({ nome, oggetto, fase, className }: { nome: AzioneNome; oggetto?: string; fase?: string; className?: string }) {
+export function AzioneLink({
+  nome,
+  oggetto,
+  fase,
+  className,
+}: {
+  nome: AzioneNome;
+  oggetto?: string;
+  fase?: string;
+  className?: string;
+}) {
   const t = useT();
   return (
     <Link

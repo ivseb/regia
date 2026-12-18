@@ -17,9 +17,12 @@ export default {
   "auth.login.submitting": "Accesso…",
   "auth.login.withPassword": "Accedi con la password",
 
-  "auth.sso.unknown_account": "La tua identità {name} non corrisponde a nessun account Regia. Chiedi a un amministratore di aggiungerti con la stessa email.",
-  "auth.sso.email_unverified": "{name} non conferma che la tua email è verificata: non possiamo collegarla a un account.",
-  "auth.sso.already_linked": "L'account con questa email è già collegato a un'altra identità {name}. Contatta un amministratore.",
+  "auth.sso.unknown_account":
+    "La tua identità {name} non corrisponde a nessun account Regia. Chiedi a un amministratore di aggiungerti con la stessa email.",
+  "auth.sso.email_unverified":
+    "{name} non conferma che la tua email è verificata: non possiamo collegarla a un account.",
+  "auth.sso.already_linked":
+    "L'account con questa email è già collegato a un'altra identità {name}. Contatta un amministratore.",
   "auth.sso.state": "La richiesta di accesso è scaduta o è partita da un'altra finestra: riprova.",
   "auth.sso.invalid": "La risposta di {name} non è valida: riprova.",
   "auth.sso.unavailable": "{name} non risponde: riprova tra poco.",
@@ -27,16 +30,19 @@ export default {
   "auth.sso.failed": "Accesso non riuscito: riprova.",
 
   "auth.mfa.qrAlt": "Codice QR da leggere con l'app di autenticazione",
-  "auth.mfa.qrText": "Inquadra il codice con un'app di autenticazione (per esempio quella del tuo gestore di password), oppure inserisci a mano la chiave:",
+  "auth.mfa.qrText":
+    "Inquadra il codice con un'app di autenticazione (per esempio quella del tuo gestore di password), oppure inserisci a mano la chiave:",
   "auth.mfa.qrType": "Tipo a tempo (TOTP), 6 cifre, 30 secondi.",
   "auth.mfa.codeRecovery": "Codice di recupero",
   "auth.mfa.codeDigits": "Codice a 6 cifre",
   "auth.mfa.recoveryTitle": "Codici di recupero: conservali in un posto sicuro.",
-  "auth.mfa.recoveryNote": "Ognuno vale una volta sola e sostituisce il codice dell'app se perdi il telefono. Non saranno più visibili.",
+  "auth.mfa.recoveryNote":
+    "Ognuno vale una volta sola e sostituisce il codice dell'app se perdi il telefono. Non saranno più visibili.",
   "auth.mfa.title": "Autenticazione a due fattori",
   "auth.mfa.on": "attiva",
   "auth.mfa.ssoNote": "Entri con l'accesso unico (SSO): il secondo fattore lo chiede il tuo provider di identità.",
-  "auth.mfa.intro": "Dopo la password ti chiederemo un codice generato dal telefono: chi scopre la password da sola non entra.",
+  "auth.mfa.intro":
+    "Dopo la password ti chiederemo un codice generato dal telefono: chi scopre la password da sola non entra.",
   "auth.mfa.requiredByOrg": "La tua organizzazione la richiede.",
   "auth.mfa.activate": "Attiva",
   "auth.mfa.confirmActivate": "Conferma e attiva",
@@ -52,7 +58,8 @@ export default {
   "auth.mfa.continue": "Continua",
   "auth.mfa.stepSetupTitle": "Attiva la verifica in due passaggi",
   "auth.mfa.stepTitle": "Verifica in due passaggi",
-  "auth.mfa.stepSetupText": "La tua organizzazione richiede un secondo fattore. Configuralo ora: servirà a ogni accesso con la password.",
+  "auth.mfa.stepSetupText":
+    "La tua organizzazione richiede un secondo fattore. Configuralo ora: servirà a ogni accesso con la password.",
   "auth.mfa.stepRecoveryPrompt": "Inserisci uno dei codici di recupero che hai salvato.",
   "auth.mfa.stepAppPrompt": "Inserisci il codice che vedi nella tua app di autenticazione.",
   "auth.mfa.expired": "La verifica è scaduta: accedi di nuovo.",
@@ -75,7 +82,8 @@ export default {
   "auth.invite.nextSso": "Accedi con l'accesso unico (SSO) della tua azienda.",
   "auth.invite.nextPassword": "Accedi con la tua email e la password appena scelta.",
   "auth.invite.nextCredentials": "Accedi con le tue credenziali di sempre.",
-  "auth.invite.invalid": "Il link non è valido, è scaduto o è già stato usato. Chiedi un nuovo invito a chi ti ha invitato.",
+  "auth.invite.invalid":
+    "Il link non è valido, è scaduto o è già stato usato. Chiedi un nuovo invito a chi ti ha invitato.",
   "auth.invite.invitedAs": "Sei stato invitato in {tenant} come {email}.",
   "auth.invite.name": "Nome e cognome",
   "auth.invite.afterSso": "Dopo l'accettazione entrerai con l'accesso unico (SSO).",

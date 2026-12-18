@@ -41,7 +41,8 @@ export default {
 
   "configurazione.quattroOcchi.path": "Configuration",
   "configurazione.quattroOcchi.title": "Changes to approve",
-  "configurazione.quattroOcchi.intro": "Some configuration changes matter a lot, like who approves or the release rules. Whoever prepares them cannot publish them alone: a second owner reviews them. The administrator can publish right away.",
+  "configurazione.quattroOcchi.intro":
+    "Some configuration changes matter a lot, like who approves or the release rules. Whoever prepares them cannot publish them alone: a second owner reviews them. The administrator can publish right away.",
   "configurazione.quattroOcchi.tab.todo": "To approve",
   "configurazione.quattroOcchi.tab.mine": "Prepared by me",
   "configurazione.quattroOcchi.tab.decided": "Already decided",
@@ -58,9 +59,12 @@ export default {
   "configurazione.quattroOcchi.detail.proposed": "Prepared by {name}, {when}.",
   "configurazione.quattroOcchi.detail.decided": "{status} by {name}, {when}.",
   "configurazione.quattroOcchi.detail.note": "Reason: {note}",
-  "configurazione.quattroOcchi.detail.stale": "The object changed after this change was prepared. It cannot be approved: prepare it again.",
-  "configurazione.quattroOcchi.detail.mineHint": "You prepared it, so another owner has to approve it. You can withdraw it.",
-  "configurazione.quattroOcchi.detail.waitHint": "You cannot approve it. Another owner of the same area or the administrator can.",
+  "configurazione.quattroOcchi.detail.stale":
+    "The object changed after this change was prepared. It cannot be approved: prepare it again.",
+  "configurazione.quattroOcchi.detail.mineHint":
+    "You prepared it, so another owner has to approve it. You can withdraw it.",
+  "configurazione.quattroOcchi.detail.waitHint":
+    "You cannot approve it. Another owner of the same area or the administrator can.",
   "configurazione.quattroOcchi.detail.object": "What",
   "configurazione.quattroOcchi.approve": "Approve and publish",
   "configurazione.quattroOcchi.approving": "Approving…",
@@ -74,7 +78,8 @@ export default {
   "configurazione.quattroOcchi.done.approved": "Approved: the change is in force.",
 
   "configurazione.quattroOcchi.settings.title": "What needs a second approval",
-  "configurazione.quattroOcchi.settings.intro": "Tick the changes that anyone who is not an administrator must have approved by a second owner. Changes without a tick are published right away.",
+  "configurazione.quattroOcchi.settings.intro":
+    "Tick the changes that anyone who is not an administrator must have approved by a second owner. Changes without a tick are published right away.",
   "configurazione.quattroOcchi.settings.adminOnly": "Only the organization administrator can change this list.",
   "configurazione.quattroOcchi.settings.save": "Save the list",
   "configurazione.quattroOcchi.settings.saved": "List saved.",
@@ -100,28 +105,35 @@ export default {
   "configurazione.quattroOcchi.change.item_changed": "{field}: “{name}” changes ({detail})",
   "configurazione.quattroOcchi.change.policy_created": "The approval policy is created; there was none before.",
   "configurazione.quattroOcchi.change.matrix_created": "The matrix “{name}” is created.",
-  "configurazione.quattroOcchi.change.gate_policy_deleted": "The gate for the “{environment}” environment is removed: releases pass without rules.",
+  "configurazione.quattroOcchi.change.gate_policy_deleted":
+    "The gate for the “{environment}” environment is removed: releases pass without rules.",
   "configurazione.quattroOcchi.change.decisions_replaced": "Manual decisions go from {before} to {after}.",
   "configurazione.quattroOcchi.change.decision.applicable": "Applies to {target}.",
   "configurazione.quattroOcchi.change.decision.not_applicable": "Does not apply to {target}.",
   "configurazione.quattroOcchi.change.decision.under_review": "To be assessed for {target}.",
-  "configurazione.quattroOcchi.change.decision_removed": "For {target} the manual decision is removed: the rule applies again.",
+  "configurazione.quattroOcchi.change.decision_removed":
+    "For {target} the manual decision is removed: the rule applies again.",
   "configurazione.quattroOcchi.change.whole": "the whole organization",
   "configurazione.quattroOcchi.change.justification": "Reason: “{text}”",
-  "configurazione.quattroOcchi.change.process_publish": "Version {version} of the process is published (now in force: {in_force}).",
+  "configurazione.quattroOcchi.change.process_publish":
+    "Version {version} of the process is published (now in force: {in_force}).",
   "configurazione.quattroOcchi.change.process_approval": "Step with approval towards “{to}”: {approval}.",
 
   "configurazione.quattroOcchi.notif.label": "Configuration changes",
-  "configurazione.quattroOcchi.notif.hint": "When a change is waiting for your approval or one of yours has been decided.",
-  "configurazione.quattroOcchi.notif.proposed": "<b>{by}</b> prepared a change to “{title}” and is waiting for your approval",
+  "configurazione.quattroOcchi.notif.hint":
+    "When a change is waiting for your approval or one of yours has been decided.",
+  "configurazione.quattroOcchi.notif.proposed":
+    "<b>{by}</b> prepared a change to “{title}” and is waiting for your approval",
   "configurazione.quattroOcchi.notif.approved": "{by} approved your change to “{title}”: it is now in force",
   "configurazione.quattroOcchi.notif.rejected": "{by} rejected your change to “{title}”: {note}",
-  "configurazione.quattroOcchi.notif.superseded": "Your change to “{title}” is no longer valid: the object has changed. Please redo it",
+  "configurazione.quattroOcchi.notif.superseded":
+    "Your change to “{title}” is no longer valid: the object has changed. Please redo it",
   "configurazione.quattroOcchi.notif.withdrawn": "{by} withdrew the change to “{title}”",
   "configurazione.quattroOcchi.notif.plain": "Configuration change: “{title}”",
 
   "configurazione.quattroOcchi.todo.title": "Changes to approve",
-  "configurazione.quattroOcchi.todo.hint": "A colleague prepared these configuration changes. See what changes and decide.",
+  "configurazione.quattroOcchi.todo.hint":
+    "A colleague prepared these configuration changes. See what changes and decide.",
   "configurazione.quattroOcchi.todo.open": "Review and decide",
 
   "configurazione.audit.action.config.proposal.create": "Sensitive change prepared",

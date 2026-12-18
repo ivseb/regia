@@ -102,7 +102,13 @@ function customCell(f: QueryField, names: Map<string, string>, labels: Record<st
       return (
         <span className="truncate">
           {vals.map((u) => (
-            <a key={String(u)} href={String(u)} target="_blank" rel="noopener noreferrer nofollow" className="mr-2 text-accent underline">
+            <a
+              key={String(u)}
+              href={String(u)}
+              target="_blank"
+              rel="noopener noreferrer nofollow"
+              className="mr-2 text-accent underline"
+            >
               {hostOf(String(u))}
             </a>
           ))}
@@ -133,16 +139,32 @@ const defaultTitle: TitleCell = (el) => (
 );
 
 /** Colonne disponibili e campi di raggruppamento, dai campi di sistema e personalizzati del tenant. */
-export function useListColumns(renderTitle: TitleCell = defaultTitle, labels: Record<string, RefLabel> = EMPTY_LABELS, withDemand = false, onPickTag?: (name: string) => void, withApp = false) {
+export function useListColumns(
+  renderTitle: TitleCell = defaultTitle,
+  labels: Record<string, RefLabel> = EMPTY_LABELS,
+  withDemand = false,
+  onPickTag?: (name: string) => void,
+  withApp = false,
+) {
   const t = useT();
   const tn = useTypeNames();
   const fields = useQuery({ queryKey: ["query-fields"], queryFn: queryApi.fields, staleTime: 300_000 });
   const members = useQuery({ queryKey: ["members"], queryFn: api.members, staleTime: 300_000 });
   // Fasi delle richieste: servono ai quadratini di avanzamento nel chip di fase.
-  const reqType = useQuery({ queryKey: ["type", "business_request"], queryFn: () => api.type("business_request"), staleTime: 300_000, enabled: withDemand });
+  const reqType = useQuery({
+    queryKey: ["type", "business_request"],
+    queryFn: () => api.type("business_request"),
+    staleTime: 300_000,
+    enabled: withDemand,
+  });
   const reqStates = withDemand ? reqType.data?.states : undefined;
   // Elenco delle applicazioni (verifica di usabilità, F22): codice, team owner e criticità dal catalogo.
-  const apps = useQuery({ queryKey: ["applications", ""], queryFn: () => api.applications(), staleTime: 60_000, enabled: withApp });
+  const apps = useQuery({
+    queryKey: ["applications", ""],
+    queryFn: () => api.applications(),
+    staleTime: 60_000,
+    enabled: withApp,
+  });
   const appById = useMemo(() => new Map((apps.data?.items ?? []).map((a) => [a.id, a])), [apps.data]);
   const names = useMemo(() => new Map((members.data?.items ?? []).map((m) => [m.id, m.display_name])), [members.data]);
   return useMemo(() => {
@@ -155,42 +177,143 @@ export function useListColumns(renderTitle: TitleCell = defaultTitle, labels: Re
     const day = (v: string | null | undefined) => (v ? date(v) : <span className="text-muted">—</span>);
     const sys: Column[] = [
       {
-        id: "key", label: t("altro.views.col.key"), sort: "chiave", first: "asc", width: 96, essential: true,
+        id: "key",
+        label: t("altro.views.col.key"),
+        sort: "chiave",
+        first: "asc",
+        width: 96,
+        essential: true,
         cell: (el) => (
-          <Link to="/e/$key" params={{ key: el.key }} className="font-mono text-[12px] font-medium whitespace-nowrap text-accent no-underline hover:underline">
+          <Link
+            to="/e/$key"
+            params={{ key: el.key }}
+            className="font-mono text-[12px] font-medium whitespace-nowrap text-accent no-underline hover:underline"
+          >
             {el.key}
           </Link>
         ),
       },
-      { id: "title", label: t("altro.views.col.title"), sort: "titolo", first: "asc", width: 340, essential: true, cell: renderTitle },
-      { id: "state", label: t("altro.views.col.state"), sort: "fase", first: "asc", width: 220, essential: true, cell: (el) => (el.state ? <FaseChip states={reqStates} current={el.state} /> : <span className="text-muted">—</span>) },
+      {
+        id: "title",
+        label: t("altro.views.col.title"),
+        sort: "titolo",
+        first: "asc",
+        width: 340,
+        essential: true,
+        cell: renderTitle,
+      },
+      {
+        id: "state",
+        label: t("altro.views.col.state"),
+        sort: "fase",
+        first: "asc",
+        width: 220,
+        essential: true,
+        cell: (el) =>
+          el.state ? <FaseChip states={reqStates} current={el.state} /> : <span className="text-muted">—</span>,
+      },
       { id: "type", label: t("altro.views.col.type"), width: 140, cell: (el) => tn.name(el.type, el.type_name) },
-      { id: "space", label: t("altro.views.col.space"), width: 80, cell: (el) => <span className="font-mono text-[12px]">{el.space_key}</span> },
-      { id: "labels", label: t("lavoro.etichette.col"), width: 200, cell: (el) => (el.tags?.length ? <TagChips tags={el.tags} onPick={onPickTag} /> : <span className="text-muted">—</span>) },
+      {
+        id: "space",
+        label: t("altro.views.col.space"),
+        width: 80,
+        cell: (el) => <span className="font-mono text-[12px]">{el.space_key}</span>,
+      },
+      {
+        id: "labels",
+        label: t("lavoro.etichette.col"),
+        width: 200,
+        cell: (el) =>
+          el.tags?.length ? <TagChips tags={el.tags} onPick={onPickTag} /> : <span className="text-muted">—</span>,
+      },
       { id: "assignee", label: assigneeLabel, width: 160, cell: (el) => person(el.assignee_id) },
       { id: "reporter", label: t("altro.views.col.reporter"), width: 160, cell: (el) => person(el.reporter_id) },
-      { id: "updated", label: t("altro.views.col.updated"), sort: "aggiornata", first: "desc", width: 120, align: "right", cell: (el) => <span className="text-muted">{ago(el.updated_at)}</span> },
-      { id: "created", label: t("altro.views.col.created"), sort: "creata", first: "desc", width: 110, align: "right", cell: (el) => date(el.created_at) },
-      { id: "start", label: t("altro.views.col.start"), sort: "inizio", first: "asc", width: 110, align: "right", cell: (el) => day(el.start_at) },
-      { id: "end", label: t("altro.views.col.end"), sort: "fine", first: "asc", width: 110, align: "right", cell: (el) => day(el.due_at) },
-      { id: "resolved", label: t("altro.views.col.resolved"), sort: "risolta", first: "desc", width: 110, align: "right", cell: (el) => day(el.resolved_at) },
+      {
+        id: "updated",
+        label: t("altro.views.col.updated"),
+        sort: "aggiornata",
+        first: "desc",
+        width: 120,
+        align: "right",
+        cell: (el) => <span className="text-muted">{ago(el.updated_at)}</span>,
+      },
+      {
+        id: "created",
+        label: t("altro.views.col.created"),
+        sort: "creata",
+        first: "desc",
+        width: 110,
+        align: "right",
+        cell: (el) => date(el.created_at),
+      },
+      {
+        id: "start",
+        label: t("altro.views.col.start"),
+        sort: "inizio",
+        first: "asc",
+        width: 110,
+        align: "right",
+        cell: (el) => day(el.start_at),
+      },
+      {
+        id: "end",
+        label: t("altro.views.col.end"),
+        sort: "fine",
+        first: "asc",
+        width: 110,
+        align: "right",
+        cell: (el) => day(el.due_at),
+      },
+      {
+        id: "resolved",
+        label: t("altro.views.col.resolved"),
+        sort: "risolta",
+        first: "desc",
+        width: 110,
+        align: "right",
+        cell: (el) => day(el.resolved_at),
+      },
     ];
     // Colonne della domanda, solo per la lista delle richieste (l'API le manda con demand=1).
     const dash = <span className="text-muted">—</span>;
     const demandCols: Column[] = withDemand
       ? [
-          { id: "unit", label: t("tastiera.col.unit"), width: 150, cell: (el) => (el.demand?.unit ? <Unita name={el.demand.unit} /> : dash) },
-          { id: "sponsor", label: t("tastiera.col.sponsor"), width: 150, cell: (el) => (el.demand?.sponsor ? <Persona name={el.demand.sponsor} /> : dash) },
           {
-            id: "estimate", label: t("tastiera.col.estimate"), width: 110, align: "right",
-            cell: (el) => (el.demand && (el.demand.estimate_low_cents != null || el.demand.estimate_high_cents != null) ? euroRange(el.demand.estimate_low_cents, el.demand.estimate_high_cents) : dash),
+            id: "unit",
+            label: t("tastiera.col.unit"),
+            width: 150,
+            cell: (el) => (el.demand?.unit ? <Unita name={el.demand.unit} /> : dash),
+          },
+          {
+            id: "sponsor",
+            label: t("tastiera.col.sponsor"),
+            width: 150,
+            cell: (el) => (el.demand?.sponsor ? <Persona name={el.demand.sponsor} /> : dash),
+          },
+          {
+            id: "estimate",
+            label: t("tastiera.col.estimate"),
+            width: 110,
+            align: "right",
+            cell: (el) =>
+              el.demand && (el.demand.estimate_low_cents != null || el.demand.estimate_high_cents != null)
+                ? euroRange(el.demand.estimate_low_cents, el.demand.estimate_high_cents)
+                : dash,
           },
           {
             // Scadenza normativa: in evidenza (colore e testo) quando c'è un obbligo.
-            id: "deadline", label: t("tastiera.col.deadline"), sort: "scadenza", first: "asc", width: 140, align: "right",
+            id: "deadline",
+            label: t("tastiera.col.deadline"),
+            sort: "scadenza",
+            first: "asc",
+            width: 140,
+            align: "right",
             cell: (el) =>
               el.demand?.regulatory_deadline ? (
-                <span className={el.demand.is_mandatory ? "font-bold whitespace-nowrap text-flag" : ""} title={el.demand.is_mandatory ? t("tastiera.col.mandatory") : undefined}>
+                <span
+                  className={el.demand.is_mandatory ? "font-bold whitespace-nowrap text-flag" : ""}
+                  title={el.demand.is_mandatory ? t("tastiera.col.mandatory") : undefined}
+                >
                   {el.demand.is_mandatory && <IconaOrologio />}
                   {date(el.demand.regulatory_deadline)}
                   {el.demand.is_mandatory && <span className="sr-only"> · {t("tastiera.col.mandatory")}</span>}
@@ -199,14 +322,37 @@ export function useListColumns(renderTitle: TitleCell = defaultTitle, labels: Re
                 dash
               ),
           },
-          { id: "score", label: t("tastiera.col.score"), width: 130, align: "right", cell: (el) => (el.demand?.score != null ? <Punteggio value={Number(el.demand.score)} text={Number(el.demand.score).toLocaleString(loc(), { maximumFractionDigits: 1 })} /> : dash) },
+          {
+            id: "score",
+            label: t("tastiera.col.score"),
+            width: 130,
+            align: "right",
+            cell: (el) =>
+              el.demand?.score != null ? (
+                <Punteggio
+                  value={Number(el.demand.score)}
+                  text={Number(el.demand.score).toLocaleString(loc(), { maximumFractionDigits: 1 })}
+                />
+              ) : (
+                dash
+              ),
+          },
           {
             // Fase con i giorni trascorsi nella fase.
-            id: "stage", label: t("tastiera.col.stage"), sort: "fase", first: "asc", width: 280, essential: true,
+            id: "stage",
+            label: t("tastiera.col.stage"),
+            sort: "fase",
+            first: "asc",
+            width: 280,
+            essential: true,
             cell: (el) => (
               <span>
                 {el.state ? <FaseChip states={reqStates} current={el.state} /> : dash}
-                {el.demand && <span className="ml-1.5 text-[12px] text-muted tabular">· {t("tastiera.col.stageDays", { count: el.demand.days_in_state })}</span>}
+                {el.demand && (
+                  <span className="ml-1.5 text-[12px] text-muted tabular">
+                    · {t("tastiera.col.stageDays", { count: el.demand.days_in_state })}
+                  </span>
+                )}
               </span>
             ),
           },
@@ -214,10 +360,22 @@ export function useListColumns(renderTitle: TitleCell = defaultTitle, labels: Re
       : [];
     const appCols: Column[] = withApp
       ? [
-          { id: "app_code", label: t("applicazione.col.code"), width: 110, cell: (el) => <span className="font-mono text-[12px]">{appById.get(el.id)?.code ?? "—"}</span> },
-          { id: "app_team", label: t("applicazione.col.team"), width: 170, cell: (el) => appById.get(el.id)?.team ?? dash },
           {
-            id: "app_criticality", label: t("applicazione.col.criticality"), width: 150,
+            id: "app_code",
+            label: t("applicazione.col.code"),
+            width: 110,
+            cell: (el) => <span className="font-mono text-[12px]">{appById.get(el.id)?.code ?? "—"}</span>,
+          },
+          {
+            id: "app_team",
+            label: t("applicazione.col.team"),
+            width: 170,
+            cell: (el) => appById.get(el.id)?.team ?? dash,
+          },
+          {
+            id: "app_criticality",
+            label: t("applicazione.col.criticality"),
+            width: 150,
             cell: (el) => {
               const a = appById.get(el.id);
               return a ? <Criticality value={a.criticality} critical={a.supports_critical_function} /> : dash;
@@ -255,7 +413,11 @@ export function useListColumns(renderTitle: TitleCell = defaultTitle, labels: Re
 }
 
 /** Il valore di raggruppamento di un elemento (testo da mostrare; NO_GROUP = senza valore). */
-function groupLabel(id: string, el: Element, ctx: { names: Map<string, string>; fields: QueryField[]; labels: Record<string, RefLabel> }): string {
+function groupLabel(
+  id: string,
+  el: Element,
+  ctx: { names: Map<string, string>; fields: QueryField[]; labels: Record<string, RefLabel> },
+): string {
   switch (id) {
     case "state":
       return el.state || NO_GROUP;
@@ -314,7 +476,26 @@ export type ElementTableProps = {
 
 export function ElementTable(p: ElementTableProps) {
   const t = useT();
-  const { items, labels = EMPTY_LABELS, query, onQuery, cols: colIds, widths, onLayout, defaultCols, group, onGroup, states, sel, empty, emptyText = tr("altro.views.emptyDefault"), renderTitle, selection, partial, toolbar } = p;
+  const {
+    items,
+    labels = EMPTY_LABELS,
+    query,
+    onQuery,
+    cols: colIds,
+    widths,
+    onLayout,
+    defaultCols,
+    group,
+    onGroup,
+    states,
+    sel,
+    empty,
+    emptyText = tr("altro.views.emptyDefault"),
+    renderTitle,
+    selection,
+    partial,
+    toolbar,
+  } = p;
   const wide = useMedia("(min-width: 768px)");
   // Clic su un chip: filtra la lista per quell'etichetta (il gestore resta stabile, legge la query corrente).
   const queryRef = useRef(query);
@@ -322,7 +503,13 @@ export function ElementTable(p: ElementTableProps) {
   const onQueryRef = useRef(onQuery);
   onQueryRef.current = onQuery;
   const pickTag = useCallback((name: string) => onQueryRef.current(withLabel(queryRef.current, name)), []);
-  const { all, groups, fields, names } = useListColumns(renderTitle, labels, p.typeKey === "business_request", pickTag, p.typeKey === "application");
+  const { all, groups, fields, names } = useListColumns(
+    renderTitle,
+    labels,
+    p.typeKey === "business_request",
+    pickTag,
+    p.typeKey === "application",
+  );
   const stateName = useStateName();
 
   const cols = useMemo(() => {
@@ -337,7 +524,15 @@ export function ElementTable(p: ElementTableProps) {
   const headerSort = (c: Column) => {
     if (!c.sort) return;
     const same = current?.field === c.sort.toLowerCase();
-    const dir = same ? (current?.dir === "asc" ? "desc" : current?.dir === "desc" ? "asc" : c.first === "asc" ? "desc" : "asc") : (c.first ?? "asc");
+    const dir = same
+      ? current?.dir === "asc"
+        ? "desc"
+        : current?.dir === "desc"
+          ? "asc"
+          : c.first === "asc"
+            ? "desc"
+            : "asc"
+      : (c.first ?? "asc");
     onQuery(withSort(query, c.sort, dir));
   };
 
@@ -391,7 +586,11 @@ export function ElementTable(p: ElementTableProps) {
     };
     return [...map.entries()]
       .sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0], "it"))
-      .map(([k, list]) => ({ key: k, label: k === NO_GROUP ? t("altro.views.noValue") : group === "state" ? stateName(k) : k, items: list }));
+      .map(([k, list]) => ({
+        key: k,
+        label: k === NO_GROUP ? t("altro.views.noValue") : group === "state" ? stateName(k) : k,
+        items: list,
+      }));
   }, [group, items, names, fields, labels, states, stateName, t]);
 
   const selectedAll = !!selection && items.length > 0 && items.every((el) => selection.ids.has(el.id));
@@ -419,33 +618,65 @@ export function ElementTable(p: ElementTableProps) {
   const span = cols.length + (selection ? 1 : 0);
   const rows = (list: Element[]) =>
     list.map((el) => (
-      <Row key={el.id} el={el} cols={cols} wide={wide} active={sel === el.key} selected={selection?.ids.has(el.id)} selectable={!!selection} onToggle={toggleOne} chipsUnderTitle={!cols.some((c) => c.id === "labels")} onPickTag={pickTag} />
+      <Row
+        key={el.id}
+        el={el}
+        cols={cols}
+        wide={wide}
+        active={sel === el.key}
+        selected={selection?.ids.has(el.id)}
+        selectable={!!selection}
+        onToggle={toggleOne}
+        chipsUnderTitle={!cols.some((c) => c.id === "labels")}
+        onPickTag={pickTag}
+      />
     ));
 
   return (
     <div className="flex flex-col">
       <div className="flex flex-wrap items-center gap-3 py-2 pr-4">
-        <ColumnMenu all={all} chosen={colIds} onChange={(ids) => onLayout(ids, widths)} onReset={() => onLayout(defaultCols, {})} />
+        <ColumnMenu
+          all={all}
+          chosen={colIds}
+          onChange={(ids) => onLayout(ids, widths)}
+          onReset={() => onLayout(defaultCols, {})}
+        />
         {onGroup && (
           <label className="flex items-center gap-2 text-[12.5px] whitespace-nowrap">
             <span className="text-muted">{t("altro.views.groupBy")}</span>
-            <Select className="field py-1 text-[12.5px]" value={group ?? ""} onChange={(e) => onGroup(e.target.value || undefined)} aria-label={t("altro.views.groupBy")}>
+            <Select
+              className="field py-1 text-[12.5px]"
+              value={group ?? ""}
+              onChange={(e) => onGroup(e.target.value || undefined)}
+              aria-label={t("altro.views.groupBy")}
+            >
               <option value="">{t("altro.views.noGroupField")}</option>
               {groups.map((g) => (
-                <option key={g.id} value={g.id}>{g.label}</option>
+                <option key={g.id} value={g.id}>
+                  {g.label}
+                </option>
               ))}
             </Select>
           </label>
         )}
         {sections && sections.length > 1 && (
-          <button className="text-[12.5px] text-accent underline" onClick={() => setClosed(closed.size ? new Set() : new Set(sections.map((s) => s.key)))}>
+          <button
+            className="text-[12.5px] text-accent underline"
+            onClick={() => setClosed(closed.size ? new Set() : new Set(sections.map((s) => s.key)))}
+          >
             {closed.size ? t("altro.views.openAll") : t("altro.views.closeAll")}
           </button>
         )}
         {!wide && <span className="text-[12px] text-muted">{t("altro.views.narrow")}</span>}
         {toolbar}
       </div>
-      <table className="ux-list w-full border-collapse tabular" style={{ tableLayout: wide ? "fixed" : "auto", minWidth: wide ? cols.reduce((n, c) => n + width(c), 0) + (selection ? 36 : 0) : undefined }}>
+      <table
+        className="ux-list w-full border-collapse tabular"
+        style={{
+          tableLayout: wide ? "fixed" : "auto",
+          minWidth: wide ? cols.reduce((n, c) => n + width(c), 0) + (selection ? 36 : 0) : undefined,
+        }}
+      >
         {wide && (
           <colgroup>
             {selection && <col style={{ width: 36 }} />}
@@ -458,7 +689,12 @@ export function ElementTable(p: ElementTableProps) {
           <tr className="label h-9 text-left">
             {selection && (
               <th scope="col" className="w-9 border-b-2 border-rule pr-2">
-                <input type="checkbox" aria-label={t("altro.views.selectAll")} checked={selectedAll} onChange={toggleAll} />
+                <input
+                  type="checkbox"
+                  aria-label={t("altro.views.selectAll")}
+                  checked={selectedAll}
+                  onChange={toggleAll}
+                />
               </th>
             )}
             {cols.map((c) => {
@@ -478,7 +714,9 @@ export function ElementTable(p: ElementTableProps) {
                       onClick={() => headerSort(c)}
                     >
                       {c.label}
-                      <span aria-hidden="true" className="font-mono">{on ? (dir === "asc" ? "↑" : "↓") : ""}</span>
+                      <span aria-hidden="true" className="font-mono">
+                        {on ? (dir === "asc" ? "↑" : "↓") : ""}
+                      </span>
                     </button>
                   ) : (
                     c.label
@@ -509,7 +747,15 @@ export function ElementTable(p: ElementTableProps) {
                 <tr className="border-b border-rule bg-sel/40">
                   <th scope="rowgroup" colSpan={span} className="px-0 py-0 text-left font-normal">
                     <div className="flex items-center gap-2 py-1.5 pr-4">
-                      {selection && <input type="checkbox" className="ml-0" aria-label={t("altro.views.selectGroup", { name: s.label })} checked={allIn} onChange={() => toggleGroup(s.items, !allIn)} />}
+                      {selection && (
+                        <input
+                          type="checkbox"
+                          className="ml-0"
+                          aria-label={t("altro.views.selectGroup", { name: s.label })}
+                          checked={allIn}
+                          onChange={() => toggleGroup(s.items, !allIn)}
+                        />
+                      )}
                       <button
                         className="flex min-w-0 flex-1 items-center gap-2 text-left font-semibold"
                         aria-expanded={open}
@@ -522,9 +768,14 @@ export function ElementTable(p: ElementTableProps) {
                           })
                         }
                       >
-                        <span aria-hidden="true" className="inline-block w-3 font-mono text-[11px] text-muted">{open ? "▾" : "▸"}</span>
+                        <span aria-hidden="true" className="inline-block w-3 font-mono text-[11px] text-muted">
+                          {open ? "▾" : "▸"}
+                        </span>
                         <span className="min-w-0 [overflow-wrap:anywhere]">{s.label}</span>
-                        <span className="font-mono text-[11.5px] font-normal text-muted tabular">{s.items.length}{partial ? "+" : ""}</span>
+                        <span className="font-mono text-[11.5px] font-normal text-muted tabular">
+                          {s.items.length}
+                          {partial ? "+" : ""}
+                        </span>
                       </button>
                     </div>
                   </th>
@@ -539,7 +790,9 @@ export function ElementTable(p: ElementTableProps) {
         {empty && (
           <tbody>
             <tr>
-              <td colSpan={span} className="py-8 text-muted">{emptyText}</td>
+              <td colSpan={span} className="py-8 text-muted">
+                {emptyText}
+              </td>
             </tr>
           </tbody>
         )}
@@ -548,26 +801,70 @@ export function ElementTable(p: ElementTableProps) {
   );
 }
 
-const Row = memo(function Row({ el, cols, wide, active, selected, selectable, onToggle, chipsUnderTitle, onPickTag }: { el: Element; cols: Column[]; wide: boolean; active: boolean; selected?: boolean; selectable: boolean; onToggle: (id: string) => void; chipsUnderTitle: boolean; onPickTag: (name: string) => void }) {
+const Row = memo(function Row({
+  el,
+  cols,
+  wide,
+  active,
+  selected,
+  selectable,
+  onToggle,
+  chipsUnderTitle,
+  onPickTag,
+}: {
+  el: Element;
+  cols: Column[];
+  wide: boolean;
+  active: boolean;
+  selected?: boolean;
+  selectable: boolean;
+  onToggle: (id: string) => void;
+  chipsUnderTitle: boolean;
+  onPickTag: (name: string) => void;
+}) {
   const t = useT();
   return (
-    <tr className={`border-b border-hair ${active ? "bg-sel" : selected ? "bg-sel/70" : "hover:bg-sel/50"}`} aria-current={active ? "true" : undefined}>
+    <tr
+      className={`border-b border-hair ${active ? "bg-sel" : selected ? "bg-sel/70" : "hover:bg-sel/50"}`}
+      aria-current={active ? "true" : undefined}
+    >
       {selectable && (
         <td className="w-9 py-2 pr-2 align-top">
-          <input type="checkbox" aria-label={t("altro.views.select", { key: el.key })} checked={!!selected} onChange={() => onToggle(el.id)} />
+          <input
+            type="checkbox"
+            aria-label={t("altro.views.select", { key: el.key })}
+            checked={!!selected}
+            onChange={() => onToggle(el.id)}
+          />
         </td>
       )}
       {cols.map((c) => (
-        <td key={c.id} data-column={c.id} className={`overflow-hidden px-3 py-2 align-top text-ellipsis ${selectable ? "" : "first:pl-0"} last:pr-4 md:last:pr-6 ${c.align === "right" ? "text-right whitespace-nowrap" : ""} ${c.id === "title" || !wide ? "" : "whitespace-nowrap"}`}>
+        <td
+          key={c.id}
+          data-column={c.id}
+          className={`overflow-hidden px-3 py-2 align-top text-ellipsis ${selectable ? "" : "first:pl-0"} last:pr-4 md:last:pr-6 ${c.align === "right" ? "text-right whitespace-nowrap" : ""} ${c.id === "title" || !wide ? "" : "whitespace-nowrap"}`}
+        >
           {c.cell(el)}
-          {c.id === "title" && chipsUnderTitle && el.tags && el.tags.length > 0 && <TagChips tags={el.tags} max={wide ? 3 : 2} onPick={onPickTag} className="mt-1 block" />}
+          {c.id === "title" && chipsUnderTitle && el.tags && el.tags.length > 0 && (
+            <TagChips tags={el.tags} max={wide ? 3 : 2} onPick={onPickTag} className="mt-1 block" />
+          )}
         </td>
       ))}
     </tr>
   );
 });
 
-function ColumnMenu({ all, chosen, onChange, onReset }: { all: Column[]; chosen: string[]; onChange: (ids: string[]) => void; onReset: () => void }) {
+function ColumnMenu({
+  all,
+  chosen,
+  onChange,
+  onReset,
+}: {
+  all: Column[];
+  chosen: string[];
+  onChange: (ids: string[]) => void;
+  onReset: () => void;
+}) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -589,17 +886,28 @@ function ColumnMenu({ all, chosen, onChange, onReset }: { all: Column[]; chosen:
     [next[i], next[j]] = [next[j], next[i]];
     onChange(next);
   };
-  const ordered = [...chosen.map((id) => all.find((c) => c.id === id)).filter((c): c is Column => !!c), ...all.filter((c) => !chosen.includes(c.id))];
+  const ordered = [
+    ...chosen.map((id) => all.find((c) => c.id === id)).filter((c): c is Column => !!c),
+    ...all.filter((c) => !chosen.includes(c.id)),
+  ];
   return (
     <div ref={box} className="relative" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
-      <button className="btn py-1 text-[12.5px]" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((o) => !o)}>
+      <button
+        className="btn py-1 text-[12.5px]"
+        aria-expanded={open}
+        aria-haspopup="true"
+        onClick={() => setOpen((o) => !o)}
+      >
         {t("altro.views.columns")} <span className="font-mono text-muted tabular">{chosen.length}</span>
       </button>
       {open && (
         <div className="absolute top-full left-0 z-30 mt-1 w-[300px] max-w-[calc(100vw-32px)] border-[1.5px] border-rule bg-bg">
           <div className="label flex items-center justify-between border-b-2 border-rule px-3 py-2">
             <span>{t("altro.views.visibleColumns")}</span>
-            <button className="text-[12px] font-normal tracking-normal text-accent normal-case underline" onClick={onReset}>
+            <button
+              className="text-[12px] font-normal tracking-normal text-accent normal-case underline"
+              onClick={onReset}
+            >
               {t("altro.views.reset")}
             </button>
           </div>
@@ -611,12 +919,26 @@ function ColumnMenu({ all, chosen, onChange, onReset }: { all: Column[]; chosen:
                   <label className="flex min-w-0 flex-1 items-center gap-2">
                     <input type="checkbox" checked={on} disabled={c.id === "key"} onChange={() => toggle(c.id)} />
                     <span className="min-w-0 [overflow-wrap:anywhere]">{c.label}</span>
-                    {c.id.startsWith("f:") && <span className="font-mono text-[10.5px] text-muted">{t("altro.views.fieldTag")}</span>}
+                    {c.id.startsWith("f:") && (
+                      <span className="font-mono text-[10.5px] text-muted">{t("altro.views.fieldTag")}</span>
+                    )}
                   </label>
                   {on && (
                     <span className="flex gap-1">
-                      <button className="px-1 text-muted hover:text-fg max-md:size-10" aria-label={t("altro.views.moveBefore", { name: c.label })} onClick={() => move(c.id, -1)}>↑</button>
-                      <button className="px-1 text-muted hover:text-fg max-md:size-10" aria-label={t("altro.views.moveAfter", { name: c.label })} onClick={() => move(c.id, 1)}>↓</button>
+                      <button
+                        className="px-1 text-muted hover:text-fg max-md:size-10"
+                        aria-label={t("altro.views.moveBefore", { name: c.label })}
+                        onClick={() => move(c.id, -1)}
+                      >
+                        ↑
+                      </button>
+                      <button
+                        className="px-1 text-muted hover:text-fg max-md:size-10"
+                        aria-label={t("altro.views.moveAfter", { name: c.label })}
+                        onClick={() => move(c.id, 1)}
+                      >
+                        ↓
+                      </button>
                     </span>
                   )}
                 </li>

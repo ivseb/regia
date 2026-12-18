@@ -19,7 +19,11 @@ export function IndicatoriPage() {
   const starter = useInvioUnico({
     mutationFn: indicatoriApi.starter,
     onSuccess: (r) => {
-      setMsg(r.added.length > 0 ? t("indicatori.pacchettoAggiunto", { count: r.added.length }) : t("indicatori.pacchettoNiente"));
+      setMsg(
+        r.added.length > 0
+          ? t("indicatori.pacchettoAggiunto", { count: r.added.length })
+          : t("indicatori.pacchettoNiente"),
+      );
       void qc.invalidateQueries({ queryKey: ["indicators"] });
     },
   });
@@ -55,7 +59,12 @@ export function IndicatoriPage() {
             text={t("indicatori.vuoto.text")}
             action={
               canConfigure ? (
-                <button className="btn btn-primary" data-testid="aggiungi-pacchetto" disabled={starter.isPending} onClick={() => starter.mutate()}>
+                <button
+                  className="btn btn-primary"
+                  data-testid="aggiungi-pacchetto"
+                  disabled={starter.isPending}
+                  onClick={() => starter.mutate()}
+                >
                   {t("indicatori.aggiungiPacchetto")}
                 </button>
               ) : undefined
@@ -64,14 +73,21 @@ export function IndicatoriPage() {
         )}
         {items.length > 0 && (
           <>
-            <ul className="m-0 flex list-none flex-wrap gap-x-6 gap-y-1 p-0 text-[13px]" aria-label={t("indicatori.riepilogo")} data-testid="riepilogo-indicatori">
+            <ul
+              className="m-0 flex list-none flex-wrap gap-x-6 gap-y-1 p-0 text-[13px]"
+              aria-label={t("indicatori.riepilogo")}
+              data-testid="riepilogo-indicatori"
+            >
               {(["alert", "warn", "ok", "nodata"] as const).map((s) => (
                 <li key={s}>
                   <span className="font-semibold">{count(s)}</span> {t(`indicatori.riepilogo.${s}`)}
                 </li>
               ))}
             </ul>
-            <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 md:grid-cols-2 xl:grid-cols-3" data-testid="elenco-indicatori">
+            <ul
+              className="m-0 grid list-none grid-cols-1 gap-4 p-0 md:grid-cols-2 xl:grid-cols-3"
+              data-testid="elenco-indicatori"
+            >
               {items.map((i) => (
                 <Scheda key={i.id} ind={i} canCompute={canConfigure} />
               ))}
@@ -87,7 +103,10 @@ function Scheda({ ind, canCompute }: { ind: Indicator; canCompute: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const compute = useInvioUnico({ mutationFn: () => indicatoriApi.compute(ind.key), onSuccess: () => qc.invalidateQueries({ queryKey: ["indicators"] }) });
+  const compute = useInvioUnico({
+    mutationFn: () => indicatoriApi.compute(ind.key),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["indicators"] }),
+  });
   const c = ind.current;
   const status = !ind.enabled ? "nodata" : (c?.status ?? "nodata");
   const motivo = motivoSenzaDato(ind, t);
@@ -115,7 +134,11 @@ function Scheda({ ind, canCompute }: { ind: Indicator; canCompute: boolean }) {
           <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-[13px]" data-testid="parti-indicatore">
             {ind.parts.map((p) => (
               <li key={p.breakdown_value ?? "_"} className="flex justify-between gap-3">
-                <span className="min-w-0 break-words">{!p.breakdown_value || p.breakdown_value === "_none" ? t("indicatori.parteSenzaValore") : p.breakdown_value}</span>
+                <span className="min-w-0 break-words">
+                  {!p.breakdown_value || p.breakdown_value === "_none"
+                    ? t("indicatori.parteSenzaValore")
+                    : p.breakdown_value}
+                </span>
                 <span className="shrink-0 font-semibold">{fmtValue(p.value, ind.unit, t)}</span>
               </li>
             ))}
@@ -140,7 +163,9 @@ function Scheda({ ind, canCompute }: { ind: Indicator; canCompute: boolean }) {
         <div className="flex flex-col gap-1 border-t border-hair pt-2 text-[12.5px] text-muted">
           {ind.description && <p className="m-0">{ind.description}</p>}
           {ind.source && <p className="m-0">{t("indicatori.fonte", { fonte: ind.source })}</p>}
-          {c?.detail?.avg != null && <p className="m-0">{t("indicatori.dettaglioMedia", { v: fmtValue(c.detail.avg, ind.unit, t) })}</p>}
+          {c?.detail?.avg != null && (
+            <p className="m-0">{t("indicatori.dettaglioMedia", { v: fmtValue(c.detail.avg, ind.unit, t) })}</p>
+          )}
           {c?.detail?.count != null && <p className="m-0">{t("indicatori.dettaglioConto", { n: c.detail.count })}</p>}
           {c && <p className="m-0">{t("indicatori.calcolatoIl", { data: fmtDateTime(c.computed_at) })}</p>}
         </div>

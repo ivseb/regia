@@ -11,7 +11,11 @@ test("pagina con diagramma, aggiornamento della vista e copia esportabile", asyn
       { id: "p-00000000-0000-4000-8000-000000000002", shape: "application", title: "Incassi", x: 310, y: 0 },
     ],
     proposals: [
-      { source: "p-00000000-0000-4000-8000-000000000001", target: "p-00000000-0000-4000-8000-000000000002", label: "Paga premio" },
+      {
+        source: "p-00000000-0000-4000-8000-000000000001",
+        target: "p-00000000-0000-4000-8000-000000000002",
+        label: "Paga premio",
+      },
     ],
     notes: [],
   };
@@ -37,11 +41,17 @@ test("pagina con diagramma, aggiornamento della vista e copia esportabile", asyn
   await expect(dialog).toHaveCount(0);
   await btn("Salva la versione").click();
   const inline = page.getByTestId("diagram-inline");
-  await expect(inline.getByRole("link", { name: "Apri in Architettura" })).toHaveAttribute("href", "/architettura/diagrammi/" + d.id);
+  await expect(inline.getByRole("link", { name: "Apri in Architettura" })).toHaveAttribute(
+    "href",
+    "/architettura/diagrammi/" + d.id,
+  );
   await expect(inline).toContainText("Vista aggiornata · v1");
   const version = await call(page.request, "GET", "/api/v1/kb/pages/" + doc.key);
   expect(version.page.body).toContain("#regia-" + d.id + "-v1-live");
-  await call(page.request, "PUT", base + "/" + d.id, { version: 1, layout: { ...layout, nodes: [layout.nodes[0]], proposals: [] } });
+  await call(page.request, "PUT", base + "/" + d.id, {
+    version: 1,
+    layout: { ...layout, nodes: [layout.nodes[0]], proposals: [] },
+  });
   await page.reload();
   await expect(inline).toContainText("Vista aggiornata · v2");
   await expect(inline.getByRole("img")).toHaveAttribute("src", /^blob:/);

@@ -35,7 +35,10 @@ test("palette ⌘K: elementi, pagine e azioni", async ({ page, playwright, baseU
   // Pagine: "cruscotto" porta al cruscotto.
   await page.getByRole("button", { name: /Cerca o vai a/ }).click();
   await input.fill("cruscotto");
-  const opt = dialog.getByRole("group", { name: "Pagine" }).getByRole("option", { name: /Cruscotto/ }).first();
+  const opt = dialog
+    .getByRole("group", { name: "Pagine" })
+    .getByRole("option", { name: /Cruscotto/ })
+    .first();
   await expect(opt).toBeVisible();
   await opt.click();
   await expect(page).toHaveURL(/\/cruscotto/);
@@ -43,13 +46,20 @@ test("palette ⌘K: elementi, pagine e azioni", async ({ page, playwright, baseU
   // Regressione: le pagine aggiunte dopo la palette (board, valutazioni, requisiti…) mancavano.
   await page.keyboard.press("ControlOrMeta+k");
   await input.fill("board");
-  await dialog.getByRole("group", { name: "Pagine" }).getByRole("option", { name: /Board dei team/ }).first().click();
+  await dialog
+    .getByRole("group", { name: "Pagine" })
+    .getByRole("option", { name: /Board dei team/ })
+    .first()
+    .click();
   await expect(page).toHaveURL(/\/delivery\/board/);
 
   // Azioni: "nuova richiesta".
   await page.keyboard.press("ControlOrMeta+k");
   await input.fill("nuova richiesta");
-  await dialog.getByRole("option", { name: /Nuova richiesta/ }).first().click();
+  await dialog
+    .getByRole("option", { name: /Nuova richiesta/ })
+    .first()
+    .click();
   await expect(page).toHaveURL(/\/richieste\/nuova|\/portale\/nuova/);
 });
 
@@ -63,6 +73,9 @@ test("palette ⌘K: azioni sull'elemento aperto", async ({ page, playwright, bas
   await page.keyboard.press("ControlOrMeta+k");
   const dialog = page.getByRole("dialog", { name: "Palette dei comandi" });
   await dialog.getByRole("combobox").fill("carico");
-  await dialog.getByRole("option", { name: /Prendi in carico/ }).first().click();
+  await dialog
+    .getByRole("option", { name: /Prendi in carico/ })
+    .first()
+    .click();
   await expect(page.getByText("Fase attuale: Triage")).toBeVisible();
 });

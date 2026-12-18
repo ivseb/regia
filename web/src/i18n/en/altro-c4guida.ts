@@ -3,21 +3,31 @@ import type it from "../it/altro-c4guida";
 
 export default {
   "altro.c4g.src.title": "Where the boxes come from",
-  "altro.c4g.src.intro": "The diagram isn't drawn by hand: Regia works it out from the catalog. Each row says how much data it found for this level.",
-  "altro.c4g.src.poor": "The diagram is sparse because the catalog lacks this data, not because it is broken. Add it and the boxes appear on their own.",
+  "altro.c4g.src.intro":
+    "The diagram isn't drawn by hand: Regia works it out from the catalog. Each row says how much data it found for this level.",
+  "altro.c4g.src.poor":
+    "The diagram is sparse because the catalog lacks this data, not because it is broken. Add it and the boxes appear on their own.",
   "altro.c4g.src.summary": "{count} empty sources out of {total}",
   "altro.c4g.src.summaryOk": "every source has data",
-  "altro.c4g.src.deps": {"one": "{count} dependency on other systems", "other": "{count} dependencies on other systems"},
-  "altro.c4g.src.depsComp": {"one": "{count} dependency between components or with other systems", "other": "{count} dependencies between components or with other systems"},
-  "altro.c4g.src.services": {"one": "{count} DevSecOps service", "other": "{count} DevSecOps services"},
-  "altro.c4g.src.databases": {"one": "{count} database", "other": "{count} databases"},
-  "altro.c4g.src.tech": {"one": "{count} other technology", "other": "{count} other technologies"},
-  "altro.c4g.src.assets": {"one": "{count} logical asset it belongs to", "other": "{count} logical assets it belongs to"},
-  "altro.c4g.src.modules": {"one": "{count} application making up the asset", "other": "{count} applications making up the asset"},
-  "altro.c4g.src.zeroDeps": "No dependencies: without them the diagram has no external systems and no arrows between systems.",
+  "altro.c4g.src.deps": { one: "{count} dependency on other systems", other: "{count} dependencies on other systems" },
+  "altro.c4g.src.depsComp": {
+    one: "{count} dependency between components or with other systems",
+    other: "{count} dependencies between components or with other systems",
+  },
+  "altro.c4g.src.services": { one: "{count} DevSecOps service", other: "{count} DevSecOps services" },
+  "altro.c4g.src.databases": { one: "{count} database", other: "{count} databases" },
+  "altro.c4g.src.tech": { one: "{count} other technology", other: "{count} other technologies" },
+  "altro.c4g.src.assets": { one: "{count} logical asset it belongs to", other: "{count} logical assets it belongs to" },
+  "altro.c4g.src.modules": {
+    one: "{count} application making up the asset",
+    other: "{count} applications making up the asset",
+  },
+  "altro.c4g.src.zeroDeps":
+    "No dependencies: without them the diagram has no external systems and no arrows between systems.",
   "altro.c4g.src.zeroDepsComp": "No dependencies: the components stay without arrows.",
   "altro.c4g.src.zeroServices": "No services: the application's repositories and pipelines don't appear as boxes.",
-  "altro.c4g.src.zeroDatabases": "No databases: they are set among the application's technologies, with the category database.",
+  "altro.c4g.src.zeroDatabases":
+    "No databases: they are set among the application's technologies, with the category database.",
   "altro.c4g.src.zeroTech": "No technologies: the box doesn't show what the application is built with.",
   "altro.c4g.src.zeroAssets": "It isn't part of any logical asset.",
   "altro.c4g.src.zeroModules": "The asset has no applications: without them there are no components to draw.",
@@ -26,7 +36,8 @@ export default {
   "altro.c4g.src.goTech": "Technology catalog",
   "altro.c4g.src.goElement": "Open the record",
   "altro.c4g.add.title": "Add from the catalog",
-  "altro.c4g.add.help": "What you add here goes into the catalog, not just this drawing: the diagram is recalculated right away.",
+  "altro.c4g.add.help":
+    "What you add here goes into the catalog, not just this drawing: the diagram is recalculated right away.",
   "altro.c4g.add.openLink": "Add a linked system",
   "altro.c4g.add.openTech": "Add a database or a technology",
   "altro.c4g.add.close": "Close",
@@ -52,11 +63,13 @@ export default {
   "altro.c4g.tech.help": "Databases are the technologies with the category “database”: they appear as a separate box.",
   "altro.c4g.tech.submit": "Add to the application",
   "altro.c4g.tech.done": "Technology added: the diagram has been recalculated.",
-  "altro.c4g.tech.empty": "The technology catalog is empty. Create the technology first (for example a database, with the category “database”).",
+  "altro.c4g.tech.empty":
+    "The technology catalog is empty. Create the technology first (for example a database, with the category “database”).",
   "altro.c4g.tech.allUsed": "Every technology in the catalog is already assigned to this application.",
   "altro.c4g.tech.goCatalog": "Open the technology catalog",
   "altro.c4g.gen.title": "Generate from an application or an asset",
-  "altro.c4g.gen.intro": "Regia works the diagram out from the catalog and keeps it up to date. If it already exists, that one opens.",
+  "altro.c4g.gen.intro":
+    "Regia works the diagram out from the catalog and keeps it up to date. If it already exists, that one opens.",
   "altro.c4g.gen.element": "Application or asset",
   "altro.c4g.gen.elementPh": "choose: name, key or code",
   "altro.c4g.gen.level": "Level",

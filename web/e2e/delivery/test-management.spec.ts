@@ -39,16 +39,27 @@ test("nuovo caso, passi salvati in una versione nuova, copertura sulla story", a
   await steps.getByLabel("Azione").nth(1).fill("Inserisci un IBAN tedesco");
   await steps.getByLabel("Risultato atteso").nth(1).fill("Il bonifico è accettato");
   await steps.getByRole("button", { name: "Salva i passi" }).click();
-  await expect.poll(async () => (await call(page.request, "GET", `/api/v1/testing/cases/${key}`)).steps_version, { timeout: 15000 }).toBe(2);
+  await expect
+    .poll(async () => (await call(page.request, "GET", `/api/v1/testing/cases/${key}`)).steps_version, {
+      timeout: 15000,
+    })
+    .toBe(2);
   const c = await call(page.request, "GET", `/api/v1/testing/cases/${key}`);
   expect(c.step_list).toHaveLength(2);
   expect(c.preconditions).toBe("Cliente con conto attivo");
 
   // Collegato a una story, il caso compare nella sua scheda «Test».
-  const story = await call(page.request, "POST", "/api/v1/work/spaces/WEB/items", { type: "story", title: uniq("Bonifici esteri") });
+  const story = await call(page.request, "POST", "/api/v1/work/spaces/WEB/items", {
+    type: "story",
+    title: uniq("Bonifici esteri"),
+  });
   await call(page.request, "POST", `/api/v1/testing/cases/${key}/verifies`, { target: story.key });
   await page.goto(`/e/${story.key}`);
-  await page.getByRole("tab", { name: "Test" }).or(page.getByRole("button", { name: "Test", exact: true })).first().click();
+  await page
+    .getByRole("tab", { name: "Test" })
+    .or(page.getByRole("button", { name: "Test", exact: true }))
+    .first()
+    .click();
   await expect(page.getByRole("region", { name: "Test" }).getByText(title)).toBeVisible();
 });
 
@@ -61,7 +72,12 @@ test("a 375 px: piano dei test e pagina del caso senza scorrimento orizzontale",
   await expectNoHorizontalScroll(page);
   const plan = await call(page.request, "GET", "/api/v1/testing/plan?space=WEB");
   await page.goto(`/e/${plan.items[0].key}`);
-  await expect(page.getByRole("region", { name: "Passi" }).or(page.getByRole("form", { name: "Passi" })).first()).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Passi" })
+      .or(page.getByRole("form", { name: "Passi" }))
+      .first(),
+  ).toBeVisible();
   await expectNoHorizontalScroll(page);
 });
 
@@ -76,7 +92,12 @@ test("ciclo: casi pianificati, esecuzione passo per passo, bug dal passo fallito
       { action: "Cerca per numero", expected: "Compare il contratto", data: "C-2026-001" },
     ],
   });
-  const cy = await call(page.request, "POST", "/api/v1/testing/cycles", { name: uniq("Ciclo e2e"), application: "WEB-AR", version: "3.2.1", environment: "collaudo" });
+  const cy = await call(page.request, "POST", "/api/v1/testing/cycles", {
+    name: uniq("Ciclo e2e"),
+    application: "WEB-AR",
+    version: "3.2.1",
+    environment: "collaudo",
+  });
   await call(page.request, "POST", `/api/v1/testing/cycles/${cy.id}/items`, { cases: [c.key] });
 
   await page.goto("/test/cicli");

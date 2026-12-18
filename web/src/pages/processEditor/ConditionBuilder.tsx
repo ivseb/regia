@@ -17,12 +17,42 @@ import { tr } from "../../i18n/core";
 // in «avanzato». Genera il testo del linguaggio di condizioni (sdlc.md §10).
 
 const SOURCES: { key: FactInfo["source"]; label: string }[] = [
-  { key: "domanda", get label() { return tr("configurazione.conditionBuilder.source.domanda"); } },
-  { key: "base", get label() { return tr("configurazione.conditionBuilder.source.base"); } },
-  { key: "modulo", get label() { return tr("configurazione.conditionBuilder.source.modulo"); } },
-  { key: "campo", get label() { return tr("configurazione.conditionBuilder.source.campo"); } },
-  { key: "ruolo", get label() { return tr("configurazione.conditionBuilder.source.ruolo"); } },
-  { key: "elemento", get label() { return tr("configurazione.conditionBuilder.source.elemento"); } },
+  {
+    key: "domanda",
+    get label() {
+      return tr("configurazione.conditionBuilder.source.domanda");
+    },
+  },
+  {
+    key: "base",
+    get label() {
+      return tr("configurazione.conditionBuilder.source.base");
+    },
+  },
+  {
+    key: "modulo",
+    get label() {
+      return tr("configurazione.conditionBuilder.source.modulo");
+    },
+  },
+  {
+    key: "campo",
+    get label() {
+      return tr("configurazione.conditionBuilder.source.campo");
+    },
+  },
+  {
+    key: "ruolo",
+    get label() {
+      return tr("configurazione.conditionBuilder.source.ruolo");
+    },
+  },
+  {
+    key: "elemento",
+    get label() {
+      return tr("configurazione.conditionBuilder.source.elemento");
+    },
+  },
 ];
 
 const opsFor = (kind: string | undefined): Op[] => {
@@ -64,7 +94,11 @@ type Props = {
  * I valori scritti a mano che il dato non può avere (K23): la riga non sarà mai vera e chi configura non se ne
  * accorge, perché si salva e si pubblica lo stesso. Solo per i dati con un elenco di valori noto.
  */
-export function unknownValues(groups: CondGroups, facts: FactInfo[], extra?: Record<string, string[]>): { fact: string; value: string; known: string[] }[] {
+export function unknownValues(
+  groups: CondGroups,
+  facts: FactInfo[],
+  extra?: Record<string, string[]>,
+): { fact: string; value: string; known: string[] }[] {
   const out: { fact: string; value: string; known: string[] }[] = [];
   for (const g of groups)
     for (const r of g) {
@@ -74,12 +108,25 @@ export function unknownValues(groups: CondGroups, facts: FactInfo[], extra?: Rec
       const known = [...(info?.values ?? []), ...(extra?.[r.fact] ?? [])];
       if (known.length === 0) continue;
       const low = new Set(known.map((k) => k.toLowerCase()));
-      for (const v of r.values) if (v.trim() && !low.has(v.trim().toLowerCase())) out.push({ fact: r.fact, value: v.trim(), known });
+      for (const v of r.values)
+        if (v.trim() && !low.has(v.trim().toLowerCase())) out.push({ fact: r.fact, value: v.trim(), known });
     }
   return out;
 }
 
-export function ConditionBuilder({ value, onChange, facts: factsProp, type, count, empty = tr("configurazione.conditionBuilder.alwaysTrue"), emptyNote, sample, extraValues, label = tr("configurazione.common.condizione"), noun }: Props) {
+export function ConditionBuilder({
+  value,
+  onChange,
+  facts: factsProp,
+  type,
+  count,
+  empty = tr("configurazione.conditionBuilder.alwaysTrue"),
+  emptyNote,
+  sample,
+  extraValues,
+  label = tr("configurazione.common.condizione"),
+  noun,
+}: Props) {
   const t = useT();
   const loaded = useTypeFacts(factsProp ? undefined : type);
   const facts = factsProp ?? loaded.facts;
@@ -108,7 +155,8 @@ export function ConditionBuilder({ value, onChange, facts: factsProp, type, coun
     emitted.current = s;
     onChange(s);
   };
-  const setRow = (gi: number, i: number, r: Partial<CondRow>) => emit(groups.map((g, a) => (a === gi ? g.map((x, b) => (b === i ? { ...x, ...r } : x)) : g)));
+  const setRow = (gi: number, i: number, r: Partial<CondRow>) =>
+    emit(groups.map((g, a) => (a === gi ? g.map((x, b) => (b === i ? { ...x, ...r } : x)) : g)));
   const factOf = (key: string) => facts.find((f) => f.key === key);
   const error = text ? conditionError(value) : null;
   const names = useMemo(() => Object.fromEntries(facts.map((f) => [f.key, f.name || humanFact(f.key)])), [facts]);
@@ -128,7 +176,9 @@ export function ConditionBuilder({ value, onChange, facts: factsProp, type, coun
           type="button"
           className="text-[12px] text-accent hover:underline disabled:text-muted disabled:no-underline"
           disabled={text && toGroups(value) === null}
-          title={text && toGroups(value) === null ? t("configurazione.conditionBuilder.laCondizioneETroppo") : undefined}
+          title={
+            text && toGroups(value) === null ? t("configurazione.conditionBuilder.laCondizioneETroppo") : undefined
+          }
           onClick={() => {
             if (text) {
               const g = toGroups(value);
@@ -137,7 +187,9 @@ export function ConditionBuilder({ value, onChange, facts: factsProp, type, coun
             setText(!text);
           }}
         >
-          {text ? t("configurazione.conditionBuilder.usaIlCostruttore") : t("configurazione.conditionBuilder.scriviComeTesto")}
+          {text
+            ? t("configurazione.conditionBuilder.usaIlCostruttore")
+            : t("configurazione.conditionBuilder.scriviComeTesto")}
         </button>
       </div>
 
@@ -159,12 +211,21 @@ export function ConditionBuilder({ value, onChange, facts: factsProp, type, coun
             {groups.map((g, gi) => (
               <li key={gi} className="flex flex-col gap-1.5">
                 {gi > 0 && <span className="label text-muted">{t("casa.cond.or")}</span>}
-                <div className={many ? "flex flex-col border border-hair px-2.5" : "flex flex-col"} role={many ? "group" : undefined} aria-label={many ? t("casa.cond.groupN", { n: gi + 1 }) : undefined}>
+                <div
+                  className={many ? "flex flex-col border border-hair px-2.5" : "flex flex-col"}
+                  role={many ? "group" : undefined}
+                  aria-label={many ? t("casa.cond.groupN", { n: gi + 1 }) : undefined}
+                >
                   {g.length > 0 && (
                     <ul className="m-0 flex list-none flex-col gap-0 p-0">
                       {g.map((r, i) => (
-                        <li key={i} className={`flex flex-col gap-1.5 border-b border-hair py-2 ${!many && i === 0 ? "border-t" : ""} last:border-b-0 ${many ? "" : "last:border-b"}`}>
-                          {i > 0 && <span className="label text-muted">{t("configurazione.conditionBuilder.and")}</span>}
+                        <li
+                          key={i}
+                          className={`flex flex-col gap-1.5 border-b border-hair py-2 ${!many && i === 0 ? "border-t" : ""} last:border-b-0 ${many ? "" : "last:border-b"}`}
+                        >
+                          {i > 0 && (
+                            <span className="label text-muted">{t("configurazione.conditionBuilder.and")}</span>
+                          )}
                           <Row
                             row={r}
                             fact={factOf(r.fact)}
@@ -173,7 +234,9 @@ export function ConditionBuilder({ value, onChange, facts: factsProp, type, coun
                             extra={extraValues?.[r.fact]}
                             onChange={(x) => setRow(gi, i, x)}
                             onRemove={() => {
-                              const next = groups.map((gg, a) => (a === gi ? gg.filter((_, b) => b !== i) : gg)).filter((gg, a) => gg.length > 0 || groups.length === 1 || a !== gi);
+                              const next = groups
+                                .map((gg, a) => (a === gi ? gg.filter((_, b) => b !== i) : gg))
+                                .filter((gg, a) => gg.length > 0 || groups.length === 1 || a !== gi);
                               emit(next.length ? next : [[]]);
                             }}
                           />
@@ -182,11 +245,19 @@ export function ConditionBuilder({ value, onChange, facts: factsProp, type, coun
                     </ul>
                   )}
                   <div className="flex flex-wrap items-baseline justify-between gap-2 py-1.5">
-                    <button type="button" className="text-[12.5px] font-semibold text-accent hover:underline" onClick={() => emit(groups.map((gg, a) => (a === gi ? [...gg, newRow()] : gg)))}>
+                    <button
+                      type="button"
+                      className="text-[12.5px] font-semibold text-accent hover:underline"
+                      onClick={() => emit(groups.map((gg, a) => (a === gi ? [...gg, newRow()] : gg)))}
+                    >
                       {t("configurazione.conditionBuilder.aggiungiUnaRiga")}
                     </button>
                     {many && (
-                      <button type="button" className="text-[12px] text-muted underline hover:text-danger" onClick={() => emit(groups.filter((_, a) => a !== gi))}>
+                      <button
+                        type="button"
+                        className="text-[12px] text-muted underline hover:text-danger"
+                        onClick={() => emit(groups.filter((_, a) => a !== gi))}
+                      >
                         {t("casa.cond.removeGroup")}
                       </button>
                     )}
@@ -198,10 +269,16 @@ export function ConditionBuilder({ value, onChange, facts: factsProp, type, coun
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <label className="inline-flex items-center gap-1.5 text-[12px] text-muted">
               <input type="checkbox" checked={advanced} onChange={(e) => setAdvanced(e.target.checked)} />
-              {hidden > 0 ? t("configurazione.conditionBuilder.advancedHidden", { count: hidden }) : t("configurazione.conditionBuilder.advanced")}
+              {hidden > 0
+                ? t("configurazione.conditionBuilder.advancedHidden", { count: hidden })
+                : t("configurazione.conditionBuilder.advanced")}
             </label>
             {completeRows(groups) > 0 && groups.every((g) => g.length > 0) && (
-              <button type="button" className="text-[12.5px] font-semibold text-accent hover:underline" onClick={() => emit([...groups, [newRow()]])}>
+              <button
+                type="button"
+                className="text-[12.5px] font-semibold text-accent hover:underline"
+                onClick={() => emit([...groups, [newRow()]])}
+              >
                 {t("casa.cond.addGroup")}
               </button>
             )}
@@ -212,7 +289,11 @@ export function ConditionBuilder({ value, onChange, facts: factsProp, type, coun
       {!text &&
         unknownValues(groups, facts, extraValues).map((u) => (
           <p key={u.fact + u.value} className="m-0 text-[12.5px] text-danger" role="alert" data-testid="cond-mai-vera">
-            {t("configurazione.conditionBuilder.valoreSconosciuto", { value: u.value, name: names[u.fact] ?? u.fact, values: u.known.join(", ") })}
+            {t("configurazione.conditionBuilder.valoreSconosciuto", {
+              value: u.value,
+              name: names[u.fact] ?? u.fact,
+              values: u.known.join(", "),
+            })}
           </p>
         ))}
       {value.trim() ? (
@@ -222,14 +303,21 @@ export function ConditionBuilder({ value, onChange, facts: factsProp, type, coun
           </p>
         )
       ) : (
-        <p className="m-0 text-[12px] text-muted">{emptyNote ?? t("configurazione.conditionBuilder.noCondition", { empty })}</p>
+        <p className="m-0 text-[12px] text-muted">
+          {emptyNote ?? t("configurazione.conditionBuilder.noCondition", { empty })}
+        </p>
       )}
       {(advanced || text) && value.trim() && (
         <p className="m-0 text-[12px] text-muted">
-          <Trans k="configurazione.conditionBuilder.textOf" slots={{ value: <code className="font-mono text-fg">{value}</code> }} />
+          <Trans
+            k="configurazione.conditionBuilder.textOf"
+            slots={{ value: <code className="font-mono text-fg">{value}</code> }}
+          />
         </p>
       )}
-      {error && <p className="m-0 text-[12.5px] text-danger">{t("configurazione.conditionBuilder.invalid", { error })}</p>}
+      {error && (
+        <p className="m-0 text-[12.5px] text-danger">{t("configurazione.conditionBuilder.invalid", { error })}</p>
+      )}
       {!error && <Count condition={value} type={type} count={count} noun={noun} />}
       {value.trim() && !error && <Tester condition={value} sample={sampleKey} />}
     </div>
@@ -237,7 +325,17 @@ export function ConditionBuilder({ value, onChange, facts: factsProp, type, coun
 }
 
 /** «Oggi lo soddisfano 5 elementi su 40: DEM-1 …», sempre visibile e aggiornato mentre si scrive. */
-function Count({ condition, type, count, noun }: { condition: string; type?: string; count?: (c: string) => Promise<CondCount>; noun?: string }) {
+function Count({
+  condition,
+  type,
+  count,
+  noun,
+}: {
+  condition: string;
+  type?: string;
+  count?: (c: string) => Promise<CondCount>;
+  noun?: string;
+}) {
   const t = useT();
   const wanted = useDebounced(condition.trim());
   const active = !!count || type !== undefined;
@@ -249,7 +347,12 @@ function Count({ condition, type, count, noun }: { condition: string; type?: str
     placeholderData: (prev) => prev,
   });
   if (!active) return null;
-  if (r.isError || !r.data) return <p className="m-0 text-[12.5px] text-muted" data-testid="cond-conteggio">{r.isError ? t("casa.cond.countFailed") : t("casa.cond.counting")}</p>;
+  if (r.isError || !r.data)
+    return (
+      <p className="m-0 text-[12.5px] text-muted" data-testid="cond-conteggio">
+        {r.isError ? t("casa.cond.countFailed") : t("casa.cond.counting")}
+      </p>
+    );
   const d = r.data;
   if (!d.ok) return null;
   const word = noun ?? t("casa.cond.items");
@@ -257,7 +360,12 @@ function Count({ condition, type, count, noun }: { condition: string; type?: str
     <p className="m-0 text-[12.5px]" data-testid="cond-conteggio" aria-live="polite">
       <span className="font-semibold">{t("casa.cond.today", { matched: d.matched, total: d.total, noun: word })}</span>
       {d.truncated && <span className="text-muted"> {t("casa.cond.truncated")}</span>}
-      {d.items.length > 0 && d.matched > 0 && <span className="text-muted"> {t("casa.cond.examples", { list: d.items.map((i) => (i.key ? `${i.key} ${i.title}` : i.title)).join(" · ") })}</span>}
+      {d.items.length > 0 && d.matched > 0 && (
+        <span className="text-muted">
+          {" "}
+          {t("casa.cond.examples", { list: d.items.map((i) => (i.key ? `${i.key} ${i.title}` : i.title)).join(" · ") })}
+        </span>
+      )}
     </p>
   );
 }
@@ -314,12 +422,23 @@ function Row({
             ) : null;
           })}
         </Select>
-        <button type="button" className="btn px-2.5 py-1" aria-label={t("configurazione.conditionBuilder.togliLaRiga")} title={t("configurazione.conditionBuilder.togliLaRiga")} onClick={onRemove}>
+        <button
+          type="button"
+          className="btn px-2.5 py-1"
+          aria-label={t("configurazione.conditionBuilder.togliLaRiga")}
+          title={t("configurazione.conditionBuilder.togliLaRiga")}
+          onClick={onRemove}
+        >
           ×
         </button>
       </div>
       <div className="flex flex-wrap items-start gap-1.5">
-        <Select aria-label={t("configurazione.conditionBuilder.operatore")} className="field w-auto py-1.5" value={row.op} onChange={(e) => onChange({ op: e.target.value as Op, values: [] })}>
+        <Select
+          aria-label={t("configurazione.conditionBuilder.operatore")}
+          className="field w-auto py-1.5"
+          value={row.op}
+          onChange={(e) => onChange({ op: e.target.value as Op, values: [] })}
+        >
           {ops.map((o) => (
             <option key={o} value={o}>
               {OPS.find((x) => x.op === o)?.label}
@@ -340,8 +459,15 @@ function Row({
           </Select>
         )}
         {need === 1 && other !== null && (
-          <Select aria-label={t("regole.cond.altroDato")} className="field min-w-0 flex-1 py-1.5" value={other} onChange={(e) => onChange({ values: [refText(e.target.value)] })}>
-            {!candidates.some((f) => f.key === other) && <option value={other}>{facts.find((f) => f.key === other)?.name ?? humanFact(other)}</option>}
+          <Select
+            aria-label={t("regole.cond.altroDato")}
+            className="field min-w-0 flex-1 py-1.5"
+            value={other}
+            onChange={(e) => onChange({ values: [refText(e.target.value)] })}
+          >
+            {!candidates.some((f) => f.key === other) && (
+              <option value={other}>{facts.find((f) => f.key === other)?.name ?? humanFact(other)}</option>
+            )}
             {candidates.map((f) => (
               <option key={f.key} value={f.key}>
                 {advanced && f.name !== f.key ? `${f.name} · ${f.key}` : f.name}
@@ -355,21 +481,37 @@ function Row({
             className="field w-40 py-1.5 font-mono text-[12.5px]"
             type={fact?.kind === "date" ? "date" : "text"}
             inputMode={fact?.kind === "number" ? "decimal" : undefined}
-            placeholder={fact?.kind === t("configurazione.conditionBuilder.date") ? "AAAA-MM-GG" : fact?.example ?? "50000"}
+            placeholder={
+              fact?.kind === t("configurazione.conditionBuilder.date") ? "AAAA-MM-GG" : (fact?.example ?? "50000")
+            }
             value={row.values[0] ?? ""}
             onChange={(e) => onChange({ values: [e.target.value] })}
           />
         )}
         {need === 1 && compare && <Spiega>{t("regole.cond.aiuto")}</Spiega>}
-        {need === "n" && <Values values={row.values} suggestions={suggestions} onChange={(values) => onChange({ values })} />}
+        {need === "n" && (
+          <Values values={row.values} suggestions={suggestions} onChange={(values) => onChange({ values })} />
+        )}
       </div>
-      {fact?.example && <span className="text-[11.5px] text-muted">{t("configurazione.conditionBuilder.example", { example: fact.example })}</span>}
+      {fact?.example && (
+        <span className="text-[11.5px] text-muted">
+          {t("configurazione.conditionBuilder.example", { example: fact.example })}
+        </span>
+      )}
     </div>
   );
 }
 
 /** Valori di "è" / "non è": quelli scelti, più i suggeriti da aggiungere con un clic. */
-function Values({ values, suggestions, onChange }: { values: string[]; suggestions: string[]; onChange: (v: string[]) => void }) {
+function Values({
+  values,
+  suggestions,
+  onChange,
+}: {
+  values: string[];
+  suggestions: string[];
+  onChange: (v: string[]) => void;
+}) {
   const t = useT();
   const [draft, setDraft] = useState("");
   const listId = useId();
@@ -383,9 +525,17 @@ function Values({ values, suggestions, onChange }: { values: string[]; suggestio
     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
       <div className="flex flex-wrap gap-1">
         {values.map((v) => (
-          <span key={v} className="inline-flex min-w-0 max-w-full items-center gap-1 border border-rule px-1.5 py-0.5 text-[12.5px]">
+          <span
+            key={v}
+            className="inline-flex min-w-0 max-w-full items-center gap-1 border border-rule px-1.5 py-0.5 text-[12.5px]"
+          >
             <span className="min-w-0 [overflow-wrap:anywhere]">{v}</span>
-            <button type="button" className="touch-44 shrink-0 text-muted hover:text-danger" aria-label={t("configurazione.common.removeNamed", { name: v })} onClick={() => onChange(values.filter((x) => x !== v))}>
+            <button
+              type="button"
+              className="touch-44 shrink-0 text-muted hover:text-danger"
+              aria-label={t("configurazione.common.removeNamed", { name: v })}
+              onClick={() => onChange(values.filter((x) => x !== v))}
+            >
               ×
             </button>
           </span>
@@ -395,7 +545,9 @@ function Values({ values, suggestions, onChange }: { values: string[]; suggestio
           className="field w-32 flex-1 py-1 text-[12.5px]"
           list={listId}
           value={draft}
-          placeholder={values.length ? t("configurazione.conditionBuilder.altroValore") : t("configurazione.common.valore")}
+          placeholder={
+            values.length ? t("configurazione.conditionBuilder.altroValore") : t("configurazione.common.valore")
+          }
           onChange={(e) => {
             if (e.target.value.endsWith(",")) add(e.target.value.slice(0, -1));
             else setDraft(e.target.value);
@@ -462,7 +614,12 @@ function Tester({ condition, sample }: { condition: string; sample?: string }) {
             }
           }}
         />
-        <button type="button" className="btn px-2.5 py-1" disabled={!el.trim() || check.isPending} onClick={() => check.mutate()}>
+        <button
+          type="button"
+          className="btn px-2.5 py-1"
+          disabled={!el.trim() || check.isPending}
+          onClick={() => check.mutate()}
+        >
           {t("configurazione.common.prova")}
         </button>
       </div>
@@ -471,7 +628,9 @@ function Tester({ condition, sample }: { condition: string; sample?: string }) {
       {r?.result !== undefined && (
         <p className="m-0 text-[12.5px]">
           Su <span className="font-mono">{el.toUpperCase()}</span> è{" "}
-          <span className={`font-semibold ${r.result ? "text-ok" : "text-danger"}`}>{r.result ? t("configurazione.processes.true") : t("configurazione.processes.false")}</span>
+          <span className={`font-semibold ${r.result ? "text-ok" : "text-danger"}`}>
+            {r.result ? t("configurazione.processes.true") : t("configurazione.processes.false")}
+          </span>
         </p>
       )}
       {used.length > 0 && (
@@ -479,7 +638,13 @@ function Tester({ condition, sample }: { condition: string; sample?: string }) {
           {used.map(([k, v]) => (
             <div key={k} className="contents">
               <dt className="font-mono text-muted">{k}</dt>
-              <dd className="m-0">{v.length ? v.map(String).join(", ") : <span className="text-muted">{t("configurazione.common.assente")}</span>}</dd>
+              <dd className="m-0">
+                {v.length ? (
+                  v.map(String).join(", ")
+                ) : (
+                  <span className="text-muted">{t("configurazione.common.assente")}</span>
+                )}
+              </dd>
             </div>
           ))}
         </dl>

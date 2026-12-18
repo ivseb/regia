@@ -65,35 +65,68 @@ export function CreateAssistant({
   const assets = onLinks ? (res?.links ?? []) : [];
   const empty = res && res.duplicates.length + all.length + assets.length === 0;
   // Dopo il salvataggio l'analisi all'invio propone anche gli impatti (architettura accesa).
-  const afterSave = type === "business_request" && !!onLinks && !!st.submit_analysis && !!st.features?.impatti && moduleOn(me.data, "architecture");
+  const afterSave =
+    type === "business_request" &&
+    !!onLinks &&
+    !!st.submit_analysis &&
+    !!st.features?.impatti &&
+    moduleOn(me.data, "architecture");
   return (
-    <section aria-labelledby="assistente-creazione" className="flex min-w-0 flex-col gap-3 border border-hair bg-side p-3 md:col-span-2" data-testid="assistente-creazione">
+    <section
+      aria-labelledby="assistente-creazione"
+      className="flex min-w-0 flex-col gap-3 border border-hair bg-side p-3 md:col-span-2"
+      data-testid="assistente-creazione"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="assistente-creazione" className="label m-0">
           <AiMark busy={run.isPending} /> {t("ai.triage.title")}
         </h2>
-        <button type="button" className="btn touch-44" disabled={blocked || run.isPending || title.trim().length < 3} onClick={() => run.mutate()}>
+        <button
+          type="button"
+          className="btn touch-44"
+          disabled={blocked || run.isPending || title.trim().length < 3}
+          onClick={() => run.mutate()}
+        >
           {run.isPending ? t("ai.card.working") : onAccept ? t("ai.triage.run") : t("ai.triage.runDuplicates")}
         </button>
       </div>
-      <p className="m-0 text-[12.5px] text-muted">{blocked
+      <p className="m-0 text-[12.5px] text-muted">
+        {blocked
           ? t("ai.panel.budgetBlocked")
           : !onAccept
             ? t("ai.triage.helpDuplicates")
             : type === "business_request"
               ? t("ai.triage.help")
-              : t("ai.triage.helpOther")}</p>
-      {afterSave && <p className="m-0 text-[12.5px] text-muted" data-testid="dopo-il-salvataggio">{t("ai.triage.afterSave")}</p>}
+              : t("ai.triage.helpOther")}
+      </p>
+      {afterSave && (
+        <p className="m-0 text-[12.5px] text-muted" data-testid="dopo-il-salvataggio">
+          {t("ai.triage.afterSave")}
+        </p>
+      )}
       <ErrorNote error={run.error} />
       <div aria-live="polite" className="flex min-w-0 flex-col gap-3">
-        {empty && <p className="m-0" role="status">{t("ai.triage.none", { count: res.candidates })}</p>}
+        {empty && (
+          <p className="m-0" role="status">
+            {t("ai.triage.none", { count: res.candidates })}
+          </p>
+        )}
         {res && res.duplicates.length > 0 && (
           <div className="flex flex-col gap-1">
             <span className="label">{t("ai.triage.duplicates")}</span>
-            <ul className="m-0 flex list-none flex-col p-0" aria-label={t("ai.triage.duplicates")} data-testid="duplicati">
+            <ul
+              className="m-0 flex list-none flex-col p-0"
+              aria-label={t("ai.triage.duplicates")}
+              data-testid="duplicati"
+            >
               {res.duplicates.map((d) => (
                 <li key={d.id} className="flex flex-wrap items-baseline gap-x-2 border-b border-hair py-1.5">
-                  <a href={`/e/${encodeURIComponent(d.key)}`} target="_blank" rel="noopener" className="touch-44 inline-flex items-center font-mono font-semibold">
+                  <a
+                    href={`/e/${encodeURIComponent(d.key)}`}
+                    target="_blank"
+                    rel="noopener"
+                    className="touch-44 inline-flex items-center font-mono font-semibold"
+                  >
                     {d.key}
                   </a>
                   <span className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">
@@ -150,7 +183,11 @@ export function CreateAssistant({
         {fields.length > 0 && (
           <div className="flex flex-col gap-1">
             <span className="label">{t("ai.triage.fields")}</span>
-            <ul className="m-0 flex list-none flex-col p-0" aria-label={t("ai.triage.fields")} data-testid="campi-proposti">
+            <ul
+              className="m-0 flex list-none flex-col p-0"
+              aria-label={t("ai.triage.fields")}
+              data-testid="campi-proposti"
+            >
               {fields.map((f) => {
                 const on = accepted.includes(f.key);
                 return (
@@ -194,14 +231,17 @@ export function CreateAssistant({
                   onChange={(e) => onLinks?.(e.target.checked ? [...links, l.key] : links.filter((k) => k !== l.key))}
                 />
                 <span className="min-w-0 [overflow-wrap:anywhere]">
-                  <span className="font-mono">{l.key}</span> {l.title} <span className="text-[12.5px] text-muted">· {l.reason}</span>
+                  <span className="font-mono">{l.key}</span> {l.title}{" "}
+                  <span className="text-[12.5px] text-muted">· {l.reason}</span>
                 </span>
               </label>
             ))}
             <span className="text-[12px] text-muted">{t("ai.triage.linksHelp")}</span>
           </fieldset>
         )}
-        {res && (res.unverified ?? 0) > 0 && <p className="m-0 text-[12.5px] text-muted">{t("ai.card.unverified", { count: res.unverified ?? 0 })}</p>}
+        {res && (res.unverified ?? 0) > 0 && (
+          <p className="m-0 text-[12.5px] text-muted">{t("ai.card.unverified", { count: res.unverified ?? 0 })}</p>
+        )}
       </div>
     </section>
   );

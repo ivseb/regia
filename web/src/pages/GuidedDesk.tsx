@@ -28,7 +28,13 @@ type Draft = {
   entry?: string;
   answers: Partial<Record<Field, string>>;
   people: { id: string; name: string }[];
-  recent: { revision: number; author: string; at: string; field: Field | "invite" | "revoke" | "publish" | "portal"; text: string }[];
+  recent: {
+    revision: number;
+    author: string;
+    at: string;
+    field: Field | "invite" | "revoke" | "publish" | "portal";
+    text: string;
+  }[];
   advice: {
     scenario?: "channels" | "transfer" | "continuity";
     focus: "tax" | "commission" | "payment" | "claims" | "digital" | "data" | "general";
@@ -39,7 +45,12 @@ type Draft = {
     matches?: { app: string; code: string; key: string; capability: string; recorded: boolean; via?: string }[];
   };
 };
-type Edit = { field: Field | "invite" | "revoke" | "publish" | "delete"; text?: string; title?: string; entry?: string };
+type Edit = {
+  field: Field | "invite" | "revoke" | "publish" | "delete";
+  text?: string;
+  title?: string;
+  entry?: string;
+};
 type T = ReturnType<typeof useT>;
 const fields = (d: Draft) => (d.stage === "idea" ? standard : detailed);
 function question(t: T, d: Draft, k: Point) {
@@ -219,7 +230,12 @@ export default function GuidedDesk({
               <>
                 <label>
                   {t("guidaidea.ref")}
-                  <input className="field mt-1 w-full" maxLength={60} value={request} onChange={(e) => setRequest(e.target.value)} />
+                  <input
+                    className="field mt-1 w-full"
+                    maxLength={60}
+                    value={request}
+                    onChange={(e) => setRequest(e.target.value)}
+                  />
                 </label>
                 <button
                   className="btn btn-primary self-start"
@@ -271,8 +287,8 @@ export default function GuidedDesk({
                   }}
                 >
                   <span>
-                    {t(x.published ? "guidaidea.sent" : x.stage === "idea" ? "guidaidea.request" : "guidaidea.demand")} ·{" "}
-                    {new Date(x.at).toLocaleDateString()}
+                    {t(x.published ? "guidaidea.sent" : x.stage === "idea" ? "guidaidea.request" : "guidaidea.demand")}{" "}
+                    · {new Date(x.at).toLocaleDateString()}
                   </span>
                   <strong>{x.title}</strong>
                   <span>{x.owner} →</span>
@@ -333,7 +349,8 @@ function Editor({
   const owner = d.owner === me?.member_id || me?.permissions.includes("*");
   const internal = me?.permissions.some((p) => ["*", "element.read"].includes(p));
   const portal =
-    (portalEntry !== undefined || !me?.permissions.some((p) => ["*", "element.write"].includes(p))) && d.owner === me?.member_id;
+    (portalEntry !== undefined || !me?.permissions.some((p) => ["*", "element.write"].includes(p))) &&
+    d.owner === me?.member_id;
   const entries = useQuery({ queryKey: ["portal"], queryFn: reportApi.portal, enabled: portal });
   const choices = entries.data?.entries.filter((x) => x.type === "business_request") ?? [];
   const [choice, choose] = useState(portalEntry ?? "");
@@ -394,7 +411,9 @@ function Editor({
       if (error instanceof ApiError && error.code === "ai.provider_billing") void status.refetch();
     },
   });
-  const billing = status.data?.billing_paused?.bozze || (suggest.error instanceof ApiError && suggest.error.code === "ai.provider_billing");
+  const billing =
+    status.data?.billing_paused?.bozze ||
+    (suggest.error instanceof ApiError && suggest.error.code === "ai.provider_billing");
   const busy = save.isPending || suggest.isPending;
   const stale = !!((edit && edit.revision !== d.revision) || (review && review.revision !== d.revision));
   const conflict = save.error instanceof ApiError && save.error.status === 409;
@@ -422,7 +441,9 @@ function Editor({
   };
   const official = !!(d.published || d.portal);
   const original = d.answers.summary ? (["summary", ...seq.slice(1)] as Field[]) : [...seq];
-  const finalText = official ? d.recent.find((row) => row.field === "publish" || row.field === "portal")?.text : undefined;
+  const finalText = official
+    ? d.recent.find((row) => row.field === "publish" || row.field === "portal")?.text
+    : undefined;
   const textOut = title + "\n\n" + (finalText || body);
   const typed = (k: Field) => (!official && edit?.field === k && edit.text.trim() ? edit.text : d.answers[k]);
   const download = useMutation({
@@ -544,7 +565,12 @@ function Editor({
                 className="btn btn-primary"
                 disabled={busy || stale || (portal && !entry) || !review.title.trim() || !review.text.trim()}
                 onClick={() =>
-                  save.mutate({ field: "publish", entry: portal ? entry : undefined, title: review.title, text: review.text })
+                  save.mutate({
+                    field: "publish",
+                    entry: portal ? entry : undefined,
+                    title: review.title,
+                    text: review.text,
+                  })
                 }
               >
                 {t(portal ? "guidaidea.portalTransfer" : "guidaidea.confirm")}
@@ -599,7 +625,9 @@ function Editor({
                 {d.advice.multi &&
                   ["scope", "example", "boundary"].includes(field) &&
                   !(field === "scope" && d.advice.scenario === "channels") &&
-                  !(field === "example" && d.advice.scenario === "transfer") && <p className="text-muted">{t("guidaidea.cross")}</p>}
+                  !(field === "example" && d.advice.scenario === "transfer") && (
+                    <p className="text-muted">{t("guidaidea.cross")}</p>
+                  )}
                 <textarea
                   key={field}
                   ref={box}
@@ -663,7 +691,12 @@ function Editor({
                       />
                       {t("guidaidea.consent")}
                     </label>
-                    <button type="button" className="btn mt-2" disabled={!consent || busy || unsaved} onClick={() => suggest.mutate()}>
+                    <button
+                      type="button"
+                      className="btn mt-2"
+                      disabled={!consent || busy || unsaved}
+                      onClick={() => suggest.mutate()}
+                    >
                       {t("guidaidea.send")}
                     </button>
                   </>
@@ -734,7 +767,11 @@ function Editor({
         ) : (
           <ErrorNote error={save.error} />
         )}
-        <button type="button" className="gd-link gd-phone" onClick={() => document.getElementById("guided-preview")?.scrollIntoView()}>
+        <button
+          type="button"
+          className="gd-link gd-phone"
+          onClick={() => document.getElementById("guided-preview")?.scrollIntoView()}
+        >
           {t("guidaidea.preview")} ↓
         </button>
         <People d={d} owner={!!owner} busy={busy || unsaved} save={save.mutate} />
@@ -787,7 +824,9 @@ function Editor({
                 onClick={() => select(k)}
               >
                 <b>{t(`guidaidea.label.${k}`)}</b>
-                <span className={typed(k) ? "whitespace-pre-wrap" : "text-muted italic"}>{typed(k) || t("guidaidea.note")}</span>
+                <span className={typed(k) ? "whitespace-pre-wrap" : "text-muted italic"}>
+                  {typed(k) || t("guidaidea.note")}
+                </span>
               </button>
             ))
           )}
@@ -840,7 +879,9 @@ function Editor({
                 </b>
                 <br />
                 {m.capability && m.capability + " · "}
-                {m.via ? t("guidaidea.via", { code: m.via }) : t(m.recorded ? "guidaidea.known" : "guidaidea.candidate")}
+                {m.via
+                  ? t("guidaidea.via", { code: m.via })
+                  : t(m.recorded ? "guidaidea.known" : "guidaidea.candidate")}
               </div>
             ))}
             <strong>{t("guidaidea.workflow")}</strong>
@@ -889,7 +930,9 @@ function People({ d, owner, busy, save }: { d: Draft; owner: boolean; busy: bool
     gcTime: 0,
   });
   const options = people.data?.items
-    .filter((m) => !m.service && !d.people.some((p) => p.id === m.id) && ["standard", "requester"].includes(m.member_type))
+    .filter(
+      (m) => !m.service && !d.people.some((p) => p.id === m.id) && ["standard", "requester"].includes(m.member_type),
+    )
     .slice(0, 8);
   return (
     <details className="gd-box" data-testid="guide-people">
@@ -901,7 +944,12 @@ function People({ d, owner, busy, save }: { d: Draft; owner: boolean; busy: bool
         <div key={p.id} className="gd-row my-2">
           <strong>{p.name}</strong>
           {owner && p.id !== d.owner && (
-            <button type="button" className="gd-link" disabled={busy} onClick={() => save({ field: "revoke", text: p.id })}>
+            <button
+              type="button"
+              className="gd-link"
+              disabled={busy}
+              onClick={() => save({ field: "revoke", text: p.id })}
+            >
               {t("guidaidea.remove", { name: p.name })}
             </button>
           )}

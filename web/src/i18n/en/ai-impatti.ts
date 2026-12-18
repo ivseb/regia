@@ -15,7 +15,8 @@ export default {
   "ai.impatti.result": "{n} applications proposed: tick the ones to impact; the type of change can be changed.",
   "ai.impatti.nothing": "No new applications to propose.",
   "ai.impatti.read": "Read: {assets} cited assets, {catalog} catalogue applications, {similar} similar requests.",
-  "ai.impatti.skipped": "{n} dropped by Regia (non-existent, already impacted or with dependencies as the only reason).",
+  "ai.impatti.skipped":
+    "{n} dropped by Regia (non-existent, already impacted or with dependencies as the only reason).",
   "ai.impatti.noTeam": "no team",
   "ai.impatti.sources": "Sources:",
   "ai.impatti.source.testo": "request text",
@@ -29,7 +30,8 @@ export default {
   "ai.impatti.kind": "Type of change on {app}",
   "ai.impatti.create": "Create the selected impacts ({n})",
   "ai.impatti.discard": "Discard",
-  "ai.impatti.note": "The impacts are created like the ones opened by hand: the application's owner team, initial stage, estimate to do.",
+  "ai.impatti.note":
+    "The impacts are created like the ones opened by hand: the application's owner team, initial stage, estimate to do.",
   "ai.impatti.created": "Created {n} impacts:",
   "ai.impatti.discarded": "{n} proposals discarded.",
   "ai.impatti.failed": "Impact on {app} not created: {error}",

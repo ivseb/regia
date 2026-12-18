@@ -8,7 +8,8 @@ export default {
   "configurazione.passo.dopo": "Dopo quale fase",
   "configurazione.passo.nome": "Come si chiama il passo",
   "configurazione.passo.nomeEsempio": "Es. Collaudo utente",
-  "configurazione.passo.sintesiTra": "Il passo entra tra «{after}» e «{next}»: si passa da «{after}» al passo nuovo, poi a «{next}» con le regole che prima valevano per arrivarci.",
+  "configurazione.passo.sintesiTra":
+    "Il passo entra tra «{after}» e «{next}»: si passa da «{after}» al passo nuovo, poi a «{next}» con le regole che prima valevano per arrivarci.",
   "configurazione.passo.sintesiInFondo": "Il passo entra dopo «{after}», in fondo al percorso.",
   "configurazione.passo.chiLoFaAvanzare": "Chi lo fa avanzare",
   "configurazione.passo.chiunque": "Nessun ruolo scelto: lo può fare chiunque possa modificare l'elemento.",
@@ -36,9 +37,12 @@ export default {
   "configurazione.mappa.caricamento": "Carico il diagramma…",
   "configurazione.mappa.tuttiSullaCorrente": "Tutto sulla v{version}",
   "configurazione.mappa.parita": "Stessa priorità di {names}: quale deve vincere?",
-  "configurazione.mappa.pariTutti": "Un altro processo («{name}») vale già per tutti gli elementi di tipo {type} con la stessa priorità ({priority}): quale deve vincere? Dai a uno dei due un numero diverso (più basso = prima).",
-  "configurazione.mappa.pariStessi": "«{name}» vale già per gli stessi elementi con la stessa priorità ({priority}): quale deve vincere? Cambia uno dei due numeri (più basso = prima) o la condizione.",
-  "configurazione.mappa.pariForse": "«{name}» ha la stessa priorità ({priority}): se le due condizioni valgono insieme per un elemento, quale deve vincere? Meglio un numero diverso (più basso = prima).",
+  "configurazione.mappa.pariTutti":
+    "Un altro processo («{name}») vale già per tutti gli elementi di tipo {type} con la stessa priorità ({priority}): quale deve vincere? Dai a uno dei due un numero diverso (più basso = prima).",
+  "configurazione.mappa.pariStessi":
+    "«{name}» vale già per gli stessi elementi con la stessa priorità ({priority}): quale deve vincere? Cambia uno dei due numeri (più basso = prima) o la condizione.",
+  "configurazione.mappa.pariForse":
+    "«{name}» ha la stessa priorità ({priority}): se le due condizioni valgono insieme per un elemento, quale deve vincere? Meglio un numero diverso (più basso = prima).",
 
   "configurazione.rischi.ruolo.risk_owner": "titolare del rischio",
   "configurazione.rischi.ruolo.risk_committee": "comitato rischi",
@@ -60,7 +64,8 @@ export default {
   "configurazione.rischi.aggiungiApprovatore": "+ Un altro approvatore nello stesso passo",
   "configurazione.rischi.aggiungiPasso": "+ Un passo dopo",
   "configurazione.rischi.avanzato": "Opzioni avanzate",
-  "configurazione.rischi.avanzatoPassi": "Passi in testo: i passi separati da →, gli approvatori da +, con organo:… e membro:…. Si applica uscendo dal campo.",
+  "configurazione.rischi.avanzatoPassi":
+    "Passi in testo: i passi separati da →, gli approvatori da +, con organo:… e membro:…. Si applica uscendo dal campo.",
   "configurazione.rischi.da.detected": "dal rilevamento",
   "configurazione.rischi.da.classified": "dalla classificazione",
   "configurazione.rischi.da.stage": "dalla scadenza di «{name}»",
@@ -73,10 +78,12 @@ export default {
   "configurazione.rischi.ore": "ore",
   "configurazione.rischi.giorni": "giorni",
   "configurazione.rischi.aggiungiTermine": "+ Un altro termine",
-  "configurazione.rischi.avanzatoTermini": "Termini in testo: «detected + 24h, classified + 3g». Si applica uscendo dal campo.",
+  "configurazione.rischi.avanzatoTermini":
+    "Termini in testo: «detected + 24h, classified + 3g». Si applica uscendo dal campo.",
   "configurazione.rischi.fmtOre": { one: "{count} ora", other: "{count} ore" },
   "configurazione.rischi.fmtGiorni": { one: "{count} giorno", other: "{count} giorni" },
   "configurazione.rischi.lineaDelTempo": "Linea del tempo delle scadenze",
   "configurazione.rischi.senzaScadenza": "Senza scadenza calcolabile: {names}.",
-  "configurazione.rischi.lineaNota": "Dal rilevamento; vale il termine più vicino. La classificazione si conta come contestuale al rilevamento.",
+  "configurazione.rischi.lineaNota":
+    "Dal rilevamento; vale il termine più vicino. La classificazione si conta come contestuale al rilevamento.",
 } satisfies Source;

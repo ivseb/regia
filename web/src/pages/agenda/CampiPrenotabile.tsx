@@ -23,7 +23,13 @@ export function CampiPrenotabile({ value, onChange }: { value: CampiAgenda; onCh
   return (
     <>
       <label className="flex items-start gap-2">
-        <input type="checkbox" className="mt-1" checked={value.bookable} onChange={(e) => onChange({ ...value, bookable: e.target.checked })} data-testid="organo-prenotabile" />
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={value.bookable}
+          onChange={(e) => onChange({ ...value, bookable: e.target.checked })}
+          data-testid="organo-prenotabile"
+        />
         <span className="flex flex-col">
           <span>{t("agenda.organo.prenotabile")}</span>
           <span className="text-[12.5px] text-muted">{t("agenda.organo.prenotabileAiuto")}</span>
@@ -33,11 +39,25 @@ export function CampiPrenotabile({ value, onChange }: { value: CampiAgenda; onCh
         <div className="flex flex-wrap gap-x-6 gap-y-3">
           <label className="flex flex-col gap-1">
             <span className="label">{t("agenda.organo.minuti")}</span>
-            <input type="number" min={5} max={240} className="field w-24 font-mono" value={value.slotMinutes} onChange={(e) => onChange({ ...value, slotMinutes: e.target.value })} />
+            <input
+              type="number"
+              min={5}
+              max={240}
+              className="field w-24 font-mono"
+              value={value.slotMinutes}
+              onChange={(e) => onChange({ ...value, slotMinutes: e.target.value })}
+            />
           </label>
           <label className="flex max-w-xs flex-col gap-1">
             <span className="label">{t("agenda.organo.giorni")}</span>
-            <input type="number" min={1} max={120} className="field w-24 font-mono" value={value.outcomeDays} onChange={(e) => onChange({ ...value, outcomeDays: e.target.value })} />
+            <input
+              type="number"
+              min={1}
+              max={120}
+              className="field w-24 font-mono"
+              value={value.outcomeDays}
+              onChange={(e) => onChange({ ...value, outcomeDays: e.target.value })}
+            />
             <span className="text-[12.5px] text-muted">{t("agenda.organo.giorniAiuto")}</span>
           </label>
         </div>

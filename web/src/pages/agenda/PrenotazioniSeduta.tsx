@@ -12,7 +12,10 @@ import { AllegatiPrenotazione, ScadenzaEsito, dayOf } from "./parti";
 
 export function PrenotazioniSeduta({ meetingId }: { meetingId: string }) {
   const t = useT();
-  const list = useQuery({ queryKey: ["agenda", "meeting", meetingId], queryFn: () => agendaApi.meetingBookings(meetingId) });
+  const list = useQuery({
+    queryKey: ["agenda", "meeting", meetingId],
+    queryFn: () => agendaApi.meetingBookings(meetingId),
+  });
   const d = list.data;
   if (list.error) return <ErrorNote error={list.error} />;
   if (!d || (d.window.capacity == null && d.items.length === 0)) return null;
@@ -23,7 +26,9 @@ export function PrenotazioniSeduta({ meetingId }: { meetingId: string }) {
       <SectionTitle
         aside={
           d.window.capacity != null && (
-            <span className="font-mono text-[12px] text-muted tabular">{t("agenda.seduta.posti", { booked: d.window.booked, capacity: d.window.capacity })}</span>
+            <span className="font-mono text-[12px] text-muted tabular">
+              {t("agenda.seduta.posti", { booked: d.window.booked, capacity: d.window.capacity })}
+            </span>
           )
         }
       >
@@ -36,7 +41,9 @@ export function PrenotazioniSeduta({ meetingId }: { meetingId: string }) {
         ))}
       </ul>
       {annullate.length > 0 && (
-        <p className="m-0 text-[12.5px] text-muted">{t("agenda.seduta.annullate", { count: annullate.length, keys: annullate.map((b) => b.key).join(", ") })}</p>
+        <p className="m-0 text-[12.5px] text-muted">
+          {t("agenda.seduta.annullate", { count: annullate.length, keys: annullate.map((b) => b.key).join(", ") })}
+        </p>
       )}
     </section>
   );
@@ -47,23 +54,43 @@ function Riga({ b }: { b: Booking }) {
   return (
     <li className="flex flex-col gap-1.5 border-b border-hair py-3" data-testid="prenotazione-seduta">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <Link to="/e/$key" params={{ key: b.key }} className="font-mono text-[13px] font-medium text-accent no-underline hover:underline">
+        <Link
+          to="/e/$key"
+          params={{ key: b.key }}
+          className="font-mono text-[13px] font-medium text-accent no-underline hover:underline"
+        >
           {b.key}
         </Link>
         <span className="min-w-0 text-[15px] font-semibold [overflow-wrap:anywhere]">{b.title}</span>
-        {b.booked_by && <span className="text-[12.5px] text-muted">{t("agenda.seduta.prenotatoDa", { name: b.booked_by })}</span>}
+        {b.booked_by && (
+          <span className="text-[12.5px] text-muted">{t("agenda.seduta.prenotatoDa", { name: b.booked_by })}</span>
+        )}
       </div>
       {b.note && <p className="m-0 max-w-2xl whitespace-pre-wrap text-[13.5px]">{b.note}</p>}
       <AllegatiPrenotazione files={b.attachments} />
       {b.promised_at && (
-        <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[13.5px]" data-testid="esito-atteso-seduta">
-          <span className="font-semibold">{b.delivered_at ? t("agenda.esito.consegnatoDa", { body: b.body }) : t("agenda.esito.atteso", { body: b.body, date: dayOf(b.promised_at) })}</span>
-          <ScadenzaEsito date={b.promised_at} late={b.late} delivered={!!b.delivered_at} deliveredLate={b.delivered_late} />
+        <p
+          className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[13.5px]"
+          data-testid="esito-atteso-seduta"
+        >
+          <span className="font-semibold">
+            {b.delivered_at
+              ? t("agenda.esito.consegnatoDa", { body: b.body })
+              : t("agenda.esito.atteso", { body: b.body, date: dayOf(b.promised_at) })}
+          </span>
+          <ScadenzaEsito
+            date={b.promised_at}
+            late={b.late}
+            delivered={!!b.delivered_at}
+            deliveredLate={b.delivered_late}
+          />
         </p>
       )}
       {b.outcome_note && <p className="m-0 max-w-2xl whitespace-pre-wrap text-[13.5px] text-muted">{b.outcome_note}</p>}
       {b.status === "held" && b.delivered_at == null && b.can_promise && <Promessa b={b} />}
-      {b.status === "held" && !b.promised_at && !b.can_promise && <Chip>{t("agenda.esito.nonPromesso", { body: b.body })}</Chip>}
+      {b.status === "held" && !b.promised_at && !b.can_promise && (
+        <Chip>{t("agenda.esito.nonPromesso", { body: b.body })}</Chip>
+      )}
     </li>
   );
 }
@@ -79,8 +106,14 @@ function Promessa({ b }: { b: Booking }) {
   const refresh = () => {
     for (const k of AGENDA_KEYS) qc.invalidateQueries({ queryKey: k });
   };
-  const promise = useInvioUnico({ mutationFn: () => agendaApi.promise(b.meeting_id, b.id, { promised_at: date, note }), onSuccess: refresh });
-  const deliver = useInvioUnico({ mutationFn: () => agendaApi.deliver(b.meeting_id, b.id, { note: esito }), onSuccess: refresh });
+  const promise = useInvioUnico({
+    mutationFn: () => agendaApi.promise(b.meeting_id, b.id, { promised_at: date, note }),
+    onSuccess: refresh,
+  });
+  const deliver = useInvioUnico({
+    mutationFn: () => agendaApi.deliver(b.meeting_id, b.id, { note: esito }),
+    onSuccess: refresh,
+  });
   const prom = (e: FormEvent) => {
     e.preventDefault();
     promise.mutate();
@@ -91,21 +124,42 @@ function Promessa({ b }: { b: Booking }) {
   };
   return (
     <div className="flex max-w-2xl flex-col gap-3 border-l-2 border-accent pl-3">
-      {b.by_admin && <p className="m-0 text-[12.5px] text-muted">{t("agenda.seduta.dUfficio", { who: b.officers ?? "" })}</p>}
+      {b.by_admin && (
+        <p className="m-0 text-[12.5px] text-muted">{t("agenda.seduta.dUfficio", { who: b.officers ?? "" })}</p>
+      )}
       <form className="flex flex-col gap-2" onSubmit={prom} data-testid="promessa-esito">
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1">
-            <span className="label">{b.promised_at ? t("agenda.seduta.cambiaData") : t("agenda.seduta.promettiEntro")}</span>
-            <input className="field" type="date" required value={date} onChange={(e) => setDate(e.target.value)} data-testid="promessa-data" />
+            <span className="label">
+              {b.promised_at ? t("agenda.seduta.cambiaData") : t("agenda.seduta.promettiEntro")}
+            </span>
+            <input
+              className="field"
+              type="date"
+              required
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              data-testid="promessa-data"
+            />
           </label>
           <button className="btn btn-primary touch-44" disabled={promise.isPending || !date}>
             {b.promised_at ? t("agenda.seduta.aggiornaData") : t("agenda.seduta.prometti")}
           </button>
         </div>
-        {!b.promised_at && b.proposed_promise && <p className="m-0 text-[12.5px] text-muted">{t("agenda.seduta.proposta", { days: b.outcome_days, date: dayOf(b.proposed_promise) })}</p>}
+        {!b.promised_at && b.proposed_promise && (
+          <p className="m-0 text-[12.5px] text-muted">
+            {t("agenda.seduta.proposta", { days: b.outcome_days, date: dayOf(b.proposed_promise) })}
+          </p>
+        )}
         <label className="flex flex-col gap-1">
           <span className="label">{b.by_admin ? t("agenda.seduta.motivazione") : t("agenda.seduta.notaPromessa")}</span>
-          <input className="field" maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} required={b.by_admin} />
+          <input
+            className="field"
+            maxLength={2000}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            required={b.by_admin}
+          />
         </label>
         <ErrorNote error={promise.error} />
       </form>
@@ -113,7 +167,13 @@ function Promessa({ b }: { b: Booking }) {
         <form className="flex flex-col gap-2" onSubmit={cons} data-testid="consegna-esito">
           <label className="flex flex-col gap-1">
             <span className="label">{b.by_admin ? t("agenda.seduta.motivazioneEsito") : t("agenda.seduta.esito")}</span>
-            <textarea className="field min-h-20" maxLength={4000} value={esito} onChange={(e) => setEsito(e.target.value)} placeholder={t("agenda.seduta.esitoEsempio")} />
+            <textarea
+              className="field min-h-20"
+              maxLength={4000}
+              value={esito}
+              onChange={(e) => setEsito(e.target.value)}
+              placeholder={t("agenda.seduta.esitoEsempio")}
+            />
           </label>
           <div className="flex gap-2">
             <button className="btn btn-primary touch-44" disabled={deliver.isPending}>
@@ -126,7 +186,12 @@ function Promessa({ b }: { b: Booking }) {
           <ErrorNote error={deliver.error} />
         </form>
       ) : (
-        <button type="button" className="btn touch-44 self-start" onClick={() => setApri(true)} data-testid="apri-consegna">
+        <button
+          type="button"
+          className="btn touch-44 self-start"
+          onClick={() => setApri(true)}
+          data-testid="apri-consegna"
+        >
           {t("agenda.seduta.consegnaApri")}
         </button>
       )}

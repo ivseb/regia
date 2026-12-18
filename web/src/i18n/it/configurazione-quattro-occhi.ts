@@ -35,7 +35,8 @@ export default {
   "configurazione.quattroOcchi.status.superseded": "Superata: l'oggetto è cambiato",
 
   // Avvisi sulle pagine di configurazione.
-  "configurazione.quattroOcchi.proposedNotice": "Modifica inviata: ora serve l'approvazione di un secondo responsabile.",
+  "configurazione.quattroOcchi.proposedNotice":
+    "Modifica inviata: ora serve l'approvazione di un secondo responsabile.",
   "configurazione.quattroOcchi.banner": {
     one: "C'è una modifica in attesa di approvazione.",
     other: "Ci sono {count} modifiche in attesa di approvazione.",
@@ -46,7 +47,8 @@ export default {
   // Pagina delle proposte.
   "configurazione.quattroOcchi.path": "Configurazione",
   "configurazione.quattroOcchi.title": "Modifiche da approvare",
-  "configurazione.quattroOcchi.intro": "Alcune modifiche alla configurazione contano molto, come chi approva o le regole del rilascio. Chi le prepara non le pubblica da solo: le guarda un secondo responsabile. L'amministratore può pubblicare subito.",
+  "configurazione.quattroOcchi.intro":
+    "Alcune modifiche alla configurazione contano molto, come chi approva o le regole del rilascio. Chi le prepara non le pubblica da solo: le guarda un secondo responsabile. L'amministratore può pubblicare subito.",
   "configurazione.quattroOcchi.tab.todo": "Da approvare",
   "configurazione.quattroOcchi.tab.mine": "Preparate da me",
   "configurazione.quattroOcchi.tab.decided": "Già decise",
@@ -64,9 +66,12 @@ export default {
   "configurazione.quattroOcchi.detail.proposed": "Preparata da {name}, {when}.",
   "configurazione.quattroOcchi.detail.decided": "{status} da {name}, {when}.",
   "configurazione.quattroOcchi.detail.note": "Motivo: {note}",
-  "configurazione.quattroOcchi.detail.stale": "L'oggetto è cambiato dopo che la modifica è stata preparata. Non si può approvare: va preparata di nuovo.",
-  "configurazione.quattroOcchi.detail.mineHint": "L'hai preparata tu, quindi la deve approvare un altro responsabile. Puoi ritirarla.",
-  "configurazione.quattroOcchi.detail.waitHint": "Non puoi approvarla. La può approvare un altro responsabile della stessa area o l'amministratore.",
+  "configurazione.quattroOcchi.detail.stale":
+    "L'oggetto è cambiato dopo che la modifica è stata preparata. Non si può approvare: va preparata di nuovo.",
+  "configurazione.quattroOcchi.detail.mineHint":
+    "L'hai preparata tu, quindi la deve approvare un altro responsabile. Puoi ritirarla.",
+  "configurazione.quattroOcchi.detail.waitHint":
+    "Non puoi approvarla. La può approvare un altro responsabile della stessa area o l'amministratore.",
   "configurazione.quattroOcchi.detail.object": "Che cosa",
   "configurazione.quattroOcchi.approve": "Approva e pubblica",
   "configurazione.quattroOcchi.approving": "Approvazione…",
@@ -81,8 +86,10 @@ export default {
 
   // Elenco delle cose sensibili.
   "configurazione.quattroOcchi.settings.title": "Cosa passa dalla seconda approvazione",
-  "configurazione.quattroOcchi.settings.intro": "Spunta le modifiche che chi non è amministratore deve far approvare da un secondo responsabile. Quelle senza spunta si pubblicano subito.",
-  "configurazione.quattroOcchi.settings.adminOnly": "Solo l'amministratore dell'organizzazione può cambiare questo elenco.",
+  "configurazione.quattroOcchi.settings.intro":
+    "Spunta le modifiche che chi non è amministratore deve far approvare da un secondo responsabile. Quelle senza spunta si pubblicano subito.",
+  "configurazione.quattroOcchi.settings.adminOnly":
+    "Solo l'amministratore dell'organizzazione può cambiare questo elenco.",
   "configurazione.quattroOcchi.settings.save": "Salva l'elenco",
   "configurazione.quattroOcchi.settings.saved": "Elenco salvato.",
   "configurazione.quattroOcchi.settings.reset": "Torna alle impostazioni predefinite",
@@ -109,30 +116,37 @@ export default {
   "configurazione.quattroOcchi.change.item_changed": "{field}: «{name}» cambia ({detail})",
   "configurazione.quattroOcchi.change.policy_created": "Nasce la politica di approvazione, finora non c'era.",
   "configurazione.quattroOcchi.change.matrix_created": "Nasce la matrice «{name}».",
-  "configurazione.quattroOcchi.change.gate_policy_deleted": "Il gate dell'ambiente «{environment}» viene tolto: il rilascio passa senza regole.",
+  "configurazione.quattroOcchi.change.gate_policy_deleted":
+    "Il gate dell'ambiente «{environment}» viene tolto: il rilascio passa senza regole.",
   "configurazione.quattroOcchi.change.decisions_replaced": "Le decisioni a mano passano da {before} a {after}.",
   "configurazione.quattroOcchi.change.decision.applicable": "Si applica a {target}.",
   "configurazione.quattroOcchi.change.decision.not_applicable": "Non si applica a {target}.",
   "configurazione.quattroOcchi.change.decision.under_review": "Da valutare per {target}.",
-  "configurazione.quattroOcchi.change.decision_removed": "Per {target} si toglie la decisione a mano: torna a valere la regola.",
+  "configurazione.quattroOcchi.change.decision_removed":
+    "Per {target} si toglie la decisione a mano: torna a valere la regola.",
   "configurazione.quattroOcchi.change.whole": "tutta l'organizzazione",
   "configurazione.quattroOcchi.change.justification": "Motivazione: «{text}»",
-  "configurazione.quattroOcchi.change.process_publish": "Si pubblica la versione {version} del processo (ora in vigore: {in_force}).",
+  "configurazione.quattroOcchi.change.process_publish":
+    "Si pubblica la versione {version} del processo (ora in vigore: {in_force}).",
   "configurazione.quattroOcchi.change.process_approval": "Passo con approvazione verso «{to}»: {approval}.",
 
   // Avvisi.
   "configurazione.quattroOcchi.notif.label": "Modifiche alla configurazione",
-  "configurazione.quattroOcchi.notif.hint": "Quando una modifica aspetta la tua approvazione o ne è stata decisa una tua.",
-  "configurazione.quattroOcchi.notif.proposed": "<b>{by}</b> ha preparato una modifica a «{title}» e aspetta la tua approvazione",
+  "configurazione.quattroOcchi.notif.hint":
+    "Quando una modifica aspetta la tua approvazione o ne è stata decisa una tua.",
+  "configurazione.quattroOcchi.notif.proposed":
+    "<b>{by}</b> ha preparato una modifica a «{title}» e aspetta la tua approvazione",
   "configurazione.quattroOcchi.notif.approved": "{by} ha approvato la tua modifica a «{title}»: ora è in vigore",
   "configurazione.quattroOcchi.notif.rejected": "{by} ha rifiutato la tua modifica a «{title}»: {note}",
-  "configurazione.quattroOcchi.notif.superseded": "La tua modifica a «{title}» non vale più: l'oggetto è cambiato. Va rifatta",
+  "configurazione.quattroOcchi.notif.superseded":
+    "La tua modifica a «{title}» non vale più: l'oggetto è cambiato. Va rifatta",
   "configurazione.quattroOcchi.notif.withdrawn": "{by} ha ritirato la modifica a «{title}»",
   "configurazione.quattroOcchi.notif.plain": "Modifica alla configurazione: «{title}»",
 
   // «Da fare».
   "configurazione.quattroOcchi.todo.title": "Modifiche da approvare",
-  "configurazione.quattroOcchi.todo.hint": "Un collega ha preparato queste modifiche alla configurazione. Guarda cosa cambia e decidi.",
+  "configurazione.quattroOcchi.todo.hint":
+    "Un collega ha preparato queste modifiche alla configurazione. Guarda cosa cambia e decidi.",
   "configurazione.quattroOcchi.todo.open": "Guarda e decidi",
 
   // Registro di audit.

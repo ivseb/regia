@@ -1,7 +1,12 @@
 import { test, expect, type Locator } from "@playwright/test";
 import { login, call, apiAs, expectNoHorizontalScroll, uniq } from "../fixtures";
 
-test("la stessa change vista da chi chiede, chi decide e l’amministratore", async ({ page, browser, playwright, baseURL }) => {
+test("la stessa change vista da chi chiede, chi decide e l’amministratore", async ({
+  page,
+  browser,
+  playwright,
+  baseURL,
+}) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   const code = "AUT" + Date.now().toString(36).toUpperCase();
   await call(admin.req, "POST", "/api/v1/architecture/applications", { name: uniq("Portale agenzie"), code });
@@ -25,7 +30,10 @@ test("la stessa change vista da chi chiede, chi decide e l’amministratore", as
   const base = "/api/v1/elements/" + c.key;
   const id = (await call(req, "GET", base)).element.id;
   const api = "/api/v1/elements/" + id;
-  await call(req, "PUT", api + "/stakeholders/application_owner", { member_id: who.active_tenant!.member_id, replace: true });
+  await call(req, "PUT", api + "/stakeholders/application_owner", {
+    member_id: who.active_tenant!.member_id,
+    replace: true,
+  });
   await call(req, "POST", api + "/transitions", { to: "In autorizzazione" });
   const data = await call(reviewer.request, "GET", base);
   const step = data.approvals[0].steps[0];
@@ -68,18 +76,18 @@ test("la stessa change vista da chi chiede, chi decide e l’amministratore", as
   await expect(queue).toContainText("Nessun change");
   await page.reload();
   await expect(guide).toContainText("Autorizzazione registrata");
-  const second=code+"B";
-  await call(admin.req,"POST","/api/v1/architecture/applications",{name:uniq("Calcolo premi"),code:second});
-  await call(admin.req,"PUT","/api/v1/changes/"+c.key+"/applications",{add:[second]});
+  const second = code + "B";
+  await call(admin.req, "POST", "/api/v1/architecture/applications", { name: uniq("Calcolo premi"), code: second });
+  await call(admin.req, "PUT", "/api/v1/changes/" + c.key + "/applications", { add: [second] });
   await page.reload();
   await expect(guide).toContainText("Perimetro cambiato");
   await expect(guide).toContainText(second);
-  await reviewer.goto("/e/"+c.key);
+  await reviewer.goto("/e/" + c.key);
   await expect(task).toContainText("Perimetro cambiato");
-  await expect(task.getByRole("button",{name:/Autorizza d.ufficio/})).toHaveCount(0);
+  await expect(task.getByRole("button", { name: /Autorizza d.ufficio/ })).toHaveCount(0);
   await expectNoHorizontalScroll(reviewer);
-  await guide.getByRole("button",{name:/Autorizza d.ufficio/}).click();
-  const confirm=guide.getByRole("button",{name:"Conferma e registra"});
+  await guide.getByRole("button", { name: /Autorizza d.ufficio/ }).click();
+  const confirm = guide.getByRole("button", { name: "Conferma e registra" });
   await expect(confirm).toBeDisabled();
   await guide.getByRole("textbox").fill("Entrambi gli applicativi verificati per la stessa finestra");
   await confirm.click();
@@ -112,6 +120,9 @@ test("sul telefono si raggiungono il registro, la coda e il CAB con comandi di a
   const inbox = page.getByTestId("cab-desk").getByRole("link", { name: "Le mie decisioni" });
   await touch(inbox);
   await inbox.click();
-  await expect(page.getByTestId("change-register").getByRole("button", { name: "Devo decidere" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("change-register").getByRole("button", { name: "Devo decidere" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await expectNoHorizontalScroll(page);
 });

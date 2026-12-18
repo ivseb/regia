@@ -7,7 +7,15 @@ import { useT } from "../../i18n/react";
 
 const isUUID = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
-export function CampoChange({ value, onChange, testId }: { value: string; onChange: (v: string) => void; testId?: string }) {
+export function CampoChange({
+  value,
+  onChange,
+  testId,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  testId?: string;
+}) {
   const t = useT();
   const [esterno, setEsterno] = useState(value !== "" && !isUUID(value));
   return (

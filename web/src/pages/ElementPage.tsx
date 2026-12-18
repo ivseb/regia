@@ -16,7 +16,16 @@ import { reviewsApi } from "../reviewsApi";
 import { api, collab, type ElementDetail } from "../api";
 import { aiApi } from "../aiApi";
 import { fieldsApi, type AddLinkType, type LinkedElement } from "../fieldsApi";
-import { CLICK_TO_EDIT, CustomFields, EditLink, ReadOnlyProvider, readOnlyReason, useCanEditData, useReadOnlyReason, useSaveField } from "../fields";
+import {
+  CLICK_TO_EDIT,
+  CustomFields,
+  EditLink,
+  ReadOnlyProvider,
+  readOnlyReason,
+  useCanEditData,
+  useReadOnlyReason,
+  useSaveField,
+} from "../fields";
 import { hasDataElsewhere } from "./CampiAltrove";
 import { CosaSiChiede, senzaCosaSiChiede } from "./CosaSiChiede";
 import { Markdown } from "../markdown";
@@ -28,7 +37,15 @@ import { ElementTitle, ErrorNote, SectionTitle, StageGate, date, euro, Loading, 
 import { CatalogId } from "../catalogId";
 import { ImpactFacts, TechnicalAnalysis } from "./Analysis";
 import { Attachments, CommentComposer, CommentItem, FollowButton, useScrollToHash } from "./Collaboration";
-import { ApplicationFacts, Approvals, DemandFacts, awaitsMyDecision, describe, fieldNamesOf, useRefreshElement } from "./ElementSections";
+import {
+  ApplicationFacts,
+  Approvals,
+  DemandFacts,
+  awaitsMyDecision,
+  describe,
+  fieldNamesOf,
+  useRefreshElement,
+} from "./ElementSections";
 import { gruppoDi, raggruppa } from "./schedeGruppi";
 import { Transitions, backLine, vaInAltro } from "./Passaggi";
 import type { Passaggio } from "../indietroApi";
@@ -90,13 +107,19 @@ const StatusReportsTab = lazy(() => import("./StatusReports").then((m) => ({ def
 // Requisiti, verifica e deroghe (piano, passi 5 e 6): si caricano alla prima apertura.
 const RequirementsSection = lazy(() => import("./Requirements"));
 const ProjectRequirements = lazy(() => import("./progetti/RequisitiProgetto"));
-const TestSicurezzaBody = lazy(() => import("./sicurezza/TestSicurezza").then((m) => ({ default: m.TestSicurezzaBody })));
+const TestSicurezzaBody = lazy(() =>
+  import("./sicurezza/TestSicurezza").then((m) => ({ default: m.TestSicurezzaBody })),
+);
 const RequirementDetail = lazy(() => import("./Requirements").then((m) => ({ default: m.RequirementDetail })));
 const ExceptionDetail = lazy(() => import("./Requirements").then((m) => ({ default: m.ExceptionDetail })));
 // Architettura enterprise (piano, passo 20): capability, dipendenze, TIME e tecnologie.
 const RiunitaIn = lazy(() => import("./devsecops/RiunisciProdotto").then((m) => ({ default: m.RiunitaIn })));
-const SchedaTerzeParti = lazy(() => import("./devsecops/SchedaTerzeParti").then((m) => ({ default: m.SchedaTerzeParti })));
-const ContestoApplicazione = lazy(() => import("./ContestoApplicazione").then((m) => ({ default: m.ContestoApplicazione })));
+const SchedaTerzeParti = lazy(() =>
+  import("./devsecops/SchedaTerzeParti").then((m) => ({ default: m.SchedaTerzeParti })),
+);
+const ContestoApplicazione = lazy(() =>
+  import("./ContestoApplicazione").then((m) => ({ default: m.ContestoApplicazione })),
+);
 const EaSection = lazy(() => import("./ea/EaSection").then((m) => ({ default: m.EaSection })));
 // Continuità operativa: «Impatto nel tempo» della BIA ed «Esito» del test di resilienza.
 const BiaSection = lazy(() => import("./continuita/BiaSection").then((m) => ({ default: m.BiaSection })));
@@ -114,7 +137,9 @@ const GatePanel = lazy(() => import("./GatePanel").then((m) => ({ default: m.Gat
 // Metriche di consegna DORA (fase 5a): riquadro sopra il pannello dell'applicazione e dell'asset.
 const DoraCard = lazy(() => import("./Dora").then((m) => ({ default: m.DoraCard })));
 // ServiceNow (sola lettura): ultimi incidenti e change dell'applicazione, solo se ce ne sono.
-const ServiceNowAppSection = lazy(() => import("./ServiceNowRecords").then((m) => ({ default: m.ServiceNowAppSection })));
+const ServiceNowAppSection = lazy(() =>
+  import("./ServiceNowRecords").then((m) => ({ default: m.ServiceNowAppSection })),
+);
 // DevSecOps: qualità del codice dal connettore Sonar in sola lettura (SonarQuality.tsx).
 const SonarAppSection = lazy(() => import("./SonarQuality").then((m) => ({ default: m.SonarAppSection })));
 
@@ -125,13 +150,21 @@ const DELETABLE_TYPES = ["application", "logical_asset", "risk", "ict_provider",
 // Conformità (piano, passo 20): sezioni del controllo, dell'evidenza, dell'applicazione e del requisito.
 const ControlSection = lazy(() => import("./ComplianceSections").then((m) => ({ default: m.ControlSection })));
 const EvidenceSection = lazy(() => import("./ComplianceSections").then((m) => ({ default: m.EvidenceSection })));
-const ApplicationCompliance = lazy(() => import("./ComplianceSections").then((m) => ({ default: m.ApplicationCompliance })));
+const ApplicationCompliance = lazy(() =>
+  import("./ComplianceSections").then((m) => ({ default: m.ApplicationCompliance })),
+);
 const RequirementLinks = lazy(() => import("./ComplianceSections").then((m) => ({ default: m.RequirementLinks })));
 
-import { AGENDA_TYPES, PortaAComitato, PrenotazioniElemento, useNumeroPrenotazioni, usePortaAComitato } from "./agenda/AgendaElemento";
+import {
+  AGENDA_TYPES,
+  PortaAComitato,
+  PrenotazioniElemento,
+  useNumeroPrenotazioni,
+  usePortaAComitato,
+} from "./agenda/AgendaElemento";
 
 // Gestione dei test (docs/sviluppo/test-management.md): passi del caso e copertura di story, epic, bug e requisiti.
-const ChangeGuide=lazy(()=>import("./change/DeliveryGuide").then(m=>({default:m.ChangeGuide})));
+const ChangeGuide = lazy(() => import("./change/DeliveryGuide").then((m) => ({ default: m.ChangeGuide })));
 const ChangeSection = lazy(() => import("./change/ChangeSection").then((m) => ({ default: m.ChangeSection })));
 const CaseFactsSide = lazy(() => import("./test/CaseSection").then((m) => ({ default: m.CaseFactsSide })));
 const CaseSection = lazy(() => import("./test/CaseSection").then((m) => ({ default: m.CaseSection })));
@@ -149,10 +182,16 @@ const ProjectPlanTab = lazy(() => import("./progetti/ProjectPlan").then((m) => (
 const WorkPackagesTab = lazy(() => import("./progetti/ProjectTables").then((m) => ({ default: m.WorkPackagesTab })));
 const MilestonesTab = lazy(() => import("./progetti/ProjectTables").then((m) => ({ default: m.MilestonesTab })));
 const PlanItemPanel = lazy(() => import("./progetti/PlanItemPanel").then((m) => ({ default: m.PlanItemPanel })));
-const RequestProjectBanner = lazy(() => import("./progetti/RequestProject").then((m) => ({ default: m.RequestProjectBanner })));
+const RequestProjectBanner = lazy(() =>
+  import("./progetti/RequestProject").then((m) => ({ default: m.RequestProjectBanner })),
+);
 const WorkDoneNow = lazy(() => import("./LavoroFinito").then((m) => ({ default: m.WorkDoneNow })));
-const ApplicationProjects = lazy(() => import("./progetti/ApplicationProjects").then((m) => ({ default: m.ApplicationProjects })));
-const ProjectDocuments = lazy(() => import("./progetti/ProjectDocuments").then((m) => ({ default: m.ProjectDocuments })));
+const ApplicationProjects = lazy(() =>
+  import("./progetti/ApplicationProjects").then((m) => ({ default: m.ApplicationProjects })),
+);
+const ProjectDocuments = lazy(() =>
+  import("./progetti/ProjectDocuments").then((m) => ({ default: m.ProjectDocuments })),
+);
 const PLAN_ITEM_TYPES = ["work_package", "plan_activity", "milestone"];
 
 type Tab = { key: TabKey; label: string; count?: number };
@@ -173,14 +212,24 @@ function reached(d: ElementDetail, meaning: string): boolean {
  * Schede presenti per tipo di elemento. Nella richiesta (G15) Requisiti compare dalla Valutazione, Piano e
  * Gate di rilascio dalla Pianificazione; la scheda chiesta dal link (only) resta sempre.
  */
-function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, projectsOn = false, testingOn = false, only?: TabKey, bookings = 0, noReviews = false): Tab[] {
+function tabsFor(
+  t: T,
+  d: ElementDetail,
+  tn: ReturnType<typeof useTypeNames>,
+  projectsOn = false,
+  testingOn = false,
+  only?: TabKey,
+  bookings = 0,
+  noReviews = false,
+): Tab[] {
   const ty = d.element.type;
   const tabs: Tab[] = [];
   const req = ty === "business_request";
   // Quando è il progetto a portare avanti la richiesta (project_led), requisiti, impatti nel tempo e gate di rilascio
   // stanno sul progetto: sulla richiesta la scheda c'è solo se un indirizzo la chiede.
   const led = req && !!d.project_led;
-  const show = (k: TabKey, meaning: string, onProject = false) => !req || k === only || (reached(d, meaning) && !(onProject && led));
+  const show = (k: TabKey, meaning: string, onProject = false) =>
+    !req || k === only || (reached(d, meaning) && !(onProject && led));
   // La sintesi apre la richiesta («decisione prima») e l'applicazione (vista 360).
   if (ty === "business_request" || ty === "application") tabs.push({ key: "sintesi", label: t("scheda.tab") });
   // Il progetto si apre sulla Panoramica del PM; Piano, Work package e Milestone vengono dopo l'attività.
@@ -188,46 +237,85 @@ function tabsFor(t: T, d: ElementDetail, tn: ReturnType<typeof useTypeNames>, pr
   if (ty === "project" || ty === "program") tabs.push({ key: "panoramica", label: t("progetti.tab.overview") });
   // Il work package è la parte del progetto di chi la segue: si apre sul suo cruscotto, poi piano, conti e dati.
   if (ty === "work_package")
-    tabs.push({ key: "panoramica", label: t("progetti.cruscotto.tab.part") }, { key: "piano", label: t("progetti.cruscotto.tab.plan") }, { key: "conti", label: t("progetti.cruscotto.tab.money") });
-  if (PLAN_ITEM_TYPES.includes(ty)) tabs.push({ key: "dettagli", label: ty === "work_package" ? t("progetti.cruscotto.tab.data") : t("lavoro.elementpage.tabDetails") });
-  tabs.push({ key: "attivita", label: t("lavoro.elementpage.tabActivity") });
-  if (ty === "business_request" || d.impact || d.application || ty === "review" || ty === "requirement" || ty === "exception")
+    tabs.push(
+      { key: "panoramica", label: t("progetti.cruscotto.tab.part") },
+      { key: "piano", label: t("progetti.cruscotto.tab.plan") },
+      { key: "conti", label: t("progetti.cruscotto.tab.money") },
+    );
+  if (PLAN_ITEM_TYPES.includes(ty))
     tabs.push({
       key: "dettagli",
-      label: ty === "requirement" ? t("lavoro.elementpage.tabVerification") : req ? t("lavoro.elementpage.tabRequestData") : t("lavoro.elementpage.tabDetails"),
+      label: ty === "work_package" ? t("progetti.cruscotto.tab.data") : t("lavoro.elementpage.tabDetails"),
     });
-  if (GRC_TYPES.includes(ty) && !tabs.some((x) => x.key === "dettagli")) tabs.push({ key: "dettagli", label: t("lavoro.elementpage.tabDetails") });
+  tabs.push({ key: "attivita", label: t("lavoro.elementpage.tabActivity") });
+  if (
+    ty === "business_request" ||
+    d.impact ||
+    d.application ||
+    ty === "review" ||
+    ty === "requirement" ||
+    ty === "exception"
+  )
+    tabs.push({
+      key: "dettagli",
+      label:
+        ty === "requirement"
+          ? t("lavoro.elementpage.tabVerification")
+          : req
+            ? t("lavoro.elementpage.tabRequestData")
+            : t("lavoro.elementpage.tabDetails"),
+    });
+  if (GRC_TYPES.includes(ty) && !tabs.some((x) => x.key === "dettagli"))
+    tabs.push({ key: "dettagli", label: t("lavoro.elementpage.tabDetails") });
   // Asset logico e capability: la scheda con l'architettura (EaSection) era disegnata ma senza scheda che la aprisse.
-  if ((ty === "logical_asset" || ty === "capability") && !tabs.some((x) => x.key === "dettagli")) tabs.push({ key: "dettagli", label: t("lavoro.elementpage.tabDetails") });
+  if ((ty === "logical_asset" || ty === "capability") && !tabs.some((x) => x.key === "dettagli"))
+    tabs.push({ key: "dettagli", label: t("lavoro.elementpage.tabDetails") });
   // Conformità (piano, passo 20): controlli ed evidenze hanno la loro scheda di dettaglio.
-  if (ty === "control" || ty === "evidence") tabs.push({ key: "dettagli", label: ty === "control" ? t("lavoro.elementpage.tabCompliance") : t("lavoro.elementpage.tabEvidence") });
+  if (ty === "control" || ty === "evidence")
+    tabs.push({
+      key: "dettagli",
+      label: ty === "control" ? t("lavoro.elementpage.tabCompliance") : t("lavoro.elementpage.tabEvidence"),
+    });
   if (ty === "bia") tabs.push({ key: "dettagli", label: t("continuita.biaSection.title") });
   if (ty === "resilience_test") tabs.push({ key: "dettagli", label: t("continuita.test.title") });
   if (ty === "test_case") tabs.push({ key: "dettagli", label: t("testing.steps.title") });
   if (ty === "change") tabs.push({ key: "dettagli", label: t("change.tab") });
   if (ty === "security_test") tabs.push({ key: "dettagli", label: t("sicurezza.summary") });
   if (testingOn && COVERED_TYPES.includes(ty)) tabs.push({ key: "test", label: t("testing.coverage.title") });
-  if (ty === "business_request") tabs.push({ key: "analisi", label: led ? t("lavoro.elementpage.tabAreas") : t("lavoro.elementpage.tabAnalysis") });
+  if (ty === "business_request")
+    tabs.push({ key: "analisi", label: led ? t("lavoro.elementpage.tabAreas") : t("lavoro.elementpage.tabAnalysis") });
   // Senza valutazioni sulla richiesta (le fa il progetto) la scheda sarebbe vuota: non c'è, salvo che sia chiesta dal link.
   const reviewsHere = !(req && noReviews && only !== "valutazioni");
-  if ((ty === "business_request" && reviewsHere) || ty === "impact") tabs.push({ key: "valutazioni", label: t("lavoro.elementpage.tabReviews") });
+  if ((ty === "business_request" && reviewsHere) || ty === "impact")
+    tabs.push({ key: "valutazioni", label: t("lavoro.elementpage.tabReviews") });
   // Valutazioni sul progetto e sul work package (docs/sviluppo/valutazioni-progetto.md).
-  if (ty === "project" || ty === "work_package") tabs.push({ key: "valutazioni", label: t("lavoro.elementpage.tabReviews") });
-  if ((ty === "business_request" && reviewsHere && show("requisiti", "valutazione", true)) || ty === "impact") tabs.push({ key: "requisiti", label: t("lavoro.elementpage.tabRequirements") });
+  if (ty === "project" || ty === "work_package")
+    tabs.push({ key: "valutazioni", label: t("lavoro.elementpage.tabReviews") });
+  if ((ty === "business_request" && reviewsHere && show("requisiti", "valutazione", true)) || ty === "impact")
+    tabs.push({ key: "requisiti", label: t("lavoro.elementpage.tabRequirements") });
   // Il progetto può avere requisiti propri anche senza una richiesta di origine.
   if (ty === "project") tabs.push({ key: "requisiti", label: t("lavoro.elementpage.tabRequirements") });
-  if ((ty === "business_request" && show("piano", "approvata", true)) || ty === "project") tabs.push({ key: "piano", label: req ? t("ondata2.c.plan.tab") : t("lavoro.elementpage.tabPlan") });
-  if (ty === "project") tabs.push({ key: "wp", label: tn.plural("work_package", t("progetti.tab.workPackages")) }, { key: "milestone", label: t("progetti.tab.milestones") });
+  if ((ty === "business_request" && show("piano", "approvata", true)) || ty === "project")
+    tabs.push({ key: "piano", label: req ? t("ondata2.c.plan.tab") : t("lavoro.elementpage.tabPlan") });
+  if (ty === "project")
+    tabs.push(
+      { key: "wp", label: tn.plural("work_package", t("progetti.tab.workPackages")) },
+      { key: "milestone", label: t("progetti.tab.milestones") },
+    );
   // Lo status report passa sul progetto (progetti.md, passo 5): la scheda «Stato» c'è anche lì.
-  if (ty === "business_request" || ty === "project") tabs.push({ key: "stato", label: t("lavoro.elementpage.tabStatus") });
+  if (ty === "business_request" || ty === "project")
+    tabs.push({ key: "stato", label: t("lavoro.elementpage.tabStatus") });
   if (ty === "logical_asset") tabs.push({ key: "produzione", label: t("lavoro.elementpage.tabProduction") });
   if (ty === "application") tabs.push({ key: "produzione", label: t("lavoro.elementpage.tabServices") });
   // Il gate sta dove si lavora: sull'applicazione, sulla richiesta e sul change (il release manager porta avanti il change).
-  if (ty === "application" || ty === "change" || (ty === "business_request" && show("gate", "approvata", true))) tabs.push({ key: "gate", label: t("lavoro.elementpage.tabGate") });
+  if (ty === "application" || ty === "change" || (ty === "business_request" && show("gate", "approvata", true)))
+    tabs.push({ key: "gate", label: t("lavoro.elementpage.tabGate") });
   // Passo 6 dei progetti: i progetti che toccano l'applicazione, nel tempo, con i conflitti.
-  if (ty === "application" && projectsOn) tabs.push({ key: "progetti", label: tn.plural("project", t("progetti.passo6.app.tab")) });
+  if (ty === "application" && projectsOn)
+    tabs.push({ key: "progetti", label: tn.plural("project", t("progetti.passo6.app.tab")) });
   // Le prenotazioni agli organi si vedono dove sta il passo: nelle approvazioni (P14), anche se non c'è un'approvazione.
-  if (ty === "business_request" || d.approvals.length > 0 || (AGENDA_TYPES.includes(ty) && bookings > 0)) tabs.push({ key: "approvazioni", label: t("lavoro.elementpage.tabApprovals"), count: d.approvals.length });
+  if (ty === "business_request" || d.approvals.length > 0 || (AGENDA_TYPES.includes(ty) && bookings > 0))
+    tabs.push({ key: "approvazioni", label: t("lavoro.elementpage.tabApprovals"), count: d.approvals.length });
   if (ty === "project") tabs.push({ key: "documenti", label: t("progetti.documenti.tab") });
   if (ty === "project" && testingOn) tabs.push({ key: "tracciabilita", label: t("tracciabilita.tab") });
   tabs.push({ key: "allegati", label: t("lavoro.elementpage.tabAttachments") });
@@ -246,23 +334,51 @@ function defaultTab(d: ElementDetail, tabs: Tab[], memberId?: string): TabKey {
   if (awaitsMyDecision(d) && has("approvazioni")) return "approvazioni";
   // Incidente, controllo, BIA, prova… e i tipi il cui pannello «Campi» rimanda a «Dettagli» (rischio, fornitore, evidenza):
   // la sostanza sta lì, non nei commenti.
-  if ((hasDataElsewhere(d.element.type) || d.element.type === "test_case" || d.element.type === "change" || d.element.type === "security_test") && has("dettagli")) return "dettagli";
+  if (
+    (hasDataElsewhere(d.element.type) ||
+      d.element.type === "test_case" ||
+      d.element.type === "change" ||
+      d.element.type === "security_test") &&
+    has("dettagli")
+  )
+    return "dettagli";
   const mine = new Set(d.stakeholders.filter((s) => memberId && s.member_id === memberId).map((s) => s.role));
-  if (d.element.type === "business_request" && mine.size > 0 && [...mine].every((r) => r === "requester" || r === "business_owner") && has("stato")) return "stato";
+  if (
+    d.element.type === "business_request" &&
+    mine.size > 0 &&
+    [...mine].every((r) => r === "requester" || r === "business_owner") &&
+    has("stato")
+  )
+    return "stato";
   if (mine.has("compliance") && has("gate")) return "gate";
-  if (["reviewer", "review_lead", "review_owner", "review_compiler", "compliance"].some((r) => mine.has(r)) && has("requisiti")) return "requisiti";
+  if (
+    ["reviewer", "review_lead", "review_owner", "review_compiler", "compliance"].some((r) => mine.has(r)) &&
+    has("requisiti")
+  )
+    return "requisiti";
   if (has("panoramica")) return "panoramica";
   if (PLAN_ITEM_TYPES.includes(d.element.type) && has("dettagli")) return "dettagli";
   return has("sintesi") ? "sintesi" : "attivita";
 }
 
 /** Chi può leggere gli elementi vede anche la scheda DevSecOps dell'applicazione (permesso del backend: element.read). */
-const canReadDevsecops = (perms: string[]) => perms.some((p) => p === "*" || p === "tenant.admin" || p === "element.read");
+const canReadDevsecops = (perms: string[]) =>
+  perms.some((p) => p === "*" || p === "tenant.admin" || p === "element.read");
 
 // Una chiave scritta a mano o in un link (DEM-12, WP-3; non un id né un codice di catalogo).
 const ELEMENT_KEY = /^[A-Za-z][A-Za-z0-9_]*-[1-9][0-9]*$/;
 
-export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: { refKey: string; tab?: TabKey; onTab: (t?: TabKey) => void; path?: "/e/$key" | "/richieste/$key" }) {
+export function ElementPage({
+  refKey,
+  tab: tabParam,
+  onTab,
+  path = "/e/$key",
+}: {
+  refKey: string;
+  tab?: TabKey;
+  onTab: (t?: TabKey) => void;
+  path?: "/e/$key" | "/richieste/$key";
+}) {
   const t = useT();
   const tn = useTypeNames();
   const detail = useQuery({ queryKey: ["element", refKey], queryFn: () => api.element(refKey) });
@@ -274,9 +390,18 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
   const nBookings = useNumeroPrenotazioni(refKey);
   // Sulla richiesta le valutazioni ci sono solo se l'organizzazione ha tipi con quell'ambito: altrimenti la scheda è vuota.
   const isRequest = d?.element.type === "business_request";
-  const reviewsOn = useQuery({ queryKey: ["reviews", "element", refKey], queryFn: () => reviewsApi.forElement(refKey), enabled: isRequest, retry: false });
+  const reviewsOn = useQuery({
+    queryKey: ["reviews", "element", refKey],
+    queryFn: () => reviewsApi.forElement(refKey),
+    enabled: isRequest,
+    retry: false,
+  });
   // Lo stesso se è il progetto a portare avanti la richiesta e sulla richiesta non ne è stata aperta nessuna.
-  const noReviews = isRequest && !!reviewsOn.data && reviewsOn.data.items.length === 0 && (reviewsOn.data.types.length === 0 || !!d?.project_led);
+  const noReviews =
+    isRequest &&
+    !!reviewsOn.data &&
+    reviewsOn.data.items.length === 0 &&
+    (reviewsOn.data.types.length === 0 || !!d?.project_led);
   const [briefPref, setBriefPref] = useBriefPref(me.data?.active_tenant?.permissions ?? []);
   // «Vista breve» scelta qui: vale anche quando una decisione aspetta la persona.
   const [askedBrief, setAskedBrief] = useState(false);
@@ -287,14 +412,29 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
     };
   }, [d]);
   if (detail.isPending) return <Loading className="px-4 py-6 text-muted md:px-7" />;
-  if (!d) return <div className="px-4 py-6 md:px-7"><ErrorNote error={detail.error} /></div>;
-  if (d.element.type === "page" && d.element.key) return <Navigate to="/documenti/$key" params={{ key: d.element.key }} replace />;
+  if (!d)
+    return (
+      <div className="px-4 py-6 md:px-7">
+        <ErrorNote error={detail.error} />
+      </div>
+    );
+  if (d.element.type === "page" && d.element.key)
+    return <Navigate to="/documenti/$key" params={{ key: d.element.key }} replace />;
   // Una chiave di prima (alias: l'elemento è stato rinumerato con il prefisso del tipo, es. PRJ-7 → WP-3):
   // l'indirizzo passa alla chiave di oggi, senza una voce in più nella cronologia.
   if (d.element.key && ELEMENT_KEY.test(refKey) && refKey.toUpperCase() !== d.element.key) {
     return <Navigate to={path} params={{ key: d.element.key }} search={{ scheda: tab }} replace />;
   }
-  const tabs = tabsFor(t, d, tn, moduleOn(me.data, "projects"), moduleOn(me.data, "testing"), tab, nBookings, noReviews).filter(({ key }) => {
+  const tabs = tabsFor(
+    t,
+    d,
+    tn,
+    moduleOn(me.data, "projects"),
+    moduleOn(me.data, "testing"),
+    tab,
+    nBookings,
+    noReviews,
+  ).filter(({ key }) => {
     if (key === "documenti") return moduleOn(me.data, "knowledge");
     if (key === "stato" || key === "valutazioni") return moduleOn(me.data, "demand");
     if (key === "produzione" || key === "gate") return moduleOn(me.data, "devsecops");
@@ -334,65 +474,105 @@ export function ElementPage({ refKey, tab: tabParam, onTab, path = "/e/$key" }: 
   }
   return (
     <ReadOnlyProvider value={readOnlyReason(d)}>
-    <article className="flex min-w-0 flex-1 flex-col" aria-label={`${d.element.key} ${d.element.title}`}>
-      <Header detail={d} active={active} onTab={onTab} onBrief={hasBrief ? () => setBrief(true) : undefined} />
-      {d.element.type === "incident" && <IncidentBand refKey={d.element.key || d.element.id} detail={d} onOpen={() => onTab("dettagli")} />}
-      <div className="grid min-w-0 flex-1 grid-cols-1 border-t border-hair lg:grid-cols-[minmax(0,1fr)_340px]">
-        <aside
-          aria-label={t("lavoro.elementpage.sidebarLabel")}
-          className="order-2 flex min-w-0 flex-col gap-5 border-t border-hair px-4 py-5 md:px-7 lg:order-none lg:col-start-2 lg:row-start-1 lg:border-t-0 lg:border-l lg:px-5"
-        >
-          <Sidebar detail={req && active === "sintesi" ? senzaCosaSiChiede(d) : d} narrow={narrow} onTab={onTab} testingOn={moduleOn(me.data, "testing")} />
-        </aside>
-        <div className="order-1 flex min-w-0 flex-col gap-5 px-4 py-5 md:px-7 lg:order-none lg:col-start-1 lg:row-start-1">
-          {/* Nella richiesta le schede stanno subito sotto la testata; ciò che segue è la Sintesi. Nelle altre schede il
+      <article className="flex min-w-0 flex-1 flex-col" aria-label={`${d.element.key} ${d.element.title}`}>
+        <Header detail={d} active={active} onTab={onTab} onBrief={hasBrief ? () => setBrief(true) : undefined} />
+        {d.element.type === "incident" && (
+          <IncidentBand refKey={d.element.key || d.element.id} detail={d} onOpen={() => onTab("dettagli")} />
+        )}
+        <div className="grid min-w-0 flex-1 grid-cols-1 border-t border-hair lg:grid-cols-[minmax(0,1fr)_340px]">
+          <aside
+            aria-label={t("lavoro.elementpage.sidebarLabel")}
+            className="order-2 flex min-w-0 flex-col gap-5 border-t border-hair px-4 py-5 md:px-7 lg:order-none lg:col-start-2 lg:row-start-1 lg:border-t-0 lg:border-l lg:px-5"
+          >
+            <Sidebar
+              detail={req && active === "sintesi" ? senzaCosaSiChiede(d) : d}
+              narrow={narrow}
+              onTab={onTab}
+              testingOn={moduleOn(me.data, "testing")}
+            />
+          </aside>
+          <div className="order-1 flex min-w-0 flex-col gap-5 px-4 py-5 md:px-7 lg:order-none lg:col-start-1 lg:row-start-1">
+            {/* Nella richiesta le schede stanno subito sotto la testata; ciò che segue è la Sintesi. Nelle altre schede il
               Percorso è in una riga, così si vede subito il contenuto scelto. */}
-          {(req || project) && <SchedeElemento type={d.element.type} tabs={tabs} active={active} onTab={onTab} />}
-          {/* C34: la descrizione è la prima cosa della Sintesi (le prime righe, il resto dietro «Mostra tutta la descrizione»),
+            {(req || project) && <SchedeElemento type={d.element.type} tabs={tabs} active={active} onTab={onTab} />}
+            {/* C34: la descrizione è la prima cosa della Sintesi (le prime righe, il resto dietro «Mostra tutta la descrizione»),
               tranne quando c'è una decisione in attesa. */}
-          {d.element.key && moduleOn(me.data, "architecture") && <RelatedDiagrams refKey={d.element.key} />}
-          {req && active === "sintesi" && !decideHere && <CosaSiChiede detail={d} />}
-          {(req || d.element.type === "impact") && <PercorsoPanel refKey={d.element.key || d.element.id} onTab={onTab} compact={active === "approvazioni" || (req && active !== "sintesi")} />}
-          {moduleOn(me.data, "work") && (d.element.type === "epic" || d.element.type === "work_package") && (
-            <Suspense fallback={null}>
-              <WorkDoneNow detail={d} />
-            </Suspense>
-          )}
-          {/* La descrizione viene prima dell'assistente: si legge di cosa si tratta, poi si chiede aiuto. Nella richiesta
+            {d.element.key && moduleOn(me.data, "architecture") && <RelatedDiagrams refKey={d.element.key} />}
+            {req && active === "sintesi" && !decideHere && <CosaSiChiede detail={d} />}
+            {(req || d.element.type === "impact") && (
+              <PercorsoPanel
+                refKey={d.element.key || d.element.id}
+                onTab={onTab}
+                compact={active === "approvazioni" || (req && active !== "sintesi")}
+              />
+            )}
+            {moduleOn(me.data, "work") && (d.element.type === "epic" || d.element.type === "work_package") && (
+              <Suspense fallback={null}>
+                <WorkDoneNow detail={d} />
+              </Suspense>
+            )}
+            {/* La descrizione viene prima dell'assistente: si legge di cosa si tratta, poi si chiede aiuto. Nella richiesta
               sta subito sotto stato e prossimo passo (C34): è ciò che il demand manager vuole leggere per primo. Nelle
               altre schede con la sintesi (applicazione) resta sotto. */}
-          {/* Con una decisione in attesa la si trova per prima; la descrizione segue nella sintesi. */}
-          {moduleOn(me.data, "work") && <RegistraOre detail={d} />}
-          {active !== "sintesi" && !req && !project && <Description detail={d} />}
-          {req && active === "sintesi" && <Benefici key={d.element.id} detail={d} />}
-          <CriteriInVista detail={d} />
-          {/* Nella richiesta, fuori dalla Sintesi o in attesa di decisione sul telefono, prima viene il lavoro. Resta lo
+            {/* Con una decisione in attesa la si trova per prima; la descrizione segue nella sintesi. */}
+            {moduleOn(me.data, "work") && <RegistraOre detail={d} />}
+            {active !== "sintesi" && !req && !project && <Description detail={d} />}
+            {req && active === "sintesi" && <Benefici key={d.element.id} detail={d} />}
+            <CriteriInVista detail={d} />
+            {/* Nella richiesta, fuori dalla Sintesi o in attesa di decisione sul telefono, prima viene il lavoro. Resta lo
               stesso componente, così una risposta già chiesta non si perde passando da una scheda all'altra. */}
-          <CardAssistantGate detail={d} onTab={onTab} className={req && active !== "sintesi" ? "order-last" : req && decideHere ? "max-md:order-last" : ""} />
-          {/* Epic: story proposte dall'AI sotto la descrizione (compare solo con la funzione pronta). */}
-          {d.element.type === "epic" && d.element.key && (
-            <Suspense fallback={null}>
-              <AiStoryProposals epic={d.element.key} />
-            </Suspense>
-          )}
-          {!req && !project && <SchedeElemento type={d.element.type} tabs={tabs} active={active} onTab={onTab} />}
-          <div role="tabpanel" id={`scheda-${active}`} aria-labelledby={`tab-${active}`} className="flex min-w-0 flex-col gap-6">
-            {project && active === "panoramica" && <LavoroAree key={d.element.id} refKey={d.element.key || d.element.id} />}
-            {project && active === "panoramica" && <Description detail={d} clamp />}
-            <TabBody detail={d} tab={active} onTab={onTab} />
+            <CardAssistantGate
+              detail={d}
+              onTab={onTab}
+              className={req && active !== "sintesi" ? "order-last" : req && decideHere ? "max-md:order-last" : ""}
+            />
+            {/* Epic: story proposte dall'AI sotto la descrizione (compare solo con la funzione pronta). */}
+            {d.element.type === "epic" && d.element.key && (
+              <Suspense fallback={null}>
+                <AiStoryProposals epic={d.element.key} />
+              </Suspense>
+            )}
+            {!req && !project && <SchedeElemento type={d.element.type} tabs={tabs} active={active} onTab={onTab} />}
+            <div
+              role="tabpanel"
+              id={`scheda-${active}`}
+              aria-labelledby={`tab-${active}`}
+              className="flex min-w-0 flex-col gap-6"
+            >
+              {project && active === "panoramica" && (
+                <LavoroAree key={d.element.id} refKey={d.element.key || d.element.id} />
+              )}
+              {project && active === "panoramica" && <Description detail={d} clamp />}
+              <TabBody detail={d} tab={active} onTab={onTab} />
+            </div>
+            {active === "sintesi" &&
+              (!req || decideHere) &&
+              (req ? <CosaSiChiede detail={d} /> : <Description detail={d} />)}
           </div>
-          {active === "sintesi" && (!req || decideHere) && (req ? <CosaSiChiede detail={d} /> : <Description detail={d} />)}
         </div>
-      </div>
-    </article>
+      </article>
     </ReadOnlyProvider>
   );
 }
 
 /** Senza AI accesa (o senza funzioni della scheda pronte) non compare nulla: la scheda resta identica. */
-function CardAssistantGate({ detail, onTab, className }: { detail: ElementDetail; onTab: (t: TabKey) => void; className: string }) {
+function CardAssistantGate({
+  detail,
+  onTab,
+  className,
+}: {
+  detail: ElementDetail;
+  onTab: (t: TabKey) => void;
+  className: string;
+}) {
   const me = useMe();
-  const status = useQuery({ queryKey: ["ai-status"], queryFn: aiApi.status, enabled: !!me.data?.active_tenant, staleTime: 60_000, retry: false });
+  const status = useQuery({
+    queryKey: ["ai-status"],
+    queryFn: aiApi.status,
+    enabled: !!me.data?.active_tenant,
+    staleTime: 60_000,
+    retry: false,
+  });
   const st = status.data;
   const f = st?.enabled ? (st.features ?? {}) : {};
   if (!f.riassunti && !f.mancanze && !f.bozze) return null;
@@ -418,7 +598,21 @@ const TERM_OF_TYPE: Partial<Record<string, TermKey>> = {
   story: "story",
 };
 
-function Header({ detail, active, onTab, brief = false, switcher, onBrief }: { detail: ElementDetail; active: TabKey; onTab: (t: TabKey) => void; brief?: boolean; switcher?: ReactNode; onBrief?: () => void }) {
+function Header({
+  detail,
+  active,
+  onTab,
+  brief = false,
+  switcher,
+  onBrief,
+}: {
+  detail: ElementDetail;
+  active: TabKey;
+  onTab: (t: TabKey) => void;
+  brief?: boolean;
+  switcher?: ReactNode;
+  onBrief?: () => void;
+}) {
   const t = useT();
   const tn = useTypeNames();
   const el = detail.element;
@@ -459,7 +653,9 @@ function Header({ detail, active, onTab, brief = false, switcher, onBrief }: { d
   const gateFirst = !!held && held.status !== "pending" && !brief;
   // Anche nelle richieste e nei progetti, da una fase fuori percorso ancora aperta («Progetto annullato»: chiudi o
   // rimetti in portafoglio): se nessun passaggio resta in vista, quelli che ci sono sono il modo di uscirne.
-  const parked = !!detail.phases?.find((p) => p.name === el.state && p.off_path && p.category !== "done" && p.category !== "cancelled");
+  const parked = !!detail.phases?.find(
+    (p) => p.name === el.state && p.off_path && p.category !== "done" && p.category !== "cancelled",
+  );
   const anyInView = moves.some((x) => !vaInAltro(x));
   const inAltro = ((el.type === "project" || el.type === "business_request") && !parked) || anyInView;
   const exits = parked && !anyInView;
@@ -485,7 +681,11 @@ function Header({ detail, active, onTab, brief = false, switcher, onBrief }: { d
     const ph = detail.phases?.find((p) => p.name === tv.to);
     return !!ph && ph.category !== "done" && ph.category !== "cancelled";
   });
-  const closedText = canReopen ? t("accordatura.a.closed") : c && c.targets.length > 0 ? t("accordatura2.a.closedFinalCorrect") : t("accordatura2.a.closedFinal");
+  const closedText = canReopen
+    ? t("accordatura.a.closed")
+    : c && c.targets.length > 0
+      ? t("accordatura2.a.closedFinalCorrect")
+      : t("accordatura2.a.closedFinal");
   useCorreggiDaBlocco(!!c && c.targets.length > 0, (to) => openCorrection(to));
   useEffect(() => {
     // Arrivati da un campo bloccato di un'altra pagina: il rimedio annunciato prima che la scheda ci fosse.
@@ -498,7 +698,9 @@ function Header({ detail, active, onTab, brief = false, switcher, onBrief }: { d
   const haFasi = (detail.phases ?? []).length > 0;
   const obbligo = detail.demand?.is_mandatory ? (
     <span className="pillola pillola-flag self-start font-semibold">
-      {detail.demand.regulatory_deadline ? t("lavoro.elementpage.mandatoryDeadline", { date: date(detail.demand.regulatory_deadline) }) : t("lavoro.elementpage.mandatory")}
+      {detail.demand.regulatory_deadline
+        ? t("lavoro.elementpage.mandatoryDeadline", { date: date(detail.demand.regulatory_deadline) })
+        : t("lavoro.elementpage.mandatory")}
     </span>
   ) : null;
   return (
@@ -507,12 +709,21 @@ function Header({ detail, active, onTab, brief = false, switcher, onBrief }: { d
         <span className="ux-key inline-flex flex-wrap items-center gap-1.5 text-[12px] font-semibold text-muted">
           <TypeMark type={el.type} />
           {el.type === "business_request" ? (
-            <Link to="/richieste" className="text-muted no-underline hover:text-fg">{t("shell.nav.section.demand").toLocaleLowerCase()}</Link>
+            <Link to="/richieste" className="text-muted no-underline hover:text-fg">
+              {t("shell.nav.section.demand").toLocaleLowerCase()}
+            </Link>
           ) : (
             // In minuscolo, come il percorso in testa alle altre pagine («rischi e conformità / conformità»).
             tn.name(el.type, el.type_name).toLocaleLowerCase()
           )}{" "}
-          / <span className="font-medium text-accent">{detail.application?.code ? <CatalogId code={detail.application.code} itemKey={el.key} /> : el.key || t("lavoro.elementpage.draft")}</span>
+          /{" "}
+          <span className="font-medium text-accent">
+            {detail.application?.code ? (
+              <CatalogId code={detail.application.code} itemKey={el.key} />
+            ) : (
+              el.key || t("lavoro.elementpage.draft")
+            )}
+          </span>
           {el.type === "business_request" && <span> · {tn.name(el.type, el.type_name)}</span>}
           {detail.previous_keys && detail.previous_keys.length > 0 && (
             <span data-testid="chiavi-precedenti" title={t("chiavi.precedenti.spiega")}>
@@ -540,7 +751,11 @@ function Header({ detail, active, onTab, brief = false, switcher, onBrief }: { d
         </span>
       </div>
       <Title detail={detail} />
-      {el.type==="change" && <Suspense fallback={null}><ChangeGuide detail={detail} active={active} onTab={onTab}/></Suspense>}
+      {el.type === "change" && (
+        <Suspense fallback={null}>
+          <ChangeGuide detail={detail} active={active} onTab={onTab} />
+        </Suspense>
+      )}
       {readOnly === "closed" && (
         <p className="m-0 text-[12.5px] text-muted" data-testid="chiuso-sola-lettura">
           {closedText}
@@ -559,8 +774,11 @@ function Header({ detail, active, onTab, brief = false, switcher, onBrief }: { d
       {detail.element.confidential && <ConfidentialLabel />}
       {!haFasi && obbligo}
       {/* Nella vista breve la decisione è in «Cosa tocca a te». */}
-      {waiting && el.type!=="change" && !brief && (
-        <div role="status" className="flex max-w-3xl flex-wrap items-center gap-x-4 gap-y-2 border-l-[3px] border-accent bg-sel/40 px-3 py-2">
+      {waiting && el.type !== "change" && !brief && (
+        <div
+          role="status"
+          className="flex max-w-3xl flex-wrap items-center gap-x-4 gap-y-2 border-l-[3px] border-accent bg-sel/40 px-3 py-2"
+        >
           <span className="flex min-w-0 flex-col">
             <span className="font-semibold">{t("lavoro.elementpage.awaitingDecision")}</span>
             <span className="text-[12.5px] text-muted">
@@ -576,10 +794,16 @@ function Header({ detail, active, onTab, brief = false, switcher, onBrief }: { d
         </div>
       )}
       {/* Tocca ad altri, ma chi amministra la può decidere d'ufficio: lo dice qui, con chi si aspetta. */}
-      {!waiting && byAdmin && el.type!=="change" && active !== "approvazioni" && (
-        <div role="status" className="flex max-w-3xl flex-wrap items-center gap-x-4 gap-y-2 border-l-[3px] border-hair px-3 py-2" data-testid="approvazione-di-altri">
+      {!waiting && byAdmin && el.type !== "change" && active !== "approvazioni" && (
+        <div
+          role="status"
+          className="flex max-w-3xl flex-wrap items-center gap-x-4 gap-y-2 border-l-[3px] border-hair px-3 py-2"
+          data-testid="approvazione-di-altri"
+        >
           <span className="flex min-w-0 flex-1 basis-60 flex-col">
-            <span className="font-semibold">{t("separazione.aspetta", { stage: byAdmin.request.stage, who: byAdmin.step.approver })}</span>
+            <span className="font-semibold">
+              {t("separazione.aspetta", { stage: byAdmin.request.stage, who: byAdmin.step.approver })}
+            </span>
             <span className="text-[12.5px] text-muted">{t("separazione.puoi")}</span>
           </span>
           <button type="button" className="btn touch-44" onClick={() => onTab("approvazioni")}>
@@ -593,39 +817,75 @@ function Header({ detail, active, onTab, brief = false, switcher, onBrief }: { d
               dove il Percorso è chiuso in una riga (scheda Approvazioni, telefono) e nella vista breve. */}
           {/* P1: nel progetto la fase che conta è quella del piano; il ciclo di vita è un'etichetta. */}
           {el.type === "project" ? (
-            <FaseProgetto highlighted={gateFirst ? held?.phase : undefined} refKey={key} onPlan={() => onTab("piano")} />
+            <FaseProgetto
+              highlighted={gateFirst ? held?.phase : undefined}
+              refKey={key}
+              onPlan={() => onTab("piano")}
+            />
           ) : (
-            (brief || narrow || active === "approvazioni" || (el.type !== "business_request" && el.type !== "impact")) && (
+            (brief ||
+              narrow ||
+              active === "approvazioni" ||
+              (el.type !== "business_request" && el.type !== "impact")) && (
               <StageGate states={detail.phases} current={el.state} size="lg" names />
             )
           )}
           <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted">
             {obbligo}
             <span>
-              {el.type === "project" ? t("progetti.head.state") : t("lavoro.elementpage.currentStage")} <FaseChip states={detail.phases} current={el.state} bare />
+              {el.type === "project" ? t("progetti.head.state") : t("lavoro.elementpage.currentStage")}{" "}
+              <FaseChip states={detail.phases} current={el.state} bare />
             </span>
             {detail.process && (
               <span>
-                {t("lavoro.elementpage.process")} {detail.process.name} <span className="font-mono tabular">v{detail.process.version}</span>
+                {t("lavoro.elementpage.process")} {detail.process.name}{" "}
+                <span className="font-mono tabular">v{detail.process.version}</span>
               </span>
             )}
           </p>
         </div>
       )}
       {/* Parti ferme a un cancello di fase: chi coordina lo legge qui, col passo che le sblocca. */}
-      {held && <PartiFerme data={held} refKey={key} onPlan={active === "piano" ? undefined : () => {
-        announceRemedy({ kind: "project_gate", target: key + "/" + held.phase });
-        onTab("piano");
-      }} />}
-      <Transitions detail={detail} onDone={refresh} quietForward={el.type === "project"} gateFirst={gateFirst} quietInMenu={inAltro} exits={exits} menuPick={pick} />
+      {held && (
+        <PartiFerme
+          data={held}
+          refKey={key}
+          onPlan={
+            active === "piano"
+              ? undefined
+              : () => {
+                  announceRemedy({ kind: "project_gate", target: key + "/" + held.phase });
+                  onTab("piano");
+                }
+          }
+        />
+      )}
+      <Transitions
+        detail={detail}
+        onDone={refresh}
+        quietForward={el.type === "project"}
+        gateFirst={gateFirst}
+        quietInMenu={inAltro}
+        exits={exits}
+        menuPick={pick}
+      />
       {detail.process && <ProposteProcesso refKey={key} phase={el.state} />}
       <ChiediRitiro detail={detail} />
-      {workAction && <WorkActionPanel key={workAction} detail={detail} action={workAction} onClose={() => setWorkAction(null)} />}
+      {workAction && (
+        <WorkActionPanel key={workAction} detail={detail} action={workAction} onClose={() => setWorkAction(null)} />
+      )}
       <ChiediChiarimento detail={detail} open={asking} setOpen={setAsking} />
       <ProponiComitato detail={detail} open={proposing} setOpen={setProposing} />
-      {porta.eligible && <PortaAComitato refKey={key} open={booking} setOpen={setBooking} onSeen={() => onTab("approvazioni")} />}
+      {porta.eligible && (
+        <PortaAComitato refKey={key} open={booking} setOpen={setBooking} onSeen={() => onTab("approvazioni")} />
+      )}
       {correcting && c && (
-        <section aria-labelledby="correggi-fase-scheda" className="flex min-w-0 flex-col gap-2 border-l-2 border-flag pl-3 text-[13px]" data-testid="correggi-fase" data-rimedio="correct_phase">
+        <section
+          aria-labelledby="correggi-fase-scheda"
+          className="flex min-w-0 flex-col gap-2 border-l-2 border-flag pl-3 text-[13px]"
+          data-testid="correggi-fase"
+          data-rimedio="correct_phase"
+        >
           <h3 id="correggi-fase-scheda" className="m-0 text-[13px] font-semibold">
             {t("percorso.correggi.title")}
           </h3>
@@ -687,11 +947,25 @@ function Title({ detail }: { detail: ElementDetail }) {
       }}
       onKeyDown={(e) => e.key === "Escape" && setEditing(false)}
     >
-      <label className="sr-only" htmlFor="titolo">{t("lavoro.elementpage.title")}</label>
-      <input id="titolo" className={`field ${cls}`} autoFocus required maxLength={500} value={draft} onChange={(e) => setDraft(e.target.value)} />
+      <label className="sr-only" htmlFor="titolo">
+        {t("lavoro.elementpage.title")}
+      </label>
+      <input
+        id="titolo"
+        className={`field ${cls}`}
+        autoFocus
+        required
+        maxLength={500}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+      />
       <span className="flex gap-2">
-        <button className="btn btn-primary" disabled={save.isPending}>{t("lavoro.elementpage.save")}</button>
-        <button type="button" className="btn" onClick={() => setEditing(false)}>{t("lavoro.elementpage.cancel")}</button>
+        <button className="btn btn-primary" disabled={save.isPending}>
+          {t("lavoro.elementpage.save")}
+        </button>
+        <button type="button" className="btn" onClick={() => setEditing(false)}>
+          {t("lavoro.elementpage.cancel")}
+        </button>
       </span>
       <ErrorNote error={save.error} />
     </form>
@@ -699,132 +973,152 @@ function Title({ detail }: { detail: ElementDetail }) {
 }
 
 /** Menu «Altro»: link, vista nella lista, piano, questionario, richiesta di origine. */
-function MoreMenu({ detail, onBrief, onCorrect, onPropose, onAsk, onBook, moves = [], onMove, workActions = [], onWorkAction }: { detail: ElementDetail; onBrief?: () => void; onCorrect?: () => void; onPropose?: () => void; onAsk?: () => void; onBook?: () => void; moves?: { to: string; label: string; line: string | null; blocked: string | null }[]; onMove?: (to: string) => void; workActions?: WorkAction[]; onWorkAction?: (a: WorkAction) => void }) {
+function MoreMenu({
+  detail,
+  onBrief,
+  onCorrect,
+  onPropose,
+  onAsk,
+  onBook,
+  moves = [],
+  onMove,
+  workActions = [],
+  onWorkAction,
+}: {
+  detail: ElementDetail;
+  onBrief?: () => void;
+  onCorrect?: () => void;
+  onPropose?: () => void;
+  onAsk?: () => void;
+  onBook?: () => void;
+  moves?: { to: string; label: string; line: string | null; blocked: string | null }[];
+  onMove?: (to: string) => void;
+  workActions?: WorkAction[];
+  onWorkAction?: (a: WorkAction) => void;
+}) {
   const t = useT();
   const el = detail.element;
   const [copied, setCopied] = useState(false);
   return (
     <Altro label={t("lavoro.elementpage.moreLabel")} ruolo="menu">
+      <button
+        type="button"
+        role="menuitem"
+        onClick={(e) => {
+          // Resta aperto quel tanto che basta a leggere «copiato».
+          e.stopPropagation();
+          const menu = e.currentTarget.closest("details");
+          void navigator.clipboard
+            ?.writeText(window.location.origin + `/e/${el.key || el.id}`)
+            .then(() => setCopied(true));
+          setTimeout(() => {
+            setCopied(false);
+            menu?.removeAttribute("open");
+          }, 900);
+        }}
+      >
+        {copied ? t("lavoro.elementpage.linkCopied") : t("lavoro.elementpage.copyLink")}
+      </button>
+      {onBrief && (
+        <button type="button" role="menuitem" data-testid="vista-breve-in-altro" onClick={onBrief}>
+          {t("vistaBreve.brief")}
+        </button>
+      )}
+      {onCorrect && (
+        <button type="button" role="menuitem" onClick={onCorrect}>
+          {t("percorso.correggi.open")}
+        </button>
+      )}
+      {onAsk && (
         <button
           type="button"
           role="menuitem"
-          onClick={(e) => {
-            // Resta aperto quel tanto che basta a leggere «copiato».
-            e.stopPropagation();
-            const menu = e.currentTarget.closest("details");
-            void navigator.clipboard?.writeText(window.location.origin + `/e/${el.key || el.id}`).then(() => setCopied(true));
-            setTimeout(() => {
-              setCopied(false);
-              menu?.removeAttribute("open");
-            }, 900);
+          data-testid="chiedi-chiarimento-apri"
+          onClick={() => {
+            onAsk();
           }}
         >
-          {copied ? t("lavoro.elementpage.linkCopied") : t("lavoro.elementpage.copyLink")}
+          {t("portale.chiedi.open")}
         </button>
-        {onBrief && (
-          <button type="button" role="menuitem" data-testid="vista-breve-in-altro" onClick={onBrief}>
-            {t("vistaBreve.brief")}
-          </button>
-        )}
-        {onCorrect && (
-          <button
-            type="button"
-            role="menuitem"
-            onClick={onCorrect}
-          >
-            {t("percorso.correggi.open")}
-          </button>
-        )}
-        {onAsk && (
-          <button
-            type="button"
-            role="menuitem"
-            data-testid="chiedi-chiarimento-apri"
-            onClick={() => {
-              onAsk();
-            }}
-          >
-            {t("portale.chiedi.open")}
-          </button>
-        )}
-        {onPropose && (
-          <button
-            type="button"
-            role="menuitem"
-            className="flex-col items-start"
-            data-testid="proponi-comitato-apri"
-            onClick={() => {
-              onPropose();
-            }}
-          >
-            <span>{t("comitato.propose.open")}</span>
-            <span className="text-[12px] text-muted">{t("comitato.propose.menuHint")}</span>
-          </button>
-        )}
-        {onBook && (
-          <button
-            type="button"
-            role="menuitem"
-            className="flex-col items-start"
-            data-testid="porta-comitato-apri"
-            onClick={() => {
-              onBook();
-            }}
-          >
-            <span>{t("agenda.porta.altro")}</span>
-            <span className="text-[12px] text-muted">{t("agenda.porta.menuHint")}</span>
-          </button>
-        )}
-        {moves.map((mv) => (
-          <button
-            key={mv.to}
-            type="button"
-            role="menuitem"
-            className="flex-col items-start disabled:text-muted"
-            disabled={!!mv.blocked}
-            title={mv.blocked ?? undefined}
-            data-testid="passaggio-in-altro"
-            onClick={() => {
-              onMove?.(mv.to);
-            }}
-          >
-            <span>{mv.label}</span>
-            {(mv.blocked || mv.line) && <span className="text-[12px] text-muted">{mv.blocked ?? mv.line}</span>}
-          </button>
-        ))}
-        {workActions.map((a) => (
-          <button
-            key={a}
-            type="button"
-            role="menuitem"
-            data-testid={`lavoro-azione-${a}`}
-            onClick={() => {
-              onWorkAction?.(a);
-            }}
-          >
-            {t(`lavoro.gestibile.menu.${a}`)}
-          </button>
-        ))}
-        {el.type === "business_request" && (
-          <>
-            <Link role="menuitem" to="/richieste" search={{ sel: el.key }}>
-              {t("lavoro.elementpage.showInList")}
-            </Link>
-            <Link role="menuitem" to="/richieste/$key/piano" params={{ key: el.key }}>
-              {t("ondata2.c.plan.tab")}
-            </Link>
-          </>
-        )}
-        {el.type === "review" && (
-          <Link role="menuitem" to="/valutazioni/$key" params={{ key: el.key }}>
-            {t("lavoro.elementpage.openQuestionnaire")}
+      )}
+      {onPropose && (
+        <button
+          type="button"
+          role="menuitem"
+          className="flex-col items-start"
+          data-testid="proponi-comitato-apri"
+          onClick={() => {
+            onPropose();
+          }}
+        >
+          <span>{t("comitato.propose.open")}</span>
+          <span className="text-[12px] text-muted">{t("comitato.propose.menuHint")}</span>
+        </button>
+      )}
+      {onBook && (
+        <button
+          type="button"
+          role="menuitem"
+          className="flex-col items-start"
+          data-testid="porta-comitato-apri"
+          onClick={() => {
+            onBook();
+          }}
+        >
+          <span>{t("agenda.porta.altro")}</span>
+          <span className="text-[12px] text-muted">{t("agenda.porta.menuHint")}</span>
+        </button>
+      )}
+      {moves.map((mv) => (
+        <button
+          key={mv.to}
+          type="button"
+          role="menuitem"
+          className="flex-col items-start disabled:text-muted"
+          disabled={!!mv.blocked}
+          title={mv.blocked ?? undefined}
+          data-testid="passaggio-in-altro"
+          onClick={() => {
+            onMove?.(mv.to);
+          }}
+        >
+          <span>{mv.label}</span>
+          {(mv.blocked || mv.line) && <span className="text-[12px] text-muted">{mv.blocked ?? mv.line}</span>}
+        </button>
+      ))}
+      {workActions.map((a) => (
+        <button
+          key={a}
+          type="button"
+          role="menuitem"
+          data-testid={`lavoro-azione-${a}`}
+          onClick={() => {
+            onWorkAction?.(a);
+          }}
+        >
+          {t(`lavoro.gestibile.menu.${a}`)}
+        </button>
+      ))}
+      {el.type === "business_request" && (
+        <>
+          <Link role="menuitem" to="/richieste" search={{ sel: el.key }}>
+            {t("lavoro.elementpage.showInList")}
           </Link>
-        )}
-        {detail.impact && (
-          <Link role="menuitem" to="/e/$key" params={{ key: detail.impact.request_key }}>
-            {t("lavoro.elementpage.requestKey", { key: detail.impact.request_key })}
+          <Link role="menuitem" to="/richieste/$key/piano" params={{ key: el.key }}>
+            {t("ondata2.c.plan.tab")}
           </Link>
-        )}
+        </>
+      )}
+      {el.type === "review" && (
+        <Link role="menuitem" to="/valutazioni/$key" params={{ key: el.key }}>
+          {t("lavoro.elementpage.openQuestionnaire")}
+        </Link>
+      )}
+      {detail.impact && (
+        <Link role="menuitem" to="/e/$key" params={{ key: detail.impact.request_key }}>
+          {t("lavoro.elementpage.requestKey", { key: detail.impact.request_key })}
+        </Link>
+      )}
     </Altro>
   );
 }
@@ -843,7 +1137,11 @@ function Description({ detail, clamp = false }: { detail: ElementDetail; clamp?:
   // Lunga: più di un paio di capoversi o di qualche riga di testo; sotto resta intera.
   const lunga = !!body && (body.length > 360 || body.split("\n").filter((r) => r.trim()).length > 5);
   return (
-    <section id="descrizione-scheda" className="flex scroll-mt-24 flex-col gap-2" aria-label={t("lavoro.elementpage.description")}>
+    <section
+      id="descrizione-scheda"
+      className="flex scroll-mt-24 flex-col gap-2"
+      aria-label={t("lavoro.elementpage.description")}
+    >
       <SectionTitle
         aside={
           <EditLink
@@ -866,23 +1164,44 @@ function Description({ detail, clamp = false }: { detail: ElementDetail; clamp?:
             save.mutate({ body_text: draft }, { onSuccess: () => setEditing(false) });
           }}
         >
-          <label className="sr-only" htmlFor="descrizione">{t("lavoro.elementpage.description")}</label>
-          <textarea id="descrizione" className="field min-h-40 leading-relaxed" autoFocus value={draft} onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => e.key === "Escape" && setEditing(false)} />
+          <label className="sr-only" htmlFor="descrizione">
+            {t("lavoro.elementpage.description")}
+          </label>
+          <textarea
+            id="descrizione"
+            className="field min-h-40 leading-relaxed"
+            autoFocus
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => e.key === "Escape" && setEditing(false)}
+          />
           <span className="flex flex-wrap items-center gap-2">
-            <button className="btn btn-primary" disabled={save.isPending}>{t("lavoro.elementpage.save")}</button>
-            <button type="button" className="btn" onClick={() => setEditing(false)}>{t("lavoro.elementpage.cancel")}</button>
+            <button className="btn btn-primary" disabled={save.isPending}>
+              {t("lavoro.elementpage.save")}
+            </button>
+            <button type="button" className="btn" onClick={() => setEditing(false)}>
+              {t("lavoro.elementpage.cancel")}
+            </button>
             <span className="text-[12px] text-muted">{t("ondata2.c.description.help")}</span>
           </span>
           <ErrorNote error={save.error} />
         </form>
       ) : body ? (
         <div className="flex max-w-3xl flex-col items-start gap-1.5">
-          <div className={`leading-relaxed ${clamp && !expanded && lunga ? "max-h-[9.5rem] overflow-hidden" : ""}`} data-testid="descrizione-testo">
+          <div
+            className={`leading-relaxed ${clamp && !expanded && lunga ? "max-h-[9.5rem] overflow-hidden" : ""}`}
+            data-testid="descrizione-testo"
+          >
             <Markdown text={body} />
           </div>
           {clamp && lunga && (
-            <button type="button" className="min-h-6 text-[12.5px] text-accent underline" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)} data-testid="descrizione-mostra-tutta">
+            <button
+              type="button"
+              className="min-h-6 text-[12.5px] text-accent underline"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((v) => !v)}
+              data-testid="descrizione-mostra-tutta"
+            >
               {expanded ? t("lavoro.elementpage.descriptionLess") : t("lavoro.elementpage.descriptionAll")}
             </button>
           )}
@@ -918,21 +1237,52 @@ function useTabPosition(active: TabKey) {
   return ref;
 }
 
-function SchedeElemento({ type, tabs, active, onTab }: { type: string; tabs: Tab[]; active: TabKey; onTab: (t: TabKey) => void }) {
+function SchedeElemento({
+  type,
+  tabs,
+  active,
+  onTab,
+}: {
+  type: string;
+  tabs: Tab[];
+  active: TabKey;
+  onTab: (t: TabKey) => void;
+}) {
   const t = useT();
   return (
     <div className="ux-tabs">
       <BarraSchede type={type} tabs={tabs} active={active} onTab={onTab} />
       {tabs.length > 3 && (
-        <Select className="ux-picker btn" aria-label={t("ux.switch")} title={t("ux.switch")} value={active} onChange={(e) => onTab(e.target.value as TabKey)}>
-          {tabs.map((tab) => <option key={tab.key} value={tab.key}>{tab.label}{tab.count ? " (" + tab.count + ")" : ""}</option>)}
+        <Select
+          className="ux-picker btn"
+          aria-label={t("ux.switch")}
+          title={t("ux.switch")}
+          value={active}
+          onChange={(e) => onTab(e.target.value as TabKey)}
+        >
+          {tabs.map((tab) => (
+            <option key={tab.key} value={tab.key}>
+              {tab.label}
+              {tab.count ? " (" + tab.count + ")" : ""}
+            </option>
+          ))}
         </Select>
       )}
     </div>
   );
 }
 
-function BarraSchede({ type, tabs, active, onTab }: { type: string; tabs: Tab[]; active: TabKey; onTab: (t: TabKey) => void }) {
+function BarraSchede({
+  type,
+  tabs,
+  active,
+  onTab,
+}: {
+  type: string;
+  tabs: Tab[];
+  active: TabKey;
+  onTab: (t: TabKey) => void;
+}) {
   const t = useT();
   const bar = useTabPosition(active);
   const groups = raggruppa(type, tabs);
@@ -940,7 +1290,12 @@ function BarraSchede({ type, tabs, active, onTab }: { type: string; tabs: Tab[];
   const open = gruppoDi(groups, active) ?? groups[0];
   const label = (k: string) => t(`progetti.gruppi.${k}` as "progetti.gruppi.piano");
   return (
-    <nav ref={bar} aria-label={t("progetti.gruppi.aria")} data-testid="schede-gruppi" className="relative -mx-4 flex items-end gap-x-5 overflow-x-auto border-b border-hair px-4 md:mx-0 md:flex-wrap md:gap-y-1 md:overflow-visible md:px-0">
+    <nav
+      ref={bar}
+      aria-label={t("progetti.gruppi.aria")}
+      data-testid="schede-gruppi"
+      className="relative -mx-4 flex items-end gap-x-5 overflow-x-auto border-b border-hair px-4 md:mx-0 md:flex-wrap md:gap-y-1 md:overflow-visible md:px-0"
+    >
       {groups.map((g) => {
         const on = g.key === open.key;
         // Un conto sul gruppo chiuso: le approvazioni (la decisione in attesa si vede anche da qui).
@@ -955,7 +1310,11 @@ function BarraSchede({ type, tabs, active, onTab }: { type: string; tabs: Tab[];
               onClick={() => !on && onTab(g.tabs[0].key)}
             >
               {label(g.key)}
-              {on ? <span aria-hidden="true">:</span> : !!count && <span className="ml-1.5 font-mono text-[11px] tabular">{count}</span>}
+              {on ? (
+                <span aria-hidden="true">:</span>
+              ) : (
+                !!count && <span className="ml-1.5 font-mono text-[11px] tabular">{count}</span>
+              )}
             </button>
             {on && (
               <div role="tablist" aria-label={t("lavoro.elementpage.tabs")} className="flex shrink-0 gap-5 md:contents">
@@ -985,11 +1344,30 @@ function BarraSchede({ type, tabs, active, onTab }: { type: string; tabs: Tab[];
   );
 }
 
-function Tabs({ tabs, active, onTab, wrap = false }: { tabs: Tab[]; active: TabKey; onTab: (t: TabKey) => void; wrap?: boolean }) {
+function Tabs({
+  tabs,
+  active,
+  onTab,
+  wrap = false,
+}: {
+  tabs: Tab[];
+  active: TabKey;
+  onTab: (t: TabKey) => void;
+  wrap?: boolean;
+}) {
   const t = useT();
   const bar = useTabPosition(active);
   return (
-    <div ref={bar} role="tablist" aria-label={t("lavoro.elementpage.tabs")} className={wrap ? "relative flex flex-wrap gap-x-5 gap-y-1 border-b border-hair" : "relative -mx-4 flex gap-x-5 overflow-x-auto border-b border-hair px-4 md:mx-0 md:flex-wrap md:gap-y-1 md:overflow-visible md:px-0"}>
+    <div
+      ref={bar}
+      role="tablist"
+      aria-label={t("lavoro.elementpage.tabs")}
+      className={
+        wrap
+          ? "relative flex flex-wrap gap-x-5 gap-y-1 border-b border-hair"
+          : "relative -mx-4 flex gap-x-5 overflow-x-auto border-b border-hair px-4 md:mx-0 md:flex-wrap md:gap-y-1 md:overflow-visible md:px-0"
+      }
+    >
       {tabs.map((tb) => {
         const on = tb.key === active;
         return (
@@ -1030,12 +1408,19 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
       // Software di terze parti: la sua scheda apre la sintesi, prima dei numeri grezzi.
       return (
         <>
-          {detail.application?.joined_into && <Suspense fallback={null}><RiunitaIn app={detail.application} /></Suspense>}
-          {detail.application?.origin === "third_party" && !detail.application.joined_into && moduleOn(me.data, "devsecops") && canReadDevsecops(me.data?.active_tenant?.permissions ?? []) && (
-            <Suspense fallback={<Loading className="text-muted" />}>
-              <SchedaTerzeParti refKey={key} title={el.title} />
+          {detail.application?.joined_into && (
+            <Suspense fallback={null}>
+              <RiunitaIn app={detail.application} />
             </Suspense>
           )}
+          {detail.application?.origin === "third_party" &&
+            !detail.application.joined_into &&
+            moduleOn(me.data, "devsecops") &&
+            canReadDevsecops(me.data?.active_tenant?.permissions ?? []) && (
+              <Suspense fallback={<Loading className="text-muted" />}>
+                <SchedaTerzeParti refKey={key} title={el.title} />
+              </Suspense>
+            )}
           <Application360 detail={detail} onTab={onTab} />
         </>
       );
@@ -1145,7 +1530,9 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
           <Suspense fallback={<Loading className="text-muted" />}>
             {el.type === "control" && <ControlSection refKey={key} />}
             {el.type === "evidence" && <EvidenceSection refKey={key} />}
-            {(el.type === "control" || el.type === "evidence" || el.type === "risk") && <GrcElementAssist type={el.type} refKey={key} />}
+            {(el.type === "control" || el.type === "evidence" || el.type === "risk") && (
+              <GrcElementAssist type={el.type} refKey={key} />
+            )}
             {detail.application && <ApplicationCompliance appKey={key} />}
             {el.type === "requirement" && <RequirementLinks refKey={key} />}
           </Suspense>
@@ -1154,7 +1541,11 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
     case "requisiti":
       return (
         <Suspense fallback={<Loading className="text-muted" />}>
-          {el.type === "project" ? <ProjectRequirements refKey={key} /> : <RequirementsSection refKey={key} isImpact={el.type === "impact"} />}
+          {el.type === "project" ? (
+            <ProjectRequirements refKey={key} />
+          ) : (
+            <RequirementsSection refKey={key} isImpact={el.type === "impact"} />
+          )}
         </Suspense>
       );
     case "analisi":
@@ -1162,7 +1553,10 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
     case "valutazioni":
       return (
         <Suspense fallback={<Loading className="text-muted" />}>
-          <ReviewsSection refKey={key} on={el.type === "impact" || el.type === "project" || el.type === "work_package" ? el.type : "request"} />
+          <ReviewsSection
+            refKey={key}
+            on={el.type === "impact" || el.type === "project" || el.type === "work_package" ? el.type : "request"}
+          />
         </Suspense>
       );
     case "piano":
@@ -1252,7 +1646,11 @@ function ActivityFeed({ detail }: { detail: ElementDetail }) {
   const entries: Entry[] = [];
   if (filter !== "storia") {
     for (const c of comments.data?.items ?? []) {
-      entries.push({ at: c.created_at, id: "c" + c.id, node: <CommentItem c={c} members={members.data?.items ?? []} refKey={key} /> });
+      entries.push({
+        at: c.created_at,
+        id: "c" + c.id,
+        node: <CommentItem c={c} members={members.data?.items ?? []} refKey={key} />,
+      });
     }
   }
   if (filter !== "commenti") {
@@ -1264,9 +1662,14 @@ function ActivityFeed({ detail }: { detail: ElementDetail }) {
         node: (
           <li className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 border-b border-hair py-2 text-[12.5px]">
             <span className="min-w-0">
-              <span className="font-semibold">{a.actor_name}</span> <span className="text-muted">{describe(t, a.kind, a.field_key, a.added, a.removed, names, a)}</span>
+              <span className="font-semibold">{a.actor_name}</span>{" "}
+              <span className="text-muted">{describe(t, a.kind, a.field_key, a.added, a.removed, names, a)}</span>
             </span>
-            <time dateTime={a.created_at} title={fmtDateTime(a.created_at)} className="text-muted tabular whitespace-nowrap">
+            <time
+              dateTime={a.created_at}
+              title={fmtDateTime(a.created_at)}
+              className="text-muted tabular whitespace-nowrap"
+            >
               {ago(a.created_at)}
             </time>
           </li>
@@ -1279,15 +1682,30 @@ function ActivityFeed({ detail }: { detail: ElementDetail }) {
   const nEvents = (hist.data?.items ?? []).filter((a) => a.kind !== "comment").length;
   return (
     <section ref={ref} id="commenti" className="flex flex-col gap-2" aria-label={t("lavoro.elementpage.tabActivity")}>
-      <div role="radiogroup" aria-label={t("lavoro.elementpage.activityFilter")} className="flex self-start border border-hair text-[12px]">
+      <div
+        role="radiogroup"
+        aria-label={t("lavoro.elementpage.activityFilter")}
+        className="flex self-start border border-hair text-[12px]"
+      >
         {(
           [
             ["tutto", t("lavoro.elementpage.filterAll")],
-            ["commenti", nComments ? t("lavoro.elementpage.filterCommentsN", { count: nComments }) : t("lavoro.elementpage.filterComments")],
+            [
+              "commenti",
+              nComments
+                ? t("lavoro.elementpage.filterCommentsN", { count: nComments })
+                : t("lavoro.elementpage.filterComments"),
+            ],
             ["storia", t("lavoro.elementpage.filterHistory")],
           ] as [Filter, string][]
         ).map(([k, label]) => (
-          <button key={k} role="radio" aria-checked={filter === k} className={`px-3 py-1 ${filter === k ? "bg-fg text-bg" : "text-muted hover:text-fg"}`} onClick={() => setFilter(k)}>
+          <button
+            key={k}
+            role="radio"
+            aria-checked={filter === k}
+            className={`px-3 py-1 ${filter === k ? "bg-fg text-bg" : "text-muted hover:text-fg"}`}
+            onClick={() => setFilter(k)}
+          >
             {label}
           </button>
         ))}
@@ -1300,10 +1718,16 @@ function ActivityFeed({ detail }: { detail: ElementDetail }) {
         ))}
       </ol>
       {comments.data && hist.data && entries.length === 0 && (
-        <p className="m-0 text-[12.5px] text-muted">{filter === "commenti" ? t("lavoro.elementpage.noComments") : t("lavoro.elementpage.nothingToShow")}</p>
+        <p className="m-0 text-[12.5px] text-muted">
+          {filter === "commenti" ? t("lavoro.elementpage.noComments") : t("lavoro.elementpage.nothingToShow")}
+        </p>
       )}
       {filter === "commenti" && nEvents > 0 && (
-        <button type="button" className="touch-44 self-start py-1 text-left text-[12.5px] text-muted underline hover:text-fg" onClick={() => setFilter("tutto")}>
+        <button
+          type="button"
+          className="touch-44 self-start py-1 text-left text-[12.5px] text-muted underline hover:text-fg"
+          onClick={() => setFilter("tutto")}
+        >
           {t("lavoro.elementpage.systemEvents", { count: nEvents })}
         </button>
       )}
@@ -1341,7 +1765,11 @@ function PlanPreview({ refKey }: { refKey: string }) {
         {t("ondata2.c.plan.tab")}
       </SectionTitle>
       <p className="m-0 text-[12.5px] text-muted">
-        {t("lavoro.elementpage.window")} <span className="text-fg tabular">{rq.start ? date(rq.start) : "—"} → {rq.end ? date(rq.end) : "—"}</span> · {t("lavoro.elementpage.scheduled", { scheduled: rq.scheduled, count: rq.impacts })}
+        {t("lavoro.elementpage.window")}{" "}
+        <span className="text-fg tabular">
+          {rq.start ? date(rq.start) : "—"} → {rq.end ? date(rq.end) : "—"}
+        </span>{" "}
+        · {t("lavoro.elementpage.scheduled", { scheduled: rq.scheduled, count: rq.impacts })}
       </p>
       {tasks.length === 0 ? (
         <p className="m-0 text-muted">{t("lavoro.elementpage.noImpacts")}</p>
@@ -1352,13 +1780,36 @@ function PlanPreview({ refKey }: { refKey: string }) {
             const left = ok ? ((days(k.start!) - from) / span) * 100 : 0;
             const width = ok ? Math.max(((days(k.end!) - days(k.start!) + 1) / span) * 100, 1.5) : 0;
             return (
-              <li key={k.id} className="grid grid-cols-1 gap-1 border-b border-hair py-2 sm:grid-cols-[minmax(0,220px)_minmax(0,1fr)] sm:items-center sm:gap-3">
+              <li
+                key={k.id}
+                className="grid grid-cols-1 gap-1 border-b border-hair py-2 sm:grid-cols-[minmax(0,220px)_minmax(0,1fr)] sm:items-center sm:gap-3"
+              >
                 <span className="min-w-0 text-[12.5px] break-words">
-                  <Link to="/e/$key" params={{ key: k.key }} className="font-mono text-accent no-underline hover:underline">{k.key}</Link> {k.application}
+                  <Link
+                    to="/e/$key"
+                    params={{ key: k.key }}
+                    className="font-mono text-accent no-underline hover:underline"
+                  >
+                    {k.key}
+                  </Link>{" "}
+                  {k.application}
                   {k.team && <span className="text-muted"> · {k.team}</span>}
                 </span>
-                <span role="img" className="relative block h-3 bg-hair" aria-label={ok ? t("lavoro.elementpage.fromTo", { from: date(k.start), to: date(k.end) }) : t("lavoro.elementpage.unscheduled")}>
-                  {ok && <span className={`absolute top-0 h-3 ${k.state_category === "done" ? "bg-fg" : "bg-accent"}`} style={{ left: `${left}%`, width: `${width}%` }} />}
+                <span
+                  role="img"
+                  className="relative block h-3 bg-hair"
+                  aria-label={
+                    ok
+                      ? t("lavoro.elementpage.fromTo", { from: date(k.start), to: date(k.end) })
+                      : t("lavoro.elementpage.unscheduled")
+                  }
+                >
+                  {ok && (
+                    <span
+                      className={`absolute top-0 h-3 ${k.state_category === "done" ? "bg-fg" : "bg-accent"}`}
+                      style={{ left: `${left}%`, width: `${width}%` }}
+                    />
+                  )}
                 </span>
               </li>
             );
@@ -1372,12 +1823,24 @@ function PlanPreview({ refKey }: { refKey: string }) {
 // ---------------------------------------------------------------------
 // Colonna laterale
 
-function SideSection({ title, children, open = true, aside }: { title: string; children: ReactNode; open?: boolean; aside?: ReactNode }) {
+function SideSection({
+  title,
+  children,
+  open = true,
+  aside,
+}: {
+  title: string;
+  children: ReactNode;
+  open?: boolean;
+  aside?: ReactNode;
+}) {
   return (
     <details open={open} className="group flex flex-col">
       <summary className="flex max-md:min-h-11 max-md:items-center cursor-pointer list-none items-baseline justify-between border-b border-hair pb-1.5 [&::-webkit-details-marker]:hidden">
         <span className="m-0 text-[14px] font-bold">
-          <span aria-hidden="true" className="mr-1.5 inline-block w-2 text-muted group-open:rotate-90">›</span>
+          <span aria-hidden="true" className="mr-1.5 inline-block w-2 text-muted group-open:rotate-90">
+            ›
+          </span>
           {title}
         </span>
         {aside}
@@ -1399,7 +1862,9 @@ function useFieldRemedy() {
         const dt = remedyTarget(r);
         if (dt?.tagName !== "DT" && again) {
           // Il campo può stare dietro «Mostra tutti i campi»: lo si apre e si riprova.
-          const more = document.querySelector<HTMLButtonElement>('[data-testid="campi-mostra-tutti"][aria-expanded="false"]');
+          const more = document.querySelector<HTMLButtonElement>(
+            '[data-testid="campi-mostra-tutti"][aria-expanded="false"]',
+          );
           if (more) {
             more.click();
             act(r, false);
@@ -1424,7 +1889,17 @@ function useFieldRemedy() {
   }, []);
 }
 
-function Sidebar({ detail, narrow, onTab, testingOn }: { detail: ElementDetail; narrow: boolean; onTab: (t: TabKey) => void; testingOn: boolean }) {
+function Sidebar({
+  detail,
+  narrow,
+  onTab,
+  testingOn,
+}: {
+  detail: ElementDetail;
+  narrow: boolean;
+  onTab: (t: TabKey) => void;
+  testingOn: boolean;
+}) {
   const access = useMe().data;
   const t = useT();
   const el = detail.element;
@@ -1434,16 +1909,22 @@ function Sidebar({ detail, narrow, onTab, testingOn }: { detail: ElementDetail; 
   useFieldRemedy();
   // Stessa chiave di PeopleRoles: la richiesta è una sola; serve solo il conteggio nel titolo.
   const rolesQ = useQuery({ queryKey: roleKeys.of(key), queryFn: () => ruoliApi.roles(key) });
-  const holders = new Set((rolesQ.data?.roles ?? []).flatMap((s) => s.holders.map((h) => h.member_id ?? h.group_id ?? h.name))).size;
+  const holders = new Set(
+    (rolesQ.data?.roles ?? []).flatMap((s) => s.holders.map((h) => h.member_id ?? h.group_id ?? h.name)),
+  ).size;
   // Senza ruoli da mostrare né da assegnare la sezione non compare (storie, task ed epic hanno l'assegnatario in «Lavoro»).
   const r = rolesQ.data;
-  const hasPeople = !r || ["business_request", "application"].includes(el.type) || r.others.length > 0 || r.roles.some((x) => x.can_edit || x.required || x.holders.length > 0);
+  const hasPeople =
+    !r ||
+    ["business_request", "application"].includes(el.type) ||
+    r.others.length > 0 ||
+    r.roles.some((x) => x.can_edit || x.required || x.holders.length > 0);
   const count = (n: number) => <span className="font-mono text-[11.5px] text-muted tabular">{n || ""}</span>;
   // Story, task e bug: chi ci lavora e in quale sprint è la prima cosa che si guarda e si cambia, quindi sta in cima.
   const workFirst = workTypes.isWork(el.type);
   return (
     <>
-      {workFirst && <PlanField key={el.key} item={el.key}/>}
+      {workFirst && <PlanField key={el.key} item={el.key} />}
       {moduleOn(access, "work") && workFirst && <WorkSidebar detail={detail} narrow={narrow} part="lavoro" />}
       {/* Una sezione compare solo se dice qualcosa o se ci si può fare qualcosa: mai un titolo con dentro «nessuno». */}
       {el.type === "test_case" ? (
@@ -1454,14 +1935,22 @@ function Sidebar({ detail, narrow, onTab, testingOn }: { detail: ElementDetail; 
         </SideSection>
       ) : (
         (shown > 0 || hasDataElsewhere(el.type)) && (
-          <SideSection title={t("lavoro.elementpage.fields")} open={!narrow || el.type !== "project"} aside={<span className="font-mono text-[11.5px] text-muted tabular">{shown || ""}</span>}>
+          <SideSection
+            title={t("lavoro.elementpage.fields")}
+            open={!narrow || el.type !== "project"}
+            aside={<span className="font-mono text-[11.5px] text-muted tabular">{shown || ""}</span>}
+          >
             <CustomFields detail={detail} compact={8} />
           </SideSection>
         )
       )}
       {/* Persone e ruoli con l'editor (PeopleRoles.tsx): aperta anche sul telefono se manca un ruolo obbligatorio. */}
       {hasPeople && (
-        <SideSection title={t("lavoro.elementpage.peopleRoles")} open={el.type === "project" && holders > 0} aside={count(holders)}>
+        <SideSection
+          title={t("lavoro.elementpage.peopleRoles")}
+          open={el.type === "project" && holders > 0}
+          aside={count(holders)}
+        >
           <PeopleRoles detail={detail} />
         </SideSection>
       )}
@@ -1472,9 +1961,15 @@ function Sidebar({ detail, narrow, onTab, testingOn }: { detail: ElementDetail; 
               [t("lavoro.elementpage.created"), ago(el.created_at), el.created_at],
               [t("lavoro.elementpage.updated"), ago(el.updated_at), el.updated_at],
               // Le date pianificate le scrive il piano: qui si leggono, e solo se ci sono.
-              ...(el.start_at ? [[t("lavoro.elementpage.plannedStart"), date(el.start_at), null] as [string, string, null]] : []),
-              ...(el.due_at ? [[t("lavoro.elementpage.plannedEnd"), date(el.due_at), null] as [string, string, null]] : []),
-              ...(el.resolved_at ? [[t("lavoro.elementpage.closed"), date(el.resolved_at), el.resolved_at] as [string, string, string]] : []),
+              ...(el.start_at
+                ? [[t("lavoro.elementpage.plannedStart"), date(el.start_at), null] as [string, string, null]]
+                : []),
+              ...(el.due_at
+                ? [[t("lavoro.elementpage.plannedEnd"), date(el.due_at), null] as [string, string, null]]
+                : []),
+              ...(el.resolved_at
+                ? [[t("lavoro.elementpage.closed"), date(el.resolved_at), el.resolved_at] as [string, string, string]]
+                : []),
             ] as [string, string, string | null][]
           ).map(([k, v, iso]) => (
             <div key={k} className="contents">
@@ -1498,7 +1993,11 @@ function Sidebar({ detail, narrow, onTab, testingOn }: { detail: ElementDetail; 
         open={false}
         hideDocs={el.type === "project"}
         onTab={onTab}
-        tabs={el.type === "project" ? { deliverable: "documenti", ...(testingOn ? { requirement: "tracciabilita" as TabKey } : {}) } : undefined}
+        tabs={
+          el.type === "project"
+            ? { deliverable: "documenti", ...(testingOn ? { requirement: "tracciabilita" as TabKey } : {}) }
+            : undefined
+        }
       />
       {/* Codice: i commit che citano la chiave dell'elemento (compare solo se ce ne sono). */}
       <Suspense fallback={null}>
@@ -1541,13 +2040,29 @@ function summaryOf(t: T, list: LinkedElement[]): string {
 }
 
 /** Un gruppo di collegamenti: l'elenco, o (se lungo) il riepilogo con «Mostra l'elenco» e, se c'è, il rimando alla scheda. */
-function LinkGroup({ label, list, tab, note, onTab, refKey }: { label: string; list: LinkedElement[]; tab?: TabKey; note?: string; onTab?: (t: TabKey) => void; refKey?: string }) {
+function LinkGroup({
+  label,
+  list,
+  tab,
+  note,
+  onTab,
+  refKey,
+}: {
+  label: string;
+  list: LinkedElement[];
+  tab?: TabKey;
+  note?: string;
+  onTab?: (t: TabKey) => void;
+  refKey?: string;
+}) {
   const t = useT();
   const [all, setAll] = useState(false);
   const long = list.length > LINKS_FOLD;
   return (
     <div className="flex flex-col gap-1" data-testid="collegamenti-gruppo">
-      <span className="label text-muted">{label} <span className="font-mono tabular">{list.length}</span></span>
+      <span className="label text-muted">
+        {label} <span className="font-mono tabular">{list.length}</span>
+      </span>
       {long && (
         <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
           <span>{note ?? summaryOf(t, list)}</span>
@@ -1566,11 +2081,28 @@ function LinkGroup({ label, list, tab, note, onTab, refKey }: { label: string; l
   );
 }
 
-function Links({ refKey, open, hideDocs = false, tabs, onTab }: { refKey: string; open: boolean; hideDocs?: boolean; tabs?: Record<string, TabKey>; onTab?: (t: TabKey) => void }) {
+function Links({
+  refKey,
+  open,
+  hideDocs = false,
+  tabs,
+  onTab,
+}: {
+  refKey: string;
+  open: boolean;
+  hideDocs?: boolean;
+  tabs?: Record<string, TabKey>;
+  onTab?: (t: TabKey) => void;
+}) {
   const t = useT();
   const links = useQuery({ queryKey: ["links", refKey], queryFn: () => fieldsApi.links(refKey) });
   // I documenti hanno la loro sezione («Documenti collegati»): qui non si ripetono.
-  const l = links.data ? { ...links.data, relations: links.data.relations.filter((r) => (hideDocs ? r.type !== "page" : r.relation_key !== "documents")) } : links.data;
+  const l = links.data
+    ? {
+        ...links.data,
+        relations: links.data.relations.filter((r) => (hideDocs ? r.type !== "page" : r.relation_key !== "documents")),
+      }
+    : links.data;
   const n = l ? (l.parent ? 1 : 0) + l.children.length + l.relations.length : 0;
   const byType = new Map<string, LinkedElement[]>();
   for (const c of l?.children ?? []) byType.set(c.type_name, [...(byType.get(c.type_name) ?? []), c]);
@@ -1600,11 +2132,19 @@ function Links({ refKey, open, hideDocs = false, tabs, onTab }: { refKey: string
       {adding && <AddLink refKey={refKey} types={addTypes} onDone={() => setAdding(false)} />}
       {folded && (
         <div className="flex flex-col gap-0.5" data-testid="collegamenti-primi">
-          {top.map((c) => <LinkRow key={c.id + (c.relation ?? "")} l={c} refKey={refKey} />)}
+          {top.map((c) => (
+            <LinkRow key={c.id + (c.relation ?? "")} l={c} refKey={refKey} />
+          ))}
         </div>
       )}
       {n > LINKS_TOP_FOLD && (
-        <button type="button" className="touch-44 self-start text-[12.5px] text-accent underline" aria-expanded={everything} onClick={() => setEverything(!everything)} data-testid="collegamenti-mostra-tutti">
+        <button
+          type="button"
+          className="touch-44 self-start text-[12.5px] text-accent underline"
+          aria-expanded={everything}
+          onClick={() => setEverything(!everything)}
+          data-testid="collegamenti-mostra-tutti"
+        >
           {everything ? t("lavoro.elementpage.linksTopHide") : t("lavoro.elementpage.linksTopShow", { count: n })}
         </button>
       )}
@@ -1614,13 +2154,36 @@ function Links({ refKey, open, hideDocs = false, tabs, onTab }: { refKey: string
           <LinkRow l={l.parent} />
         </div>
       )}
-      {!folded && [...byType.entries()].map(([type, list]) => (
-        <LinkGroup key={type} label={type} list={list} tab={tabs?.[list[0].type]} note={list[0].type === "deliverable" && tabs ? t("lavoro.elementpage.linksDocsNote") : undefined} onTab={onTab} />
-      ))}
-      {!folded && l && l.relations.length > 0 && <LinkGroup label={t("lavoro.elementpage.relations")} list={l.relations} tab={tabs?.[l.relations[0].type]} onTab={onTab} refKey={refKey} />}
+      {!folded &&
+        [...byType.entries()].map(([type, list]) => (
+          <LinkGroup
+            key={type}
+            label={type}
+            list={list}
+            tab={tabs?.[list[0].type]}
+            note={list[0].type === "deliverable" && tabs ? t("lavoro.elementpage.linksDocsNote") : undefined}
+            onTab={onTab}
+          />
+        ))}
+      {!folded && l && l.relations.length > 0 && (
+        <LinkGroup
+          label={t("lavoro.elementpage.relations")}
+          list={l.relations}
+          tab={tabs?.[l.relations[0].type]}
+          onTab={onTab}
+          refKey={refKey}
+        />
+      )}
       {/* Dentro la sezione e non nel suo titolo: un pulsante dentro <summary> non si raggiunge con le tecnologie assistive. */}
       {canAdd && !adding && (
-        <button type="button" className="touch-44 self-start text-[12.5px] text-accent underline" onClick={() => { setAdding(true); setTouched(true); }}>
+        <button
+          type="button"
+          className="touch-44 self-start text-[12.5px] text-accent underline"
+          onClick={() => {
+            setAdding(true);
+            setTouched(true);
+          }}
+        >
           {t("collegamenti.add")}
         </button>
       )}
@@ -1665,9 +2228,18 @@ function AddLink({ refKey, types, onDone }: { refKey: string; types: AddLinkType
     >
       <label className="flex flex-col gap-1 text-[12.5px] text-muted">
         {t("collegamenti.type")}
-        <Select aria-label={t("collegamenti.type")} value={kind} onChange={(e) => { setKind(e.target.value); setTarget(""); }}>
+        <Select
+          aria-label={t("collegamenti.type")}
+          value={kind}
+          onChange={(e) => {
+            setKind(e.target.value);
+            setTarget("");
+          }}
+        >
           {types.map((x) => (
-            <option key={idOf(x)} value={idOf(x)}>{x.label}</option>
+            <option key={idOf(x)} value={idOf(x)}>
+              {x.label}
+            </option>
           ))}
         </Select>
       </label>
@@ -1700,13 +2272,20 @@ function LinkRow({ l, refKey }: { l: LinkedElement; refKey?: string }) {
   const t = useT();
   const closed = l.state_category === "done" || l.state_category === "cancelled";
   const refresh = useRefreshLinks(refKey ?? "");
-  const remove = useInvioUnico({ mutationFn: () => fieldsApi.removeLink(refKey ?? "", l.relation_id ?? ""), onSuccess: (data) => refresh(data) });
+  const remove = useInvioUnico({
+    mutationFn: () => fieldsApi.removeLink(refKey ?? "", l.relation_id ?? ""),
+    onSuccess: (data) => refresh(data),
+  });
   const removable = !!refKey && !!l.relation_id && !!l.can_remove;
   const manage = !!l.relation_id && !l.can_remove && l.manage ? l.manage : "";
   const body = (
     <>
       <span className="flex min-w-0 items-baseline gap-1.5">
-        <span className={`shrink-0 font-mono text-[12px] ${closed ? "text-muted line-through" : l.no_access ? "text-muted" : "text-accent"}`}>{l.key}</span>
+        <span
+          className={`shrink-0 font-mono text-[12px] ${closed ? "text-muted line-through" : l.no_access ? "text-muted" : "text-accent"}`}
+        >
+          {l.key}
+        </span>
         <span className="min-w-0 break-words">{l.title}</span>
       </span>
       <span className="text-[11.5px] text-muted">
@@ -1719,11 +2298,18 @@ function LinkRow({ l, refKey }: { l: LinkedElement; refKey?: string }) {
   );
   // Un collegato che si vede solo in breve (lettura per modulo) non è un collegamento: non si aprirebbe.
   const row = l.no_access ? (
-    <div className="flex min-w-0 flex-col py-0.5 text-[13px] text-fg" aria-label={t("letture.link.noAccessAria", { key: l.key })}>
+    <div
+      className="flex min-w-0 flex-col py-0.5 text-[13px] text-fg"
+      aria-label={t("letture.link.noAccessAria", { key: l.key })}
+    >
       {body}
     </div>
   ) : (
-    <Link to="/e/$key" params={{ key: l.key || l.id }} className="flex min-w-0 flex-col py-0.5 text-[13px] text-fg no-underline hover:text-accent">
+    <Link
+      to="/e/$key"
+      params={{ key: l.key || l.id }}
+      className="flex min-w-0 flex-col py-0.5 text-[13px] text-fg no-underline hover:text-accent"
+    >
       {body}
     </Link>
   );
@@ -1749,16 +2335,33 @@ function Watchers({ refKey }: { refKey: string }) {
   const t = useT();
   const st = useQuery({ queryKey: ["watch", refKey], queryFn: () => collab.watch(refKey) });
   const qc = useQueryClient();
-  const set = useMutation({ mutationFn: (follow: boolean) => collab.setWatch(refKey, follow), onSuccess: (data) => qc.setQueryData(["watch", refKey], data) });
+  const set = useMutation({
+    mutationFn: (follow: boolean) => collab.setWatch(refKey, follow),
+    onSuccess: (data) => qc.setQueryData(["watch", refKey], data),
+  });
   if (!st.data) return null;
   const { followers, following, auto } = st.data;
   return (
-    <SideSection title={t("lavoro.elementpage.watchers")} open={false} aside={<span className="font-mono text-[11.5px] text-muted tabular">{followers || ""}</span>}>
+    <SideSection
+      title={t("lavoro.elementpage.watchers")}
+      open={false}
+      aside={<span className="font-mono text-[11.5px] text-muted tabular">{followers || ""}</span>}
+    >
       <p className="m-0 text-[12.5px] text-muted">
         {t("lavoro.elementpage.followers", { count: followers })}{" "}
-        {following ? (auto ? t("lavoro.elementpage.followingAuto") : t("lavoro.elementpage.following")) : t("lavoro.elementpage.notFollowing")}
+        {following
+          ? auto
+            ? t("lavoro.elementpage.followingAuto")
+            : t("lavoro.elementpage.following")
+          : t("lavoro.elementpage.notFollowing")}
       </p>
-      <button type="button" className="btn self-start px-2 py-0.5 text-[12.5px]" aria-pressed={following} disabled={set.isPending} onClick={() => set.mutate(!following)}>
+      <button
+        type="button"
+        className="btn self-start px-2 py-0.5 text-[12.5px]"
+        aria-pressed={following}
+        disabled={set.isPending}
+        onClick={() => set.mutate(!following)}
+      >
         {following ? t("configurazione.collab.nonSeguire") : t("configurazione.collab.segui")}
       </button>
       <ErrorNote error={set.error} />

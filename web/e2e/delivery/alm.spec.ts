@@ -50,7 +50,9 @@ test.afterAll(async () => {
 });
 
 async function waitSynced(page: Page) {
-  await expect(page.getByRole("listitem").filter({ hasText: "a mano" }).getByText("riuscita").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("listitem").filter({ hasText: "a mano" }).getByText("riuscita").first()).toBeVisible({
+    timeout: 30_000,
+  });
 }
 
 test("credenziali, prova, unità confermata, sincronizzazione e test set del change", async ({ page }) => {
@@ -137,11 +139,26 @@ test("certificazione del rilascio: test set di ALM e difetti aperti, anche a 375
   test.skip(!integration, "serve la sincronizzazione del test precedente");
   await login(page, "admin");
   // Il change nasce dal rilascio della pipeline con quel numero.
-  const tok = await call(page.request, "POST", "/api/v1/me/tokens", { name: uniq("CI"), expires_in_days: 1, scopes: ["devsecops.write"] });
+  const tok = await call(page.request, "POST", "/api/v1/me/tokens", {
+    name: uniq("CI"),
+    expires_in_days: 1,
+    scopes: ["devsecops.write"],
+  });
   const r = await page.request.fetch("/api/v1/devsecops/releases", {
-    method: "POST", headers: { Authorization: `Bearer ${tok.token}` },
-    data: { format: "regia.devsecops/v1", service: { name: uniq("ordini-api").toLowerCase().replace(/[^a-z0-9-]/g, "-") }, environment: "prod",
-      version: "2.5.0", change_number: "CHG0045120", at: new Date(Date.now() - 3600e3).toISOString() },
+    method: "POST",
+    headers: { Authorization: `Bearer ${tok.token}` },
+    data: {
+      format: "regia.devsecops/v1",
+      service: {
+        name: uniq("ordini-api")
+          .toLowerCase()
+          .replace(/[^a-z0-9-]/g, "-"),
+      },
+      environment: "prod",
+      version: "2.5.0",
+      change_number: "CHG0045120",
+      at: new Date(Date.now() - 3600e3).toISOString(),
+    },
   });
   expect(r.ok(), await r.text()).toBeTruthy();
   await page.goto("/change/CHG0045120/certificazione");

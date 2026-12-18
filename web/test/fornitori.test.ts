@@ -32,5 +32,9 @@ test("date: giorno locale, sei mesi proposti, al massimo un anno", () => {
   assert.equal(ymd(giorno("2027-06-30")!), "2027-06-30");
   assert.equal(giorno("30/06/2027"), null);
   assert.equal(ymd(piuMesi(new Date(2026, 7, 31), 6)), "2027-02-28");
-  assert.deepEqual(fineProposta(new Date(2026, 11, 3)), { proposta: "2027-06-03", minima: "2026-12-04", massima: "2027-12-03" });
+  assert.deepEqual(fineProposta(new Date(2026, 11, 3)), {
+    proposta: "2027-06-03",
+    minima: "2026-12-04",
+    massima: "2027-12-03",
+  });
 });

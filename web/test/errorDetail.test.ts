@@ -6,8 +6,14 @@ import { withoutField } from "../src/errorDetail.ts";
 
 test("il prefisso «<field>: » si toglie", () => {
   assert.equal(withoutField("state: la fase non è raggiungibile", "state"), "la fase non è raggiungibile");
-  assert.equal(withoutField("week: la settimana non è in attesa di approvazione", "week"), "la settimana non è in attesa di approvazione");
-  assert.equal(withoutField("approval: nessuna politica di approvazione", "approval"), "nessuna politica di approvazione");
+  assert.equal(
+    withoutField("week: la settimana non è in attesa di approvazione", "week"),
+    "la settimana non è in attesa di approvazione",
+  );
+  assert.equal(
+    withoutField("approval: nessuna politica di approvazione", "approval"),
+    "nessuna politica di approvazione",
+  );
 });
 
 test("senza campo, o con un campo diverso, il dettaglio resta com'è", () => {

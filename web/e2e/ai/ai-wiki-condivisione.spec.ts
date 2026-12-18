@@ -21,7 +21,11 @@ async function seriousA11y(page: Page): Promise<unknown[]> {
     });
     return r.violations
       .filter((v: { impact: string }) => v.impact === "serious" || v.impact === "critical")
-      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({ id: v.id, help: v.help, targets: v.nodes.slice(0, 5).map((n) => n.target) }));
+      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({
+        id: v.id,
+        help: v.help,
+        targets: v.nodes.slice(0, 5).map((n) => n.target),
+      }));
   });
 }
 
@@ -29,7 +33,9 @@ async function touchTargets(page: Page, scope: string) {
   const boxes = await page
     .getByTestId(scope)
     .locator("button:visible, a:visible")
-    .evaluateAll((els) => els.map((e) => ({ name: (e.textContent ?? "").trim().slice(0, 40), h: e.getBoundingClientRect().height })));
+    .evaluateAll((els) =>
+      els.map((e) => ({ name: (e.textContent ?? "").trim().slice(0, 40), h: e.getBoundingClientRect().height })),
+    );
   for (const b of boxes) expect(b.h, `altezza di «${b.name}»`).toBeGreaterThanOrEqual(43.5);
 }
 
@@ -58,7 +64,10 @@ test.describe("wiki personale: condivisione scelta ed esportazione", () => {
   test.beforeAll(async ({ playwright, baseURL }) => {
     const { req } = await apiAs(playwright, baseURL!, "dev");
     LINKED = uniq("Decisioni del comitato");
-    const q = await call<{ page: { id: string } }>(req, "POST", "/api/v1/wiki/pages", { title: LINKED, body: "- avanti con il piano" });
+    const q = await call<{ page: { id: string } }>(req, "POST", "/api/v1/wiki/pages", {
+      title: LINKED,
+      body: "- avanti con il piano",
+    });
     TITLE = uniq("Piano condiviso");
     const p = await call<{ page: { id: string } }>(req, "POST", "/api/v1/wiki/pages", {
       title: TITLE,
@@ -75,12 +84,19 @@ test.describe("wiki personale: condivisione scelta ed esportazione", () => {
     await req.dispose();
   });
 
-  test("il proprietario sceglie persone e gruppi; chi non è scelto non legge", async ({ page, playwright, baseURL }) => {
+  test("il proprietario sceglie persone e gruppi; chi non è scelto non legge", async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
     await login(page, "dev");
     await page.goto(`/profilo/wiki/${PAGE}`);
     const box = page.getByTestId("wiki-pagina");
     // Il link a un'altra pagina della wiki resta nell'app.
-    await expect(box.locator(".kb-page").getByRole("link", { name: "le decisioni" })).toHaveAttribute("href", `/profilo/wiki/${created[0]}`);
+    await expect(box.locator(".kb-page").getByRole("link", { name: "le decisioni" })).toHaveAttribute(
+      "href",
+      `/profilo/wiki/${created[0]}`,
+    );
     await box.getByRole("button", { name: "Condivisione" }).click();
     const panel = page.getByTestId("wiki-condivisione");
     await expect(panel.getByRole("heading", { name: "Con chi è condivisa" })).toBeVisible();
@@ -128,7 +144,10 @@ test.describe("wiki personale: condivisione scelta ed esportazione", () => {
     await expect(box.getByText("Pagina condivisa da Anna Moretti: puoi leggerla, non modificarla.")).toBeVisible();
     await expect(box.getByRole("button", { name: "Modifica" })).toHaveCount(0);
     await expect(box.getByRole("button", { name: "Condivisione" })).toHaveCount(0);
-    const [dl] = await Promise.all([page.waitForEvent("download"), box.getByRole("link", { name: "Esporta in Markdown" }).click()]);
+    const [dl] = await Promise.all([
+      page.waitForEvent("download"),
+      box.getByRole("link", { name: "Esporta in Markdown" }).click(),
+    ]);
     expect(dl.suggestedFilename()).toMatch(/^piano-condiviso-.*\.md$/);
     const md = readFileSync(await dl.path(), "utf8");
     expect(md).toContain(`titolo: "${TITLE}"`);
@@ -138,7 +157,10 @@ test.describe("wiki personale: condivisione scelta ed esportazione", () => {
   test("esporta tutta la wiki e togli l'accesso", async ({ page, playwright, baseURL }) => {
     await login(page, "dev");
     await page.goto("/profilo/wiki");
-    const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Esporta tutta la wiki" }).click()]);
+    const [dl] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("link", { name: "Esporta tutta la wiki" }).click(),
+    ]);
     expect(dl.suggestedFilename()).toMatch(/^wiki-\d{4}-\d{2}-\d{2}\.zip$/);
     const zip = readFileSync(await dl.path());
     expect(zip.subarray(0, 2).toString()).toBe("PK");
@@ -149,7 +171,9 @@ test.describe("wiki personale: condivisione scelta ed esportazione", () => {
     await box.getByRole("button", { name: "Condivisione" }).click();
     const panel = page.getByTestId("wiki-condivisione");
     await panel.getByRole("button", { name: "Togli l'accesso a Elena Conti" }).click();
-    await expect(panel.getByRole("list", { name: "Persone e gruppi che la leggono" }).getByRole("listitem")).toHaveCount(1);
+    await expect(
+      panel.getByRole("list", { name: "Persone e gruppi che la leggono" }).getByRole("listitem"),
+    ).toHaveCount(1);
     const { req } = await apiAs(playwright, baseURL!, "arch");
     expect(await status(req, `/api/v1/wiki/pages/${PAGE}`)).toBe(404);
     await req.dispose();

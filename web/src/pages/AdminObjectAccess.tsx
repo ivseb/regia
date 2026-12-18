@@ -22,12 +22,16 @@ export function ObjectAccess({ member }: { member?: string }) {
     queryKey: ["admin-object-find", term],
     queryFn: () => api.search(term, undefined, 6),
     enabled: !check && term.length >= 2 && term === ref.trim(),
-    retry: false, gcTime: 0,
+    retry: false,
+    gcTime: 0,
   });
   const result = useQuery({
     queryKey: ["admin-object-access", member, check],
     queryFn: () => adminApi.objectAccess(check!.ref, member, check!.filter, check!.offset),
-    enabled: !!check, retry: false, gcTime: 0, staleTime: 0,
+    enabled: !!check,
+    retry: false,
+    gcTime: 0,
+    staleTime: 0,
   });
   function verify(key: string, offset = 0) {
     if (!key.trim()) return;
@@ -38,36 +42,73 @@ export function ObjectAccess({ member }: { member?: string }) {
   return (
     <section className="flex min-w-0 flex-col gap-2" data-testid="object-access">
       <SectionTitle>{t("casa.indice.e.objectAccess.t")}</SectionTitle>
-      <p className="m-0 max-w-3xl text-[13px] text-muted">{member ? t("casa.accessObject.single") : t("casa.accessObject.all")}</p>
-      <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); verify(ref); }}>
+      <p className="m-0 max-w-3xl text-[13px] text-muted">
+        {member ? t("casa.accessObject.single") : t("casa.accessObject.all")}
+      </p>
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          verify(ref);
+        }}
+      >
         <label className="flex min-w-0 flex-1 basis-52 flex-col gap-1">
           <span className="label">{t("casa.accessObject.item")}</span>
-          <input className="field min-w-0" autoComplete="off" maxLength={100} data-testid="object-access-ref"
-            value={ref} onChange={(e) => { setRef(e.target.value); setCheck(undefined); }} />
+          <input
+            className="field min-w-0"
+            autoComplete="off"
+            maxLength={100}
+            data-testid="object-access-ref"
+            value={ref}
+            onChange={(e) => {
+              setRef(e.target.value);
+              setCheck(undefined);
+            }}
+          />
         </label>
-        {!member && <label className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
-          <span className="label">{t("casa.accessObject.person")}</span>
-          <input className="field min-w-0" autoComplete="off" maxLength={120}
-            value={filter} onChange={(e) => { setFilter(e.target.value); setCheck(undefined); }} />
-        </label>}
-        <button className="btn btn-primary touch-44" disabled={!ref.trim() || result.isFetching}>{t("casa.accessObject.check")}</button>
+        {!member && (
+          <label className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
+            <span className="label">{t("casa.accessObject.person")}</span>
+            <input
+              className="field min-w-0"
+              autoComplete="off"
+              maxLength={120}
+              value={filter}
+              onChange={(e) => {
+                setFilter(e.target.value);
+                setCheck(undefined);
+              }}
+            />
+          </label>
+        )}
+        <button className="btn btn-primary touch-44" disabled={!ref.trim() || result.isFetching}>
+          {t("casa.accessObject.check")}
+        </button>
       </form>
       {!check && term === ref.trim() && term.length >= 2 && !!suggestions.data?.items.length && (
         <ul className="m-0 list-none p-0">
-          {suggestions.data.items.filter((el) => !!el.key).map((el) => (
-            <li key={el.id}>
-              <button type="button" className="min-h-11 w-full border-b border-hair py-1 text-left text-accent [overflow-wrap:anywhere]" onClick={() => verify(el.key)}>
-                <strong>{el.key}</strong> · {el.title}
-              </button>
-            </li>
-          ))}
+          {suggestions.data.items
+            .filter((el) => !!el.key)
+            .map((el) => (
+              <li key={el.id}>
+                <button
+                  type="button"
+                  className="min-h-11 w-full border-b border-hair py-1 text-left text-accent [overflow-wrap:anywhere]"
+                  onClick={() => verify(el.key)}
+                >
+                  <strong>{el.key}</strong> · {el.title}
+                </button>
+              </li>
+            ))}
         </ul>
       )}
       {check && result.isFetching && <Loading />}
       {check && result.error && <ErrorNote error={result.error} />}
       {check && result.data && !result.isFetching && !result.error && (
         <div className="flex min-w-0 flex-col gap-2 [overflow-wrap:anywhere]" data-testid="object-access-results">
-          <strong>{result.data.key} · {result.data.title}</strong>
+          <strong>
+            {result.data.key} · {result.data.title}
+          </strong>
           <small className="text-muted">{t("casa.accessObject.scope")}</small>
           {!result.data.items.length && <span role="status">{t("casa.accessObject.empty")}</span>}
           {result.data.items.map((row) => (
@@ -80,47 +121,83 @@ export function ObjectAccess({ member }: { member?: string }) {
                     <div className="min-w-0" key={action}>
                       <dt className="text-[13px] font-semibold">{t(`casa.accessObject.${action}`)}</dt>
                       <dd className="m-0 text-[13px]">
-                        {d.reason !== "na" && <strong className={d.allowed ? "text-accent" : "text-muted"}>{d.allowed ? t("casa.accessObject.yes") : t("casa.accessObject.no")} · </strong>}
-                        {t(`casa.accessObject.reason.${d.reason}` as Key)}{d.detail && ` · ${d.detail}`}
+                        {d.reason !== "na" && (
+                          <strong className={d.allowed ? "text-accent" : "text-muted"}>
+                            {d.allowed ? t("casa.accessObject.yes") : t("casa.accessObject.no")} ·{" "}
+                          </strong>
+                        )}
+                        {t(`casa.accessObject.reason.${d.reason}` as Key)}
+                        {d.detail && ` · ${d.detail}`}
                       </dd>
                     </div>
                   );
                 })}
               </dl>
               <details className="my-1 border-t border-hair py-1 text-[13px]" data-testid="object-access-channels">
-                <summary className="cursor-pointer py-1 font-semibold text-accent">{t("casa.accessObject.details")}</summary>
+                <summary className="cursor-pointer py-1 font-semibold text-accent">
+                  {t("casa.accessObject.details")}
+                </summary>
                 <dl className="m-0 divide-y divide-hair">
                   {Object.entries(row.channels).map(([key, d]) => (
                     <div className="flex flex-wrap justify-between gap-1 py-1.5" key={key}>
                       <dt className="font-medium">{t(`casa.accessObject.channel.${key}` as Key)}</dt>
                       <dd className="m-0">
-                        {d.reason !== "na" && <strong>{d.allowed ? t("casa.accessObject.yes") : t("casa.accessObject.no")} · </strong>}
+                        {d.reason !== "na" && (
+                          <strong>{d.allowed ? t("casa.accessObject.yes") : t("casa.accessObject.no")} · </strong>
+                        )}
                         {t(`casa.accessObject.reason.${d.reason}` as Key)}
                       </dd>
                     </div>
                   ))}
                 </dl>
-                {!!row.fields.length && <>
-                  <h3 className="mb-1 mt-2 text-[13px] font-semibold">{t("casa.accessObject.fields")}</h3>
-                  <dl className="m-0 divide-y divide-hair">
-                    {row.fields.map(({ key, name, visible, write: d }) => (
-                      <div className="flex flex-wrap justify-between gap-1 py-1.5" key={key}>
-                        <dt>{name}{!visible && <span className="text-muted"> · {t("casa.accessObject.hiddenField")}</span>}</dt>
-                        <dd className="m-0"><strong>{d.allowed ? t("casa.accessObject.yes") : t("casa.accessObject.no")} · </strong>
-                          {t(`casa.accessObject.reason.${d.reason}` as Key)}{d.detail && ` · ${d.detail}`}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </>}
+                {!!row.fields.length && (
+                  <>
+                    <h3 className="mb-1 mt-2 text-[13px] font-semibold">{t("casa.accessObject.fields")}</h3>
+                    <dl className="m-0 divide-y divide-hair">
+                      {row.fields.map(({ key, name, visible, write: d }) => (
+                        <div className="flex flex-wrap justify-between gap-1 py-1.5" key={key}>
+                          <dt>
+                            {name}
+                            {!visible && <span className="text-muted"> · {t("casa.accessObject.hiddenField")}</span>}
+                          </dt>
+                          <dd className="m-0">
+                            <strong>{d.allowed ? t("casa.accessObject.yes") : t("casa.accessObject.no")} · </strong>
+                            {t(`casa.accessObject.reason.${d.reason}` as Key)}
+                            {d.detail && ` · ${d.detail}`}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </>
+                )}
               </details>
-              {!!row.sources.length && <small className="text-muted">{t("casa.accessObject.sources")} · {row.sources.join(" · ")}</small>}
+              {!!row.sources.length && (
+                <small className="text-muted">
+                  {t("casa.accessObject.sources")} · {row.sources.join(" · ")}
+                </small>
+              )}
             </article>
           ))}
           {!member && (check.offset > 0 || result.data.more) && (
             <div className="flex flex-wrap gap-2">
-              {check.offset > 0 && <button type="button" className="btn" onClick={() => verify(ref, Math.max(0, check.offset - result.data!.page_size))}>{t("casa.accessObject.prev")}</button>}
-              {result.data.more && <button type="button" className="btn" onClick={() => verify(ref, check.offset + result.data!.page_size)}>{t("casa.accessObject.next")}</button>}
+              {check.offset > 0 && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => verify(ref, Math.max(0, check.offset - result.data!.page_size))}
+                >
+                  {t("casa.accessObject.prev")}
+                </button>
+              )}
+              {result.data.more && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => verify(ref, check.offset + result.data!.page_size)}
+                >
+                  {t("casa.accessObject.next")}
+                </button>
+              )}
             </div>
           )}
         </div>

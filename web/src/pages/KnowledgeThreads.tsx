@@ -18,7 +18,9 @@ import { fmtDateTime } from "../i18n/format";
 type HighlightApi = { set(name: string, h: unknown): void; delete(name: string): void };
 function highlights(): HighlightApi | null {
   const css = (typeof CSS !== "undefined" ? CSS : null) as unknown as { highlights?: HighlightApi } | null;
-  return css?.highlights && typeof (window as unknown as { Highlight?: unknown }).Highlight === "function" ? css.highlights : null;
+  return css?.highlights && typeof (window as unknown as { Highlight?: unknown }).Highlight === "function"
+    ? css.highlights
+    : null;
 }
 function paint(name: string, ranges: Range[]) {
   const h = highlights();
@@ -35,7 +37,11 @@ export function InlineLayer({ pageKey, body, children }: { pageKey: string; body
   const narrow = useNarrow();
   const box = useRef<HTMLDivElement>(null);
   const index = useRef<TextIndex | null>(null);
-  const q = useQuery({ queryKey: ["kb", "threads", pageKey], queryFn: () => kb.threads(pageKey), refetchInterval: 45_000 });
+  const q = useQuery({
+    queryKey: ["kb", "threads", pageKey],
+    queryFn: () => kb.threads(pageKey),
+    refetchInterval: 45_000,
+  });
   const list = q.data;
   const threads = useMemo(() => list?.items ?? [], [list]);
   const [ranges, setRanges] = useState<Map<string, Range>>(new Map());
@@ -78,7 +84,10 @@ export function InlineLayer({ pageKey, body, children }: { pageKey: string; body
     };
   }, [recompute]);
   useEffect(() => {
-    paint("kb-thread", [...ranges.entries()].filter(([id]) => id !== active).map(([, r]) => r));
+    paint(
+      "kb-thread",
+      [...ranges.entries()].filter(([id]) => id !== active).map(([, r]) => r),
+    );
     const a = active ? ranges.get(active) : undefined;
     paint("kb-thread-active", a ? [a] : []);
   }, [ranges, active]);
@@ -149,7 +158,10 @@ export function InlineLayer({ pageKey, body, children }: { pageKey: string; body
     setActive(null);
     window.getSelection()?.removeAllRanges();
     setPending(null);
-    window.setTimeout(() => document.getElementById("kb-nuovo-thread")?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 50);
+    window.setTimeout(
+      () => document.getElementById("kb-nuovo-thread")?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
+      50,
+    );
   }
 
   const panel = showPanel ? (
@@ -187,7 +199,14 @@ export function InlineLayer({ pageKey, body, children }: { pageKey: string; body
         <button
           type="button"
           className={`btn btn-primary fixed z-40 shadow-none ${narrow ? "inset-x-4 bottom-4 justify-center" : ""}`}
-          style={narrow ? undefined : { left: Math.max(8, Math.min(pending.x - 60, window.innerWidth - 150)), top: Math.min(pending.y + 8, window.innerHeight - 52) }}
+          style={
+            narrow
+              ? undefined
+              : {
+                  left: Math.max(8, Math.min(pending.x - 60, window.innerWidth - 150)),
+                  top: Math.min(pending.y + 8, window.innerHeight - 52),
+                }
+          }
           onMouseDown={(e) => e.preventDefault()}
           onClick={startDraft}
         >
@@ -215,23 +234,57 @@ function ThreadsPanel(props: {
   const { list, open, resolved } = props;
   const tr = useT();
   return (
-    <aside aria-label={tr("knowledge.threads.title")} className="flex min-w-0 flex-col gap-3 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:self-start xl:overflow-y-auto">
-      <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{open.length ? tr("knowledge.threads.openCount", { count: open.length }) : ""}</span>}>
+    <aside
+      aria-label={tr("knowledge.threads.title")}
+      className="flex min-w-0 flex-col gap-3 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:self-start xl:overflow-y-auto"
+    >
+      <SectionTitle
+        aside={
+          <span className="font-mono text-[11.5px] text-muted tabular">
+            {open.length ? tr("knowledge.threads.openCount", { count: open.length }) : ""}
+          </span>
+        }
+      >
         {tr("knowledge.threads.title")}
       </SectionTitle>
-      {props.draft && <NewThread pageKey={props.pageKey} draft={props.draft} onDone={props.onDraftDone} onChange={props.onChange} />}
-      {open.length === 0 && !props.draft && <p className="m-0 text-[12.5px] text-muted">{tr("knowledge.threads.none")}</p>}
+      {props.draft && (
+        <NewThread pageKey={props.pageKey} draft={props.draft} onDone={props.onDraftDone} onChange={props.onChange} />
+      )}
+      {open.length === 0 && !props.draft && (
+        <p className="m-0 text-[12.5px] text-muted">{tr("knowledge.threads.none")}</p>
+      )}
       <ol className="m-0 flex list-none flex-col gap-3 p-0">
         {open.map((t) => (
-          <ThreadCard key={t.id} t={t} list={list} active={props.active === t.id} found={props.located.has(t.id)} onPick={props.onPick} onChange={props.onChange} />
+          <ThreadCard
+            key={t.id}
+            t={t}
+            list={list}
+            active={props.active === t.id}
+            found={props.located.has(t.id)}
+            onPick={props.onPick}
+            onChange={props.onChange}
+          />
         ))}
       </ol>
       {resolved.length > 0 && (
-        <details open={props.showResolved} onToggle={(e) => props.onShowResolved((e.currentTarget as HTMLDetailsElement).open)}>
-          <summary className="label cursor-pointer text-muted">{tr("knowledge.threads.resolvedCount", { count: resolved.length })}</summary>
+        <details
+          open={props.showResolved}
+          onToggle={(e) => props.onShowResolved((e.currentTarget as HTMLDetailsElement).open)}
+        >
+          <summary className="label cursor-pointer text-muted">
+            {tr("knowledge.threads.resolvedCount", { count: resolved.length })}
+          </summary>
           <ol className="m-0 mt-2 flex list-none flex-col gap-3 p-0">
             {resolved.map((t) => (
-              <ThreadCard key={t.id} t={t} list={list} active={false} found={false} onPick={props.onPick} onChange={props.onChange} />
+              <ThreadCard
+                key={t.id}
+                t={t}
+                list={list}
+                active={false}
+                found={false}
+                onPick={props.onPick}
+                onChange={props.onChange}
+              />
             ))}
           </ol>
         </details>
@@ -251,7 +304,9 @@ function Quote({ text, onClick, missing }: { text: string; onClick?: () => void;
     </>
   );
   return (
-    <div className={`border-l-2 pl-2 text-[12.5px] ${missing ? "border-flag text-muted line-through decoration-hair" : "border-hair text-muted"}`}>
+    <div
+      className={`border-l-2 pl-2 text-[12.5px] ${missing ? "border-flag text-muted line-through decoration-hair" : "border-hair text-muted"}`}
+    >
       {onClick ? (
         <button type="button" className="text-left text-inherit hover:text-accent" onClick={onClick}>
           {inner}
@@ -263,7 +318,17 @@ function Quote({ text, onClick, missing }: { text: string; onClick?: () => void;
   );
 }
 
-function NewThread({ pageKey, draft, onDone, onChange }: { pageKey: string; draft: ThreadDraft; onDone: () => void; onChange: (l: ThreadList) => void }) {
+function NewThread({
+  pageKey,
+  draft,
+  onDone,
+  onChange,
+}: {
+  pageKey: string;
+  draft: ThreadDraft;
+  onDone: () => void;
+  onChange: (l: ThreadList) => void;
+}) {
   const tr = useT();
   const members = useQuery({ queryKey: ["members"], queryFn: api.members, staleTime: 300_000 });
   const [text, setText] = useState("");
@@ -285,22 +350,58 @@ function NewThread({ pageKey, draft, onDone, onChange }: { pageKey: string; draf
       }}
     >
       <Quote text={draft.quote} />
-      <label className="sr-only" htmlFor="kb-nuovo-commento">{tr("knowledge.threads.commentLabel")}</label>
-      <MentionBox id="kb-nuovo-commento" value={text} onChange={setText} onSubmit={submit} members={members.data?.items ?? []} autoFocus placeholder={tr("knowledge.threads.commentPlaceholder")} />
+      <label className="sr-only" htmlFor="kb-nuovo-commento">
+        {tr("knowledge.threads.commentLabel")}
+      </label>
+      <MentionBox
+        id="kb-nuovo-commento"
+        value={text}
+        onChange={setText}
+        onSubmit={submit}
+        members={members.data?.items ?? []}
+        autoFocus
+        placeholder={tr("knowledge.threads.commentPlaceholder")}
+      />
       <div className="flex gap-2">
-        <button className="btn btn-primary" disabled={send.isPending || !text.trim()}>{send.isPending ? tr("knowledge.threads.sending") : tr("knowledge.threads.comment")}</button>
-        <button type="button" className="btn" onClick={onDone}>{tr("knowledge.threads.cancel")}</button>
+        <button className="btn btn-primary" disabled={send.isPending || !text.trim()}>
+          {send.isPending ? tr("knowledge.threads.sending") : tr("knowledge.threads.comment")}
+        </button>
+        <button type="button" className="btn" onClick={onDone}>
+          {tr("knowledge.threads.cancel")}
+        </button>
       </div>
       <ErrorNote error={send.error} />
     </form>
   );
 }
 
-function ThreadCard({ t, list, active, found, onPick, onChange }: { t: Thread; list: ThreadList | undefined; active: boolean; found: boolean; onPick: (id: string) => void; onChange: (l: ThreadList) => void }) {
+function ThreadCard({
+  t,
+  list,
+  active,
+  found,
+  onPick,
+  onChange,
+}: {
+  t: Thread;
+  list: ThreadList | undefined;
+  active: boolean;
+  found: boolean;
+  onPick: (id: string) => void;
+  onChange: (l: ThreadList) => void;
+}) {
   const tr = useT();
-  const members = useQuery({ queryKey: ["members"], queryFn: api.members, staleTime: 300_000, enabled: !!list?.can_comment });
+  const members = useQuery({
+    queryKey: ["members"],
+    queryFn: api.members,
+    staleTime: 300_000,
+    enabled: !!list?.can_comment,
+  });
   const [reply, setReply] = useState<string | null>(null);
-  const resolve = useMutation({ mutationFn: () => (t.status === "open" ? kb.resolve(t.id) : kb.reopen(t.id)), onSuccess: onChange });
+  const resolve = useMutation({
+    mutationFn: () => (t.status === "open" ? kb.resolve(t.id) : kb.reopen(t.id)),
+    onSuccess: onChange,
+  });
   const send = useMutation({
     mutationFn: () => kb.reply(t.id, reply ?? ""),
     onSuccess: (l) => {
@@ -312,7 +413,10 @@ function ThreadCard({ t, list, active, found, onPick, onChange }: { t: Thread; l
   const gone = t.status === "open" && (t.orphan || !found);
   const mem = useMemo(() => members.data?.items ?? [], [members.data]);
   return (
-    <li id={`thread-${t.id}`} className={`flex flex-col gap-2 border-l-2 pl-3 ${active ? "border-accent bg-sel/40" : t.status === "resolved" ? "border-hair" : "border-flag"}`}>
+    <li
+      id={`thread-${t.id}`}
+      className={`flex flex-col gap-2 border-l-2 pl-3 ${active ? "border-accent bg-sel/40" : t.status === "resolved" ? "border-hair" : "border-flag"}`}
+    >
       <Quote text={t.quote} missing={gone} onClick={t.status === "open" && found ? () => onPick(t.id) : undefined} />
       {gone && <p className="m-0 text-[12px] text-flag">{tr("knowledge.threads.gone")}</p>}
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
@@ -320,19 +424,32 @@ function ThreadCard({ t, list, active, found, onPick, onChange }: { t: Thread; l
           <li key={c.id} className="flex flex-col gap-0.5">
             <div className="flex flex-wrap items-baseline gap-x-2 text-[12px]">
               <span className="font-semibold text-[13px]">{c.author}</span>
-              <span className="text-muted" title={fmtDateTime(c.created_at)}>{ago(c.created_at)}</span>
+              <span className="text-muted" title={fmtDateTime(c.created_at)}>
+                {ago(c.created_at)}
+              </span>
               {c.can_delete && (
-                <button type="button" className="ml-auto text-muted underline hover:text-danger" disabled={del.isPending} onClick={() => confirm(tr("knowledge.threads.deleteConfirm")) && del.mutate(c.id)}>
+                <button
+                  type="button"
+                  className="ml-auto text-muted underline hover:text-danger"
+                  disabled={del.isPending}
+                  onClick={() => confirm(tr("knowledge.threads.deleteConfirm")) && del.mutate(c.id)}
+                >
                   {tr("knowledge.threads.delete")}
                 </button>
               )}
             </div>
-            <div className="text-[13.5px]"><Markdown text={c.body} mentions={c.mentions} /></div>
+            <div className="text-[13.5px]">
+              <Markdown text={c.body} mentions={c.mentions} />
+            </div>
           </li>
         ))}
       </ul>
       {t.status === "resolved" && (
-        <p className="m-0 text-[12px] text-muted">{tr("knowledge.threads.resolved")}{t.resolved_by ? ` ${tr("knowledge.threads.by", { name: t.resolved_by })}` : ""}{t.resolved_at ? ` · ${ago(t.resolved_at)}` : ""}</p>
+        <p className="m-0 text-[12px] text-muted">
+          {tr("knowledge.threads.resolved")}
+          {t.resolved_by ? ` ${tr("knowledge.threads.by", { name: t.resolved_by })}` : ""}
+          {t.resolved_at ? ` · ${ago(t.resolved_at)}` : ""}
+        </p>
       )}
       {reply !== null && list?.can_comment && (
         <form
@@ -342,19 +459,37 @@ function ThreadCard({ t, list, active, found, onPick, onChange }: { t: Thread; l
             if (reply.trim() && !send.isPending) send.mutate();
           }}
         >
-          <MentionBox value={reply} onChange={setReply} onSubmit={() => reply.trim() && send.mutate()} members={mem} autoFocus placeholder={tr("knowledge.threads.replyPlaceholder")} />
+          <MentionBox
+            value={reply}
+            onChange={setReply}
+            onSubmit={() => reply.trim() && send.mutate()}
+            members={mem}
+            autoFocus
+            placeholder={tr("knowledge.threads.replyPlaceholder")}
+          />
           <div className="flex gap-2">
-            <button className="btn btn-primary" disabled={send.isPending || !reply.trim()}>{tr("knowledge.threads.reply")}</button>
-            <button type="button" className="btn" onClick={() => setReply(null)}>{tr("knowledge.threads.cancel")}</button>
+            <button className="btn btn-primary" disabled={send.isPending || !reply.trim()}>
+              {tr("knowledge.threads.reply")}
+            </button>
+            <button type="button" className="btn" onClick={() => setReply(null)}>
+              {tr("knowledge.threads.cancel")}
+            </button>
           </div>
         </form>
       )}
       <div className="flex flex-wrap gap-3 text-[12.5px]">
         {reply === null && list?.can_comment && (
-          <button type="button" className="text-accent underline" onClick={() => setReply("")}>{tr("knowledge.threads.reply")}</button>
+          <button type="button" className="text-accent underline" onClick={() => setReply("")}>
+            {tr("knowledge.threads.reply")}
+          </button>
         )}
         {list?.can_resolve && (
-          <button type="button" className="text-accent underline" disabled={resolve.isPending} onClick={() => resolve.mutate()}>
+          <button
+            type="button"
+            className="text-accent underline"
+            disabled={resolve.isPending}
+            onClick={() => resolve.mutate()}
+          >
             {t.status === "open" ? tr("knowledge.threads.resolve") : tr("knowledge.threads.reopen")}
           </button>
         )}

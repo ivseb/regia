@@ -56,7 +56,8 @@ export function remedyTab(r: Remedy | undefined | null, _gateKey?: string): stri
   if (r?.kind === "tab") return r.target;
   if (r?.kind === "estimate") return "dettagli";
   // Il modulo «Valuta e tratta» del rischio sta nella scheda Dettagli (RiskDetail, data-rimedio).
-  if (r?.kind === "risk_assessment" || r?.kind === "incident_postmortem" || r?.kind === "incident_notifications") return "dettagli";
+  if (r?.kind === "risk_assessment" || r?.kind === "incident_postmortem" || r?.kind === "incident_notifications")
+    return "dettagli";
   return undefined;
 }
 
@@ -99,10 +100,23 @@ export function useFinanceReader(): boolean {
 
 /** La scheda dell'elemento è aperta con la colonna dei campi (non la vista breve): il campo è già qui. */
 function fieldsHere(elementKey: string): boolean {
-  return window.location.pathname.endsWith(`/e/${encodeURIComponent(elementKey)}`) && !!document.querySelector('aside [data-rimedio^="field:"]');
+  return (
+    window.location.pathname.endsWith(`/e/${encodeURIComponent(elementKey)}`) &&
+    !!document.querySelector('aside [data-rimedio^="field:"]')
+  );
 }
 
-export function RemedyButton({ remedy, elementKey, gateKey, className }: { remedy?: Remedy | null; elementKey: string; gateKey?: string; className?: string }) {
+export function RemedyButton({
+  remedy,
+  elementKey,
+  gateKey,
+  className,
+}: {
+  remedy?: Remedy | null;
+  elementKey: string;
+  gateKey?: string;
+  className?: string;
+}) {
   const t = useT();
   const navigate = useNavigate();
   const finance = useFinanceReader();
@@ -126,7 +140,12 @@ export function RemedyButton({ remedy, elementKey, gateKey, className }: { remed
     // Un campo: sulla scheda resta dov'è; da un'altra pagina (o dalla vista breve) si apre la scheda.
     const tab = r.kind === "field" ? (fieldsHere(elementKey) ? undefined : "dettagli") : remedyTab(r, gateKey);
     if (tab)
-      void navigate({ to: "/e/$key", params: { key: elementKey }, search: { scheda: tab as never }, hash: r.kind === "risk_assessment" ? RISK_FORM_HASH : undefined });
+      void navigate({
+        to: "/e/$key",
+        params: { key: elementKey },
+        search: { scheda: tab as never },
+        hash: r.kind === "risk_assessment" ? RISK_FORM_HASH : undefined,
+      });
     announceRemedy(r);
   };
   return (
@@ -139,17 +158,33 @@ export function RemedyButton({ remedy, elementKey, gateKey, className }: { remed
 /** «Apri il progetto PRJ-3»: il progetto nato dalla richiesta. Senza progetto (o senza diritto di leggerlo) non c'è pulsante. */
 function OpenProject({ elementKey, className }: { elementKey: string; className?: string }) {
   const t = useT();
-  const q = useQuery({ queryKey: projectKeys.ofRequest(elementKey), queryFn: () => projectsApi.ofRequest(elementKey), retry: false });
+  const q = useQuery({
+    queryKey: projectKeys.ofRequest(elementKey),
+    queryFn: () => projectsApi.ofRequest(elementKey),
+    retry: false,
+  });
   const key = q.data?.project?.key;
   if (!key) return null;
   return (
-    <Link to="/e/$key" params={{ key }} className={className ?? "text-[12.5px] font-semibold text-accent underline"} data-testid="rimedio-progetto">
+    <Link
+      to="/e/$key"
+      params={{ key }}
+      className={className ?? "text-[12.5px] font-semibold text-accent underline"}
+      data-testid="rimedio-progetto"
+    >
       {t("rimedio.project", { key })}
     </Link>
   );
 }
 
-type AwaitedEstimate = { key: string; application: string; team: string; who: string; nudged: boolean; can_nudge: boolean };
+type AwaitedEstimate = {
+  key: string;
+  application: string;
+  team: string;
+  who: string;
+  nudged: boolean;
+  can_nudge: boolean;
+};
 
 /**
  * «Stima di Modulo pagamenti attesa dal team Payments (Davide Costa)» con «Sollecita», per ogni impatto
@@ -158,10 +193,15 @@ type AwaitedEstimate = { key: string; application: string; team: string; who: st
 export function EstimatesAwaited({ elementKey }: { elementKey: string }) {
   const t = useT();
   const path = `/elements/${encodeURIComponent(elementKey)}/estimates-awaited`;
-  const q = useQuery({ queryKey: ["element", elementKey, "stime-attese"], queryFn: () => call<{ items: AwaitedEstimate[] }>("GET", path), retry: false });
+  const q = useQuery({
+    queryKey: ["element", elementKey, "stime-attese"],
+    queryFn: () => call<{ items: AwaitedEstimate[] }>("GET", path),
+    retry: false,
+  });
   const [sent, setSent] = useState<Record<string, "sent" | "already">>({});
   const nudge = useMutation({
-    mutationFn: (key: string) => call<{ sent: number; already: boolean }>("POST", `${path}/${encodeURIComponent(key)}/nudge`),
+    mutationFn: (key: string) =>
+      call<{ sent: number; already: boolean }>("POST", `${path}/${encodeURIComponent(key)}/nudge`),
     onSuccess: (r, key) => setSent((s) => ({ ...s, [key]: r.already ? "already" : "sent" })),
   });
   if (!q.data) return null;
@@ -174,7 +214,11 @@ export function EstimatesAwaited({ elementKey }: { elementKey: string }) {
         return (
           <span key={it.key} className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="min-w-0">
-              <Link to="/e/$key" params={{ key: it.key }} className="font-mono text-[12px] text-accent no-underline hover:underline">
+              <Link
+                to="/e/$key"
+                params={{ key: it.key }}
+                className="font-mono text-[12px] text-accent no-underline hover:underline"
+              >
                 {it.key}
               </Link>{" "}
               {!it.team
@@ -212,7 +256,8 @@ export function EstimatesAwaited({ elementKey }: { elementKey: string }) {
 export function AskBudget({ elementKey, className }: { elementKey: string; className?: string }) {
   const t = useT();
   const ask = useMutation({
-    mutationFn: () => call<{ sent: number; already: boolean }>("POST", `/elements/${encodeURIComponent(elementKey)}/budget-ask`),
+    mutationFn: () =>
+      call<{ sent: number; already: boolean }>("POST", `/elements/${encodeURIComponent(elementKey)}/budget-ask`),
   });
   const done = ask.data;
   return (
@@ -227,7 +272,11 @@ export function AskBudget({ elementKey, className }: { elementKey: string; class
       </button>
       {done && (
         <span role="status" className="text-[12.5px] text-muted">
-          {done.already ? t("rimedio.askBudget.already") : done.sent > 0 ? t("rimedio.askBudget.sent", { count: done.sent }) : t("rimedio.askBudget.nobody")}
+          {done.already
+            ? t("rimedio.askBudget.already")
+            : done.sent > 0
+              ? t("rimedio.askBudget.sent", { count: done.sent })
+              : t("rimedio.askBudget.nobody")}
         </span>
       )}
       <ErrorNote error={ask.error} />

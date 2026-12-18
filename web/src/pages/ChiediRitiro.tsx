@@ -38,7 +38,9 @@ export function ChiediRitiro({ detail }: { detail: ElementDetail }) {
       void qc.invalidateQueries({ queryKey: ["activity"] });
     },
   });
-  const mine = detail.stakeholders.some((s) => memberId && s.member_id === memberId && REQUESTER_ROLES.includes(s.role));
+  const mine = detail.stakeholders.some(
+    (s) => memberId && s.member_id === memberId && REQUESTER_ROLES.includes(s.role),
+  );
   // Solo a chi ha chiesto, a lavoro avviato (dopo Inviata) e quando non ha più passaggi suoi.
   const working = el.state_category === "in_progress";
   if (el.type !== "business_request" || !mine || !working || detail.transitions.length > 0) return null;
@@ -51,7 +53,11 @@ export function ChiediRitiro({ detail }: { detail: ElementDetail }) {
     );
   }
   return (
-    <section aria-labelledby="chiedi-ritiro" className={`flex max-w-2xl min-w-0 flex-col gap-2 border-l-2 pl-3 text-[13px] ${open ? "border-flag" : "border-hair"}`} data-testid="chiedi-ritiro">
+    <section
+      aria-labelledby="chiedi-ritiro"
+      className={`flex max-w-2xl min-w-0 flex-col gap-2 border-l-2 pl-3 text-[13px] ${open ? "border-flag" : "border-hair"}`}
+      data-testid="chiedi-ritiro"
+    >
       <h3 id="chiedi-ritiro" className={`m-0 text-[13px] ${open ? "font-semibold" : "font-normal text-muted"}`}>
         {t("chiediRitiro.title")}
       </h3>
@@ -73,19 +79,37 @@ export function ChiediRitiro({ detail }: { detail: ElementDetail }) {
           <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
             <legend className="label mb-1">{t("chiediRitiro.what")}</legend>
             <label className="flex items-center gap-2">
-              <input type="radio" name="chiedi-ritiro-tipo" checked={kind === "withdraw"} onChange={() => setKind("withdraw")} />
+              <input
+                type="radio"
+                name="chiedi-ritiro-tipo"
+                checked={kind === "withdraw"}
+                onChange={() => setKind("withdraw")}
+              />
               {t("chiediRitiro.withdraw")}
             </label>
             <label className="flex items-center gap-2">
-              <input type="radio" name="chiedi-ritiro-tipo" checked={kind === "change"} onChange={() => setKind("change")} />
+              <input
+                type="radio"
+                name="chiedi-ritiro-tipo"
+                checked={kind === "change"}
+                onChange={() => setKind("change")}
+              />
               {t("chiediRitiro.change")}
             </label>
           </fieldset>
           <label className="flex flex-col gap-1">
             <span className="label">{t("chiediRitiro.why")}</span>
-            <textarea className="field min-h-[64px]" required value={text} maxLength={4000} onChange={(e) => setText(e.target.value)} />
+            <textarea
+              className="field min-h-[64px]"
+              required
+              value={text}
+              maxLength={4000}
+              onChange={(e) => setText(e.target.value)}
+            />
           </label>
-          <p className="m-0 text-muted">{t(kind === "withdraw" ? "chiediRitiro.nextWithdraw" : "chiediRitiro.nextChange", { who })}</p>
+          <p className="m-0 text-muted">
+            {t(kind === "withdraw" ? "chiediRitiro.nextWithdraw" : "chiediRitiro.nextChange", { who })}
+          </p>
           <div className="flex flex-wrap gap-2">
             <button className="btn btn-primary" disabled={!text.trim() || send.isPending}>
               {t("chiediRitiro.send")}

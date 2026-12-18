@@ -11,5 +11,6 @@ export default {
   "testing.run.unlinkBug": "Detach",
   "testing.run.lockedNote": "A finished run cannot be edited, because it serves as evidence.",
   "testing.run.lockedFix": "To correct it, run the case again from the cycle.",
-  "testing.run.lockedBugs": "Bugs on failed steps can still be created, linked or detached: they do not change the result.",
+  "testing.run.lockedBugs":
+    "Bugs on failed steps can still be created, linked or detached: they do not change the result.",
 } satisfies Translation<typeof it>;

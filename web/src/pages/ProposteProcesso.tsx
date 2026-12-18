@@ -11,7 +11,11 @@ import { ConfirmButton, MutError } from "./adminUi";
 
 export function ProposteProcesso({ refKey, phase }: { refKey: string; phase: string }) {
   // La fase nella chiave: dopo un passaggio la proposta giusta è un'altra.
-  const q = useQuery({ queryKey: ["element", refKey, "proposte", phase], queryFn: () => indietroApi.proposals(refKey), retry: false });
+  const q = useQuery({
+    queryKey: ["element", refKey, "proposte", phase],
+    queryFn: () => indietroApi.proposals(refKey),
+    retry: false,
+  });
   const [done, setDone] = useState<{ p: ProcessProposal; version: number; moved: number }[]>([]);
   const list = q.data ?? [];
   if (list.length === 0 && done.length === 0) return null;
@@ -23,7 +27,12 @@ export function ProposteProcesso({ refKey, phase }: { refKey: string; phase: str
       {list
         .filter((p) => !done.some((d) => d.p.key === p.key))
         .map((p) => (
-          <Proposta key={p.key} refKey={refKey} p={p} onDone={(version, moved) => setDone((x) => [...x, { p, version, moved }])} />
+          <Proposta
+            key={p.key}
+            refKey={refKey}
+            p={p}
+            onDone={(version, moved) => setDone((x) => [...x, { p, version, moved }])}
+          />
         ))}
     </div>
   );
@@ -38,7 +47,15 @@ function Fatto({ p, version, moved }: { p: ProcessProposal; version: number; mov
   );
 }
 
-function Proposta({ refKey, p, onDone }: { refKey: string; p: ProcessProposal; onDone: (version: number, moved: number) => void }) {
+function Proposta({
+  refKey,
+  p,
+  onDone,
+}: {
+  refKey: string;
+  p: ProcessProposal;
+  onDone: (version: number, moved: number) => void;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const stateName = useStateName();
@@ -51,7 +68,11 @@ function Proposta({ refKey, p, onDone }: { refKey: string; p: ProcessProposal; o
   });
   const v = { process: p.process_name, label: p.label, to: stateName(p.to), phase: stateName(p.phase) };
   return (
-    <div role="note" className="flex min-w-0 flex-col gap-1.5 border-l-2 border-flag pl-3 text-[13px]" data-testid={`proposta-${p.key}`}>
+    <div
+      role="note"
+      className="flex min-w-0 flex-col gap-1.5 border-l-2 border-flag pl-3 text-[13px]"
+      data-testid={`proposta-${p.key}`}
+    >
       <span className="font-semibold">{t(`proposte.${p.key}.title`, v)}</span>
       <span className="text-muted">{t(`proposte.${p.key}.body`, v)}</span>
       {p.can_enable ? (
@@ -68,7 +89,9 @@ function Proposta({ refKey, p, onDone }: { refKey: string; p: ProcessProposal; o
           <MutError errors={[apply.error]} />
         </>
       ) : (
-        <span className="text-muted">{p.owners.length ? t("proposte.askOwner", { who: p.owners.join(", ") }) : t("proposte.ask")}</span>
+        <span className="text-muted">
+          {p.owners.length ? t("proposte.askOwner", { who: p.owners.join(", ") }) : t("proposte.ask")}
+        </span>
       )}
     </div>
   );

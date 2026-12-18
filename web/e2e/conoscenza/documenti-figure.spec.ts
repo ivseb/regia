@@ -6,16 +6,19 @@ test("grafico e schizzo restano modificabili dopo il salvataggio e il passaggio 
   await login(page, "admin");
   const space = "/api/v1/kb/spaces/DOC";
   const { page: doc } = await call(page.request, "POST", space + "/pages", {
-    title: uniq("Riscontro Agenzie"), body: "Controllo dei flussi.",
+    title: uniq("Riscontro Agenzie"),
+    body: "Controllo dei flussi.",
   });
   const edit = "/documenti/" + doc.key + "?vista=modifica";
   const btn = (name: string) => page.getByRole("button", { name, exact: true });
   const dialog = page.getByRole("dialog", { name: "Grafico o disegno" });
   const insert = btn("Inserisci nel documento");
   const save = async () => {
-    const saved = page.waitForResponse(r =>
-      (r.request().method() === "PUT" && r.url().endsWith("/kb/pages/" + doc.key)) ||
-      (r.request().method() === "POST" && /\/kb\/drafts\/[^/]+\/publish$/.test(r.url())));
+    const saved = page.waitForResponse(
+      (r) =>
+        (r.request().method() === "PUT" && r.url().endsWith("/kb/pages/" + doc.key)) ||
+        (r.request().method() === "POST" && /\/kb\/drafts\/[^/]+\/publish$/.test(r.url())),
+    );
     await btn("Salva la versione").click();
     expect((await saved).ok()).toBe(true);
     await expect(page).toHaveURL(new RegExp("/documenti/" + doc.key + "$"));
@@ -47,12 +50,14 @@ test("grafico e schizzo restano modificabili dopo il salvataggio e il passaggio 
   // Fai arrivare l'autosalvataggio mentre si disegna il secondo blocco.
   // La prima bozza remota e l'evento di aggiornamento non devono chiudere il dialogo.
   let resume!: () => void;
-  const drawing = new Promise<void>(resolve => { resume = resolve; });
-  await page.route("**/api/v1/kb/drafts", async route => {
+  const drawing = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  await page.route("**/api/v1/kb/drafts", async (route) => {
     if (route.request().method() === "POST") await drawing;
     await route.continue();
   });
-  const synced = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/kb/drafts"));
+  const synced = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/kb/drafts"));
   await btn("Aggiorna figura").click();
   await expect(dialog).toHaveCount(0);
   await btn("Grafico o disegno").click();
@@ -72,7 +77,9 @@ test("grafico e schizzo restano modificabili dopo il salvataggio e il passaggio 
   await expect(insert).toBeEnabled();
   resume();
   expect((await synced).ok()).toBe(true);
-  const updated = page.waitForResponse(r => r.request().method() === "GET" && r.url().endsWith("/kb/pages/" + doc.key));
+  const updated = page.waitForResponse(
+    (r) => r.request().method() === "GET" && r.url().endsWith("/kb/pages/" + doc.key),
+  );
   await call(page.request, "POST", space + "/pages", { title: uniq("Altra verifica"), body: "Controllo parallelo." });
   await updated;
   await btn("Annulla tratto").click();
@@ -86,9 +93,11 @@ test("grafico e schizzo restano modificabili dopo il salvataggio e il passaggio 
   await expect(page.getByRole("img", { name: "Passaggi fra uffici" }).first()).toBeVisible();
   const zip = await page.request.get(space + "/export?pagina=" + doc.key);
   expect(zip.ok()).toBe(true);
-  const result = await page.request.post(space + "/import", { multipart: {
-    file: { name: "figure.zip", mimeType: "application/zip", buffer: await zip.body() },
-  } });
+  const result = await page.request.post(space + "/import", {
+    multipart: {
+      file: { name: "figure.zip", mimeType: "application/zip", buffer: await zip.body() },
+    },
+  });
   expect(result.ok()).toBe(true);
   const report: ImportReport = await result.json();
   expect(report.attachments).toBe(2);

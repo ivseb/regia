@@ -20,7 +20,13 @@ export function MfaSection() {
   const [codes, setCodes] = useState<string[] | null>(null);
   const [action, setAction] = useState<"" | "disable" | "codes">("");
   const refresh = () => qc.invalidateQueries({ queryKey: ["mfa-status"] });
-  const begin = useMutation({ mutationFn: mfaApi.setup, onSuccess: (s) => { setSetup(s); setCode(""); } });
+  const begin = useMutation({
+    mutationFn: mfaApi.setup,
+    onSuccess: (s) => {
+      setSetup(s);
+      setCode("");
+    },
+  });
   const enable = useMutation({
     mutationFn: () => mfaApi.enable(code),
     onSuccess: (r) => {
@@ -30,8 +36,23 @@ export function MfaSection() {
       refresh();
     },
   });
-  const disable = useMutation({ mutationFn: () => mfaApi.disable(code), onSuccess: () => { setAction(""); setCode(""); refresh(); } });
-  const regen = useMutation({ mutationFn: () => mfaApi.recoveryCodes(code), onSuccess: (r) => { setCodes(r.recovery_codes); setAction(""); setCode(""); refresh(); } });
+  const disable = useMutation({
+    mutationFn: () => mfaApi.disable(code),
+    onSuccess: () => {
+      setAction("");
+      setCode("");
+      refresh();
+    },
+  });
+  const regen = useMutation({
+    mutationFn: () => mfaApi.recoveryCodes(code),
+    onSuccess: (r) => {
+      setCodes(r.recovery_codes);
+      setAction("");
+      setCode("");
+      refresh();
+    },
+  });
   const s = status.data;
 
   function submit(e: FormEvent) {
@@ -43,12 +64,14 @@ export function MfaSection() {
 
   return (
     <section className="flex flex-col gap-4">
-      <SectionTitle aside={s?.enabled ? <span className="text-[12px] font-semibold text-ok">{t("auth.mfa.on")}</span> : undefined}>{t("auth.mfa.title")}</SectionTitle>
+      <SectionTitle
+        aside={s?.enabled ? <span className="text-[12px] font-semibold text-ok">{t("auth.mfa.on")}</span> : undefined}
+      >
+        {t("auth.mfa.title")}
+      </SectionTitle>
       <ErrorNote error={status.error} />
       {codes && <RecoveryCodes codes={codes} onDone={() => setCodes(null)} />}
-      {s && !s.available && (
-        <p className="m-0 text-muted">{t("auth.mfa.ssoNote")}</p>
-      )}
+      {s && !s.available && <p className="m-0 text-muted">{t("auth.mfa.ssoNote")}</p>}
       {s?.available && !s.enabled && !setup && (
         <div className="flex flex-col gap-3">
           <p className="m-0 max-w-[640px]">
@@ -56,7 +79,9 @@ export function MfaSection() {
             {s.required && <span className="font-semibold text-flag"> {t("auth.mfa.requiredByOrg")}</span>}
           </p>
           <div>
-            <button className="btn btn-primary" disabled={begin.isPending} onClick={() => begin.mutate()}>{t("auth.mfa.activate")}</button>
+            <button className="btn btn-primary" disabled={begin.isPending} onClick={() => begin.mutate()}>
+              {t("auth.mfa.activate")}
+            </button>
           </div>
           <ErrorNote error={begin.error} />
         </div>
@@ -67,8 +92,12 @@ export function MfaSection() {
           <CodeField value={code} onChange={setCode} autoFocus />
           <ErrorNote error={enable.error} />
           <div className="flex flex-wrap gap-2">
-            <button className="btn btn-primary" disabled={enable.isPending || !code.trim()}>{t("auth.mfa.confirmActivate")}</button>
-            <button type="button" className="btn" onClick={() => setSetup(null)}>{t("common.cancel")}</button>
+            <button className="btn btn-primary" disabled={enable.isPending || !code.trim()}>
+              {t("auth.mfa.confirmActivate")}
+            </button>
+            <button type="button" className="btn" onClick={() => setSetup(null)}>
+              {t("common.cancel")}
+            </button>
           </div>
         </form>
       )}
@@ -78,18 +107,35 @@ export function MfaSection() {
             <Trans
               k="auth.mfa.enabledSince"
               params={{ date: dateTime(s.enabled_at) }}
-              slots={{ left: <span className={s.recovery_codes_left < 3 ? "font-semibold text-flag" : "font-semibold"}>{s.recovery_codes_left}</span> }}
+              slots={{
+                left: (
+                  <span className={s.recovery_codes_left < 3 ? "font-semibold text-flag" : "font-semibold"}>
+                    {s.recovery_codes_left}
+                  </span>
+                ),
+              }}
             />
             {s.required && <span className="text-muted"> {t("auth.mfa.requiredPolicy")}</span>}
           </p>
           {action === "" ? (
             <div className="flex flex-wrap gap-2">
-              <button className="btn py-1.5" onClick={() => { setAction("codes"); setCode(""); }}>{t("auth.mfa.newCodes")}</button>
+              <button
+                className="btn py-1.5"
+                onClick={() => {
+                  setAction("codes");
+                  setCode("");
+                }}
+              >
+                {t("auth.mfa.newCodes")}
+              </button>
               <button
                 className="btn btn-danger py-1.5"
                 disabled={s.required}
                 title={s.required ? t("auth.mfa.disableBlocked") : undefined}
-                onClick={() => { setAction("disable"); setCode(""); }}
+                onClick={() => {
+                  setAction("disable");
+                  setCode("");
+                }}
               >
                 {t("auth.mfa.disable")}
               </button>
@@ -102,10 +148,15 @@ export function MfaSection() {
               <CodeField value={code} onChange={setCode} autoFocus />
               <ErrorNote error={action === "disable" ? disable.error : regen.error} />
               <div className="flex flex-wrap gap-2">
-                <button className={`btn ${action === "disable" ? "btn-danger" : "btn-primary"}`} disabled={disable.isPending || regen.isPending || !code.trim()}>
+                <button
+                  className={`btn ${action === "disable" ? "btn-danger" : "btn-primary"}`}
+                  disabled={disable.isPending || regen.isPending || !code.trim()}
+                >
                   {action === "disable" ? t("auth.mfa.disable") : t("auth.mfa.generate")}
                 </button>
-                <button type="button" className="btn" onClick={() => setAction("")}>{t("common.cancel")}</button>
+                <button type="button" className="btn" onClick={() => setAction("")}>
+                  {t("common.cancel")}
+                </button>
               </div>
             </form>
           )}

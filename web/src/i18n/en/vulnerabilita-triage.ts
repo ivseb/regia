@@ -13,10 +13,13 @@ export default {
 
   // Marks next to a vulnerability.
   "vulnerabilita.kev.label": "Used in attacks worldwide",
-  "vulnerabilita.kev.title": "In the CISA KEV (Known Exploited Vulnerabilities) catalogue: someone has already used it in real attacks. It does not mean it happened to you.",
-  "vulnerabilita.kev.spiega": "Used in attacks worldwide: it is in the CISA KEV catalogue, so someone has already used it against other systems. It does not mean it happened to you. Fix it before the others, even if its severity looks lower.",
+  "vulnerabilita.kev.title":
+    "In the CISA KEV (Known Exploited Vulnerabilities) catalogue: someone has already used it in real attacks. It does not mean it happened to you.",
+  "vulnerabilita.kev.spiega":
+    "Used in attacks worldwide: it is in the CISA KEV catalogue, so someone has already used it against other systems. It does not mean it happened to you. Fix it before the others, even if its severity looks lower.",
   "vulnerabilita.epss.etichetta": "Likelihood of attack (EPSS)",
-  "vulnerabilita.epss.title": "Likelihood of attack (EPSS): how likely it is to be exploited in the next 30 days, according to the FIRST EPSS model.",
+  "vulnerabilita.epss.title":
+    "Likelihood of attack (EPSS): how likely it is to be exploited in the next 30 days, according to the FIRST EPSS model.",
   "vulnerabilita.epss.breve": "Likelihood of attack {p}",
   "vulnerabilita.epss.valore": "{n}%",
   "vulnerabilita.epss.meno": "less than {n}%",
@@ -43,7 +46,8 @@ export default {
   "vulnerabilita.fasi.nessun_tempo": "Just found: no time to show yet.",
   "vulnerabilita.fasi.mediane_titolo": "Time per phase (last {days} days)",
   "vulnerabilita.fasi.chiuse": { one: "{count} closed", other: "{count} closed" },
-  "vulnerabilita.fasi.spiega": "Typical values (medians) of closed vulnerabilities. Triage: from discovery to the first decision. Fix: until «resolved», without waiting for sign-offs. Approval: waiting for a sign-off. Release: from «resolved» until it disappears from production.",
+  "vulnerabilita.fasi.spiega":
+    "Typical values (medians) of closed vulnerabilities. Triage: from discovery to the first decision. Fix: until «resolved», without waiting for sign-offs. Approval: waiting for a sign-off. Release: from «resolved» until it disappears from production.",
   "vulnerabilita.fasi.critiche48": "Critical closed within 48 hours:",
   "vulnerabilita.fasi.x_su_y": "{x} of {y}",
   "vulnerabilita.fasi.in_tutto": "Overall",
@@ -63,7 +67,10 @@ export default {
   "vulnerabilita.cve.n_cve": { one: "{count} different CVE", other: "{count} different CVEs" },
   "vulnerabilita.cve.nessuna": "No CVE with these filters.",
   "vulnerabilita.cve.da_correggere": { zero: "Nothing to fix", one: "{count} to fix", other: "{count} to fix" },
-  "vulnerabilita.cve.pronte": { one: "{count} already fixed, waiting for the release", other: "{count} already fixed, waiting for the release" },
+  "vulnerabilita.cve.pronte": {
+    one: "{count} already fixed, waiting for the release",
+    other: "{count} already fixed, waiting for the release",
+  },
   "vulnerabilita.cve.in_applicazioni": { one: "in {count} application", other: "in {count} applications" },
   "vulnerabilita.cve.non_ci_riguardano": { one: "{count} not affected", other: "{count} not affected" },
   "vulnerabilita.cve.in_eccezione": { one: "{count} under exception", other: "{count} under exception" },
@@ -81,9 +88,14 @@ export default {
   "vulnerabilita.triage.non_serve": "Nothing is open any more: triage is not needed.",
   // How the CVE gets closed: the CVE page (pages/vulnerabilita/PerCVE.tsx).
   "vulnerabilita.cve.come.titolo": "How it gets closed",
-  "vulnerabilita.cve.come.spiega": "It closes by itself when production no longer has the version that contains it: releasing the fixed version is enough. Below, the fixes and requests that lead there.",
-  "vulnerabilita.cve.come.nessuna": "No fix or request yet: «Prepare the fix» on the application row asks the CI for one.",
-  "vulnerabilita.cve.come.ritirate": { one: "{count} withdrawn fix is not shown.", other: "{count} withdrawn fixes are not shown." },
+  "vulnerabilita.cve.come.spiega":
+    "It closes by itself when production no longer has the version that contains it: releasing the fixed version is enough. Below, the fixes and requests that lead there.",
+  "vulnerabilita.cve.come.nessuna":
+    "No fix or request yet: «Prepare the fix» on the application row asks the CI for one.",
+  "vulnerabilita.cve.come.ritirate": {
+    one: "{count} withdrawn fix is not shown.",
+    other: "{count} withdrawn fixes are not shown.",
+  },
   "vulnerabilita.cve.come.richieste": "«Prepare the fix» requests",
   "vulnerabilita.cve.vedi_correzione": "See fix {code}",
   "vulnerabilita.cve.vedi_richiesta": "See request {code}",
@@ -93,7 +105,8 @@ export default {
 
   // Triage form.
   "vulnerabilita.triage.titolo": "Triage: does it affect us?",
-  "vulnerabilita.triage.spiega": "The answer applies to this CVE also in the reports still to come, until it expires. «Not affected» removes it from the work to do; «affected» confirms it must be fixed.",
+  "vulnerabilita.triage.spiega":
+    "The answer applies to this CVE also in the reports still to come, until it expires. «Not affected» removes it from the work to do; «affected» confirms it must be fixed.",
   "vulnerabilita.triage.risposta": "The answer",
   "vulnerabilita.triage.non_ci_riguarda": "Not affected",
   "vulnerabilita.triage.ci_riguarda": "Affected: it must be fixed",
@@ -105,7 +118,8 @@ export default {
   "vulnerabilita.triage.motivo": "Why it does not affect us",
   "vulnerabilita.triage.scegli_motivo": "Choose the reason…",
   "vulnerabilita.triage.nota": "How do you know",
-  "vulnerabilita.triage.nota_esempio_na": "For example: the vulnerable function is never called, checked in the code on…",
+  "vulnerabilita.triage.nota_esempio_na":
+    "For example: the vulnerable function is never called, checked in the code on…",
   "vulnerabilita.triage.nota_esempio_a": "For example: the service exposes the vulnerable function on the internet",
   "vulnerabilita.triage.fino_al": "Valid until",
   "vulnerabilita.triage.al_massimo": "At most {days} days, then it is reviewed.",
@@ -120,10 +134,17 @@ export default {
   "vulnerabilita.ambito.allPkg": "all applications, only the package {pkg}",
   "vulnerabilita.ambito.app": "{app}",
   "vulnerabilita.ambito.appPkg": "{app}, only the package {pkg}",
-  "vulnerabilita.esito.uscite": { one: "{code}: one vulnerability left the work to do.", other: "{code}: {count} vulnerabilities left the work to do." },
-  "vulnerabilita.esito.nessuna": "{code}: statement recorded. No vulnerability to fix changes now; it will apply to the next reports.",
+  "vulnerabilita.esito.uscite": {
+    one: "{code}: one vulnerability left the work to do.",
+    other: "{code}: {count} vulnerabilities left the work to do.",
+  },
+  "vulnerabilita.esito.nessuna":
+    "{code}: statement recorded. No vulnerability to fix changes now; it will apply to the next reports.",
   "vulnerabilita.esito.affected": "{code}: recorded that it affects us. The vulnerabilities remain to fix.",
-  "vulnerabilita.esito.tornate": { one: "{code} withdrawn: one vulnerability is back to fix.", other: "{code} withdrawn: {count} vulnerabilities are back to fix." },
+  "vulnerabilita.esito.tornate": {
+    one: "{code} withdrawn: one vulnerability is back to fix.",
+    other: "{code} withdrawn: {count} vulnerabilities are back to fix.",
+  },
   "vulnerabilita.esito.ritirata": "{code} withdrawn.",
 
   // Statements.
@@ -131,14 +152,22 @@ export default {
   "vulnerabilita.dichiarazioni.nessuna": "No statement for this CVE.",
   "vulnerabilita.dichiarazione.da": "Written by {who} {when}",
   "vulnerabilita.dichiarazione.fino_al": "until {day}",
-  "vulnerabilita.dichiarazione.segue": { zero: "no vulnerability follows it now", one: "{count} vulnerability follows it", other: "{count} vulnerabilities follow it" },
+  "vulnerabilita.dichiarazione.segue": {
+    zero: "no vulnerability follows it now",
+    one: "{count} vulnerability follows it",
+    other: "{count} vulnerabilities follow it",
+  },
   "vulnerabilita.dichiarazione.ritirata_da": "Withdrawn by {who} on {day}",
   "vulnerabilita.dichiarazione.ritira": "Withdraw",
   "vulnerabilita.stato.active": "In force",
   "vulnerabilita.stato.expired": "Expired",
   "vulnerabilita.stato.revoked": "Withdrawn",
   "vulnerabilita.ritiro.titolo": "Withdraw {code}",
-  "vulnerabilita.ritiro.spiega": { zero: "No vulnerability follows this statement: withdrawing it does not change the work to do.", one: "The vulnerability that follows it goes back to fix, with its due date.", other: "The {count} vulnerabilities that follow it go back to fix, with their due dates." },
+  "vulnerabilita.ritiro.spiega": {
+    zero: "No vulnerability follows this statement: withdrawing it does not change the work to do.",
+    one: "The vulnerability that follows it goes back to fix, with its due date.",
+    other: "The {count} vulnerabilities that follow it go back to fix, with their due dates.",
+  },
   "vulnerabilita.ritiro.perche": "Why are you withdrawing it",
   "vulnerabilita.ritiro.conferma": "Withdraw the statement",
   "vulnerabilita.registro.titolo": "Triage statements",

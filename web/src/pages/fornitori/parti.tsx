@@ -24,7 +24,12 @@ export function statoTesto(t: ReturnType<typeof useT>, a: Assignment): string {
   }
 }
 
-const TONE: Record<Assignment["state"], string> = { active: "text-ok", scheduled: "text-accent", expired: "text-muted", revoked: "text-muted" };
+const TONE: Record<Assignment["state"], string> = {
+  active: "text-ok",
+  scheduled: "text-accent",
+  expired: "text-muted",
+  revoked: "text-muted",
+};
 
 export function StatoAffidamento({ a }: { a: Assignment }) {
   const t = useT();

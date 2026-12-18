@@ -17,13 +17,24 @@ import { loc } from "../i18n/format";
 import { ModuleChip } from "../moduleIcon";
 import { InProduzione } from "./InProduzione";
 
-
-function Side({ title, aside, open = true, children }: { title: string; aside?: ReactNode; open?: boolean; children: ReactNode }) {
+function Side({
+  title,
+  aside,
+  open = true,
+  children,
+}: {
+  title: string;
+  aside?: ReactNode;
+  open?: boolean;
+  children: ReactNode;
+}) {
   return (
     <details open={open} className="group flex flex-col">
       <summary className="flex cursor-pointer list-none items-baseline justify-between border-b-2 border-rule pb-1.5 [&::-webkit-details-marker]:hidden">
         <span className="label m-0">
-          <span aria-hidden="true" className="mr-1.5 inline-block w-2 text-muted group-open:rotate-90">›</span>
+          <span aria-hidden="true" className="mr-1.5 inline-block w-2 text-muted group-open:rotate-90">
+            ›
+          </span>
           <ModuleChip module="work" size="sm" className="mr-1.5 align-middle" />
           {title}
         </span>
@@ -39,7 +50,15 @@ function Side({ title, aside, open = true, children }: { title: string; aside?: 
  * `part` ne mostra una metà sola: nei tipi di lavoro chi lo fa e in quale sprint stanno in cima alla colonna,
  * le ore più sotto.
  */
-export function WorkSidebar({ detail, narrow, part }: { detail: ElementDetail; narrow: boolean; part?: "lavoro" | "ore" }) {
+export function WorkSidebar({
+  detail,
+  narrow,
+  part,
+}: {
+  detail: ElementDetail;
+  narrow: boolean;
+  part?: "lavoro" | "ore";
+}) {
   const el = detail.element;
   const key = el.key || el.id;
   const workTypes = useWorkTypes();
@@ -48,7 +67,13 @@ export function WorkSidebar({ detail, narrow, part }: { detail: ElementDetail; n
   if (!["business_request", "impact"].includes(el.type) && !workTypes.isWork(el.type) && !planItem) return null;
   return (
     <>
-      {part !== "ore" && !planItem && <DeliveryBlock refKey={key} detail={detail} open={!["business_request", "impact"].includes(el.type) && !narrow} />}
+      {part !== "ore" && !planItem && (
+        <DeliveryBlock
+          refKey={key}
+          detail={detail}
+          open={!["business_request", "impact"].includes(el.type) && !narrow}
+        />
+      )}
       {part !== "lavoro" && (workTypes.isWork(el.type) || planItem) && <TimeBlock refKey={key} open={!narrow} />}
     </>
   );
@@ -61,7 +86,12 @@ function DeliveryBlock({ refKey, detail, open }: { refKey: string; detail: Eleme
   const canWrite = useCanWrite(detail);
   const workTypes = useWorkTypes();
   const del = useQuery({ queryKey: ["work", "delivery", refKey], queryFn: () => workApi.delivery(refKey) });
-  const members = useQuery({ queryKey: ["members"], queryFn: api.members, staleTime: 300_000, enabled: el.type !== "business_request" && el.type !== "impact" });
+  const members = useQuery({
+    queryKey: ["members"],
+    queryFn: api.members,
+    staleTime: 300_000,
+    enabled: el.type !== "business_request" && el.type !== "impact",
+  });
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["work"] });
     qc.invalidateQueries({ queryKey: ["element", refKey] });
@@ -77,20 +107,45 @@ function DeliveryBlock({ refKey, detail, open }: { refKey: string; detail: Eleme
   if ((d.kind === "request" || d.kind === "impact") && d.epics.length === 0 && !d.can_create_epic) return null;
   const isItem = d.kind === "item" || d.kind === "epic";
   // «Epica» o «Story» se il genitore può essere di un solo tipo, altrimenti «Appartiene a».
-  const parentLabel = d.parent_types?.length === 1 && d.parent_types[0] === "epic" ? t("collegamenti.parent.epic") : d.parent_types?.length === 1 && d.parent_types[0] === "story" ? t("collegamenti.parent.story") : t("collegamenti.parent.any");
-  const title = d.kind === "request" ? t("lavoro.worksections.epicsTeams") : d.kind === "impact" ? t("lavoro.worksections.epicTeam") : t("lavoro.worksections.work");
+  const parentLabel =
+    d.parent_types?.length === 1 && d.parent_types[0] === "epic"
+      ? t("collegamenti.parent.epic")
+      : d.parent_types?.length === 1 && d.parent_types[0] === "story"
+        ? t("collegamenti.parent.story")
+        : t("collegamenti.parent.any");
+  const title =
+    d.kind === "request"
+      ? t("lavoro.worksections.epicsTeams")
+      : d.kind === "impact"
+        ? t("lavoro.worksections.epicTeam")
+        : t("lavoro.worksections.work");
   return (
     <Side
       title={title}
       open={open}
-      aside={d.progress ? <span className="font-mono text-[11.5px] text-muted tabular">{d.progress.percent.toLocaleString(loc())}%</span> : undefined}
+      aside={
+        d.progress ? (
+          <span className="font-mono text-[11.5px] text-muted tabular">
+            {d.progress.percent.toLocaleString(loc())}%
+          </span>
+        ) : undefined
+      }
     >
       {isItem && (
         <dl className="m-0 grid grid-cols-[minmax(84px,38%)_minmax(0,1fr)] text-[13px]">
-          <dt className="border-b border-hair py-2 text-muted" data-rimedio="field:assegnatario">{t("lavoro.worksections.assignee")}</dt>
+          <dt className="border-b border-hair py-2 text-muted" data-rimedio="field:assegnatario">
+            {t("lavoro.worksections.assignee")}
+          </dt>
           <dd className="m-0 border-b border-hair py-1">
             {canWrite ? (
-              <EntitySelect kind="member" noneLabel={t("lavoro.worksections.none")} aria-label={t("lavoro.worksections.assignee")} className="field py-1" value={el.assignee_id ?? ""} onChange={(v) => assign.mutate(v)} />
+              <EntitySelect
+                kind="member"
+                noneLabel={t("lavoro.worksections.none")}
+                aria-label={t("lavoro.worksections.assignee")}
+                className="field py-1"
+                value={el.assignee_id ?? ""}
+                onChange={(v) => assign.mutate(v)}
+              />
             ) : (
               (members.data?.items.find((m) => m.id === el.assignee_id)?.display_name ?? "—")
             )}
@@ -108,11 +163,17 @@ function DeliveryBlock({ refKey, detail, open }: { refKey: string; detail: Eleme
                     aria-label={parentLabel}
                     className="field py-1"
                     value={el.parent_id ?? ""}
-                    hints={el.parent_id && d.parent ? { [el.parent_id]: `${d.parent.key} ${d.parent.title}` } : undefined}
+                    hints={
+                      el.parent_id && d.parent ? { [el.parent_id]: `${d.parent.key} ${d.parent.title}` } : undefined
+                    }
                     onChange={(v) => reparent.mutate(v)}
                   />
                 ) : d.parent ? (
-                  <Link to="/e/$key" params={{ key: d.parent.key }} className="break-words no-underline hover:underline">
+                  <Link
+                    to="/e/$key"
+                    params={{ key: d.parent.key }}
+                    className="break-words no-underline hover:underline"
+                  >
                     {d.parent.key} {d.parent.title}
                   </Link>
                 ) : null}
@@ -139,10 +200,18 @@ function DeliveryBlock({ refKey, detail, open }: { refKey: string; detail: Eleme
             <>
               <dt className="border-b border-hair py-2 text-muted">{t("lavoro.worksections.space")}</dt>
               <dd className="m-0 flex gap-3 border-b border-hair py-2">
-                <Link to="/delivery/board" search={{ spazio: d.space.key }} className="text-accent no-underline hover:underline">
+                <Link
+                  to="/delivery/board"
+                  search={{ spazio: d.space.key }}
+                  className="text-accent no-underline hover:underline"
+                >
                   {t("lavoro.worksections.board", { key: d.space.key })}
                 </Link>
-                <Link to="/delivery/backlog" search={{ spazio: d.space.key }} className="text-accent no-underline hover:underline">
+                <Link
+                  to="/delivery/backlog"
+                  search={{ spazio: d.space.key }}
+                  className="text-accent no-underline hover:underline"
+                >
                   {t("lavoro.worksections.backlog")}
                 </Link>
               </dd>
@@ -153,11 +222,19 @@ function DeliveryBlock({ refKey, detail, open }: { refKey: string; detail: Eleme
       <ErrorNote error={assign.error} />
       <ErrorNote error={reparent.error} />
       {d.space && canWrite && childTypesOf(el.type, d.kind, workTypes.creatable).length > 0 && (
-        <AddChild parentKey={refKey} spaceKey={d.space.key} types={childTypesOf(el.type, d.kind, workTypes.creatable)} onDone={refresh} />
+        <AddChild
+          parentKey={refKey}
+          spaceKey={d.space.key}
+          types={childTypesOf(el.type, d.kind, workTypes.creatable)}
+          onDone={refresh}
+        />
       )}
       {d.kind === "epic" && d.progress && (
         <div className="flex flex-col gap-1">
-          <ProgressBar percent={d.progress.percent} label={t("lavoro.worksections.progress", { percent: d.progress.percent })} />
+          <ProgressBar
+            percent={d.progress.percent}
+            label={t("lavoro.worksections.progress", { percent: d.progress.percent })}
+          />
           <span className="text-[12px] text-muted">
             {t("lavoro.worksections.storiesClosed", { done: d.progress.done, total: d.progress.total })}
           </span>
@@ -168,17 +245,22 @@ function DeliveryBlock({ refKey, detail, open }: { refKey: string; detail: Eleme
         <>
           {d.progress && d.epics.length > 1 && (
             <div className="flex flex-col gap-1">
-              <ProgressBar percent={d.progress.percent} label={t("lavoro.worksections.progressTotal", { percent: d.progress.percent })} />
+              <ProgressBar
+                percent={d.progress.percent}
+                label={t("lavoro.worksections.progressTotal", { percent: d.progress.percent })}
+              />
               <span className="text-[12px] text-muted">
-                {t("lavoro.worksections.storiesClosedIn", { done: d.progress.done, total: d.progress.total, epics: d.progress.epics })}
+                {t("lavoro.worksections.storiesClosedIn", {
+                  done: d.progress.done,
+                  total: d.progress.total,
+                  epics: d.progress.epics,
+                })}
               </span>
             </div>
           )}
           {d.epics.length === 0 && (
             <p className="m-0 text-[12.5px] text-muted">
-              {d.kind === "request"
-                ? t("lavoro.worksections.noEpicRequest")
-                : t("lavoro.worksections.noEpicImpact")}
+              {d.kind === "request" ? t("lavoro.worksections.noEpicRequest") : t("lavoro.worksections.noEpicImpact")}
             </p>
           )}
           <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
@@ -230,7 +312,17 @@ function childTypesOf(type: string, kind: string, creatable: string[]): string[]
  * «Aggiungi story» (o bug, o task) sulla scheda: il lavoro nasce qui, nello spazio del genitore, senza dover
  * sapere in che spazio andare. Con più tipi possibili si sceglie il tipo.
  */
-function AddChild({ parentKey, spaceKey, types, onDone }: { parentKey: string; spaceKey: string; types: string[]; onDone: () => void }) {
+function AddChild({
+  parentKey,
+  spaceKey,
+  types,
+  onDone,
+}: {
+  parentKey: string;
+  spaceKey: string;
+  types: string[];
+  onDone: () => void;
+}) {
   const t = useT();
   const tn = useTypeNames();
   const [title, setTitle] = useState("");
@@ -255,7 +347,13 @@ function AddChild({ parentKey, spaceKey, types, onDone }: { parentKey: string; s
       {types.length > 1 && (
         <div role="group" aria-label={t("lavoro.gestibile.addChildType")} className="flex flex-wrap gap-1.5">
           {types.map((k) => (
-            <button key={k} type="button" aria-pressed={k === kind} className={`btn touch-44 py-1 text-[12.5px] ${k === kind ? "bg-sel font-semibold" : ""}`} onClick={() => setType(k)}>
+            <button
+              key={k}
+              type="button"
+              aria-pressed={k === kind}
+              className={`btn touch-44 py-1 text-[12.5px] ${k === kind ? "bg-sel font-semibold" : ""}`}
+              onClick={() => setType(k)}
+            >
               {tn.name(k)}
             </button>
           ))}
@@ -263,7 +361,12 @@ function AddChild({ parentKey, spaceKey, types, onDone }: { parentKey: string; s
       )}
       <label className="flex flex-col gap-1">
         <span className="text-[12.5px] text-muted">{t("lavoro.gestibile.addChild", { type: name })}</span>
-        <input className="field py-1" value={title} placeholder={t("lavoro.gestibile.addChildPlaceholder", { type: name })} onChange={(e) => setTitle(e.target.value)} />
+        <input
+          className="field py-1"
+          value={title}
+          placeholder={t("lavoro.gestibile.addChildPlaceholder", { type: name })}
+          onChange={(e) => setTitle(e.target.value)}
+        />
       </label>
       <button className="btn touch-44 self-start py-1 text-[12.5px]" disabled={!title.trim() || add.isPending}>
         {t("lavoro.gestibile.addChildButton", { type: name })}
@@ -285,17 +388,25 @@ function TimeBlock({ refKey, open }: { refKey: string; open: boolean }) {
   const d = t.data;
   if (!d) return t.error ? <ErrorNote error={t.error} /> : null;
   return (
-    <Side title={tr("lavoro.worksections.hoursWorked")} open={open} aside={<span className="font-mono text-[11.5px] text-muted tabular">{fmtMinutes(d.total_minutes)}</span>}>
+    <Side
+      title={tr("lavoro.worksections.hoursWorked")}
+      open={open}
+      aside={<span className="font-mono text-[11.5px] text-muted tabular">{fmtMinutes(d.total_minutes)}</span>}
+    >
       <p className="m-0 text-[12.5px] text-muted">
         {tr("lavoro.worksections.here")} <span className="font-mono text-fg tabular">{fmtMinutes(d.minutes)}</span>
         {d.total_minutes > d.minutes && (
           <>
-            {" "}· {tr("lavoro.worksections.withChildren")} <span className="font-mono text-fg tabular">{fmtMinutes(d.total_minutes)}</span>
+            {" "}
+            · {tr("lavoro.worksections.withChildren")}{" "}
+            <span className="font-mono text-fg tabular">{fmtMinutes(d.total_minutes)}</span>
           </>
         )}
         {d.estimate != null && (
           <>
-            {" "}· {tr("lavoro.worksections.estimate")} <span className="font-mono text-fg tabular">{fmtMinutes(d.estimate)}</span>
+            {" "}
+            · {tr("lavoro.worksections.estimate")}{" "}
+            <span className="font-mono text-fg tabular">{fmtMinutes(d.estimate)}</span>
           </>
         )}
       </p>
@@ -303,14 +414,20 @@ function TimeBlock({ refKey, open }: { refKey: string; open: boolean }) {
         <ul className="m-0 flex list-none flex-col p-0 text-[12.5px]">
           {d.entries.slice(0, 8).map((e) => (
             <li key={e.id} className="flex items-baseline gap-2 border-b border-hair py-1">
-              <span className="w-[72px] shrink-0 text-muted tabular">{new Date(e.date + "T00:00:00").toLocaleDateString(loc(), { day: "numeric", month: "short" })}</span>
+              <span className="w-[72px] shrink-0 text-muted tabular">
+                {new Date(e.date + "T00:00:00").toLocaleDateString(loc(), { day: "numeric", month: "short" })}
+              </span>
               <span className="min-w-0 flex-1 break-words" title={e.text ?? undefined}>
                 {e.member}
                 {e.text ? <span className="text-muted"> · {e.text}</span> : null}
               </span>
               <span className="font-mono tabular">{fmtMinutes(e.minutes)}</span>
               {e.mine && (
-                <button className="text-muted hover:text-danger" aria-label={tr("lavoro.worksections.deleteEntry", { time: fmtMinutes(e.minutes), date: e.date })} onClick={() => remove.mutate(e.id)}>
+                <button
+                  className="text-muted hover:text-danger"
+                  aria-label={tr("lavoro.worksections.deleteEntry", { time: fmtMinutes(e.minutes), date: e.date })}
+                  onClick={() => remove.mutate(e.id)}
+                >
                   ×
                 </button>
               )}

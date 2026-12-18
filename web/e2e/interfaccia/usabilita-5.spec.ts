@@ -7,11 +7,17 @@ import { apiAs, call, login, uniq } from "../fixtures";
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/;
 
-test("perimetri: due esclusioni di fila restano tutte e due e l'approvatore legge nomi e motivi", async ({ page, playwright, baseURL }) => {
+test("perimetri: due esclusioni di fila restano tutte e due e l'approvatore legge nomi e motivi", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const co = await apiAs(playwright, baseURL!, "conformita");
   await co.req.post("/api/v1/grc/starters/dora", { data: { enable: true } });
   const ctl = await call<{ id: string; key: string }>(co.req, "POST", "/api/v1/grc/controls", {
-    title: uniq("Cifratura dei backup"), text: "I backup sono cifrati.", requirements: [{ ref: "dora:Art. 9" }],
+    title: uniq("Cifratura dei backup"),
+    text: "I backup sono cifrati.",
+    requirements: [{ ref: "dora:Art. 9" }],
   });
   const me = await call<{ active_tenant: { member_id: string } }>(co.req, "GET", "/api/v1/me");
   await call(co.req, "PATCH", `/api/v1/grc/controls/${ctl.key}`, { owner_id: me.active_tenant.member_id });
@@ -20,7 +26,11 @@ test("perimetri: due esclusioni di fila restano tutte e due e l'approvatore legg
   // Prima esclusione dall'interfaccia: il fuoco va sulla motivazione, la riga resta «in attesa».
   await login(page, "conformita");
   await page.goto(`/e/${ctl.key}`);
-  await page.getByRole("tab", { name: "Conformità" }).or(page.getByRole("link", { name: "Conformità", exact: true })).first().click();
+  await page
+    .getByRole("tab", { name: "Conformità" })
+    .or(page.getByRole("link", { name: "Conformità", exact: true }))
+    .first()
+    .click();
   const riga = page.getByTestId("perimetro").first();
   await riga.getByRole("button", { name: "Non si applica qui" }).click();
   const motivo = page.getByLabel(/Perché il controllo non si applica/);
@@ -30,11 +40,19 @@ test("perimetri: due esclusioni di fila restano tutte e due e l'approvatore legg
   await expect(page.getByTestId("perimetro-in-approvazione").first()).toContainText("in attesa di approvazione");
 
   // Seconda esclusione, costruita sulle decisioni in vigore: non cancella la prima.
-  const apps = await call<{ items: { id: string; name: string }[] }>(co.req, "GET", "/api/v1/architecture/applications");
+  const apps = await call<{ items: { id: string; name: string }[] }>(
+    co.req,
+    "GET",
+    "/api/v1/architecture/applications",
+  );
   const app = apps.items[0];
   test.skip(!app, "nessuna applicazione nei dati demo");
   const r = await co.req.put(`/api/v1/grc/controls/${ctl.key}/scopes`, {
-    data: { items: [{ scope: "application", target: app.id, status: "not_applicable", justification: "Nessun dato conservato" }] },
+    data: {
+      items: [
+        { scope: "application", target: app.id, status: "not_applicable", justification: "Nessun dato conservato" },
+      ],
+    },
   });
   expect(r.status()).toBe(202);
   const { proposal_id: id } = (await r.json()) as { proposal_id: string };
@@ -57,7 +75,10 @@ test("perimetri: due esclusioni di fila restano tutte e due e l'approvatore legg
 test("i modelli comuni dei documenti si aprono dalle impostazioni", async ({ page }) => {
   await login(page, "admin");
   await page.goto("/configurazione");
-  await page.getByRole("link", { name: /Modelli comuni dei documenti/ }).first().click();
+  await page
+    .getByRole("link", { name: /Modelli comuni dei documenti/ })
+    .first()
+    .click();
   await expect(page).toHaveURL(/\/documenti\/modelli-comuni/);
   await expect(page.getByRole("heading", { name: "Modelli comuni dei documenti", level: 1 })).toBeVisible();
   const nome = uniq("Verbale comune");
@@ -89,7 +110,12 @@ test("il fuoco va sul primo campo di «Nuova regola» e del santo patrono", asyn
   await page.goto("/configurazione/calendari");
   await page.getByTestId("calendario-nuovo").click();
   await page.getByTestId("calendario-aggiungi-patron").click();
-  await expect(page.getByTestId("calendario-giorno-speciale").last().getByLabel(/Nome del giorno speciale/)).toBeFocused();
+  await expect(
+    page
+      .getByTestId("calendario-giorno-speciale")
+      .last()
+      .getByLabel(/Nome del giorno speciale/),
+  ).toBeFocused();
 });
 
 test("Sicurezza operativa segnala un rischio dal cruscotto dei rischi", async ({ page }) => {

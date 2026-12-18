@@ -1,19 +1,24 @@
 import type { Source } from "../types";
 
 export default {
-  "guidaidea.channelScope": "In quali canali deve valere la regola fin dal primo giorno? Quali possiamo lasciare per dopo?",
-  "guidaidea.correction": "Ripensa a un caso reale. Se correggi il dato dopo averlo comunicato, chi deve vedere la modifica e quando?",
-  "guidaidea.continuity": "Come verificheremo il risultato e quali operazioni già approvate devono continuare a funzionare come oggi?",
+  "guidaidea.channelScope":
+    "In quali canali deve valere la regola fin dal primo giorno? Quali possiamo lasciare per dopo?",
+  "guidaidea.correction":
+    "Ripensa a un caso reale. Se correggi il dato dopo averlo comunicato, chi deve vedere la modifica e quando?",
+  "guidaidea.continuity":
+    "Come verificheremo il risultato e quali operazioni già approvate devono continuare a funzionare come oggi?",
   "guidaidea.where": "Il servizio sarà solo online o si potrà proseguire anche in agenzia?",
   "guidaidea.align":
     "Verificare dove nasce il dato e chi riceve le modifiche. Provare una rettifica tardiva e la mancata ricezione, con il referente di ciascun passaggio.",
   "guidaidea.confirmScope":
     "Riesaminare gli impatti già registrati. Per ogni modifica verificare anche un comportamento approvato da preservare.",
   "guidaidea.label.portal": "Modulo del portale pronto",
-  "guidaidea.portalNext": "Il titolare può controllare il modulo precompilato, aggiungere allegati e inviarlo dal portale.",
+  "guidaidea.portalNext":
+    "Il titolare può controllare il modulo precompilato, aggiungere allegati e inviarlo dal portale.",
   "guidaidea.portalLink": "Continua nel modulo",
   "guidaidea.portalReview": "Rivedi e prepara il modulo",
-  "guidaidea.portalHelp": "Verifica il testo da riportare nel portale. L’invio finale avverrà solo dal modulo dell’organizzazione.",
+  "guidaidea.portalHelp":
+    "Verifica il testo da riportare nel portale. L’invio finale avverrà solo dal modulo dell’organizzazione.",
   "guidaidea.portalChoose": "Scegli il modulo",
   "guidaidea.portalClosed": "Non hai moduli disponibili per questo tipo di richiesta. La bozza resta salvata.",
   "guidaidea.portalTransfer": "Precompila il modulo",
@@ -28,7 +33,8 @@ export default {
   "guidaidea.on": "Attiva il pilota",
   "guidaidea.off": "Disattiva il pilota",
   "guidaidea.enabled": "Bozze guidate attive",
-  "guidaidea.enter": "Inizia da una mail, da un’idea o da qualche riga di Excel. Puoi riprendere la bozza con i colleghi.",
+  "guidaidea.enter":
+    "Inizia da una mail, da un’idea o da qualche riga di Excel. Puoi riprendere la bozza con i colleghi.",
   "guidaidea.entry": "Inizia o riprendi",
   "guidaidea.greeting": "Cosa vorresti ottenere?",
   "guidaidea.lead": "Scrivilo come lo racconteresti a un collega. Al resto arriviamo insieme, una domanda alla volta.",
@@ -37,7 +43,8 @@ export default {
   "guidaidea.demoText":
     "Vorremmo eliminare il ricalcolo manuale delle imposte sui premi. Per le polizze emesse a dicembre e pagate a gennaio, la rete chiede di usare la data di emissione. Contabilità parla invece della data di incasso.",
   "guidaidea.create": "Prepara la bozza",
-  "guidaidea.safe": "Salvi una bozza privata in Regia. Puoi invitare altre persone in seguito. Nessun invio al fornitore AI.",
+  "guidaidea.safe":
+    "Salvi una bozza privata in Regia. Puoi invitare altre persone in seguito. Nessun invio al fornitore AI.",
   "guidaidea.pick": "Riprendi da dove eri rimasto",
   "guidaidea.none": "Qui troverai le tue bozze e quelle che i colleghi condividono con te.",
   "guidaidea.begin": "Nuova idea",
@@ -45,7 +52,8 @@ export default {
   "guidaidea.startDemand": "Riprendi la richiesta approvata e prepara il Demand per il progetto",
   "guidaidea.ref": "Codice della richiesta approvata",
   "guidaidea.demandGo": "Apri il Demand",
-  "guidaidea.invalid": "Verifica il codice, l’approvazione e i permessi. Se un collega ha già aperto la bozza, chiedigli di invitarti.",
+  "guidaidea.invalid":
+    "Verifica il codice, l’approvazione e i permessi. Se un collega ha già aperto la bozza, chiedigli di invitarti.",
   "guidaidea.request": "Richiesta",
   "guidaidea.demand": "Demand di progetto",
   "guidaidea.shared": "Condivisa con {n} persone",
@@ -95,7 +103,8 @@ export default {
   "guidaidea.q.handover": "Chi proverà questo caso e confermerà il risultato?",
   "guidaidea.q.ready": "Rileggiamola insieme",
   "guidaidea.boundary.tax": "Una polizza viene emessa a dicembre e pagata a gennaio. Quale data decide l’imposta?",
-  "guidaidea.boundary.commission": "Se una polizza viene annullata dopo il pagamento, come rettifichiamo la provvigione?",
+  "guidaidea.boundary.commission":
+    "Se una polizza viene annullata dopo il pagamento, come rettifichiamo la provvigione?",
   "guidaidea.boundary.payment": "Un pagamento viene registrato il giorno dopo. Quando mostriamo il premio come pagato?",
   "guidaidea.boundary.claims": "Il cliente riapre un sinistro già liquidato. Chi lo prende in carico?",
   "guidaidea.boundary.digital": "Il cliente inizia online e prosegue in agenzia. Da dove riparte?",
@@ -144,18 +153,21 @@ export default {
     "Ipotesi della demo per {n} applicazioni candidate. Comprende analisi, modifica e prove. Esclude attese, migrazioni e forniture esterne. Da tarare sui consuntivi aziendali.",
   "guidaidea.hold": "Stima sospesa finché mancano risposte, una decisione o un riscontro nel catalogo.",
   "guidaidea.ai": "Chiedi un suggerimento",
-  "guidaidea.consent": "Invia al fornitore AI il testo salvato, le risposte e il contesto generale. Le modifiche restano a tua scelta.",
+  "guidaidea.consent":
+    "Invia al fornitore AI il testo salvato, le risposte e il contesto generale. Le modifiche restano a tua scelta.",
   "guidaidea.send": "Genera il suggerimento",
   "guidaidea.thinking": "Sto rileggendo le risposte…",
   "guidaidea.proposal": "Proposta da verificare",
   "guidaidea.apply": "Usa questa sintesi",
   "guidaidea.check": "Prova con un collega",
   "guidaidea.stale": "La bozza è cambiata. Ripeti il suggerimento sulla versione corrente.",
-  "guidaidea.billing": "Suggerimenti AI sospesi. Il fornitore richiede una verifica della fatturazione da parte dell’amministratore. La bozza è salva. Puoi continuare con le domande di Regia.",
+  "guidaidea.billing":
+    "Suggerimenti AI sospesi. Il fornitore richiede una verifica della fatturazione da parte dell’amministratore. La bozza è salva. Puoi continuare con le domande di Regia.",
   "guidaidea.aiFail": "Suggerimento non disponibile. La bozza è salva, puoi continuare con le domande.",
   "guidaidea.requestBlocked": "I suggerimenti sono sospesi per il budget dell’organizzazione.",
   "guidaidea.applied": "Sintesi pronta da rivedere",
-  "guidaidea.limits": "Il testo originale resta in cronologia. Per la richiesta usa solo la sintesi e le risposte verificate.",
+  "guidaidea.limits":
+    "Il testo originale resta in cronologia. Per la richiesta usa solo la sintesi e le risposte verificate.",
   "guidaidea.fallback": "Prima bozza",
   "guidaidea.wait": "Un momento…",
   "guidaidea.via": "Dipende da {code}",
@@ -171,5 +183,6 @@ export default {
   "guidaidea.failedCopy": "Copia non disponibile. Scarica il documento per condividerlo.",
   "guidaidea.titleHelp": "Tocca il titolo o una sezione per modificarli.",
   "guidaidea.guideWhy": "Questa verifica aiuta a evitare esiti diversi tra i canali.",
-  "guidaidea.collaboration": "Riapri la stessa bozza dal portale o da Richieste. Chi inviti la trova nel proprio elenco.",
+  "guidaidea.collaboration":
+    "Riapri la stessa bozza dal portale o da Richieste. Chi inviti la trova nel proprio elenco.",
 } satisfies Source;

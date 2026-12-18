@@ -26,7 +26,12 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
   const list = spaces.data?.items ?? [];
   // Senza scelta: l'ultimo team scelto (lo stesso di Board e Backlog), poi il primo team di cui la persona è
   // membro, poi il primo dell'elenco (verifica Voltaria, F78).
-  const work = useQuery({ queryKey: ["work", "spaces"], queryFn: workApi.spaces, enabled: moduleOn(me, "work"), staleTime: 60_000 });
+  const work = useQuery({
+    queryKey: ["work", "spaces"],
+    queryFn: workApi.spaces,
+    enabled: moduleOn(me, "work"),
+    staleTime: 60_000,
+  });
   const mineKeys = new Set((work.data?.items ?? []).filter((s) => s.mine).map((s) => s.key));
   // Senza scelta esplicita si apre uno spazio che ha casi: aprire sul piano vuoto del primo team
   // faceva pensare che non ci fosse niente da fare (verifica di usabilità L21).
@@ -43,10 +48,12 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
   const [kind, setKind] = useState("");
   const plan = useQuery({
     queryKey: ["testing", "plan", space, folder, search.q ?? "", kind],
-    queryFn: () => testingApi.plan({ space: space!, folder, deep: folder !== "" && folder !== "none", q: search.q, kind }),
+    queryFn: () =>
+      testingApi.plan({ space: space!, folder, deep: folder !== "" && folder !== "none", q: search.q, kind }),
     enabled: !!space,
   });
-  const go = (patch: Partial<TestPlanSearch>) => nav({ to: "/test", search: (s: TestPlanSearch) => ({ ...s, ...patch }), replace: true });
+  const go = (patch: Partial<TestPlanSearch>) =>
+    nav({ to: "/test", search: (s: TestPlanSearch) => ({ ...s, ...patch }), replace: true });
   const [creating, setCreating] = useState(false);
   const d = plan.data;
   const notReady = (plan.error as { code?: string } | null)?.code === "validation.testing.not_ready";
@@ -68,8 +75,18 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
       <div className="flex flex-col gap-4 px-4 pb-8 md:px-7">
         <TestNav active="piano" />
         {/* Chi arriva da ALM cerca «Nuovo piano»: qui il piano sono le cartelle. */}
-        <p className="m-0 max-w-3xl" data-testid="piano-cartelle">{t("ondata2.b.test.piano.cartelle")}</p>
-        {d && !d.can.write && <RoleNote text={perms.includes("testing.execute") ? t("ondata2.b.test.piano.soloScrittura") : t("ondata2.b.test.piano.soloLettura")} />}
+        <p className="m-0 max-w-3xl" data-testid="piano-cartelle">
+          {t("ondata2.b.test.piano.cartelle")}
+        </p>
+        {d && !d.can.write && (
+          <RoleNote
+            text={
+              perms.includes("testing.execute")
+                ? t("ondata2.b.test.piano.soloScrittura")
+                : t("ondata2.b.test.piano.soloLettura")
+            }
+          />
+        )}
         {spaces.isPending && <Loading />}
         <ErrorNote error={spaces.error} />
         {spaces.data && list.length === 0 && <p className="m-0 text-muted">{t("testing.plan.noSpaces")}</p>}
@@ -77,10 +94,14 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
         {list.length > 1 && (
           <label className="flex max-w-xs flex-col gap-1">
             <span className="label">{t("testing.plan.space")}</span>
-            <Select className="field" value={space ?? ""} onChange={(e) => {
+            <Select
+              className="field"
+              value={space ?? ""}
+              onChange={(e) => {
                 rememberSpace(e.target.value);
                 go({ spazio: e.target.value, cartella: undefined });
-              }}>
+              }}
+            >
               {list.map((s) => (
                 <option key={s.key} value={s.key}>
                   {s.name} ({s.key})
@@ -104,7 +125,13 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
               >
                 <label className="flex min-w-[12rem] flex-1 flex-col gap-1">
                   <span className="label">{t("testing.plan.search")}</span>
-                  <input className="field" type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder={t("testing.plan.searchHint")} />
+                  <input
+                    className="field"
+                    type="search"
+                    value={text}
+                    onChange={(e) => setText(e.target.value)}
+                    placeholder={t("testing.plan.searchHint")}
+                  />
                 </label>
                 <label className="flex flex-col gap-1">
                   <span className="label">{t("testing.plan.kind")}</span>
@@ -116,17 +143,33 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
                 </label>
                 <button className="btn">{t("testing.plan.find")}</button>
               </form>
-              <SectionTitle aside={<span className="text-[12px] text-muted tabular">{t("testing.plan.count", { count: d.total })}</span>}>
-                {folder === "" ? t("testing.folder.all") : folder === "none" ? t("testing.folder.none") : folderPathOf(folder, new Map(d.folders.map((f) => [f.id, f])))}
+              <SectionTitle
+                aside={
+                  <span className="text-[12px] text-muted tabular">{t("testing.plan.count", { count: d.total })}</span>
+                }
+              >
+                {folder === ""
+                  ? t("testing.folder.all")
+                  : folder === "none"
+                    ? t("testing.folder.none")
+                    : folderPathOf(folder, new Map(d.folders.map((f) => [f.id, f])))}
               </SectionTitle>
               {d.items.length === 0 && <p className="m-0 text-muted">{t("testing.plan.empty")}</p>}
               <ul className="m-0 flex list-none flex-col p-0">
                 {d.items.map((c) => (
                   <li key={c.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair py-2">
-                    <Link to="/e/$key" params={{ key: c.key }} className="shrink-0 font-mono text-[12px] text-accent no-underline hover:underline">
+                    <Link
+                      to="/e/$key"
+                      params={{ key: c.key }}
+                      className="shrink-0 font-mono text-[12px] text-accent no-underline hover:underline"
+                    >
                       {c.key}
                     </Link>
-                    <Link to="/e/$key" params={{ key: c.key }} className="min-w-0 flex-[1_1_12rem] break-words text-fg no-underline hover:underline">
+                    <Link
+                      to="/e/$key"
+                      params={{ key: c.key }}
+                      className="min-w-0 flex-[1_1_12rem] break-words text-fg no-underline hover:underline"
+                    >
                       {c.title}
                     </Link>
                     <span className="flex flex-wrap items-baseline gap-2 text-[12px] text-muted">
@@ -151,7 +194,10 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
 function SetupNote({ admin }: { admin: boolean }) {
   const t = useT();
   const qc = useQueryClient();
-  const m = useMutation({ mutationFn: testingApi.setup, onSuccess: () => void qc.invalidateQueries({ queryKey: ["testing"] }) });
+  const m = useMutation({
+    mutationFn: testingApi.setup,
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["testing"] }),
+  });
   return (
     <div className="flex max-w-2xl flex-col gap-2 border border-rule p-3">
       <p className="m-0">{t("testing.setup.text")}</p>
@@ -190,7 +236,10 @@ function FolderTree({ plan, active, onPick }: { plan: Plan; active: string; onPi
     </li>
   );
   const walk = (parent: string | null, depth: number): ReactElement[] =>
-    (children.get(parent) ?? []).flatMap((f) => [row(f.id, f.name, folderTotal(f.id, children, byId), depth), ...walk(f.id, depth + 1)]);
+    (children.get(parent) ?? []).flatMap((f) => [
+      row(f.id, f.name, folderTotal(f.id, children, byId), depth),
+      ...walk(f.id, depth + 1),
+    ]);
   const noFolder = Math.max(0, plan.space.cases - plan.folders.reduce((a, f) => a + f.cases, 0));
   return (
     <aside className="flex flex-col gap-2" aria-label={t("testing.folder.tree")}>
@@ -224,12 +273,34 @@ function FolderTree({ plan, active, onPick }: { plan: Plan; active: string; onPi
         </div>
       )}
       {adding && <FolderDialog space={plan.space.key} parent={cur ?? null} onClose={() => setAdding(false)} />}
-      {editing && <FolderDialog space={plan.space.key} folder={editing} folders={plan.folders} onClose={() => setEditing(null)} onDeleted={() => onPick("")} />}
+      {editing && (
+        <FolderDialog
+          space={plan.space.key}
+          folder={editing}
+          folders={plan.folders}
+          onClose={() => setEditing(null)}
+          onDeleted={() => onPick("")}
+        />
+      )}
     </aside>
   );
 }
 
-function FolderDialog({ space, parent, folder, folders = [], onClose, onDeleted }: { space: string; parent?: Folder | null; folder?: Folder; folders?: Folder[]; onClose: () => void; onDeleted?: () => void }) {
+function FolderDialog({
+  space,
+  parent,
+  folder,
+  folders = [],
+  onClose,
+  onDeleted,
+}: {
+  space: string;
+  parent?: Folder | null;
+  folder?: Folder;
+  folders?: Folder[];
+  onClose: () => void;
+  onDeleted?: () => void;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const [name, setName] = useState(folder?.name ?? "");
@@ -249,7 +320,7 @@ function FolderDialog({ space, parent, folder, folders = [], onClose, onDeleted 
   const startBefore = useMemo(() => {
     const list = children.get(folder?.parent_id ?? null) ?? [];
     const i = list.findIndex((f) => f.id === folder?.id);
-    return i >= 0 ? list[i + 1]?.id ?? "" : "";
+    return i >= 0 ? (list[i + 1]?.id ?? "") : "";
   }, [children, folder]);
   const [parentId, setParentId] = useState(startParent);
   const [before, setBefore] = useState(startBefore);
@@ -266,9 +337,14 @@ function FolderDialog({ space, parent, folder, folders = [], onClose, onDeleted 
       // Le sorelle si rinumerano nell'ordine scelto, così «prima di» non dipende da numeri uguali.
       const at = before ? siblings.findIndex((f) => f.id === before) : -1;
       const idx = at >= 0 ? at : siblings.length;
-      const saved = await testingApi.updateFolder(folder.id, { name: name.trim(), ...(parentId !== startParent ? { parent_id: parentId } : {}), position: idx });
+      const saved = await testingApi.updateFolder(folder.id, {
+        name: name.trim(),
+        ...(parentId !== startParent ? { parent_id: parentId } : {}),
+        position: idx,
+      });
       const order = [...siblings.slice(0, idx), folder, ...siblings.slice(idx)];
-      for (const [i, f] of order.entries()) if (f.id !== folder.id && f.position !== i) await testingApi.updateFolder(f.id, { position: i });
+      for (const [i, f] of order.entries())
+        if (f.id !== folder.id && f.position !== i) await testingApi.updateFolder(f.id, { position: i });
       return saved;
     },
     onSuccess: done,
@@ -280,7 +356,11 @@ function FolderDialog({ space, parent, folder, folders = [], onClose, onDeleted 
       done();
     },
   });
-  const title = folder ? t("testing.folder.editTitle", { name: folder.name }) : parent ? t("testing.folder.newSubTitle", { name: parent.name }) : t("testing.folder.newTitle");
+  const title = folder
+    ? t("testing.folder.editTitle", { name: folder.name })
+    : parent
+      ? t("testing.folder.newSubTitle", { name: parent.name })
+      : t("testing.folder.newTitle");
   return (
     <Dialog title={title} onClose={onClose}>
       <form
@@ -298,19 +378,35 @@ function FolderDialog({ space, parent, folder, folders = [], onClose, onDeleted 
           <>
             <label className="flex flex-col gap-1">
               <span className="label">{t("testing.folder.inside")}</span>
-              <Select className="field" value={parentId} onChange={(e) => (setParentId(e.target.value), setBefore(""))} data-testid="cartella-dentro">
+              <Select
+                className="field"
+                value={parentId}
+                onChange={(e) => (setParentId(e.target.value), setBefore(""))}
+                data-testid="cartella-dentro"
+              >
                 <option value="">{t("testing.folder.rootOption")}</option>
-                {folders.filter((f) => !own.has(f.id)).map((f) => (
-                  <option key={f.id} value={f.id}>{folderPathOf(f.id, byId)}</option>
-                ))}
+                {folders
+                  .filter((f) => !own.has(f.id))
+                  .map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {folderPathOf(f.id, byId)}
+                    </option>
+                  ))}
               </Select>
             </label>
             <label className="flex flex-col gap-1">
               <span className="label">{t("testing.folder.position")}</span>
-              <Select className="field" value={before} onChange={(e) => setBefore(e.target.value)} data-testid="cartella-posizione">
+              <Select
+                className="field"
+                value={before}
+                onChange={(e) => setBefore(e.target.value)}
+                data-testid="cartella-posizione"
+              >
                 <option value="">{t("testing.folder.atEnd")}</option>
                 {siblings.map((f) => (
-                  <option key={f.id} value={f.id}>{t("testing.folder.beforeFolder", { name: f.name })}</option>
+                  <option key={f.id} value={f.id}>
+                    {t("testing.folder.beforeFolder", { name: f.name })}
+                  </option>
                 ))}
               </Select>
             </label>
@@ -325,7 +421,12 @@ function FolderDialog({ space, parent, folder, folders = [], onClose, onDeleted 
             {t("testing.common.cancel")}
           </button>
           {folder && (
-            <button type="button" className="btn ml-auto min-h-[44px] text-danger" disabled={del.isPending} onClick={() => del.mutate()}>
+            <button
+              type="button"
+              className="btn ml-auto min-h-[44px] text-danger"
+              disabled={del.isPending}
+              onClick={() => del.mutate()}
+            >
               {t("testing.folder.delete")}
             </button>
           )}
@@ -348,7 +449,14 @@ function NewCaseDialog({ plan, folder, onClose }: { plan: Plan; folder: string; 
   const [verifies, setVerifies] = useState("");
   const m = useInvioUnico({
     mutationFn: () =>
-      testingApi.createCase({ space: plan.space.key, title: title.trim(), folder_id: folderId || undefined, kind, application: app || undefined, verifies: verifies ? [verifies] : undefined }),
+      testingApi.createCase({
+        space: plan.space.key,
+        title: title.trim(),
+        folder_id: folderId || undefined,
+        kind,
+        application: app || undefined,
+        verifies: verifies ? [verifies] : undefined,
+      }),
     onSuccess: (c) => {
       void qc.invalidateQueries({ queryKey: ["testing"] });
       onClose();
@@ -390,11 +498,24 @@ function NewCaseDialog({ plan, folder, onClose }: { plan: Plan; folder: string; 
         </fieldset>
         <label className="flex flex-col gap-1">
           <span className="label">{t("testing.case.application")}</span>
-          <EntitySelect kind="application" className="field" noneLabel={t("testing.case.noApplication")} value={app} onChange={(v) => setApp(v)} />
+          <EntitySelect
+            kind="application"
+            className="field"
+            noneLabel={t("testing.case.noApplication")}
+            value={app}
+            onChange={(v) => setApp(v)}
+          />
         </label>
         <label className="flex flex-col gap-1">
           <span className="label">{t("testing.case.verifies")}</span>
-          <EntitySelect kind="element" types={["story", "epic", "bug", "requirement"]} className="field" noneLabel={t("testing.case.noVerifies")} value={verifies} onChange={(v) => setVerifies(v)} />
+          <EntitySelect
+            kind="element"
+            types={["story", "epic", "bug", "requirement"]}
+            className="field"
+            noneLabel={t("testing.case.noVerifies")}
+            value={verifies}
+            onChange={(v) => setVerifies(v)}
+          />
           <span className="text-[12px] text-muted">{t("testing.case.verifiesHint")}</span>
         </label>
         <ErrorNote error={m.error} />

@@ -5,7 +5,8 @@ import type { Source } from "../types";
 export default {
   "accessi.path": "Configurazione · Persone e accessi",
   "accessi.title": "Revisione degli accessi",
-  "accessi.intro": "Chi è responsabile conferma o revoca, a intervalli regolari, gli accessi a Regia e alle applicazioni del catalogo. Le revoche seguono le regole di sempre: nessuno toglie ciò che non potrebbe dare. Alla chiusura l'esito diventa un'evidenza della conformità.",
+  "accessi.intro":
+    "Chi è responsabile conferma o revoca, a intervalli regolari, gli accessi a Regia e alle applicazioni del catalogo. Le revoche seguono le regole di sempre: nessuno toglie ciò che non potrebbe dare. Alla chiusura l'esito diventa un'evidenza della conformità.",
 
   "accessi.nav.label": "Sezioni della revisione degli accessi",
   "accessi.nav.campaigns": "Campagne",
@@ -46,19 +47,24 @@ export default {
   "accessi.form.undecided": "Alla chiusura, le voci non decise",
   "accessi.form.reviewer": "Revisore predefinito",
   "accessi.form.reviewerNone": "Chi lancia la campagna",
-  "accessi.form.reviewerHelpRegia": "Rivede le voci senza un revisore scelto. Si può scegliere un revisore per gruppo e uno per gli esterni. Nessuno rivede i propri accessi: quelle voci passano a chi lancia la campagna.",
-  "accessi.form.reviewerHelpApps": "Le voci di un'applicazione vanno al responsabile del team owner; il revisore predefinito vale per le applicazioni senza owner.",
+  "accessi.form.reviewerHelpRegia":
+    "Rivede le voci senza un revisore scelto. Si può scegliere un revisore per gruppo e uno per gli esterni. Nessuno rivede i propri accessi: quelle voci passano a chi lancia la campagna.",
+  "accessi.form.reviewerHelpApps":
+    "Le voci di un'applicazione vanno al responsabile del team owner; il revisore predefinito vale per le applicazioni senza owner.",
   "accessi.form.controls": "Controlli della conformità (facoltativi)",
-  "accessi.form.controlsHelp": "Le chiavi dei controlli a cui legare l'evidenza, oltre a quelli iscritti al collettore iam.access_review.",
+  "accessi.form.controlsHelp":
+    "Le chiavi dei controlli a cui legare l'evidenza, oltre a quelli iscritti al collettore iam.access_review.",
   "accessi.form.create": "Crea la bozza",
   "accessi.part.roles": "Ruoli dati alle persone",
   "accessi.part.groups": "Appartenenze ai gruppi",
   "accessi.part.group_roles": "Ruoli dati ai gruppi",
   "accessi.part.externals": "Esterni",
   "accessi.partHelp.roles": "Ogni ruolo assegnato direttamente a una persona.",
-  "accessi.partHelp.groups": "Ogni persona in ogni gruppo. Nei gruppi governati dall'IdP la revoca diventa una segnalazione da fare nell'IdP.",
+  "accessi.partHelp.groups":
+    "Ogni persona in ogni gruppo. Nei gruppi governati dall'IdP la revoca diventa una segnalazione da fare nell'IdP.",
   "accessi.partHelp.group_roles": "Ogni ruolo dato a un gruppo, che vale per tutti i suoi membri.",
-  "accessi.partHelp.externals": "Le persone senza ruoli propri, che vedono solo dove hanno un ruolo sugli elementi. Revocare vuol dire sospendere.",
+  "accessi.partHelp.externals":
+    "Le persone senza ruoli propri, che vedono solo dove hanno un ruolo sugli elementi. Revocare vuol dire sospendere.",
   "accessi.undecided.keep": "Si mantengono",
   "accessi.undecided.revoke": "Si revocano",
 
@@ -81,8 +87,14 @@ export default {
   "accessi.action.delete": "Cancella la bozza",
   "accessi.action.deleteConfirm": "Cancella",
   "accessi.action.close": "Chiudi la campagna",
-  "accessi.action.closeConfirm.keep": { one: "Chiudi: la voce non decisa si mantiene", other: "Chiudi: le {count} voci non decise si mantengono" },
-  "accessi.action.closeConfirm.revoke": { one: "Chiudi: la voce non decisa si revoca", other: "Chiudi: le {count} voci non decise si revocano" },
+  "accessi.action.closeConfirm.keep": {
+    one: "Chiudi: la voce non decisa si mantiene",
+    other: "Chiudi: le {count} voci non decise si mantengono",
+  },
+  "accessi.action.closeConfirm.revoke": {
+    one: "Chiudi: la voce non decisa si revoca",
+    other: "Chiudi: le {count} voci non decise si revocano",
+  },
   "accessi.action.closeConfirmNone": "Chiudi e registra l'evidenza",
   "accessi.action.export": "Esporta CSV",
 
@@ -161,15 +173,20 @@ export default {
 
   "accessi.mineView.path": "Lavoro",
   "accessi.mineView.title": "Le mie revisioni",
-  "accessi.mineView.intro": "Gli accessi che le campagne aperte ti chiedono di confermare o revocare. Conferma quelli che servono ancora; per revocare scrivi il motivo.",
+  "accessi.mineView.intro":
+    "Gli accessi che le campagne aperte ti chiedono di confermare o revocare. Conferma quelli che servono ancora; per revocare scrivi il motivo.",
   "accessi.mineView.empty": "Nessun accesso da rivedere.",
   "accessi.mineView.count": { one: "{count} accesso da rivedere", other: "{count} accessi da rivedere" },
   "accessi.todo.title": "Revisione degli accessi",
   "accessi.todo.hint": "Conferma o revoca gli accessi che ti sono stati assegnati.",
-  "accessi.todo.row": { one: "«{title}»: {count} accesso da rivedere", other: "«{title}»: {count} accessi da rivedere" },
+  "accessi.todo.row": {
+    one: "«{title}»: {count} accesso da rivedere",
+    other: "«{title}»: {count} accessi da rivedere",
+  },
   "accessi.todo.open": "Rivedi",
 
-  "accessi.apps.intro": "I conti e i ruoli che ogni applicazione conosce, importati da CSV o dall'API. Risaltano i conti di persone sospese in Regia e quelli che non corrispondono a nessuno. L'owner dell'applicazione li rivede nelle campagne.",
+  "accessi.apps.intro":
+    "I conti e i ruoli che ogni applicazione conosce, importati da CSV o dall'API. Risaltano i conti di persone sospese in Regia e quelli che non corrispondono a nessuno. L'owner dell'applicazione li rivede nelle campagne.",
   "accessi.apps.empty": "Il catalogo non ha applicazioni.",
   "accessi.apps.colApp": "Applicazione",
   "accessi.apps.colAccounts": "Conti",
@@ -204,17 +221,24 @@ export default {
   "accessi.accounts.source.api": "dall'API",
   "accessi.accounts.mode.full": "Completo (chi manca è rimosso)",
   "accessi.accounts.mode.delta": "Solo aggiunte e modifiche",
-  "accessi.accounts.counts": "{added} aggiunti, {removed} rimossi, {changed} cambiati, {unmatched} non riconosciuti, {verified} revoche verificate",
+  "accessi.accounts.counts":
+    "{added} aggiunti, {removed} rimossi, {changed} cambiati, {unmatched} non riconosciuti, {verified} revoche verificate",
 
   "accessi.import.title": "Importa i conti",
-  "accessi.import.help": "Un CSV con l'intestazione, separato da «;» o «,». Serve la colonna del conto (utente) o l'email; i ruoli si separano con «|». Le stesse colonne valgono in inglese (account, email, name, roles, privileged, last_login). Dall'API: POST /api/v1/access/applications/<chiave>/accounts.",
-  "accessi.import.example": "utente;email;nome;ruoli;privilegiato;ultimo_accesso\nmrossi;mario.rossi@example.com;Mario Rossi;operatore|admin;sì;2026-11-02",
+  "accessi.import.help":
+    "Un CSV con l'intestazione, separato da «;» o «,». Serve la colonna del conto (utente) o l'email; i ruoli si separano con «|». Le stesse colonne valgono in inglese (account, email, name, roles, privileged, last_login). Dall'API: POST /api/v1/access/applications/<chiave>/accounts.",
+  "accessi.import.example":
+    "utente;email;nome;ruoli;privilegiato;ultimo_accesso\nmrossi;mario.rossi@example.com;Mario Rossi;operatore|admin;sì;2026-11-02",
   "accessi.import.file": "File CSV",
   "accessi.import.mode": "Modalità",
   "accessi.import.run": "Importa",
-  "accessi.import.skipped": { one: "{count} riga scartata (riga {rows})", other: "{count} righe scartate (righe {rows})" },
+  "accessi.import.skipped": {
+    one: "{count} riga scartata (riga {rows})",
+    other: "{count} righe scartate (righe {rows})",
+  },
 
-  "accessi.history.intro": "Che cosa è comparso, sparito o cambiato a ogni import, e le revoche richieste, verificate o eseguite.",
+  "accessi.history.intro":
+    "Che cosa è comparso, sparito o cambiato a ogni import, e le revoche richieste, verificate o eseguite.",
   "accessi.history.empty": "Nessun evento.",
   "accessi.history.event.added": "comparso",
   "accessi.history.event.removed": "sparito",
@@ -225,7 +249,8 @@ export default {
   "accessi.history.event.revoke_verified": "revoca verificata dall'import",
   "accessi.history.event.revoke_done": "revoca segnata eseguita",
 
-  "accessi.expiring.intro": "Gli accessi con una scadenza nei prossimi 60 giorni. Alla scadenza ruoli e gruppi si tolgono da soli; un membro scaduto non entra più. Chi ha impostato la scadenza e la persona ricevono un avviso sette giorni prima.",
+  "accessi.expiring.intro":
+    "Gli accessi con una scadenza nei prossimi 60 giorni. Alla scadenza ruoli e gruppi si tolgono da soli; un membro scaduto non entra più. Chi ha impostato la scadenza e la persona ricevono un avviso sette giorni prima.",
   "accessi.expiring.empty": "Nessun accesso in scadenza.",
   "accessi.expiring.member": "accesso all'organizzazione",
   "accessi.expiring.role": "ruolo «{role}»",
@@ -241,7 +266,8 @@ export default {
   "accessi.expiry.date": "Data di scadenza",
   "accessi.expiry.set": "Imposta",
   "accessi.expiry.remove": "Togli la scadenza",
-  "accessi.expiry.memberHelp": "Dopo la data la persona non entra più e i suoi token API smettono di valere. Sette giorni prima avvisiamo lei e chi ha impostato la scadenza.",
+  "accessi.expiry.memberHelp":
+    "Dopo la data la persona non entra più e i suoi token API smettono di valere. Sette giorni prima avvisiamo lei e chi ha impostato la scadenza.",
   "accessi.expiry.short": "scade il {date}",
   "accessi.expiry.add": "scadenza",
   "accessi.expiry.change": "cambia",
@@ -252,10 +278,22 @@ export default {
   "accessi.notif.hint": "Accessi da rivedere, promemoria, revoche da applicare, scadenze",
   "accessi.notif.plain": "Revisione degli accessi: {title}",
   "accessi.notif.due": " entro il {date}",
-  "accessi.notif.assigned": { one: "La campagna «{title}» ti chiede di rivedere un accesso", other: "La campagna «{title}» ti chiede di rivedere {count} accessi" },
-  "accessi.notif.reminder": { one: "Promemoria: nella campagna «{title}» hai ancora un accesso da rivedere", other: "Promemoria: nella campagna «{title}» hai ancora {count} accessi da rivedere" },
-  "accessi.notif.overdue": { one: "La campagna «{title}» è scaduta con una voce ancora da decidere", other: "La campagna «{title}» è scaduta con {count} voci ancora da decidere" },
-  "accessi.notif.toApply": { one: "Nella campagna «{title}» una revoca aspetta chi ha i permessi per applicarla", other: "Nella campagna «{title}» {count} revoche aspettano chi ha i permessi per applicarle" },
+  "accessi.notif.assigned": {
+    one: "La campagna «{title}» ti chiede di rivedere un accesso",
+    other: "La campagna «{title}» ti chiede di rivedere {count} accessi",
+  },
+  "accessi.notif.reminder": {
+    one: "Promemoria: nella campagna «{title}» hai ancora un accesso da rivedere",
+    other: "Promemoria: nella campagna «{title}» hai ancora {count} accessi da rivedere",
+  },
+  "accessi.notif.overdue": {
+    one: "La campagna «{title}» è scaduta con una voce ancora da decidere",
+    other: "La campagna «{title}» è scaduta con {count} voci ancora da decidere",
+  },
+  "accessi.notif.toApply": {
+    one: "Nella campagna «{title}» una revoca aspetta chi ha i permessi per applicarla",
+    other: "Nella campagna «{title}» {count} revoche aspettano chi ha i permessi per applicarle",
+  },
   "accessi.notif.expirySoon": "Scade il {date}: {what}",
   "accessi.notif.expired": "Scaduto e tolto: {what}",
   "accessi.notif.what.member": "l'accesso di {member} all'organizzazione",

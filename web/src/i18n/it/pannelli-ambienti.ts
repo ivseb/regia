@@ -35,7 +35,8 @@ export default {
   "pannelli.amb.come.1": "Chi installa: Argo CD, Flux, l'ultimo passo della pipeline, uno script.",
   "pannelli.amb.come.2": "Un'analisi che dice in quale ambiente gira la versione.",
   "pannelli.amb.come.3": "Una persona, a mano.",
-  "pannelli.amb.come.fine": "Se una versione è approvata ma non installata, si contano le vulnerabilità di quella che gira.",
+  "pannelli.amb.come.fine":
+    "Se una versione è approvata ma non installata, si contano le vulnerabilità di quella che gira.",
   "pannelli.amb.indirizzi": "Indirizzi e installazioni",
   "pannelli.amb.indirizzi.nota": "Ogni installazione con il suo indirizzo, chi la raggiunge e la versione.",
   "pannelli.amb.torna": "Torna agli ambienti",

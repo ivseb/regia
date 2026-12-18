@@ -37,7 +37,9 @@ export function CorreggiFasePanel({
   const t = useT();
   const qc = useQueryClient();
   const me = useMe();
-  const [to, setTo] = useState(initialTo && c.targets.includes(initialTo) ? initialTo : (c.targets[c.targets.length - 1] ?? ""));
+  const [to, setTo] = useState(
+    initialTo && c.targets.includes(initialTo) ? initialTo : (c.targets[c.targets.length - 1] ?? ""),
+  );
   const [reason, setReason] = useState("");
   const save = useMutation({
     mutationFn: () => indietroApi.correct(refKey, to, reason.trim()),
@@ -52,7 +54,11 @@ export function CorreggiFasePanel({
   // l'elemento per cambiare un dato (per esempio la stima dopo l'approvazione) e farlo riapprovare.
   const fromLock = initialTo !== undefined && !c.closed;
   const intro = fromLock
-    ? t(isRequest ? "percorso.correggi.introLock" : "percorso.correggi.introLockOther", { phase: nm(c.phase), key: refKey, to: nm(to) })
+    ? t(isRequest ? "percorso.correggi.introLock" : "percorso.correggi.introLockOther", {
+        phase: nm(c.phase),
+        key: refKey,
+        to: nm(to),
+      })
     : t(c.closed ? "percorso.correggi.intro" : "percorso.correggi.introOpen", { phase: nm(c.phase), key: refKey });
   return (
     <div className="flex max-w-xl flex-col gap-3">
@@ -68,7 +74,13 @@ export function CorreggiFasePanel({
       </fieldset>
       <label className="flex flex-col gap-1">
         <span className="label">{t(fromLock ? "percorso.correggi.reasonLock" : "percorso.correggi.reason")}</span>
-        <textarea className="field min-h-[64px]" required value={reason} maxLength={2000} onChange={(e) => setReason(e.target.value)} />
+        <textarea
+          className="field min-h-[64px]"
+          required
+          value={reason}
+          maxLength={2000}
+          onChange={(e) => setReason(e.target.value)}
+        />
         <span className="text-[12px] text-muted">{t("percorso.correggi.reasonHelp")}</span>
       </label>
       <div className="flex flex-col gap-1 border-y border-hair py-2" data-testid="correggi-fase-anteprima">
@@ -78,7 +90,10 @@ export function CorreggiFasePanel({
           {!c.closed && <li>{t("percorso.correggi.p.workStays")}</li>}
           <li>
             {c.requester
-              ? t(isRequest ? "percorso.correggi.p.requester" : "percorso.correggi.p.author", { name: c.requester, key: refKey })
+              ? t(isRequest ? "percorso.correggi.p.requester" : "percorso.correggi.p.author", {
+                  name: c.requester,
+                  key: refKey,
+                })
               : t("percorso.correggi.p.followers", { key: refKey })}
           </li>
           {c.open_approvals > 0 && <li>{t("percorso.correggi.p.approvals", { count: c.open_approvals })}</li>}
@@ -92,7 +107,12 @@ export function CorreggiFasePanel({
         </ul>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn btn-primary" disabled={!ready || !to || save.isPending} onClick={() => save.mutate()}>
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={!ready || !to || save.isPending}
+          onClick={() => save.mutate()}
+        >
           {t("percorso.correggi.confirm", { to: nm(to) })}
         </button>
         <button type="button" className="btn" onClick={onClose}>
@@ -116,7 +136,11 @@ export function CorreggiFase({ p }: { p: Percorso }) {
   // Da una fase in corso la correzione si apre da «Altro» nella scheda: qui comparirebbe su ogni richiesta.
   if (!c || !c.closed) return null;
   return (
-    <section aria-labelledby="correggi-fase" className={`flex min-w-0 flex-col gap-2 border-l-2 pl-3 text-[13px] ${open ? "border-flag" : "border-hair"}`} data-testid="correggi-fase">
+    <section
+      aria-labelledby="correggi-fase"
+      className={`flex min-w-0 flex-col gap-2 border-l-2 pl-3 text-[13px] ${open ? "border-flag" : "border-hair"}`}
+      data-testid="correggi-fase"
+    >
       <h3 id="correggi-fase" className={`m-0 text-[13px] ${open ? "font-semibold" : "font-normal text-muted"}`}>
         {t("percorso.correggi.title")}
       </h3>

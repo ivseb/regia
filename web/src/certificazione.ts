@@ -2,22 +2,32 @@
 // (pages/Certificazione.tsx, pages/ReleaseSettings.tsx): ordine delle sezioni, gruppi degli
 // elementi, numeri dei test, impronta abbreviata, corpo del salvataggio. Solo import di tipo:
 // il modulo si prova con node:test (web/test/certificazione.test.ts).
-import type { CertDefects, CertSection, DefectSeverity, NoteGroup, ReleaseItem, ReleaseSettingsInput, TestTotals } from "./rilasciApi";
+import type {
+  CertDefects,
+  CertSection,
+  DefectSeverity,
+  NoteGroup,
+  ReleaseItem,
+  ReleaseSettingsInput,
+  TestTotals,
+} from "./rilasciApi";
 
 /** Ordine dei gruppi degli elementi nella certificazione. */
 export const ITEM_GROUPS: NoteGroup[] = ["new", "fix", "other"];
 
 /** Gli elementi divisi in novità, correzioni e altro, nell'ordine dato; i gruppi vuoti non ci sono. */
 export function groupItems(items: ReleaseItem[]): { group: NoteGroup; items: ReleaseItem[] }[] {
-  return ITEM_GROUPS.map((group) => ({ group, items: items.filter((i) => (ITEM_GROUPS.includes(i.group) ? i.group : "other") === group) })).filter(
-    (g) => g.items.length > 0,
-  );
+  return ITEM_GROUPS.map((group) => ({
+    group,
+    items: items.filter((i) => (ITEM_GROUPS.includes(i.group) ? i.group : "other") === group),
+  })).filter((g) => g.items.length > 0);
 }
 
 /** Le sezioni da mostrare: quelle accese, nell'ordine delle impostazioni, senza doppioni né sconosciute. */
 export function visibleSections(sections: readonly string[], all: readonly CertSection[]): CertSection[] {
   const out: CertSection[] = [];
-  for (const s of sections) if ((all as readonly string[]).includes(s) && !out.includes(s as CertSection)) out.push(s as CertSection);
+  for (const s of sections)
+    if ((all as readonly string[]).includes(s) && !out.includes(s as CertSection)) out.push(s as CertSection);
   return out;
 }
 
@@ -26,7 +36,10 @@ export type SectionRow = { key: CertSection; on: boolean };
 /** Le righe dell'editor: prima le sezioni accese nel loro ordine, poi le spente nell'ordine predefinito. */
 export function sectionRows(enabled: readonly string[], all: readonly CertSection[]): SectionRow[] {
   const on = visibleSections(enabled, all);
-  return [...on.map((key) => ({ key, on: true })), ...all.filter((k) => !on.includes(k)).map((key) => ({ key, on: false }))];
+  return [
+    ...on.map((key) => ({ key, on: true })),
+    ...all.filter((k) => !on.includes(k)).map((key) => ({ key, on: false })),
+  ];
 }
 
 /** Sposta la riga i di delta posti (−1 su, +1 giù); fuori dai bordi non cambia niente. */
@@ -74,7 +87,15 @@ export function shortHash(sha: string | null | undefined): string {
 export function testTotals(
   t: TestTotals,
   fmt: (n: number) => string = String,
-): { executed: string; passed: string; failed: string; blocked: string; notRun: string; planned: string | null; skipped: string | null } | null {
+): {
+  executed: string;
+  passed: string;
+  failed: string;
+  blocked: string;
+  notRun: string;
+  planned: string | null;
+  skipped: string | null;
+} | null {
   if (!t.counted) return null;
   const planned = t.planned ?? 0;
   return {
@@ -89,7 +110,11 @@ export function testTotals(
 }
 
 /** I numeri in più di una riga di test (test set): pianificati, bloccati, non eseguiti; solo quelli dati e non zero. */
-export function runExtras(r: { planned?: number | null; blocked?: number | null; not_run?: number | null }): { k: "planned" | "blocked" | "not_run"; n: number }[] {
+export function runExtras(r: {
+  planned?: number | null;
+  blocked?: number | null;
+  not_run?: number | null;
+}): { k: "planned" | "blocked" | "not_run"; n: number }[] {
   const out: { k: "planned" | "blocked" | "not_run"; n: number }[] = [];
   if (r.planned) out.push({ k: "planned", n: r.planned });
   if (r.blocked) out.push({ k: "blocked", n: r.blocked });
@@ -104,7 +129,9 @@ export const DEFECT_SEVERITIES: DefectSeverity[] = ["critical", "high", "medium"
  * (istantanee vecchie, nessuna fonte) o non ce n'è nessuno aperto. */
 export function defectCounts(d: CertDefects | null | undefined): { severity: DefectSeverity; n: number }[] | null {
   if (!d || d.open <= 0) return null;
-  return DEFECT_SEVERITIES.map((severity) => ({ severity, n: d.by_severity?.[severity] ?? 0 })).filter((x) => x.severity !== "unknown" || x.n > 0);
+  return DEFECT_SEVERITIES.map((severity) => ({ severity, n: d.by_severity?.[severity] ?? 0 })).filter(
+    (x) => x.severity !== "unknown" || x.n > 0,
+  );
 }
 
 /** I numeri di un'esecuzione, «118/120» (superati su eseguiti) o «120» o vuoto se la fonte non li dà. */

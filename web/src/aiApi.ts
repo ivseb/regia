@@ -119,7 +119,15 @@ export type ProviderInput = {
   service_account_json?: string;
 };
 
-export type UsageRow = { key: string; label: string; calls: number; input_tokens: number; output_tokens: number; cost_usd: number; errors: number };
+export type UsageRow = {
+  key: string;
+  label: string;
+  calls: number;
+  input_tokens: number;
+  output_tokens: number;
+  cost_usd: number;
+  errors: number;
+};
 export type CallView = {
   id: string;
   at: string;
@@ -153,11 +161,35 @@ export type YieldRow = {
   cost_per_accepted: number | null;
 };
 export type AIYield = { days: number; since: string; features: YieldRow[]; total: YieldRow };
-export type AIUsage = { month: string; budget: AIBudget; total: UsageRow; by_feature: UsageRow[]; by_member: UsageRow[]; by_model: UsageRow[]; recent: CallView[] };
+export type AIUsage = {
+  month: string;
+  budget: AIBudget;
+  total: UsageRow;
+  by_feature: UsageRow[];
+  by_member: UsageRow[];
+  by_model: UsageRow[];
+  recent: CallView[];
+};
 
 export type Ref = { id: string; key: string; title: string; type: string };
-export type Proposal = { id: string; tool: string; summary: string; status: "pending" | "applied" | "rejected" | "failed"; error?: string; refs: Ref[]; created_at: string };
-export type ChatMessage = { id: string; role: "user" | "assistant"; text: string; refs: Ref[]; proposals: Proposal[]; tools: string[]; created_at: string };
+export type Proposal = {
+  id: string;
+  tool: string;
+  summary: string;
+  status: "pending" | "applied" | "rejected" | "failed";
+  error?: string;
+  refs: Ref[];
+  created_at: string;
+};
+export type ChatMessage = {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  refs: Ref[];
+  proposals: Proposal[];
+  tools: string[];
+  created_at: string;
+};
 export type Conversation = { id: string; title: string; created_at: string; updated_at: string };
 export type AskResult = { conversation: Conversation; messages: ChatMessage[]; status: AIStatus };
 
@@ -189,10 +221,23 @@ export type CardGap = {
   required_by?: string;
   source: "regia" | "modello";
 };
-export type CardResult = { action: string; draft?: DraftKind; text?: string; gaps?: CardGap[]; refs: Ref[]; unverified?: number; status: AIStatus };
+export type CardResult = {
+  action: string;
+  draft?: DraftKind;
+  text?: string;
+  gaps?: CardGap[];
+  refs: Ref[];
+  unverified?: number;
+  status: AIStatus;
+};
 export type TriageField = { key: string; name: string; value: unknown; display: string; reason: string };
 /** Elenco proprio del form (ondata 6): il modello propone un valore fra questi. */
-export type TriageFormField = { key: string; name: string; multi?: boolean; options: { value: string; label: string }[] };
+export type TriageFormField = {
+  key: string;
+  name: string;
+  multi?: boolean;
+  options: { value: string; label: string }[];
+};
 export type TriageResult = {
   duplicates: (Ref & { state: string; reason: string })[];
   fields: TriageField[];
@@ -206,7 +251,13 @@ export type TriageResult = {
 export type AskEvent = { type: "text"; text: string } | { type: "tool"; tool: string } | { type: "step" };
 
 /** Errore dell'evento «error» dello streaming: stesso formato degli errori dell'API. */
-function streamError(p: { status?: number; code?: string; detail?: string; field?: string; params?: Record<string, string | number> }): ApiError {
+function streamError(p: {
+  status?: number;
+  code?: string;
+  detail?: string;
+  field?: string;
+  params?: Record<string, string | number>;
+}): ApiError {
   return new ApiError(p.status ?? 500, p.code ?? "unknown", p.detail ?? "", p.field, undefined, undefined, p.params);
 }
 
@@ -215,7 +266,12 @@ function streamError(p: { status?: number; code?: string; detail?: string; field
  * pezzi del testo e gli strumenti usati, la promessa il risultato finale. Se arriva una risposta
  * JSON invece dello streaming, si usa quella.
  */
-export async function askStream(question: string, conversation_id: string | undefined, onEvent: (e: AskEvent) => void, signal?: AbortSignal): Promise<AskResult> {
+export async function askStream(
+  question: string,
+  conversation_id: string | undefined,
+  onEvent: (e: AskEvent) => void,
+  signal?: AbortSignal,
+): Promise<AskResult> {
   const res = await fetch("/api/v1/ai/ask", {
     method: "POST",
     credentials: "same-origin",
@@ -269,20 +325,30 @@ export const aiApi = {
   updateProvider: (id: string, p: ProviderInput) => call<AIProvider>("PATCH", `/ai/providers/${q(id)}`, p),
   deleteProvider: (id: string) => call<void>("DELETE", `/ai/providers/${q(id)}`),
   models: (id: string) => call<{ items: AIModel[] }>("GET", `/ai/providers/${q(id)}/models`),
-  testProvider: (id: string, model?: string) => call<ProviderTest>("POST", `/ai/providers/${q(id)}/test`, model ? { model } : {}),
+  testProvider: (id: string, model?: string) =>
+    call<ProviderTest>("POST", `/ai/providers/${q(id)}/test`, model ? { model } : {}),
   yield: (days: number) => call<AIYield>("GET", `/ai/yield?days=${days}`),
   usage: (month?: string) => call<AIUsage>("GET", `/ai/usage${month ? `?month=${q(month)}` : ""}`),
   conversations: () => call<{ items: Conversation[] }>("GET", "/ai/conversations"),
-  conversation: (id: string) => call<{ conversation: Conversation; messages: ChatMessage[] }>("GET", `/ai/conversations/${q(id)}`),
+  conversation: (id: string) =>
+    call<{ conversation: Conversation; messages: ChatMessage[] }>("GET", `/ai/conversations/${q(id)}`),
   deleteConversation: (id: string) => call<void>("DELETE", `/ai/conversations/${q(id)}`),
-  ask: (question: string, conversation_id?: string) => call<AskResult>("POST", "/ai/ask", { question, conversation_id }),
+  ask: (question: string, conversation_id?: string) =>
+    call<AskResult>("POST", "/ai/ask", { question, conversation_id }),
   graph: (question: string) => call<GraphResult>("POST", "/ai/graph", { question }),
   card: (element: string, action: "riassunto" | "mancanze" | "bozza", draft?: DraftKind, hint?: string) =>
     call<CardResult>("POST", "/ai/card", { element, action, draft, hint }),
-  cardInsert: (element: string, draft: DraftKind, text: string) => call<Proposal>("POST", "/ai/card/insert", { element, draft, text }),
+  cardInsert: (element: string, draft: DraftKind, text: string) =>
+    call<Proposal>("POST", "/ai/card/insert", { element, draft, text }),
   triage: (type: string, title: string, description: string, fields?: TriageFormField[]) =>
-    call<TriageResult>("POST", "/ai/card/triage", { type, title, description, fields: fields?.filter((f) => f.options.length > 0) }),
-  cardLinks: (element: string, links: string[]) => call<{ items: { key: string; ok: boolean; error?: string }[] }>("POST", "/ai/card/links", { element, links }),
+    call<TriageResult>("POST", "/ai/card/triage", {
+      type,
+      title,
+      description,
+      fields: fields?.filter((f) => f.options.length > 0),
+    }),
+  cardLinks: (element: string, links: string[]) =>
+    call<{ items: { key: string; ok: boolean; error?: string }[] }>("POST", "/ai/card/links", { element, links }),
   confirm: (id: string) => call<Proposal>("POST", `/ai/proposals/${q(id)}/confirm`),
   reject: (id: string) => call<Proposal>("POST", `/ai/proposals/${q(id)}/reject`),
 };

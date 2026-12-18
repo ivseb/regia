@@ -4,7 +4,7 @@ import { login } from "../fixtures";
 test("Conformità da un link senza accesso non carica dati né propone azioni", async ({ page }) => {
   await login(page, "rischi");
   const calls: string[] = [];
-  page.on("request", r => {
+  page.on("request", (r) => {
     if (r.url().includes("/api/v1/grc/")) calls.push(r.url());
   });
   await page.goto("/conformita?tab=evidenze");
@@ -30,19 +30,31 @@ for (const who of ["revisore", "admin"]) {
 
 test("Evidenze e controlli distinguono una risposta in arrivo da un elenco vuoto", async ({ page }) => {
   await login(page, "revisore");
-  for (const [tab, path, title] of [["evidenze", "evidence", "Evidenza"], ["controlli", "controls", "Controllo"]]) {
+  for (const [tab, path, title] of [
+    ["evidenze", "evidence", "Evidenza"],
+    ["controlli", "controls", "Controllo"],
+  ]) {
     const pattern = new RegExp("/api/v1/grc/" + path + "(?:\\?|$)");
     let resume!: () => void;
-    const pending = new Promise<void>(resolve => { resume = resolve; });
-    await page.route(pattern, async route => { await pending; await route.continue(); });
+    const pending = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    await page.route(pattern, async (route) => {
+      await pending;
+      await route.continue();
+    });
     const requested = page.waitForRequest(pattern);
     await page.goto("/conformita?tab=" + tab);
     await requested;
     const header = page.getByRole("columnheader", { name: title, exact: true });
     try {
-      await expect(page.locator("main section").getByRole("status").filter({ hasText: "Caricamento" }).first()).toBeVisible();
+      await expect(
+        page.locator("main section").getByRole("status").filter({ hasText: "Caricamento" }).first(),
+      ).toBeVisible();
       await expect(header).toBeHidden();
-    } finally { resume(); }
+    } finally {
+      resume();
+    }
     await expect(header).toBeVisible();
   }
 });

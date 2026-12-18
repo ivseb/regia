@@ -11,7 +11,11 @@ import { AiCaseProposals } from "./AiCaseProposals";
 
 export function CoverageBlock({ refKey }: { refKey: string }) {
   const t = useT();
-  const cv = useQuery({ queryKey: ["testing", "coverage", refKey], queryFn: () => testingApi.coverage(refKey), retry: false });
+  const cv = useQuery({
+    queryKey: ["testing", "coverage", refKey],
+    queryFn: () => testingApi.coverage(refKey),
+    retry: false,
+  });
   if (cv.isPending) return null;
   if (cv.error) return <ErrorNote error={cv.error} />;
   const d = cv.data;
@@ -22,7 +26,9 @@ export function CoverageBlock({ refKey }: { refKey: string }) {
       <SectionTitle
         aside={
           s.cases > 0 ? (
-            <span className="text-[12px] text-muted tabular">{t("testing.coverage.summary", { cases: s.cases, passed: s.passed, failed: s.failed, notRun: s.not_run })}</span>
+            <span className="text-[12px] text-muted tabular">
+              {t("testing.coverage.summary", { cases: s.cases, passed: s.passed, failed: s.failed, notRun: s.not_run })}
+            </span>
           ) : undefined
         }
       >
@@ -39,7 +45,11 @@ export function CoverageBlock({ refKey }: { refKey: string }) {
       <ul className="m-0 flex list-none flex-col p-0">
         {d.cases.map((c) => (
           <li key={c.id} className="flex flex-wrap items-baseline gap-x-2 gap-y-1 border-b border-hair py-1.5">
-            <Link to="/e/$key" params={{ key: c.key }} className="font-mono text-[12px] text-accent no-underline hover:underline">
+            <Link
+              to="/e/$key"
+              params={{ key: c.key }}
+              className="font-mono text-[12px] text-accent no-underline hover:underline"
+            >
               {c.key}
             </Link>
             <span className="min-w-0 flex-1 break-words">{c.title}</span>

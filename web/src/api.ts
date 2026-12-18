@@ -6,7 +6,12 @@ import type { QDefinition, QEvaluation } from "./condition";
 import type { FieldView } from "./fieldsApi";
 import type { Confidentiality } from "./riservatezzaApi";
 
-export type Membership = { tenant_id: string; slug: string; name: string; member_id: string; member_type: string;
+export type Membership = {
+  tenant_id: string;
+  slug: string;
+  name: string;
+  member_id: string;
+  member_type: string;
   /** Stato dell'organizzazione: solo «active» si può usare; «suspended» la sospende il superamministratore. */
   status?: "active" | "suspended" | "offboarding";
 };
@@ -103,11 +108,25 @@ export type DemandColumn = {
 };
 
 /** meaning: che cos'è la fase per il programma (bozza, approvata…), già risolto dal server. */
-export type State = { id: string; name: string; category: string; color?: string; off_path?: boolean; meaning?: string; labels?: Record<string, string> };
+export type State = {
+  id: string;
+  name: string;
+  category: string;
+  color?: string;
+  off_path?: boolean;
+  meaning?: string;
+  labels?: Record<string, string>;
+};
 export type ProcessRef = { id: string; key: string; name: string; version_id: string; version: number };
 export type TypeInfo = { key: string; name: string; states: State[]; process?: ProcessRef };
 
-export type Stakeholder = { role: string; role_name: string; member_id: string | null; group_id: string | null; name: string };
+export type Stakeholder = {
+  role: string;
+  role_name: string;
+  member_id: string | null;
+  group_id: string | null;
+  name: string;
+};
 /** Una voce che blocca un cancello, con chi deve agire (engine/cancelli_chi.go): «VAL-8 Security review: la compila…». */
 export type GateItem = { key?: string; title: string; who?: string; link?: string };
 export type GateResult = { key: string; name: string; passed: boolean; message?: string; items?: GateItem[] };
@@ -182,7 +201,14 @@ export type Step = {
   missing?: number;
   you_signed?: boolean;
 };
-export type ApprovalRequest = { id: string; stage: string; status: string; amount_cents: number | null; requested_at: string; steps: Step[] };
+export type ApprovalRequest = {
+  id: string;
+  stage: string;
+  status: string;
+  amount_cents: number | null;
+  requested_at: string;
+  steps: Step[];
+};
 
 export type ElementDetail = {
   element: Element;
@@ -257,7 +283,15 @@ export type ApplicationInput = Partial<{
   origin: "internal" | "third_party";
   clear: ("rto_minutes" | "rpo_minutes" | "hosting" | "data_classification" | "criticality")[];
 }>;
-export type Component = { application_id: string; key: string; code: string | null; name: string; relation: string; team: string | null; criticality: string | null };
+export type Component = {
+  application_id: string;
+  key: string;
+  code: string | null;
+  name: string;
+  relation: string;
+  team: string | null;
+  criticality: string | null;
+};
 export type Asset = {
   id: string;
   key: string;
@@ -346,7 +380,12 @@ export type RequestWindow = {
 };
 export type Plan = { request: RequestWindow; tasks: PlanTask[]; can_edit: boolean };
 export type PlanChange = { id: string; key: string; start: string; end: string; cause: string };
-export type TeamLoad = { id: string; name: string; capacity_days_week: number; weeks: { week: string; load_days: number; capacity_days: number }[] };
+export type TeamLoad = {
+  id: string;
+  name: string;
+  capacity_days_week: number;
+  weeks: { week: string; load_days: number; capacity_days: number }[];
+};
 
 export type ImpactInput = {
   application_id?: string;
@@ -410,7 +449,15 @@ export type NewRequest = {
 };
 
 // Configurazione dei processi (sdlc.md): definizione versionata di fasi, passaggi, gate e regole.
-export type Phase = { name: string; category: string; color?: string; description?: string; off_path?: boolean; meaning?: string; labels?: Record<string, string> };
+export type Phase = {
+  name: string;
+  category: string;
+  color?: string;
+  description?: string;
+  off_path?: boolean;
+  meaning?: string;
+  labels?: Record<string, string>;
+};
 export type ProcessTransition = {
   from: string[];
   to: string;
@@ -423,9 +470,24 @@ export type ProcessTransition = {
   comment_required?: boolean;
 };
 export type Gate = { key: string; name: string; condition?: string; check?: string; message?: string };
-export type RuleAction = { kind: string; role?: string; group?: string; member?: string; replace?: boolean; ref?: string; when?: string; params?: Record<string, string> };
+export type RuleAction = {
+  kind: string;
+  role?: string;
+  group?: string;
+  member?: string;
+  replace?: boolean;
+  ref?: string;
+  when?: string;
+  params?: Record<string, string>;
+};
 export type Rule = { key: string; name: string; on: string; when?: string; actions: RuleAction[] };
-export type Definition = { phases: Phase[]; initial: string; transitions: ProcessTransition[]; gates?: Gate[]; rules?: Rule[] };
+export type Definition = {
+  phases: Phase[];
+  initial: string;
+  transitions: ProcessTransition[];
+  gates?: Gate[];
+  rules?: Rule[];
+};
 export type Problem = { level: "error" | "warning"; path: string; message: string };
 export type VersionInfo = {
   id: string;
@@ -444,7 +506,14 @@ export type VersionInfo = {
   lifecycle: "draft" | "scheduled" | "in_force" | "deprecated" | "concluded" | "withdrawn";
 };
 export type TransitionRule = { default?: string; phases?: Record<string, string> };
-export type TransitionGroup = { from_version: number; phase: string; count: number; mode: string; target_phase?: string; missing?: boolean };
+export type TransitionGroup = {
+  from_version: number;
+  phase: string;
+  count: number;
+  mode: string;
+  target_phase?: string;
+  missing?: boolean;
+};
 export type PublishPreview = {
   version: number;
   immediate: boolean;
@@ -452,15 +521,35 @@ export type PublishPreview = {
   effective_to?: string;
   in_force: number;
   withdrawn: number;
-  plan: { to_version: number; rule: TransitionRule; groups: TransitionGroup[]; total: number; auto: number; stay: number; manual: number };
+  plan: {
+    to_version: number;
+    rule: TransitionRule;
+    groups: TransitionGroup[];
+    total: number;
+    auto: number;
+    stay: number;
+    manual: number;
+  };
   problems: Problem[];
   /** Fasi di cui la bozza cambia i passaggi in uscita: la regola predefinita le fa passare alla versione nuova. */
   exits_changed?: string[];
 };
 /** Richieste ferme in una fase di cui la bozza cambia le uscite: alla pubblicazione passano alla versione nuova. */
 export type PhaseMove = { phase: string; count: number };
-export type PublishOptions = { notes?: string; effective_from?: string; effective_to?: string; transition?: TransitionRule | null };
-export type Guide = { id: string; phase: string | null; kind: "document" | "link" | "knowledge"; title: string; target: string; position: number };
+export type PublishOptions = {
+  notes?: string;
+  effective_from?: string;
+  effective_to?: string;
+  transition?: TransitionRule | null;
+};
+export type Guide = {
+  id: string;
+  phase: string | null;
+  kind: "document" | "link" | "knowledge";
+  title: string;
+  target: string;
+  position: number;
+};
 export type GuideInput = { phase: string | null; kind: Guide["kind"]; title: string; target: string };
 export type ProcessInfo = {
   id: string;
@@ -483,7 +572,13 @@ export type ProcessInfo = {
 };
 export type MigrationGroup = { from_version: number; phase: string; count: number; target_phase: string; ok: boolean };
 export type MigrationPlan = { to_version: number; groups: MigrationGroup[]; total: number; blocked: number };
-export type ConditionCheck = { ok: boolean; error?: string; keys: string[]; result?: boolean; facts?: Record<string, unknown[]> };
+export type ConditionCheck = {
+  ok: boolean;
+  error?: string;
+  keys: string[];
+  result?: boolean;
+  facts?: Record<string, unknown[]>;
+};
 
 /** Che cosa fa una modifica dei campi oltre a scriverli (engine/effetti_modifica.go). */
 export interface ChangeEffects {
@@ -505,11 +600,26 @@ export const api = {
   switchTenant: (tenant_id: string) => call<Me>("POST", "/me/tenant", { tenant_id }),
 
   type: (key: string) => call<TypeInfo>("GET", `/types/${q(key)}`),
-  search: (query: string, cursor?: string, limit?: number, opts: { demand?: boolean; documents?: boolean; changes?:boolean } = {}) =>
-    call<{ review?:string[]; documents?: Record<string, { current: number; approved: number | null; controlled: boolean }>; items: Element[]; next?: string; labels?: Record<string, { label: string; key?: string; type?: string }>; demand?: Record<string, DemandColumn> }>(
+  search: (
+    query: string,
+    cursor?: string,
+    limit?: number,
+    opts: { demand?: boolean; documents?: boolean; changes?: boolean } = {},
+  ) =>
+    call<{
+      review?: string[];
+      documents?: Record<string, { current: number; approved: number | null; controlled: boolean }>;
+      items: Element[];
+      next?: string;
+      labels?: Record<string, { label: string; key?: string; type?: string }>;
+      demand?: Record<string, DemandColumn>;
+    }>(
       "GET",
-      `/elements?q=${q(query)}${cursor ? `&cursor=${q(cursor)}` : ""}${limit ? `&limit=${limit}` : ""}${opts.demand ? "&demand=1" : ""}${opts.documents ? "&documents=1" : ""}${opts.changes?"&changes=1":""}`,
-    ).then((r) => ({ ...r, items: r.demand ? r.items.map((el) => (r.demand![el.id] ? { ...el, demand: r.demand![el.id] } : el)) : r.items })),
+      `/elements?q=${q(query)}${cursor ? `&cursor=${q(cursor)}` : ""}${limit ? `&limit=${limit}` : ""}${opts.demand ? "&demand=1" : ""}${opts.documents ? "&documents=1" : ""}${opts.changes ? "&changes=1" : ""}`,
+    ).then((r) => ({
+      ...r,
+      items: r.demand ? r.items.map((el) => (r.demand![el.id] ? { ...el, demand: r.demand![el.id] } : el)) : r.items,
+    })),
   element: (ref: string) => call<ElementDetail>("GET", `/elements/${q(ref)}`),
   /** override: chi amministra scavalca d'ufficio i controlli non superati, con la motivazione in comment. */
   transition: (id: string, to: string, comment?: string, override?: boolean) =>
@@ -518,10 +628,21 @@ export const api = {
 
   createRequest: (r: NewRequest) => call<Element>("POST", "/demand/requests", r),
   /** requesting_unit_id e budget_period_id: "" li toglie. */
-  updateDemand: (id: string, d: Partial<Pick<DemandView, "estimate_low_cents" | "estimate_high_cents" | "estimate_effort_days" | "requesting_unit_id" | "budget_period_id">>) =>
-    call<void>("PATCH", `/demand/requests/${id}`, d),
+  updateDemand: (
+    id: string,
+    d: Partial<
+      Pick<
+        DemandView,
+        | "estimate_low_cents"
+        | "estimate_high_cents"
+        | "estimate_effort_days"
+        | "requesting_unit_id"
+        | "budget_period_id"
+      >
+    >,
+  ) => call<void>("PATCH", `/demand/requests/${id}`, d),
 
-  changeInbox: () => call<{items:InboxItem[]}>("GET","/approvals/inbox?type=change"),
+  changeInbox: () => call<{ items: InboxItem[] }>("GET", "/approvals/inbox?type=change"),
   inbox: () => call<{ items: InboxItem[] }>("GET", "/approvals/inbox"),
   decide: (stepId: string, decision: string, comment?: string, conditions?: string) =>
     call<void>("POST", `/approvals/steps/${stepId}/decision`, { decision, comment, conditions }),
@@ -535,13 +656,20 @@ export const api = {
   updateTeam: (id: string, name: string, lead_id?: string, capacity_days_week?: number) =>
     call<void>("PATCH", `/teams/${id}`, { name, lead_id, capacity_days_week }),
   assets: () => call<{ items: Asset[] }>("GET", "/architecture/assets"),
-  createAsset: (a: { name: string; description?: string; kind?: string }) => call<{ id: string }>("POST", "/architecture/assets", a),
+  createAsset: (a: { name: string; description?: string; kind?: string }) =>
+    call<{ id: string }>("POST", "/architecture/assets", a),
   setAssetKind: (id: string, kind: string) => call<void>("PATCH", `/architecture/assets/${id}`, { kind }),
   addComponent: (assetId: string, application_id: string, relation: string) =>
     call<void>("POST", `/architecture/assets/${assetId}/components`, { application_id, relation }),
-  removeComponent: (assetId: string, appId: string) => call<void>("DELETE", `/architecture/assets/${assetId}/components/${appId}`),
-  applications: (search = "", offset = 0, limit = 0) => call<{ items: Application[]; more?:boolean }>("GET", `/architecture/applications?q=${q(search)}` + (limit ? "&limit="+limit+"&offset="+offset : "")),
-  updateApplication: (id: string, in_: ApplicationInput) => call<Application>("PATCH", `/architecture/applications/${q(id)}`, in_),
+  removeComponent: (assetId: string, appId: string) =>
+    call<void>("DELETE", `/architecture/assets/${assetId}/components/${appId}`),
+  applications: (search = "", offset = 0, limit = 0) =>
+    call<{ items: Application[]; more?: boolean }>(
+      "GET",
+      `/architecture/applications?q=${q(search)}` + (limit ? "&limit=" + limit + "&offset=" + offset : ""),
+    ),
+  updateApplication: (id: string, in_: ApplicationInput) =>
+    call<Application>("PATCH", `/architecture/applications/${q(id)}`, in_),
   createApplication: (a: Partial<Omit<Application, "id" | "key" | "state" | "state_category" | "team" | "assets">>) =>
     call<Application>("POST", "/architecture/applications", a),
   importApplications: (csv: string, dryRun: boolean) =>
@@ -552,42 +680,60 @@ export const api = {
   createImpact: (ref: string, i: ImpactInput) => call<Impact>("POST", `/demand/requests/${q(ref)}/impacts`, i),
   updateImpact: (id: string, i: ImpactInput) => call<Impact>("PATCH", `/impacts/${id}`, i),
   /** Ordine di priorità delle aree toccate: gli id nell'ordine voluto; torna l'analisi aggiornata. */
-  reorderImpacts: (ref: string, ids: string[]) => call<Analysis>("PUT", `/demand/requests/${q(ref)}/impacts/order`, { ids }),
+  reorderImpacts: (ref: string, ids: string[]) =>
+    call<Analysis>("PUT", `/demand/requests/${q(ref)}/impacts/order`, { ids }),
 
   plan: (ref: string) => call<Plan>("GET", `/demand/requests/${q(ref)}/plan`),
-  autoPlan: (ref: string, replan: boolean) => call<{ changes: PlanChange[] }>("POST", `/demand/requests/${q(ref)}/plan/auto`, { replan }),
+  autoPlan: (ref: string, replan: boolean) =>
+    call<{ changes: PlanChange[] }>("POST", `/demand/requests/${q(ref)}/plan/auto`, { replan }),
   scheduleImpact: (id: string, start: string, end: string) =>
     call<{ changes: PlanChange[] }>("PUT", `/impacts/${id}/schedule`, { start, end, cascade: true }),
   shiftRequest: (ref: string, start: string, end: string) =>
     call<{ changes: PlanChange[] }>("PUT", `/demand/requests/${q(ref)}/schedule`, { start, end }),
-  roadmap: (closed = false) => call<{ items: RequestWindow[] }>("GET", `/demand/roadmap${closed ? "?closed=true" : ""}`),
+  roadmap: (closed = false) =>
+    call<{ items: RequestWindow[] }>("GET", `/demand/roadmap${closed ? "?closed=true" : ""}`),
   teamLoad: (from: string, to: string) => call<{ items: TeamLoad[] }>("GET", `/teams/load?from=${from}&to=${to}`),
 
   processes: () => call<{ items: ProcessInfo[]; checks: string[] }>("GET", "/processes"),
   process: (ref: string) => call<ProcessInfo>("GET", `/processes/${q(ref)}`),
   processVersion: (ref: string, n: number) => call<Definition>("GET", `/processes/${q(ref)}/versions/${n}`),
-  updateProcess: (ref: string, p: { name?: string; description?: string; priority?: number; applies_when?: string; archived?: boolean }) =>
-    call<ProcessInfo>("PATCH", `/processes/${q(ref)}`, p),
-  saveDraft: (ref: string, definition: unknown, notes: string) => call<ProcessInfo>("PUT", `/processes/${q(ref)}/draft`, { definition, notes }),
+  updateProcess: (
+    ref: string,
+    p: { name?: string; description?: string; priority?: number; applies_when?: string; archived?: boolean },
+  ) => call<ProcessInfo>("PATCH", `/processes/${q(ref)}`, p),
+  saveDraft: (ref: string, definition: unknown, notes: string) =>
+    call<ProcessInfo>("PUT", `/processes/${q(ref)}/draft`, { definition, notes }),
   /** «Riporta la vN in bozza»: copia la versione nella bozza (replace: sostituisce una bozza già aperta). */
-  restoreVersion: (ref: string, n: number, replace: boolean) => call<ProcessInfo>("POST", `/processes/${q(ref)}/versions/${n}/restore`, { replace }),
+  restoreVersion: (ref: string, n: number, replace: boolean) =>
+    call<ProcessInfo>("POST", `/processes/${q(ref)}/versions/${n}/restore`, { replace }),
   discardDraft: (ref: string) => call<void>("DELETE", `/processes/${q(ref)}/draft`),
-  publish: (ref: string, notes: string) => call<{ process: ProcessInfo; problems: Problem[] }>("POST", `/processes/${q(ref)}/publish`, { notes }),
-  publishWith: (ref: string, o: PublishOptions) => call<{ process: ProcessInfo; problems: Problem[] }>("POST", `/processes/${q(ref)}/publish`, o),
-  previewPublish: (ref: string, o: PublishOptions) => call<PublishPreview>("POST", `/processes/${q(ref)}/publish/preview`, o),
+  publish: (ref: string, notes: string) =>
+    call<{ process: ProcessInfo; problems: Problem[] }>("POST", `/processes/${q(ref)}/publish`, { notes }),
+  publishWith: (ref: string, o: PublishOptions) =>
+    call<{ process: ProcessInfo; problems: Problem[] }>("POST", `/processes/${q(ref)}/publish`, o),
+  previewPublish: (ref: string, o: PublishOptions) =>
+    call<PublishPreview>("POST", `/processes/${q(ref)}/publish/preview`, o),
   setVigore: (ref: string, n: number, body: { effective_from?: string; effective_to?: string }) =>
     call<ProcessInfo>("PATCH", `/processes/${q(ref)}/versions/${n}/vigore`, body),
   guides: (ref: string) => call<{ items: Guide[] }>("GET", `/processes/${q(ref)}/guides`),
   addGuide: (ref: string, g: GuideInput) => call<Guide>("POST", `/processes/${q(ref)}/guides`, g),
-  updateGuide: (ref: string, id: string, g: GuideInput) => call<Guide>("PATCH", `/processes/${q(ref)}/guides/${q(id)}`, g),
+  updateGuide: (ref: string, id: string, g: GuideInput) =>
+    call<Guide>("PATCH", `/processes/${q(ref)}/guides/${q(id)}`, g),
   removeGuide: (ref: string, id: string) => call<void>("DELETE", `/processes/${q(ref)}/guides/${q(id)}`),
   importProcess: (bundle: unknown, publish: boolean) =>
-    call<{ process: ProcessInfo; problems: Problem[] }>("POST", `/processes/import${publish ? "?publish=true" : ""}`, bundle),
-  exportUrl: (ref: string, version?: number) => `/api/v1/processes/${q(ref)}/export${version ? `?version=${version}` : ""}`,
+    call<{ process: ProcessInfo; problems: Problem[] }>(
+      "POST",
+      `/processes/import${publish ? "?publish=true" : ""}`,
+      bundle,
+    ),
+  exportUrl: (ref: string, version?: number) =>
+    `/api/v1/processes/${q(ref)}/export${version ? `?version=${version}` : ""}`,
   previewMigration: (ref: string, phase_map: Record<string, string>) =>
     call<MigrationPlan>("POST", `/processes/${q(ref)}/migration/preview`, { phase_map }),
-  migrate: (ref: string, phase_map: Record<string, string>) => call<MigrationPlan>("POST", `/processes/${q(ref)}/migration`, { phase_map }),
-  checkCondition: (condition: string, element?: string) => call<ConditionCheck>("POST", "/conditions/check", { condition, element }),
+  migrate: (ref: string, phase_map: Record<string, string>) =>
+    call<MigrationPlan>("POST", `/processes/${q(ref)}/migration`, { phase_map }),
+  checkCondition: (condition: string, element?: string) =>
+    call<ConditionCheck>("POST", "/conditions/check", { condition, element }),
   orgUnits: () => call<{ items: OrgUnit[] }>("GET", "/org-units"),
 };
 
@@ -625,7 +771,17 @@ export type Comment = {
   attachments: Attachment[];
 };
 export type WatchStatus = { following: boolean; auto: boolean; followers: number };
-export type NotificationKind = "mention" | "comment" | "role" | "phase" | "approval" | "referent" | "review" | "sla" | "report" | "requirement"
+export type NotificationKind =
+  | "mention"
+  | "comment"
+  | "role"
+  | "phase"
+  | "approval"
+  | "referent"
+  | "review"
+  | "sla"
+  | "report"
+  | "requirement"
   // Knowledge (piano, passo 19): revisione periodica dei documenti controllati.
   | "document"
   // Rischi, fornitori ICT e incidenti (piano, passo 20).
@@ -666,10 +822,18 @@ export type Notification = {
   read_at: string | null;
   created_at: string;
 };
-export type NotificationPrefs = { kinds: { kind: NotificationKind; in_app: boolean; email: boolean; mandatory?: boolean }[]; email_available: boolean };
+export type NotificationPrefs = {
+  kinds: { kind: NotificationKind; in_app: boolean; email: boolean; mandatory?: boolean }[];
+  email_available: boolean;
+};
 
 /** Carica un file con l'avanzamento (fetch non lo espone): onProgress riceve 0..1. */
-function uploadFile(elementRef: string, file: File, commentId?: string, onProgress?: (p: number) => void): Promise<Attachment> {
+function uploadFile(
+  elementRef: string,
+  file: File,
+  commentId?: string,
+  onProgress?: (p: number) => void,
+): Promise<Attachment> {
   return new Promise((resolve, reject) => {
     const form = new FormData();
     if (commentId) form.append("comment_id", commentId);
@@ -701,7 +865,8 @@ export const collab = {
   editComment: (id: string, body: string) => call<Comment>("PATCH", `/comments/${id}`, { body }),
   deleteComment: (id: string) => call<void>("DELETE", `/comments/${id}`),
 
-  attachments: (ref: string) => call<{ items: Attachment[]; max_bytes: number }>("GET", `/elements/${q(ref)}/attachments`),
+  attachments: (ref: string) =>
+    call<{ items: Attachment[]; max_bytes: number }>("GET", `/elements/${q(ref)}/attachments`),
   upload: uploadFile,
   removeAttachment: (id: string) => call<void>("DELETE", `/attachments/${id}`),
   contentUrl: (id: string, download = false) => `/api/v1/attachments/${id}/content${download ? "?download=1" : ""}`,
@@ -710,7 +875,10 @@ export const collab = {
   setWatch: (ref: string, follow: boolean) => call<WatchStatus>(follow ? "PUT" : "DELETE", `/elements/${q(ref)}/watch`),
 
   notifications: (unread: boolean, cursor?: string) =>
-    call<{ items: Notification[]; next?: string }>("GET", `/notifications?limit=50${unread ? "&unread=true" : ""}${cursor ? `&cursor=${q(cursor)}` : ""}`),
+    call<{ items: Notification[]; next?: string }>(
+      "GET",
+      `/notifications?limit=50${unread ? "&unread=true" : ""}${cursor ? `&cursor=${q(cursor)}` : ""}`,
+    ),
   unread: () => call<{ unread: number }>("GET", "/notifications/count"),
   markRead: (id: string) => call<void>("POST", `/notifications/${id}/read`),
   markAllRead: () => call<{ updated: number }>("POST", "/notifications/read-all"),
@@ -769,7 +937,13 @@ export type Criterion = {
   suggest?: { when: string; value: number }[];
   suggest_fact?: string;
 };
-export type ScorecardDefinition = { name: string; description?: string; method: string; scorer_roles: string[]; criteria: Criterion[] };
+export type ScorecardDefinition = {
+  name: string;
+  description?: string;
+  method: string;
+  scorer_roles: string[];
+  criteria: Criterion[];
+};
 export type ScorecardVersion = {
   id: string;
   key: string;
@@ -873,13 +1047,46 @@ export type Ranking = {
 };
 
 // Cabina di portafoglio (ondata 3): graduatoria, plafond, capacità dei team, roadmap e scenari in una chiamata.
-export type CabinaRow = { sponsor: string; unit: string; risk: ("late" | "unplanned" | "no_estimate" | "no_score")[]; efforts: { team_id: string; days: number; weeks: number[] }[] };
-export type CabinaPlafond = { id: string; name: string; envelope_cents: number; allocated_cents: number; residual_cents: number; linked: boolean; basis: "envelope" | "residual" };
+export type CabinaRow = {
+  sponsor: string;
+  unit: string;
+  risk: ("late" | "unplanned" | "no_estimate" | "no_score")[];
+  efforts: { team_id: string; days: number; weeks: number[] }[];
+};
+export type CabinaPlafond = {
+  id: string;
+  name: string;
+  envelope_cents: number;
+  allocated_cents: number;
+  residual_cents: number;
+  linked: boolean;
+  basis: "envelope" | "residual";
+};
 export type CabinaTeam = { id: string; name: string; capacity: number[]; base: number[] };
-export type SavedSimulation={request:string;offset:number;overload:number;before:number;outside:number;conflicts:number;affected:number;dates:Record<string,string>};
-export type PortfolioScenario = { simulation?:SavedSimulation; id: string; name: string; cut: number; budget_cents: number | null; item_keys: string[]; created_by: string | null; created_at: string };
+export type SavedSimulation = {
+  request: string;
+  offset: number;
+  overload: number;
+  before: number;
+  outside: number;
+  conflicts: number;
+  affected: number;
+  dates: Record<string, string>;
+};
+export type PortfolioScenario = {
+  simulation?: SavedSimulation;
+  id: string;
+  name: string;
+  cut: number;
+  budget_cents: number | null;
+  item_keys: string[];
+  created_by: string | null;
+  created_at: string;
+};
 export type Cabina = {
- dependencies?:Record<string,string[]>;release_dates?:Record<string,string>;actual?:Record<string,string>;
+  dependencies?: Record<string, string[]>;
+  release_dates?: Record<string, string>;
+  actual?: Record<string, string>;
   ranking: Ranking;
   budget_origin: "allocation" | "fiscal_year" | "plafond" | "simulation" | "manual" | "none";
   plafond: CabinaPlafond | null;
@@ -902,7 +1109,12 @@ export type SedutaItem = {
   note: string | null;
   conditions: string | null;
   position: number | null;
-  reviews: { type: string; stage: string; outcome: string | null; polarity: "positive" | "conditional" | "negative" | null }[];
+  reviews: {
+    type: string;
+    stage: string;
+    outcome: string | null;
+    polarity: "positive" | "conditional" | "negative" | null;
+  }[];
   requirements: { total: number; verified: number };
 };
 export type SedutaPackage = {
@@ -983,7 +1195,15 @@ export type BodyMerge = {
   chair_instead?: string;
   applied: boolean;
 };
-export type BodyUse = { policy_id: string; name: string; type: string; stage: string; area: string; by_kind: boolean; ambiguous: boolean };
+export type BodyUse = {
+  policy_id: string;
+  name: string;
+  type: string;
+  stage: string;
+  area: string;
+  by_kind: boolean;
+  ambiguous: boolean;
+};
 export type BodyUsage = { policies: BodyUse[]; open_steps: number };
 export type BodyInput = {
   name: string;
@@ -1043,7 +1263,14 @@ export type AgendaItem = {
 };
 export type CommitteeProposals = {
   can_propose: boolean;
-  bodies: { id: string; name: string; decider: string; decider_role: "secretary" | "chair"; next_meeting_id: string | null; next_meeting_at: string | null }[];
+  bodies: {
+    id: string;
+    name: string;
+    decider: string;
+    decider_role: "secretary" | "chair";
+    next_meeting_id: string | null;
+    next_meeting_at: string | null;
+  }[];
   proposals: {
     id: string;
     body_id: string;
@@ -1099,7 +1326,14 @@ export type MeetingDetail = Omit<MeetingSummary, "items" | "decided"> & {
   can_decide: boolean;
   can_approve: boolean;
 };
-export type MeetingInput = { body_id: string; title?: string; scheduled_at: string; location?: string; link?: string; propose?: boolean };
+export type MeetingInput = {
+  body_id: string;
+  title?: string;
+  scheduled_at: string;
+  location?: string;
+  link?: string;
+  propose?: boolean;
+};
 
 const mp = (id: string) => `/governance/meetings/${q(id)}`;
 
@@ -1117,24 +1351,44 @@ export const portfolioApi = {
   /** Graduatoria ristretta a un'area (e a un periodo): il budget è il residuo del suo stanziamento. */
   rankingFor: (unit?: string, period?: string) => call<Ranking>("GET", `/portfolio/ranking?${qs({ unit, period })}`),
   cabina: (unit?: string, period?: string, budgetCents?: number | null) =>
-    call<Cabina>("GET", `/portfolio/cabina?${qs({ unit, period, budget_cents: budgetCents != null ? String(budgetCents) : undefined })}`),
-  saveScenario: (s: { simulation?:SavedSimulation;name: string; cut: number; budget_cents: number | null; item_keys: string[] }) => call<PortfolioScenario>("POST", "/portfolio/scenarios", s),
+    call<Cabina>(
+      "GET",
+      `/portfolio/cabina?${qs({ unit, period, budget_cents: budgetCents != null ? String(budgetCents) : undefined })}`,
+    ),
+  saveScenario: (s: {
+    simulation?: SavedSimulation;
+    name: string;
+    cut: number;
+    budget_cents: number | null;
+    item_keys: string[];
+  }) => call<PortfolioScenario>("POST", "/portfolio/scenarios", s),
   deleteScenario: (id: string) => call<void>("DELETE", `/portfolio/scenarios/${q(id)}`),
   sedutaPackage: (id: string) => call<SedutaPackage>("GET", `/portfolio/sedute/${q(id)}/pacchetto`),
-  generateVerbale: (id: string, space?: string) => call<VerbaleResult>("POST", `/portfolio/sedute/${q(id)}/verbale`, { space: space ?? "" }),
+  generateVerbale: (id: string, space?: string) =>
+    call<VerbaleResult>("POST", `/portfolio/sedute/${q(id)}/verbale`, { space: space ?? "" }),
   rankingCsvUrl: (budgetCents?: number | null, unit?: string, period?: string) =>
     `/api/v1/portfolio/ranking.csv?${qs({ budget_cents: budgetCents != null ? String(budgetCents) : undefined, unit, period })}`,
-  move: (ref: string, position: number | null, reason: string) => call<Ranking>("PUT", `/portfolio/ranking/${q(ref)}`, { position, reason }),
+  move: (ref: string, position: number | null, reason: string) =>
+    call<Ranking>("PUT", `/portfolio/ranking/${q(ref)}`, { position, reason }),
   updateSettings: (s: Partial<Omit<PortfolioSettings, "updated_at" | "updated_by">> & { clear_budget?: boolean }) =>
     call<PortfolioSettings>("PUT", "/portfolio/settings", s),
 
-  bodies: () => call<{ items: GovBody[]; kinds: Record<string, string>; groups: { id: string; name: string; members: number }[] }>("GET", "/governance/bodies"),
+  bodies: () =>
+    call<{ items: GovBody[]; kinds: Record<string, string>; groups: { id: string; name: string; members: number }[] }>(
+      "GET",
+      "/governance/bodies",
+    ),
   /** Anche gli organi archiviati (per ripristinarli). */
-  bodiesAll: () => call<{ items: GovBody[]; kinds: Record<string, string>; groups: { id: string; name: string; members: number }[] }>("GET", "/governance/bodies?archived=true"),
+  bodiesAll: () =>
+    call<{ items: GovBody[]; kinds: Record<string, string>; groups: { id: string; name: string; members: number }[] }>(
+      "GET",
+      "/governance/bodies?archived=true",
+    ),
   createBody: (b: BodyInput) => call<GovBody>("POST", "/governance/bodies", b),
   updateBody: (id: string, b: Partial<BodyInput>) => call<GovBody>("PATCH", `/governance/bodies/${q(id)}`, b),
   /** «Riunisci questi organi»: con preview = true dice solo cosa si sposta. */
-  mergeBodies: (from: string, into: string, preview: boolean) => call<BodyMerge>("POST", `/governance/bodies/${q(from)}/merge`, { into, preview }),
+  mergeBodies: (from: string, into: string, preview: boolean) =>
+    call<BodyMerge>("POST", `/governance/bodies/${q(from)}/merge`, { into, preview }),
   /** Dove interviene l'organo: le regole di «Chi approva» che lo nominano. */
   bodyUsage: (id: string) => call<BodyUsage>("GET", `/governance/bodies/${q(id)}/usage`),
   meetings: (from?: string, to?: string) =>
@@ -1152,10 +1406,13 @@ export const portfolioApi = {
   saveMinutes: (id: string, text: string) => call<MeetingDetail>("PUT", `${mp(id)}/minutes`, { text }),
   // «Proponi al comitato» (C33).
   proposals: (ref: string) => call<CommitteeProposals>("GET", `/governance/requests/${q(ref)}/proposals`),
-  propose: (ref: string, body_id: string, ask: string) => call<CommitteeProposals>("POST", `/governance/requests/${q(ref)}/proposals`, { body_id, ask }),
-  addProposal: (id: string, meeting_id?: string) => call<MeetingDetail>("POST", `/governance/proposals/${q(id)}/add`, { meeting_id: meeting_id ?? "" }),
+  propose: (ref: string, body_id: string, ask: string) =>
+    call<CommitteeProposals>("POST", `/governance/requests/${q(ref)}/proposals`, { body_id, ask }),
+  addProposal: (id: string, meeting_id?: string) =>
+    call<MeetingDetail>("POST", `/governance/proposals/${q(id)}/add`, { meeting_id: meeting_id ?? "" }),
   withdrawProposal: (id: string) => call<CommitteeProposals>("POST", `/governance/proposals/${q(id)}/withdraw`),
-  declineProposal: (id: string, note: string) => call<{ ok: boolean }>("POST", `/governance/proposals/${q(id)}/decline`, { note }),
+  declineProposal: (id: string, note: string) =>
+    call<{ ok: boolean }>("POST", `/governance/proposals/${q(id)}/decline`, { note }),
   approveMinutes: (id: string) => call<MeetingDetail>("POST", `${mp(id)}/minutes/approve`),
 };
 
@@ -1279,7 +1536,16 @@ export type Transfer = {
   decision_note: string | null;
 };
 /** Speso e impegnato oltre il budget approvato di una richiesta o di un progetto. */
-export type BudgetOverrun = { element_id: string; element_key: string; element_title: string; currency: string; approved_cents: number; exposure_cents: number; over_cents: number; restricted?: boolean };
+export type BudgetOverrun = {
+  element_id: string;
+  element_key: string;
+  element_title: string;
+  currency: string;
+  approved_cents: number;
+  exposure_cents: number;
+  over_cents: number;
+  restricted?: boolean;
+};
 export type CostEntry = {
   /** Solo nella risposta alla creazione: con questa voce speso e impegnato superano il budget approvato. */
   budget_overrun?: BudgetOverrun;
@@ -1318,7 +1584,15 @@ export type CostPage = {
   actual_base_cents: number;
   committed_base_cents: number;
 };
-export type CostFilter = { element?: string; category?: string; kind?: string; source?: string; from?: string; to?: string; q?: string };
+export type CostFilter = {
+  element?: string;
+  category?: string;
+  kind?: string;
+  source?: string;
+  from?: string;
+  to?: string;
+  q?: string;
+};
 export type CostInput = {
   element: string;
   cost_category_id: string;
@@ -1444,9 +1718,23 @@ export type FinTotals = {
   exposure_pct: number | null;
   overrun_cents: number | null;
   alert_thresholds: number[];
-  by_category: { cost_category_id: string; category: string; nature: string; budget_cents: number; actual_cents: number; committed_cents: number }[];
+  by_category: {
+    cost_category_id: string;
+    category: string;
+    nature: string;
+    budget_cents: number;
+    actual_cents: number;
+    committed_cents: number;
+  }[];
   by_month: { month: string; actual_cents: number; committed_cents: number }[];
-  budgets: { id: string; fiscal_year: string; kind: BudgetKind; version: number; status: string; total_cents: number }[];
+  budgets: {
+    id: string;
+    fiscal_year: string;
+    kind: BudgetKind;
+    version: number;
+    status: string;
+    total_cents: number;
+  }[];
   ev_enabled: boolean;
   can_see_details: boolean;
   can_edit: boolean;
@@ -1492,32 +1780,58 @@ const qs = (o: Record<string, string | undefined>) =>
 export const financeApi = {
   totals: (ref: string) => call<FinTotals>("GET", `/demand/requests/${q(ref)}/finance`),
   project: (ref: string) => call<EVProject>("GET", `/demand/requests/${q(ref)}/ev`),
-  saveProject: (ref: string, p: { ev_enabled?: boolean; ev_method?: string; percent_complete?: number; baseline_budget_id?: string }) =>
-    call<EVProject>("PUT", `/demand/requests/${q(ref)}/ev`, p),
+  saveProject: (
+    ref: string,
+    p: { ev_enabled?: boolean; ev_method?: string; percent_complete?: number; baseline_budget_id?: string },
+  ) => call<EVProject>("PUT", `/demand/requests/${q(ref)}/ev`, p),
   snapshot: (ref: string, as_of?: string, percent_complete?: number) =>
     call<EVProject>("POST", `/demand/requests/${q(ref)}/ev/snapshots`, { as_of, percent_complete }),
   projects: () => call<{ items: EVProject[] }>("GET", "/finance/projects"),
 
   overview: () => call<FinOverview>("GET", "/finance/overview"),
-  saveSettings: (s: Partial<FinSettings> & { clear_portfolio?: boolean }) => call<FinSettings>("PUT", "/finance/settings", s),
+  saveSettings: (s: Partial<FinSettings> & { clear_portfolio?: boolean }) =>
+    call<FinSettings>("PUT", "/finance/settings", s),
   createFiscalYear: (f: { name: string; start_date: string; end_date: string; envelope_cents?: number | null }) =>
     call<FiscalYear>("POST", "/finance/fiscal-years", f),
-  updateFiscalYear: (id: string, f: { name?: string; start_date?: string; end_date?: string; status?: string; envelope_cents?: number | null; clear_envelope?: boolean }) =>
-    call<FiscalYear>("PATCH", `/finance/fiscal-years/${q(id)}`, f),
-  createCategory: (c: { name: string; code?: string; nature: string; sourcing: string }) => call<CostCategory>("POST", "/finance/categories", c),
-  updateCategory: (id: string, c: Partial<Omit<CostCategory, "id">>) => call<CostCategory>("PATCH", `/finance/categories/${q(id)}`, c),
-  createFundingSource: (name: string, code?: string) => call<FundingSource>("POST", "/finance/funding-sources", { name, code }),
+  updateFiscalYear: (
+    id: string,
+    f: {
+      name?: string;
+      start_date?: string;
+      end_date?: string;
+      status?: string;
+      envelope_cents?: number | null;
+      clear_envelope?: boolean;
+    },
+  ) => call<FiscalYear>("PATCH", `/finance/fiscal-years/${q(id)}`, f),
+  createCategory: (c: { name: string; code?: string; nature: string; sourcing: string }) =>
+    call<CostCategory>("POST", "/finance/categories", c),
+  updateCategory: (id: string, c: Partial<Omit<CostCategory, "id">>) =>
+    call<CostCategory>("PATCH", `/finance/categories/${q(id)}`, c),
+  createFundingSource: (name: string, code?: string) =>
+    call<FundingSource>("POST", "/finance/funding-sources", { name, code }),
   /** Rinomina, ricodifica, disattiva o riattiva una fonte (F13). */
-  updateFundingSource: (id: string, p: { name?: string; code?: string; active?: boolean }) => call<FundingSource>("PATCH", `/finance/funding-sources/${q(id)}`, p),
+  updateFundingSource: (id: string, p: { name?: string; code?: string; active?: boolean }) =>
+    call<FundingSource>("PATCH", `/finance/funding-sources/${q(id)}`, p),
   exchangeRates: () => call<{ items: ExchangeRate[] }>("GET", "/finance/exchange-rates"),
   setExchangeRate: (x: ExchangeRate) => call<ExchangeRate>("PUT", "/finance/exchange-rates", x),
 
   budgets: (f: { fiscal_year?: string; element?: string; all?: boolean }) =>
-    call<{ items: Budget[] }>("GET", `/finance/budgets?${qs({ fiscal_year: f.fiscal_year, element: f.element, all: f.all ? "true" : undefined })}`),
+    call<{ items: Budget[] }>(
+      "GET",
+      `/finance/budgets?${qs({ fiscal_year: f.fiscal_year, element: f.element, all: f.all ? "true" : undefined })}`,
+    ),
   budget: (id: string) => call<Budget>("GET", `/finance/budgets/${q(id)}`),
-  createBudget: (b: { element: string; fiscal_year_id: string; kind: BudgetKind; note?: string; lines?: LineInput[]; allocation_id?: string | null }) =>
-    call<Budget>("POST", "/finance/budgets", b),
-  saveLines: (id: string, lines: LineInput[], note?: string) => call<Budget>("PUT", `/finance/budgets/${q(id)}/lines`, { lines, note }),
+  createBudget: (b: {
+    element: string;
+    fiscal_year_id: string;
+    kind: BudgetKind;
+    note?: string;
+    lines?: LineInput[];
+    allocation_id?: string | null;
+  }) => call<Budget>("POST", "/finance/budgets", b),
+  saveLines: (id: string, lines: LineInput[], note?: string) =>
+    call<Budget>("PUT", `/finance/budgets/${q(id)}/lines`, { lines, note }),
   submitBudget: (id: string) => call<Budget>("POST", `/finance/budgets/${q(id)}/submit`),
   deleteBudget: (id: string) => call<void>("DELETE", `/finance/budgets/${q(id)}`),
   transfers: (fiscal_year?: string) => call<{ items: Transfer[] }>("GET", `/finance/transfers?${qs({ fiscal_year })}`),
@@ -1537,13 +1851,17 @@ export const financeApi = {
   deleteRate: (id: string) => call<void>("DELETE", `/finance/rates/${q(id)}`),
 
   profiles: (target: ImportTarget = "cost_entries") =>
-    call<{ items: ImportProfile[]; fields: Record<string, string> }>("GET", `/finance/import-profiles?target=${target}`),
+    call<{ items: ImportProfile[]; fields: Record<string, string> }>(
+      "GET",
+      `/finance/import-profiles?target=${target}`,
+    ),
   saveProfile: (id: string | null, name: string, mapping: ImportMapping, target: ImportTarget = "cost_entries") =>
     id
       ? call<ImportProfile>("PUT", `/finance/import-profiles/${q(id)}`, { name, mapping })
       : call<ImportProfile>("POST", "/finance/import-profiles", { name, mapping, target }),
   deleteProfile: (id: string) => call<void>("DELETE", `/finance/import-profiles/${q(id)}`),
-  imports: (target: ImportTarget = "cost_entries") => call<{ items: ImportRun[] }>("GET", `/finance/imports?target=${target}`),
+  imports: (target: ImportTarget = "cost_entries") =>
+    call<{ items: ImportRun[] }>("GET", `/finance/imports?target=${target}`),
   importRun: (id: string) => call<ImportRun>("GET", `/finance/imports/${q(id)}`),
   previewImport: (i: { profile_id?: string; mapping?: ImportMapping; file_name: string; csv: string }) =>
     call<ImportRun>("POST", "/finance/imports", i),
@@ -1697,12 +2015,32 @@ export type ReviewRequirementProposal = {
   /** Chiave del requisito creato (vuota finché la valutazione non si chiude). */
   requirement: string | null;
 };
-export type ReviewAnswer = { value: unknown; by: string | null; at: string; source: "manual" | "prefill" | "ai"; ai?: { proposal: string; edited?: boolean } };
+export type ReviewAnswer = {
+  value: unknown;
+  by: string | null;
+  at: string;
+  source: "manual" | "prefill" | "ai";
+  ai?: { proposal: string; edited?: boolean };
+};
 /** Fonte di una proposta dell'AI per una risposta (internal/modules/reviews/ai_proposte.go). */
-export type ReviewAISource = { kind: "answer" | "similar" | "page" | "fact" | "attachment"; key?: string; title?: string; question?: string; detail?: string };
+export type ReviewAISource = {
+  kind: "answer" | "similar" | "page" | "fact" | "attachment";
+  key?: string;
+  title?: string;
+  question?: string;
+  detail?: string;
+};
 export type ReviewAIConfidence = "alta" | "media" | "bassa" | "nessuna";
 /** Proposta dell'AI in attesa: la vede solo chi l'ha chiesta. value null = nessuna fonte. */
-export type ReviewAIProposal = { id: string; question: string; value: unknown; sources: ReviewAISource[]; reason: string; confidence: ReviewAIConfidence; created_at: string };
+export type ReviewAIProposal = {
+  id: string;
+  question: string;
+  value: unknown;
+  sources: ReviewAISource[];
+  reason: string;
+  confidence: ReviewAIConfidence;
+  created_at: string;
+};
 export type ReviewDossierEntry = {
   key: string;
   name: string;
@@ -1762,7 +2100,18 @@ export type ReviewView = {
   requirement_proposals: ReviewRequirementProposal[];
   catalog_proposals: { rule_key: string; catalog: string; baselines: string[]; items: string[] }[];
   dossier: Record<string, ReviewDossierEntry>;
-  revisit: { at: string; reasons: { key: string; name: string; question: string; element: string; before: unknown; after: unknown; at: string }[] } | null;
+  revisit: {
+    at: string;
+    reasons: {
+      key: string;
+      name: string;
+      question: string;
+      element: string;
+      before: unknown;
+      after: unknown;
+      at: string;
+    }[];
+  } | null;
   /** Il disaccordo sull'esito, aperto o deciso (internal/modules/reviews/disaccordo.go). */
   dispute: {
     at: string;
@@ -1803,7 +2152,15 @@ export type ReviewView = {
   highlights?: Record<string, ("score" | "rules")[]>;
   ai_proposals?: ReviewAIProposal[];
 };
-export type AnswerHistory = { id: number; question: string; value: unknown; source: string; ai_edited?: boolean; by: string | null; at: string };
+export type AnswerHistory = {
+  id: number;
+  question: string;
+  value: unknown;
+  source: string;
+  ai_edited?: boolean;
+  by: string | null;
+  at: string;
+};
 export type ReviewTeamInput = Partial<{
   key: string;
   name: string;
@@ -1830,10 +2187,12 @@ export type ReviewTypeInput = Partial<{
   archived: boolean;
 }>;
 
-
 /** Conteggio della inbox delle valutazioni per il menu; il resto dell API delle valutazioni è in reviewsApi.ts (caricato con le pagine). */
 export const reviewInbox = (limit?: number) =>
-  call<{ compile: ReviewSummary[]; team: ReviewSummary[]; dispute?: ReviewSummary[]; more: boolean }>("GET", `/reviews/inbox${limit ? `?limit=${limit}` : ""}`);
+  call<{ compile: ReviewSummary[]; team: ReviewSummary[]; dispute?: ReviewSummary[]; more: boolean }>(
+    "GET",
+    `/reviews/inbox${limit ? `?limit=${limit}` : ""}`,
+  );
 
 // Requisiti (piano, passi 5 e 6): celle da verificare per il numero nel menu; il resto
 // dell'API dei requisiti è in requirementsApi.ts (caricato con le pagine).
@@ -1857,7 +2216,12 @@ export const requirementInbox = (limit?: number) =>
 // ---------------------------------------------------------------------
 
 export type QueryErrorInfo = { message: string; pos: number; end: number };
-export type Suggestion = { kind: "field" | "value" | "keyword" | "operator" | "sort" | "direction"; label: string; insert: string; detail?: string };
+export type Suggestion = {
+  kind: "field" | "value" | "keyword" | "operator" | "sort" | "direction";
+  label: string;
+  insert: string;
+  detail?: string;
+};
 export type Suggestions = {
   from: number;
   to: number;
@@ -1882,12 +2246,14 @@ export type QueryField = {
 
 export const queryApi = {
   suggest: (query: string, pos: number, signal?: AbortSignal) =>
-    fetch(`/api/v1/query/suggest?q=${q(query)}&pos=${pos}`, { credentials: "same-origin", signal }).then(async (res) => {
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new ApiError(res.status, data.code ?? "unknown", data.detail ?? res.statusText);
-      const out = data as Suggestions;
-      return { ...out, items: out.items ?? [] }; // un server vecchio può mandare null
-    }),
+    fetch(`/api/v1/query/suggest?q=${q(query)}&pos=${pos}`, { credentials: "same-origin", signal }).then(
+      async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new ApiError(res.status, data.code ?? "unknown", data.detail ?? res.statusText);
+        const out = data as Suggestions;
+        return { ...out, items: out.items ?? [] }; // un server vecchio può mandare null
+      },
+    ),
   fields: () => call<{ items: QueryField[] }>("GET", "/query/fields"),
 };
 
@@ -1908,7 +2274,13 @@ export type FactInfo = {
   advanced?: boolean;
 };
 export type ActionField = { key: string; name: string; kind: string; required?: boolean; help?: string };
-export type ActionSchema = { kind: string; name: string; description?: string; fields: ActionField[]; one_of?: string[] };
+export type ActionSchema = {
+  kind: string;
+  name: string;
+  description?: string;
+  fields: ActionField[];
+  one_of?: string[];
+};
 export type NamedKey = { key: string; name: string };
 export type PolicyInfo = { id: string; name: string; stage: string; type?: string; outcomes: Record<string, string> };
 export type ProcessMeta = {
@@ -1981,7 +2353,13 @@ export type AutomationRun = {
   system: boolean;
   actor?: string;
 };
-export type AutomationRunFilter = { status?: AutomationOutcome | "problems"; process?: string; days?: number; before?: number; limit?: number };
+export type AutomationRunFilter = {
+  status?: AutomationOutcome | "problems";
+  process?: string;
+  days?: number;
+  before?: number;
+  limit?: number;
+};
 export type ProcessBundle = {
   format: string;
   key: string;
@@ -2007,8 +2385,10 @@ export type NewProcess = {
 
 export const processEditorApi = {
   meta: (ref: string) => call<ProcessMeta>("GET", `/processes/${q(ref)}/meta`),
-  rulePreview: (p: { type: string; on: string; condition: string; days: number }) => call<RulePreview>("POST", "/rules/preview", p),
-  ruleRuns: (ref: string, rule: string, limit = 50) => call<{ items: RuleRunItem[] }>("GET", `/processes/${q(ref)}/rules/${q(rule)}/runs?limit=${limit}`),
+  rulePreview: (p: { type: string; on: string; condition: string; days: number }) =>
+    call<RulePreview>("POST", "/rules/preview", p),
+  ruleRuns: (ref: string, rule: string, limit = 50) =>
+    call<{ items: RuleRunItem[] }>("GET", `/processes/${q(ref)}/rules/${q(rule)}/runs?limit=${limit}`),
   automationSettings: () => call<AutomationSettings>("GET", "/automation/settings"),
   setAutomationSettings: (s: AutomationSettings) => call<AutomationSettings>("PUT", "/automation/settings", s),
   automationRuns: (f: AutomationRunFilter = {}) => {
@@ -2331,7 +2711,10 @@ export type ElementAllocations = {
 
 export const orgApi = {
   units: (f: { q?: string; limit?: number; archived?: boolean } = {}) =>
-    call<{ items: OrgUnitNode[] }>("GET", `/org/units?${qs({ q: f.q, limit: f.limit ? String(f.limit) : undefined, archived: f.archived ? "1" : undefined })}`),
+    call<{ items: OrgUnitNode[] }>(
+      "GET",
+      `/org/units?${qs({ q: f.q, limit: f.limit ? String(f.limit) : undefined, archived: f.archived ? "1" : undefined })}`,
+    ),
   createUnit: (u: OrgUnitInput) => call<OrgUnitNode>("POST", "/org/units", u),
   updateUnit: (id: string, u: OrgUnitInput) => call<OrgUnitNode>("PATCH", `/org/units/${q(id)}`, u),
   /** parent_id vuoto = in cima. */
@@ -2342,7 +2725,8 @@ export const orgApi = {
   removeMember: (unit: string, member: string) => call<void>("DELETE", `/org/units/${q(unit)}/members/${q(member)}`),
   people: (f: { q?: string; limit?: number } = {}) =>
     call<{ items: OrgPerson[] }>("GET", `/org/people?${qs({ q: f.q, limit: f.limit ? String(f.limit) : undefined })}`),
-  importPreview: (csv: string, delimiter?: string) => call<OrgImportReport>("POST", "/org/import/preview", { csv, delimiter }),
+  importPreview: (csv: string, delimiter?: string) =>
+    call<OrgImportReport>("POST", "/org/import/preview", { csv, delimiter }),
   importConfirm: (csv: string, sha256: string, delimiter?: string) =>
     call<OrgImportReport>("POST", "/org/import/confirm", { csv, sha256, delimiter }),
 };
@@ -2350,9 +2734,14 @@ export const orgApi = {
 export const budgetApi = {
   settings: () => call<BudgetSettings>("GET", "/budget/settings"),
   saveSettings: (s: BudgetSettingsInput) => call<BudgetSettings>("PUT", "/budget/settings", s),
-  periods: (fiscal_year_id?: string) => call<{ items: BudgetPeriod[] }>("GET", `/budget/periods?${qs({ fiscal_year_id })}`),
+  periods: (fiscal_year_id?: string) =>
+    call<{ items: BudgetPeriod[] }>("GET", `/budget/periods?${qs({ fiscal_year_id })}`),
   generatePeriods: (fiscal_year_id: string, granularity?: BudgetGranularity) =>
-    call<{ items: BudgetPeriod[] }>("POST", `/budget/fiscal-years/${q(fiscal_year_id)}/periods`, granularity ? { granularity } : undefined),
+    call<{ items: BudgetPeriod[] }>(
+      "POST",
+      `/budget/fiscal-years/${q(fiscal_year_id)}/periods`,
+      granularity ? { granularity } : undefined,
+    ),
   openPeriod: (id: string) => call<BudgetPeriod>("POST", `/budget/periods/${q(id)}/open`),
   setRoot: (period_id: string, amount_cents: number, reason?: string) =>
     call<AllocationNode>("POST", `/budget/periods/${q(period_id)}/root`, { amount_cents, reason }),
@@ -2366,24 +2755,37 @@ export const budgetApi = {
   tree: (period_id?: string) => call<BudgetTree>("GET", `/budget/tree?${qs({ period_id })}`),
   node: (id: string) => call<AllocationNode>("GET", `/budget/allocations/${q(id)}`),
   createNode: (n: AllocationNodeInput) => call<AllocationNode>("POST", "/budget/allocations", n),
-  patchNode: (id: string, p: { end_policy?: EndPolicy | ""; note?: string; archived?: boolean; cost_category_id?: string }) =>
-    call<AllocationNode>("PATCH", `/budget/allocations/${q(id)}`, p),
+  patchNode: (
+    id: string,
+    p: { end_policy?: EndPolicy | ""; note?: string; archived?: boolean; cost_category_id?: string },
+  ) => call<AllocationNode>("PATCH", `/budget/allocations/${q(id)}`, p),
   /** Modifica in linea: restituisce il nodo e il padre con la nuova riserva (il padre può mancare se non è visibile). */
   setAmount: (id: string, amount_cents: number, reason?: string) =>
-    call<{ node: AllocationNode; parent: AllocationNode | null }>("PUT", `/budget/allocations/${q(id)}/amount`, { amount_cents, reason }),
+    call<{ node: AllocationNode; parent: AllocationNode | null }>("PUT", `/budget/allocations/${q(id)}/amount`, {
+      amount_cents,
+      reason,
+    }),
   movements: (id: string) => call<{ items: AllocationMovement[] }>("GET", `/budget/allocations/${q(id)}/movements`),
-  distributePreview: (id: string, d: DistInput) => call<DistPreview>("POST", `/budget/allocations/${q(id)}/distribute/preview`, d),
+  distributePreview: (id: string, d: DistInput) =>
+    call<DistPreview>("POST", `/budget/allocations/${q(id)}/distribute/preview`, d),
   distribute: (id: string, d: DistInput) => call<DistPreview>("POST", `/budget/allocations/${q(id)}/distribute`, d),
 
-  transfers: (period_id?: string) => call<{ items: AllocationTransfer[] }>("GET", `/budget/transfers?${qs({ period_id })}`),
-  requestTransfer: (t: { from_allocation_id: string; to_allocation_id: string; amount_cents: number; reason: string }) =>
-    call<AllocationTransfer>("POST", "/budget/transfers", t),
+  transfers: (period_id?: string) =>
+    call<{ items: AllocationTransfer[] }>("GET", `/budget/transfers?${qs({ period_id })}`),
+  requestTransfer: (t: {
+    from_allocation_id: string;
+    to_allocation_id: string;
+    amount_cents: number;
+    reason: string;
+  }) => call<AllocationTransfer>("POST", "/budget/transfers", t),
   /** Nodi compatibili: per un elemento (id o chiave) e un esercizio, oppure per un budget (`budget_id`). */
   elementAllocations: (f: { element_id?: string; fiscal_year_id?: string; budget_id?: string }) =>
     call<ElementAllocations>("GET", `/budget/element-allocations?${qs(f)}`),
   /** Collega (o scollega con null) un budget di progetto a uno stanziamento: serve finance.write. */
   linkBudget: (budget_id: string, allocation_id: string | null) =>
-    call<Budget & { allocation_id: string | null }>("PUT", `/finance/budgets/${q(budget_id)}/allocation`, { allocation_id }),
+    call<Budget & { allocation_id: string | null }>("PUT", `/finance/budgets/${q(budget_id)}/allocation`, {
+      allocation_id,
+    }),
 };
 
 /** Risposta di GET /finance/overview con le aggiunte del budget gerarchico. */

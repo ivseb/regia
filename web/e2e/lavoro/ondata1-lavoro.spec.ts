@@ -4,7 +4,18 @@
 // contatore con etichetta nel tempo; testo del documento subito sotto il titolo; origine del budget della
 // graduatoria; impostazione «si può decidere in linea» dell'organo. Con un caso a 375 px.
 import { test, expect } from "@playwright/test";
-import { advance, apriSimula, passaggioInAltro, apiAs, call, expectNoHorizontalScroll, login, newRequest, uniq, scegli } from "../fixtures";
+import {
+  advance,
+  apriSimula,
+  passaggioInAltro,
+  apiAs,
+  call,
+  expectNoHorizontalScroll,
+  login,
+  newRequest,
+  uniq,
+  scegli,
+} from "../fixtures";
 import { budgetApprovato } from "../budget";
 
 /** Richiesta portata alla fase di approvazione: lo sponsor (sotto 50 k€ basta lui) ha una decisione in attesa. */
@@ -15,17 +26,27 @@ async function requestInApproval(playwright: Parameters<typeof apiAs>[0], baseUR
   await req.dispose();
   const dm = await apiAs(playwright, baseURL, "dm");
   await advance(dm.req, id, "Triage", "Valutazione");
-  await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, { estimate_low_cents: 2_000_000, estimate_high_cents: 3_000_000 });
+  await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, {
+    estimate_low_cents: 2_000_000,
+    estimate_high_cents: 3_000_000,
+  });
   await advance(dm.req, id, "Prioritizzazione");
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
-  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" } });
+  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
+    version: el.element.version,
+    fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
+  });
   await budgetApprovato(playwright, baseURL!, key); // in Approvazione con il budget approvato (N2)
   await advance(dm.req, id, "Approvazione");
   await dm.req.dispose();
   return { id, key, title };
 }
 
-test("approvazioni: il link apre la scheda giusta, con la decisione in vista", async ({ page, playwright, baseURL }) => {
+test("approvazioni: il link apre la scheda giusta, con la decisione in vista", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { key, title } = await requestInApproval(playwright, baseURL!, "Archivio digitale delle delibere");
   await login(page, "sponsor");
   await page.goto("/approvazioni");
@@ -71,7 +92,11 @@ test.describe("approvazione dal telefono (375 px)", () => {
   });
 });
 
-test("dettaglio: passo avanti in primo piano, attività sui commenti con gli eventi ripiegati", async ({ page, playwright, baseURL }) => {
+test("dettaglio: passo avanti in primo piano, attività sui commenti con gli eventi ripiegati", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "richiedente");
   const { id, key } = await newRequest(req, uniq("Cruscotto per il collegio sindacale"));
   await req.dispose();
@@ -97,14 +122,26 @@ test("dettaglio: passo avanti in primo piano, attività sui commenti con gli eve
   await expect(page.getByRole("radio", { name: "Tutto" })).toHaveAttribute("aria-checked", "true");
 });
 
-test("backlog e board: etichette dello sprint, «Solo i miei», sprint ricordato, sola lettura", async ({ page, playwright, baseURL }) => {
+test("backlog e board: etichette dello sprint, «Solo i miei», sprint ricordato, sola lettura", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const team = uniq("Team ondata1");
   await call(req, "POST", "/api/v1/teams", { name: team });
   const spaces = await call(req, "GET", "/api/v1/work/spaces");
   const space = spaces.items.find((s: { team: string }) => s.team === team).key as string;
-  const sprint = await call(req, "POST", `/api/v1/work/spaces/${space}/sprints`, { title: "Sprint uno", goal: "Provare le etichette" });
-  await call(req, "POST", `/api/v1/work/spaces/${space}/items`, { type: "story", title: "Voce nello sprint", fields: { punti: 5 }, sprint: sprint.key });
+  const sprint = await call(req, "POST", `/api/v1/work/spaces/${space}/sprints`, {
+    title: "Sprint uno",
+    goal: "Provare le etichette",
+  });
+  await call(req, "POST", `/api/v1/work/spaces/${space}/items`, {
+    type: "story",
+    title: "Voce nello sprint",
+    fields: { punti: 5 },
+    sprint: sprint.key,
+  });
   await req.dispose();
 
   await login(page, "admin");
@@ -138,18 +175,28 @@ test("backlog e board: etichette dello sprint, «Solo i miei», sprint ricordato
   await expect(page.getByRole("note").filter({ hasText: "Sola lettura" })).toBeVisible();
 });
 
-test("tempo: una sola navigazione tra Timesheet, Report e Team, con il contatore etichettato", async ({ page, playwright, baseURL }) => {
+test("tempo: una sola navigazione tra Timesheet, Report e Team, con il contatore etichettato", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   await call(req, "PUT", "/api/v1/work/time/settings", { require_approval: true, approver_mode: "admin" });
   const team = uniq("Team tempo");
   await call(req, "POST", "/api/v1/teams", { name: team });
   const spaces = await call(req, "GET", "/api/v1/work/spaces");
   const space = spaces.items.find((s: { team: string }) => s.team === team).key as string;
-  const item = await call(req, "POST", `/api/v1/work/spaces/${space}/items`, { type: "story", title: "Lavoro da registrare" });
+  const item = await call(req, "POST", `/api/v1/work/spaces/${space}/items`, {
+    type: "story",
+    title: "Lavoro da registrare",
+  });
   const d = new Date();
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // lunedì della settimana corrente
   const week = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  await call(req, "PUT", "/api/v1/work/timesheet/cells", { week, cells: [{ element: item.key, date: week, duration: "2h" }] });
+  await call(req, "PUT", "/api/v1/work/timesheet/cells", {
+    week,
+    cells: [{ element: item.key, date: week, duration: "2h" }],
+  });
   await call(req, "POST", "/api/v1/work/timesheet/submit", { week });
   const pending = await call(req, "GET", "/api/v1/work/timesheet/pending");
   await req.dispose();
@@ -169,9 +216,18 @@ test("documento controllato: il testo segue il titolo, anche sul telefono", asyn
   const memberId = me.active_tenant!.member_id;
   const space = "O" + Math.random().toString(36).slice(2, 6).toUpperCase();
   await call(req, "POST", "/api/v1/kb/spaces", { key: space, name: uniq("Spazio ondata1") });
-  const body = "## Scopo\n\nQuesta policy definisce come si trattano i dati.\n\n## Ambito\n\nTutte le applicazioni web.";
-  const doc = await call(req, "POST", `/api/v1/kb/spaces/${space}/pages`, { title: "Policy di sicurezza delle applicazioni web e dei servizi collegati", body });
-  await call(req, "PUT", `/api/v1/kb/pages/${doc.page.key}/control`, { controlled: true, review_months: 12, reviewers: [memberId], approvers: [memberId] });
+  const body =
+    "## Scopo\n\nQuesta policy definisce come si trattano i dati.\n\n## Ambito\n\nTutte le applicazioni web.";
+  const doc = await call(req, "POST", `/api/v1/kb/spaces/${space}/pages`, {
+    title: "Policy di sicurezza delle applicazioni web e dei servizi collegati",
+    body,
+  });
+  await call(req, "PUT", `/api/v1/kb/pages/${doc.page.key}/control`, {
+    controlled: true,
+    review_months: 12,
+    reviewers: [memberId],
+    approvers: [memberId],
+  });
   await req.dispose();
 
   await login(page, "admin");
@@ -180,7 +236,9 @@ test("documento controllato: il testo segue il titolo, anche sul telefono", asyn
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   const h1 = await page.getByRole("heading", { level: 1 }).boundingBox();
   const colonna = await page.getByRole("article").boundingBox();
-  expect(h1!.width, "il titolo ha tutta la riga, non lo spazio lasciato dai pulsanti").toBeGreaterThan(colonna!.width * 0.6);
+  expect(h1!.width, "il titolo ha tutta la riga, non lo spazio lasciato dai pulsanti").toBeGreaterThan(
+    colonna!.width * 0.6,
+  );
   const scopo = await page.getByRole("heading", { name: "Scopo" }).boundingBox();
   expect(scopo!.y, "il primo titolo del testo sta nella prima schermata (prima era a 987 px)").toBeLessThan(600);
   await expect(page.getByRole("region", { name: "Documento controllato" })).toContainText("In vigore");
@@ -203,10 +261,18 @@ test("portafoglio: dice da dove viene il budget", async ({ page }) => {
   await expect(nota).toContainText(/budget/i);
 });
 
-test("organo di governo: «si può decidere in linea» si imposta e arriva nell'API", async ({ page, playwright, baseURL }) => {
+test("organo di governo: «si può decidere in linea» si imposta e arriva nell'API", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req, me } = await apiAs(playwright, baseURL!, "admin");
   // Un organo proprio del test: non si tocca il comitato condiviso (lo usano anche gli altri test, in parallelo).
-  const created = await call(req, "POST", "/api/v1/governance/bodies", { name: uniq("Tavolo di prova"), kind: "steering", chair_id: me.active_tenant!.member_id });
+  const created = await call(req, "POST", "/api/v1/governance/bodies", {
+    name: uniq("Tavolo di prova"),
+    kind: "steering",
+    chair_id: me.active_tenant!.member_id,
+  });
   expect(created.inline_decision).toBe(true);
   const before = await call(req, "GET", "/api/v1/governance/bodies");
   const body = before.items.find((b: { id: string }) => b.id === created.id);

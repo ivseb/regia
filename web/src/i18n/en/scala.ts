@@ -15,7 +15,8 @@ export default {
   "scala.scope.release": "Reported release",
   "scala.scope.deploy": "Recorded deployment",
   "scala.scope.unbound": "Version pending",
-  "scala.scope.first": "For unversioned applications, the first release or deployment pins each service version. Plan before submission to have a specific version approved.",
+  "scala.scope.first":
+    "For unversioned applications, the first release or deployment pins each service version. Plan before submission to have a specific version approved.",
   "scala.scope.none": "No application listed. This change alone cannot authorize an application release.",
   "scala.scope.legacy": "Scope reconstructed at migration. The decision was made earlier.",
   "scala.scope.log": "Submitted scopes and decisions",
@@ -29,7 +30,8 @@ export default {
   "scala.scope.version": "Reported versions differ from the revision.",
   "scala.scope.warn": "Changing applications or release plans requires a new authorization.",
   "scala.scope.nextStep": "Compare revisions. Return the change to preparation and request authorization again.",
-  "scala.scope.askOwner": "The previous decision does not cover the current scope. Contact the submitter or administrator.",
+  "scala.scope.askOwner":
+    "The previous decision does not cover the current scope. Contact the submitter or administrator.",
   "scala.scope.reset": "Return to preparation",
   "scala.scope.confirm": "Authorize this revision as administrator",
   "scala.scope.reason": "Reason for the record",
@@ -57,7 +59,8 @@ export default {
   "scala.browse": "Find changes even without a window or a linked release.",
   "scala.all": "All",
   "scala.open": "Open",
-  "scala.creatorHint": "These are the changes you created. If you requested approval for a change created by a colleague, look under “All”.",
+  "scala.creatorHint":
+    "These are the changes you created. If you requested approval for a change created by a colleague, look under “All”.",
   "scala.mine": "Reported by me",
   "scala.history": "Closed",
   "scala.waiting": "Awaiting authorization",
@@ -67,16 +70,20 @@ export default {
   "scala.submit": "Search",
   "scala.read": "Review request",
   "scala.board": "Review in CAB",
-  "scala.cabText": "Review proposals for your board here. Check the file before the meeting. Marking it as read does not cast a vote.",
+  "scala.cabText":
+    "Review proposals for your board here. Check the file before the meeting. Marking it as read does not cast a vote.",
   "scala.review": "Review this change",
-  "scala.reviewTip": "Check applications, timing, risk and rollback. Your decision covers the change. The gate checks deployment readiness separately.",
+  "scala.reviewTip":
+    "Check applications, timing, risk and rollback. Your decision covers the change. The gate checks deployment readiness separately.",
   "scala.who": "Prepared by",
   "scala.asked": "Requested by",
   "scala.sign": "Current decision maker",
   "scala.expected": "Expected process",
-  "scala.policy": "The change policy determines whether an owner, a board or a pre-approved standard model authorizes the work.",
+  "scala.policy":
+    "The change policy determines whether an owner, a board or a pre-approved standard model authorizes the work.",
   "scala.record": "Authorization recorded",
-  "scala.recordHint": "Check linked versions and the gate before deploying. Track operational checks after installation.",
+  "scala.recordHint":
+    "Check linked versions and the gate before deploying. Track operational checks after installation.",
   "scala.closed": "Change closed",
   "scala.closedHint": "Check the decisions, outcomes and handover in the change details.",
   "scala.waitingTip": "Submitted. Follow progress under Approvals. No second change is needed.",
@@ -100,7 +107,8 @@ export default {
   "scala.narrow": "Filter results",
   "scala.scopeHint": "Set version, environment, date and scope. You can finish the plan later.",
   "scala.recheck": "Decision in progress. See the approval steps for participants.",
-  "scala.another": "As administrator, you may override with a reason. The listed decision makers are responsible for the ordinary decision.",
+  "scala.another":
+    "As administrator, you may override with a reason. The listed decision makers are responsible for the ordinary decision.",
   "scala.filters": "Filters",
   "scala.missing": "Missing",
   "scala.readiness": "Checks and deployment",
@@ -116,12 +124,14 @@ export default {
   "scala.handoverTip": "Checks are recorded. Review the outcome and who can close this change below.",
   "scala.appOwner": "Application owner",
   "scala.opsOwner": "Operations owner",
-  "scala.exam": "Marking the file as reviewed records that you have read it. Open the meeting to view or record the outcome.",
+  "scala.exam":
+    "Marking the file as reviewed records that you have read it. Open the meeting to view or record the outcome.",
   "scala.past": "Meeting completed or cancelled. Review the agenda and available outcomes.",
   "scala.official": "You chair the meeting or act as secretary. You can record committee outcomes.",
   "scala.asAdmin": "You can record outcomes as administrator. The chair or secretary normally does this.",
-  "scala.voter": "You have a vote. Review files and participate in the meeting. The chair or secretary records the outcome.",
+  "scala.voter":
+    "You have a vote. Review files and participate in the meeting. The chair or secretary records the outcome.",
   "scala.reader": "Review the agenda. The chair or secretary records the outcome of the meeting.",
   "scala.attendance": "Voting members present {count} · Quorum required {required}",
-  "scala.before": "Review proposals before the meeting. Decisions require an open meeting and quorum."
+  "scala.before": "Review proposals before the meeting. Decisions require an open meeting and quorum.",
 } satisfies Source;

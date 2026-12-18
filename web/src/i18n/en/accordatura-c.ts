@@ -14,21 +14,29 @@ export default {
   "accordatura.c.dafare.sei": "You are: {roles}",
   "accordatura.c.dafare.mostra": "show",
   "accordatura.c.dafare.nascondi": "Hide",
-  "accordatura.c.dafare.accessiAParte": "This is a separate section: it is not part of the \"things are waiting for you\" count above.",
+  "accordatura.c.dafare.accessiAParte":
+    'This is a separate section: it is not part of the "things are waiting for you" count above.',
   "accordatura.c.dafare.esito.approve": "Approve: if everyone approves, the request moves to “{phase}”.",
   "accordatura.c.dafare.esito.approveStay": "Approve: the request stays in its current phase.",
-  "accordatura.c.dafare.esito.conditions": "With conditions: the request moves to “{phase}” and the conditions are still to be met.",
-  "accordatura.c.dafare.esito.defer": "Defer: the request goes back to “{phase}” and whoever follows it receives your reason.",
-  "accordatura.c.dafare.esito.deferStay": "Defer: the request stays in its current phase and whoever follows it receives your reason.",
-  "accordatura.c.dafare.esito.reject": "Reject: the request moves to “{phase}” and whoever follows it receives your reason.",
-  "accordatura.c.dafare.esito.rejectStay": "Reject: the request stays in its current phase and whoever follows it receives your reason.",
+  "accordatura.c.dafare.esito.conditions":
+    "With conditions: the request moves to “{phase}” and the conditions are still to be met.",
+  "accordatura.c.dafare.esito.defer":
+    "Defer: the request goes back to “{phase}” and whoever follows it receives your reason.",
+  "accordatura.c.dafare.esito.deferStay":
+    "Defer: the request stays in its current phase and whoever follows it receives your reason.",
+  "accordatura.c.dafare.esito.reject":
+    "Reject: the request moves to “{phase}” and whoever follows it receives your reason.",
+  "accordatura.c.dafare.esito.rejectStay":
+    "Reject: the request stays in its current phase and whoever follows it receives your reason.",
 
   // Activity
-  "accordatura.c.attivita.intro": "Notices about what is happening around you. Those that match something still waiting for your action carry an “It's in To do” link: that is where you act.",
+  "accordatura.c.attivita.intro":
+    "Notices about what is happening around you. Those that match something still waiting for your action carry an “It's in To do” link: that is where you act.",
   "accordatura.c.attivita.inDaFare": "It's in To do",
 
   // Backlog and sprints
-  "accordatura.c.backlog.avvioBloccato": "Can't start: the space already has an active sprint, “{sprint}”. Close it first.",
+  "accordatura.c.backlog.avvioBloccato":
+    "Can't start: the space already has an active sprint, “{sprint}”. Close it first.",
 
   // Board
   "accordatura.c.board.annulla": "Undo",

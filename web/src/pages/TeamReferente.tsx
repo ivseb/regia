@@ -17,7 +17,8 @@ export function TeamReferente({ team }: { team: TeamView }) {
   const [lead, setLead] = useState(team.lead_id ?? "");
   const [name, setName] = useState(team.name);
   const refresh = () => {
-    for (const k of [["tempo", "teams"], ["teams"], ["work", "spaces"], ["avvio"]]) qc.invalidateQueries({ queryKey: k });
+    for (const k of [["tempo", "teams"], ["teams"], ["work", "spaces"], ["avvio"]])
+      qc.invalidateQueries({ queryKey: k });
   };
   const save = useMutation({
     mutationFn: (id: string) => api.updateTeam(team.id, team.name, id || undefined),
@@ -28,7 +29,10 @@ export function TeamReferente({ team }: { team: TeamView }) {
     mutationFn: () => api.updateTeam(team.id, name.trim(), lead || undefined),
     onSuccess: refresh,
   });
-  if (!can) return team.lead ? <p className="m-0 text-[13px] text-muted">{t("lavoro.referente.di", { name: team.lead })}</p> : null;
+  if (!can)
+    return team.lead ? (
+      <p className="m-0 text-[13px] text-muted">{t("lavoro.referente.di", { name: team.lead })}</p>
+    ) : null;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]" data-testid={`team-referente-${team.id}`}>
       <span className="label text-muted">{t("lavoro.referente.label")}</span>
@@ -52,9 +56,18 @@ export function TeamReferente({ team }: { team: TeamView }) {
       >
         <label className="flex items-center gap-2">
           <span className="label text-muted">{t("lavoro.referente.nome")}</span>
-          <input className="field" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} data-testid={`team-nome-${team.id}`} />
+          <input
+            className="field"
+            required
+            maxLength={120}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            data-testid={`team-nome-${team.id}`}
+          />
         </label>
-        <button className="btn touch-44" disabled={rename.isPending || !name.trim() || name.trim() === team.name}>{t("lavoro.referente.rinomina")}</button>
+        <button className="btn touch-44" disabled={rename.isPending || !name.trim() || name.trim() === team.name}>
+          {t("lavoro.referente.rinomina")}
+        </button>
         <ErrorNote error={rename.error} />
       </form>
     </div>

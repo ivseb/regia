@@ -71,7 +71,8 @@ export default {
   "shell.module.grc": "Conformità, rischi e incidenti",
   "shell.module.architecture": "Architettura",
   "shell.moduleOff.title": "Modulo spento",
-  "shell.moduleOff.text": "Il modulo «{name}» è spento per la tua organizzazione. I suoi dati sono conservati e tornano visibili quando il modulo si riaccende.",
+  "shell.moduleOff.text":
+    "Il modulo «{name}» è spento per la tua organizzazione. I suoi dati sono conservati e tornano visibili quando il modulo si riaccende.",
   "shell.moduleOff.goTo": "Vai ai moduli",
   "shell.moduleOff.askAdmin": "Se ti serve, chiedilo a chi amministra l'organizzazione.",
   "shell.theme.label": "Tema",

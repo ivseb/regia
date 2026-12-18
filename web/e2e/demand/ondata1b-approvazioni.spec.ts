@@ -38,7 +38,10 @@ test("rimedio della stima, dati della domanda e ritiro dell'approvazione", async
   await expect(page.getByText("Fase attuale: Prioritizzazione")).toBeVisible();
   // Il piano di rilascio serve dopo l'approvazione (campo obbligatorio di Pianificazione).
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
-  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" } });
+  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
+    version: el.element.version,
+    fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
+  });
   await budgetApprovato(playwright, baseURL!, key); // la richiesta si approva dopo il budget (N2)
   await page.reload();
   await page.getByRole("button", { name: "Chiedi l'approvazione" }).click();
@@ -49,28 +52,47 @@ test("rimedio della stima, dati della domanda e ritiro dell'approvazione", async
   await page.getByRole("button", { name: "Ritira la richiesta di approvazione" }).click();
   const ritira = page.getByRole("button", { name: "Ritira", exact: true });
   await expect(ritira).toBeDisabled();
-  await page.getByLabel("Perché la ritiri (resta nella storia)").fill("Chiesta per errore: manca il parere della sicurezza");
+  await page
+    .getByLabel("Perché la ritiri (resta nella storia)")
+    .fill("Chiesta per errore: manca il parere della sicurezza");
   await ritira.click();
   await expect(page.getByText("Fase attuale: Prioritizzazione")).toBeVisible();
   await expect(page.getByText("ritirata").filter({ visible: true }).first()).toBeVisible();
-  const d = await call<{ element: { state: string }; approvals: { status: string }[] }>(dm.req, "GET", `/api/v1/elements/${key}`);
+  const d = await call<{ element: { state: string }; approvals: { status: string }[] }>(
+    dm.req,
+    "GET",
+    `/api/v1/elements/${key}`,
+  );
   expect(d.element.state).toBe("Prioritizzazione");
   expect(d.approvals[0].status).toBe("cancelled");
   await dm.req.dispose();
 });
 
-test("Sintesi: budget non approvato, controllo del processo per l'amministratore, righe per lo sponsor", async ({ page, playwright, baseURL }) => {
+test("Sintesi: budget non approvato, controllo del processo per l'amministratore, righe per lo sponsor", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   const { id, key } = await newRequest(admin.req, uniq("Rinnovo postazioni"));
   await advance(admin.req, id, "Triage", "Valutazione");
-  await call(admin.req, "PATCH", `/api/v1/demand/requests/${id}`, { estimate_low_cents: 2_000_000, estimate_high_cents: 3_000_000 });
+  await call(admin.req, "PATCH", `/api/v1/demand/requests/${id}`, {
+    estimate_low_cents: 2_000_000,
+    estimate_high_cents: 3_000_000,
+  });
   await advance(admin.req, id, "Prioritizzazione");
   const year = freshYear();
-  const fy = await call<{ id: string }>(admin.req, "POST", "/api/v1/finance/fiscal-years", { name: uniq("ES"), start_date: `${year}-01-01`, end_date: `${year}-12-31` });
+  const fy = await call<{ id: string }>(admin.req, "POST", "/api/v1/finance/fiscal-years", {
+    name: uniq("ES"),
+    start_date: `${year}-01-01`,
+    end_date: `${year}-12-31`,
+  });
   const ov = await call<{ categories: { id: string; code: string }[] }>(admin.req, "GET", "/api/v1/finance/overview");
   const cons = ov.categories.find((c) => c.code === "CONS")!.id;
   const b = await call<{ id: string }>(admin.req, "POST", "/api/v1/finance/budgets", {
-    element: key, fiscal_year_id: fy.id, lines: [{ cost_category_id: cons, amount_cents: 2_500_000 }],
+    element: key,
+    fiscal_year_id: fy.id,
+    lines: [{ cost_category_id: cons, amount_cents: 2_500_000 }],
   });
 
   await login(page, "admin");

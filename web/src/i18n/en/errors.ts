@@ -28,7 +28,8 @@ export default {
   "errors.auth.invalid_token": "Invalid token.",
   "errors.auth.forbidden": "Missing permission: {perm}.",
   "errors.auth.session_required": "This action isn't allowed with an API token.",
-  "errors.auth.impersonating": "You are viewing as another person: go back to yourself from the bar at the bottom to do this.",
+  "errors.auth.impersonating":
+    "You are viewing as another person: go back to yourself from the bar at the bottom to do this.",
   "errors.impersonation.target": "This person isn't active or has no access yet: you can't view as them.",
   "errors.impersonation.read_only": "Read-only preview. Exit the preview to make changes.",
   "errors.impersonation.self": "That's already you: pick someone else.",
@@ -67,7 +68,8 @@ export default {
   "errors.notification.not_found": "No such notification.",
   "errors.api_token.not_found": "No such token.",
   "errors.page.locked": "Someone else is editing this page.",
-  "errors.page.stale": "Someone else saved this page in the meantime. Your text stays in the local draft: reload and apply your changes again.",
+  "errors.page.stale":
+    "Someone else saved this page in the meantime. Your text stays in the local draft: reload and apply your changes again.",
 
   "errors.attachment.missing": "The file is missing.",
   "errors.attachment.missing_file": "File not available.",

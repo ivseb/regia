@@ -14,7 +14,11 @@ function giornoFeriale(): string {
   throw new Error("nessun giorno feriale");
 }
 
-test("creo un calendario con patrono e chiusura, lo vedo nell'anteprima e lo assegno", async ({ page, playwright, baseURL }) => {
+test("creo un calendario con patrono e chiusura, lo vedo nell'anteprima e lo assegno", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const adm = await apiAs(playwright, baseURL!, "admin");
   const nome = uniq("Sede di prova");
   const patrono = giornoFeriale();
@@ -62,14 +66,20 @@ test("creo un calendario con patrono e chiusura, lo vedo nell'anteprima e lo ass
 
     // Salvato: lo trovo nell'elenco con un destinatario, e l'API lo conferma.
     await expect(elenco.getByTestId("calendario-voce").filter({ hasText: nome })).toContainText("1 destinatario");
-    const dopo = await call<{ items: { id: string; name: string; days: { kind: string; yearly: boolean }[]; links: { kind: string }[] }[] }>(adm.req, "GET", "/api/v1/calendars");
+    const dopo = await call<{
+      items: { id: string; name: string; days: { kind: string; yearly: boolean }[]; links: { kind: string }[] }[];
+    }>(adm.req, "GET", "/api/v1/calendars");
     const mio = dopo.items.find((c) => c.name === nome);
     expect(mio?.days.map((d) => d.kind).sort()).toEqual(["closure", "patron"]);
     expect(mio?.days.find((d) => d.kind === "patron")?.yearly).toBe(true);
     expect(mio?.links).toEqual([expect.objectContaining({ kind: "member" })]);
 
     // Ogni salvataggio è nel registro di audit, con prima e dopo.
-    const audit = await call<{ items: { action: string; payload: { after?: { name: string } } }[] }>(adm.req, "GET", "/api/v1/audit?action=calendar.create&limit=20");
+    const audit = await call<{ items: { action: string; payload: { after?: { name: string } } }[] }>(
+      adm.req,
+      "GET",
+      "/api/v1/audit?action=calendar.create&limit=20",
+    );
     expect(audit.items.some((a) => a.payload.after?.name === nome)).toBe(true);
 
     // Telefono: niente scorrimento orizzontale.

@@ -8,14 +8,18 @@ import { apiAs, call, login, reteFerma, uniq } from "../fixtures";
 test.use({ locale: "en-US" });
 
 /** Parole che in inglese non devono più comparire nel testo visibile (sono testi del prodotto, non dati). */
-const ITALIANO = /\b(Nessun|Nessuna|Aggiungi|Salva|Annulla|Scadenza|Scadute|Elenco|Vulnerabilità|Conformità|Controlli|Evidenze|Requisiti|Normative|Perimetri|Cruscotto|Fornitori|Incidenti|Rilasci|Politica|Chiudi|Cerca|Tutte|Tutti|Rischi|Applicazioni|Panoramica|Cataloghi|Servizi|Eccezioni|Gravità|Filtri|Mostra|Nascondi|Crea|Esporta|Importa)\b/;
+const ITALIANO =
+  /\b(Nessun|Nessuna|Aggiungi|Salva|Annulla|Scadenza|Scadute|Elenco|Vulnerabilità|Conformità|Controlli|Evidenze|Requisiti|Normative|Perimetri|Cruscotto|Fornitori|Incidenti|Rilasci|Politica|Chiudi|Cerca|Tutte|Tutti|Rischi|Applicazioni|Panoramica|Cataloghi|Servizi|Eccezioni|Gravità|Filtri|Mostra|Nascondi|Crea|Esporta|Importa)\b/;
 
 /** Testi che non sono di questa area: arrivano dal server (passo 3) o da componenti comuni di altre aree. */
-const ALTROVE = /Requisiti generali|Tutte le altre|Politica di sicurezza|Requisiti di progetto|Fornitori ICT censiti|Nessuna richiesta di change|Servizi critici colpiti|Nessun campo per questo tipo|Nessun collegamento/;
+const ALTROVE =
+  /Requisiti generali|Tutte le altre|Politica di sicurezza|Requisiti di progetto|Fornitori ICT censiti|Nessuna richiesta di change|Servizi critici colpiti|Nessun campo per questo tipo|Nessun collegamento/;
 
 async function noItalian(page: Page, where: string, area: Locator = page.locator("main")) {
   const text = await area.innerText();
-  const found = [...text.matchAll(new RegExp(`.{0,25}${ITALIANO.source}.{0,25}`, "g"))].map((m) => m[0].replace(/\s+/g, " ")).filter((x) => !ALTROVE.test(x));
+  const found = [...text.matchAll(new RegExp(`.{0,25}${ITALIANO.source}.{0,25}`, "g"))]
+    .map((m) => m[0].replace(/\s+/g, " "))
+    .filter((x) => !ALTROVE.test(x));
   expect(found, `${where}: parole italiane rimaste`).toEqual([]);
 }
 
@@ -99,7 +103,14 @@ test("vulnerabilità in inglese: che cosa fare, elenco e decisioni", async ({ pa
 
 test("DevSecOps in inglese: i pannelli, le metriche e l'aderenza della pipeline", async ({ page }) => {
   await login(page, "admin");
-  for (const [path, title] of [["/devsecops", "Overview"], ["/devsecops/cruscotto", "Dashboard"], ["/devsecops/sviluppo", "Development"], ["/rilasci", "Releases and certifications"], ["/devsecops/ambienti", "Environments"], ["/configurazione/collegamenti", "Pipeline connections"]]) {
+  for (const [path, title] of [
+    ["/devsecops", "Overview"],
+    ["/devsecops/cruscotto", "Dashboard"],
+    ["/devsecops/sviluppo", "Development"],
+    ["/rilasci", "Releases and certifications"],
+    ["/devsecops/ambienti", "Environments"],
+    ["/configurazione/collegamenti", "Pipeline connections"],
+  ]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: title, exact: true, level: 1 })).toBeVisible();
     await reteFerma(page);

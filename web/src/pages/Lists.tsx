@@ -23,9 +23,16 @@ export function Lists() {
             slots={{
               lists: (
                 <>
-                  {Object.values(LISTS).filter((c) => c.page !== "richieste").map((c, i) => (
-                    <span key={c.page}>{i > 0 && ", "}<Link to="/elenco/$lista" params={{ lista: c.page }}>{c.title.toLowerCase()}</Link></span>
-                  ))}
+                  {Object.values(LISTS)
+                    .filter((c) => c.page !== "richieste")
+                    .map((c, i) => (
+                      <span key={c.page}>
+                        {i > 0 && ", "}
+                        <Link to="/elenco/$lista" params={{ lista: c.page }}>
+                          {c.title.toLowerCase()}
+                        </Link>
+                      </span>
+                    ))}
                 </>
               ),
             }}

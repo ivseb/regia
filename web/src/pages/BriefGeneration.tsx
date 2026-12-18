@@ -7,7 +7,8 @@ import { useT } from "../i18n/react";
 
 export type Output = { answer: unknown; usage?: { input: number; output: number; ms: number; usd?: number } };
 type Stage = "preparing" | "generating" | "validating";
-type Failure = "billing" | "cancelled" | "timeout" | "network" | "budget" | "disabled" | "incomplete" | "failed" | "limited";
+type Failure =
+  "billing" | "cancelled" | "timeout" | "network" | "budget" | "disabled" | "incomplete" | "failed" | "limited";
 
 function failure(e: unknown): Failure {
   if (e instanceof ApiError) {
@@ -68,14 +69,12 @@ export function useBriefGeneration() {
         body: JSON.stringify({ tenant, sources, apps, project }),
         signal,
       });
-      const result = await readAIStream<Output, { stage: Stage | "heartbeat" }>(
-        response, ({ stage }) => {
-          if (signal.aborted) return;
-          clearTimeout(idle);
-          idle = setTimeout(() => stop("network"), 35_000);
-          if (stage === "preparing" || stage === "generating" || stage === "validating") show(stage);
-        },
-      );
+      const result = await readAIStream<Output, { stage: Stage | "heartbeat" }>(response, ({ stage }) => {
+        if (signal.aborted) return;
+        clearTimeout(idle);
+        idle = setTimeout(() => stop("network"), 35_000);
+        if (stage === "preparing" || stage === "generating" || stage === "validating") show(stage);
+      });
       signal.throwIfAborted();
       if (!result.answer) {
         fail("incomplete");
@@ -107,12 +106,16 @@ export function GenerationProgress({ stage, cancel }: { stage: Stage; cancel: ()
       <div className="flex flex-wrap items-center justify-between gap-2">
         <strong role="status">{t(`lavoro.br.gen.${stage}`)}</strong>
         <AiMark busy />
-        <span className="tabular-nums" role="timer">{t("lavoro.br.gen.elapsed", { n: elapsed })}</span>
+        <span className="tabular-nums" role="timer">
+          {t("lavoro.br.gen.elapsed", { n: elapsed })}
+        </span>
       </div>
       <progress className="w-full" aria-label={t(`lavoro.br.gen.${stage}`)} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-muted">{t(elapsed >= 30 ? "lavoro.br.gen.slow" : "lavoro.br.gen.wait")}</span>
-        <button className="btn touch-44" type="button" onClick={cancel}>{t("lavoro.br.gen.cancel")}</button>
+        <button className="btn touch-44" type="button" onClick={cancel}>
+          {t("lavoro.br.gen.cancel")}
+        </button>
       </div>
     </div>
   );

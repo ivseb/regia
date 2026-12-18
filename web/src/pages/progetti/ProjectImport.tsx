@@ -85,7 +85,18 @@ export function ProjectImport(props: Props) {
   return <ImportForm key={String(!!props.result)} {...props} meta={meta} setMeta={setMeta} />;
 }
 
-function ImportForm({ data, draft, fingerprint, filename, target, result, busy, setBusy, meta, setMeta }: Props & {
+function ImportForm({
+  data,
+  draft,
+  fingerprint,
+  filename,
+  target,
+  result,
+  busy,
+  setBusy,
+  meta,
+  setMeta,
+}: Props & {
   meta: Metadata;
   setMeta: (value: Metadata) => void;
 }) {
@@ -121,7 +132,10 @@ function ImportForm({ data, draft, fingerprint, filename, target, result, busy, 
         .map((l) => ({ text: l.text, ref: l.id }));
     return {
       title: (draft.title || base || excerpts[0]?.text || "").slice(0, 200),
-      summary: [draft.summary || excerpts.find((l) => l.text.length > 60)?.text || "", ...draft.fields.map((f) => f.text)]
+      summary: [
+        draft.summary || excerpts.find((l) => l.text.length > 60)?.text || "",
+        ...draft.fields.map((f) => f.text),
+      ]
         .filter(Boolean)
         .join("\n\n"),
       phase: "",
@@ -172,7 +186,8 @@ function ImportForm({ data, draft, fingerprint, filename, target, result, busy, 
   };
   const patchRow = (field: "requirements" | "systems", i: number, value: Partial<Row>) =>
     change({ [field]: doc[field].map((r, j) => (i === j ? { ...r, ...value } : r)) });
-  const incomplete = (meta.source === "demand" && (!meta.requestID || !demand)) ||
+  const incomplete =
+    (meta.source === "demand" && (!meta.requestID || !demand)) ||
     (meta.source === "external" && !meta.origin.trim()) ||
     (!!meta.phase && !phases.data?.includes(meta.phase));
   const execute = async (mode: "save" | "simulate" | "check") => {
@@ -195,7 +210,9 @@ function ImportForm({ data, draft, fingerprint, filename, target, result, busy, 
         if (reply.previous) {
           const previous = reply.previous;
           const existing = (row: Row, list: "requirements" | "systems") =>
-            previous[list]?.some((x) => x.key && (list === "systems" ? x.application === row.application : x.text === row.text));
+            previous[list]?.some(
+              (x) => x.key && (list === "systems" ? x.application === row.application : x.text === row.text),
+            );
           update({
             ...doc,
             requirements: doc.requirements.map((r) => (existing(r, "requirements") ? { ...r, create: false } : r)),
@@ -222,7 +239,9 @@ function ImportForm({ data, draft, fingerprint, filename, target, result, busy, 
   const chooser = (list: "requirements" | "systems") =>
     doc[list].map((r, i) => {
       const wp = list === "systems";
-      const known = out?.previous?.[list]?.some((x) => x.key && (wp ? x.application === r.application : x.text === r.text));
+      const known = out?.previous?.[list]?.some(
+        (x) => x.key && (wp ? x.application === r.application : x.text === r.text),
+      );
       const canCreate = !known && (!wp || draft.impacts[i].kind !== "none");
       return (
         <div key={i} className="border-t border-hair py-2">
@@ -251,7 +270,11 @@ function ImportForm({ data, draft, fingerprint, filename, target, result, busy, 
               />
               <label>
                 {t("lavoro.br.test")}
-                <textarea className={field} value={r.test || ""} onChange={(e) => patchRow(list, i, { test: e.target.value })} />
+                <textarea
+                  className={field}
+                  value={r.test || ""}
+                  onChange={(e) => patchRow(list, i, { test: e.target.value })}
+                />
               </label>
             </>
           )}
@@ -270,7 +293,12 @@ function ImportForm({ data, draft, fingerprint, filename, target, result, busy, 
           <fieldset className="m-0 grid min-w-0 gap-3 border-0 p-0 md:grid-cols-2" disabled={busy}>
             <label>
               {t("lavoro.br.p.docKind")}
-              <Select className={field} disabled={busy} value={doc.kind} onChange={(e) => change({ kind: e.target.value as ProjectDoc["kind"] })}>
+              <Select
+                className={field}
+                disabled={busy}
+                value={doc.kind}
+                onChange={(e) => change({ kind: e.target.value as ProjectDoc["kind"] })}
+              >
                 {kinds.map((k) => (
                   <option key={k} value={k}>
                     {t(`lavoro.br.p.${k}`)}
@@ -280,21 +308,42 @@ function ImportForm({ data, draft, fingerprint, filename, target, result, busy, 
             </label>
             <label>
               {t("lavoro.br.p.phase")}
-              <Select className={field} aria-label={t("lavoro.br.p.phase")} disabled={busy || !phases.data?.length}
-                value={meta.phase} onChange={(e) => metadata({ phase: e.target.value })}>
-                <option value="">{t(phases.isPending ? "lavoro.br.p.loadingPhases" : "lavoro.br.p.unknownPhase")}</option>
-                {phases.data?.map((name) => <option value={name} key={name}>{name}</option>)}
+              <Select
+                className={field}
+                aria-label={t("lavoro.br.p.phase")}
+                disabled={busy || !phases.data?.length}
+                value={meta.phase}
+                onChange={(e) => metadata({ phase: e.target.value })}
+              >
+                <option value="">
+                  {t(phases.isPending ? "lavoro.br.p.loadingPhases" : "lavoro.br.p.unknownPhase")}
+                </option>
+                {phases.data?.map((name) => (
+                  <option value={name} key={name}>
+                    {name}
+                  </option>
+                ))}
               </Select>
               <ErrorNote error={phases.error} />
             </label>
             <label className="md:col-span-2">
               {t("lavoro.br.p.pTitle")}
-              <input className={field} value={doc.title} maxLength={240} onChange={(e) => change({ title: e.target.value })} />
+              <input
+                className={field}
+                value={doc.title}
+                maxLength={240}
+                onChange={(e) => change({ title: e.target.value })}
+              />
             </label>
             <label>
               {t("lavoro.br.p.origin")}
-              <Select className={field} aria-label={t("lavoro.br.p.origin")} value={meta.source} disabled={busy}
-                onChange={(e) => metadata({ source: e.target.value as Metadata["source"], requestID: "", origin: "" })}>
+              <Select
+                className={field}
+                aria-label={t("lavoro.br.p.origin")}
+                value={meta.source}
+                disabled={busy}
+                onChange={(e) => metadata({ source: e.target.value as Metadata["source"], requestID: "", origin: "" })}
+              >
                 <option value="">{t("lavoro.br.p.noOrigin")}</option>
                 {demand && <option value="demand">{t("lavoro.br.p.inRegia")}</option>}
                 <option value="external">{t("lavoro.br.p.external")}</option>
@@ -303,17 +352,28 @@ function ImportForm({ data, draft, fingerprint, filename, target, result, busy, 
             {demand && meta.source === "demand" && (
               <label>
                 {t("lavoro.br.p.pickDemand")}
-                <EntitySelect kind="element" types={["business_request"]} memory="project-brief-demand"
-                  className={field} aria-label={t("lavoro.br.p.pickDemand")} disabled={busy}
-                  placeholder={t("lavoro.br.p.findDemand")} value={meta.requestID}
-                  onChange={(requestID) => metadata({ requestID })} />
+                <EntitySelect
+                  kind="element"
+                  types={["business_request"]}
+                  memory="project-brief-demand"
+                  className={field}
+                  aria-label={t("lavoro.br.p.pickDemand")}
+                  disabled={busy}
+                  placeholder={t("lavoro.br.p.findDemand")}
+                  value={meta.requestID}
+                  onChange={(requestID) => metadata({ requestID })}
+                />
               </label>
             )}
             {meta.source === "external" && (
               <label>
                 {t("lavoro.br.p.externalRef")}
-                <input className={field} maxLength={140} value={meta.origin}
-                  onChange={(e) => metadata({ origin: e.target.value })} />
+                <input
+                  className={field}
+                  maxLength={140}
+                  value={meta.origin}
+                  onChange={(e) => metadata({ origin: e.target.value })}
+                />
               </label>
             )}
             <p className="m-0 text-muted md:col-span-2">{t("lavoro.br.p.t0")}</p>
@@ -353,7 +413,9 @@ function ImportForm({ data, draft, fingerprint, filename, target, result, busy, 
               </Link>
             )}
             {out.status === "new" && <p>{t("lavoro.br.p.newHelp")}</p>}
-            {out.status === "duplicate" && <p>{t(out.match === "extract" ? "lavoro.br.p.sameExtract" : "lavoro.br.p.same")}</p>}
+            {out.status === "duplicate" && (
+              <p>{t(out.match === "extract" ? "lavoro.br.p.sameExtract" : "lavoro.br.p.same")}</p>
+            )}
             {review && (
               <>
                 {out.match && (
@@ -367,7 +429,15 @@ function ImportForm({ data, draft, fingerprint, filename, target, result, busy, 
                     )}
                   </p>
                 )}
-                <p>{t(different ? "lavoro.br.p.different" : !out.can_update ? "lavoro.br.p.noEdit" : "lavoro.br.p.preserve")}</p>
+                <p>
+                  {t(
+                    different
+                      ? "lavoro.br.p.different"
+                      : !out.can_update
+                        ? "lavoro.br.p.noEdit"
+                        : "lavoro.br.p.preserve",
+                  )}
+                </p>
                 {out.previous && <Delta before={out.previous} after={doc} />}
               </>
             )}

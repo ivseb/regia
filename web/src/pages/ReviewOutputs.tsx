@@ -49,11 +49,19 @@ export function ReviewOutputs({
     queryKey: ["review-output-fields", scope],
     queryFn: async () => (await Promise.all(types.map((k) => fieldsApi.typeFields(k).then((r) => r.items)))).flat(),
   });
-  const tplQ = useQuery({ queryKey: ["review-config-template", templateKey], queryFn: () => reviewsApi.template(templateKey), enabled: !!templateKey });
+  const tplQ = useQuery({
+    queryKey: ["review-config-template", templateKey],
+    queryFn: () => reviewsApi.template(templateKey),
+    enabled: !!templateKey,
+  });
   const fields = new Map<string, FieldView>();
   for (const f of fieldsQ.data ?? []) if (WRITABLE.includes(f.data_type) && !fields.has(f.key)) fields.set(f.key, f);
-  const questions: Opt[] = (tplQ.data?.current?.definition ?? tplQ.data?.draft?.definition)?.sections.flatMap((s) => s.questions.map((q) => ({ key: q.key, label: q.label }))) ?? [];
-  const set = (i: number, p: Partial<ReviewOutputField>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...p } : r)));
+  const questions: Opt[] =
+    (tplQ.data?.current?.definition ?? tplQ.data?.draft?.definition)?.sections.flatMap((s) =>
+      s.questions.map((q) => ({ key: q.key, label: q.label })),
+    ) ?? [];
+  const set = (i: number, p: Partial<ReviewOutputField>) =>
+    onChange(rows.map((r, j) => (j === i ? { ...r, ...p } : r)));
   const free = [...fields.keys()].filter((k) => !rows.some((r) => r.field === k));
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0 sm:col-span-2" data-testid="uscite">
@@ -63,7 +71,16 @@ export function ReviewOutputs({
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {rows.map((r, i) => (
           <li key={i} className="flex min-w-0 flex-col gap-2 border-l-2 border-hair pl-3" data-testid="uscita">
-            <OutputRow row={r} field={fields.get(r.field)} fields={[...fields.values()].filter((f) => f.key === r.field || free.includes(f.key))} outcomes={outcomes} questions={questions} onChange={(p) => set(i, p)} onRemove={() => onChange(rows.filter((_, j) => j !== i))} index={i} />
+            <OutputRow
+              row={r}
+              field={fields.get(r.field)}
+              fields={[...fields.values()].filter((f) => f.key === r.field || free.includes(f.key))}
+              outcomes={outcomes}
+              questions={questions}
+              onChange={(p) => set(i, p)}
+              onRemove={() => onChange(rows.filter((_, j) => j !== i))}
+              index={i}
+            />
           </li>
         ))}
       </ul>
@@ -75,7 +92,9 @@ export function ReviewOutputs({
       >
         {t("configurazione.reviewUscite.aggiungi")}
       </button>
-      {fieldsQ.isSuccess && fields.size === 0 && <p className="m-0 text-[12.5px] text-muted">{t("configurazione.reviewUscite.nessunCampo")}</p>}
+      {fieldsQ.isSuccess && fields.size === 0 && (
+        <p className="m-0 text-[12.5px] text-muted">{t("configurazione.reviewUscite.nessunCampo")}</p>
+      )}
     </fieldset>
   );
 }
@@ -109,7 +128,12 @@ function OutputRow({
   const map = row.map ?? {};
   const setMap = (m: Record<string, string>) => onChange({ map: m });
   const pick = (value: string, onPick: (v: string) => void, label: string) => (
-    <Select className="field w-auto min-w-40 max-w-full" aria-label={label} value={value} onChange={(e) => onPick(e.target.value)}>
+    <Select
+      className="field w-auto min-w-40 max-w-full"
+      aria-label={label}
+      value={value}
+      onChange={(e) => onPick(e.target.value)}
+    >
       <option value="">{t("configurazione.reviewUscite.nonScrivere")}</option>
       {options.map((o) => (
         <option key={o} value={o}>
@@ -120,12 +144,18 @@ function OutputRow({
   );
   // Fasce del punteggio: «da N in su → opzione», in ordine crescente.
   const bands = Object.entries(map).sort((a, b) => Number(a[0]) - Number(b[0]));
-  const unit = source === "percent" ? t("configurazione.reviewUscite.unitaPercento") : t("configurazione.reviewUscite.unitaPunti");
+  const unit =
+    source === "percent" ? t("configurazione.reviewUscite.unitaPercento") : t("configurazione.reviewUscite.unitaPunti");
   return (
     <>
       <div className="flex flex-wrap items-center gap-2 text-[13px]">
         <span>{t("configurazione.reviewUscite.quandoConclude")}</span>
-        <Select className="field w-auto min-w-40 max-w-full" aria-label={t("configurazione.reviewUscite.campo", { n })} value={row.field} onChange={(e) => onChange({ field: e.target.value, map: {} })}>
+        <Select
+          className="field w-auto min-w-40 max-w-full"
+          aria-label={t("configurazione.reviewUscite.campo", { n })}
+          value={row.field}
+          onChange={(e) => onChange({ field: e.target.value, map: {} })}
+        >
           {!field && <option value={row.field}>{row.field}</option>}
           {fields.map((f) => (
             <option key={f.key} value={f.key}>
@@ -134,7 +164,12 @@ function OutputRow({
           ))}
         </Select>
         <span>{t("configurazione.reviewUscite.valore")}</span>
-        <Select className="field w-auto min-w-40 max-w-full" aria-label={t("configurazione.reviewUscite.origine", { n })} value={source} onChange={(e) => onChange({ source: e.target.value, map: {} })}>
+        <Select
+          className="field w-auto min-w-40 max-w-full"
+          aria-label={t("configurazione.reviewUscite.origine", { n })}
+          value={source}
+          onChange={(e) => onChange({ source: e.target.value, map: {} })}
+        >
           <option value="outcome">{t("configurazione.reviewUscite.src.outcome")}</option>
           <option value="percent">{t("configurazione.reviewUscite.src.percent")}</option>
           <option value="score">{t("configurazione.reviewUscite.src.score")}</option>
@@ -145,11 +180,17 @@ function OutputRow({
           ))}
           {isAnswer && !questions.some((q) => `answer:${q.key}` === source) && <option value={source}>{source}</option>}
         </Select>
-        <button type="button" className="min-h-11 text-[12px] text-muted underline hover:text-danger md:min-h-0" onClick={onRemove}>
+        <button
+          type="button"
+          className="min-h-11 text-[12px] text-muted underline hover:text-danger md:min-h-0"
+          onClick={onRemove}
+        >
           {t("configurazione.common.togli")}
         </button>
       </div>
-      {source === "outcome" && !choice && <p className="m-0 text-[12.5px] text-muted">{t("configurazione.reviewUscite.scriveNomeEsito")}</p>}
+      {source === "outcome" && !choice && (
+        <p className="m-0 text-[12.5px] text-muted">{t("configurazione.reviewUscite.scriveNomeEsito")}</p>
+      )}
       {source === "outcome" && choice && (
         <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
           {outcomes
@@ -157,12 +198,18 @@ function OutputRow({
             .map((o) => (
               <li key={o.key} className="flex flex-wrap items-center gap-2 text-[13px]">
                 <span>{t("configurazione.reviewUscite.seEsito", { outcome: o.label })}</span>
-                {pick(map[o.key] ?? "", (v) => setMap({ ...map, [o.key]: v }), t("configurazione.reviewUscite.opzioneEsito", { outcome: o.label }))}
+                {pick(
+                  map[o.key] ?? "",
+                  (v) => setMap({ ...map, [o.key]: v }),
+                  t("configurazione.reviewUscite.opzioneEsito", { outcome: o.label }),
+                )}
               </li>
             ))}
         </ul>
       )}
-      {(source === "percent" || source === "score") && numeric && <p className="m-0 text-[12.5px] text-muted">{t("configurazione.reviewUscite.scriveNumero")}</p>}
+      {(source === "percent" || source === "score") && numeric && (
+        <p className="m-0 text-[12.5px] text-muted">{t("configurazione.reviewUscite.scriveNumero")}</p>
+      )}
       {(source === "percent" || source === "score") && choice && (
         <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
           {bands.map(([from, to]) => (
@@ -182,7 +229,11 @@ function OutputRow({
               />
               <span>{t("configurazione.reviewUscite.inSu", { unit })}</span>
               {pick(to, (v) => setMap({ ...map, [from]: v }), t("configurazione.reviewUscite.opzioneFascia", { from }))}
-              <button type="button" className="min-h-11 text-[12px] text-muted underline hover:text-danger md:min-h-0" onClick={() => setMap(Object.fromEntries(bands.filter(([k]) => k !== from)))}>
+              <button
+                type="button"
+                className="min-h-11 text-[12px] text-muted underline hover:text-danger md:min-h-0"
+                onClick={() => setMap(Object.fromEntries(bands.filter(([k]) => k !== from)))}
+              >
                 {t("configurazione.common.togli")}
               </button>
             </li>
@@ -201,7 +252,9 @@ function OutputRow({
           </li>
         </ul>
       )}
-      {isAnswer && !choice && <p className="m-0 text-[12.5px] text-muted">{t("configurazione.reviewUscite.scriveRisposta")}</p>}
+      {isAnswer && !choice && (
+        <p className="m-0 text-[12.5px] text-muted">{t("configurazione.reviewUscite.scriveRisposta")}</p>
+      )}
       {isAnswer && choice && (
         <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
           {Object.entries(map).map(([from, to]) => (
@@ -218,14 +271,26 @@ function OutputRow({
                   setMap({ ...rest, [v]: to });
                 }}
               />
-              {pick(to, (v) => setMap({ ...map, [from]: v }), t("configurazione.reviewUscite.opzioneRisposta", { from }))}
-              <button type="button" className="min-h-11 text-[12px] text-muted underline hover:text-danger md:min-h-0" onClick={() => setMap(Object.fromEntries(Object.entries(map).filter(([k]) => k !== from)))}>
+              {pick(
+                to,
+                (v) => setMap({ ...map, [from]: v }),
+                t("configurazione.reviewUscite.opzioneRisposta", { from }),
+              )}
+              <button
+                type="button"
+                className="min-h-11 text-[12px] text-muted underline hover:text-danger md:min-h-0"
+                onClick={() => setMap(Object.fromEntries(Object.entries(map).filter(([k]) => k !== from)))}
+              >
                 {t("configurazione.common.togli")}
               </button>
             </li>
           ))}
           <li>
-            <button type="button" className="min-h-11 text-[12.5px] font-semibold text-accent hover:underline md:min-h-0" onClick={() => setMap({ ...map, [`risposta${Object.keys(map).length + 1}`]: options[0] ?? "" })}>
+            <button
+              type="button"
+              className="min-h-11 text-[12.5px] font-semibold text-accent hover:underline md:min-h-0"
+              onClick={() => setMap({ ...map, [`risposta${Object.keys(map).length + 1}`]: options[0] ?? "" })}
+            >
               {t("configurazione.reviewUscite.aggiungiRisposta")}
             </button>
           </li>

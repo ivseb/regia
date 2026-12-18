@@ -33,7 +33,9 @@ test("richiedo un pentest dalla pagina, preparo la lista e registro un rilievo",
   await expect(list).toBeVisible();
   const boxes = list.getByRole("checkbox");
   expect(await boxes.count()).toBeGreaterThan(2);
-  const blocked = await page.request.post(`/api/v1/security-tests/${created.key}/transitions`, { data: { to: "In esecuzione" } });
+  const blocked = await page.request.post(`/api/v1/security-tests/${created.key}/transitions`, {
+    data: { to: "In esecuzione" },
+  });
   expect(blocked.status()).toBe(422);
   for (let i = 0; i < (await boxes.count()); i++) {
     await boxes.nth(i).click();

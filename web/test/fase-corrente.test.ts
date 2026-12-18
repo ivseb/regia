@@ -4,8 +4,17 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { currentPhase } from "../src/pages/progetti/faseCorrente.ts";
 
-const fase = (name: string, ordinal: number, gate: "" | "open" | "pending" | "approved" | "rejected", progress = 0) => ({
-  name, ordinal, gate_enabled: gate !== "", gate_status: gate || "open", progress,
+const fase = (
+  name: string,
+  ordinal: number,
+  gate: "" | "open" | "pending" | "approved" | "rejected",
+  progress = 0,
+) => ({
+  name,
+  ordinal,
+  gate_enabled: gate !== "",
+  gate_status: gate || "open",
+  progress,
 });
 
 test("la fase corrente è la prima non chiusa, anche se le fasi arrivano in disordine", () => {

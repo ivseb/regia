@@ -52,7 +52,8 @@ export default {
   "pianodoc.cambia.ricalcolo": "Changed conditions apply whenever a project's plan is recalculated.",
   "pianodoc.cambia.esistenti": {
     one: "{count} document that already exists in projects stays as it is: author, approvers and template only apply to documents created from now on.",
-    other: "{count} documents that already exist in projects stay as they are: author, approvers and template only apply to documents created from now on.",
+    other:
+      "{count} documents that already exist in projects stay as they are: author, approvers and template only apply to documents created from now on.",
   },
   "pianodoc.cambia.ripristino": "You are going back to version {n}: saving makes it the version in force.",
   "pianodoc.storico.titolo": "Previous versions",

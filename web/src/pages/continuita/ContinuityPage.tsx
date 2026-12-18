@@ -22,10 +22,19 @@ export function ContinuityPage({ search }: { search: ContinuitySearch }) {
     queryFn: () => continuityApi.overview({ capability: search.capability, team: search.team, code: search.tipo }),
   });
   const set = (patch: Partial<ContinuitySearch>) =>
-    nav({ to: "/architettura/continuita", search: (s: ContinuitySearch) => ({ ...s, ...patch }) as ContinuitySearch, replace: true });
+    nav({
+      to: "/architettura/continuita",
+      search: (s: ContinuitySearch) => ({ ...s, ...patch }) as ContinuitySearch,
+      replace: true,
+    });
   const d = ov.data;
- const caps=useQuery({queryKey:["continuity","bia"],queryFn:continuityApi.biaList, enabled:!!d?.ready&&d.summary.critical_functions>0,staleTime:60000});
- const blocked=!!d?.summary?.critical_functions&&caps.data?.items?.length===0;
+  const caps = useQuery({
+    queryKey: ["continuity", "bia"],
+    queryFn: continuityApi.biaList,
+    enabled: !!d?.ready && d.summary.critical_functions > 0,
+    staleTime: 60000,
+  });
+  const blocked = !!d?.summary?.critical_functions && caps.data?.items?.length === 0;
   const [high, setHigh] = useState(false);
   const issues = (d?.issues ?? []).filter((issue) => !high || issue.severity === "high");
   const filtered = high || !!(search.capability || search.team || search.tipo);
@@ -40,10 +49,20 @@ export function ContinuityPage({ search }: { search: ContinuitySearch }) {
       {d && !d.ready && <NotReady can={d.can} />}
       {d?.ready && (
         <>
-          {blocked&&<p role="status" className="m-0 border-l-2 border-flag pl-3">{t("altro.regia.blocked")}</p>}
+          {blocked && (
+            <p role="status" className="m-0 border-l-2 border-flag pl-3">
+              {t("altro.regia.blocked")}
+            </p>
+          )}
           <SummaryBlock s={d.summary} blocked={blocked} />
           <section className="flex flex-col gap-3" aria-label={t("continuita.missing.title")}>
-            <SectionTitle aside={<span className="text-[12px] text-muted tabular">{t("continuita.missing.count", { count: issues.length })}</span>}>
+            <SectionTitle
+              aside={
+                <span className="text-[12px] text-muted tabular">
+                  {t("continuita.missing.count", { count: issues.length })}
+                </span>
+              }
+            >
               {t("continuita.missing.title")}
             </SectionTitle>
             <label className="inline-flex min-h-11 w-fit items-center gap-2 font-semibold">
@@ -76,7 +95,11 @@ export function ContinuityPage({ search }: { search: ContinuitySearch }) {
               </label>
               <label className="flex w-full flex-col gap-1 sm:w-64">
                 <span className="label">{t("continuita.filter.code")}</span>
-                <Select className="field" value={search.tipo ?? ""} onChange={(e) => set({ tipo: e.target.value || undefined })}>
+                <Select
+                  className="field"
+                  value={search.tipo ?? ""}
+                  onChange={(e) => set({ tipo: e.target.value || undefined })}
+                >
                   <option value="">{t("continuita.filter.all")}</option>
                   {ISSUE_CODES.map((c) => (
                     <option key={c} value={c}>
@@ -86,12 +109,23 @@ export function ContinuityPage({ search }: { search: ContinuitySearch }) {
                 </Select>
               </label>
               {filtered && (
-                <button type="button" className="btn" onClick={() => { setHigh(false); void nav({ to: "/architettura/continuita", search: {}, replace: true }); }}>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    setHigh(false);
+                    void nav({ to: "/architettura/continuita", search: {}, replace: true });
+                  }}
+                >
                   {t("continuita.filter.clear")}
                 </button>
               )}
             </div>
-            {issues.length === 0 && <p className="m-0 text-muted">{filtered ? t("continuita.missing.noneFiltered") : t("continuita.missing.none")}</p>}
+            {issues.length === 0 && (
+              <p className="m-0 text-muted">
+                {filtered ? t("continuita.missing.noneFiltered") : t("continuita.missing.none")}
+              </p>
+            )}
             {groupBySeverity(issues).map((g) => (
               <div key={g.severity} className="flex flex-col">
                 <h4 className="label m-0 mt-2 flex items-baseline gap-2">
@@ -112,14 +146,18 @@ export function ContinuityPage({ search }: { search: ContinuitySearch }) {
   );
 }
 
-function SummaryBlock({ s,blocked }: { s: Summary;blocked:boolean }) {
+function SummaryBlock({ s, blocked }: { s: Summary; blocked: boolean }) {
   const t = useT();
-  const cells: { label: string; value: number|string; warn: boolean }[] = [
+  const cells: { label: string; value: number | string; warn: boolean }[] = [
     { label: t("continuita.summary.issues"), value: s.issues, warn: s.high > 0 },
     { label: t("continuita.summary.high"), value: s.high, warn: s.high > 0 },
     { label: t("continuita.summary.criticalFunctions"), value: s.critical_functions, warn: false },
     { label: t("continuita.summary.biaApproved"), value: s.bia_approved, warn: false },
-    { label: t("continuita.summary.biaMissing"), value: blocked?"—":s.bia_missing, warn: blocked||s.bia_missing > 0 },
+    {
+      label: t("continuita.summary.biaMissing"),
+      value: blocked ? "—" : s.bia_missing,
+      warn: blocked || s.bia_missing > 0,
+    },
     { label: t("continuita.summary.testsDue"), value: s.tests_due, warn: s.tests_due > 0 },
     { label: t("continuita.summary.plansMissing"), value: s.plans_missing, warn: s.plans_missing > 0 },
   ];

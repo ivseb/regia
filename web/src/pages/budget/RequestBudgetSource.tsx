@@ -45,13 +45,25 @@ function OneBudget({ b, cur, canWrite }: { b: Budget; cur: string; canWrite: boo
   return (
     <div className="flex flex-col gap-2 border-l-2 border-hair pl-3" data-budget={b.id}>
       <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-[13px]">
-        <span className="font-semibold">{t("budget.reqlink.budget", { year: b.fiscal_year, version: versionLabel(b.version, b.kind) })}</span>
-        <span className="text-muted" data-status={b.status}>· {statusLabel(b.status)}</span>
+        <span className="font-semibold">
+          {t("budget.reqlink.budget", { year: b.fiscal_year, version: versionLabel(b.version, b.kind) })}
+        </span>
+        <span className="text-muted" data-status={b.status}>
+          · {statusLabel(b.status)}
+        </span>
         <Link to="/finanza" search={{ richiesta: b.element_key }} className="ml-auto text-[12px] text-accent underline">
           {t("budget.reqlink.open")}
         </Link>
       </p>
-      {d.data && <BudgetSource cur={cur} canWrite={canWrite} kind={b.kind} budget={{ id: b.id, status: b.status }} lines={lines} />}
+      {d.data && (
+        <BudgetSource
+          cur={cur}
+          canWrite={canWrite}
+          kind={b.kind}
+          budget={{ id: b.id, status: b.status }}
+          lines={lines}
+        />
+      )}
       <ErrorNote error={d.error} />
     </div>
   );

@@ -45,7 +45,12 @@ export function FinestraEPiano({ c, refKey }: { c: ChangeView; refKey: string })
       {!c.rollback && <p className="m-0 text-[13px] text-muted">{t("change.plan.noRollback")}</p>}
       {c.can_edit_plan ? (
         !open ? (
-          <button type="button" className="btn self-start touch-44" onClick={() => setOpen(true)} data-testid="compila-finestra">
+          <button
+            type="button"
+            className="btn self-start touch-44"
+            onClick={() => setOpen(true)}
+            data-testid="compila-finestra"
+          >
             {filled ? t("change.plan.edit") : t("change.plan.fill")}
           </button>
         ) : (
@@ -61,22 +66,49 @@ export function FinestraEPiano({ c, refKey }: { c: ChangeView; refKey: string })
             <div className="flex flex-wrap gap-3">
               <label className="flex min-w-[210px] flex-col gap-1">
                 <span className="label">{t("change.plan.start")}</span>
-                <input className="field" type="datetime-local" required value={start} onChange={(e) => setStart(e.target.value)} data-testid="finestra-inizio" />
+                <input
+                  className="field"
+                  type="datetime-local"
+                  required
+                  value={start}
+                  onChange={(e) => setStart(e.target.value)}
+                  data-testid="finestra-inizio"
+                />
               </label>
               <label className="flex min-w-[210px] flex-col gap-1">
                 <span className="label">{t("change.plan.end")}</span>
-                <input className="field" type="datetime-local" required value={end} onChange={(e) => setEnd(e.target.value)} data-testid="finestra-fine" />
+                <input
+                  className="field"
+                  type="datetime-local"
+                  required
+                  value={end}
+                  onChange={(e) => setEnd(e.target.value)}
+                  data-testid="finestra-fine"
+                />
               </label>
             </div>
             <label className="flex max-w-3xl flex-col gap-1">
               <span className="label">{t("change.plan.rollback")}</span>
-              <textarea className="field min-h-[72px]" required maxLength={4000} value={rollback} onChange={(e) => setRollback(e.target.value)} data-testid="finestra-rollback" />
+              <textarea
+                className="field min-h-[72px]"
+                required
+                maxLength={4000}
+                value={rollback}
+                onChange={(e) => setRollback(e.target.value)}
+                data-testid="finestra-rollback"
+              />
             </label>
             <div className="flex flex-wrap gap-2">
-              <button className="btn btn-primary touch-44" disabled={save.isPending || !start || !end || !rollback.trim()} data-testid="salva-finestra">
+              <button
+                className="btn btn-primary touch-44"
+                disabled={save.isPending || !start || !end || !rollback.trim()}
+                data-testid="salva-finestra"
+              >
                 {t("change.plan.save")}
               </button>
-              <button type="button" className="btn touch-44" onClick={() => setOpen(false)}>{t("change.plan.cancel")}</button>
+              <button type="button" className="btn touch-44" onClick={() => setOpen(false)}>
+                {t("change.plan.cancel")}
+              </button>
             </div>
             <ErrorNote error={save.error} />
           </form>

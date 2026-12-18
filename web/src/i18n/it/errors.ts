@@ -70,7 +70,8 @@ export default {
   "errors.notification.not_found": "Notifica inesistente.",
   "errors.api_token.not_found": "Token inesistente.",
   "errors.page.locked": "La pagina è in modifica da un'altra persona.",
-  "errors.page.stale": "La pagina è stata salvata da qualcun altro nel frattempo: il tuo testo resta nella bozza locale, ricarica e riapplica le modifiche.",
+  "errors.page.stale":
+    "La pagina è stata salvata da qualcun altro nel frattempo: il tuo testo resta nella bozza locale, ricarica e riapplica le modifiche.",
 
   "errors.attachment.missing": "Manca il file.",
   "errors.attachment.missing_file": "File non disponibile.",

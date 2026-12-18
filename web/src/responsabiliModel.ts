@@ -3,15 +3,42 @@
 import type { Me } from "./api";
 
 export type ConfigArea =
-  | "processes" | "reviews" | "requirements" | "devsecops" | "approvals" | "portal" | "governance" | "organization"
+  | "processes"
+  | "reviews"
+  | "requirements"
+  | "devsecops"
+  | "approvals"
+  | "portal"
+  | "governance"
+  | "organization"
   // Verifica di usabilità (F23): conformità, rischi, continuità e documenti (aree intere).
-  | "compliance" | "risks" | "continuity" | "documents";
-export type ConfigKind = "process" | "review_template" | "review_type" | "requirements_catalog" | "approval_policy" | "portal_entry" | "governance_body";
+  | "compliance"
+  | "risks"
+  | "continuity"
+  | "documents";
+export type ConfigKind =
+  | "process"
+  | "review_template"
+  | "review_type"
+  | "requirements_catalog"
+  | "approval_policy"
+  | "portal_entry"
+  | "governance_body";
 
 /** Le aree nell'ordine in cui si mostrano. */
 export const CONFIG_AREAS: ConfigArea[] = [
-  "processes", "reviews", "requirements", "devsecops", "approvals", "portal", "governance", "organization",
-  "compliance", "risks", "continuity", "documents",
+  "processes",
+  "reviews",
+  "requirements",
+  "devsecops",
+  "approvals",
+  "portal",
+  "governance",
+  "organization",
+  "compliance",
+  "risks",
+  "continuity",
+  "documents",
 ];
 /** Tipi di oggetto per area (DevSecOps: solo l'area intera). */
 export const AREA_KINDS: Record<ConfigArea, ConfigKind[]> = {
@@ -53,7 +80,12 @@ export type ConfigOwner = {
 };
 
 /** Chi gestisce un oggetto: i suoi responsabili e quelli dell'area intera. */
-export function ownersOf(items: ConfigOwner[] | undefined, area: ConfigArea, kind: ConfigKind, key: string): ConfigOwner[] {
+export function ownersOf(
+  items: ConfigOwner[] | undefined,
+  area: ConfigArea,
+  kind: ConfigKind,
+  key: string,
+): ConfigOwner[] {
   return (items ?? []).filter((o) => o.area === area && (o.kind === "" || (o.kind === kind && o.key === key)));
 }
 
@@ -78,7 +110,8 @@ export function managesAll(me: Me | undefined | null, area: ConfigArea): boolean
   const t = me?.active_tenant;
   if (!t) return false;
   const perms = t.permissions;
-  if (perms.includes("*") || perms.includes("tenant.admin") || (AREA_PERM[area] && perms.includes(AREA_PERM[area]))) return true;
+  if (perms.includes("*") || perms.includes("tenant.admin") || (AREA_PERM[area] && perms.includes(AREA_PERM[area])))
+    return true;
   return (t.config ?? []).some((a) => a.area === area && a.all);
 }
 

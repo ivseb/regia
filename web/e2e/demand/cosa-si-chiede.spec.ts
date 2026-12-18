@@ -9,7 +9,10 @@ import { budgetApprovato } from "../budget";
 type Detail = { element: { version: number }; approvals: { steps: { id: string; can_decide: boolean }[] }[] };
 
 async function foto(page: Page, nome: string) {
-  for (const [w, h, tag] of [[1440, 1000, "1440"], [375, 900, "375"]] as const) {
+  for (const [w, h, tag] of [
+    [1440, 1000, "1440"],
+    [375, 900, "375"],
+  ] as const) {
     await page.setViewportSize({ width: w, height: h });
     await expectNoHorizontalScroll(page);
     await page.screenshot({ path: test.info().outputPath(`${nome}-${tag}.png`), fullPage: true });
@@ -17,19 +20,31 @@ async function foto(page: Page, nome: string) {
   await page.setViewportSize({ width: 1400, height: 900 });
 }
 
-test("cosa si chiede: documento impaginato, modifica sul posto, campo non doppio e riquadro nel progetto", async ({ page, playwright, baseURL }) => {
+test("cosa si chiede: documento impaginato, modifica sul posto, campo non doppio e riquadro nel progetto", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const admin = (await apiAs(playwright, baseURL!, "admin")).req;
   const sfx = uniq("x").split(" ")[1];
   const obiettivi = { key: `obiettivi_${sfx}`, name: `Obiettivi ${sfx}` };
   const requisiti = { key: `requisiti_${sfx}`, name: `Requisiti ${sfx}` };
   for (const f of [obiettivi, requisiti]) {
-    await call(admin, "POST", "/api/v1/fields", { key: f.key, name: f.name, data_type: "text", settings: { markdown: true } });
+    await call(admin, "POST", "/api/v1/fields", {
+      key: f.key,
+      name: f.name,
+      data_type: "text",
+      settings: { markdown: true },
+    });
     await call(admin, "PUT", `/api/v1/fields/${f.key}/types/business_request`, {});
   }
   try {
     const titolo = uniq("Archivio unico delle delibere");
     const { id, key } = await newRequest(admin, titolo, {
-      extra: { description: "## Contesto\n\nOggi le delibere stanno in **tre cartelle** diverse.\n\n- una per anno\n- una per ufficio" },
+      extra: {
+        description:
+          "## Contesto\n\nOggi le delibere stanno in **tre cartelle** diverse.\n\n- una per anno\n- una per ufficio",
+      },
       fields: { [obiettivi.key]: "### Risultati attesi\n\nUn solo posto dove cercare." },
     });
 
@@ -55,7 +70,9 @@ test("cosa si chiede: documento impaginato, modifica sul posto, campo non doppio
 
     // Modifica sul posto: una sezione vuota si compila…
     await box.getByRole("button", { name: `Aggiungi «${requisiti.name}»` }).click();
-    await box.getByRole("textbox", { name: requisiti.name }).fill("- Accesso con le credenziali dell'ente\n- Ricerca per numero di delibera");
+    await box
+      .getByRole("textbox", { name: requisiti.name })
+      .fill("- Accesso con le credenziali dell'ente\n- Ricerca per numero di delibera");
     await box.getByRole("button", { name: "Salva" }).click();
     await expect(box.getByText("Ricerca per numero di delibera")).toBeVisible();
     await expect(box.getByRole("listitem")).toHaveCount(4);
@@ -65,7 +82,11 @@ test("cosa si chiede: documento impaginato, modifica sul posto, campo non doppio
     await box.getByRole("button", { name: "Salva" }).click();
     await expect(box.getByText("per tutti gli uffici")).toBeVisible();
     await expect
-      .poll(async () => (await call<{ element: { fields: Record<string, unknown> } }>(admin, "GET", `/api/v1/elements/${key}`)).element.fields[obiettivi.key])
+      .poll(
+        async () =>
+          (await call<{ element: { fields: Record<string, unknown> } }>(admin, "GET", `/api/v1/elements/${key}`))
+            .element.fields[obiettivi.key],
+      )
       .toBe("Un solo posto dove cercare, per tutti gli uffici.");
 
     // Il pannello «Campi» non ripete i campi che stanno nel riquadro.
@@ -82,24 +103,36 @@ test("cosa si chiede: documento impaginato, modifica sul posto, campo non doppio
     // Il progetto nasce dopo l'approvazione: la richiesta fa il suo percorso (via API), poi si crea il progetto.
     const dm = await apiAs(playwright, baseURL!, "dm");
     await advance(dm.req, id, "Triage", "Valutazione");
-    await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, { estimate_low_cents: 2_000_000, estimate_high_cents: 3_000_000 });
+    await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, {
+      estimate_low_cents: 2_000_000,
+      estimate_high_cents: 3_000_000,
+    });
     await advance(dm.req, id, "Prioritizzazione");
     await budgetApprovato(playwright, baseURL!, key);
     const el = await call<Detail>(dm.req, "GET", `/api/v1/elements/${id}`);
-    await call(dm.req, "PATCH", `/api/v1/elements/${id}`, { version: el.element.version, fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" } });
+    await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
+      version: el.element.version,
+      fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
+    });
     await advance(dm.req, id, "Approvazione");
     const deciders: APIRequestContext[] = [];
     for (const who of ["sponsor", "pmo", "admin"]) deciders.push((await apiAs(playwright, baseURL!, who)).req);
     for (let round = 0; round < 4; round++) {
       for (const u of deciders) {
         const d = await call<Detail>(u, "GET", `/api/v1/elements/${id}`);
-        for (const st of d.approvals[0]?.steps ?? []) if (st.can_decide) await call(u, "POST", `/api/v1/approvals/steps/${st.id}/decision`, { decision: "approved" });
+        for (const st of d.approvals[0]?.steps ?? [])
+          if (st.can_decide)
+            await call(u, "POST", `/api/v1/approvals/steps/${st.id}/decision`, { decision: "approved" });
       }
     }
-    let pj = (await call<{ items: { key: string; title: string }[] }>(admin, "GET", "/api/v1/projects")).items.find((p) => p.title === titolo);
+    let pj = (await call<{ items: { key: string; title: string }[] }>(admin, "GET", "/api/v1/projects")).items.find(
+      (p) => p.title === titolo,
+    );
     if (!pj) {
       await call(admin, "POST", `/api/v1/demand/requests/${key}/project`, {});
-      pj = (await call<{ items: { key: string; title: string }[] }>(admin, "GET", "/api/v1/projects")).items.find((p) => p.title === titolo);
+      pj = (await call<{ items: { key: string; title: string }[] }>(admin, "GET", "/api/v1/projects")).items.find(
+        (p) => p.title === titolo,
+      );
     }
     expect(pj, "progetto della richiesta").toBeTruthy();
     // Il progetto riporta cosa si chiede, in sola lettura.

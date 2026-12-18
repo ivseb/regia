@@ -8,7 +8,8 @@ export default {
   "sicurezza.title": "Security tests",
   "sicurezza.nav.menu": "Security tests",
   "sicurezza.config.nav": "Security tests",
-  "sicurezza.intro": "Penetration tests, DAST, code reviews and audits: request them, prepare them, record the findings, and a concluded test closes in one go the requirements it covers.",
+  "sicurezza.intro":
+    "Penetration tests, DAST, code reviews and audits: request them, prepare them, record the findings, and a concluded test closes in one go the requirements it covers.",
   "sicurezza.all": "All",
   "sicurezza.save": "Save",
   "sicurezza.summary": "The test",
@@ -60,7 +61,8 @@ export default {
   "sicurezza.new.submit": "Request the test",
 
   "sicurezza.due": "Due dates",
-  "sicurezza.due.intro": "Each application has a maximum time between one test and the next, according to its criticality. Here you see the overdue tests and those coming up.",
+  "sicurezza.due.intro":
+    "Each application has a maximum time between one test and the next, according to its criticality. Here you see the overdue tests and those coming up.",
   "sicurezza.due.none": "No test due.",
   "sicurezza.due.scaduto": "Overdue since {date}",
   "sicurezza.due.in_scadenza": "Due on {date}, in {days} days",
@@ -79,7 +81,8 @@ export default {
 
   "sicurezza.findings": "Findings",
   "sicurezza.findings.none": "No findings recorded.",
-  "sicurezza.findings.intro": "Record several findings at once. List the requirements the finding contradicts: they stay open while the finding is open.",
+  "sicurezza.findings.intro":
+    "Record several findings at once. List the requirements the finding contradicts: they stay open while the finding is open.",
   "sicurezza.findings.title": "Title",
   "sicurezza.findings.severity": "Severity",
   "sicurezza.findings.requirements": "Requirements contradicted",
@@ -89,7 +92,8 @@ export default {
   "sicurezza.findings.closed": "closed",
 
   "sicurezza.verify": "Verify the covered requirements",
-  "sicurezza.verify.intro": "A concluded test without a negative outcome can close the requirements it covers in one go. Look at the preview first: it writes nothing.",
+  "sicurezza.verify.intro":
+    "A concluded test without a negative outcome can close the requirements it covers in one go. Look at the preview first: it writes nothing.",
   "sicurezza.verify.methods": "Requirements with verification method",
   "sicurezza.verify.preview": "Preview",
   "sicurezza.verify.run": "Verify {n} requirements",
@@ -100,7 +104,8 @@ export default {
 
   "sicurezza.config.path": "settings / devsecops",
   "sicurezza.config.title": "Security tests",
-  "sicurezza.config.intro": "How often a test is repeated, how early to warn, and which items start the preparation checklist.",
+  "sicurezza.config.intro":
+    "How often a test is repeated, how early to warn, and which items start the preparation checklist.",
   "sicurezza.config.cadence": "Cadence",
   "sicurezza.config.cadenceIntro": "Months between one test and the next, by test kind and application criticality.",
   "sicurezza.config.monthsHint": "Zero means no due date for that combination.",

@@ -8,7 +8,15 @@ import { fieldsApi } from "../fieldsApi";
 import { OwnerLine } from "./ResponsabiliUi";
 import { AzioneLink } from "./AzioniPronteLink";
 import { UltimeModifiche } from "../casa/UltimeModifiche";
-import { api, type ReviewConfig as Config, type ReviewOutcome, type ReviewOutputField, type ReviewScope, type ReviewTeam, type ReviewType } from "../api";
+import {
+  api,
+  type ReviewConfig as Config,
+  type ReviewOutcome,
+  type ReviewOutputField,
+  type ReviewScope,
+  type ReviewTeam,
+  type ReviewType,
+} from "../api";
 import { keyFrom } from "./processEditor/model";
 import { ruleSentence, type RuleRefs } from "./processEditor/RuleSentence";
 import { PageHeader } from "../shell";
@@ -40,7 +48,13 @@ export function ReviewConfigPage({ tab, template }: { tab: ReviewConfigTab; temp
         title={t("configurazione.review.valutazioni")}
         actions={
           <>
-            {cfg.data?.templates.some((x) => x.can_edit) && <AzioneLink nome="domanda" oggetto={tab === "modelli" ? template : undefined} className="btn no-underline" />}
+            {cfg.data?.templates.some((x) => x.can_edit) && (
+              <AzioneLink
+                nome="domanda"
+                oggetto={tab === "modelli" ? template : undefined}
+                className="btn no-underline"
+              />
+            )}
             <Link to="/configurazione/coinvolgi" className="btn no-underline">
               {t("configurazione.coinvolgi.button")}
             </Link>
@@ -51,7 +65,11 @@ export function ReviewConfigPage({ tab, template }: { tab: ReviewConfigTab; temp
         }
       />
       <TabRail>
-        <div role="tablist" aria-label={t("configurazione.common.sezioni")} className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7">
+        <div
+          role="tablist"
+          aria-label={t("configurazione.common.sezioni")}
+          className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7"
+        >
           {tabs.map(([k, l]) => (
             <Link
               key={k}
@@ -82,7 +100,15 @@ function ReviewRecent({ cfg, tab, template }: { cfg: Config; tab: ReviewConfigTa
   if (tab === "modelli") {
     const key = template ?? cfg.templates[0]?.key;
     const can = cfg.templates.find((x) => x.key === key)?.can_edit ?? cfg.can_edit;
-    return <UltimeModifiche className="mt-8" area="reviews" kind={key ? "review_template" : undefined} objectKey={key} enabled={can} />;
+    return (
+      <UltimeModifiche
+        className="mt-8"
+        area="reviews"
+        kind={key ? "review_template" : undefined}
+        objectKey={key}
+        enabled={can}
+      />
+    );
   }
   return <UltimeModifiche className="mt-8" area="reviews" enabled={cfg.can_edit} />;
 }
@@ -101,9 +127,7 @@ function Teams({ cfg }: { cfg: Config }) {
   const [editing, setEditing] = useState<string | null>(null);
   return (
     <div className="flex flex-col gap-4">
-      <p className="m-0 max-w-3xl text-[13px] text-muted">
-        {t("configurazione.review.ogniTeamEUn")}
-      </p>
+      <p className="m-0 max-w-3xl text-[13px] text-muted">{t("configurazione.review.ogniTeamEUn")}</p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[720px] border-collapse tabular">
           <thead>
@@ -137,8 +161,14 @@ function Teams({ cfg }: { cfg: Config }) {
                   </td>
                   <td className="px-3">{t.lead ?? <span className="text-muted">—</span>}</td>
                   <td className="px-3 text-right">{tr("configurazione.review.slaDays", { count: t.sla_days })}</td>
-                  <td className="px-3 text-right">{tr("configurazione.review.reminderDays", { count: t.reminder_days })}</td>
-                  <td className="px-3 text-right">{t.escalation_days ? tr("configurazione.review.escalationAfter", { count: t.escalation_days }) : "—"}</td>
+                  <td className="px-3 text-right">
+                    {tr("configurazione.review.reminderDays", { count: t.reminder_days })}
+                  </td>
+                  <td className="px-3 text-right">
+                    {t.escalation_days
+                      ? tr("configurazione.review.escalationAfter", { count: t.escalation_days })
+                      : "—"}
+                  </td>
                   <td className="pl-3 text-right">
                     {cfg.can_edit && (
                       <button className="text-[12.5px] text-accent underline" onClick={() => setEditing(t.id)}>
@@ -184,7 +214,13 @@ function TeamForm({ cfg, team, onDone }: { cfg: Config; team?: ReviewTeam; onDon
     },
   });
   const num = (k: "sla_days" | "reminder_days" | "escalation_days") => (
-    <input type="number" min={0} className="field tabular" value={f[k]} onChange={(e) => setF({ ...f, [k]: Number(e.target.value) })} />
+    <input
+      type="number"
+      min={0}
+      className="field tabular"
+      value={f[k]}
+      onChange={(e) => setF({ ...f, [k]: Number(e.target.value) })}
+    />
   );
   return (
     <form
@@ -197,7 +233,13 @@ function TeamForm({ cfg, team, onDone }: { cfg: Config; team?: ReviewTeam; onDon
       {!team && (
         <label className="flex flex-col gap-1">
           <span className="label">{t("configurazione.common.chiave")}</span>
-          <input className="field font-mono" value={f.key} onChange={(e) => setF({ ...f, key: e.target.value })} placeholder={t("configurazione.review.esLegale")} required />
+          <input
+            className="field font-mono"
+            value={f.key}
+            onChange={(e) => setF({ ...f, key: e.target.value })}
+            placeholder={t("configurazione.review.esLegale")}
+            required
+          />
         </label>
       )}
       <label className="flex flex-col gap-1">
@@ -210,7 +252,12 @@ function TeamForm({ cfg, team, onDone }: { cfg: Config; team?: ReviewTeam; onDon
       </label>
       <label className="flex flex-col gap-1">
         <span className="label">{t("configurazione.review.gruppoDellePersone")}</span>
-        <Select className="field" value={f.group_id} onChange={(e) => setF({ ...f, group_id: e.target.value })} required>
+        <Select
+          className="field"
+          value={f.group_id}
+          onChange={(e) => setF({ ...f, group_id: e.target.value })}
+          required
+        >
           <option value="">{t("configurazione.review.scegli")}</option>
           {cfg.groups.map((g) => (
             <option key={g.id} value={g.id}>
@@ -221,7 +268,13 @@ function TeamForm({ cfg, team, onDone }: { cfg: Config; team?: ReviewTeam; onDon
       </label>
       <label className="flex flex-col gap-1">
         <span className="label">{t("configurazione.review.responsabileEscalation")}</span>
-        <EntitySelect kind="member" noneLabel={t("configurazione.review.nessuno")} className="field" value={f.lead_id} onChange={(v) => setF({ ...f, lead_id: v })} />
+        <EntitySelect
+          kind="member"
+          noneLabel={t("configurazione.review.nessuno")}
+          className="field"
+          value={f.lead_id}
+          onChange={(v) => setF({ ...f, lead_id: v })}
+        />
       </label>
       <label className="flex flex-col gap-1">
         <span className="label">{t("configurazione.review.slaGiorniLavorativi")}</span>
@@ -237,7 +290,8 @@ function TeamForm({ cfg, team, onDone }: { cfg: Config; team?: ReviewTeam; onDon
       </label>
       {team && (
         <label className="flex items-center gap-2 self-end pb-2">
-          <input type="checkbox" checked={f.archived} onChange={(e) => setF({ ...f, archived: e.target.checked })} /> {t("configurazione.review.archiviatoCap")}
+          <input type="checkbox" checked={f.archived} onChange={(e) => setF({ ...f, archived: e.target.checked })} />{" "}
+          {t("configurazione.review.archiviatoCap")}
         </label>
       )}
       <div className="flex gap-2 sm:col-span-2">
@@ -271,11 +325,19 @@ function Types({ cfg }: { cfg: Config }) {
   return (
     <div className="flex flex-col gap-4">
       <p className="m-0 max-w-3xl text-[13px] text-muted">
-        <Trans k="configurazione.regole.tipiIntro" slots={{ link: <Link to="/processi">{t("configurazione.review.processi")}</Link> }} />
+        <Trans
+          k="configurazione.regole.tipiIntro"
+          slots={{ link: <Link to="/processi">{t("configurazione.review.processi")}</Link> }}
+        />
       </p>
       {(unlinked.length > 0 || unlinkedOnly) && (
         <label className="flex min-h-11 items-center gap-2 text-[13px]">
-          <input type="checkbox" checked={unlinkedOnly} disabled={editing !== null} onChange={(e) => setUnlinkedOnly(e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={unlinkedOnly}
+            disabled={editing !== null}
+            onChange={(e) => setUnlinkedOnly(e.target.checked)}
+          />
           {t("configurazione.review.unlinkedOnly", { n: unlinked.length })}
         </label>
       )}
@@ -288,11 +350,17 @@ function Types({ cfg }: { cfg: Config }) {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-col gap-1">
                   <span>
-                    <span className="text-[15px] font-semibold">{t.name}</span> <span className="font-mono text-[12px] text-muted">{t.key}</span>
+                    <span className="text-[15px] font-semibold">{t.name}</span>{" "}
+                    <span className="font-mono text-[12px] text-muted">{t.key}</span>
                     {t.archived && <span className="text-muted"> {tr("configurazione.review.archiviato")}</span>}
                   </span>
                   {t.description && <span className="text-[13px] text-muted">{t.description}</span>}
-                  <OwnerLine area="reviews" kind="review_type" objectKey={t.key} readOnly={!(t.can_edit ?? cfg.can_edit)} />
+                  <OwnerLine
+                    area="reviews"
+                    kind="review_type"
+                    objectKey={t.key}
+                    readOnly={!(t.can_edit ?? cfg.can_edit)}
+                  />
                   <span className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
                     <span>{tr("configurazione.review.teamNamed", { name: t.team })}</span>
                     <span>{scopeLabel(t.scope)}</span>
@@ -303,17 +371,31 @@ function Types({ cfg }: { cfg: Config }) {
                       </Link>
                       {t.template_version ? ` v${t.template_version}` : tr("configurazione.review.nonPubblicato")}
                     </span>
-                    <span>{t.mandatory ? tr("configurazione.common.obbligatoria") : tr("configurazione.review.facoltativa")}</span>
-                    <span>{tr("configurazione.review.decides", { who: t.deciders === "lead" ? tr("configurazione.review.ilResponsabile") : tr("configurazione.review.ilTeam") })}</span>
+                    <span>
+                      {t.mandatory ? tr("configurazione.common.obbligatoria") : tr("configurazione.review.facoltativa")}
+                    </span>
+                    <span>
+                      {tr("configurazione.review.decides", {
+                        who:
+                          t.deciders === "lead"
+                            ? tr("configurazione.review.ilResponsabile")
+                            : tr("configurazione.review.ilTeam"),
+                      })}
+                    </span>
                   </span>
                   {t.output_fields.length > 0 && (
                     <span className="text-[12.5px]" data-testid="scrive-sull-elemento">
-                      {tr("configurazione.reviewUscite.riepilogo", { fields: t.output_fields.map((o) => fieldName(o.field)).join(", ") })}
+                      {tr("configurazione.reviewUscite.riepilogo", {
+                        fields: t.output_fields.map((o) => fieldName(o.field)).join(", "),
+                      })}
                     </span>
                   )}
                   <WhenOpens type={t} cfg={cfg} />
                   <span className="text-[12.5px] text-muted">
-                    {tr("configurazione.review.outcomesFill", { outcomes: t.outcomes.map((o) => o.label).join(", "), roles: t.owner_roles.map((r) => ROLE_NAMES[r] ?? r).join(" → ") })}
+                    {tr("configurazione.review.outcomesFill", {
+                      outcomes: t.outcomes.map((o) => o.label).join(", "),
+                      roles: t.owner_roles.map((r) => ROLE_NAMES[r] ?? r).join(" → "),
+                    })}
                   </span>
                 </div>
                 {(t.can_edit ?? cfg.can_edit) && (
@@ -337,9 +419,15 @@ function Types({ cfg }: { cfg: Config }) {
 }
 
 const POLARITY: Record<string, string> = {
-  get positive() { return tr("configurazione.review.polarity.positive"); },
-  get conditional() { return tr("configurazione.review.polarity.conditional"); },
-  get negative() { return tr("configurazione.review.polarity.negative"); },
+  get positive() {
+    return tr("configurazione.review.polarity.positive");
+  },
+  get conditional() {
+    return tr("configurazione.review.polarity.conditional");
+  },
+  get negative() {
+    return tr("configurazione.review.polarity.negative");
+  },
 };
 
 /** Ambito del tipo in parole: per richiesta, per applicazione (impatto), per progetto, per work package. */
@@ -363,7 +451,11 @@ function WhenOpens({ type, cfg }: { type: ReviewType; cfg: Config }) {
   const [adding, setAdding] = useState(false);
   const [process, setProcess] = useState("");
   const mine = (cfg.triggers ?? []).filter((x) => x.review_type === type.key);
-  const refs: RuleRefs = { reviewTypes: cfg.types.map((x) => ({ key: x.key, name: x.name, scope: x.scope })), catalogs: [], loaded: true };
+  const refs: RuleRefs = {
+    reviewTypes: cfg.types.map((x) => ({ key: x.key, name: x.name, scope: x.scope })),
+    catalogs: [],
+    loaded: true,
+  };
   const procs = useQuery({ queryKey: ["processes"], queryFn: api.processes, enabled: adding });
   // I tipi per progetto e work package si aprono dai processi del progetto, gli altri da quelli della richiesta.
   const onProject = type.scope === "project" || type.scope === "work_package";
@@ -378,9 +470,24 @@ function WhenOpens({ type, cfg }: { type: ReviewType; cfg: Config }) {
       ) : (
         <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
           {mine.map((x) => (
-            <li key={`${x.process_key}-${x.rule_key}`} className="flex flex-col gap-0.5" data-testid="quando-si-apre-regola">
-              <span>{ruleSentence(t, { on: x.on, when: x.when, actions: [{ kind: "open_review", ref: type.key, when: x.action_when }] }, refs)}</span>
-              <Link to="/processi/$key" params={{ key: x.process_key }} search={{ regola: x.rule_key }} className="inline-flex min-h-11 items-center self-start md:min-h-0">
+            <li
+              key={`${x.process_key}-${x.rule_key}`}
+              className="flex flex-col gap-0.5"
+              data-testid="quando-si-apre-regola"
+            >
+              <span>
+                {ruleSentence(
+                  t,
+                  { on: x.on, when: x.when, actions: [{ kind: "open_review", ref: type.key, when: x.action_when }] },
+                  refs,
+                )}
+              </span>
+              <Link
+                to="/processi/$key"
+                params={{ key: x.process_key }}
+                search={{ regola: x.rule_key }}
+                className="inline-flex min-h-11 items-center self-start md:min-h-0"
+              >
                 {x.process_name}: {t("configurazione.regole.apriLaRegola")}
               </Link>
             </li>
@@ -393,13 +500,22 @@ function WhenOpens({ type, cfg }: { type: ReviewType; cfg: Config }) {
         </button>
       )}
       {adding && (
-        <div className="flex flex-col gap-2 border-l-2 border-hair pl-3" role="group" aria-label={t("configurazione.regole.aggiungiRegola")}>
+        <div
+          className="flex flex-col gap-2 border-l-2 border-hair pl-3"
+          role="group"
+          aria-label={t("configurazione.regole.aggiungiRegola")}
+        >
           {procs.isPending ? null : choices.length === 0 ? (
             <span className="text-muted">{t("configurazione.regole.nessunProcesso")}</span>
           ) : (
             <>
               <span className="label">{t("configurazione.regole.inQualeProcesso")}</span>
-              <Select aria-label={t("configurazione.regole.inQualeProcesso")} className="field" value={chosen} onChange={(e) => setProcess(e.target.value)}>
+              <Select
+                aria-label={t("configurazione.regole.inQualeProcesso")}
+                className="field"
+                value={chosen}
+                onChange={(e) => setProcess(e.target.value)}
+              >
                 {choices.map((p) => (
                   <option key={p.key} value={p.key}>
                     {p.name}
@@ -407,7 +523,12 @@ function WhenOpens({ type, cfg }: { type: ReviewType; cfg: Config }) {
                 ))}
               </Select>
               <div className="flex flex-wrap gap-2">
-                <button className="btn btn-primary min-h-11 md:min-h-0" onClick={() => nav({ to: "/processi/$key", params: { key: chosen }, search: { nuova: `open_review:${type.key}` } })}>
+                <button
+                  className="btn btn-primary min-h-11 md:min-h-0"
+                  onClick={() =>
+                    nav({ to: "/processi/$key", params: { key: chosen }, search: { nuova: `open_review:${type.key}` } })
+                  }
+                >
                   {t("configurazione.regole.imposta")}
                 </button>
                 <button className="btn min-h-11 md:min-h-0" onClick={() => setAdding(false)}>
@@ -445,21 +566,41 @@ function OutcomeRows({ rows, onChange }: { rows: ReviewOutcome[]; onChange: (r: 
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0" data-testid="esiti">
         {rows.map((r, i) => (
           <li key={i} className="flex flex-wrap items-center gap-2">
-            <input className="field min-w-0 flex-[1_1_200px]" aria-label={t("casa.review.outcomeName", { n: i + 1 })} value={r.label} placeholder={t("casa.review.outcomeNamePh")} onChange={(e) => set(i, { label: e.target.value })} />
-            <Select className="field w-auto" aria-label={t("casa.review.outcomeEffect", { n: i + 1 })} value={r.polarity} onChange={(e) => set(i, { polarity: e.target.value as ReviewOutcome["polarity"] })}>
+            <input
+              className="field min-w-0 flex-[1_1_200px]"
+              aria-label={t("casa.review.outcomeName", { n: i + 1 })}
+              value={r.label}
+              placeholder={t("casa.review.outcomeNamePh")}
+              onChange={(e) => set(i, { label: e.target.value })}
+            />
+            <Select
+              className="field w-auto"
+              aria-label={t("casa.review.outcomeEffect", { n: i + 1 })}
+              value={r.polarity}
+              onChange={(e) => set(i, { polarity: e.target.value as ReviewOutcome["polarity"] })}
+            >
               {(["positive", "conditional", "negative"] as const).map((p) => (
                 <option key={p} value={p}>
                   {POLARITY[p]}
                 </option>
               ))}
             </Select>
-            <button type="button" className="text-[12px] text-muted underline hover:text-danger" disabled={rows.length <= 1} onClick={() => onChange(rows.filter((_, j) => j !== i))}>
+            <button
+              type="button"
+              className="text-[12px] text-muted underline hover:text-danger"
+              disabled={rows.length <= 1}
+              onClick={() => onChange(rows.filter((_, j) => j !== i))}
+            >
               {t("configurazione.common.togli")}
             </button>
           </li>
         ))}
       </ul>
-      <button type="button" className="self-start text-[12.5px] font-semibold text-accent hover:underline" onClick={() => onChange([...rows, { key: "", label: "", polarity: "positive" }])}>
+      <button
+        type="button"
+        className="self-start text-[12.5px] font-semibold text-accent hover:underline"
+        onClick={() => onChange([...rows, { key: "", label: "", polarity: "positive" }])}
+      >
         {t("casa.review.addOutcome")}
       </button>
     </fieldset>
@@ -485,7 +626,12 @@ function RoleRows({ rows, onChange }: { rows: string[]; onChange: (r: string[]) 
         {rows.map((r, i) => (
           <li key={i} className="flex flex-wrap items-center gap-2">
             <span className="w-5 text-right font-mono text-[12px] text-muted">{i + 1}</span>
-            <Select className="field w-auto min-w-48" aria-label={t("casa.review.roleN", { n: i + 1 })} value={r} onChange={(e) => onChange(rows.map((x, j) => (j === i ? e.target.value : x)))}>
+            <Select
+              className="field w-auto min-w-48"
+              aria-label={t("casa.review.roleN", { n: i + 1 })}
+              value={r}
+              onChange={(e) => onChange(rows.map((x, j) => (j === i ? e.target.value : x)))}
+            >
               {!known.some(([k]) => k === r) && <option value={r}>{r}</option>}
               {known.map(([k, name]) => (
                 <option key={k} value={k}>
@@ -493,19 +639,39 @@ function RoleRows({ rows, onChange }: { rows: string[]; onChange: (r: string[]) 
                 </option>
               ))}
             </Select>
-            <button type="button" className="btn px-2 py-0.5" disabled={i === 0} aria-label={t("casa.review.roleUp", { n: i + 1 })} onClick={() => move(i, -1)}>
+            <button
+              type="button"
+              className="btn px-2 py-0.5"
+              disabled={i === 0}
+              aria-label={t("casa.review.roleUp", { n: i + 1 })}
+              onClick={() => move(i, -1)}
+            >
               ↑
             </button>
-            <button type="button" className="btn px-2 py-0.5" disabled={i === rows.length - 1} aria-label={t("casa.review.roleDown", { n: i + 1 })} onClick={() => move(i, 1)}>
+            <button
+              type="button"
+              className="btn px-2 py-0.5"
+              disabled={i === rows.length - 1}
+              aria-label={t("casa.review.roleDown", { n: i + 1 })}
+              onClick={() => move(i, 1)}
+            >
               ↓
             </button>
-            <button type="button" className="text-[12px] text-muted underline hover:text-danger" onClick={() => onChange(rows.filter((_, j) => j !== i))}>
+            <button
+              type="button"
+              className="text-[12px] text-muted underline hover:text-danger"
+              onClick={() => onChange(rows.filter((_, j) => j !== i))}
+            >
               {t("configurazione.common.togli")}
             </button>
           </li>
         ))}
       </ul>
-      <button type="button" className="self-start text-[12.5px] font-semibold text-accent hover:underline" onClick={() => onChange([...rows, known.find(([k]) => !rows.includes(k))?.[0] ?? ""])}>
+      <button
+        type="button"
+        className="self-start text-[12.5px] font-semibold text-accent hover:underline"
+        onClick={() => onChange([...rows, known.find(([k]) => !rows.includes(k))?.[0] ?? ""])}
+      >
         {t("casa.review.addRole")}
       </button>
     </fieldset>
@@ -556,7 +722,13 @@ function TypeForm({ cfg, type, onDone }: { cfg: Config; type?: ReviewType; onDon
       {!type && (
         <label className="flex flex-col gap-1">
           <span className="label">{t("configurazione.common.chiave")}</span>
-          <input className="field font-mono" value={f.key} onChange={(e) => setF({ ...f, key: e.target.value })} placeholder={t("configurazione.review.esParereLegale")} required />
+          <input
+            className="field font-mono"
+            value={f.key}
+            onChange={(e) => setF({ ...f, key: e.target.value })}
+            placeholder={t("configurazione.review.esParereLegale")}
+            required
+          />
         </label>
       )}
       <label className="flex flex-col gap-1">
@@ -571,26 +743,40 @@ function TypeForm({ cfg, type, onDone }: { cfg: Config; type?: ReviewType; onDon
         <span className="label">{t("configurazione.common.team")}</span>
         <Select className="field" value={f.team_id} onChange={(e) => setF({ ...f, team_id: e.target.value })} required>
           <option value="">{t("configurazione.review.scegli")}</option>
-          {cfg.teams.filter((t) => !t.archived || t.id === f.team_id).map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
-            </option>
-          ))}
+          {cfg.teams
+            .filter((t) => !t.archived || t.id === f.team_id)
+            .map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
         </Select>
       </label>
       <label className="flex flex-col gap-1">
         <span className="label">{t("configurazione.review.ambito")}</span>
-        <Select className="field" value={f.scope} onChange={(e) => setF({ ...f, scope: e.target.value as ReviewScope })} aria-describedby="ambito-hint">
+        <Select
+          className="field"
+          value={f.scope}
+          onChange={(e) => setF({ ...f, scope: e.target.value as ReviewScope })}
+          aria-describedby="ambito-hint"
+        >
           <option value="request">{t("configurazione.review.interaRichiesta")}</option>
           <option value="impact">{t("configurazione.review.ogniApplicazioneImpatto")}</option>
           <option value="project">{t("valutazioni.progetto.config.interoProgetto")}</option>
           <option value="work_package">{t("valutazioni.progetto.config.ogniWp")}</option>
         </Select>
-        <span id="ambito-hint" className="text-[12px] text-muted">{t("valutazioni.progetto.config.ambitoHint")}</span>
+        <span id="ambito-hint" className="text-[12px] text-muted">
+          {t("valutazioni.progetto.config.ambitoHint")}
+        </span>
       </label>
       <label className="flex flex-col gap-1">
         <span className="label">{t("configurazione.review.modelloDiQuestionario")}</span>
-        <Select className="field" value={f.template_key} onChange={(e) => setF({ ...f, template_key: e.target.value })} required>
+        <Select
+          className="field"
+          value={f.template_key}
+          onChange={(e) => setF({ ...f, template_key: e.target.value })}
+          required
+        >
           <option value="">{t("configurazione.review.scegli")}</option>
           {cfg.templates.map((t) => (
             <option key={t.key} value={t.key}>
@@ -601,22 +787,34 @@ function TypeForm({ cfg, type, onDone }: { cfg: Config; type?: ReviewType; onDon
       </label>
       <label className="flex flex-col gap-1">
         <span className="label">{t("configurazione.review.chiDecideLEsito")}</span>
-        <Select className="field" value={f.deciders} onChange={(e) => setF({ ...f, deciders: e.target.value as "team" | "lead" })}>
+        <Select
+          className="field"
+          value={f.deciders}
+          onChange={(e) => setF({ ...f, deciders: e.target.value as "team" | "lead" })}
+        >
           <option value="team">{t("configurazione.review.iMembriDelTeam")}</option>
           <option value="lead">{t("configurazione.review.soloIlResponsabileDel")}</option>
         </Select>
       </label>
       <label className="flex items-center gap-2">
-        <input type="checkbox" checked={f.mandatory} onChange={(e) => setF({ ...f, mandatory: e.target.checked })} /> {t("configurazione.review.mandatoryBlocks")}
+        <input type="checkbox" checked={f.mandatory} onChange={(e) => setF({ ...f, mandatory: e.target.checked })} />{" "}
+        {t("configurazione.review.mandatoryBlocks")}
       </label>
       {type && (
         <label className="flex items-center gap-2">
-          <input type="checkbox" checked={f.archived} onChange={(e) => setF({ ...f, archived: e.target.checked })} /> {t("configurazione.review.archiviatoCap")}
+          <input type="checkbox" checked={f.archived} onChange={(e) => setF({ ...f, archived: e.target.checked })} />{" "}
+          {t("configurazione.review.archiviatoCap")}
         </label>
       )}
       <RoleRows rows={f.owner_roles} onChange={(owner_roles) => setF({ ...f, owner_roles })} />
       <OutcomeRows rows={f.outcomes} onChange={(outcomes) => setF({ ...f, outcomes })} />
-      <ReviewOutputs scope={f.scope} templateKey={f.template_key} outcomes={cleanOutcomes(f.outcomes)} rows={f.output_fields} onChange={(output_fields) => setF({ ...f, output_fields })} />
+      <ReviewOutputs
+        scope={f.scope}
+        templateKey={f.template_key}
+        outcomes={cleanOutcomes(f.outcomes)}
+        rows={f.output_fields}
+        onChange={(output_fields) => setF({ ...f, output_fields })}
+      />
       <div className="flex gap-2 sm:col-span-2">
         <button className="btn btn-primary" disabled={save.isPending}>
           {t("configurazione.common.salva")}
@@ -641,7 +839,8 @@ function Templates({ cfg, selected }: { cfg: Config; selected?: string }) {
   // Esiti noti: quelli dei tipi di valutazione e quelli di default, senza doppioni.
   const outcomes = useMemo(() => {
     const m = new Map<string, ReviewOutcome>();
-    for (const o of [...cfg.outcomes_default, ...cfg.types.flatMap((t) => t.outcomes)]) if (!m.has(o.key)) m.set(o.key, o);
+    for (const o of [...cfg.outcomes_default, ...cfg.types.flatMap((t) => t.outcomes)])
+      if (!m.has(o.key)) m.set(o.key, o);
     return [...m.values()];
   }, [cfg]);
   const [newKey, setNewKey] = useState("");
@@ -675,7 +874,11 @@ function Templates({ cfg, selected }: { cfg: Config; selected?: string }) {
               onChange={(e) => setNewKey(e.target.value)}
             />
             {newKey && (
-              <Link to="/configurazione/valutazioni" search={{ tab: "modelli", modello: newKey }} className="text-[12.5px]">
+              <Link
+                to="/configurazione/valutazioni"
+                search={{ tab: "modelli", modello: newKey }}
+                className="text-[12.5px]"
+              >
                 {t("configurazione.common.crea")}
               </Link>
             )}
@@ -683,7 +886,9 @@ function Templates({ cfg, selected }: { cfg: Config; selected?: string }) {
         )}
       </ul>
       {current && <OwnerLine area="reviews" kind="review_template" objectKey={current} readOnly={!canEditCurrent} />}
-      {current && <QuestionnaireEditor key={current} templateKey={current} canEdit={canEditCurrent} outcomes={outcomes} />}
+      {current && (
+        <QuestionnaireEditor key={current} templateKey={current} canEdit={canEditCurrent} outcomes={outcomes} />
+      )}
     </div>
   );
 }

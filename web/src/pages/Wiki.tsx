@@ -56,14 +56,20 @@ export function WikiHome() {
         path={t("ai.wiki.path")}
         title={t("ai.wiki.title")}
         actions={
-          <button type="button" className="btn btn-primary touch-44" aria-expanded={creating} onClick={() => setCreating((c) => !c)}>
+          <button
+            type="button"
+            className="btn btn-primary touch-44"
+            aria-expanded={creating}
+            onClick={() => setCreating((c) => !c)}
+          >
             {t("ai.wiki.new")}
           </button>
         }
       />
       <div className="flex max-w-[880px] min-w-0 flex-col gap-8 px-4 pb-10 md:px-7" data-testid="wiki">
         <p className="m-0 max-w-[640px] text-muted">
-          {t("ai.wiki.intro")} {h?.ai.ready ? t("ai.wiki.introAI", { tokens: h.context_tokens }) : t("ai.wiki.manualOnly")}
+          {t("ai.wiki.intro")}{" "}
+          {h?.ai.ready ? t("ai.wiki.introAI", { tokens: h.context_tokens }) : t("ai.wiki.manualOnly")}
         </p>
         <ErrorNote error={home.error} />
         {creating && <NewPage onDone={() => setCreating(false)} />}
@@ -108,7 +114,11 @@ function AssistantBox({ h }: { h: Home }) {
   });
   const running = st.running || !!st.requested_at || refresh.isPending;
   return (
-    <section className="flex flex-col gap-3 border-l-2 border-accent bg-side px-4 py-3" aria-labelledby="wiki-ai-title" data-testid="wiki-assistente">
+    <section
+      className="flex flex-col gap-3 border-l-2 border-accent bg-side px-4 py-3"
+      aria-labelledby="wiki-ai-title"
+      data-testid="wiki-assistente"
+    >
       <h2 id="wiki-ai-title" className="m-0 text-[15px] font-semibold">
         {t("ai.wiki.ai.title")}
       </h2>
@@ -164,7 +174,14 @@ function NewPage({ onDone }: { onDone: () => void }) {
     <form onSubmit={submit} className="flex flex-col gap-3 border-b border-hair pb-5" aria-label={t("ai.wiki.new")}>
       <label className="flex flex-col gap-1.5">
         <span className="label">{t("ai.wiki.newTitle")}</span>
-        <input className="field" required maxLength={120} placeholder={t("ai.wiki.newTitlePh")} value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input
+          className="field"
+          required
+          maxLength={120}
+          placeholder={t("ai.wiki.newTitlePh")}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+        />
       </label>
       <label className="flex flex-col gap-1.5">
         <span className="label">{t("ai.wiki.body")}</span>
@@ -192,7 +209,9 @@ function PageList({ pages }: { pages: WikiSummary[] }) {
   const t = useT();
   return (
     <section className="flex flex-col gap-2">
-      <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{pages.length}</span>}>{t("ai.wiki.pages")}</SectionTitle>
+      <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{pages.length}</span>}>
+        {t("ai.wiki.pages")}
+      </SectionTitle>
       {pages.length === 0 ? (
         <p className="m-0 text-muted">{t("ai.wiki.empty")}</p>
       ) : (
@@ -216,7 +235,9 @@ function PageList({ pages }: { pages: WikiSummary[] }) {
                   })}
                 </span>
                 {p.shared && <span className="font-semibold text-accent">{t("ai.wiki.sharedBadge")}</span>}
-                {!!p.audience && <span className="font-semibold text-accent">{t("ai.wiki.audienceBadge", { count: p.audience })}</span>}
+                {!!p.audience && (
+                  <span className="font-semibold text-accent">{t("ai.wiki.audienceBadge", { count: p.audience })}</span>
+                )}
                 {p.promoted_key && <span>{t("ai.wiki.promotedBadge", { key: p.promoted_key })}</span>}
               </span>
             </li>
@@ -245,12 +266,16 @@ function SharedList({ pages }: { pages: WikiSummary[] }) {
       <ul className="m-0 flex list-none flex-col p-0" aria-label={t("ai.wiki.sharedWithMe")}>
         {pages.map((p) => (
           <li key={p.id} className="flex flex-wrap items-baseline gap-x-3 border-b border-hair py-1.5">
-            <Link to="/profilo/wiki/$id" params={{ id: p.id }} className="touch-44 inline-flex items-center [overflow-wrap:anywhere]">
+            <Link
+              to="/profilo/wiki/$id"
+              params={{ id: p.id }}
+              className="touch-44 inline-flex items-center [overflow-wrap:anywhere]"
+            >
               {p.title}
             </Link>
             <span className="text-[12px] text-muted">
-              {t("ai.wiki.sharedBy", { name: p.owner ?? "" })} · {p.scope === "scelta" ? t("ai.wiki.scope.chosen") : t("ai.wiki.scope.organization")} ·{" "}
-              {ago(p.updated_at)}
+              {t("ai.wiki.sharedBy", { name: p.owner ?? "" })} ·{" "}
+              {p.scope === "scelta" ? t("ai.wiki.scope.chosen") : t("ai.wiki.scope.organization")} · {ago(p.updated_at)}
             </span>
           </li>
         ))}
@@ -297,7 +322,11 @@ function WikiLog({ stamp }: { stamp: string }) {
                   {r.deleted ? (
                     <span className="[overflow-wrap:anywhere]">{r.page_title}</span>
                   ) : (
-                    <Link to="/profilo/wiki/$id" params={{ id: r.page_id }} className="touch-44 inline-flex items-center [overflow-wrap:anywhere]">
+                    <Link
+                      to="/profilo/wiki/$id"
+                      params={{ id: r.page_id }}
+                      className="touch-44 inline-flex items-center [overflow-wrap:anywhere]"
+                    >
                       {r.page_title}
                     </Link>
                   )}
@@ -386,7 +415,11 @@ export function WikiPageView({ id }: { id: string }) {
                 })}
               </span>
               {p.shared && <span className="font-semibold text-accent">{t("ai.wiki.sharedBadge")}</span>}
-              {p.mine && !!v?.shares?.length && <span className="font-semibold text-accent">{t("ai.wiki.audienceBadge", { count: v.shares.length })}</span>}
+              {p.mine && !!v?.shares?.length && (
+                <span className="font-semibold text-accent">
+                  {t("ai.wiki.audienceBadge", { count: v.shares.length })}
+                </span>
+              )}
               {p.promoted_key && (
                 <Link to="/documenti/$key" params={{ key: p.promoted_key }}>
                   {t("ai.wiki.promotedBadge", { key: p.promoted_key })}
@@ -395,32 +428,59 @@ export function WikiPageView({ id }: { id: string }) {
             </p>
             {!p.mine && (
               <div className="flex flex-col gap-2" data-testid="wiki-azioni">
-                <p className="m-0 border-l-2 border-hair pl-3 text-[13px]">{t("ai.wiki.readOnly", { name: p.owner ?? "" })}</p>
+                <p className="m-0 border-l-2 border-hair pl-3 text-[13px]">
+                  {t("ai.wiki.readOnly", { name: p.owner ?? "" })}
+                </p>
                 <a className="btn touch-44 self-start" href={wikiApi.pageExportUrl(id)} download>
                   {t("ai.wiki.exportPage")}
                 </a>
               </div>
             )}
             {p.mine && !editing && (
-              <div className="flex flex-wrap gap-2" role="group" aria-label={t("ai.wiki.title")} data-testid="wiki-azioni">
+              <div
+                className="flex flex-wrap gap-2"
+                role="group"
+                aria-label={t("ai.wiki.title")}
+                data-testid="wiki-azioni"
+              >
                 <button type="button" className="btn btn-primary touch-44" onClick={() => setEditing(true)}>
                   {t("ai.wiki.edit")}
                 </button>
-                <button type="button" className="btn touch-44" aria-expanded={history} onClick={() => setHistory((h) => !h)}>
+                <button
+                  type="button"
+                  className="btn touch-44"
+                  aria-expanded={history}
+                  onClick={() => setHistory((h) => !h)}
+                >
                   {history ? t("ai.wiki.hideHistory") : t("ai.wiki.history")}
                 </button>
-                <button type="button" className="btn touch-44" aria-expanded={sharing} onClick={() => setSharing((x) => !x)}>
+                <button
+                  type="button"
+                  className="btn touch-44"
+                  aria-expanded={sharing}
+                  onClick={() => setSharing((x) => !x)}
+                >
                   {t("ai.wiki.sharing.open")}
                 </button>
                 <a className="btn touch-44" href={wikiApi.pageExportUrl(id)} download>
                   {t("ai.wiki.exportPage")}
                 </a>
-                <button type="button" className="btn touch-44 whitespace-normal" aria-expanded={promote} onClick={() => setPromote((x) => !x)}>
+                <button
+                  type="button"
+                  className="btn touch-44 whitespace-normal"
+                  aria-expanded={promote}
+                  onClick={() => setPromote((x) => !x)}
+                >
                   {t("ai.wiki.promote")}
                 </button>
                 {confirmDelete ? (
                   <>
-                    <button type="button" className="btn btn-danger touch-44" disabled={remove.isPending} onClick={() => remove.mutate()}>
+                    <button
+                      type="button"
+                      className="btn btn-danger touch-44"
+                      disabled={remove.isPending}
+                      onClick={() => remove.mutate()}
+                    >
                       {t("ai.wiki.confirmDelete")}
                     </button>
                     <button type="button" className="btn touch-44" onClick={() => setConfirmDelete(false)}>
@@ -439,7 +499,14 @@ export function WikiPageView({ id }: { id: string }) {
             {sharing && p.mine && !editing && <SharePanel id={id} shared={p.shared} shares={v?.shares ?? []} />}
             {promote && p.mine && <Promote id={id} />}
             {editing ? (
-              <Editor key={p.version} id={id} title={p.title} body={p.body} version={p.version} onDone={() => setEditing(false)} />
+              <Editor
+                key={p.version}
+                id={id}
+                title={p.title}
+                body={p.body}
+                version={p.version}
+                onDone={() => setEditing(false)}
+              />
             ) : p.body.trim() ? (
               <PageMarkdown text={body} refs={keyRefs} />
             ) : (
@@ -482,12 +549,22 @@ function SharePanel({ id, shared, shares }: { id: string; shared: boolean; share
     add.mutate();
   }
   return (
-    <section className="flex flex-col gap-4 border-l-2 border-accent bg-side px-4 py-3" aria-labelledby="wiki-share-title" data-testid="wiki-condivisione">
+    <section
+      className="flex flex-col gap-4 border-l-2 border-accent bg-side px-4 py-3"
+      aria-labelledby="wiki-share-title"
+      data-testid="wiki-condivisione"
+    >
       <h2 id="wiki-share-title" className="m-0 text-[15px] font-semibold">
         {t("ai.wiki.sharing.title")}
       </h2>
       <label className="flex items-start gap-2">
-        <input type="checkbox" className="mt-1" checked={shared} disabled={org.isPending} onChange={(e) => org.mutate(e.target.checked)} />
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={shared}
+          disabled={org.isPending}
+          onChange={(e) => org.mutate(e.target.checked)}
+        />
         <span className="flex flex-col gap-0.5">
           <span className="font-semibold">{t("ai.wiki.sharing.org")}</span>
           <span className="text-[12.5px] text-muted">{t("ai.wiki.sharing.orgHelp")}</span>
@@ -540,7 +617,10 @@ function SharePanel({ id, shared, shares }: { id: string; shared: boolean; share
           {shares.map((s) => (
             <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-hair py-1.5">
               <span className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">
-                {s.name} <span className="text-[12px] text-muted">· {s.kind === "group" ? t("ai.wiki.sharing.kindGroup") : t("ai.wiki.sharing.kindMember")}</span>
+                {s.name}{" "}
+                <span className="text-[12px] text-muted">
+                  · {s.kind === "group" ? t("ai.wiki.sharing.kindGroup") : t("ai.wiki.sharing.kindMember")}
+                </span>
               </span>
               <button
                 type="button"
@@ -561,7 +641,19 @@ function SharePanel({ id, shared, shares }: { id: string; shared: boolean; share
   );
 }
 
-function Editor({ id, title: t0, body: b0, version, onDone }: { id: string; title: string; body: string; version: number; onDone: () => void }) {
+function Editor({
+  id,
+  title: t0,
+  body: b0,
+  version,
+  onDone,
+}: {
+  id: string;
+  title: string;
+  body: string;
+  version: number;
+  onDone: () => void;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const [title, setTitle] = useState(t0);
@@ -640,7 +732,12 @@ function Promote({ id }: { id: string }) {
               ))}
             </Select>
           </label>
-          <button type="button" className="btn btn-primary touch-44 whitespace-normal" disabled={go.isPending} onClick={() => go.mutate()}>
+          <button
+            type="button"
+            className="btn btn-primary touch-44 whitespace-normal"
+            disabled={go.isPending}
+            onClick={() => go.mutate()}
+          >
             {t("ai.wiki.promoteGo")}
           </button>
         </div>
@@ -689,7 +786,8 @@ function History({ id, current }: { id: string; current: number }) {
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="flex min-w-0 flex-1 basis-56 flex-col">
                 <span>
-                  <span className="font-mono tabular">v{r.version}</span> <span className="label m-0">{opLabel(r.op)}</span>
+                  <span className="font-mono tabular">v{r.version}</span>{" "}
+                  <span className="label m-0">{opLabel(r.op)}</span>
                 </span>
                 <span className="text-[12px] text-muted [overflow-wrap:anywhere]">
                   {who(r.author)} · {ago(r.created_at)} ·{" "}
@@ -710,15 +808,29 @@ function History({ id, current }: { id: string; current: number }) {
                   {open === r.version ? t("ai.wiki.hideDiff") : t("ai.wiki.diff")}
                 </button>
                 {r.latest ? (
-                  <button type="button" className="btn touch-44 py-1" disabled={undo.isPending} onClick={() => undo.mutate(r)}>
+                  <button
+                    type="button"
+                    className="btn touch-44 py-1"
+                    disabled={undo.isPending}
+                    onClick={() => undo.mutate(r)}
+                  >
                     {t("ai.wiki.undo")}
                   </button>
                 ) : confirm === r.version ? (
-                  <button type="button" className="btn btn-danger touch-44 py-1" disabled={restore.isPending} onClick={() => restore.mutate(r.version)}>
+                  <button
+                    type="button"
+                    className="btn btn-danger touch-44 py-1"
+                    disabled={restore.isPending}
+                    onClick={() => restore.mutate(r.version)}
+                  >
                     {t("ai.wiki.confirmRestore")}
                   </button>
                 ) : (
-                  <button type="button" className="btn touch-44 whitespace-normal py-1" onClick={() => setConfirm(r.version)}>
+                  <button
+                    type="button"
+                    className="btn touch-44 whitespace-normal py-1"
+                    onClick={() => setConfirm(r.version)}
+                  >
                     {t("ai.wiki.restore")}
                   </button>
                 )}
@@ -746,8 +858,14 @@ function DiffLines({ c }: { c: WikiChange }) {
   const t = useT();
   const changed = c.lines.filter((l) => l.op !== "eq");
   return (
-    <div className="flex flex-col gap-1" aria-label={t("ai.wiki.diffLabel", { version: c.revision.version })} role="region">
-      {c.title_from && <p className="m-0 text-[12.5px]">{t("ai.wiki.diffTitle", { from: c.title_from, to: c.revision.title })}</p>}
+    <div
+      className="flex flex-col gap-1"
+      aria-label={t("ai.wiki.diffLabel", { version: c.revision.version })}
+      role="region"
+    >
+      {c.title_from && (
+        <p className="m-0 text-[12.5px]">{t("ai.wiki.diffTitle", { from: c.title_from, to: c.revision.title })}</p>
+      )}
       {changed.length === 0 ? (
         <p className="m-0 text-[12.5px] text-muted">{t("ai.wiki.diffSame")}</p>
       ) : (

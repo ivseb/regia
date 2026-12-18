@@ -32,7 +32,14 @@ export type ChangeRef = {
   element_id?: string | null;
 };
 
-export type VulnSummary = { critical: number; high: number; medium: number; low: number; fixable_critical: number; fixable_high: number };
+export type VulnSummary = {
+  critical: number;
+  high: number;
+  medium: number;
+  low: number;
+  fixable_critical: number;
+  fixable_high: number;
+};
 
 export type Release = {
   id: string;
@@ -119,7 +126,13 @@ export type KPIs = {
 export type Env = { id: string; name: string; production: boolean; ordinal: number };
 /** Che cosa è un ambiente, detto da chi configura ("" = non ancora detto). */
 export type EnvKind = "" | "development" | "integration" | "testing" | "preproduction" | "production";
-export const ENV_KINDS: Exclude<EnvKind, "">[] = ["development", "integration", "testing", "preproduction", "production"];
+export const ENV_KINDS: Exclude<EnvKind, "">[] = [
+  "development",
+  "integration",
+  "testing",
+  "preproduction",
+  "production",
+];
 /** Un ambiente come lo vede la configurazione: tipo, se ignorarlo, gli altri nomi, quanto è usato. */
 export type EnvConfig = Env & {
   kind: EnvKind;
@@ -128,7 +141,13 @@ export type EnvConfig = Env & {
   services: number;
   last_deploy: string | null;
 };
-export type EnvPatch = { production?: boolean; ordinal?: number; kind?: EnvKind; ignored?: boolean; aliases?: string[] };
+export type EnvPatch = {
+  production?: boolean;
+  ordinal?: number;
+  kind?: EnvKind;
+  ignored?: boolean;
+  aliases?: string[];
+};
 /** I rami duraturi (glob alla shell); default = valgono quelli predefiniti. */
 /** branch_days: dopo quanti giorni senza lavoro un ramo esce dal pannello Sviluppo. */
 export type Branches = { durable_branches: string[]; default: boolean; branch_days: number };
@@ -221,7 +240,15 @@ export type TPImpact = {
   analyzed_at: string;
 };
 export type TPSplit = { critical: number; high: number; other: number };
-export type TPPackage = { name: string; installed_version: string | null; fixed_in: string | null; critical: number; high: number; kev: number; count: number };
+export type TPPackage = {
+  name: string;
+  installed_version: string | null;
+  fixed_in: string | null;
+  critical: number;
+  high: number;
+  kev: number;
+  count: number;
+};
 export type TPGroup = {
   key: "product" | "bundled" | "os" | "libraries";
   subtype?: string;
@@ -244,7 +271,11 @@ export type TPHighlight = {
   services: string[];
 };
 /** Le applicazioni riunite in un prodotto, o l'anteprima (products.go). */
-export type JoinResult = { applications: { key: string; title: string; services: string[] }[]; statements_lost: number; statements_gained: number };
+export type JoinResult = {
+  applications: { key: string; title: string; services: string[] }[];
+  statements_lost: number;
+  statements_gained: number;
+};
 export type ThirdPartySheet = {
   can_join: boolean;
   services: TPService[];
@@ -257,24 +288,44 @@ export type ThirdPartySheet = {
 
 export const dsoApi = {
   thirdParty: (ref: string) => call<ThirdPartySheet>("GET", `/devsecops/elements/${q(ref)}/third-party`),
-  join: (ref: string, applications: string[], dry_run: boolean) => call<JoinResult>("POST", `/devsecops/elements/${q(ref)}/join`, { applications, dry_run }),
+  join: (ref: string, applications: string[], dry_run: boolean) =>
+    call<JoinResult>("POST", `/devsecops/elements/${q(ref)}/join`, { applications, dry_run }),
   panel: (ref: string) => call<Panel>("GET", `/devsecops/elements/${q(ref)}/panel?summary=1`),
-  changeGroups: (ref: string, page: WindowParams, group = "") => call<{ items: ChangeGroup[]; page: { total: number } }>("GET",
-    `/devsecops/elements/${q(ref)}/panel?section=changes&group=${q(group)}&${historyQuery(page)}`),
-  service: (id: string, page?: WindowParams) => call<ServiceHistory>("GET", `/devsecops/services/${q(id)}${page ? "?" + historyQuery(page) : ""}`),
+  changeGroups: (ref: string, page: WindowParams, group = "") =>
+    call<{ items: ChangeGroup[]; page: { total: number } }>(
+      "GET",
+      `/devsecops/elements/${q(ref)}/panel?section=changes&group=${q(group)}&${historyQuery(page)}`,
+    ),
+  service: (id: string, page?: WindowParams) =>
+    call<ServiceHistory>("GET", `/devsecops/services/${q(id)}${page ? "?" + historyQuery(page) : ""}`),
   config: () => call<Config>("GET", "/devsecops/config?summary=1"),
   configServices: (section: "services" | "archived", page: WindowParams & { search: string }) =>
-    call<{ items: ConfigService[]; page: { total: number } }>("GET", "/devsecops/config?section=" + section + "&" + historyQuery(page, page.search)),
+    call<{ items: ConfigService[]; page: { total: number } }>(
+      "GET",
+      "/devsecops/config?section=" + section + "&" + historyQuery(page, page.search),
+    ),
   configChanges: (page: WindowParams & { search: string }) =>
-    call<{ items: ChangeRef[]; page: { total: number } }>("GET", "/devsecops/config?section=changes&" + historyQuery(page, page.search)),
-  saveSettings: (s: Pick<Settings, "production_envs" | "stale_days" | "change_field" | "runtimes">) => call<Settings>("PUT", "/devsecops/config/settings", s),
+    call<{ items: ChangeRef[]; page: { total: number } }>(
+      "GET",
+      "/devsecops/config?section=changes&" + historyQuery(page, page.search),
+    ),
+  saveSettings: (s: Pick<Settings, "production_envs" | "stale_days" | "change_field" | "runtimes">) =>
+    call<Settings>("PUT", "/devsecops/config/settings", s),
   updateEnv: (id: string, body: EnvPatch) => call<void>("PATCH", `/devsecops/environments/${q(id)}`, body),
   branches: () => call<Branches>("GET", "/devsecops/config/branches"),
-  saveBranches: (b: { durable_branches: string[]; branch_days?: number }) => call<Branches>("PUT", "/devsecops/config/branches", b),
-  mapService: (id: string, application: string) => call<ServiceHistory>("PATCH", `/devsecops/services/${q(id)}`, { application }),
+  saveBranches: (b: { durable_branches: string[]; branch_days?: number }) =>
+    call<Branches>("PUT", "/devsecops/config/branches", b),
+  mapService: (id: string, application: string) =>
+    call<ServiceHistory>("PATCH", `/devsecops/services/${q(id)}`, { application }),
   archiveService: (id: string, archived: boolean, note?: string) =>
     call<ServiceHistory>("PATCH", `/devsecops/services/${q(id)}`, { archived, note: note ?? "" }),
   createService: (name: string, application: string, repository?: string) =>
-    call<ServiceHistory>("POST", "/devsecops/services", { format: "regia.devsecops/v1", name, application, repository }),
-  updateChange: (id: string, body: { request?: string; number?: string }) => call<ChangeRef>("PATCH", `/devsecops/changes/${q(id)}`, body),
+    call<ServiceHistory>("POST", "/devsecops/services", {
+      format: "regia.devsecops/v1",
+      name,
+      application,
+      repository,
+    }),
+  updateChange: (id: string, body: { request?: string; number?: string }) =>
+    call<ChangeRef>("PATCH", `/devsecops/changes/${q(id)}`, body),
 };

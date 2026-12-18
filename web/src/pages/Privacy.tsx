@@ -22,7 +22,10 @@ export type PrivacyTab = "panoramica" | "trattamenti" | "dpia" | "violazioni" | 
 const TABS: PrivacyTab[] = ["panoramica", "trattamenti", "dpia", "violazioni", "flussi"];
 
 /** Finestra aperta: la scheda di un trattamento (nuovo se treatment è null), oppure la sua DPIA. */
-type Open = { kind: "treatment"; treatment: Treatment | null; initial?: TreatmentInput } | { kind: "dpia"; treatment: Treatment } | null;
+type Open =
+  | { kind: "treatment"; treatment: Treatment | null; initial?: TreatmentInput }
+  | { kind: "dpia"; treatment: Treatment }
+  | null;
 
 export function PrivacyPage({ tab }: { tab: PrivacyTab }) {
   const t = useT();
@@ -34,7 +37,10 @@ export function PrivacyPage({ tab }: { tab: PrivacyTab }) {
   const fresh = (apps: string[] = []) => setOpen({ kind: "treatment", treatment: null, initial: emptyTreatment(apps) });
   return (
     <>
-      <PageHeader path={`${crumbs("governance")} / ${t("governance.privacy.crumb")}`} title={t("governance.privacy.title")} />
+      <PageHeader
+        path={`${crumbs("governance")} / ${t("governance.privacy.crumb")}`}
+        title={t("governance.privacy.title")}
+      />
       <GrcTabs
         sub={
           <div role="tablist" aria-label={t("governance.privacy.tabs")} className="flex shrink-0 items-end gap-x-5">
@@ -55,15 +61,31 @@ export function PrivacyPage({ tab }: { tab: PrivacyTab }) {
       />
       <div className="flex min-w-0 flex-col gap-6 px-4 py-5 md:px-7">
         {tab === "panoramica" && <HomeTab canWrite={canWrite} onEdit={edit} onDpia={dpia} onNew={fresh} />}
-        {tab === "trattamenti" && <TreatmentsTab canWrite={canWrite} onEdit={edit} onNew={() => fresh()} onDpia={dpia} />}
+        {tab === "trattamenti" && (
+          <TreatmentsTab canWrite={canWrite} onEdit={edit} onNew={() => fresh()} onDpia={dpia} />
+        )}
         {tab === "dpia" && <DpiaTab canWrite={canWrite} onDpia={dpia} />}
         {tab === "violazioni" && <BreachesTab canWrite={canWrite} />}
         {tab === "flussi" && <FlowsTab canWrite={canWrite} onNew={fresh} />}
       </div>
       {open?.kind === "treatment" && (
-        <TreatmentDialog key={open.treatment?.id ?? "new"} treatment={open.treatment} initial={open.initial} canWrite={canWrite} onClose={() => setOpen(null)} onDpia={dpia} />
+        <TreatmentDialog
+          key={open.treatment?.id ?? "new"}
+          treatment={open.treatment}
+          initial={open.initial}
+          canWrite={canWrite}
+          onClose={() => setOpen(null)}
+          onDpia={dpia}
+        />
       )}
-      {open?.kind === "dpia" && <DpiaDialog key={open.treatment.id} treatment={open.treatment} canWrite={canWrite} onClose={() => setOpen(null)} />}
+      {open?.kind === "dpia" && (
+        <DpiaDialog
+          key={open.treatment.id}
+          treatment={open.treatment}
+          canWrite={canWrite}
+          onClose={() => setOpen(null)}
+        />
+      )}
     </>
   );
 }
@@ -84,7 +106,17 @@ function Tile({ n, label, to, hot }: { n: number; label: string; to: PrivacyTab;
   );
 }
 
-function HomeTab({ canWrite, onEdit, onDpia, onNew }: { canWrite: boolean; onEdit: (x: Treatment) => void; onDpia: (x: Treatment) => void; onNew: (apps?: string[]) => void }) {
+function HomeTab({
+  canWrite,
+  onEdit,
+  onDpia,
+  onNew,
+}: {
+  canWrite: boolean;
+  onEdit: (x: Treatment) => void;
+  onDpia: (x: Treatment) => void;
+  onNew: (apps?: string[]) => void;
+}) {
   const t = useT();
   const q = useQuery({ queryKey: ["privacy", "home"], queryFn: privacyApi.home });
   const treatments = useTreatments().data?.items ?? [];
@@ -93,7 +125,8 @@ function HomeTab({ canWrite, onEdit, onDpia, onNew }: { canWrite: boolean; onEdi
   const h: Home | undefined = q.data;
   if (!h) return <Loading rows={4} />;
   const c = h.counts;
-  const nothing = c.no_basis + c.dpia_missing + c.dpia_in_review + c.open_breaches + c.breaches_to_assess + c.unlinked_apps === 0;
+  const nothing =
+    c.no_basis + c.dpia_missing + c.dpia_in_review + c.open_breaches + c.breaches_to_assess + c.unlinked_apps === 0;
   return (
     <>
       <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-6">
@@ -145,12 +178,20 @@ function HomeTab({ canWrite, onEdit, onDpia, onNew }: { canWrite: boolean; onEdi
       )}
       {h.no_basis.length > 0 && (
         <Block title={t("governance.privacy.home.noBasisTitle")} count={c.no_basis}>
-          <TreatmentRows items={h.no_basis} action={canWrite ? t("governance.privacy.home.setBasis") : t("governance.privacy.home.view")} onAction={(x) => onEdit(byId(x.id) ?? x)} />
+          <TreatmentRows
+            items={h.no_basis}
+            action={canWrite ? t("governance.privacy.home.setBasis") : t("governance.privacy.home.view")}
+            onAction={(x) => onEdit(byId(x.id) ?? x)}
+          />
         </Block>
       )}
       {h.dpia_missing.length > 0 && (
         <Block title={t("governance.privacy.home.dpiaMissingTitle")} count={c.dpia_missing}>
-          <TreatmentRows items={h.dpia_missing} action={canWrite ? t("governance.privacy.dpia.start") : t("governance.privacy.home.view")} onAction={(x) => onDpia(byId(x.id) ?? x)} />
+          <TreatmentRows
+            items={h.dpia_missing}
+            action={canWrite ? t("governance.privacy.dpia.start") : t("governance.privacy.home.view")}
+            onAction={(x) => onDpia(byId(x.id) ?? x)}
+          />
         </Block>
       )}
       {h.in_review.length > 0 && (
@@ -160,7 +201,14 @@ function HomeTab({ canWrite, onEdit, onDpia, onNew }: { canWrite: boolean; onEdi
               <li key={d.id} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-hair py-2">
                 <span className="min-w-0 flex-[1_1_14rem] break-words font-semibold">{d.treatment}</span>
                 <DpiaBadge status="in_review" />
-                <button type="button" className="btn min-h-[44px] justify-center md:min-h-[28px]" onClick={() => { const x = byId(d.treatment_id); if (x) onDpia(x); }}>
+                <button
+                  type="button"
+                  className="btn min-h-[44px] justify-center md:min-h-[28px]"
+                  onClick={() => {
+                    const x = byId(d.treatment_id);
+                    if (x) onDpia(x);
+                  }}
+                >
                   {t("governance.privacy.dpia.open")}
                 </button>
               </li>
@@ -183,7 +231,15 @@ function HomeTab({ canWrite, onEdit, onDpia, onNew }: { canWrite: boolean; onEdi
   );
 }
 
-function TreatmentRows({ items, action, onAction }: { items: Treatment[]; action: string; onAction: (x: Treatment) => void }) {
+function TreatmentRows({
+  items,
+  action,
+  onAction,
+}: {
+  items: Treatment[];
+  action: string;
+  onAction: (x: Treatment) => void;
+}) {
   return (
     <ul className="m-0 flex list-none flex-col p-0">
       {items.map((x) => (
@@ -201,18 +257,34 @@ function TreatmentRows({ items, action, onAction }: { items: Treatment[]; action
   );
 }
 
-function UnlinkedRows({ apps, canWrite, onNew }: { apps: AppRef[]; canWrite: boolean; onNew: (apps?: string[]) => void }) {
+function UnlinkedRows({
+  apps,
+  canWrite,
+  onNew,
+}: {
+  apps: AppRef[];
+  canWrite: boolean;
+  onNew: (apps?: string[]) => void;
+}) {
   const t = useT();
   return (
     <ul className="m-0 flex list-none flex-col p-0">
       {apps.map((a) => (
         <li key={a.id} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-hair py-2">
-          <Link to="/e/$key" params={{ key: a.key }} className="min-w-0 flex-[1_1_14rem] break-words font-semibold max-md:py-2">
+          <Link
+            to="/e/$key"
+            params={{ key: a.key }}
+            className="min-w-0 flex-[1_1_14rem] break-words font-semibold max-md:py-2"
+          >
             {a.name}
           </Link>
           <DataBadges app={a} />
           {canWrite && (
-            <button type="button" className="btn min-h-[44px] justify-center md:min-h-[28px]" onClick={() => onNew([a.id])}>
+            <button
+              type="button"
+              className="btn min-h-[44px] justify-center md:min-h-[28px]"
+              onClick={() => onNew([a.id])}
+            >
               {t("governance.privacy.flows.createTreatment")}
             </button>
           )}
@@ -237,24 +309,34 @@ function BreachClock({ b, compact }: { b: Breach; compact?: boolean }) {
         <Link to="/e/$key" params={{ key: b.key }} className="break-words font-semibold">
           <span className="font-mono text-[12px] font-normal text-muted">{b.key}</span> {b.title}
         </Link>
-        {!compact && <span className="text-[12.5px] text-muted">{t("governance.privacy.breach.detected", { when: dateTime(b.detected_at) })}</span>}
+        {!compact && (
+          <span className="text-[12.5px] text-muted">
+            {t("governance.privacy.breach.detected", { when: dateTime(b.detected_at) })}
+          </span>
+        )}
       </div>
       <div className="flex min-w-0 flex-col gap-0.5" role="group" aria-label={t("governance.privacy.breach.clock")}>
         {noClock ? (
-          <span className="text-[13px] font-semibold">{t(`accordatura2.c.privacy.status.${b.status as "to_assess" | "none"}`)}</span>
+          <span className="text-[13px] font-semibold">
+            {t(`accordatura2.c.privacy.status.${b.status as "to_assess" | "none"}`)}
+          </span>
         ) : open ? (
           <>
             <span className="label text-flag">{t("governance.privacy.breach.deadline", { hours: 72 })}</span>
             <span className="text-[16px]">
               <Countdown due={b.deadline_at} />
             </span>
-            <span className="text-[12px] text-muted tabular">{t("governance.privacy.breach.by", { when: dateTime(b.deadline_at) })}</span>
+            <span className="text-[12px] text-muted tabular">
+              {t("governance.privacy.breach.by", { when: dateTime(b.deadline_at) })}
+            </span>
           </>
         ) : (
           <span className="text-[13px] font-semibold">
             {b.status === "not_required"
               ? t("governance.privacy.breach.status.not_required")
-              : t(`governance.privacy.breach.status.${b.status as "notified" | "notified_late"}`, { when: dateTime(b.notified_at) })}
+              : t(`governance.privacy.breach.status.${b.status as "notified" | "notified_late"}`, {
+                  when: dateTime(b.notified_at),
+                })}
           </span>
         )}
       </div>
@@ -279,7 +361,8 @@ function ReportBreach({ canWrite, managers }: { canWrite: boolean; managers?: st
   const [detected, setDetected] = useState(() => toLocalInput(new Date().toISOString()));
   const [done, setDone] = useState<Breach | null>(null);
   const save = useMutation({
-    mutationFn: () => privacyApi.reportBreach({ title, description: desc, detected_at: fromLocalInput(detected), note }),
+    mutationFn: () =>
+      privacyApi.reportBreach({ title, description: desc, detected_at: fromLocalInput(detected), note }),
     onSuccess: (b) => {
       void qc.invalidateQueries({ queryKey: ["privacy"] });
       void qc.invalidateQueries({ queryKey: ["risk"] });
@@ -295,7 +378,9 @@ function ReportBreach({ canWrite, managers }: { canWrite: boolean; managers?: st
     if (!managers) return null;
     return (
       <p className="m-0 border-l-2 border-accent pl-3 text-[13px]" data-testid="violazione-chi-apre">
-        {managers.length > 0 ? t("ondata2.a.violazione.chiApre", { who: managers.join(", ") }) : t("ondata2.a.violazione.chiApreNessuno")}
+        {managers.length > 0
+          ? t("ondata2.a.violazione.chiApre", { who: managers.join(", ") })
+          : t("ondata2.a.violazione.chiApreNessuno")}
       </p>
     );
   }
@@ -310,7 +395,14 @@ function ReportBreach({ canWrite, managers }: { canWrite: boolean; managers?: st
         </p>
       )}
       {!open ? (
-        <button type="button" className="btn btn-primary min-h-[44px] self-start" onClick={() => { setDone(null); setOpen(true); }}>
+        <button
+          type="button"
+          className="btn btn-primary min-h-[44px] self-start"
+          onClick={() => {
+            setDone(null);
+            setOpen(true);
+          }}
+        >
           {t("ondata2.a.violazione.segnala")}
         </button>
       ) : (
@@ -330,12 +422,24 @@ function ReportBreach({ canWrite, managers }: { canWrite: boolean; managers?: st
             </label>
             <label className="flex w-56 flex-col gap-1">
               <span className="label">{t("governance.riskdetail.rilevato_il")}</span>
-              <input className="field" type="datetime-local" required value={detected} onChange={(e) => setDetected(e.target.value)} />
+              <input
+                className="field"
+                type="datetime-local"
+                required
+                value={detected}
+                onChange={(e) => setDetected(e.target.value)}
+              />
             </label>
           </div>
           <label className="flex flex-col gap-1">
             <span className="label">{t("ondata2.a.violazione.nota")}</span>
-            <input className="field" value={note} maxLength={2000} placeholder={t("ondata2.a.violazione.notaEsempio")} onChange={(e) => setNote(e.target.value)} />
+            <input
+              className="field"
+              value={note}
+              maxLength={2000}
+              placeholder={t("ondata2.a.violazione.notaEsempio")}
+              onChange={(e) => setNote(e.target.value)}
+            />
           </label>
           <label className="flex flex-col gap-1">
             <span className="label">{t("governance.risks.descrizione")}</span>
@@ -421,9 +525,14 @@ function BreachesTab({ canWrite }: { canWrite: boolean }) {
       </ul>
       {toAssess.length > 0 && (
         <section className="flex flex-col gap-3" data-testid="violazioni-da-valutare">
-          <h3 className="m-0 text-[15px] font-semibold">{t("accordatura2.c.privacy.daValutare", { n: toAssess.length })}</h3>
+          <h3 className="m-0 text-[15px] font-semibold">
+            {t("accordatura2.c.privacy.daValutare", { n: toAssess.length })}
+          </h3>
           <p className="m-0 text-[13px] text-muted">{t("accordatura2.c.privacy.daValutareAiuto")}</p>
-          <ul className="m-0 flex list-none flex-col gap-4 p-0" aria-label={t("accordatura2.c.privacy.daValutareLista")}>
+          <ul
+            className="m-0 flex list-none flex-col gap-4 p-0"
+            aria-label={t("accordatura2.c.privacy.daValutareLista")}
+          >
             {toAssess.map(row)}
           </ul>
         </section>
@@ -447,15 +556,30 @@ function AssessActions({ b }: { b: Breach }) {
   const t = useT();
   const qc = useQueryClient();
   const assess = useMutation({
-    mutationFn: (personal: boolean) => privacyApi.setBreach(b.id, { personal, note: b.note, treatment_ids: personal ? b.treatments.map((x) => x.id) : [] }),
+    mutationFn: (personal: boolean) =>
+      privacyApi.setBreach(b.id, {
+        personal,
+        note: b.note,
+        treatment_ids: personal ? b.treatments.map((x) => x.id) : [],
+      }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["privacy"] }),
   });
   return (
     <>
-      <button type="button" className="btn btn-primary min-h-[44px] justify-center" disabled={assess.isPending} onClick={() => assess.mutate(true)}>
+      <button
+        type="button"
+        className="btn btn-primary min-h-[44px] justify-center"
+        disabled={assess.isPending}
+        onClick={() => assess.mutate(true)}
+      >
         {t("accordatura2.c.privacy.eViolazione")}
       </button>
-      <button type="button" className="btn min-h-[44px] justify-center" disabled={assess.isPending} onClick={() => assess.mutate(false)}>
+      <button
+        type="button"
+        className="btn min-h-[44px] justify-center"
+        disabled={assess.isPending}
+        onClick={() => assess.mutate(false)}
+      >
         {t("accordatura2.c.privacy.nonEViolazione")}
       </button>
       <ErrorNote error={assess.error} />
@@ -536,7 +660,10 @@ function NotifyDialog({ breach, onClose }: { breach: Breach; onClose: () => void
     onClose();
   };
   const save = useMutation({
-    mutationFn: () => (mode === "sent" ? privacyApi.notify(breach.id, { notified_at: fromLocalInput(at) }) : privacyApi.notify(breach.id, { not_required: true, reason })),
+    mutationFn: () =>
+      mode === "sent"
+        ? privacyApi.notify(breach.id, { notified_at: fromLocalInput(at) })
+        : privacyApi.notify(breach.id, { not_required: true, reason }),
     onSuccess: done,
   });
   const clear = useMutation({ mutationFn: () => privacyApi.notify(breach.id, { clear: true }), onSuccess: done });
@@ -551,9 +678,14 @@ function NotifyDialog({ breach, onClose }: { breach: Breach; onClose: () => void
         }}
       >
         <p className="m-0 text-[13px]">
-          {t("governance.privacy.breach.deadline", { hours: 72 })}: <span className="font-semibold tabular">{dateTime(breach.deadline_at)}</span>
+          {t("governance.privacy.breach.deadline", { hours: 72 })}:{" "}
+          <span className="font-semibold tabular">{dateTime(breach.deadline_at)}</span>
         </p>
-        <div role="radiogroup" aria-label={t("governance.privacy.breach.noticeTitle", { key: breach.key })} className="flex flex-col">
+        <div
+          role="radiogroup"
+          aria-label={t("governance.privacy.breach.noticeTitle", { key: breach.key })}
+          className="flex flex-col"
+        >
           <label className="flex min-h-[44px] items-center gap-3">
             <input type="radio" name="mode" checked={mode === "sent"} onChange={() => setMode("sent")} />
             <span>{t("governance.privacy.breach.sent")}</span>
@@ -578,7 +710,12 @@ function NotifyDialog({ breach, onClose }: { breach: Breach; onClose: () => void
             {t("governance.privacy.save")}
           </button>
           {registered && (
-            <button type="button" className="btn min-h-[44px] justify-center" disabled={clear.isPending} onClick={() => clear.mutate()}>
+            <button
+              type="button"
+              className="btn min-h-[44px] justify-center"
+              disabled={clear.isPending}
+              onClick={() => clear.mutate()}
+            >
               {t("governance.privacy.breach.clear")}
             </button>
           )}
@@ -611,37 +748,61 @@ function FlowsTab({ canWrite, onNew }: { canWrite: boolean; onNew: (apps?: strin
         ].map(([k, n]) => (
           <div key={k as string} className="flex min-w-0 flex-col gap-0.5 border border-hair px-3 py-2">
             <span className="text-[22px] font-bold leading-none tabular">{n as number}</span>
-            <span className="break-words text-[12.5px] text-muted">{t(`governance.privacy.data.${k as "personal"}`)}</span>
+            <span className="break-words text-[12.5px] text-muted">
+              {t(`governance.privacy.data.${k as "personal"}`)}
+            </span>
           </div>
         ))}
       </div>
       <Block title={t("governance.privacy.flows.unlinkedTitle")} count={f.unlinked.length}>
-        {f.unlinked.length === 0 ? <Empty>{t("governance.privacy.flows.unlinkedNone")}</Empty> : <UnlinkedRows apps={f.unlinked} canWrite={canWrite} onNew={onNew} />}
+        {f.unlinked.length === 0 ? (
+          <Empty>{t("governance.privacy.flows.unlinkedNone")}</Empty>
+        ) : (
+          <UnlinkedRows apps={f.unlinked} canWrite={canWrite} onNew={onNew} />
+        )}
       </Block>
       {f.treatments.length === 0 && <Empty>{t("governance.privacy.flows.noTreatments")}</Empty>}
       {f.treatments.map((tf) => {
         const name = new Map(tf.nodes.map((n) => [n.id, n.name]));
         return (
           <Block key={tf.treatment.id} title={tf.treatment.name} count={tf.nodes.length}>
-            {tf.exposed > 0 && <p className="m-0 border-l-4 border-flag px-3 py-1 text-[13px]">{t("governance.privacy.flows.exposed", { count: tf.exposed })}</p>}
+            {tf.exposed > 0 && (
+              <p className="m-0 border-l-4 border-flag px-3 py-1 text-[13px]">
+                {t("governance.privacy.flows.exposed", { count: tf.exposed })}
+              </p>
+            )}
             <ul className="m-0 flex list-none flex-col p-0" aria-label={t("governance.privacy.flows.apps")}>
               {tf.nodes.map((n) => (
-                <li key={n.id} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-hair py-2">
+                <li
+                  key={n.id}
+                  className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-hair py-2"
+                >
                   <Link to="/e/$key" params={{ key: n.key }} className="min-w-0 break-words font-semibold">
                     {n.name}
                   </Link>
                   <DataBadges app={n} />
-                  <span className="text-[12px] text-muted">{n.core ? t("governance.privacy.flows.inTreatment") : t("governance.privacy.flows.neighbour")}</span>
-                  {!n.core && n.personal && !n.linked && <span className="label border border-flag px-1.5 py-0.5 text-[10.5px] text-flag">{t("governance.privacy.flows.noTreatment")}</span>}
+                  <span className="text-[12px] text-muted">
+                    {n.core ? t("governance.privacy.flows.inTreatment") : t("governance.privacy.flows.neighbour")}
+                  </span>
+                  {!n.core && n.personal && !n.linked && (
+                    <span className="label border border-flag px-1.5 py-0.5 text-[10.5px] text-flag">
+                      {t("governance.privacy.flows.noTreatment")}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>
             {tf.edges.length > 0 && (
-              <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]" aria-label={t("governance.privacy.flows.deps")}>
+              <ul
+                className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]"
+                aria-label={t("governance.privacy.flows.deps")}
+              >
                 {tf.edges.map((e) => (
                   <li key={e.id} className="break-words">
                     {name.get(e.source)} <span className="text-muted">{e.name}</span> {name.get(e.target)}
-                    {e.data && <span className="text-muted"> · {t("governance.privacy.flows.data", { data: e.data })}</span>}
+                    {e.data && (
+                      <span className="text-muted"> · {t("governance.privacy.flows.data", { data: e.data })}</span>
+                    )}
                   </li>
                 ))}
               </ul>

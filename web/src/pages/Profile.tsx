@@ -11,7 +11,9 @@ import type { Key } from "../i18n/core";
 
 // Sezioni dell'aspetto (Appearance.tsx): caricate solo quando si apre il profilo.
 const AppearanceSection = lazy(() => import("./Appearance").then((m) => ({ default: m.AppearanceSection })));
-const TenantAppearanceSection = lazy(() => import("./Appearance").then((m) => ({ default: m.TenantAppearanceSection })));
+const TenantAppearanceSection = lazy(() =>
+  import("./Appearance").then((m) => ({ default: m.TenantAppearanceSection })),
+);
 // Autenticazione a due fattori con TOTP (Mfa.tsx, piano passo 15).
 const MfaSection = lazy(() => import("./Mfa").then((m) => ({ default: m.MfaSection })));
 // Lingua personale e predefinita dell'organizzazione (LanguageSettings.tsx).
@@ -20,7 +22,9 @@ const ConnectedApps = lazy(() => import("./AppCollegate").then((m) => ({ default
 const LanguageSection = lazy(() => import("./LanguageSettings").then((m) => ({ default: m.LanguageSection })));
 // «Quando sei assente»: sostituti per assenza (Sostituti.tsx).
 const SostitutiSection = lazy(() => import("./Sostituti").then((m) => ({ default: m.SostitutiSection })));
-const TenantLanguageSection = lazy(() => import("./LanguageSettings").then((m) => ({ default: m.TenantLanguageSection })));
+const TenantLanguageSection = lazy(() =>
+  import("./LanguageSettings").then((m) => ({ default: m.TenantLanguageSection })),
+);
 
 // Profilo: dati dell'account, metodo di accesso e token API personali (piano, passo 15).
 
@@ -53,7 +57,8 @@ export function Profile() {
   const account = useQuery({ queryKey: ["account"], queryFn: ssoApi.account });
   const a = account.data;
   const ssoName = a?.oidc_name || "SSO";
-  const tenantName = a?.tenant?.name ?? me.data?.tenants.find((x) => x.tenant_id === me.data?.active_tenant?.tenant_id)?.name;
+  const tenantName =
+    a?.tenant?.name ?? me.data?.tenants.find((x) => x.tenant_id === me.data?.active_tenant?.tenant_id)?.name;
   const orgName = tenantName ?? t("profile.thisOrganization");
   const active = me.data?.active_tenant;
   const isAdmin = !!active?.permissions.some((p) => p === "tenant.admin" || p === "*");
@@ -69,17 +74,24 @@ export function Profile() {
           <li key={id.issuer}>
             <span className="font-semibold">{ssoName}</span>
             <span className="text-muted">
-              {" "}· {t("profile.linkedOn", { date: date(id.linked_at) })}
+              {" "}
+              · {t("profile.linkedOn", { date: date(id.linked_at) })}
               {id.last_login_at && <> · {t("profile.usedWhen", { when: ago(id.last_login_at) })}</>}
             </span>
-            <span className="block font-mono text-[11.5px] text-muted [overflow-wrap:anywhere]" title={id.issuer}>{id.issuer}</span>
+            <span className="block font-mono text-[11.5px] text-muted [overflow-wrap:anywhere]" title={id.issuer}>
+              {id.issuer}
+            </span>
           </li>
         ))}
         {a.has_password && (
           <li>
             <span className="font-semibold">{t("profile.password")}</span>
             {!a.password_login && (
-              <span className="text-muted"> · {t("profile.passwordOff", { name: ssoName })}{a.is_platform_admin ? ` (${t("profile.passwordEmergency")})` : ""}</span>
+              <span className="text-muted">
+                {" "}
+                · {t("profile.passwordOff", { name: ssoName })}
+                {a.is_platform_admin ? ` (${t("profile.passwordEmergency")})` : ""}
+              </span>
             )}
           </li>
         )}
@@ -124,8 +136,14 @@ export function Profile() {
                 {a.tenant && <span className="text-muted"> · {memberTypeLabel(t, a.tenant.member_type)}</span>}
               </Row>
               <Row label={t("profile.session")}>
-                {a.method === "oidc" ? t("profile.sessionSso", { name: ssoName }) : a.method === "token" ? t("profile.sessionToken") : t("profile.sessionPassword")}
-                {a.last_login_at && <span className="text-muted"> · {t("profile.lastLogin", { when: ago(a.last_login_at) })}</span>}
+                {a.method === "oidc"
+                  ? t("profile.sessionSso", { name: ssoName })
+                  : a.method === "token"
+                    ? t("profile.sessionToken")
+                    : t("profile.sessionPassword")}
+                {a.last_login_at && (
+                  <span className="text-muted"> · {t("profile.lastLogin", { when: ago(a.last_login_at) })}</span>
+                )}
               </Row>
               {!soloRichiedente && methods}
             </dl>
@@ -137,7 +155,9 @@ export function Profile() {
             <section className="flex flex-col gap-2" data-testid="profilo-aspetto-semplice">
               <SectionTitle>{t("profile.look.title")}</SectionTitle>
               <p className="m-0 max-w-[640px] text-muted">{t("profile.look.simpleText")}</p>
-              <div className="max-w-xs"><ThemeSwitch /></div>
+              <div className="max-w-xs">
+                <ThemeSwitch />
+              </div>
             </section>
             {mfa}
             <details className="flex flex-col gap-6" data-testid="profilo-altre-impostazioni">
@@ -217,7 +237,9 @@ function Tokens({ tenantName }: { tenantName: string }) {
 
   return (
     <section className="flex flex-col gap-4">
-      <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length}</span>}>{t("profile.tokens.title")}</SectionTitle>
+      <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length}</span>}>
+        {t("profile.tokens.title")}
+      </SectionTitle>
       <p className="m-0 max-w-[640px] text-muted">
         <Trans
           k="profile.tokens.text"
@@ -234,8 +256,12 @@ function Tokens({ tenantName }: { tenantName: string }) {
           <span className="font-semibold">{t("profile.tokens.created", { name: secret.name })}</span>
           <code className="block select-all break-all font-mono text-[12.5px]">{secret.token}</code>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn btn-primary py-1.5" onClick={copy}>{copied ? t("common.copied") : t("common.copy")}</button>
-            <button type="button" className="btn py-1.5" onClick={() => setSecret(null)}>{t("common.done")}</button>
+            <button type="button" className="btn btn-primary py-1.5" onClick={copy}>
+              {copied ? t("common.copied") : t("common.copy")}
+            </button>
+            <button type="button" className="btn py-1.5" onClick={() => setSecret(null)}>
+              {t("common.done")}
+            </button>
           </div>
         </div>
       )}
@@ -244,13 +270,22 @@ function Tokens({ tenantName }: { tenantName: string }) {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <label className="flex min-w-0 flex-1 flex-col gap-1.5">
             <span className="label">{t("profile.tokens.name")}</span>
-            <input className="field" required maxLength={80} placeholder={t("profile.tokens.namePlaceholder")} value={name} onChange={(e) => setName(e.target.value)} />
+            <input
+              className="field"
+              required
+              maxLength={80}
+              placeholder={t("profile.tokens.namePlaceholder")}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
           </label>
           <label className="flex flex-col gap-1.5 sm:w-[160px]">
             <span className="label">{t("profile.tokens.expiry")}</span>
             <Select className="field" value={days} onChange={(e) => setDays(Number(e.target.value))}>
               {EXPIRY.map((d) => (
-                <option key={d} value={d}>{d === 365 ? t("profile.tokens.oneYear") : t("profile.tokens.days", { count: d })}</option>
+                <option key={d} value={d}>
+                  {d === 365 ? t("profile.tokens.oneYear") : t("profile.tokens.days", { count: d })}
+                </option>
               ))}
             </Select>
           </label>
@@ -288,7 +323,10 @@ function Tokens({ tenantName }: { tenantName: string }) {
         </fieldset>
         <ErrorNote error={create.error} />
         <div>
-          <button className="btn btn-primary" disabled={create.isPending || !name.trim() || (reduced && scopes.length === 0)}>
+          <button
+            className="btn btn-primary"
+            disabled={create.isPending || !name.trim() || (reduced && scopes.length === 0)}
+          >
             {create.isPending ? t("profile.tokens.creating") : t("profile.tokens.create")}
           </button>
         </div>
@@ -322,14 +360,22 @@ function TokenRow({ token: tk }: { token: APIToken }) {
           <span className="font-mono text-[12px] text-accent">{tk.hint}…</span>
         </span>
         <span className="text-[12px] text-muted">
-          {tk.scopes.length === 0 ? t("profile.tokens.allPermissions") : tk.scopes.map((s) => permLabel(t, s)).join(", ")}
+          {tk.scopes.length === 0
+            ? t("profile.tokens.allPermissions")
+            : tk.scopes.map((s) => permLabel(t, s)).join(", ")}
         </span>
       </div>
       <div className="flex flex-col text-[12px] tabular sm:items-end">
         <span className={expired ? "font-semibold text-danger" : ""}>
-          {expired ? t("profile.tokens.expired", { date: date(tk.expires_at) }) : t("profile.tokens.expires", { date: date(tk.expires_at) })}
+          {expired
+            ? t("profile.tokens.expired", { date: date(tk.expires_at) })
+            : t("profile.tokens.expires", { date: date(tk.expires_at) })}
         </span>
-        <span className="text-muted">{tk.last_used_at ? t("profile.tokens.lastUsed", { when: ago(tk.last_used_at) }) : t("profile.tokens.neverUsed")}</span>
+        <span className="text-muted">
+          {tk.last_used_at
+            ? t("profile.tokens.lastUsed", { when: ago(tk.last_used_at) })
+            : t("profile.tokens.neverUsed")}
+        </span>
       </div>
       <div className="flex gap-2">
         {confirm ? (
@@ -337,13 +383,21 @@ function TokenRow({ token: tk }: { token: APIToken }) {
             <button className="btn btn-danger py-1" disabled={revoke.isPending} onClick={() => revoke.mutate()}>
               {t("profile.tokens.confirmRevoke")}
             </button>
-            <button className="btn py-1" onClick={() => setConfirm(false)}>{t("common.cancel")}</button>
+            <button className="btn py-1" onClick={() => setConfirm(false)}>
+              {t("common.cancel")}
+            </button>
           </>
         ) : (
-          <button className="btn py-1" onClick={() => setConfirm(true)}>{t("profile.tokens.revoke")}</button>
+          <button className="btn py-1" onClick={() => setConfirm(true)}>
+            {t("profile.tokens.revoke")}
+          </button>
         )}
       </div>
-      {revoke.error ? <div className="basis-full"><ErrorNote error={revoke.error} /></div> : null}
+      {revoke.error ? (
+        <div className="basis-full">
+          <ErrorNote error={revoke.error} />
+        </div>
+      ) : null}
     </li>
   );
 }

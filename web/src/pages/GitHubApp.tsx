@@ -32,7 +32,13 @@ export function AppWizard() {
       className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
-        start.mutate({ kind: "read", owner: owner.trim(), owner_type: ownerType || undefined, base_url: baseURL, name });
+        start.mutate({
+          kind: "read",
+          owner: owner.trim(),
+          owner_type: ownerType || undefined,
+          base_url: baseURL,
+          name,
+        });
       }}
     >
       <SectionTitle>{t("github.app.wizard.title")}</SectionTitle>
@@ -44,7 +50,13 @@ export function AppWizard() {
       </ol>
       <label className="flex flex-col gap-1.5">
         <span className="label">{t("github.app.wizard.owner")}</span>
-        <input className="field font-mono" required value={owner} placeholder={t("github.app.wizard.ownerPh")} onChange={(e) => setOwner(e.target.value)} />
+        <input
+          className="field font-mono"
+          required
+          value={owner}
+          placeholder={t("github.app.wizard.ownerPh")}
+          onChange={(e) => setOwner(e.target.value)}
+        />
         <span className="text-[12px] text-muted">{t("github.app.wizard.ownerHelp")}</span>
       </label>
       <label className="flex flex-col gap-1.5">
@@ -72,7 +84,9 @@ export function AppWizard() {
       </details>
       <ErrorNote error={start.error} />
       <div>
-        <button className="btn btn-primary" disabled={start.isPending || !owner.trim()}>{t("github.app.wizard.go")}</button>
+        <button className="btn btn-primary" disabled={start.isPending || !owner.trim()}>
+          {t("github.app.wizard.go")}
+        </button>
       </div>
     </form>
   );
@@ -98,7 +112,9 @@ export function ReadAppStatus({ it }: { it: Integration }) {
         <span className="font-semibold">{t("github.app.read.pendingTitle")}</span>
         <span className="text-[13px]">{t("github.app.read.pendingText")}</span>
         {it.app_install_url && (
-          <a className="btn btn-primary self-start py-1.5 no-underline" href={it.app_install_url}>{t("github.app.read.install")}</a>
+          <a className="btn btn-primary self-start py-1.5 no-underline" href={it.app_install_url}>
+            {t("github.app.read.install")}
+          </a>
         )}
       </div>
     );
@@ -109,7 +125,11 @@ export function ReadAppStatus({ it }: { it: Integration }) {
       <span className="font-semibold">{t("github.app.read.tokenTitle")}</span>
       <span className="text-[13px]">{t("github.app.read.tokenText")}</span>
       <ErrorNote error={start.error} />
-      <button className="btn self-start py-1.5" disabled={start.isPending} onClick={() => start.mutate({ kind: "read", integration_id: it.id })}>
+      <button
+        className="btn self-start py-1.5"
+        disabled={start.isPending}
+        onClick={() => start.mutate({ kind: "read", integration_id: it.id })}
+      >
         {t("github.app.read.switch")}
       </button>
     </div>
@@ -130,21 +150,39 @@ export function ActionsAppSection({ it }: { it: Integration }) {
       <SectionTitle>{t("github.app.actions.title")}</SectionTitle>
       <p className="m-0 text-[13px]">{t("github.app.actions.why")}</p>
       {it.actions_app === "none" && (
-        <button className="btn self-start py-1.5" disabled={start.isPending || it.app_pending} onClick={() => start.mutate({ kind: "actions", integration_id: it.id })}>
+        <button
+          className="btn self-start py-1.5"
+          disabled={start.isPending || it.app_pending}
+          onClick={() => start.mutate({ kind: "actions", integration_id: it.id })}
+        >
           {t("github.app.actions.create")}
         </button>
       )}
       {it.actions_app === "pending" && (
         <div role="status" className="flex flex-col gap-2 border-l-2 border-flag pl-3">
           <span className="text-[13px]">{t("github.app.actions.pendingText")}</span>
-          {it.actions_install_url && <a className="btn btn-primary self-start py-1.5 no-underline" href={it.actions_install_url}>{t("github.app.actions.install")}</a>}
+          {it.actions_install_url && (
+            <a className="btn btn-primary self-start py-1.5 no-underline" href={it.actions_install_url}>
+              {t("github.app.actions.install")}
+            </a>
+          )}
         </div>
       )}
       {it.actions_app === "ready" && (
         <div className="flex flex-wrap items-center gap-2">
           <Tag tone="ok">{t("github.app.actions.ready")}</Tag>
-          {it.actions_install_url && <a className="btn py-1.5 no-underline" href={it.actions_install_url}>{t("github.app.actions.repos")}</a>}
-          <ConfirmButton label={t("github.app.actions.remove")} confirm={t("github.app.actions.removeConfirm")} danger pending={remove.isPending} onConfirm={() => remove.mutate()} />
+          {it.actions_install_url && (
+            <a className="btn py-1.5 no-underline" href={it.actions_install_url}>
+              {t("github.app.actions.repos")}
+            </a>
+          )}
+          <ConfirmButton
+            label={t("github.app.actions.remove")}
+            confirm={t("github.app.actions.removeConfirm")}
+            danger
+            pending={remove.isPending}
+            onConfirm={() => remove.mutate()}
+          />
         </div>
       )}
       <ErrorNote error={start.error ?? remove.error} />
@@ -160,19 +198,38 @@ export function ActionsAppSection({ it }: { it: Integration }) {
 }
 
 /** L'esito del ritorno da GitHub (?app=installata|errore). */
-export function AppReturnNotice({ app, reason, kind, onClose }: { app?: string; reason?: string; kind?: string; onClose: () => void }) {
+export function AppReturnNotice({
+  app,
+  reason,
+  kind,
+  onClose,
+}: {
+  app?: string;
+  reason?: string;
+  kind?: string;
+  onClose: () => void;
+}) {
   const t = useT();
   if (app !== "installata" && app !== "errore") return null;
   const ok = app === "installata";
   return (
-    <div role="status" className={`mx-4 mt-4 flex max-w-[760px] flex-col gap-1 border-l-2 pl-3 md:mx-7 ${ok ? "border-ok" : "border-danger"}`}>
+    <div
+      role="status"
+      className={`mx-4 mt-4 flex max-w-[760px] flex-col gap-1 border-l-2 pl-3 md:mx-7 ${ok ? "border-ok" : "border-danger"}`}
+    >
       <span className={`font-semibold ${ok ? "text-ok" : "text-danger"}`}>
-        {ok ? (kind === "actions" ? t("github.app.return.actionsOk") : t("github.app.return.readOk")) : t("github.app.return.error")}
+        {ok
+          ? kind === "actions"
+            ? t("github.app.return.actionsOk")
+            : t("github.app.return.readOk")
+          : t("github.app.return.error")}
       </span>
       {ok && kind !== "actions" && <span className="text-[13px]">{t("github.app.return.readNext")}</span>}
       {ok && kind === "actions" && <span className="text-[13px]">{t("github.app.return.actionsNext")}</span>}
       {!ok && reason && <span className="text-[13px]">{reason}</span>}
-      <button className="btn self-start py-1" onClick={onClose}>{t("github.app.return.close")}</button>
+      <button className="btn self-start py-1" onClick={onClose}>
+        {t("github.app.return.close")}
+      </button>
     </div>
   );
 }

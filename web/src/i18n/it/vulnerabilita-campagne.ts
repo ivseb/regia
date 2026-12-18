@@ -9,17 +9,22 @@ export default {
   // La vista e l'elenco delle campagne.
   "vulnerabilita.cmp.titolo": "Campagne",
   "vulnerabilita.cmp.elenco": "Elenco delle campagne",
-  "vulnerabilita.cmp.spiega": "Una campagna mette insieme la stessa vulnerabilità su tanti servizi: una scadenza, un responsabile e una ricetta che dice come correggerla. Lo stato di ogni servizio si aggiorna da solo, man mano che arrivano correzioni e rilasci.",
+  "vulnerabilita.cmp.spiega":
+    "Una campagna mette insieme la stessa vulnerabilità su tanti servizi: una scadenza, un responsabile e una ricetta che dice come correggerla. Lo stato di ogni servizio si aggiorna da solo, man mano che arrivano correzioni e rilasci.",
   "vulnerabilita.cmp.filtro.titolo": "Stato delle campagne",
   "vulnerabilita.cmp.filtro.open": "Aperte",
   "vulnerabilita.cmp.filtro.closed": "Chiuse",
   "vulnerabilita.cmp.filtro.all": "Tutte",
   "vulnerabilita.cmp.n_campagne": { one: "{count} campagna", other: "{count} campagne" },
   "vulnerabilita.cmp.nessuna": "Nessuna campagna con questo filtro.",
-  "vulnerabilita.cmp.nessuna_aperta_elenco": "Nessuna campagna aperta. Si apre dalla vista per CVE, quando la stessa vulnerabilità tocca più servizi.",
+  "vulnerabilita.cmp.nessuna_aperta_elenco":
+    "Nessuna campagna aperta. Si apre dalla vista per CVE, quando la stessa vulnerabilità tocca più servizi.",
   "vulnerabilita.cmp.avanzamento": "Avanzamento della campagna",
   "vulnerabilita.cmp.chiusi_su": "{done} su {total} chiusi ({p}%)",
-  "vulnerabilita.cmp.peggiori": { one: "{count} con una strada peggiore della ricetta", other: "{count} con una strada peggiore della ricetta" },
+  "vulnerabilita.cmp.peggiori": {
+    one: "{count} con una strada peggiore della ricetta",
+    other: "{count} con una strada peggiore della ricetta",
+  },
   "vulnerabilita.cmp.responsabile": "Responsabile",
   "vulnerabilita.cmp.ricetta_breve": "Ricetta {code}: {strada}",
   "vulnerabilita.cmp.scadenza": "Scadenza",
@@ -63,7 +68,11 @@ export default {
   "vulnerabilita.cmp.ricetta.padre_hint": "Serve per «aggiornare la libreria che la usa» e per l'override.",
   "vulnerabilita.cmp.ricetta.note": "Note per i team",
   "vulnerabilita.cmp.monte.titolo": "Libreria interna a monte",
-  "vulnerabilita.cmp.monte.spiega": { one: "{service} è la libreria interna che porta la vulnerabilità: {count} servizio la usa e aspetta la sua versione corretta.", other: "{service} è la libreria interna che porta la vulnerabilità: {count} servizi la usano e aspettano la sua versione corretta." },
+  "vulnerabilita.cmp.monte.spiega": {
+    one: "{service} è la libreria interna che porta la vulnerabilità: {count} servizio la usa e aspetta la sua versione corretta.",
+    other:
+      "{service} è la libreria interna che porta la vulnerabilità: {count} servizi la usano e aspettano la sua versione corretta.",
+  },
   "vulnerabilita.cmp.monte.rilasciato": "Versione {version} rilasciata il {day}: chi la usa può aggiornarsi.",
   "vulnerabilita.cmp.monte.aspetta": "La versione corretta non è ancora rilasciata.",
   "vulnerabilita.cmp.monte.aspetta_versione": "La versione {version} non è ancora rilasciata.",
@@ -82,13 +91,17 @@ export default {
   "vulnerabilita.cmp.tecnici.ricetta": "Ricetta",
   "vulnerabilita.cmp.tecnici.monte": "Pacchetto a monte",
   "vulnerabilita.cmp.tecnici.calcolo": "Come si calcola",
-  "vulnerabilita.cmp.tecnici.calcolo_spiega": "I servizi coinvolti sono quelli con la vulnerabilità aperta all'apertura, senza «non ci riguarda» né eccezioni. Lo stato viene dalle correzioni e dai rilasci; la strada di una correzione si confronta con quella della ricetta, ma il verdetto non cambia.",
+  "vulnerabilita.cmp.tecnici.calcolo_spiega":
+    "I servizi coinvolti sono quelli con la vulnerabilità aperta all'apertura, senza «non ci riguarda» né eccezioni. Lo stato viene dalle correzioni e dai rilasci; la strada di una correzione si confronta con quella della ricetta, ma il verdetto non cambia.",
 
   // Chiudere.
   "vulnerabilita.cmp.chiudi.azione": "Chiudi la campagna",
   "vulnerabilita.cmp.chiudi.titolo": "Chiudere {code}",
   "vulnerabilita.cmp.chiudi.completa": "Tutti i servizi sono chiusi o esclusi.",
-  "vulnerabilita.cmp.chiudi.aperti": { one: "{count} servizio non è ancora chiuso: scrivi perché chiudi lo stesso.", other: "{count} servizi non sono ancora chiusi: scrivi perché chiudi lo stesso." },
+  "vulnerabilita.cmp.chiudi.aperti": {
+    one: "{count} servizio non è ancora chiuso: scrivi perché chiudi lo stesso.",
+    other: "{count} servizi non sono ancora chiusi: scrivi perché chiudi lo stesso.",
+  },
   "vulnerabilita.cmp.chiudi.perche": "Perché si chiude",
   "vulnerabilita.cmp.chiudi.nota": "Nota (facoltativa)",
   "vulnerabilita.cmp.chiudi.conferma": "Chiudi la campagna",
@@ -97,18 +110,24 @@ export default {
   // Aprire dalla vista per CVE.
   "vulnerabilita.cmp.apri.azione": "Apri una campagna",
   "vulnerabilita.cmp.apri.titolo": "Nuova campagna per {cve}",
-  "vulnerabilita.cmp.apri.spiega": { one: "Entra nella campagna {count} vulnerabilità aperta; quelle «non ci riguarda» e con eccezione restano fuori.", other: "Entrano nella campagna {count} vulnerabilità aperte; quelle «non ci riguarda» e con eccezione restano fuori." },
+  "vulnerabilita.cmp.apri.spiega": {
+    one: "Entra nella campagna {count} vulnerabilità aperta; quelle «non ci riguarda» e con eccezione restano fuori.",
+    other:
+      "Entrano nella campagna {count} vulnerabilità aperte; quelle «non ci riguarda» e con eccezione restano fuori.",
+  },
   "vulnerabilita.cmp.apri.nome": "Nome della campagna",
   "vulnerabilita.cmp.apri.titolo_predefinito": "{cve} in {pkg}",
   "vulnerabilita.cmp.apri.tutti_i_pacchetti": "Tutti i pacchetti",
   "vulnerabilita.cmp.apri.scadenza_48": "Critica: 48 ore, se non scegli una data.",
   "vulnerabilita.cmp.apri.scadenza_sla": "Se non scegli una data vale la scadenza più vicina delle vulnerabilità.",
   "vulnerabilita.cmp.apri.io": "Io",
-  "vulnerabilita.cmp.apri.ricetta_spiega": "La strada consigliata a tutti i team. Una ricetta si riusa per le campagne sullo stesso pacchetto.",
+  "vulnerabilita.cmp.apri.ricetta_spiega":
+    "La strada consigliata a tutti i team. Una ricetta si riusa per le campagne sullo stesso pacchetto.",
   "vulnerabilita.cmp.apri.ricetta_nuova": "Nuova ricetta",
   "vulnerabilita.cmp.apri.senza_ricetta": "Senza ricetta",
   "vulnerabilita.cmp.apri.monte": "La vulnerabilità arriva da una libreria interna",
-  "vulnerabilita.cmp.apri.monte_hint": "Chi la usa aspetta che la libreria rilasci la versione corretta, poi passa a «da fare».",
+  "vulnerabilita.cmp.apri.monte_hint":
+    "Chi la usa aspetta che la libreria rilasci la versione corretta, poi passa a «da fare».",
   "vulnerabilita.cmp.apri.monte_servizio": "Servizio della libreria",
   "vulnerabilita.cmp.apri.monte_pacchetto": "Nome del pacchetto",
   "vulnerabilita.cmp.apri.monte_versione": "Versione corretta attesa",
@@ -117,7 +136,8 @@ export default {
   // Politica di Renovate (Configurazione → Vulnerabilità).
   "vulnerabilita.rnv.politica.titolo": "Renovate",
   "vulnerabilita.rnv.politica.predefinita": "valori predefiniti",
-  "vulnerabilita.rnv.politica.spiega": "Renovate propone gli aggiornamenti delle dipendenze. Da queste regole Regia scrive il suo file di configurazione per ogni servizio: più l'applicazione è critica, più una versione deve essere stabile prima di arrivare, e meno cose si uniscono da sole.",
+  "vulnerabilita.rnv.politica.spiega":
+    "Renovate propone gli aggiornamenti delle dipendenze. Da queste regole Regia scrive il suo file di configurazione per ogni servizio: più l'applicazione è critica, più una versione deve essere stabile prima di arrivare, e meno cose si uniscono da sole.",
   "vulnerabilita.rnv.politica.tabella": "Regole di Renovate per criticità dell'applicazione",
   "vulnerabilita.rnv.politica.regola_criticita": "Regola / criticità",
   "vulnerabilita.rnv.politica.giorni": "Giorni di stabilità",
@@ -126,17 +146,21 @@ export default {
   "vulnerabilita.rnv.politica.unione": "Si unisce da sé",
   "vulnerabilita.rnv.politica.unione_hint": "Cosa entra senza revisione, solo dentro gli intervalli già dichiarati.",
   "vulnerabilita.rnv.politica.unione_cella": "Unione da sé, criticità {criticita}",
-  "vulnerabilita.rnv.politica.legenda": "Sulle applicazioni critiche niente si unisce da sé. Le versioni 0.x non si uniscono mai da sole.",
+  "vulnerabilita.rnv.politica.legenda":
+    "Sulle applicazioni critiche niente si unisce da sé. Le versioni 0.x non si uniscono mai da sole.",
   "vulnerabilita.rnv.politica.orario": "Quando propone",
   "vulnerabilita.rnv.politica.fuso": "Fuso orario",
   "vulnerabilita.rnv.politica.limite": "Proposte aperte insieme",
   "vulnerabilita.rnv.politica.limite_hint": "0 vuol dire senza limite.",
   "vulnerabilita.rnv.politica.blocca": "Fermare i pacchetti sotto correzione",
-  "vulnerabilita.rnv.politica.blocca_hint": "Finché una correzione è in corso su un pacchetto, Renovate non lo tocca in quel servizio.",
+  "vulnerabilita.rnv.politica.blocca_hint":
+    "Finché una correzione è in corso su un pacchetto, Renovate non lo tocca in quel servizio.",
   "vulnerabilita.rnv.politica.override": "Niente override proposti da Renovate",
-  "vulnerabilita.rnv.politica.override_hint": "Renovate non tocca overrides e resolutions: le forzature passano dalle correzioni giudicate.",
+  "vulnerabilita.rnv.politica.override_hint":
+    "Renovate non tocca overrides e resolutions: le forzature passano dalle correzioni giudicate.",
   "vulnerabilita.rnv.politica.gruppo": "Raggruppare gli aggiornamenti non principali",
-  "vulnerabilita.rnv.politica.gruppo_hint": "Una sola proposta per le versioni minori e le correzioni, invece di tante.",
+  "vulnerabilita.rnv.politica.gruppo_hint":
+    "Una sola proposta per le versioni minori e le correzioni, invece di tante.",
   "vulnerabilita.rnv.politica.major": "Le versioni principali aspettano un sì",
   "vulnerabilita.rnv.politica.major_hint": "Si approvano dal pannello di Renovate prima di diventare una proposta.",
   "vulnerabilita.rnv.politica.esempio": "Il file che ne esce per un'applicazione a criticità media:",
@@ -153,14 +177,16 @@ export default {
 
   // Nel dettaglio dell'applicazione.
   "vulnerabilita.rnv.servizio.titolo": "Renovate",
-  "vulnerabilita.rnv.servizio.spiega": "Gli aggiornamenti delle dipendenze in attesa e la configurazione che Regia genera per questo servizio.",
+  "vulnerabilita.rnv.servizio.spiega":
+    "Gli aggiornamenti delle dipendenze in attesa e la configurazione che Regia genera per questo servizio.",
   "vulnerabilita.rnv.in_attesa": "Aggiornamenti in attesa",
   "vulnerabilita.rnv.n_aggiornamenti": { one: "{count} aggiornamento", other: "{count} aggiornamenti" },
   "vulnerabilita.rnv.da_guardare": { one: "{count} da guardare", other: "{count} da guardare" },
   "vulnerabilita.rnv.nessun_aggiornamento": "Nessun aggiornamento in attesa.",
   "vulnerabilita.rnv.aperto_da": { one: "aperto da {count} giorno", other: "aperto da {count} giorni" },
   "vulnerabilita.rnv.si_unisce_da_se": "si unisce da sé",
-  "vulnerabilita.rnv.rischio.locked": "Tocca {pkg}, fermo per la correzione {fix}: non unirlo prima che la correzione sia rilasciata.",
+  "vulnerabilita.rnv.rischio.locked":
+    "Tocca {pkg}, fermo per la correzione {fix}: non unirlo prima che la correzione sia rilasciata.",
   "vulnerabilita.rnv.rischio.override": "Introduce un override: le forzature passano dalle correzioni giudicate.",
   "vulnerabilita.rnv.tipo.patch": "correzione",
   "vulnerabilita.rnv.tipo.minor": "versione minore",
@@ -173,14 +199,20 @@ export default {
 
   "vulnerabilita.agg.stato.da_approvare": "Da approvare",
   "vulnerabilita.agg.stato.aperta": "Proposta aperta",
-  "vulnerabilita.agg.stato.spiega": "Da approvare: Renovate l'ha trovato ma apre la proposta solo quando la chiedi dal suo cruscotto nel repository.",
+  "vulnerabilita.agg.stato.spiega":
+    "Da approvare: Renovate l'ha trovato ma apre la proposta solo quando la chiedi dal suo cruscotto nel repository.",
   "vulnerabilita.rnv.configurazione": "Configurazione",
-  "vulnerabilita.rnv.regola": { one: "Criticità {criticita}: versioni stabili da almeno {count} giorno; si unisce da sé: {unione}.", other: "Criticità {criticita}: versioni stabili da almeno {count} giorni; si unisce da sé: {unione}." },
+  "vulnerabilita.rnv.regola": {
+    one: "Criticità {criticita}: versioni stabili da almeno {count} giorno; si unisce da sé: {unione}.",
+    other: "Criticità {criticita}: versioni stabili da almeno {count} giorni; si unisce da sé: {unione}.",
+  },
   "vulnerabilita.rnv.bloccati": "Fermi per una correzione in corso: {pkg}.",
-  "vulnerabilita.rnv.confronto.unknown": "Il repository non è ancora stato letto: non sappiamo che file di Renovate abbia.",
+  "vulnerabilita.rnv.confronto.unknown":
+    "Il repository non è ancora stato letto: non sappiamo che file di Renovate abbia.",
   "vulnerabilita.rnv.confronto.missing": "Il repository non ha un file di Renovate.",
   "vulnerabilita.rnv.letto_senza_file": "letto dal repository {when}",
-  "vulnerabilita.rnv.usa_dependabot": "Dal repository arrivano pull request di Dependabot: usa Dependabot, non Renovate. La configurazione qui sotto vale per Renovate.",
+  "vulnerabilita.rnv.usa_dependabot":
+    "Dal repository arrivano pull request di Dependabot: usa Dependabot, non Renovate. La configurazione qui sotto vale per Renovate.",
   "vulnerabilita.rnv.confronto.aligned": "Il repository usa la configurazione di Regia.",
   "vulnerabilita.rnv.confronto.different": "Il repository ha una configurazione diversa.",
   "vulnerabilita.rnv.confronto.invalid": "Il file nel repository non si legge.",
@@ -192,7 +224,8 @@ export default {
   "vulnerabilita.rnv.proponi": "Proponi la configurazione",
   "vulnerabilita.rnv.rileggi": "Rileggi dal repository",
   "vulnerabilita.rnv.diverso_in": "Diverso in: {keys}.",
-  "vulnerabilita.rnv.mai_letto": "Regia non ha ancora letto il file: lo legge da sola quando cambia il ramo principale, oppure adesso con «Leggi dal repository».",
+  "vulnerabilita.rnv.mai_letto":
+    "Regia non ha ancora letto il file: lo legge da sola quando cambia il ramo principale, oppure adesso con «Leggi dal repository».",
   "vulnerabilita.rnv.leggi": "Leggi dal repository",
   "vulnerabilita.rnv.proposta_aperta": "ancora aperta",
   "vulnerabilita.rnv.proposta_unita": "unita: il repository usa la configurazione di Regia",
@@ -205,5 +238,6 @@ export default {
   "vulnerabilita.rnv.diff.chiave": "Chiave",
   "vulnerabilita.rnv.diff.atteso": "Atteso",
   "vulnerabilita.rnv.diff.attuale": "Nel repository",
-  "vulnerabilita.rnv.ci_spiega": "Il CI può scaricare il file con GET /api/v1/devsecops/renovate-config?service=…&format=file e mandare gli aggiornamenti aperti con POST /api/v1/devsecops/dependency-updates. La proposta apre sempre un ramo e una pull request, mai una scrittura sul ramo principale.",
+  "vulnerabilita.rnv.ci_spiega":
+    "Il CI può scaricare il file con GET /api/v1/devsecops/renovate-config?service=…&format=file e mandare gli aggiornamenti aperti con POST /api/v1/devsecops/dependency-updates. La proposta apre sempre un ramo e una pull request, mai una scrittura sul ramo principale.",
 } satisfies Source;

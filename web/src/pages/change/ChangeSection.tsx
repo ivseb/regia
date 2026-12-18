@@ -27,24 +27,49 @@ export function ChangeSection({ refKey }: { refKey: string }) {
   const c = v.data;
   return (
     <div className="flex flex-col gap-5" data-testid="change-section">
-      {pathOn(me.data, "/change/cab") && <Link to="/change/cab/fascicolo/$ref" params={{ref:c.key}} className="btn self-start no-underline" data-testid="change-cab-file">{t("rilasci.desk.file")}</Link>}
+      {pathOn(me.data, "/change/cab") && (
+        <Link
+          to="/change/cab/fascicolo/$ref"
+          params={{ ref: c.key }}
+          className="btn self-start no-underline"
+          data-testid="change-cab-file"
+        >
+          {t("rilasci.desk.file")}
+        </Link>
+      )}
       <section className="flex flex-col gap-2" aria-label={t("change.facts")}>
         <SectionTitle>{t("change.facts")}</SectionTitle>
         {/* L24: un numero che non è la chiave di Regia l'ha scritto una persona o è di un altro sistema. */}
         {c.external_number && (
-          <p className="m-0 max-w-3xl border-l-2 border-hair pl-3 text-[12.5px] text-muted" data-testid="change-numero-esterno">
+          <p
+            className="m-0 max-w-3xl border-l-2 border-hair pl-3 text-[12.5px] text-muted"
+            data-testid="change-numero-esterno"
+          >
             {t("change.externalNumber", { number: c.number, key: c.key })}
           </p>
         )}
         <dl className="m-0 grid grid-cols-[10rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-[13px]">
           <dt className="text-muted">{t("change.number")}</dt>
           <dd className="m-0 font-mono">{c.number}</dd>
-          {c.class && (<><dt className="text-muted">{t("change.class")}</dt><dd className="m-0">{c.class}</dd></>)}
-          {c.risk && (<><dt className="text-muted">{t("change.risk")}</dt><dd className="m-0">{c.risk}</dd></>)}
+          {c.class && (
+            <>
+              <dt className="text-muted">{t("change.class")}</dt>
+              <dd className="m-0">{c.class}</dd>
+            </>
+          )}
+          {c.risk && (
+            <>
+              <dt className="text-muted">{t("change.risk")}</dt>
+              <dd className="m-0">{c.risk}</dd>
+            </>
+          )}
           {c.window_start && (
             <>
               <dt className="text-muted">{t("change.window")}</dt>
-              <dd className="m-0">{fmtDateTime(c.window_start)}{c.window_end ? ` – ${fmtDateTime(c.window_end)}` : ""}</dd>
+              <dd className="m-0">
+                {fmtDateTime(c.window_start)}
+                {c.window_end ? ` – ${fmtDateTime(c.window_end)}` : ""}
+              </dd>
             </>
           )}
           {c.rollback && (
@@ -59,7 +84,12 @@ export function ChangeSection({ refKey }: { refKey: string }) {
               <dd className="m-0">{t("change.observationUntil", { date: date(c.observation_until) })}</dd>
             </>
           )}
-          {c.outcome && (<><dt className="text-muted">{t("change.outcome")}</dt><dd className="m-0">{c.outcome}</dd></>)}
+          {c.outcome && (
+            <>
+              <dt className="text-muted">{t("change.outcome")}</dt>
+              <dd className="m-0">{c.outcome}</dd>
+            </>
+          )}
         </dl>
       </section>
 
@@ -80,36 +110,51 @@ export function ChangeSection({ refKey }: { refKey: string }) {
         )}
         {c.conditions.some((x) => x.status === "open") && (
           <ul className="m-0 pl-5 text-[13px]">
-            {c.conditions.filter((x) => x.status === "open").map((x, i) => (
-              <li key={i}>{t("change.openCondition", { text: x.text })}</li>
-            ))}
+            {c.conditions
+              .filter((x) => x.status === "open")
+              .map((x, i) => (
+                <li key={i}>{t("change.openCondition", { text: x.text })}</li>
+              ))}
           </ul>
         )}
       </section>
 
-      {pathOn(me.data, "/rilasci") && <section className="flex flex-col gap-2" aria-label={t("change.releases")}>
-        <SectionTitle>{t("change.releases")}</SectionTitle>
-        {c.releases.length === 0 ? (
-          <p className="m-0 text-[13px] text-muted">{t("change.noReleases")}</p>
-        ) : (
-          <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
-            {c.releases.map((r, i) => (
-              <li key={i}>
-                {r.service} {r.version} · {nomeAmbiente(r.environment)}
-                {/* R7: «production · produzione» era un doppione: l'etichetta serve solo se il nome non lo dice già. */}
-                {r.production && !/^(prod|production|produzione)$/i.test(r.environment) ? ` · ${t("change.production")}` : ""} · {date(r.at)}
-              </li>
-            ))}
-          </ul>
-        )}
-        <ChangeReleasePlans c={c} />
-        <Link to="/change/$numero/certificazione" params={{ numero: c.number }} className="touch-44 max-md:inline-flex max-md:items-center self-start text-[13px] text-accent underline" data-testid="change-certification-link">
-          {t("change.openCertification")}
-        </Link>
-      </section>}
+      {pathOn(me.data, "/rilasci") && (
+        <section className="flex flex-col gap-2" aria-label={t("change.releases")}>
+          <SectionTitle>{t("change.releases")}</SectionTitle>
+          {c.releases.length === 0 ? (
+            <p className="m-0 text-[13px] text-muted">{t("change.noReleases")}</p>
+          ) : (
+            <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
+              {c.releases.map((r, i) => (
+                <li key={i}>
+                  {r.service} {r.version} · {nomeAmbiente(r.environment)}
+                  {/* R7: «production · produzione» era un doppione: l'etichetta serve solo se il nome non lo dice già. */}
+                  {r.production && !/^(prod|production|produzione)$/i.test(r.environment)
+                    ? ` · ${t("change.production")}`
+                    : ""}{" "}
+                  · {date(r.at)}
+                </li>
+              ))}
+            </ul>
+          )}
+          <ChangeReleasePlans c={c} />
+          <Link
+            to="/change/$numero/certificazione"
+            params={{ numero: c.number }}
+            className="touch-44 max-md:inline-flex max-md:items-center self-start text-[13px] text-accent underline"
+            data-testid="change-certification-link"
+          >
+            {t("change.openCertification")}
+          </Link>
+        </section>
+      )}
 
       <Checks refKey={refKey} />
-      {pathOn(me.data, "/sicurezza/test") && me.data?.active_tenant?.permissions.some((p) => ["*", "tenant.admin", "devsecops.vuln"].includes(p)) && <SupplierReports change={c.key} />}
+      {pathOn(me.data, "/sicurezza/test") &&
+        me.data?.active_tenant?.permissions.some((p) => ["*", "tenant.admin", "devsecops.vuln"].includes(p)) && (
+          <SupplierReports change={c.key} />
+        )}
     </div>
   );
 }
@@ -124,7 +169,8 @@ function Checks({ refKey }: { refKey: string }) {
   const [removing, setRemoving] = useState<string | null>(null);
   useEffect(() => setRows(checks?.items ?? []), [checks]);
   const m = useMutation({
-    mutationFn: (r: ChangeVerification) => changeApi.saveVerifications(refKey, [{ id: r.id, outcome: r.outcome, note: r.note }]),
+    mutationFn: (r: ChangeVerification) =>
+      changeApi.saveVerifications(refKey, [{ id: r.id, outcome: r.outcome, note: r.note }]),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["change", refKey] });
       void qc.invalidateQueries({ queryKey: ["element", refKey] });
@@ -153,13 +199,24 @@ function Checks({ refKey }: { refKey: string }) {
         <p className="m-0 text-[13px] text-muted">{t("change.checksLater")}</p>
       </section>
     );
-  const set = (id: string, patch: Partial<ChangeVerification>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  const set = (id: string, patch: Partial<ChangeVerification>) =>
+    setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   return (
     <section className="flex flex-col gap-2" aria-label={t("change.checks")} data-testid="change-checks">
-      <SectionTitle aside={<span className="text-[12px] text-muted">{t("change.checksSummary", { open: checks.open, failed: checks.failed })}</span>}>{t("change.checks")}</SectionTitle>
+      <SectionTitle
+        aside={
+          <span className="text-[12px] text-muted">
+            {t("change.checksSummary", { open: checks.open, failed: checks.failed })}
+          </span>
+        }
+      >
+        {t("change.checks")}
+      </SectionTitle>
       {/* R10: consegnato o chiuso con verifiche rimaste senza esito (il cancello le chiede chiuse: solo un'eccezione d'ufficio le salta). */}
       {checks.open > 0 && checks.delivered && (
-        <p className="m-0 border-l-2 border-flag pl-3 text-[13px]" data-testid="change-verifiche-vuote">{t("change.checksHandedOver", { count: checks.open, state: checks.state })}</p>
+        <p className="m-0 border-l-2 border-flag pl-3 text-[13px]" data-testid="change-verifiche-vuote">
+          {t("change.checksHandedOver", { count: checks.open, state: checks.state })}
+        </p>
       )}
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {rows.map((r) => (
@@ -174,7 +231,9 @@ function Checks({ refKey }: { refKey: string }) {
                 onChange={(e) => set(r.id, { outcome: e.target.value as ChangeOutcome })}
               >
                 {OUTCOMES.map((o) => (
-                  <option key={o} value={o}>{t(`change.outcome.${o}`)}</option>
+                  <option key={o} value={o}>
+                    {t(`change.outcome.${o}`)}
+                  </option>
                 ))}
               </Select>
               <input
@@ -191,18 +250,39 @@ function Checks({ refKey }: { refKey: string }) {
                 </button>
               )}
               {checks.can_edit && r.outcome === "da_fare" && removing !== r.id && (
-                <button type="button" className="touch-44 text-[12.5px] text-muted underline" aria-label={t("change.checks.togliAria", { item: r.item })} onClick={() => setRemoving(r.id)}>
+                <button
+                  type="button"
+                  className="touch-44 text-[12.5px] text-muted underline"
+                  aria-label={t("change.checks.togliAria", { item: r.item })}
+                  onClick={() => setRemoving(r.id)}
+                >
                   {t("change.checks.togli")}
                 </button>
               )}
             </div>
             {removing === r.id && (
-              <div role="alertdialog" aria-labelledby={`togli-verifica-${r.id}`} className="flex flex-col gap-2 border-l-[3px] border-flag pl-3" data-testid="conferma-togli-verifica">
-                <p id={`togli-verifica-${r.id}`} className="m-0 font-semibold">{t("change.checks.confermaTitolo", { item: r.item })}</p>
+              <div
+                role="alertdialog"
+                aria-labelledby={`togli-verifica-${r.id}`}
+                className="flex flex-col gap-2 border-l-[3px] border-flag pl-3"
+                data-testid="conferma-togli-verifica"
+              >
+                <p id={`togli-verifica-${r.id}`} className="m-0 font-semibold">
+                  {t("change.checks.confermaTitolo", { item: r.item })}
+                </p>
                 <p className="m-0 text-[13px] text-muted">{t("change.checks.confermaTesto")}</p>
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" className="btn btn-primary touch-44" disabled={remove.isPending} onClick={() => remove.mutate(r.id)}>{t("change.checks.confermaSi")}</button>
-                  <button type="button" className="btn touch-44" onClick={() => setRemoving(null)}>{t("change.checks.annulla")}</button>
+                  <button
+                    type="button"
+                    className="btn btn-primary touch-44"
+                    disabled={remove.isPending}
+                    onClick={() => remove.mutate(r.id)}
+                  >
+                    {t("change.checks.confermaSi")}
+                  </button>
+                  <button type="button" className="btn touch-44" onClick={() => setRemoving(null)}>
+                    {t("change.checks.annulla")}
+                  </button>
                 </div>
               </div>
             )}
@@ -220,9 +300,18 @@ function Checks({ refKey }: { refKey: string }) {
         >
           <label className="flex min-w-[220px] flex-1 flex-col gap-1">
             <span className="label">{t("change.checks.nuova")}</span>
-            <input className="field" maxLength={300} value={newItem} onChange={(e) => setNewItem(e.target.value)} placeholder={t("change.checks.nuovaEsempio")} data-testid="nuova-verifica" />
+            <input
+              className="field"
+              maxLength={300}
+              value={newItem}
+              onChange={(e) => setNewItem(e.target.value)}
+              placeholder={t("change.checks.nuovaEsempio")}
+              data-testid="nuova-verifica"
+            />
           </label>
-          <button className="btn touch-44" disabled={!newItem.trim() || add.isPending} data-testid="aggiungi-verifica">{t("change.checks.aggiungiSi")}</button>
+          <button className="btn touch-44" disabled={!newItem.trim() || add.isPending} data-testid="aggiungi-verifica">
+            {t("change.checks.aggiungiSi")}
+          </button>
         </form>
       )}
       <ErrorNote error={m.error ?? add.error ?? remove.error} />

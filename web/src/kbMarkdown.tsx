@@ -21,7 +21,10 @@ const WIKI_PAGE = /^\/profilo\/wiki\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
 export type Heading = { level: number; text: string; id: string };
 
 /** Avvisi: parola chiave (italiano o inglese) → etichetta e colore del bordo. */
-const CALLOUTS: Record<string, { label: "note" | "tip" | "important" | "warning" | "caution"; cls: string; text: string }> = {
+const CALLOUTS: Record<
+  string,
+  { label: "note" | "tip" | "important" | "warning" | "caution"; cls: string; text: string }
+> = {
   nota: { label: "note", cls: "border-accent", text: "text-accent" },
   note: { label: "note", cls: "border-accent", text: "text-accent" },
   info: { label: "note", cls: "border-accent", text: "text-accent" },
@@ -81,8 +84,15 @@ export function headingsOf(md: string): Heading[] {
   return out;
 }
 
-const LiveImage=lazy(()=>import("./pages/KnowledgeDiagram").then(m=>({default:m.LiveImage})));
-type Ctx = { diagramMode?:"live"|"fixed"; mentions: Mention[]; refs: Map<string, RefInfo>; mentionRe: RegExp | null; codeRe: RegExp | null; compact?: boolean };
+const LiveImage = lazy(() => import("./pages/KnowledgeDiagram").then((m) => ({ default: m.LiveImage })));
+type Ctx = {
+  diagramMode?: "live" | "fixed";
+  mentions: Mention[];
+  refs: Map<string, RefInfo>;
+  mentionRe: RegExp | null;
+  codeRe: RegExp | null;
+  compact?: boolean;
+};
 
 function inline(text: string, ctx: Ctx, k: string): ReactNode[] {
   const parts = [
@@ -108,32 +118,83 @@ function inline(text: string, ctx: Ctx, k: string): ReactNode[] {
     const key = `${k}-${i++}`;
     const [all, mention, code, image, bold, strike, italic, link, url, elKey, extraCode] = m;
     if (mention) {
-      out.push(<span key={key} className="font-semibold text-accent">{mention}</span>);
+      out.push(
+        <span key={key} className="font-semibold text-accent">
+          {mention}
+        </span>,
+      );
     } else if (code) {
-      out.push(<code key={key} className="bg-sel px-1 font-mono text-[0.92em]">{code.slice(1, -1)}</code>);
+      out.push(
+        <code key={key} className="bg-sel px-1 font-mono text-[0.92em]">
+          {code.slice(1, -1)}
+        </code>,
+      );
     } else if (image) {
       const sep = image.indexOf("](");
       const alt = image.slice(2, sep);
       const src = image.slice(sep + 2, -1);
-      const ref=diagramRef(src);
-      if(ref){
-        const copy=<span className="flex flex-col gap-1">
-          <a href={ref.image} target="_blank" rel="noopener"><img src={ref.image} alt={alt} loading="lazy" decoding="async" className="block h-auto max-w-full border border-hair"/></a>
-          <span className="text-[12px] text-muted">{alt} · {tr("knowledge.diag.fixed")} · v{ref.version}</span>
-        </span>;
-        out.push(<span key={key} className="my-1 flex min-w-0 flex-col gap-1" data-testid="diagram-inline">
-          {ctx.diagramMode==="live"&&ref.live?<Suspense fallback={copy}><LiveImage {...ref} alt={alt}/></Suspense>:copy}
-          {ctx.diagramMode&&<Link className="self-start text-[13px] text-accent underline" to="/architettura/diagrammi/$id" params={{id:ref.id}}>{tr("knowledge.diag.open")}</Link>}
-        </span>);
-      } else out.push(
-        ATTACHMENT_URL.test(src) ? (
-          <a key={key} href={src.replace(/\?download=1$/, "")} target="_blank" rel="noopener" className="inline-block max-w-full">
-            <img src={src.replace(/\?download=1$/, "")} alt={alt} loading="lazy" decoding="async" className="block h-auto max-w-full border border-hair" />
-          </a>
-        ) : (
-          <span key={key} className="text-muted">{tr("knowledge.md.externalImage", { name: alt || src })}</span>
-        ),
-      );
+      const ref = diagramRef(src);
+      if (ref) {
+        const copy = (
+          <span className="flex flex-col gap-1">
+            <a href={ref.image} target="_blank" rel="noopener">
+              <img
+                src={ref.image}
+                alt={alt}
+                loading="lazy"
+                decoding="async"
+                className="block h-auto max-w-full border border-hair"
+              />
+            </a>
+            <span className="text-[12px] text-muted">
+              {alt} · {tr("knowledge.diag.fixed")} · v{ref.version}
+            </span>
+          </span>
+        );
+        out.push(
+          <span key={key} className="my-1 flex min-w-0 flex-col gap-1" data-testid="diagram-inline">
+            {ctx.diagramMode === "live" && ref.live ? (
+              <Suspense fallback={copy}>
+                <LiveImage {...ref} alt={alt} />
+              </Suspense>
+            ) : (
+              copy
+            )}
+            {ctx.diagramMode && (
+              <Link
+                className="self-start text-[13px] text-accent underline"
+                to="/architettura/diagrammi/$id"
+                params={{ id: ref.id }}
+              >
+                {tr("knowledge.diag.open")}
+              </Link>
+            )}
+          </span>,
+        );
+      } else
+        out.push(
+          ATTACHMENT_URL.test(src) ? (
+            <a
+              key={key}
+              href={src.replace(/\?download=1$/, "")}
+              target="_blank"
+              rel="noopener"
+              className="inline-block max-w-full"
+            >
+              <img
+                src={src.replace(/\?download=1$/, "")}
+                alt={alt}
+                loading="lazy"
+                decoding="async"
+                className="block h-auto max-w-full border border-hair"
+              />
+            </a>
+          ) : (
+            <span key={key} className="text-muted">
+              {tr("knowledge.md.externalImage", { name: alt || src })}
+            </span>
+          ),
+        );
     } else if (bold) {
       out.push(<strong key={key}>{inline(bold.slice(2, -2), ctx, key)}</strong>);
     } else if (strike) {
@@ -152,14 +213,30 @@ function inline(text: string, ctx: Ctx, k: string): ReactNode[] {
         );
       } else if (WIKI_PAGE.test(href)) {
         out.push(
-          <Link key={key} to="/profilo/wiki/$id" params={{ id: WIKI_PAGE.exec(href)![1] }} className="text-accent underline">
+          <Link
+            key={key}
+            to="/profilo/wiki/$id"
+            params={{ id: WIKI_PAGE.exec(href)![1] }}
+            className="text-accent underline"
+          >
             {label}
           </Link>,
         );
       } else if (ATTACHMENT_URL.test(href)) {
-        out.push(<a key={key} href={href} className="text-accent underline">{label}</a>);
-      } else if (href.startsWith("#") || /^\/(?:test|change|rilasci|documenti|progetti|e|richieste)(?:[/?#]|$)/.test(href)) {
-        out.push(<a key={key} href={href} className="text-accent underline">{label}</a>);
+        out.push(
+          <a key={key} href={href} className="text-accent underline">
+            {label}
+          </a>,
+        );
+      } else if (
+        href.startsWith("#") ||
+        /^\/(?:test|change|rilasci|documenti|progetti|e|richieste)(?:[/?#]|$)/.test(href)
+      ) {
+        out.push(
+          <a key={key} href={href} className="text-accent underline">
+            {label}
+          </a>,
+        );
       } else if (SAFE_URL.test(href)) {
         out.push(
           <a key={key} href={href} target="_blank" rel="noopener noreferrer nofollow" className="text-accent underline">
@@ -169,7 +246,13 @@ function inline(text: string, ctx: Ctx, k: string): ReactNode[] {
       } else out.push(all);
     } else if (url) {
       out.push(
-        <a key={key} href={url} target="_blank" rel="noopener noreferrer nofollow" className="break-all text-accent underline">
+        <a
+          key={key}
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer nofollow"
+          className="break-all text-accent underline"
+        >
           {url}
         </a>,
       );
@@ -201,13 +284,19 @@ function inline(text: string, ctx: Ctx, k: string): ReactNode[] {
  * bare: solo la chiave, per le risposte dell'AI che il nome lo scrivono già accanto. */
 function ElementRef({ k, info, bare }: { k: string; info?: RefInfo; bare?: boolean }) {
   const closed = info?.state_category === "done" || info?.state_category === "cancelled";
-  const tip = info ? [info.type_name ? `${info.type_name}: ${info.title}` : info.title, info.state].filter(Boolean).join(" · ") : undefined;
+  const tip = info
+    ? [info.type_name ? `${info.type_name}: ${info.title}` : info.title, info.state].filter(Boolean).join(" · ")
+    : undefined;
   const mute = closed ? "text-muted line-through" : "";
   return (
     <Link to="/e/$key" params={{ key: k }} title={tip} className="no-underline">
       {info?.title && !bare ? (
         <>
-          <span className={`${closed ? "text-muted line-through" : "text-fg"} underline decoration-hair underline-offset-2`}>{info.title}</span>
+          <span
+            className={`${closed ? "text-muted line-through" : "text-fg"} underline decoration-hair underline-offset-2`}
+          >
+            {info.title}
+          </span>
           <span className={`font-mono text-[0.85em] ${mute || "text-accent"}`}> ({k})</span>
         </>
       ) : (
@@ -255,7 +344,16 @@ function renderList(items: ListItem[], ctx: Ctx, k: string): ReactNode {
     const first = task ? [it.text[0].slice(task[0].length), ...it.text.slice(1)] : it.text;
     return (
       <li key={j} className={task ? "list-none -ml-5 flex gap-2" : undefined}>
-        {task && <input type="checkbox" checked={task[1] !== " "} readOnly disabled aria-label={task[1] !== " " ? tr("knowledge.md.done") : tr("knowledge.md.todo")} className="mt-1" />}
+        {task && (
+          <input
+            type="checkbox"
+            checked={task[1] !== " "}
+            readOnly
+            disabled
+            aria-label={task[1] !== " " ? tr("knowledge.md.done") : tr("knowledge.md.todo")}
+            className="mt-1"
+          />
+        )}
         <span className="min-w-0">
           {withBreaks(first, ctx, `${k}-${j}`)}
           {it.children.length > 0 && renderList(it.children, ctx, `${k}-${j}c`)}
@@ -263,7 +361,15 @@ function renderList(items: ListItem[], ctx: Ctx, k: string): ReactNode {
       </li>
     );
   });
-  return ordered ? <ol key={k} className={cls}>{lis}</ol> : <ul key={k} className={cls}>{lis}</ul>;
+  return ordered ? (
+    <ol key={k} className={cls}>
+      {lis}
+    </ol>
+  ) : (
+    <ul key={k} className={cls}>
+      {lis}
+    </ul>
+  );
 }
 
 function parseBlocks(lines: string[], ctx: Ctx, prefix: string, ids: Map<string, number>): ReactNode[] {
@@ -301,11 +407,11 @@ function parseBlocks(lines: string[], ctx: Ctx, prefix: string, ids: Map<string,
       const cls = ctx.compact
         ? "text-[14.5px] font-bold mt-1"
         : {
-        1: "text-[26px] leading-[1.15] font-bold tracking-[-0.02em] mt-2",
-        2: "text-[19px] leading-tight font-bold mt-3 border-b border-hair pb-1",
-        3: "text-[15.5px] font-bold mt-2",
-        4: "text-[13.5px] font-bold mt-1",
-      }[level];
+            1: "text-[26px] leading-[1.15] font-bold tracking-[-0.02em] mt-2",
+            2: "text-[19px] leading-tight font-bold mt-3 border-b border-hair pb-1",
+            3: "text-[15.5px] font-bold mt-2",
+            4: "text-[13.5px] font-bold mt-1",
+          }[level];
       const Tag = `h${level + 1 > 6 ? 6 : level === 1 ? 2 : level + 1}` as "h2" | "h3" | "h4" | "h5";
       blocks.push(
         <Tag key={k} id={ctx.compact ? undefined : id} className={`m-0 scroll-mt-20 ${cls}`}>
@@ -323,11 +429,14 @@ function parseBlocks(lines: string[], ctx: Ctx, prefix: string, ids: Map<string,
     // Tabella: riga d'intestazione con | seguita dalla riga di allineamento.
     if (line.includes("|") && i + 1 < lines.length && TABLE_SEP.test(lines[i + 1]) && lines[i + 1].includes("-")) {
       const head = splitRow(line);
-      const align = splitRow(lines[i + 1]).map((c) => (c.startsWith(":") && c.endsWith(":") ? "center" : c.endsWith(":") ? "right" : "left"));
+      const align = splitRow(lines[i + 1]).map((c) =>
+        c.startsWith(":") && c.endsWith(":") ? "center" : c.endsWith(":") ? "right" : "left",
+      );
       i += 2;
       const rows: string[][] = [];
       while (i < lines.length && lines[i].includes("|") && lines[i].trim() !== "") rows.push(splitRow(lines[i++]));
-      const al = (j: number) => (align[j] === "right" ? "text-right" : align[j] === "center" ? "text-center" : "text-left");
+      const al = (j: number) =>
+        align[j] === "right" ? "text-right" : align[j] === "center" ? "text-center" : "text-left";
       const emptyHead = head.every((c) => c === "");
       blocks.push(
         <div key={k} className="max-w-full overflow-x-auto">
@@ -336,7 +445,11 @@ function parseBlocks(lines: string[], ctx: Ctx, prefix: string, ids: Map<string,
               <thead>
                 <tr>
                   {head.map((c, j) => (
-                    <th key={j} scope="col" className={`border-b-2 border-rule px-2 py-1.5 align-bottom font-semibold ${al(j)}`}>
+                    <th
+                      key={j}
+                      scope="col"
+                      className={`border-b-2 border-rule px-2 py-1.5 align-bottom font-semibold ${al(j)}`}
+                    >
                       {inline(c, ctx, `${k}-h${j}`)}
                     </th>
                   ))}
@@ -347,7 +460,10 @@ function parseBlocks(lines: string[], ctx: Ctx, prefix: string, ids: Map<string,
               {rows.map((r, ri) => (
                 <tr key={ri}>
                   {head.map((_, j) => (
-                    <td key={j} className={`border-b border-hair px-2 py-1.5 align-top ${al(j)} ${emptyHead && j === 0 ? "text-muted" : ""}`}>
+                    <td
+                      key={j}
+                      className={`border-b border-hair px-2 py-1.5 align-top ${al(j)} ${emptyHead && j === 0 ? "text-muted" : ""}`}
+                    >
                       {inline(r[j] ?? "", ctx, `${k}-${ri}-${j}`)}
                     </td>
                   ))}
@@ -367,7 +483,12 @@ function parseBlocks(lines: string[], ctx: Ctx, prefix: string, ids: Map<string,
       while (i < lines.length) {
         const m = LIST.exec(lines[i]);
         if (m) {
-          const item: ListItem = { text: [m[3]], indent: m[1].replace(/\t/g, "    ").length, ordered: /\d/.test(m[2]), children: [] };
+          const item: ListItem = {
+            text: [m[3]],
+            indent: m[1].replace(/\t/g, "    ").length,
+            ordered: /\d/.test(m[2]),
+            children: [],
+          };
           while (stack.length && stack[stack.length - 1].indent >= item.indent) stack.pop();
           if (stack.length) stack[stack.length - 1].children.push(item);
           else if (root.length && root[0].ordered !== item.ordered) break;
@@ -436,21 +557,47 @@ function parseBlocks(lines: string[], ctx: Ctx, prefix: string, ids: Map<string,
 /** Pagina in Markdown esteso. refs: stato degli elementi citati (facoltativo). codes: codici
  * da rendere come link oltre alle chiavi (APP-MOB). compact: testo di un pannello (risposte
  * dell'AI): titoli più piccoli e spazi più stretti. */
-export function PageMarkdown({ text, mentions = [], refs, codes, compact, diagramMode }: { diagramMode?:"live"|"fixed"; text: string; mentions?: Mention[]; refs?: RefInfo[]; codes?: string[]; compact?: boolean }) {
+export function PageMarkdown({
+  text,
+  mentions = [],
+  refs,
+  codes,
+  compact,
+  diagramMode,
+}: {
+  diagramMode?: "live" | "fixed";
+  text: string;
+  mentions?: Mention[];
+  refs?: RefInfo[];
+  codes?: string[];
+  compact?: boolean;
+}) {
   const content = useMemo(() => {
     const names = [...mentions].sort((a, b) => b.name.length - a.name.length).map((m) => escapeRe(m.name));
-    const extra = [...new Set(codes ?? [])].filter((c) => c && !KEY.test(c)).sort((a, b) => b.length - a.length).map(escapeRe);
+    const extra = [...new Set(codes ?? [])]
+      .filter((c) => c && !KEY.test(c))
+      .sort((a, b) => b.length - a.length)
+      .map(escapeRe);
     const ctx: Ctx = {
-      diagramMode, mentions,
+      diagramMode,
+      mentions,
       refs: new Map((refs ?? []).map((r) => [r.key, r])),
       mentionRe: names.length ? new RegExp(`(@(?:${names.join("|")}))(?![\\p{L}\\p{N}])`, "u") : null,
-      codeRe: extra.length ? new RegExp(`((?<![\\p{L}\\p{N}_-])(?:${extra.join("|")})(?![\\p{L}\\p{N}_-]))`, "u") : null,
+      codeRe: extra.length
+        ? new RegExp(`((?<![\\p{L}\\p{N}_-])(?:${extra.join("|")})(?![\\p{L}\\p{N}_-]))`, "u")
+        : null,
       compact,
     };
     return parseBlocks(text.replace(/\r\n/g, "\n").split("\n"), ctx, "b", new Map());
-  }, [text, mentions, refs, codes, compact,diagramMode]);
+  }, [text, mentions, refs, codes, compact, diagramMode]);
   const cls = compact ? "gap-2 text-[14px]" : "gap-3 text-[14.5px]";
-  return <div className={`kb-page flex min-w-0 flex-col leading-relaxed break-words ${cls}`}>{content.map((c, i) => <Fragment key={i}>{c}</Fragment>)}</div>;
+  return (
+    <div className={`kb-page flex min-w-0 flex-col leading-relaxed break-words ${cls}`}>
+      {content.map((c, i) => (
+        <Fragment key={i}>{c}</Fragment>
+      ))}
+    </div>
+  );
 }
 
 /** Chiavi degli elementi citate nel testo (fuori dai blocchi di codice). */

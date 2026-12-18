@@ -48,12 +48,12 @@ export function ModulesConfig() {
     <>
       <PageHeader path={t("configurazione.path.modules")} title={t("configurazione.modules.moduli")} />
       <div className="flex max-w-[760px] flex-col gap-5 px-4 pb-8 md:px-7">
-        <p className="m-0 text-muted">
-          {t("configurazione.modules.scegliQualiPartiDi")}
-        </p>
+        <p className="m-0 text-muted">{t("configurazione.modules.scegliQualiPartiDi")}</p>
         {list.isPending && <Loading />}
         <ErrorNote error={list.error} />
-        <a className="text-accent underline" href="/configurazione/persone?tab=gruppi">{t("adozione.navLink")}</a>
+        <a className="text-accent underline" href="/configurazione/persone?tab=gruppi">
+          {t("adozione.navLink")}
+        </a>
         <section aria-label={t("configurazione.modules.moduliDellOrganizzazione")} className="flex flex-col">
           <SectionTitle>{t("configurazione.modules.moduli")}</SectionTitle>
           {items.map((m) => {
@@ -69,13 +69,27 @@ export function ModulesConfig() {
                   className="mt-0.5"
                 />
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <label htmlFor={id} className="cursor-pointer font-semibold">{m.name}</label>
+                  <label htmlFor={id} className="cursor-pointer font-semibold">
+                    {m.name}
+                  </label>
                   <span className="text-muted">{m.description}</span>
-                  {m.key === "devsecops" && m.enabled && !checked && <strong role="alert" className="text-flag">{t("adozione.warning")}</strong>}
-                  {m.key === "discovery" && m.enabled && <a href="/discovery" className="text-accent underline">{t("discovery.manage")}</a>}
-                  <span className="text-[12px] text-muted">{t("configurazione.modules.ifOff", { effect: m.effect })}</span>
+                  {m.key === "devsecops" && m.enabled && !checked && (
+                    <strong role="alert" className="text-flag">
+                      {t("adozione.warning")}
+                    </strong>
+                  )}
+                  {m.key === "discovery" && m.enabled && (
+                    <a href="/discovery" className="text-accent underline">
+                      {t("discovery.manage")}
+                    </a>
+                  )}
+                  <span className="text-[12px] text-muted">
+                    {t("configurazione.modules.ifOff", { effect: m.effect })}
+                  </span>
                 </div>
-                <span className={`shrink-0 font-mono text-[11.5px] ${checked ? "text-ok" : "text-muted"}`}>{checked ? t("configurazione.modules.on") : t("configurazione.modules.off")}</span>
+                <span className={`shrink-0 font-mono text-[11.5px] ${checked ? "text-ok" : "text-muted"}`}>
+                  {checked ? t("configurazione.modules.on") : t("configurazione.modules.off")}
+                </span>
               </div>
             );
           })}
@@ -83,25 +97,33 @@ export function ModulesConfig() {
         {changes.length > 0 && (
           <div role="status" className="flex flex-col gap-1 border border-rule p-3">
             <span className="label">{t("configurazione.common.cosaCambia")}</span>
-            {turningOff.length > 0 && <span>{t("configurazione.modules.turningOff", { names: turningOff.map((m) => m.name).join(", ") })}</span>}
-            {turningOn.length > 0 && <span>{t("configurazione.modules.turningOn", { names: turningOn.map((m) => m.name).join(", ") })}</span>}
+            {turningOff.length > 0 && (
+              <span>{t("configurazione.modules.turningOff", { names: turningOff.map((m) => m.name).join(", ") })}</span>
+            )}
+            {turningOn.length > 0 && (
+              <span>{t("configurazione.modules.turningOn", { names: turningOn.map((m) => m.name).join(", ") })}</span>
+            )}
           </div>
         )}
         <ErrorNote error={save.error} />
         <div className="flex gap-2">
-          <button className="btn btn-primary" disabled={changes.length === 0 || save.isPending} onClick={() => save.mutate()}>
+          <button
+            className="btn btn-primary"
+            disabled={changes.length === 0 || save.isPending}
+            onClick={() => save.mutate()}
+          >
             {save.isPending ? t("configurazione.common.salvataggio") : t("configurazione.modules.salvaLeModifiche")}
           </button>
           {changes.length > 0 && (
-            <button className="btn" onClick={() => setDraft({})}>{t("configurazione.common.annulla")}</button>
+            <button className="btn" onClick={() => setDraft({})}>
+              {t("configurazione.common.annulla")}
+            </button>
           )}
         </div>
         {justOn.map((k) => (
           <ModuloCompiti key={k} module={k} />
         ))}
-        <p className="m-0 text-[12px] text-muted">
-          {t("configurazione.modules.ilRevisoreRuoloAuditor")}
-        </p>
+        <p className="m-0 text-[12px] text-muted">{t("configurazione.modules.ilRevisoreRuoloAuditor")}</p>
       </div>
     </>
   );

@@ -8,14 +8,23 @@ import type { Application } from "../api";
 import { tr, type Key } from "../i18n/core";
 import { useT } from "../i18n/react";
 
-export const DATA_KINDS = ["personali", "particolari", "giudiziari", "finanziari", "credenziali", "aziendali", "nessuno"] as const;
+export const DATA_KINDS = [
+  "personali",
+  "particolari",
+  "giudiziari",
+  "finanziari",
+  "credenziali",
+  "aziendali",
+  "nessuno",
+] as const;
 export type DataKind = (typeof DATA_KINDS)[number];
 
 /** Le caselle dei tipi; «aziendali» è una precisazione di finanziari e credenziali, a parte. */
 const KIND_BOXES = DATA_KINDS.filter((k) => k !== "aziendali");
 
 /** «Solo aziendali» ha senso solo con dati finanziari o credenziali. */
-export const companyOnlyApplies = (kinds: readonly string[]) => kinds.includes("finanziari") || kinds.includes("credenziali");
+export const companyOnlyApplies = (kinds: readonly string[]) =>
+  kinds.includes("finanziari") || kinds.includes("credenziali");
 
 /** Valore salvato → chiavi riconosciute (le altre parole si ignorano). */
 export function parseKinds(value: string | null | undefined): DataKind[] {
@@ -52,17 +61,35 @@ export function dataText(app: Pick<Application, "data_classification" | "data_ki
 }
 
 /** Caselle dei tipi di dati, con una riga di spiegazione per ciascuno. */
-export function DataKindsPicker({ value, onChange, disabled, compact }: { value: string; onChange: (v: string) => void; disabled?: boolean; compact?: boolean }) {
+export function DataKindsPicker({
+  value,
+  onChange,
+  disabled,
+  compact,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  disabled?: boolean;
+  compact?: boolean;
+}) {
   const t = useT();
   const kinds = parseKinds(value);
   return (
-    <fieldset className="m-0 flex min-w-0 flex-col gap-1 border-0 p-0" disabled={disabled} data-testid="dati-applicazione">
+    <fieldset
+      className="m-0 flex min-w-0 flex-col gap-1 border-0 p-0"
+      disabled={disabled}
+      data-testid="dati-applicazione"
+    >
       <legend className="label mb-1 p-0">{t("applicazione.data.legend")}</legend>
       {!compact && <p className="m-0 mb-1 text-[12.5px] text-muted">{t("applicazione.data.hint")}</p>}
       <div className={compact ? "flex flex-wrap gap-x-4 gap-y-1" : "grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2"}>
         {KIND_BOXES.map((k) => (
           <label key={k} className="flex items-baseline gap-2 text-[13px]">
-            <input type="checkbox" checked={kinds.includes(k)} onChange={(e) => onChange(joinKinds(toggleKind(kinds, k, e.target.checked)))} />
+            <input
+              type="checkbox"
+              checked={kinds.includes(k)}
+              onChange={(e) => onChange(joinKinds(toggleKind(kinds, k, e.target.checked)))}
+            />
             <span>
               <span className="font-medium">{kindLabel(k)}</span>
               {!compact && <span className="text-muted"> · {t(`applicazione.data.${k}.hint` as Key)}</span>}
@@ -72,7 +99,11 @@ export function DataKindsPicker({ value, onChange, disabled, compact }: { value:
       </div>
       {companyOnlyApplies(kinds) && (
         <label className="mt-1 flex items-baseline gap-2 text-[13px]" data-testid="dati-solo-aziendali">
-          <input type="checkbox" checked={kinds.includes("aziendali")} onChange={(e) => onChange(joinKinds(toggleKind(kinds, "aziendali", e.target.checked)))} />
+          <input
+            type="checkbox"
+            checked={kinds.includes("aziendali")}
+            onChange={(e) => onChange(joinKinds(toggleKind(kinds, "aziendali", e.target.checked)))}
+          />
           <span>
             <span className="font-medium">{t("applicazione.data.aziendali.box")}</span>
             {!compact && <span className="text-muted"> · {t("applicazione.data.aziendali.hint")}</span>}

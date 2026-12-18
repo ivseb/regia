@@ -13,14 +13,21 @@ const DESKTOP = { width: 1400, height: 900 };
 
 async function foto(page: Page, nome: string) {
   mkdirSync(SHOTS, { recursive: true });
-  for (const [tag, size] of [["1400", DESKTOP], ["375", MOBILE]] as const) {
+  for (const [tag, size] of [
+    ["1400", DESKTOP],
+    ["375", MOBILE],
+  ] as const) {
     await page.setViewportSize(size);
     await page.screenshot({ path: `${SHOTS}/${nome}-${tag}.png`, fullPage: false });
   }
   await page.setViewportSize(DESKTOP);
 }
 
-test("senza DORA, architettura e scheda dell'incidente non portano l'etichetta «DORA»", async ({ page, playwright, baseURL }) => {
+test("senza DORA, architettura e scheda dell'incidente non portano l'etichetta «DORA»", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const { req: platform } = await apiAs(playwright, baseURL!, "admin");
   const slug = `ritocchi-${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`;
   await createTenant(platform, "Org ritocchi " + slug, slug);
@@ -33,7 +40,9 @@ test("senza DORA, architettura e scheda dell'incidente non portano l'etichetta �
   await call(req, "PUT", "/api/v1/norme", { dora: false });
   const apps = await call<{ items: { key: string }[] }>(req, "GET", "/api/v1/architecture/applications");
   const inc = await call<{ key: string }>(req, "POST", "/api/v1/incidents", {
-    title: uniq("Incidente con impatti"), description: "Creato dai test.", detected_at: new Date(Date.now() - 3_600_000).toISOString(),
+    title: uniq("Incidente con impatti"),
+    description: "Creato dai test.",
+    detected_at: new Date(Date.now() - 3_600_000).toISOString(),
   });
   await call(req, "POST", `/api/v1/incidents/${inc.key}/links`, { target: apps.items[0].key });
 
@@ -42,7 +51,11 @@ test("senza DORA, architettura e scheda dell'incidente non portano l'etichetta �
   await expect(page.getByText("Modulo pagamenti").first()).toBeVisible();
   await expect(page.getByText("Funzione critica", { exact: true }).first()).toBeVisible();
   expect(await page.locator("body").innerText()).not.toContain("DORA");
-  await page.getByRole("button", { name: /Nuova applicazione|Aggiungi/ }).first().click().catch(() => undefined);
+  await page
+    .getByRole("button", { name: /Nuova applicazione|Aggiungi/ })
+    .first()
+    .click()
+    .catch(() => undefined);
   expect(await page.locator("body").innerText()).not.toContain("DORA");
   await foto(page, "architettura-senza-dora");
 
@@ -89,18 +102,37 @@ test("il Lettore apre il portale: una pagina che spiega, non un errore", async (
   await foto(page, "portale-lettore");
 });
 
-test("il Lettore decide dal portale e la nota dei pulsanti disattivati si legge", async ({ page, playwright, baseURL }) => {
+test("il Lettore decide dal portale e la nota dei pulsanti disattivati si legge", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   const sponsor = await memberId(admin.req, "Marta Ferri"); // sponsor@demo.test: solo il ruolo Lettore
-  const { key } = await newRequest(admin.req, uniq("Richiesta da decidere al Lettore"), { extra: { sponsor_id: sponsor } });
-  const ov = await call<{ fiscal_years: { id: string; status: string }[]; categories: { id: string }[] }>(admin.req, "GET", "/api/v1/finance/overview");
+  const { key } = await newRequest(admin.req, uniq("Richiesta da decidere al Lettore"), {
+    extra: { sponsor_id: sponsor },
+  });
+  const ov = await call<{ fiscal_years: { id: string; status: string }[]; categories: { id: string }[] }>(
+    admin.req,
+    "GET",
+    "/api/v1/finance/overview",
+  );
   let fy = ov.fiscal_years.find((f) => f.status === "open")?.id;
   if (!fy) {
     const year = 9100 + Math.floor(Math.random() * 800);
-    fy = (await call<{ id: string }>(admin.req, "POST", "/api/v1/finance/fiscal-years", { name: `E2E ${year}`, start_date: `${year}-01-01`, end_date: `${year}-12-31` })).id;
+    fy = (
+      await call<{ id: string }>(admin.req, "POST", "/api/v1/finance/fiscal-years", {
+        name: `E2E ${year}`,
+        start_date: `${year}-01-01`,
+        end_date: `${year}-12-31`,
+      })
+    ).id;
   }
   const b = await call<{ id: string }>(admin.req, "POST", "/api/v1/finance/budgets", {
-    element: key, fiscal_year_id: fy, note: "Budget", lines: [{ cost_category_id: ov.categories[0].id, amount_cents: 700_000 }],
+    element: key,
+    fiscal_year_id: fy,
+    note: "Budget",
+    lines: [{ cost_category_id: ov.categories[0].id, amount_cents: 700_000 }],
   });
   await call(admin.req, "POST", `/api/v1/finance/budgets/${b.id}/submit`);
 
@@ -112,7 +144,9 @@ test("il Lettore decide dal portale e la nota dei pulsanti disattivati si legge"
   await page.goto(`/portale/richieste/${key}`);
   const box = page.getByTestId("portale-decisione");
   await expect(box).toBeVisible();
-  await expect(box.getByTestId("portale-nota-motivo")).toContainText("Per rinviare, respingere o mettere condizioni scrivi la nota");
+  await expect(box.getByTestId("portale-nota-motivo")).toContainText(
+    "Per rinviare, respingere o mettere condizioni scrivi la nota",
+  );
   await expect(box.getByRole("button", { name: "Rinvia" })).toHaveAttribute("aria-describedby", /portale-nota-/);
   await foto(page, "portale-decisione-nota");
   await box.getByRole("textbox", { name: /Nota o condizioni/ }).fill("Servono i numeri");
@@ -148,7 +182,10 @@ test("a 375 px «+ Crea» resta in testata e lascia libero il fondo della pagina
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await expect(crea).toBeInViewport();
     await expect(page.locator("button.fixed").filter({ hasText: "Crea" })).toHaveCount(0);
-    const fine = page.locator("main#contenuto").locator("table:visible, [role=table]:visible, section:visible, form:visible").last();
+    const fine = page
+      .locator("main#contenuto")
+      .locator("table:visible, [role=table]:visible, section:visible, form:visible")
+      .last();
     await expect(fine).toBeInViewport();
     expect(await fine.evaluate((node) => node.getBoundingClientRect().bottom <= innerHeight + 1)).toBe(true);
     await page.screenshot({ path: `${SHOTS}/fondo-${path.replace(/\W/g, "")}-375.png` });
@@ -167,7 +204,9 @@ test("il CSV del registro di audit ha chiave e titolo dell'elemento", async ({ p
   await admin.req.dispose();
 });
 
-test("a 375 px Esc chiude prima la ricerca e poi il menu, il piano di continuità ha comandi da 44 px", async ({ page }) => {
+test("a 375 px Esc chiude prima la ricerca e poi il menu, il piano di continuità ha comandi da 44 px", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "admin");
   await page.goto("/architettura/continuita/test");
@@ -184,7 +223,11 @@ test("a 375 px Esc chiude prima la ricerca e poi il menu, il piano di continuit�
   await expect(menu).toBeFocused();
   const tabs = page.getByRole("navigation", { name: "Sezioni della continuità" }).getByRole("link");
   await expect(tabs).toHaveCount(3);
-  for (const el of [...await tabs.all(), page.getByRole("button", { name: "Anno precedente" }), page.getByRole("button", { name: "Anno successivo" })]) {
+  for (const el of [
+    ...(await tabs.all()),
+    page.getByRole("button", { name: "Anno precedente" }),
+    page.getByRole("button", { name: "Anno successivo" }),
+  ]) {
     const box = await el.boundingBox();
     expect(box?.width).toBeGreaterThanOrEqual(44);
     expect(box?.height).toBeGreaterThanOrEqual(44);

@@ -13,7 +13,15 @@ import { ErrorNote, Loading, SectionTitle } from "../../ui";
 import { useT } from "../../i18n/react";
 import { fmtDateTime } from "../../i18n/format";
 import { grcApi } from "../../grcApi";
-import { continuityApi, fmtMinutes, type Category, type Config, type Horizon, type Settings, type TestType } from "../../continuityApi";
+import {
+  continuityApi,
+  fmtMinutes,
+  type Category,
+  type Config,
+  type Horizon,
+  type Settings,
+  type TestType,
+} from "../../continuityApi";
 import { ContinuityError, DurationInput, NotReady } from "./ui";
 
 export const TEST_COLLECTOR = "continuity.test";
@@ -34,7 +42,11 @@ export function ContinuityConfigPage() {
   const s = useQuery({ queryKey: ["continuity", "settings"], queryFn: continuityApi.settings });
   return (
     <>
-      <PageHeader path={t("continuita.config.path")} title={t("continuita.config.title")} aiuto={t("continuita.config.intro")} />
+      <PageHeader
+        path={t("continuita.config.path")}
+        title={t("continuita.config.title")}
+        aiuto={t("continuita.config.intro")}
+      />
       <div className="flex max-w-[960px] flex-col gap-6 px-4 pb-10 md:px-7">
         {s.isPending && <Loading />}
         <ContinuityError error={s.error} />
@@ -69,9 +81,12 @@ function Editor({ settings }: { settings: Settings }) {
     },
   });
   const conflict = save.error instanceof ApiError && save.error.status === 409;
-  const setCat = (i: number, p: Partial<Category>) => setC((x) => ({ ...x, categories: x.categories.map((k, j) => (j === i ? { ...k, ...p } : k)) }));
-  const setHor = (i: number, p: Partial<Horizon>) => setC((x) => ({ ...x, horizons: x.horizons.map((k, j) => (j === i ? { ...k, ...p } : k)) }));
-  const setType = (i: number, p: Partial<TestType>) => setC((x) => ({ ...x, test_types: x.test_types.map((k, j) => (j === i ? { ...k, ...p } : k)) }));
+  const setCat = (i: number, p: Partial<Category>) =>
+    setC((x) => ({ ...x, categories: x.categories.map((k, j) => (j === i ? { ...k, ...p } : k)) }));
+  const setHor = (i: number, p: Partial<Horizon>) =>
+    setC((x) => ({ ...x, horizons: x.horizons.map((k, j) => (j === i ? { ...k, ...p } : k)) }));
+  const setType = (i: number, p: Partial<TestType>) =>
+    setC((x) => ({ ...x, test_types: x.test_types.map((k, j) => (j === i ? { ...k, ...p } : k)) }));
   const num = (v: string) => (v.trim() === "" ? 0 : Math.max(0, Math.round(Number(v)) || 0));
 
   return (
@@ -84,7 +99,8 @@ function Editor({ settings }: { settings: Settings }) {
     >
       <p className="m-0 text-[12.5px] text-muted">
         {t("continuita.config.version", { v: settings.version })}
-        {settings.updated_at && ` · ${t("continuita.config.updated", { at: fmtDateTime(settings.updated_at), by: settings.updated_by ?? "—" })}`}
+        {settings.updated_at &&
+          ` · ${t("continuita.config.updated", { at: fmtDateTime(settings.updated_at), by: settings.updated_by ?? "—" })}`}
       </p>
       {!canEdit && <p className="m-0 text-[12.5px] text-muted">{t("continuita.config.readOnly")}</p>}
 
@@ -98,12 +114,29 @@ function Editor({ settings }: { settings: Settings }) {
             <div className="flex flex-wrap items-end gap-3">
               <label className="flex min-w-0 flex-[1_1_200px] flex-col gap-1">
                 <span className="label">{t("continuita.config.name")}</span>
-                <input className="field" required value={cat.name} disabled={!canEdit} onChange={(e) => setCat(i, { name: e.target.value })} />
+                <input
+                  className="field"
+                  required
+                  value={cat.name}
+                  disabled={!canEdit}
+                  onChange={(e) => setCat(i, { name: e.target.value })}
+                />
               </label>
-              <KeyField value={cat.key} locked={known.cat.has(cat.key)} disabled={!canEdit} fallback={keyFromName(cat.name)} onChange={(k) => setCat(i, { key: k })} />
+              <KeyField
+                value={cat.key}
+                locked={known.cat.has(cat.key)}
+                disabled={!canEdit}
+                fallback={keyFromName(cat.name)}
+                onChange={(k) => setCat(i, { key: k })}
+              />
               <label className="flex w-full flex-col gap-1 sm:w-56">
                 <span className="label">{t("continuita.config.intolerable")}</span>
-                <Select className="field" value={String(cat.intolerable)} disabled={!canEdit} onChange={(e) => setCat(i, { intolerable: Number(e.target.value) })}>
+                <Select
+                  className="field"
+                  value={String(cat.intolerable)}
+                  disabled={!canEdit}
+                  onChange={(e) => setCat(i, { intolerable: Number(e.target.value) })}
+                >
                   {cat.levels.map((l) => (
                     <option key={l.value} value={String(l.value)}>
                       {`${l.value} · ${l.label}`}
@@ -133,7 +166,11 @@ function Editor({ settings }: { settings: Settings }) {
                       aria-label={t("continuita.config.levelLabel", { n: l.value })}
                       value={l.label}
                       disabled={!canEdit}
-                      onChange={(e) => setCat(i, { levels: cat.levels.map((x, j) => (j === li ? { ...x, label: e.target.value } : x)) })}
+                      onChange={(e) =>
+                        setCat(i, {
+                          levels: cat.levels.map((x, j) => (j === li ? { ...x, label: e.target.value } : x)),
+                        })
+                      }
                     />
                     {canEdit && li === cat.levels.length - 1 && cat.levels.length > 2 && (
                       <button
@@ -141,7 +178,10 @@ function Editor({ settings }: { settings: Settings }) {
                         className="bg-transparent p-0 text-[12px] text-muted underline hover:text-danger"
                         onClick={() => {
                           const levels = cat.levels.slice(0, -1);
-                          setCat(i, { levels, intolerable: Math.min(cat.intolerable, levels[levels.length - 1].value) });
+                          setCat(i, {
+                            levels,
+                            intolerable: Math.min(cat.intolerable, levels[levels.length - 1].value),
+                          });
                         }}
                       >
                         {t("continuita.config.remove")}
@@ -154,7 +194,14 @@ function Editor({ settings }: { settings: Settings }) {
                 <button
                   type="button"
                   className="btn self-start py-1 text-[12.5px]"
-                  onClick={() => setCat(i, { levels: [...cat.levels, { value: (cat.levels[cat.levels.length - 1]?.value ?? 0) + 1, label: "" }] })}
+                  onClick={() =>
+                    setCat(i, {
+                      levels: [
+                        ...cat.levels,
+                        { value: (cat.levels[cat.levels.length - 1]?.value ?? 0) + 1, label: "" },
+                      ],
+                    })
+                  }
                 >
                   {t("continuita.config.addLevel")}
                 </button>
@@ -169,7 +216,10 @@ function Editor({ settings }: { settings: Settings }) {
             onClick={() =>
               setC((x) => ({
                 ...x,
-                categories: [...x.categories, { key: "", name: "", intolerable: 4, levels: [1, 2, 3, 4, 5].map((v) => ({ value: v, label: "" })) }],
+                categories: [
+                  ...x.categories,
+                  { key: "", name: "", intolerable: 4, levels: [1, 2, 3, 4, 5].map((v) => ({ value: v, label: "" })) },
+                ],
               }))
             }
           >
@@ -187,10 +237,27 @@ function Editor({ settings }: { settings: Settings }) {
             <li key={i} className="flex flex-wrap items-end gap-3 border-b border-hair pb-3">
               <label className="flex min-w-0 flex-[1_1_160px] flex-col gap-1">
                 <span className="label">{t("continuita.config.name")}</span>
-                <input className="field" required value={h.name} disabled={!canEdit} onChange={(e) => setHor(i, { name: e.target.value })} />
+                <input
+                  className="field"
+                  required
+                  value={h.name}
+                  disabled={!canEdit}
+                  onChange={(e) => setHor(i, { name: e.target.value })}
+                />
               </label>
-              <KeyField value={h.key} locked={known.hor.has(h.key)} disabled={!canEdit} fallback={keyFromName(h.name)} onChange={(k) => setHor(i, { key: k })} />
-              <DurationInput label={t("continuita.config.duration")} value={h.minutes} disabled={!canEdit} onChange={(m) => setHor(i, { minutes: m ?? 0 })} />
+              <KeyField
+                value={h.key}
+                locked={known.hor.has(h.key)}
+                disabled={!canEdit}
+                fallback={keyFromName(h.name)}
+                onChange={(k) => setHor(i, { key: k })}
+              />
+              <DurationInput
+                label={t("continuita.config.duration")}
+                value={h.minutes}
+                disabled={!canEdit}
+                onChange={(m) => setHor(i, { minutes: m ?? 0 })}
+              />
               {canEdit && (
                 <button
                   type="button"
@@ -204,7 +271,11 @@ function Editor({ settings }: { settings: Settings }) {
           ))}
         </ul>
         {canEdit && (
-          <button type="button" className="btn self-start" onClick={() => setC((x) => ({ ...x, horizons: [...x.horizons, { key: "", name: "", minutes: 60 }] }))}>
+          <button
+            type="button"
+            className="btn self-start"
+            onClick={() => setC((x) => ({ ...x, horizons: [...x.horizons, { key: "", name: "", minutes: 60 }] }))}
+          >
             {t("continuita.config.addHorizon")}
           </button>
         )}
@@ -219,9 +290,21 @@ function Editor({ settings }: { settings: Settings }) {
               <div className="flex flex-wrap items-end gap-3">
                 <label className="flex min-w-0 flex-[1_1_200px] flex-col gap-1">
                   <span className="label">{t("continuita.config.name")}</span>
-                  <input className="field" required value={x.name} disabled={!canEdit} onChange={(e) => setType(i, { name: e.target.value })} />
+                  <input
+                    className="field"
+                    required
+                    value={x.name}
+                    disabled={!canEdit}
+                    onChange={(e) => setType(i, { name: e.target.value })}
+                  />
                 </label>
-                <KeyField value={x.key} locked={known.type.has(x.key)} disabled={!canEdit} fallback={keyFromName(x.name)} onChange={(k) => setType(i, { key: k })} />
+                <KeyField
+                  value={x.key}
+                  locked={known.type.has(x.key)}
+                  disabled={!canEdit}
+                  fallback={keyFromName(x.name)}
+                  onChange={(k) => setType(i, { key: k })}
+                />
                 {canEdit && (
                   <button
                     type="button"
@@ -234,13 +317,24 @@ function Editor({ settings }: { settings: Settings }) {
               </div>
               <label className="flex flex-col gap-1">
                 <span className="label">{t("continuita.config.description")}</span>
-                <input className="field" value={x.description} disabled={!canEdit} onChange={(e) => setType(i, { description: e.target.value })} />
+                <input
+                  className="field"
+                  value={x.description}
+                  disabled={!canEdit}
+                  onChange={(e) => setType(i, { description: e.target.value })}
+                />
               </label>
             </li>
           ))}
         </ul>
         {canEdit && (
-          <button type="button" className="btn self-start" onClick={() => setC((y) => ({ ...y, test_types: [...y.test_types, { key: "", name: "", description: "" }] }))}>
+          <button
+            type="button"
+            className="btn self-start"
+            onClick={() =>
+              setC((y) => ({ ...y, test_types: [...y.test_types, { key: "", name: "", description: "" }] }))
+            }
+          >
             {t("continuita.config.addTestType")}
           </button>
         )}
@@ -252,11 +346,23 @@ function Editor({ settings }: { settings: Settings }) {
         <div className="flex flex-wrap items-end gap-5">
           <label className="flex w-44 flex-col gap-1">
             <span className="label">{t("continuita.config.testMaxAge")}</span>
-            <input className="field tabular" inputMode="numeric" value={String(c.test_max_age_days)} disabled={!canEdit} onChange={(e) => setC((x) => ({ ...x, test_max_age_days: num(e.target.value) }))} />
+            <input
+              className="field tabular"
+              inputMode="numeric"
+              value={String(c.test_max_age_days)}
+              disabled={!canEdit}
+              onChange={(e) => setC((x) => ({ ...x, test_max_age_days: num(e.target.value) }))}
+            />
           </label>
           <label className="flex w-44 flex-col gap-1">
             <span className="label">{t("continuita.config.biaReview")}</span>
-            <input className="field tabular" inputMode="numeric" value={String(c.bia_review_months)} disabled={!canEdit} onChange={(e) => setC((x) => ({ ...x, bia_review_months: num(e.target.value) }))} />
+            <input
+              className="field tabular"
+              inputMode="numeric"
+              value={String(c.bia_review_months)}
+              disabled={!canEdit}
+              onChange={(e) => setC((x) => ({ ...x, bia_review_months: num(e.target.value) }))}
+            />
           </label>
           <DurationInput
             label={t("continuita.config.criticalMtpd")}
@@ -265,7 +371,9 @@ function Editor({ settings }: { settings: Settings }) {
             onChange={(m) => setC((x) => ({ ...x, critical_mtpd_minutes: m ?? 0 }))}
           />
         </div>
-        <p className="m-0 text-[12.5px] text-muted">{t("continuita.config.criticalHelp", { limit: fmtMinutes(c.critical_mtpd_minutes) })}</p>
+        <p className="m-0 text-[12.5px] text-muted">
+          {t("continuita.config.criticalHelp", { limit: fmtMinutes(c.critical_mtpd_minutes) })}
+        </p>
       </section>
 
       {canEdit && (
@@ -273,7 +381,11 @@ function Editor({ settings }: { settings: Settings }) {
           {conflict ? (
             <div role="alert" className="flex flex-col gap-2 border-l-4 border-danger pl-3">
               <p className="m-0">{t("continuita.config.conflict")}</p>
-              <button type="button" className="btn self-start" onClick={() => void qc.invalidateQueries({ queryKey: ["continuity", "settings"] })}>
+              <button
+                type="button"
+                className="btn self-start"
+                onClick={() => void qc.invalidateQueries({ queryKey: ["continuity", "settings"] })}
+              >
                 {t("continuita.config.reload")}
               </button>
             </div>
@@ -299,7 +411,12 @@ function Editor({ settings }: { settings: Settings }) {
 
 /** Le voci nuove senza chiave prendono quella proposta dal nome. */
 function withKeys(c: Config): Config {
-  return { ...c, categories: fillKeys(c.categories), horizons: fillKeys(c.horizons), test_types: fillKeys(c.test_types) };
+  return {
+    ...c,
+    categories: fillKeys(c.categories),
+    horizons: fillKeys(c.horizons),
+    test_types: fillKeys(c.test_types),
+  };
 }
 
 function fillKeys<T extends { key: string; name: string }>(xs: T[]): T[] {
@@ -307,7 +424,19 @@ function fillKeys<T extends { key: string; name: string }>(xs: T[]): T[] {
 }
 
 /** Chiave della voce: fissa per quelle già salvate (le BIA la usano), libera per le nuove. */
-function KeyField({ value, locked, disabled, fallback, onChange }: { value: string; locked: boolean; disabled: boolean; fallback: string; onChange: (k: string) => void }) {
+function KeyField({
+  value,
+  locked,
+  disabled,
+  fallback,
+  onChange,
+}: {
+  value: string;
+  locked: boolean;
+  disabled: boolean;
+  fallback: string;
+  onChange: (k: string) => void;
+}) {
   const t = useT();
   if (locked)
     return (
@@ -319,7 +448,13 @@ function KeyField({ value, locked, disabled, fallback, onChange }: { value: stri
   return (
     <label className="flex w-40 flex-col gap-1">
       <span className="label">{t("continuita.config.key")}</span>
-      <input className="field font-mono text-[12.5px]" value={value} placeholder={fallback} disabled={disabled} onChange={(e) => onChange(keyFromName(e.target.value))} />
+      <input
+        className="field font-mono text-[12.5px]"
+        value={value}
+        placeholder={fallback}
+        disabled={disabled}
+        onChange={(e) => onChange(keyFromName(e.target.value))}
+      />
     </label>
   );
 }
@@ -337,13 +472,22 @@ function Versions() {
       <ul className="m-0 flex list-none flex-col p-0">
         {items.map((x) => (
           <li key={x.version} className="flex flex-col gap-1 border-b border-hair py-1.5 text-[12.5px]">
-            <button type="button" className="flex flex-wrap items-baseline gap-x-3 bg-transparent p-0 text-left" aria-expanded={open === x.version} onClick={() => setOpen(open === x.version ? null : x.version)}>
+            <button
+              type="button"
+              className="flex flex-wrap items-baseline gap-x-3 bg-transparent p-0 text-left"
+              aria-expanded={open === x.version}
+              onClick={() => setOpen(open === x.version ? null : x.version)}
+            >
               <span className="font-mono font-semibold tabular">v{x.version}</span>
               <span className="text-muted">
                 {fmtDateTime(x.at)} · {x.by ?? "—"}
               </span>
               <span className="text-muted">
-                {t("continuita.config.historyLine", { categories: x.config.categories.length, horizons: x.config.horizons.length, types: x.config.test_types.length })}
+                {t("continuita.config.historyLine", {
+                  categories: x.config.categories.length,
+                  horizons: x.config.horizons.length,
+                  types: x.config.test_types.length,
+                })}
               </span>
             </button>
             {open === x.version && (
@@ -377,7 +521,11 @@ function Collectors({ canEdit }: { canEdit: boolean }) {
   // L'elenco dei controlli non riporta i collettori: si leggono dal dettaglio di ognuno (al massimo 200).
   const controls = (list.data?.items ?? []).slice(0, 200);
   const details = useQueries({
-    queries: controls.map((c) => ({ queryKey: ["grc", "control", c.key], queryFn: () => grcApi.control(c.key), staleTime: 60_000 })),
+    queries: controls.map((c) => ({
+      queryKey: ["grc", "control", c.key],
+      queryFn: () => grcApi.control(c.key),
+      staleTime: 60_000,
+    })),
   });
   const loaded = details.every((d) => !d.isPending);
   const enrolled = details.flatMap((d) => (d.data && d.data.collectors.includes(TEST_COLLECTOR) ? [d.data] : []));
@@ -399,10 +547,14 @@ function Collectors({ canEdit }: { canEdit: boolean }) {
   return (
     <section className="flex flex-col gap-2" aria-label={t("continuita.config.collectors")}>
       <SectionTitle>{t("continuita.config.collectors")}</SectionTitle>
-      <p className="m-0 text-[12.5px] text-muted">{t("continuita.config.collectorsHelp", { collector: TEST_COLLECTOR })}</p>
+      <p className="m-0 text-[12.5px] text-muted">
+        {t("continuita.config.collectorsHelp", { collector: TEST_COLLECTOR })}
+      </p>
       <ErrorNote error={list.error} />
       {(list.isPending || !loaded) && <Loading rows={2} />}
-      {list.data && loaded && enrolled.length === 0 && <p className="m-0 text-[13px] text-muted">{t("continuita.config.noCollectors")}</p>}
+      {list.data && loaded && enrolled.length === 0 && (
+        <p className="m-0 text-[13px] text-muted">{t("continuita.config.noCollectors")}</p>
+      )}
       <ul className="m-0 flex list-none flex-col p-0">
         {enrolled.map((c) => (
           <li key={c.key} className="flex flex-wrap items-baseline gap-x-3 border-b border-hair py-1.5 text-[12.5px]">
@@ -411,7 +563,12 @@ function Collectors({ canEdit }: { canEdit: boolean }) {
             </Link>
             <span className="min-w-0 flex-[1_1_200px]">{c.title}</span>
             {canEdit && (
-              <button type="button" className="bg-transparent p-0 text-[12px] text-muted underline hover:text-danger" disabled={toggle.isPending} onClick={() => toggle.mutate({ key: c.key, add: false })}>
+              <button
+                type="button"
+                className="bg-transparent p-0 text-[12px] text-muted underline hover:text-danger"
+                disabled={toggle.isPending}
+                onClick={() => toggle.mutate({ key: c.key, add: false })}
+              >
                 {t("continuita.config.unenroll")}
               </button>
             )}
@@ -430,7 +587,9 @@ function Collectors({ canEdit }: { canEdit: boolean }) {
             className="field min-w-0 flex-[1_1_240px]"
             aria-label={t("continuita.config.pickControl")}
             noneLabel={t("continuita.config.pickControl")}
-            options={controls.filter((c) => !enrolledKeys.has(c.key)).map((c) => ({ value: c.key, label: c.title, detail: c.key }))}
+            options={controls
+              .filter((c) => !enrolledKeys.has(c.key))
+              .map((c) => ({ value: c.key, label: c.title, detail: c.key }))}
             value={pick}
             onChange={(v: string) => setPick(v)}
           />

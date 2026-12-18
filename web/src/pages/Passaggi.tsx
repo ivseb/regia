@@ -29,9 +29,32 @@ const needsConfirm = (tv: Passaggio) => !!tv.confirm || warningsOf(tv).length > 
 
 /** Una riga che dice cosa fa un passaggio «all'indietro» (non porta avanti nel percorso); nessuna per quelli in avanti. */
 // Tipi il cui nome è maschile: «Lo chiude senza portarlo a termine» (verifica di usabilità, L7). Il resto («richiesta») è femminile.
-const MASCHILI = ["project", "program", "work_package", "impact", "change", "incident", "risk", "control", "requirement", "milestone", "epic", "bug", "task", "deliverable", "test_case", "security_test", "resilience_test"];
+const MASCHILI = [
+  "project",
+  "program",
+  "work_package",
+  "impact",
+  "change",
+  "incident",
+  "risk",
+  "control",
+  "requirement",
+  "milestone",
+  "epic",
+  "bug",
+  "task",
+  "deliverable",
+  "test_case",
+  "security_test",
+  "resilience_test",
+];
 
-export function backLine(t: Passaggio, detail: ElementDetail, nm: (n: string) => string, tr: ReturnType<typeof useT>): string | null {
+export function backLine(
+  t: Passaggio,
+  detail: ElementDetail,
+  nm: (n: string) => string,
+  tr: ReturnType<typeof useT>,
+): string | null {
   if (t.forward !== false) return null;
   const m = MASCHILI.includes(detail.element.type) ? "M" : "";
   const target = detail.phases?.find((p) => p.name === t.to);
@@ -40,14 +63,17 @@ export function backLine(t: Passaggio, detail: ElementDetail, nm: (n: string) =>
   if (t.confirm === "reject") return tr(`accordatura2.a.back.reject${m}` as never);
   if (target?.category === "cancelled") {
     // «Ritira»: la chiude su richiesta di chi l'ha chiesta (non una chiusura senza esito qualunque).
-    return /^(ritira|withdraw)$/i.test(t.label.trim()) ? tr(`aperti.b.back.withdraw${m}` as never) : tr(`accordatura2.a.back.close${m}` as never);
+    return /^(ritira|withdraw)$/i.test(t.label.trim())
+      ? tr(`aperti.b.back.withdraw${m}` as never)
+      : tr(`accordatura2.a.back.close${m}` as never);
   }
   if (target?.category === "done") return null;
   const cur = detail.element.state_category;
   if (cur === "done" || cur === "cancelled") return null;
   if (target?.off_path) return tr("accordatura2.a.back.pause", { phase });
   // Il lavoro di un team torna indietro e si riprende: nessuno l'aveva «mandato» (L15).
-  if (["story", "task", "bug", "epic"].includes(detail.element.type)) return tr("accordatura2.a.back.phaseWork", { phase });
+  if (["story", "task", "bug", "epic"].includes(detail.element.type))
+    return tr("accordatura2.a.back.phaseWork", { phase });
   return tr(`accordatura2.a.back.phase${m}` as never, { phase });
 }
 
@@ -64,7 +90,23 @@ export const vaInAltro = (x: Passaggio, gateFirst = false) =>
  * quietInMenu: i passaggi in uscita o all'indietro («Sospendi», «Annulla il progetto») non sono pulsanti in testata:
  * stanno nel menu «Altro», che li chiama con menuPick, e qui si apre la stessa conferma dei pulsanti.
  */
-export function Transitions({ detail, onDone, quietForward = false, quietInMenu = false, gateFirst = false, exits = false, menuPick = null }: { detail: ElementDetail; onDone: () => void; quietForward?: boolean; quietInMenu?: boolean; gateFirst?: boolean; /** I passaggi sono il modo di uscire da una fase fuori percorso: pulsanti pieni, senza la riga dei passaggi all'indietro. */ exits?: boolean; menuPick?: { to: string; n: number } | null }) {
+export function Transitions({
+  detail,
+  onDone,
+  quietForward = false,
+  quietInMenu = false,
+  gateFirst = false,
+  exits = false,
+  menuPick = null,
+}: {
+  detail: ElementDetail;
+  onDone: () => void;
+  quietForward?: boolean;
+  quietInMenu?: boolean;
+  gateFirst?: boolean;
+  /** I passaggi sono il modo di uscire da una fase fuori percorso: pulsanti pieni, senza la riga dei passaggi all'indietro. */ exits?: boolean;
+  menuPick?: { to: string; n: number } | null;
+}) {
   const tr = useT();
   const stateName = useStateName();
   const nm = (name: string) => stateName(name, detail.phases?.find((p) => p.name === name)?.labels);
@@ -91,11 +133,17 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
   const run = useMutation({
     mutationFn: (t: Passaggio & { force?: boolean }) => api.transition(detail.element.id, t.to, comment, t.force),
     onSuccess: (_r, t) => {
-      setDone(rev && t.to === rev.review.to
-        ? tr(reviewer ? "lavoro.vista.inviata" : "lavoro.vista.inviataNessuno", { phase: nm(t.to), who: reviewer ?? "" })
-        : t.forward === false && !t.force && !t.override
-        ? tr("passaggi.back.done", { label: t.label, phase: nm(t.to) }) + (request && comment.trim() ? " " + tr("passaggi.back.doneRequester") : "")
-        : null);
+      setDone(
+        rev && t.to === rev.review.to
+          ? tr(reviewer ? "lavoro.vista.inviata" : "lavoro.vista.inviataNessuno", {
+              phase: nm(t.to),
+              who: reviewer ?? "",
+            })
+          : t.forward === false && !t.force && !t.override
+            ? tr("passaggi.back.done", { label: t.label, phase: nm(t.to) }) +
+              (request && comment.trim() ? " " + tr("passaggi.back.doneRequester") : "")
+            : null,
+      );
       setPending(null);
       setNote(false);
       setComment("");
@@ -107,7 +155,7 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
     setDone(null);
     if (t.blocked.length > 0 && t.can_override) return setPending({ ...t, force: true, comment_required: true });
     if (needsConfirm(t) || t.comment_required) return setPending(t);
-    if (detail.element.type === "risk") return setNote(true), setPending(t);
+    if (detail.element.type === "risk") return (setNote(true), setPending(t));
     run.mutate(t);
   };
   useEffect(() => {
@@ -119,7 +167,9 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
   // «Riprendi» (back) resta un pulsante: è il modo di uscire da «Sospeso».
   const inMenu = (x: Passaggio) => quietInMenu && vaInAltro(x, gateFirst) && !x.override;
   const doneNote = done && (
-    <p role="status" className="m-0 border-l-2 border-ok pl-3 text-[13px]" data-testid="passaggio-fatto">{done}</p>
+    <p role="status" className="m-0 border-l-2 border-ok pl-3 text-[13px]" data-testid="passaggio-fatto">
+      {done}
+    </p>
   );
   if (list.length === 0 && others.length === 0) return doneNote || null;
   const ready = pending && (!pending.comment_required || comment.trim().length > 0);
@@ -135,13 +185,19 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
         ? tr("lavoro.vista.chiRivede", { who: reviewer })
         : tr("lavoro.vista.chiRivedeChiPuo")
       : forced
-      ? tr("ufficio.passaggio.line")
-      : t.override
-        ? tr("passaggi.override.line", { roles: t.roles ?? "" })
-        : exits
-          ? null
-          : backLine(t, detail, nm, tr);
-    return text ? { text, flag: !!t.override || forced, testId: forced ? "passaggio-scavalca" : t.override ? "passaggio-forzato" : "passaggio-spiega" } : null;
+        ? tr("ufficio.passaggio.line")
+        : t.override
+          ? tr("passaggi.override.line", { roles: t.roles ?? "" })
+          : exits
+            ? null
+            : backLine(t, detail, nm, tr);
+    return text
+      ? {
+          text,
+          flag: !!t.override || forced,
+          testId: forced ? "passaggio-scavalca" : t.override ? "passaggio-forzato" : "passaggio-spiega",
+        }
+      : null;
   };
   const lineCount = new Map<string, number>();
   for (const x of shown) {
@@ -151,11 +207,17 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
   const shared = [...lineCount].filter(([, n]) => n > 1).map(([text]) => text);
   // Nelle richieste che avanzano col progetto, separiamo l'intervento d'ufficio dal lavoro ordinario.
   // Restano visibili il motivo del blocco e il collegamento al progetto che lo risolve.
-  const overrideOnly = request && detail.project_led && shown.length > 0 &&
+  const overrideOnly =
+    request &&
+    detail.project_led &&
+    shown.length > 0 &&
     shown.every((x) => x.can_override && x.blocked.length > 0 && !waitsOnlyProject(x));
-  const buttons = shown.length > 0 && <div className="flex flex-wrap items-start gap-2">
-        {/* Un passaggio che aspetta solo il progetto della richiesta non ha pulsante: lo fa il progetto; sotto resta il motivo. */}
-        {(primaryFirst(shown) as Passaggio[]).filter((t) => t !== rev?.close && !waitsOnlyProject(t)).map((t, i) => {
+  const buttons = shown.length > 0 && (
+    <div className="flex flex-wrap items-start gap-2">
+      {/* Un passaggio che aspetta solo il progetto della richiesta non ha pulsante: lo fa il progetto; sotto resta il motivo. */}
+      {(primaryFirst(shown) as Passaggio[])
+        .filter((t) => t !== rev?.close && !waitsOnlyProject(t))
+        .map((t, i) => {
           const blocked = t.blocked.length > 0 && !t.can_override;
           const forced = t.blocked.length > 0 && !!t.can_override;
           // Il principale è il passaggio in avanti nel percorso (non «Rimanda» o «Respingi»); se è bloccato
@@ -168,59 +230,74 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
           const line = own && !shared.includes(own.text) ? own.text : null;
           return (
             <span key={t.to} className={line ? "flex max-w-[17rem] flex-col gap-1" : "contents"}>
-            <button
-              className={`btn touch-44 ${primary ? "btn-primary" : quiet ? "btn-quiet" : ""}`}
-              disabled={run.isPending || blocked}
-              aria-describedby={blocked ? gateId(t.to) : undefined}
-              title={blocked ? t.blocked.join("; ") : undefined}
-              aria-haspopup={needsConfirm(t) ? "dialog" : undefined}
-              onClick={() => start(t)}
-            >
-              {isReview ? tr("lavoro.vista.finito", { label: t.label.charAt(0).toLowerCase() + t.label.slice(1) }) : t.label}
-              {t.back && <span className="font-normal text-muted"> · {nm(t.to)}</span>}
-            </button>
-            {line && (
-              <span
-                className={`text-[12px] ${t.override || forced ? "font-semibold text-flag" : "text-muted"}`}
-                data-testid={own?.testId}
-              >
-                {line}
-              </span>
-            )}
-            </span>
-          );
-        })}
-        {shared.map((text) => {
-          const first = shown.map(lineOf).find((l) => l?.text === text)!;
-          return (
-            <span key={text} className={`basis-full text-[12px] ${first.flag ? "font-semibold text-flag" : "text-muted"}`} data-testid={first.testId}>
-              {text}
-            </span>
-          );
-        })}
-        {rev && (
-          <details className="relative">
-            <summary className="btn btn-quiet touch-44 cursor-pointer list-none [&::-webkit-details-marker]:hidden" aria-label={tr("lavoro.vista.altroLabel")}>
-              {tr("lavoro.vista.altro")}
-            </summary>
-            <div className="absolute left-0 z-30 mt-1 flex w-[220px] flex-col border border-rule bg-bg py-1 text-[13px]" role="menu">
               <button
-                type="button"
-                role="menuitem"
-                className="block px-3 py-2 text-left text-fg hover:bg-sel/60 disabled:opacity-60"
-                disabled={run.isPending || (rev.close.blocked.length > 0 && !rev.close.can_override)}
-                aria-describedby={rev.close.blocked.length > 0 && !rev.close.can_override ? gateId(rev.close.to) : undefined}
-                onClick={(e) => {
-                  e.currentTarget.closest("details")?.removeAttribute("open");
-                  start(rev.close);
-                }}
+                className={`btn touch-44 ${primary ? "btn-primary" : quiet ? "btn-quiet" : ""}`}
+                disabled={run.isPending || blocked}
+                aria-describedby={blocked ? gateId(t.to) : undefined}
+                title={blocked ? t.blocked.join("; ") : undefined}
+                aria-haspopup={needsConfirm(t) ? "dialog" : undefined}
+                onClick={() => start(t)}
               >
-                {rev.close.label}
+                {isReview
+                  ? tr("lavoro.vista.finito", { label: t.label.charAt(0).toLowerCase() + t.label.slice(1) })
+                  : t.label}
+                {t.back && <span className="font-normal text-muted"> · {nm(t.to)}</span>}
               </button>
-            </div>
-          </details>
-        )}
-      </div>;
+              {line && (
+                <span
+                  className={`text-[12px] ${t.override || forced ? "font-semibold text-flag" : "text-muted"}`}
+                  data-testid={own?.testId}
+                >
+                  {line}
+                </span>
+              )}
+            </span>
+          );
+        })}
+      {shared.map((text) => {
+        const first = shown.map(lineOf).find((l) => l?.text === text)!;
+        return (
+          <span
+            key={text}
+            className={`basis-full text-[12px] ${first.flag ? "font-semibold text-flag" : "text-muted"}`}
+            data-testid={first.testId}
+          >
+            {text}
+          </span>
+        );
+      })}
+      {rev && (
+        <details className="relative">
+          <summary
+            className="btn btn-quiet touch-44 cursor-pointer list-none [&::-webkit-details-marker]:hidden"
+            aria-label={tr("lavoro.vista.altroLabel")}
+          >
+            {tr("lavoro.vista.altro")}
+          </summary>
+          <div
+            className="absolute left-0 z-30 mt-1 flex w-[220px] flex-col border border-rule bg-bg py-1 text-[13px]"
+            role="menu"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              className="block px-3 py-2 text-left text-fg hover:bg-sel/60 disabled:opacity-60"
+              disabled={run.isPending || (rev.close.blocked.length > 0 && !rev.close.can_override)}
+              aria-describedby={
+                rev.close.blocked.length > 0 && !rev.close.can_override ? gateId(rev.close.to) : undefined
+              }
+              onClick={(e) => {
+                e.currentTarget.closest("details")?.removeAttribute("open");
+                start(rev.close);
+              }}
+            >
+              {rev.close.label}
+            </button>
+          </div>
+        </details>
+      )}
+    </div>
+  );
   return (
     <div className="flex flex-col gap-2">
       {doneNote}
@@ -229,7 +306,9 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
           <summary className="min-h-9 w-fit cursor-pointer py-2 font-semibold text-flag">{tr("ux.override")}</summary>
           {buttons}
         </details>
-      ) : buttons}
+      ) : (
+        buttons
+      )}
       {shown.some((t) => t.blocked.length > 0) && (
         <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[12.5px]">
           {shown
@@ -252,7 +331,11 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
                     : failed.map((g, i) => (
                         <span key={g.key + i} className="inline">
                           {i > 0 && "; "}
-                          {i === 0 && self ? <span className="text-fg">{sentence(g.message ?? "")}</span> : g.message}{" "}
+                          {i === 0 && self ? (
+                            <span className="text-fg">{sentence(g.message ?? "")}</span>
+                          ) : (
+                            g.message
+                          )}{" "}
                           <RemedyButton remedy={g.remedy} gateKey={g.key} elementKey={key} />
                           <GateItems items={g.items} />
                         </span>
@@ -266,7 +349,8 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
         <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[12.5px] text-muted" data-testid="passaggi-riservati">
           {others.map((t) => (
             <li key={t.to}>
-              <span className="font-semibold text-fg">{t.label}</span>: {tr("passaggi.reserved.line", { roles: t.roles ?? "" })}
+              <span className="font-semibold text-fg">{t.label}</span>:{" "}
+              {tr("passaggi.reserved.line", { roles: t.roles ?? "" })}
             </li>
           ))}
         </ul>
@@ -284,9 +368,15 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
         >
           {needsConfirm(pending) && (
             <>
-              <p id="conferma-passaggio" className="m-0 font-semibold">{tr("budgetCheck.confirmTitle", { step: pending.label })}</p>
+              <p id="conferma-passaggio" className="m-0 font-semibold">
+                {tr("budgetCheck.confirmTitle", { step: pending.label })}
+              </p>
               <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-[13px]">
-                {pending.confirm && <li>{tr(`passaggi.confirm.${pending.confirm}`, { label: pending.label, key, to: nm(pending.to) })}</li>}
+                {pending.confirm && (
+                  <li>
+                    {tr(`passaggi.confirm.${pending.confirm}`, { label: pending.label, key, to: nm(pending.to) })}
+                  </li>
+                )}
                 {warningsOf(pending).map((g) => (
                   <li key={g.key}>
                     {g.message} <RemedyButton remedy={g.remedy} gateKey={g.key} elementKey={key} />
@@ -299,7 +389,11 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
           {note && (
             <>
               <p className="m-0 font-semibold" data-testid="conferma-rischio">
-                {tr(pending.to === "Valutato" ? "rischi.norme.conferma.titolo.assessed" : "rischi.norme.conferma.titolo.treatment")}
+                {tr(
+                  pending.to === "Valutato"
+                    ? "rischi.norme.conferma.titolo.assessed"
+                    : "rischi.norme.conferma.titolo.treatment",
+                )}
               </p>
               <label className="flex flex-col gap-1">
                 <span className="label">{tr("rischi.norme.conferma.nota")}</span>
@@ -324,7 +418,12 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
                       ? tr("passaggi.back.reasonRequester", { label: pending.label })
                       : tr("lavoro.elementsections.reasonFor", { label: pending.label })}
               </span>
-              <textarea className="field min-h-20" required value={comment} onChange={(e) => setComment(e.target.value)} />
+              <textarea
+                className="field min-h-20"
+                required
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+              />
             </label>
           )}
           <div className="flex flex-wrap gap-2">
@@ -332,14 +431,18 @@ export function Transitions({ detail, onDone, quietForward = false, quietInMenu 
               {note
                 ? tr("rischi.norme.conferma.ok")
                 : pending.force
-                ? tr("ufficio.passaggio.go", { label: pending.label })
-                : pending.confirm
-                  ? tr("passaggi.go", { label: pending.label })
-                  : needsConfirm(pending)
-                    ? tr("budgetCheck.confirmGo")
-                    : tr("lavoro.elementsections.confirm")}
+                  ? tr("ufficio.passaggio.go", { label: pending.label })
+                  : pending.confirm
+                    ? tr("passaggi.go", { label: pending.label })
+                    : needsConfirm(pending)
+                      ? tr("budgetCheck.confirmGo")
+                      : tr("lavoro.elementsections.confirm")}
             </button>
-            <button type="button" className="btn touch-44" onClick={() => (setPending(null), setNote(false), setComment(""))}>
+            <button
+              type="button"
+              className="btn touch-44"
+              onClick={() => (setPending(null), setNote(false), setComment(""))}
+            >
               {note ? tr("rischi.norme.conferma.annulla") : tr("lavoro.elementsections.cancel")}
             </button>
           </div>

@@ -6,16 +6,21 @@ export default {
 
   "progetti.passo6.request.title": "Project status reports",
   "progetti.passo6.request.moved": "This request is now part of project {project}: status reports are written there.",
-  "progetti.passo6.request.restricted": "This request is now part of a project you cannot read: status reports are written there.",
+  "progetti.passo6.request.restricted":
+    "This request is now part of a project you cannot read: status reports are written there.",
   "progetti.passo6.request.latest": "Latest project report: {period}",
   "progetti.passo6.request.signals": "Signals of the latest report",
   "progetti.passo6.request.noneYet": "The project has not submitted any status report yet.",
-  "progetti.passo6.request.open": { one: "Open the project status report", other: "Open the project status reports ({count})" },
+  "progetti.passo6.request.open": {
+    one: "Open the project status report",
+    other: "Open the project status reports ({count})",
+  },
   "progetti.passo6.request.old": "Request reports, before the project",
 
   "progetti.passo6.app.tab": "Projects",
   "progetti.passo6.app.title": "Projects touching this application",
-  "progetti.passo6.app.help": "Work packages of the projects that change this application, over time. Two open projects in the same period are a conflict: the owner team is notified.",
+  "progetti.passo6.app.help":
+    "Work packages of the projects that change this application, over time. Two open projects in the same period are a conflict: the owner team is notified.",
   "progetti.passo6.app.empty": "No project plans work on this application.",
   "progetti.passo6.app.conflicts": "Conflicts between projects",
   "progetti.passo6.app.conflict": "{a} and {b} change the application from {from} to {until}",
@@ -25,7 +30,8 @@ export default {
   "progetti.passo6.app.closed": "closed",
 
   "progetti.passo6.dep.title": "Dependencies on other projects",
-  "progetti.passo6.dep.help": "A plan item, or the whole project, needs a milestone of another project by a date. If the milestone slips past it, the signal turns amber and the PM is notified.",
+  "progetti.passo6.dep.help":
+    "A plan item, or the whole project, needs a milestone of another project by a date. If the milestone slips past it, the signal turns amber and the PM is notified.",
   "progetti.passo6.dep.none": "The project does not depend on milestones of other projects.",
   "progetti.passo6.dep.add": "Add a dependency",
   "progetti.passo6.dep.save": "Save the dependency",
@@ -58,7 +64,8 @@ export default {
 
   "progetti.passo6.map.tab": "Signals",
   "progetti.passo6.map.title": "Signal map",
-  "progetti.passo6.map.help": "One signal per area, from the same numbers as each project's Overview. You only see the budget where you have access.",
+  "progetti.passo6.map.help":
+    "One signal per area, from the same numbers as each project's Overview. You only see the budget where you have access.",
   "progetti.passo6.map.filters": "Map filters",
   "progetti.passo6.map.search": "Search",
   "progetti.passo6.map.program": "Programme",
@@ -86,7 +93,10 @@ export default {
   "progetti.passo6.roadmap.projects": "Projects",
   "progetti.passo6.roadmap.noProjects": "No open projects.",
   "progetti.passo6.roadmap.requests": "Requests not yet turned into projects",
-  "progetti.passo6.roadmap.merged": { one: "{count} request merged into a project is shown with the project.", other: "{count} requests merged into projects are shown with the projects." },
+  "progetti.passo6.roadmap.merged": {
+    one: "{count} request merged into a project is shown with the project.",
+    other: "{count} requests merged into projects are shown with the projects.",
+  },
 
   "progetti.passo6.contract.fromRegister": "Contract from the ICT register",
   "progetti.passo6.contract.choose": "Choose the contract",

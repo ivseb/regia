@@ -16,7 +16,9 @@ type Run = (fn: () => Promise<unknown>) => Promise<void>;
 /** «PRJ-3 IDP pronto» oppure «un altro progetto». */
 function milestoneText(d: CrossDep, t: ReturnType<typeof useT>): string {
   if (!d.milestone_project) return t("progetti.restricted");
-  return d.milestone ? `${d.milestone_project.key} · ${d.milestone.title}` : `${d.milestone_project.key} · ${t("progetti.restricted")}`;
+  return d.milestone
+    ? `${d.milestone_project.key} · ${d.milestone.title}`
+    : `${d.milestone_project.key} · ${t("progetti.restricted")}`;
 }
 
 /** Segno sulla riga del Gantt: la voce aspetta una milestone di un altro progetto (in rosso se in ritardo). */
@@ -25,7 +27,10 @@ export function XDepChip({ deps }: { deps: CrossDep[] }) {
   if (deps.length === 0) return null;
   const late = deps.some((d) => d.late_days > 0);
   const title = deps
-    .map((d) => `${t("progetti.passo6.dep.waitsOn", { milestone: milestoneText(d, t) })}${d.late_days > 0 ? ` · ${t("progetti.passo6.dep.late", { count: d.late_days })}` : ""}`)
+    .map(
+      (d) =>
+        `${t("progetti.passo6.dep.waitsOn", { milestone: milestoneText(d, t) })}${d.late_days > 0 ? ` · ${t("progetti.passo6.dep.late", { count: d.late_days })}` : ""}`,
+    )
     .join(" · ");
   return (
     <span
@@ -43,20 +48,40 @@ export function XDepChip({ deps }: { deps: CrossDep[] }) {
 
 function Status({ d }: { d: CrossDep }) {
   const t = useT();
-  if (d.milestone_state_category === "done") return <span className="text-[12.5px] text-ok">{t("progetti.passo6.dep.reached")}</span>;
-  if (d.late_days > 0) return <span className="text-[12.5px] font-semibold text-danger">{t("progetti.passo6.dep.late", { count: d.late_days })}</span>;
+  if (d.milestone_state_category === "done")
+    return <span className="text-[12.5px] text-ok">{t("progetti.passo6.dep.reached")}</span>;
+  if (d.late_days > 0)
+    return (
+      <span className="text-[12.5px] font-semibold text-danger">
+        {t("progetti.passo6.dep.late", { count: d.late_days })}
+      </span>
+    );
   if (!d.need_by) return <span className="text-[12.5px] text-muted">{t("progetti.passo6.dep.noNeed")}</span>;
   return <span className="text-[12.5px]">{t("progetti.passo6.dep.onTime")}</span>;
 }
 
-export function CrossDepsPanel({ plan, refKey, run, busy }: { plan: ProjectPlan; refKey: string; run: Run; busy: boolean }) {
+export function CrossDepsPanel({
+  plan,
+  refKey,
+  run,
+  busy,
+}: {
+  plan: ProjectPlan;
+  refKey: string;
+  run: Run;
+  busy: boolean;
+}) {
   const t = useT();
   const ext = plan.external ?? [];
   const deps = plan.dependents ?? [];
   const [adding, setAdding] = useState(false);
   if (!plan.can_edit && ext.length === 0 && deps.length === 0) return null;
   return (
-    <section className="flex flex-col gap-3" aria-label={t("progetti.passo6.dep.title")} data-testid="dipendenze-progetti">
+    <section
+      className="flex flex-col gap-3"
+      aria-label={t("progetti.passo6.dep.title")}
+      data-testid="dipendenze-progetti"
+    >
       <SectionTitle>{t("progetti.passo6.dep.title")}</SectionTitle>
       <p className="m-0 text-[12.5px] text-muted">{t("progetti.passo6.dep.help")}</p>
       {ext.length === 0 ? (
@@ -64,16 +89,34 @@ export function CrossDepsPanel({ plan, refKey, run, busy }: { plan: ProjectPlan;
       ) : (
         <ul className="m-0 flex list-none flex-col p-0" aria-label={t("progetti.passo6.dep.title")}>
           {ext.map((d) => (
-            <li key={d.id} className="flex flex-col gap-1 border-b border-hair py-2 sm:flex-row sm:items-start sm:gap-4" data-testid="dipendenza">
+            <li
+              key={d.id}
+              className="flex flex-col gap-1 border-b border-hair py-2 sm:flex-row sm:items-start sm:gap-4"
+              data-testid="dipendenza"
+            >
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="text-[13px]">
-                  <span className="font-semibold">{d.item ? `${d.item.key} ${d.item.title}` : t("progetti.passo6.dep.wholeProject")}</span>{" "}
+                  <span className="font-semibold">
+                    {d.item ? `${d.item.key} ${d.item.title}` : t("progetti.passo6.dep.wholeProject")}
+                  </span>{" "}
                   {t("progetti.passo6.dep.needs")}{" "}
-                  {d.milestone_project && d.milestone ? <ItemLink itemKey={d.milestone.key} title={d.milestone.title} /> : <span>{milestoneText(d, t)}</span>}
-                  {d.milestone_project && <span className="text-muted"> · {d.milestone_project.key} {d.milestone_project.title}</span>}
+                  {d.milestone_project && d.milestone ? (
+                    <ItemLink itemKey={d.milestone.key} title={d.milestone.title} />
+                  ) : (
+                    <span>{milestoneText(d, t)}</span>
+                  )}
+                  {d.milestone_project && (
+                    <span className="text-muted">
+                      {" "}
+                      · {d.milestone_project.key} {d.milestone_project.title}
+                    </span>
+                  )}
                 </span>
                 <span className="tabular text-[12.5px] text-muted">
-                  {t("progetti.passo6.dep.dates", { need: d.need_by ? date(d.need_by) : "—", date: d.milestone_date ? date(d.milestone_date) : "—" })}
+                  {t("progetti.passo6.dep.dates", {
+                    need: d.need_by ? date(d.need_by) : "—",
+                    date: d.milestone_date ? date(d.milestone_date) : "—",
+                  })}
                   {!d.need_by_set && d.need_by && ` · ${t("progetti.passo6.dep.needFromItem")}`}
                 </span>
                 {d.note && <span className="text-[12.5px]">{d.note}</span>}
@@ -81,7 +124,12 @@ export function CrossDepsPanel({ plan, refKey, run, busy }: { plan: ProjectPlan;
               <div className="flex shrink-0 items-center gap-3">
                 <Status d={d} />
                 {plan.can_edit && (
-                  <button type="button" className="btn btn-quiet touch-44 text-[12px]" disabled={busy} onClick={() => run(() => projectsApi.deleteCrossDep(refKey, d.id))}>
+                  <button
+                    type="button"
+                    className="btn btn-quiet touch-44 text-[12px]"
+                    disabled={busy}
+                    onClick={() => run(() => projectsApi.deleteCrossDep(refKey, d.id))}
+                  >
                     {t("progetti.passo6.dep.remove")}
                   </button>
                 )}
@@ -107,8 +155,14 @@ export function CrossDepsPanel({ plan, refKey, run, busy }: { plan: ProjectPlan;
                 <span>{d.milestone ? `${d.milestone.key} ${d.milestone.title}` : t("progetti.restricted")}</span>
                 <span className="text-muted">←</span>
                 <span>{d.project ? `${d.project.key} ${d.project.title}` : t("progetti.restricted")}</span>
-                <span className="tabular text-[12.5px] text-muted">{t("progetti.passo6.dep.needBy", { date: d.need_by ? date(d.need_by) : "—" })}</span>
-                {d.late_days > 0 && <span className="text-[12.5px] font-semibold text-danger">{t("progetti.passo6.dep.late", { count: d.late_days })}</span>}
+                <span className="tabular text-[12.5px] text-muted">
+                  {t("progetti.passo6.dep.needBy", { date: d.need_by ? date(d.need_by) : "—" })}
+                </span>
+                {d.late_days > 0 && (
+                  <span className="text-[12.5px] font-semibold text-danger">
+                    {t("progetti.passo6.dep.late", { count: d.late_days })}
+                  </span>
+                )}
               </li>
             ))}
           </ul>
@@ -118,9 +172,24 @@ export function CrossDepsPanel({ plan, refKey, run, busy }: { plan: ProjectPlan;
   );
 }
 
-function AddCrossDep({ plan, refKey, busy, run, onDone }: { plan: ProjectPlan; refKey: string; busy: boolean; run: Run; onDone: () => void }) {
+function AddCrossDep({
+  plan,
+  refKey,
+  busy,
+  run,
+  onDone,
+}: {
+  plan: ProjectPlan;
+  refKey: string;
+  busy: boolean;
+  run: Run;
+  onDone: () => void;
+}) {
   const t = useT();
-  const cands = useQuery({ queryKey: projectKeys.candidates(refKey), queryFn: () => projectsApi.dependencyCandidates(refKey) });
+  const cands = useQuery({
+    queryKey: projectKeys.candidates(refKey),
+    queryFn: () => projectsApi.dependencyCandidates(refKey),
+  });
   const [milestone, setMilestone] = useState("");
   const [item, setItem] = useState("");
   const [need, setNeed] = useState("");
@@ -137,7 +206,12 @@ function AddCrossDep({ plan, refKey, busy, run, onDone }: { plan: ProjectPlan; r
         e.preventDefault();
         if (!ok) return;
         void run(() =>
-          projectsApi.createCrossDep(refKey, { milestone_id: milestone, ...(item ? { item_id: item } : {}), ...(need ? { need_by: need } : {}), note: note.trim() }),
+          projectsApi.createCrossDep(refKey, {
+            milestone_id: milestone,
+            ...(item ? { item_id: item } : {}),
+            ...(need ? { need_by: need } : {}),
+            note: note.trim(),
+          }),
         ).then(onDone);
       }}
     >
@@ -146,7 +220,12 @@ function AddCrossDep({ plan, refKey, busy, run, onDone }: { plan: ProjectPlan; r
         {cands.data && list.length === 0 ? (
           <span className="text-[12.5px] text-muted">{t("progetti.passo6.dep.noCandidates")}</span>
         ) : (
-          <Select className="field w-full" aria-label={t("progetti.passo6.dep.milestone")} value={milestone} onChange={(e) => setMilestone(e.target.value)}>
+          <Select
+            className="field w-full"
+            aria-label={t("progetti.passo6.dep.milestone")}
+            value={milestone}
+            onChange={(e) => setMilestone(e.target.value)}
+          >
             <option value="">{t("progetti.passo6.dep.choose")}</option>
             {list.map((c) => (
               <option key={c.milestone.id} value={c.milestone.id}>
@@ -158,7 +237,12 @@ function AddCrossDep({ plan, refKey, busy, run, onDone }: { plan: ProjectPlan; r
       </label>
       <label className="flex flex-col gap-1">
         <span className="label">{t("progetti.passo6.dep.item")}</span>
-        <Select className="field w-full" aria-label={t("progetti.passo6.dep.item")} value={item} onChange={(e) => setItem(e.target.value)}>
+        <Select
+          className="field w-full"
+          aria-label={t("progetti.passo6.dep.item")}
+          value={item}
+          onChange={(e) => setItem(e.target.value)}
+        >
           <option value="">{t("progetti.passo6.dep.wholeProject")}</option>
           {items.map((i) => (
             <option key={i.id} value={i.id}>{`${i.key} ${i.title}`}</option>
@@ -169,7 +253,9 @@ function AddCrossDep({ plan, refKey, busy, run, onDone }: { plan: ProjectPlan; r
         <span className="label">{t("progetti.passo6.dep.needLabel")}</span>
         <input type="date" className="field" value={need} onChange={(e) => setNeed(e.target.value)} />
         <span className="text-[12px] text-muted">
-          {picked?.start ? t("progetti.passo6.dep.needHintItem", { date: date(picked.start) }) : t("progetti.passo6.dep.needHint")}
+          {picked?.start
+            ? t("progetti.passo6.dep.needHintItem", { date: date(picked.start) })
+            : t("progetti.passo6.dep.needHint")}
         </span>
       </label>
       <label className="flex flex-col gap-1 sm:col-span-2">

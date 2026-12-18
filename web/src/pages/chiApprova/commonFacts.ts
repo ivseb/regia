@@ -6,9 +6,17 @@ import type { FactInfo } from "../../api";
 import { casaApi, type CondCount } from "../../casaApi";
 import { ritornoApi } from "../../ritornoApi";
 
-export function useCommonFacts(types: string[]): { facts: FactInfo[]; count: (condition: string) => Promise<CondCount> } {
+export function useCommonFacts(types: string[]): {
+  facts: FactInfo[];
+  count: (condition: string) => Promise<CondCount>;
+} {
   const key = types.join(",");
-  const r = useQuery({ queryKey: ["cond-common-facts", key], queryFn: () => ritornoApi.commonFacts(types), enabled: types.length > 0, staleTime: 60_000 });
+  const r = useQuery({
+    queryKey: ["cond-common-facts", key],
+    queryFn: () => ritornoApi.commonFacts(types),
+    enabled: types.length > 0,
+    staleTime: 60_000,
+  });
   const count = useCallback(
     async (condition: string): Promise<CondCount> => {
       const parts = await Promise.all(types.map((t) => casaApi.count(condition, t)));

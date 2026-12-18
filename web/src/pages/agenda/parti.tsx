@@ -46,10 +46,28 @@ export function AllegatiPrenotazione({ files }: { files: BookingFile[] }) {
 }
 
 /** La scadenza dell'esito: la data promessa e, se è passata senza esito, il ritardo. */
-export function ScadenzaEsito({ date, late, delivered, deliveredLate }: { date: string; late: boolean; delivered: boolean; deliveredLate: boolean | null }) {
+export function ScadenzaEsito({
+  date,
+  late,
+  delivered,
+  deliveredLate,
+}: {
+  date: string;
+  late: boolean;
+  delivered: boolean;
+  deliveredLate: boolean | null;
+}) {
   const t = useT();
   if (delivered) {
-    return <Chip tone={deliveredLate ? "flag" : "ok"}>{deliveredLate ? t("agenda.consegnatoInRitardo", { date: dayOf(date) }) : t("agenda.consegnato")}</Chip>;
+    return (
+      <Chip tone={deliveredLate ? "flag" : "ok"}>
+        {deliveredLate ? t("agenda.consegnatoInRitardo", { date: dayOf(date) }) : t("agenda.consegnato")}
+      </Chip>
+    );
   }
-  return <Chip tone={late ? "danger" : ""}>{late ? t("agenda.inRitardo", { date: dayOf(date) }) : t("agenda.entro", { date: dayOf(date) })}</Chip>;
+  return (
+    <Chip tone={late ? "danger" : ""}>
+      {late ? t("agenda.inRitardo", { date: dayOf(date) }) : t("agenda.entro", { date: dayOf(date) })}
+    </Chip>
+  );
 }

@@ -2,5 +2,6 @@
 import type { Source } from "../../types";
 
 export default {
-  "lavoro.elementsections.h.approvalReassigned": "ha riassegnato un passo di approvazione da {from} a {to}, motivo «{reason}»",
+  "lavoro.elementsections.h.approvalReassigned":
+    "ha riassegnato un passo di approvazione da {from} a {to}, motivo «{reason}»",
 } satisfies Source;

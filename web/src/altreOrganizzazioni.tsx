@@ -57,12 +57,21 @@ export function AltraOrganizzazione({ me, refKey }: { me: Me; refKey?: string })
   const where = q.data?.items ?? [];
   if (where.length === 0) return null;
   return (
-    <div className="flex max-w-[60ch] flex-col gap-2 px-4 py-4 md:px-7" data-testid="altra-organizzazione" role="status">
+    <div
+      className="flex max-w-[60ch] flex-col gap-2 px-4 py-4 md:px-7"
+      data-testid="altra-organizzazione"
+      role="status"
+    >
       {where.map((o) => (
         <div key={o.tenant_id} className="flex flex-col gap-2">
           <p className="m-0">{t("organizzazioni.altrove", { key: key ?? "", name: o.name })}</p>
           <div>
-            <button type="button" className="btn btn-primary touch-44" disabled={go.isPending} onClick={() => go.mutate(o.tenant_id)}>
+            <button
+              type="button"
+              className="btn btn-primary touch-44"
+              disabled={go.isPending}
+              onClick={() => go.mutate(o.tenant_id)}
+            >
               {t("organizzazioni.vaiA", { name: o.name })}
             </button>
           </div>
@@ -88,6 +97,7 @@ export function ElementoOAltrove({ refKey, children }: { refKey: string; childre
     enabled: mancante && (me.data?.tenants.length ?? 0) > 1,
     staleTime: 60_000,
   });
-  if (mancante && me.data && (dove.data?.items.length ?? 0) > 0) return <AltraOrganizzazione me={me.data} refKey={refKey} />;
+  if (mancante && me.data && (dove.data?.items.length ?? 0) > 0)
+    return <AltraOrganizzazione me={me.data} refKey={refKey} />;
   return <>{children}</>;
 }

@@ -55,7 +55,10 @@ export function useSearchTypes(me?: Me) {
   const types = useMemo(
     () =>
       [...ALL_TYPES, ...customKey.split(",").filter(Boolean)].filter((t) => {
-        if (cveOnly(me)) return (t === "change" && featureOn(me, "changes")) || (t === "security_test" && featureOn(me, "security_tests"));
+        if (cveOnly(me))
+          return (
+            (t === "change" && featureOn(me, "changes")) || (t === "security_test" && featureOn(me, "security_tests"))
+          );
         const owner = (Object.keys(MODULE_TYPES) as ModuleKey[]).find((k) => MODULE_TYPES[k].includes(t));
         return !owner || moduleOn(me, owner);
       }),

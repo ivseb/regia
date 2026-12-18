@@ -28,7 +28,8 @@ test("non conta t(), classi, acronimi, numeri, confronti e chiavi", () => {
 });
 
 test("conta i testi dentro le espressioni del JSX e nei template", () => {
-  const code = "export const A = ({ n }: { n: number }) => <p>{n > 0 ? \"Aperta ora\" : \"Chiusa\"} <i title={`Scade il ${d}`}>x</i></p>;";
+  const code =
+    'export const A = ({ n }: { n: number }) => <p>{n > 0 ? "Aperta ora" : "Chiusa"} <i title={`Scade il ${d}`}>x</i></p>;';
   assert.deepEqual(texts(code), ["Aperta ora", "Chiusa", "Scade il"]);
 });
 

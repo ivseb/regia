@@ -5,7 +5,8 @@ import type { Source } from "../types";
 export default {
   "ambienti.rami.titolo": "Environments and branches",
   "ambienti.rami.ambienti": "Environments seen",
-  "ambienti.rami.intro": "These are the names that came from deployments, as they came. Here you say what each one is. The order sets the order of the columns.",
+  "ambienti.rami.intro":
+    "These are the names that came from deployments, as they came. Here you say what each one is. The order sets the order of the columns.",
   "ambienti.rami.nessun_ambiente": "No environments yet: they appear with the first deployment that names them.",
   "ambienti.rami.sola_lettura": "Only people who configure DevSecOps can change these values.",
   "ambienti.rami.col.ambiente": "Environment",
@@ -27,15 +28,17 @@ export default {
   "ambienti.rami.alias_di": "Other names of {name}",
   "ambienti.rami.alias_esempio": "e.g. production, prd",
   "ambienti.rami.alias_spiega": "Other names: the other ways the same environment comes in, separated by commas.",
-  "ambienti.rami.ignorati_spiega": "An ignored environment does not appear in the matrix, in the figures or in the filters.",
+  "ambienti.rami.ignorati_spiega":
+    "An ignored environment does not appear in the matrix, in the figures or in the filters.",
   "ambienti.rami.ignorato": "ignored",
   "ambienti.rami.servizi": { zero: "no services", one: "{count} service", other: "{count} services" },
   "ambienti.rami.mai": "never",
   "ambienti.rami.ultimo_deploy": "last deployment {quando}",
-  "ambienti.rami.proposta": "\"{name}\" does not look like an application environment: ignore it?",
+  "ambienti.rami.proposta": '"{name}" does not look like an application environment: ignore it?',
   "ambienti.rami.proposta_ignora": "Ignore",
   "ambienti.rami.rami": "Durable branches",
-  "ambienti.rami.rami_spiega": "Branch scans are \"incoming\": no deadlines and left out of the figures. Only long-lived branches appear in the matrix.",
+  "ambienti.rami.rami_spiega":
+    'Branch scans are "incoming": no deadlines and left out of the figures. Only long-lived branches appear in the matrix.',
   "ambienti.rami.rami_jolly": "You can use wildcards, such as release/*. At most 50.",
   "ambienti.rami.rami_predefiniti": "The default ones apply.",
   "ambienti.rami.rami_nessuno": "No branches: only environments appear in the matrix.",
@@ -44,8 +47,13 @@ export default {
   "ambienti.rami.aggiungi": "Add",
   "ambienti.rami.togli": "Remove {name}",
   "ambienti.rami.ripristina": "Back to the defaults",
-  "ambienti.rami.pipeline": "A pipeline can state the environment and branch of a scan: in the regia-pipeline workflow they are the {environment} and {branch} inputs.",
-  "ambienti.rami.stato_riconosciuti": { zero: "No recognised environments", one: "{count} recognised environment", other: "{count} recognised environments" },
+  "ambienti.rami.pipeline":
+    "A pipeline can state the environment and branch of a scan: in the regia-pipeline workflow they are the {environment} and {branch} inputs.",
+  "ambienti.rami.stato_riconosciuti": {
+    zero: "No recognised environments",
+    one: "{count} recognised environment",
+    other: "{count} recognised environments",
+  },
   "ambienti.rami.stato_da_rivedere": { one: "{count} to review", other: "{count} to review" },
   "ambienti.rami.stato_ignorati": { one: "{count} ignored", other: "{count} ignored" },
   "ambienti.rami.stato_vuoto": "No environments yet",

@@ -46,7 +46,12 @@ export async function createTenant(req: APIRequestContext, name: string, slug: s
 }
 
 /** Contesto API separato, autenticato come <who> nel tenant demo (per preparare i dati). */
-export async function apiAs(playwright: { request: { newContext: (o: object) => Promise<APIRequestContext> } }, baseURL: string, who: string, tenant = "demo") {
+export async function apiAs(
+  playwright: { request: { newContext: (o: object) => Promise<APIRequestContext> } },
+  baseURL: string,
+  who: string,
+  tenant = "demo",
+) {
   const req = await playwright.request.newContext({ baseURL });
   const r = await req.post("/api/v1/auth/login", { data: { email: `${who}@demo.test`, password: PASSWORD } });
   expect(r.ok(), `accesso API di ${who}`).toBeTruthy();
@@ -71,12 +76,21 @@ export async function memberId(req: APIRequestContext, name: string): Promise<st
 }
 
 /** Nuova richiesta (come chi possiede req), inviata salvo send: false. */
-export async function newRequest(req: APIRequestContext, title: string, opts: { send?: boolean; fields?: Record<string, unknown>; extra?: Record<string, unknown> } = {}) {
+export async function newRequest(
+  req: APIRequestContext,
+  title: string,
+  opts: { send?: boolean; fields?: Record<string, unknown>; extra?: Record<string, unknown> } = {},
+) {
   const sponsor = await memberId(req, "Marta Ferri");
   // Il processo di partenza delle organizzazioni nuove chiede, per inviare, la descrizione e l'unità richiedente.
   const units = await call<{ items: { id: string }[] }>(req, "GET", "/api/v1/org/units");
   const c = await call<{ id: string }>(req, "POST", "/api/v1/demand/requests", {
-    title, description: "Richiesta creata dai test end-to-end.", requesting_unit_id: units.items[0]?.id, sponsor_id: sponsor, fields: { urgenza: "Media", ...opts.fields }, ...opts.extra,
+    title,
+    description: "Richiesta creata dai test end-to-end.",
+    requesting_unit_id: units.items[0]?.id,
+    sponsor_id: sponsor,
+    fields: { urgenza: "Media", ...opts.fields },
+    ...opts.extra,
   });
   if (opts.send !== false) await call(req, "POST", `/api/v1/elements/${c.id}/transitions`, { to: "Inviata" });
   const d = await call<{ element: { key: string } }>(req, "GET", `/api/v1/elements/${c.id}`);
@@ -85,7 +99,8 @@ export async function newRequest(req: APIRequestContext, title: string, opts: { 
 
 /** Passaggi di fase in sequenza (via API). */
 export async function advance(req: APIRequestContext, id: string, ...states: string[]) {
-  for (const to of states) await call(req, "POST", `/api/v1/elements/${id}/transitions`, { to, comment: "Passaggio dei test end-to-end." });
+  for (const to of states)
+    await call(req, "POST", `/api/v1/elements/${id}/transitions`, { to, comment: "Passaggio dei test end-to-end." });
 }
 
 /**
@@ -109,7 +124,10 @@ export async function apriChiSei(page: Page) {
 
 /** Apre un gruppo chiudibile della pagina (la sezione col titolo dato), se è chiuso. */
 export async function apriGruppo(page: Page, titolo: string) {
-  const gruppo = page.locator("details").filter({ has: page.getByRole("heading", { name: titolo }) }).first();
+  const gruppo = page
+    .locator("details")
+    .filter({ has: page.getByRole("heading", { name: titolo }) })
+    .first();
   await expect(gruppo).toBeVisible();
   if (!(await gruppo.evaluate((e) => (e as HTMLDetailsElement).open))) await gruppo.locator("summary").first().click();
 }
@@ -136,7 +154,10 @@ export async function mostraTutteDaFare(page: Page) {
   const sezioni = page.locator('section[id^="da-fare-"]');
   // Aspetta che la pagina abbia caricato tutte le sezioni (ognuna ha la sua richiesta) prima di cercare i
   // pulsanti: altrimenti una sezione che arriva dopo resta a cinque voci.
-  await sezioni.first().waitFor({ timeout: 8000 }).catch(() => {});
+  await sezioni
+    .first()
+    .waitFor({ timeout: 8000 })
+    .catch(() => {});
   await reteFerma(page, 8000);
   for (let giro = 0; giro < 6; giro++) {
     const chiuse = sezioni.locator('h2 button[aria-expanded="false"]');
@@ -154,7 +175,11 @@ export async function mostraTutteDaFare(page: Page) {
  */
 export async function mostraTuttoPortale(page: Page) {
   const altre = page.getByRole("button", { name: /^Mostra tutt[ei] \(\d+\)$|^Show all \(\d+\)$/ });
-  await page.getByRole("heading", { level: 2 }).first().waitFor({ timeout: 4000 }).catch(() => {});
+  await page
+    .getByRole("heading", { level: 2 })
+    .first()
+    .waitFor({ timeout: 4000 })
+    .catch(() => {});
   await reteFerma(page, 3000);
   for (let giro = 0; giro < 4 && (await altre.count()) > 0; giro++) {
     while ((await altre.count()) > 0) await altre.first().click();
@@ -180,9 +205,16 @@ export async function apriSezione(page: Page, nome: string | RegExp) {
 export async function expectNoHorizontalScroll(page: Page) {
   // Subito dopo un cambio di dimensione la pagina si sta ancora risistemando e per un istante può
   // risultare qualche pixel più larga: conta la pagina ferma, quindi si riprova per qualche istante.
-  const misura = () => page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+  const misura = () =>
+    page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
   await expect
-    .poll(async () => { const { sw, cw } = await misura(); return sw - cw; }, { timeout: 2000, message: "larghezza del contenuto oltre lo schermo" })
+    .poll(
+      async () => {
+        const { sw, cw } = await misura();
+        return sw - cw;
+      },
+      { timeout: 2000, message: "larghezza del contenuto oltre lo schermo" },
+    )
     .toBeLessThanOrEqual(0);
 }
 
@@ -191,7 +223,11 @@ export async function expectNoHorizontalScroll(page: Page) {
  * `voce`: testo esatto (o espressione) della voce, `{ value }` per il valore, `{ index }` per la posizione.
  * `cerca`: testo da scrivere nel campo di ricerca prima di scegliere (liste lunghe e liste del server).
  */
-export async function scegli(trigger: Locator, voce: string | RegExp | { value: string } | { index: number }, opts: { cerca?: string } = {}) {
+export async function scegli(
+  trigger: Locator,
+  voce: string | RegExp | { value: string } | { index: number },
+  opts: { cerca?: string } = {},
+) {
   const page = trigger.page();
   await trigger.click();
   if (opts.cerca !== undefined) await page.getByRole("combobox", { name: /^Cerca/ }).fill(opts.cerca);
@@ -223,7 +259,10 @@ export async function scegli(trigger: Locator, voce: string | RegExp | { value: 
 export async function compilaUnita(page: Page) {
   const unita = page.getByRole("combobox", { name: /Per quale unità/ });
   // Il passo si disegna un attimo dopo il titolo: si aspetta il selettore, se c'è.
-  const c = await unita.waitFor({ state: "visible", timeout: 2500 }).then(() => true, () => false);
+  const c = await unita.waitFor({ state: "visible", timeout: 2500 }).then(
+    () => true,
+    () => false,
+  );
   if (!c || (await unita.getAttribute("data-value"))) return;
   await scegli(unita, { index: 1 });
 }

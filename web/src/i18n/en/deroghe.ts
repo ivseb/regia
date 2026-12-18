@@ -9,8 +9,10 @@ export default {
   "deroghe.nav.scadenze": "Deadlines",
   "deroghe.nav.classi": "Waivers and exceptions",
   "deroghe.indice.classi.t": "Waiver classes",
-  "deroghe.indice.classi.d": "How long a waiver or exception lasts, how many times it can be renewed, with how much notice and who decides it.",
-  "deroghe.indice.classi.k": "waivers exceptions classes maximum duration renewals notice remediation plan ratification policy",
+  "deroghe.indice.classi.d":
+    "How long a waiver or exception lasts, how many times it can be renewed, with how much notice and who decides it.",
+  "deroghe.indice.classi.k":
+    "waivers exceptions classes maximum duration renewals notice remediation plan ratification policy",
   "deroghe.indice.scadenze.t": "Waiver and exception deadlines",
   "deroghe.indice.scadenze.d": "All the waivers, exceptions, remediation plans and their steps in one list, by date.",
   "deroghe.indice.scadenze.k": "deadlines waivers exceptions plans remediation steps renewal revoke late",
@@ -32,7 +34,8 @@ export default {
 
   "deroghe.scadenze.path": "Risks and compliance · Deadlines",
   "deroghe.scadenze.title": "Deadlines",
-  "deroghe.scadenze.intro": "Waivers, exceptions, remediation plans and steps in one list, by month. Renew, revoke or mark a step as done from here.",
+  "deroghe.scadenze.intro":
+    "Waivers, exceptions, remediation plans and steps in one list, by month. Renew, revoke or mark a step as done from here.",
   "deroghe.scadenze.filters": "Deadline filters",
   "deroghe.scadenze.f.kind": "Type",
   "deroghe.scadenze.f.all": "All",
@@ -65,7 +68,8 @@ export default {
 
   "deroghe.classi.path": "Configuration · Waivers and exceptions",
   "deroghe.classi.title": "Waivers and exceptions",
-  "deroghe.classi.intro": "Each class says how long a waiver, exception or remediation plan lasts, how many times it can be renewed, with how much notice and who decides it. Without a class the general limits apply and renewals are unlimited.",
+  "deroghe.classi.intro":
+    "Each class says how long a waiver, exception or remediation plan lasts, how many times it can be renewed, with how much notice and who decides it. Without a class the general limits apply and renewals are unlimited.",
   "deroghe.classi.emptyTitle": "No classes",
   "deroghe.classi.emptyText": "Add a class to set the maximum duration and renewals.",
   "deroghe.classi.summary": "up to {days} days, {renewals} renewals, {notice} days' notice",
@@ -74,7 +78,8 @@ export default {
   "deroghe.classi.save": "Save the class",
   "deroghe.classi.f.name": "Name",
   "deroghe.classi.f.key": "Key",
-  "deroghe.classi.f.keyHint": "Lowercase letters, digits and underscores; use it in \"Who approves\" as classe_deroga. It cannot be changed later.",
+  "deroghe.classi.f.keyHint":
+    'Lowercase letters, digits and underscores; use it in "Who approves" as classe_deroga. It cannot be changed later.',
   "deroghe.classi.f.appliesTo": "Applies to",
   "deroghe.classi.f.condition": "When it applies",
   "deroghe.classi.f.always": "always",
@@ -82,7 +87,7 @@ export default {
   "deroghe.classi.f.maxRenewals": "Renewals allowed",
   "deroghe.classi.f.notice": "Notice (days)",
   "deroghe.classi.f.body": "Body that decides",
-  "deroghe.classi.f.bodyNone": "The one in \"Who approves\"",
+  "deroghe.classi.f.bodyNone": 'The one in "Who approves"',
   "deroghe.classi.f.source": "Source",
   "deroghe.classi.f.sourceHint": "The policy or rule it comes from",
   "deroghe.classi.f.ratify": "Ratify in session",
@@ -95,12 +100,17 @@ export default {
   "deroghe.fact.rinnovo": "Renewal number",
 
   "deroghe.ratifica.setting": "Ratify in session the decisions taken outside a session",
-  "deroghe.ratifica.settingHint": "When the body decides outside a session, the decision comes back to a session to be ratified. It stays valid even if it is not ratified.",
-  "deroghe.ratifica.title": { one: "To ratify: {count} decision taken outside a session", other: "To ratify: {count} decisions taken outside a session" },
+  "deroghe.ratifica.settingHint":
+    "When the body decides outside a session, the decision comes back to a session to be ratified. It stays valid even if it is not ratified.",
+  "deroghe.ratifica.title": {
+    one: "To ratify: {count} decision taken outside a session",
+    other: "To ratify: {count} decisions taken outside a session",
+  },
   "deroghe.ratifica.by": "{name}, on {date}",
   "deroghe.ratifica.hint": "They are ratified in session, from the agenda item.",
 
   "deroghe.notif.ratified": "{body} ratified in session the decision on {key} (phase {stage})",
-  "deroghe.notif.not_ratified": "{body} did not ratify in session the decision on {key} (phase {stage}): the decision stands, but it needs a review",
+  "deroghe.notif.not_ratified":
+    "{body} did not ratify in session the decision on {key} (phase {stage}): the decision stands, but it needs a review",
   "deroghe.notif.stepLate": "Step {step} of remediation plan {exception} on {key} was due on {due}",
 } satisfies Translation<typeof it>;

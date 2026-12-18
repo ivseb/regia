@@ -15,10 +15,17 @@ async function seriousA11y(page: Page): Promise<unknown[]> {
   await page.addScriptTag({ path: axePath });
   return page.evaluate(async () => {
     // @ts-expect-error axe è globale dopo addScriptTag
-    const r = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
+    const r = await window.axe.run(document, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      resultTypes: ["violations"],
+    });
     return r.violations
       .filter((v: { impact: string }) => v.impact === "serious" || v.impact === "critical")
-      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({ id: v.id, help: v.help, targets: v.nodes.slice(0, 5).map((n) => n.target) }));
+      .map((v: { id: string; help: string; nodes: { target: string[] }[] }) => ({
+        id: v.id,
+        help: v.help,
+        targets: v.nodes.slice(0, 5).map((n) => n.target),
+      }));
   });
 }
 
@@ -31,7 +38,10 @@ async function setAI(req: APIRequestContext, on: boolean) {
   const v = await call<{ providers: { id: string }[] }>(req, "GET", "/api/v1/ai/settings");
   for (const p of v.providers) await call(req, "DELETE", `/api/v1/ai/providers/${p.id}`);
   const p = await call<{ id: string }>(req, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Finto e2e" });
-  await call(req, "PUT", "/api/v1/ai/settings", { enabled: true, deep: { provider_id: p.id, model: "finto-approfondito" } });
+  await call(req, "PUT", "/api/v1/ai/settings", {
+    enabled: true,
+    deep: { provider_id: p.id, model: "finto-approfondito" },
+  });
 }
 
 test.describe("Story dall'epic", () => {
@@ -48,10 +58,15 @@ test.describe("Story dall'epic", () => {
     const epic = await call<{ key: string }>(req, "POST", "/api/v1/work/spaces/WEB/items", {
       type: "epic",
       title: "Bonifici istantanei",
-      body_text: "Pagamenti più rapidi per i clienti.\n- Bonifico istantaneo dall'app\n- Ricevuta in PDF del bonifico\n- Limite giornaliero configurabile\n- Notifica all'arrivo del bonifico",
+      body_text:
+        "Pagamenti più rapidi per i clienti.\n- Bonifico istantaneo dall'app\n- Ricevuta in PDF del bonifico\n- Limite giornaliero configurabile\n- Notifica all'arrivo del bonifico",
     });
     EPIC = epic.key;
-    await call(req, "POST", "/api/v1/work/spaces/WEB/items", { type: "story", title: "Bonifico istantaneo dall'app", parent: EPIC });
+    await call(req, "POST", "/api/v1/work/spaces/WEB/items", {
+      type: "story",
+      title: "Bonifico istantaneo dall'app",
+      parent: EPIC,
+    });
     await setAI(req, false);
     await req.dispose();
   });
@@ -77,25 +92,38 @@ test.describe("Story dall'epic", () => {
     await expect(items.first().getByRole("textbox")).toHaveValue("Come cliente voglio ricevuta in PDF del bonifico");
     await expect(items.first().getByText("confidenza alta")).toBeVisible();
     await expect(items.first().getByText("3 punti")).toBeVisible();
-    await expect(items.first().getByRole("listitem").filter({ hasText: "In caso di errore compare un messaggio chiaro" })).toBeVisible();
+    await expect(
+      items.first().getByRole("listitem").filter({ hasText: "In caso di errore compare un messaggio chiaro" }),
+    ).toBeVisible();
 
     // Prima com'è, seconda con titolo e criteri cambiati.
     await items.nth(0).getByRole("checkbox").check();
     await items.nth(1).getByRole("checkbox").check();
     await items.nth(1).getByRole("textbox").fill("Come cliente voglio un limite giornaliero configurabile");
     await items.nth(1).getByRole("button", { name: "Modifica" }).click();
-    await items.nth(1).getByLabel("Criteri di accettazione").fill("- Il limite si imposta nel profilo\n- Oltre il limite il bonifico è rifiutato");
+    await items
+      .nth(1)
+      .getByLabel("Criteri di accettazione")
+      .fill("- Il limite si imposta nel profilo\n- Oltre il limite il bonifico è rifiutato");
     await items.nth(1).getByLabel("Punti (stima indicativa)").fill("5");
     await items.nth(1).getByRole("button", { name: "Fatto" }).click();
-    await expect(items.nth(1).getByRole("listitem").filter({ hasText: "Oltre il limite il bonifico è rifiutato" })).toBeVisible();
+    await expect(
+      items.nth(1).getByRole("listitem").filter({ hasText: "Oltre il limite il bonifico è rifiutato" }),
+    ).toBeVisible();
     await box.getByRole("button", { name: "Crea le story selezionate (2)" }).click();
     await expect(box.getByText("Create 2 story:")).toBeVisible();
     const edited = (await box.getByRole("link").last().textContent())!.trim();
     const { req: api } = await apiAs(playwright, baseURL!, "admin", TENANT);
-    const st = await call<{ element: { title: string; parent_id: string; fields: Record<string, unknown> } }>(api, "GET", `/api/v1/elements/${edited}`);
+    const st = await call<{ element: { title: string; parent_id: string; fields: Record<string, unknown> } }>(
+      api,
+      "GET",
+      `/api/v1/elements/${edited}`,
+    );
     await api.dispose();
     expect(st.element.title).toBe("Come cliente voglio un limite giornaliero configurabile");
-    expect(st.element.fields.criteri_accettazione).toBe("- Il limite si imposta nel profilo\n- Oltre il limite il bonifico è rifiutato");
+    expect(st.element.fields.criteri_accettazione).toBe(
+      "- Il limite si imposta nel profilo\n- Oltre il limite il bonifico è rifiutato",
+    );
     expect(st.element.fields.punti).toBe(5);
     await expect(items).toHaveCount(1);
 
@@ -122,7 +150,9 @@ test.describe("Story dall'epic", () => {
     // Le story create non si ripropongono: resta quella scartata.
     const items = box.getByTestId("proposta-story");
     await expect(items).toHaveCount(1);
-    await expect(items.first().getByRole("textbox")).toHaveValue("Come cliente voglio notifica all'arrivo del bonifico");
+    await expect(items.first().getByRole("textbox")).toHaveValue(
+      "Come cliente voglio notifica all'arrivo del bonifico",
+    );
     await items.first().getByRole("button", { name: "Modifica" }).click();
     await expect(items.first().getByLabel("Criteri di accettazione")).toBeVisible();
     await expectNoHorizontalScroll(page);

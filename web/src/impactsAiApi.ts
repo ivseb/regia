@@ -78,5 +78,6 @@ export const impactsAiApi = {
   decide: (request: string, d: { accept?: { id: string; change_kind?: string }[]; discard?: string[] }) =>
     call<AIImpactDecided>("POST", `${base(request)}/decide`, d),
   intake: (request: string) => call<{ analysis: AIIntake | null }>("GET", intakeBase(request)),
-  decideRisk: (request: string, accept: boolean) => call<{ analysis: AIIntake | null }>("POST", `${intakeBase(request)}/risk`, { accept }),
+  decideRisk: (request: string, accept: boolean) =>
+    call<{ analysis: AIIntake | null }>("POST", `${intakeBase(request)}/risk`, { accept }),
 };

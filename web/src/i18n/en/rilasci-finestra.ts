@@ -9,9 +9,11 @@ export default {
   "rilasci.finestra.etichetta": "Window",
   "rilasci.finestra.inizio": "Window start",
   "rilasci.finestra.fine": "Window end",
-  "rilasci.finestra.aiuto": "Optional. If the release has a change with its window filled in, the change's window applies.",
+  "rilasci.finestra.aiuto":
+    "Optional. If the release has a change with its window filled in, the change's window applies.",
   "rilasci.finestra.nessuna": "The time of the release is not written yet.",
-  "rilasci.finestra.nessuna_change": "The time of the release is not written yet: fill in the window in change {change}.",
+  "rilasci.finestra.nessuna_change":
+    "The time of the release is not written yet: fill in the window in change {change}.",
   "rilasci.finestra.nessuna_modifica": "The time of the release is not written yet: set it with «Edit the release».",
   "rilasci.finestra.compila_change": "Fill in the window in the change",
   "rilasci.calendario.rilascio": "Release {nome} {versione}",

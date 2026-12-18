@@ -7,7 +7,8 @@ export default {
   "knowledge.blocks.code.lang": "Linguaggio",
   "knowledge.blocks.editor": "Editor a blocchi",
   "knowledge.blocks.handle": "{block}: trascina per spostare, premi per il menu del blocco",
-  "knowledge.blocks.help": "Scrivi «/» per inserire un blocco. Invio crea un nuovo blocco, Backspace all'inizio lo unisce al precedente, Alt+↑ e Alt+↓ lo spostano. Seleziona un testo per formattarlo.",
+  "knowledge.blocks.help":
+    "Scrivi «/» per inserire un blocco. Invio crea un nuovo blocco, Backspace all'inizio lo unisce al precedente, Alt+↑ e Alt+↓ lo spostano. Seleziona un testo per formattarlo.",
   "knowledge.blocks.image.alt": "Descrizione dell'immagine",
   "knowledge.blocks.level": "livello {level}",
   "knowledge.blocks.mentionList": "Persone da menzionare",
@@ -26,7 +27,8 @@ export default {
   "knowledge.blocks.ph.item": "Voce",
   "knowledge.blocks.ph.paragraph": "Scrivi qui, oppure «/» per inserire un blocco",
   "knowledge.blocks.ph.quote": "Citazione",
-  "knowledge.blocks.raw.hint": "Questo blocco ha una forma che l'editor a blocchi non sa modificare: si scrive in Markdown.",
+  "knowledge.blocks.raw.hint":
+    "Questo blocco ha una forma che l'editor a blocchi non sa modificare: si scrive in Markdown.",
   "knowledge.blocks.raw.label": "Markdown del blocco",
   "knowledge.blocks.raw.name": "Blocco in Markdown",
   "knowledge.blocks.ref.close": "Chiudi",
@@ -76,7 +78,8 @@ export default {
   "knowledge.blocks.type.task": "Elenco di controllo",
   "knowledge.blocks.type.tip": "Avviso: suggerimento",
   "knowledge.blocks.type.warning": "Avviso: attenzione",
-  "knowledge.evidence.empty": "Nessun collegamento. Collega la pagina ai controlli, alle applicazioni e ai rischi che documenta: chi li apre vedrà questo documento tra i «Documenti collegati».",
+  "knowledge.evidence.empty":
+    "Nessun collegamento. Collega la pagina ai controlli, alle applicazioni e ai rischi che documenta: chi li apre vedrà questo documento tra i «Documenti collegati».",
   "knowledge.evidence.field": "Controllo, applicazione, rischio o altro elemento",
   "knowledge.evidence.group.applications": "Applicazioni",
   "knowledge.evidence.group.controls": "Controlli",

@@ -5,7 +5,8 @@ export default {
   "configurazione.path.portale": "configuration / portal",
   "configurazione.portale.title": "Portal catalogue",
   "configurazione.portale.nav": "Portal catalogue",
-  "configurazione.portale.intro": "Each entry is a card in the portal: people pick the right entry and fill in its form. Here you decide which entries exist, in what order, who sees them and how they are filled in.",
+  "configurazione.portale.intro":
+    "Each entry is a card in the portal: people pick the right entry and fill in its form. Here you decide which entries exist, in what order, who sees them and how they are filled in.",
   "configurazione.portale.entries": "Catalogue entries",
   "configurazione.portale.active": "Active",
   "configurazione.portale.activeNamed": "Activate the entry {name}",
@@ -30,7 +31,8 @@ export default {
   "configurazione.portale.justPublished": "Published: whoever opens the portal already sees the new form",
   "configurazione.portale.liveSince": "The online form is up to date: published on {when}",
   "configurazione.portale.liveBy": "The online form is up to date: published on {when} by {who}",
-  "configurazione.portale.immediateNote": "Name, description, category, group and activation apply right away. The form and the routing are published: requesters only see the published version.",
+  "configurazione.portale.immediateNote":
+    "Name, description, category, group and activation apply right away. The form and the routing are published: requesters only see the published version.",
   "configurazione.portale.tabEdit": "Form",
   "configurazione.portale.tabPreview": "Preview",
   "configurazione.portale.sectionEntry": "The entry",
@@ -53,7 +55,8 @@ export default {
   "configurazione.portale.descLabel": "Description question",
   "configurazione.portale.defaultsHint": "If left empty, requesters get the usual questions.",
   "configurazione.portale.sectionSteps": "Form steps",
-  "configurazione.portale.firstStepNote": "The first step, which asks what it is about, is always there. Here you add the steps that follow and choose the fields of each.",
+  "configurazione.portale.firstStepNote":
+    "The first step, which asks what it is about, is always there. Here you add the steps that follow and choose the fields of each.",
   "configurazione.portale.stepNum": "Step {n}",
   "configurazione.portale.stepTitleOf": "Title of step {n}",
   "configurazione.portale.stepIntroOf": "Introductory text of step {n}",
@@ -65,21 +68,26 @@ export default {
   "configurazione.portale.removeNamed": "Remove {name}",
   "configurazione.portale.noFields": "No fields in this step.",
   "configurazione.portale.newField": "Create a new field",
-  "configurazione.portale.noFreeFields": "All the fields of type \"{type}\" are already in the form. Create a new field to add a question.",
-  "configurazione.portale.newFieldHint": "The field is created and added to this step right away; it also applies on the \"{type}\" page. For types with values chosen from a list use \"Custom fields\".",
+  "configurazione.portale.noFreeFields":
+    'All the fields of type "{type}" are already in the form. Create a new field to add a question.',
+  "configurazione.portale.newFieldHint":
+    'The field is created and added to this step right away; it also applies on the "{type}" page. For types with values chosen from a list use "Custom fields".',
   "configurazione.portale.newFieldName": "Question name",
   "configurazione.portale.newFieldType": "Answer type",
   "configurazione.portale.newFieldRequired": "Required in the form",
   "configurazione.portale.newFieldCreate": "Create and add",
-  "configurazione.portale.newFieldDone": "Field \"{name}\" created and added to step {n}. Save the draft or publish to make it visible to those who fill it in.",
+  "configurazione.portale.newFieldDone":
+    'Field "{name}" created and added to step {n}. Save the draft or publish to make it visible to those who fill it in.',
   "configurazione.portale.addField": "Add a field…",
   "configurazione.portale.addFieldTo": "Add a field to step {n}",
   "configurazione.portale.addStep": "Add a step",
   "configurazione.portale.dragHandle": "Drag to move",
   "configurazione.portale.stdBadge": "request data",
-  "configurazione.portale.requiredOnlyWhenShown": "It is required only when shown: if the condition is not true, the requester does not see it and can submit without it.",
+  "configurazione.portale.requiredOnlyWhenShown":
+    "It is required only when shown: if the condition is not true, the requester does not see it and can submit without it.",
   "configurazione.portale.deadlineOnlyThen": "Shown only if the requester ticks «Regulatory obligation».",
-  "configurazione.portale.deadlineOnlyIfMandatory": "It also appears only if the requester ticks «Regulatory obligation».",
+  "configurazione.portale.deadlineOnlyIfMandatory":
+    "It also appears only if the requester ticks «Regulatory obligation».",
   "configurazione.portale.required": "Required",
   "configurazione.portale.requiredNamed": "{name}: required",
   "configurazione.portale.fieldUp": "Move {name} up",
@@ -92,7 +100,8 @@ export default {
   "configurazione.portale.alwaysShown": "always",
   "configurazione.portale.noun": "requests",
   "configurazione.portale.sectionRouting": "Routing",
-  "configurazione.portale.routingHint": "When the request arrives, every rule whose condition is true assigns the role to the team's lead (or to a group) and can set an initial priority and label.",
+  "configurazione.portale.routingHint":
+    "When the request arrives, every rule whose condition is true assigns the role to the team's lead (or to a group) and can set an initial priority and label.",
   "configurazione.portale.ruleN": "Rule {n}",
   "configurazione.portale.ruleIf": "If",
   "configurazione.portale.always": "always",

@@ -34,11 +34,14 @@ export const ECCEZIONI: Record<string, string> = {
   "PUT /requirement-config/exception-policy": APPROVA,
   "PUT /risk-config/acceptance-policy": APPROVA,
   "POST /org-units": "le unità si creano dall'albero dell'organizzazione (POST /org/units)",
-  "POST /security-tests/*/transitions": "i passaggi di fase li fa la testata della scheda (POST /elements/{id}/transitions)",
-  "POST /problems/links": "deroghe, override e correzioni nascono già collegate; il lavoro che c'è si collega con /problems/work-links",
+  "POST /security-tests/*/transitions":
+    "i passaggi di fase li fa la testata della scheda (POST /elements/{id}/transitions)",
+  "POST /problems/links":
+    "deroghe, override e correzioni nascono già collegate; il lavoro che c'è si collega con /problems/work-links",
   "POST /budget/fiscal-years/*/periods": "i periodi nascono da soli con il plafond",
   "POST /governance/meetings/*/compose": "l'ordine del giorno si compone da solo aprendo la seduta",
-  "POST /projects/document-plan/import": "stessa cosa di PUT /projects/document-plan, che la pagina usa anche per importare",
+  "POST /projects/document-plan/import":
+    "stessa cosa di PUT /projects/document-plan, che la pagina usa anche per importare",
   "POST /devsecops/gitea/integrations/*/repos/accept": "secondo nome di …/repositories/accept, usato dalla pagina",
   "PUT /devsecops/gitea/integrations/*/repos/*": "secondo nome di …/repositories/{repo}, usato dalla pagina",
 

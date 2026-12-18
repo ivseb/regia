@@ -4,7 +4,8 @@ import type { Source } from "../types";
 export default {
   "lavoro.boardTeam.overWip": "Oltre il limite: {n} su {wip}",
   "lavoro.boardTeam.title": "Colonne della board",
-  "lavoro.boardTeam.intro": "Ogni team ha le sue colonne: scegli quali fasi dei processi ricadono in ciascuna. Senza modifiche la board ha una colonna per fase.",
+  "lavoro.boardTeam.intro":
+    "Ogni team ha le sue colonne: scegli quali fasi dei processi ricadono in ciascuna. Senza modifiche la board ha una colonna per fase.",
   "lavoro.boardTeam.default": "Una colonna per fase del processo (impostazione di partenza)",
   "lavoro.boardTeam.modelBadge": "Modello {name}",
   "lavoro.boardTeam.noSprintBadge": "Flusso continuo, senza sprint",
@@ -19,13 +20,15 @@ export default {
   "lavoro.boardTeam.cancel": "Annulla",
   "lavoro.boardTeam.published": "Board pubblicata: i team la vedono subito.",
   "lavoro.boardTeam.models.title": "Modelli di team",
-  "lavoro.boardTeam.models.help": "Un modello imposta colonne, limiti WIP e ordinamento. Vedi l'anteprima prima di applicarlo: finisce in bozza e lo pubblichi tu. Si può cambiare in qualsiasi momento.",
+  "lavoro.boardTeam.models.help":
+    "Un modello imposta colonne, limiti WIP e ordinamento. Vedi l'anteprima prima di applicarlo: finisce in bozza e lo pubblichi tu. Si può cambiare in qualsiasi momento.",
   "lavoro.boardTeam.models.scrum": "Scrum",
   "lavoro.boardTeam.models.kanban": "Kanban",
   "lavoro.boardTeam.models.supporto": "Supporto",
   "lavoro.boardTeam.models.scrumText": "Sprint e backlog; colonne Da fare, In corso, In revisione, Fatto.",
   "lavoro.boardTeam.models.kanbanText": "Flusso continuo, senza sprint; limite WIP sulle colonne centrali.",
-  "lavoro.boardTeam.models.supportoText": "Richieste di assistenza: Nuova, In lavorazione, In attesa del cliente, Risolta; ordinate per scadenza.",
+  "lavoro.boardTeam.models.supportoText":
+    "Richieste di assistenza: Nuova, In lavorazione, In attesa del cliente, Risolta; ordinate per scadenza.",
   "lavoro.boardTeam.models.preview": "Anteprima con le card di oggi",
   "lavoro.boardTeam.models.apply": "Applica come bozza",
   "lavoro.boardTeam.models.pick": "Scegli un modello per vederne l'anteprima.",
@@ -43,7 +46,8 @@ export default {
   "lavoro.boardTeam.editor.phasesLabel": "Fasi",
   "lavoro.boardTeam.editor.phasesPlaceholder": "Scegli le fasi",
   "lavoro.boardTeam.editor.perType": "Fasi diverse per tipo",
-  "lavoro.boardTeam.editor.perTypeHelp": "Se i tipi hanno processi diversi, indica per un tipo le fasi che finiscono in questa colonna. Vuoto = come sopra.",
+  "lavoro.boardTeam.editor.perTypeHelp":
+    "Se i tipi hanno processi diversi, indica per un tipo le fasi che finiscono in questa colonna. Vuoto = come sopra.",
   "lavoro.boardTeam.editor.perTypeOf": "Fasi di {type} nella colonna {name}",
   "lavoro.boardTeam.editor.up": "Sposta su la colonna {name}",
   "lavoro.boardTeam.editor.down": "Sposta giù la colonna {name}",
@@ -63,9 +67,11 @@ export default {
   "lavoro.boardTeam.preview.count": "{n} card",
   "lavoro.boardTeam.preview.over": "Oltre il limite: {n} su {wip}",
   "lavoro.boardTeam.preview.empty": "Nessuna fase",
-  "lavoro.boardTeam.preview.unassigned": "Fasi senza colonna: {phases}. Le card in queste fasi non compaiono sulla board.",
+  "lavoro.boardTeam.preview.unassigned":
+    "Fasi senza colonna: {phases}. Le card in queste fasi non compaiono sulla board.",
   "lavoro.boardTeam.preview.emptyColumns": "Colonne senza fasi: {names}. Nessuna card può entrarci.",
   "lavoro.boardTeam.preview.hidden": "{n} card di oggi sono in fasi senza colonna.",
   "lavoro.boardTeam.preview.allAssigned": "Tutte le fasi hanno una colonna.",
-  "lavoro.boardTeam.noSpace": "Questo team non ha ancora uno spazio di lavoro: crealo scegliendo il modello della board.",
+  "lavoro.boardTeam.noSpace":
+    "Questo team non ha ancora uno spazio di lavoro: crealo scegliendo il modello della board.",
 } satisfies Source;

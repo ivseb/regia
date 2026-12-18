@@ -5,12 +5,16 @@ export default {
   "monitoraggio.nav": "Monitoring",
   "monitoraggio.path": "Governance / Monitoring",
   "monitoraggio.title": "Monitoring",
-  "monitoraggio.intro": "Only what is out of tolerance: indicators in warning or alarm and projects with a red light. What goes well does not show up.",
+  "monitoraggio.intro":
+    "Only what is out of tolerance: indicators in warning or alarm and projects with a red light. What goes well does not show up.",
   "monitoraggio.indicatori": "Indicators out of threshold",
   "monitoraggio.indicatori.vuoto": "No indicator out of threshold.",
   "monitoraggio.progetti": "Projects out of tolerance",
   "monitoraggio.progetti.vuoto": "No project out of tolerance.",
-  "monitoraggio.progetti.di": { one: "Out of {count} active project you can see.", other: "Out of {count} active projects you can see." },
+  "monitoraggio.progetti.di": {
+    one: "Out of {count} active project you can see.",
+    other: "Out of {count} active projects you can see.",
+  },
   "monitoraggio.budget": "Budgets to watch",
   "monitoraggio.budget.vuoto": "No project with a budget in alarm.",
   "monitoraggio.ambito.schedule": "Schedule",

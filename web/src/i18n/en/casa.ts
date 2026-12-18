@@ -40,7 +40,7 @@ export default {
   "casa.bozza.absent": "wasn't there",
   "casa.bozza.removed": "removed",
   "casa.bozza.region": "Draft and publishing",
-  "casa.bozza.unsaved": {"one": "{count} unsaved change", "other": "{count} unsaved changes"},
+  "casa.bozza.unsaved": { one: "{count} unsaved change", other: "{count} unsaved changes" },
   "casa.bozza.clean": "No changes: what you see is already published.",
   "casa.bozza.published": "Published.",
   "casa.bozza.discard": "Discard changes",
@@ -48,8 +48,10 @@ export default {
   "casa.bozza.publish": "Publish",
   "casa.bozza.whatChanges": "What changes",
   "casa.bozza.impact": "Expected impact:",
-  "casa.processes.impact": "New items of type “{type}” that meet the condition will use this process; items already started stay on their version.",
-  "casa.types.impact": "The new name appears in menus, lists and search; data and keys don't change. Items of this type: {count}.",
+  "casa.processes.impact":
+    "New items of type “{type}” that meet the condition will use this process; items already started stay on their version.",
+  "casa.types.impact":
+    "The new name appears in menus, lists and search; data and keys don't change. Items of this type: {count}.",
   "casa.gate.impactMode": "Mode “{mode}”: {help}",
   "casa.gate.impact": "The rules apply from the next release check; the preview beside shows what would happen now.",
   "casa.gate.ruleOff": "off",
@@ -75,7 +77,8 @@ export default {
   "casa.indice.goal.language": "Language and appearance",
   "casa.indice.goal.language.d": "How it looks and which language it speaks.",
   "casa.indice.e.people.t": "People, roles and groups",
-  "casa.indice.e.people.d": "Members, roles with their permissions, groups, security and sign-in. Invitations, MFA and passwords.",
+  "casa.indice.e.people.d":
+    "Members, roles with their permissions, groups, security and sign-in. Invitations, MFA and passwords.",
   "casa.indice.e.audit.t": "Audit log",
   "casa.indice.e.audit.d": "Who changed what and when, with the integrity chain.",
   "casa.indice.e.org.t": "Organization and budgets",
@@ -89,11 +92,14 @@ export default {
   "casa.indice.e.fields.t": "Custom fields",
   "casa.indice.e.fields.d": "Which data each type collects, from which stage it's required and when it shows.",
   "casa.indice.e.processes.t": "Processes, stages and checks",
-  "casa.indice.e.processes.d": "Stages, transitions, checks and rules of each process; when it applies and with what priority.",
+  "casa.indice.e.processes.d":
+    "Stages, transitions, checks and rules of each process; when it applies and with what priority.",
   "casa.indice.e.automations.t": "Automations",
-  "casa.indice.e.automations.d": "The runs of the process rules with their outcome; timed runs on or suspended and the time of the daily run.",
+  "casa.indice.e.automations.d":
+    "The runs of the process rules with their outcome; timed runs on or suspended and the time of the daily run.",
   "casa.indice.e.reviews.t": "Reviews",
-  "casa.indice.e.reviews.d": "Review teams, review types, questionnaires, reminders and escalation; when a review opens.",
+  "casa.indice.e.reviews.d":
+    "Review teams, review types, questionnaires, reminders and escalation; when a review opens.",
   "casa.indice.e.progress.t": "Status reports and portal",
   "casa.indice.e.progress.d": "Progress to show and what requesters see in the portal.",
   "casa.indice.e.bodies.t": "Boards and meetings",
@@ -131,7 +137,8 @@ export default {
   "casa.indice.e.gitlab.t": "GitLab",
   "casa.indice.e.gitlab.d": "GitLab connection: projects, pipelines, releases.",
   "casa.indice.e.import.t": "Import",
-  "casa.indice.e.import.d": "From Jira, YouTrack and CSV: work, applications, costs and organization, with downloadable CSV templates.",
+  "casa.indice.e.import.d":
+    "From Jira, YouTrack and CSV: work, applications, costs and organization, with downloadable CSV templates.",
   "casa.indice.e.tokens.t": "API tokens",
   "casa.indice.e.tokens.d": "Personal tokens for pipelines and scripts (from your profile).",
   "casa.indice.e.look.t": "Appearance",
@@ -142,7 +149,7 @@ export default {
   "casa.indice.intro": "All settings in one place, by goal. Search by name or by what you want to do.",
   "casa.indice.search": "Search a setting",
   "casa.indice.searchPlaceholder": "e.g. thresholds, SLA, webhook, language",
-  "casa.indice.count": {"one": "{count} setting", "other": "{count} settings"},
+  "casa.indice.count": { one: "{count} setting", other: "{count} settings" },
   "casa.indice.none": "No setting matches your search.",
   "casa.indice.open": "Open {name}",
   "casa.indice.path": "configuration",
@@ -158,7 +165,8 @@ export default {
   "casa.review.roleDown": "Move role {n} down",
   "casa.review.addRole": "+ Add a role",
   "casa.review.whenOpens": "When it opens",
-  "casa.review.noRules": "No rule opens it: it's opened by hand from the request. To open it automatically, add a rule in {link}.",
+  "casa.review.noRules":
+    "No rule opens it: it's opened by hand from the request. To open it automatically, add a rule in {link}.",
   "casa.review.onCreate": "when the item is created",
   "casa.review.onEnter": "when it enters “{phase}”",
   "casa.review.onExit": "when it leaves “{phase}”",
@@ -170,10 +178,14 @@ export default {
   "casa.import.kind.organizzazione": "Organization",
   "casa.import.modelTitle": "CSV template",
   "casa.import.download": "Download {file}",
-  "casa.import.help.lavoro": "A sheet with one row per item. In the mapping step you assign a role to each column; these are the headers of an example. For Jira and YouTrack, export the CSV from the source tool.",
-  "casa.import.help.applicazioni": "One row per application. At least “nome” (name) is needed; with “codice” (code) existing rows are updated. Missing teams and assets are created.",
-  "casa.import.help.costi": "One row per cost entry. Headers are linked to fields with a mapping profile: the template uses the suggested ones.",
-  "casa.import.help.organizzazione": "One row per unit. The parent is the code or name of a unit that already exists or is in the file. You see a preview first, then confirm.",
+  "casa.import.help.lavoro":
+    "A sheet with one row per item. In the mapping step you assign a role to each column; these are the headers of an example. For Jira and YouTrack, export the CSV from the source tool.",
+  "casa.import.help.applicazioni":
+    "One row per application. At least “nome” (name) is needed; with “codice” (code) existing rows are updated. Missing teams and assets are created.",
+  "casa.import.help.costi":
+    "One row per cost entry. Headers are linked to fields with a mapping profile: the template uses the suggested ones.",
+  "casa.import.help.organizzazione":
+    "One row per unit. The parent is the code or name of a unit that already exists or is in the file. You see a preview first, then confirm.",
   "casa.import.costsNote": "Costs are imported with a saved mapping profile; imported entries show up in {link}.",
   "casa.import.costsLink": "Finance, costs",
   "casa.import.apps.title": "Applications from CSV",

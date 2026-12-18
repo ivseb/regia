@@ -13,11 +13,13 @@ export default {
   // G10 · seduta
   "comitati.seduta.modifica": "Modifica",
   "comitati.seduta.modificaTitolo": "Data, ora e luogo della seduta",
-  "comitati.seduta.modificaAiuto": "Ordine del giorno e presenze restano come sono. Le richieste all'ordine del giorno segnano lo spostamento nella loro storia.",
+  "comitati.seduta.modificaAiuto":
+    "Ordine del giorno e presenze restano come sono. Le richieste all'ordine del giorno segnano lo spostamento nella loro storia.",
   "comitati.seduta.salva": "Salva le modifiche",
   "comitati.seduta.lascia": "Lascia com'è",
   "comitati.seduta.inizia": "Inizia la seduta",
-  "comitati.seduta.iniziaDomanda": "Iniziare la seduta adesso? Da quel momento si registrano presenze e decisioni, e la seduta non torna pianificata.",
+  "comitati.seduta.iniziaDomanda":
+    "Iniziare la seduta adesso? Da quel momento si registrano presenze e decisioni, e la seduta non torna pianificata.",
   "comitati.seduta.iniziaConferma": "Sì, inizia la seduta",
   "comitati.seduta.nonOra": "Non ora",
   "comitati.seduta.annulla": "Annulla la seduta…",
@@ -47,11 +49,13 @@ export default {
   "comitati.correggi.rettificata": "rettificata",
   "comitati.correggi.storiaTitolo": "Correzioni della decisione",
   "comitati.correggi.storia.correction": "Corretta da {by} il {when}: era «{from}», ora «{to}». Perché: {reason}",
-  "comitati.correggi.storia.rectification": "Rettificata dopo il verbale da {by} il {when}: ora «{to}», nel verbale «{from}». Perché: {reason}",
+  "comitati.correggi.storia.rectification":
+    "Rettificata dopo il verbale da {by} il {when}: ora «{to}», nel verbale «{from}». Perché: {reason}",
 
   // G12 · condizioni
   "comitati.condizioni.titolo": "Condizioni",
-  "comitati.condizioni.aiuto": "Ognuna diventa una voce da seguire, con chi la deve soddisfare e la scadenza. Senza responsabile va a chi ha chiesto l'approvazione.",
+  "comitati.condizioni.aiuto":
+    "Ognuna diventa una voce da seguire, con chi la deve soddisfare e la scadenza. Senza responsabile va a chi ha chiesto l'approvazione.",
   "comitati.condizioni.testo": "Condizione {n}",
   "comitati.condizioni.responsabile": "Chi la soddisfa",
   "comitati.condizioni.chiHaChiesto": "Chi ha chiesto l'approvazione",
@@ -59,7 +63,8 @@ export default {
   "comitati.condizioni.aggiungi": "Aggiungi una condizione",
   "comitati.condizioni.togli": "Togli",
   "comitati.condizioni.togliN": "Togli la condizione {n}",
-  "comitati.condizioni.unaPerRiga": "Una condizione per riga: ognuna diventa una voce da seguire, a carico di chi ha chiesto l'approvazione.",
+  "comitati.condizioni.unaPerRiga":
+    "Una condizione per riga: ognuna diventa una voce da seguire, a carico di chi ha chiesto l'approvazione.",
   "comitati.condizioni.elenco": "Condizioni da soddisfare",
   "comitati.condizioni.conteggio": { one: "{met} di {count} soddisfatta", other: "{met} di {count} soddisfatte" },
   "comitati.condizioni.di": "a carico di {name}",
@@ -78,7 +83,8 @@ export default {
 
   // «Da fare»
   "comitati.dafare.titolo": "Condizioni da soddisfare",
-  "comitati.dafare.aiuto": "Le condizioni poste da chi ha approvato, a tuo carico. Si segnano come soddisfatte dalla richiesta.",
+  "comitati.dafare.aiuto":
+    "Le condizioni poste da chi ha approvato, a tuo carico. Si segnano come soddisfatte dalla richiesta.",
   "comitati.dafare.postaDa": "posta da {name}",
   "comitati.dafare.apri": "Apri la richiesta",
 
@@ -88,6 +94,8 @@ export default {
   "comitati.storia.condizioneRiaperta": "ha riaperto la condizione «{condition}»",
   "comitati.storia.sedutaSpostata": "ha spostato la seduta di {body} al {when}",
   "comitati.storia.sedutaAnnullata": "ha annullato la seduta di {body} del {when}, motivo «{reason}»",
-  "comitati.storia.decisioneCorretta": "ha corretto la decisione di {body} nella seduta del {when}: ora {outcome}, motivo «{reason}»",
-  "comitati.storia.decisioneRettificata": "ha rettificato dopo il verbale la decisione di {body} nella seduta del {when}: ora {outcome}, motivo «{reason}»",
+  "comitati.storia.decisioneCorretta":
+    "ha corretto la decisione di {body} nella seduta del {when}: ora {outcome}, motivo «{reason}»",
+  "comitati.storia.decisioneRettificata":
+    "ha rettificato dopo il verbale la decisione di {body} nella seduta del {when}: ora {outcome}, motivo «{reason}»",
 } satisfies Source;

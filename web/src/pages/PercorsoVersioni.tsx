@@ -68,18 +68,33 @@ export function VersionNotice({ p }: { p: Percorso }) {
   if (!n) return null;
   return (
     <div role="note" className="flex min-w-0 flex-col gap-1 border-l-2 border-flag pl-3 text-[13px]">
-      <span className="font-semibold">{t("configurazione.versioni.percorso.noticeTitle", { date: date(n.since) })}</span>
+      <span className="font-semibold">
+        {t("configurazione.versioni.percorso.noticeTitle", { date: date(n.since) })}
+      </span>
       <span className="text-muted">
-        {t("configurazione.versioni.percorso.noticeBody", { process: n.process_name, version: n.version, current: n.current_version })}
+        {t("configurazione.versioni.percorso.noticeBody", {
+          process: n.process_name,
+          version: n.version,
+          current: n.current_version,
+        })}
         {n.ends_at ? ` ${t("configurazione.versioni.percorso.noticeEnds", { date: date(n.ends_at) })}` : ""}
         {!n.phase_exists ? ` ${t("configurazione.versioni.percorso.noticePhase")}` : ""}
       </span>
       {n.can_migrate ? (
-        <Link to="/processi/$key" params={{ key: n.process_key }} hash="migrazione" className="w-fit text-accent no-underline hover:underline">
+        <Link
+          to="/processi/$key"
+          params={{ key: n.process_key }}
+          hash="migrazione"
+          className="w-fit text-accent no-underline hover:underline"
+        >
           {t("configurazione.versioni.percorso.noticeMigrate")}
         </Link>
       ) : (
-        <span className="text-muted" data-testid="chiedi-responsabile">{n.owners?.length ? t("responsabili.noticeAskOwner", { who: n.owners.join(", ") }) : t("configurazione.versioni.percorso.noticeAsk")}</span>
+        <span className="text-muted" data-testid="chiedi-responsabile">
+          {n.owners?.length
+            ? t("responsabili.noticeAskOwner", { who: n.owners.join(", ") })
+            : t("configurazione.versioni.percorso.noticeAsk")}
+        </span>
       )}
     </div>
   );
@@ -112,7 +127,9 @@ export function ResumeOffer({ p }: { p: Percorso }) {
     <div role="note" className="flex min-w-0 flex-col gap-1.5 border-l-2 border-flag pl-3 text-[13px]">
       <span className="font-semibold">{t("configurazione.versioni.percorso.resumeTitle")}</span>
       <span className="text-muted">
-        {o.ready ? t("configurazione.versioni.percorso.resumeReadyBody", v) : t("configurazione.versioni.percorso.resumeBody", v)}
+        {o.ready
+          ? t("configurazione.versioni.percorso.resumeReadyBody", v)
+          : t("configurazione.versioni.percorso.resumeBody", v)}
       </span>
       {o.can_enable ? (
         <>
@@ -123,8 +140,16 @@ export function ResumeOffer({ p }: { p: Percorso }) {
           </span>
           <div>
             <ConfirmButton
-              label={o.ready ? t("configurazione.versioni.percorso.resumeMove") : t("configurazione.versioni.percorso.resumeEnable", v)}
-              confirm={o.ready ? t("configurazione.versioni.percorso.resumeMoveConfirm") : t("configurazione.versioni.percorso.resumeConfirm", v)}
+              label={
+                o.ready
+                  ? t("configurazione.versioni.percorso.resumeMove")
+                  : t("configurazione.versioni.percorso.resumeEnable", v)
+              }
+              confirm={
+                o.ready
+                  ? t("configurazione.versioni.percorso.resumeMoveConfirm")
+                  : t("configurazione.versioni.percorso.resumeConfirm", v)
+              }
               pending={enable.isPending}
               onConfirm={() => enable.mutate()}
             />
@@ -132,7 +157,11 @@ export function ResumeOffer({ p }: { p: Percorso }) {
           <MutError errors={[enable.error]} />
         </>
       ) : (
-        <span className="text-muted" data-testid="chiedi-responsabile">{o.owners?.length ? t("responsabili.resumeAskOwner", { who: o.owners.join(", ") }) : t("configurazione.versioni.percorso.resumeAsk")}</span>
+        <span className="text-muted" data-testid="chiedi-responsabile">
+          {o.owners?.length
+            ? t("responsabili.resumeAskOwner", { who: o.owners.join(", ") })
+            : t("configurazione.versioni.percorso.resumeAsk")}
+        </span>
       )}
     </div>
   );

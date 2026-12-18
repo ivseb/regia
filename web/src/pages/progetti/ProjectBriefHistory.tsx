@@ -25,7 +25,9 @@ export function Excerpts({ lines }: { lines: Passage[] }) {
   const t = useT();
   return (
     <details className="my-2">
-      <summary className="cursor-pointer font-semibold text-accent">{t("lavoro.br.p.sources", { n: lines.length })}</summary>
+      <summary className="cursor-pointer font-semibold text-accent">
+        {t("lavoro.br.p.sources", { n: lines.length })}
+      </summary>
       {lines.map((l) => (
         <p key={l.id}>
           <strong>{t("lavoro.br.source", { id: l.id })}</strong> · {l.text}
@@ -50,7 +52,8 @@ export function PriorDoc({ doc }: { doc: ProjectDoc }) {
               <ul>
                 {rows.map((r, j) => (
                   <li key={j} className="mb-1">
-                    {r.text} {r.test} · {t("lavoro.br.source", { id: r.ref })} {r.key && t("lavoro.br.p.created", { key: r.key })}
+                    {r.text} {r.test} · {t("lavoro.br.source", { id: r.ref })}{" "}
+                    {r.key && t("lavoro.br.p.created", { key: r.key })}
                   </li>
                 ))}
               </ul>
@@ -66,7 +69,8 @@ export function ProjectBriefHistory({ refKey }: { refKey: string }) {
   const t = useT();
   const history = useQuery({
     queryKey: ["brief-history", refKey],
-    queryFn: () => call<{ items: Version[] | null; edit: boolean }>("GET", "/projects/" + encodeURIComponent(refKey) + "/briefs"),
+    queryFn: () =>
+      call<{ items: Version[] | null; edit: boolean }>("GET", "/projects/" + encodeURIComponent(refKey) + "/briefs"),
   });
   return (
     <>

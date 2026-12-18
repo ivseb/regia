@@ -16,9 +16,12 @@ export default {
 
   // Chi crea un rilascio e da dove
   "ondata.rilasci.chi.titolo": "Chi crea un rilascio e da dove",
-  "ondata.rilasci.chi.pipeline": "Dalla pipeline: quando la pipeline di rilascio dichiara un deploy (con un token del ruolo «Pipeline»), il rilascio compare qui da solo, con gli elementi citati nei messaggi di commit.",
-  "ondata.rilasci.chi.pianificato": "Da qui: chi ha il ruolo «Release manager» pianifica il rilascio prima, con la versione, l'applicazione (o più applicazioni di un asset), il change o la richiesta e la data, e gli aggiunge gli elementi a mano. Quando la pipeline dichiara la stessa versione, il rilascio si aggancia a quello pianificato.",
-  "ondata.rilasci.chi.senza_ruolo": "Non hai il ruolo «Release manager», quindi qui puoi solo consultare. Il ruolo lo concede {nomi}.",
+  "ondata.rilasci.chi.pipeline":
+    "Dalla pipeline: quando la pipeline di rilascio dichiara un deploy (con un token del ruolo «Pipeline»), il rilascio compare qui da solo, con gli elementi citati nei messaggi di commit.",
+  "ondata.rilasci.chi.pianificato":
+    "Da qui: chi ha il ruolo «Release manager» pianifica il rilascio prima, con la versione, l'applicazione (o più applicazioni di un asset), il change o la richiesta e la data, e gli aggiunge gli elementi a mano. Quando la pipeline dichiara la stessa versione, il rilascio si aggancia a quello pianificato.",
+  "ondata.rilasci.chi.senza_ruolo":
+    "Non hai il ruolo «Release manager», quindi qui puoi solo consultare. Il ruolo lo concede {nomi}.",
 
   // Filtri e tabella
   "ondata.rilasci.filtro.change": "Change o richiesta",
@@ -42,7 +45,8 @@ export default {
   "ondata.rilasci.senza_data": "senza data prevista",
 
   // Pianifica un rilascio
-  "ondata.rilasci.piano.aiuto": "Stessa forma dei rilasci della pipeline. Servono la versione e l'applicazione (oppure lo spazio del team); change, richiesta e data si indicano qui. Con la sola richiesta, il numero del change è la sua chiave.",
+  "ondata.rilasci.piano.aiuto":
+    "Stessa forma dei rilasci della pipeline. Servono la versione e l'applicazione (oppure lo spazio del team); change, richiesta e data si indicano qui. Con la sola richiesta, il numero del change è la sua chiave.",
   "ondata.rilasci.piano.versione": "Nome o versione",
   "ondata.rilasci.piano.versione_esempio": "es. 2.4.0 o Rilascio di dicembre",
   "ondata.rilasci.piano.data": "Data prevista",
@@ -56,7 +60,8 @@ export default {
   "ondata.rilasci.piano.change_esempio": "es. CHG0045120 (facoltativo)",
   "ondata.rilasci.piano.ambiente": "Ambiente",
   "ondata.rilasci.piano.ambiente_produzione": "Produzione (predefinito)",
-  "ondata.rilasci.piano.aggancio": "Quando la pipeline dichiara la stessa versione in questo ambiente, il rilascio si aggancia a questo.",
+  "ondata.rilasci.piano.aggancio":
+    "Quando la pipeline dichiara la stessa versione in questo ambiente, il rilascio si aggancia a questo.",
   "ondata.rilasci.piano.conferma": "Pianifica",
   "ondata.rilasci.piano.in_corso": "Pianifico…",
   "ondata.rilasci.piano.serve_ambito": "Indica l'applicazione o lo spazio.",
@@ -64,7 +69,8 @@ export default {
   // Pagina del rilascio pianificato
   "ondata.rilasci.pianificato_da": "Pianificato da {nome} il {quando}.",
   "ondata.rilasci.pianificato_il": "Pianificato il {quando}.",
-  "ondata.rilasci.aggancio": "Quando la pipeline dichiara la versione {versione} in {ambiente}, il rilascio si aggancia a questo e tiene gli elementi aggiunti a mano.",
+  "ondata.rilasci.aggancio":
+    "Quando la pipeline dichiara la versione {versione} in {ambiente}, il rilascio si aggancia a questo e tiene gli elementi aggiunti a mano.",
   "ondata.rilasci.annullato_da": "Annullato da {nome} il {quando}: {motivo}",
   "ondata.rilasci.annulla": "Annulla il rilascio pianificato",
   "ondata.rilasci.annulla_motivo": "Perché lo annulli",
@@ -78,14 +84,17 @@ export default {
   "ondata.rilasci.provenienza.esecuzione": "Apri l'esecuzione della pipeline",
   "ondata.rilasci.provenienza.pull_request": "Apri la pull request",
   "ondata.rilasci.provenienza.change_esterno": "Apri il change {numero} in ServiceNow",
-  "ondata.rilasci.provenienza.dichiarato": "Dichiarato dalla pipeline, non verificato da Regia: richiesto da {richiesto}, approvato da {approvato} il {quando}.",
+  "ondata.rilasci.provenienza.dichiarato":
+    "Dichiarato dalla pipeline, non verificato da Regia: richiesto da {richiesto}, approvato da {approvato} il {quando}.",
   "ondata.rilasci.provenienza.senza_change": "La pipeline non ha indicato un change.",
   "ondata.rilasci.provenienza.da_piano": "Era stato pianificato da {nome}; si è agganciato il {quando}.",
 
   // Elementi a mano
   "ondata.rilasci.elementi.aggiungi": "Aggiungi elementi",
-  "ondata.rilasci.elementi.senza_ruolo": "Gli elementi entrano dai commit che citano la chiave. Per aggiungerli o toglierli a mano serve il ruolo «Release manager»: lo concede {nomi}.",
-  "ondata.rilasci.elementi.aiuto": "Cerca l'elemento per nome e scrivi perché entra nel rilascio: resta scritto, con il tuo nome, nel rilascio e nel registro di audit.",
+  "ondata.rilasci.elementi.senza_ruolo":
+    "Gli elementi entrano dai commit che citano la chiave. Per aggiungerli o toglierli a mano serve il ruolo «Release manager»: lo concede {nomi}.",
+  "ondata.rilasci.elementi.aiuto":
+    "Cerca l'elemento per nome e scrivi perché entra nel rilascio: resta scritto, con il tuo nome, nel rilascio e nel registro di audit.",
   "ondata.rilasci.elementi.elemento": "Elemento",
   "ondata.rilasci.elementi.cerca": "Cerca per nome o per chiave…",
   "ondata.rilasci.elementi.motivo": "Perché entra nel rilascio",
@@ -102,9 +111,11 @@ export default {
   "ondata.rilasci.cert.manca_elementi": "nessun elemento nel rilascio",
   "ondata.rilasci.cert.manca_richiesta": "nessuna richiesta collegata al change",
   "ondata.rilasci.cert.conferma_titolo": "Generare la certificazione così?",
-  "ondata.rilasci.cert.conferma_testo": "La versione generata resta com'è, con la sua impronta: chi la legge vedrà quello che manca. Puoi prima aggiungere gli elementi dalla pagina del rilascio o collegare la richiesta qui sopra.",
+  "ondata.rilasci.cert.conferma_testo":
+    "La versione generata resta com'è, con la sua impronta: chi la legge vedrà quello che manca. Puoi prima aggiungere gli elementi dalla pagina del rilascio o collegare la richiesta qui sopra.",
   "ondata.rilasci.cert.genera_comunque": "Genera lo stesso",
-  "ondata.rilasci.cert.senza_ruolo": "Per generare la certificazione serve il ruolo «Release manager» (o la configurazione del DevSecOps). Il ruolo lo concede {nomi}.",
+  "ondata.rilasci.cert.senza_ruolo":
+    "Per generare la certificazione serve il ruolo «Release manager» (o la configurazione del DevSecOps). Il ruolo lo concede {nomi}.",
   "ondata.rilasci.cert.a_mano": "aggiunto a mano da {nome}",
 
   // Gate di rilascio: l'azione nella riga del motivo «Change autorizzato»

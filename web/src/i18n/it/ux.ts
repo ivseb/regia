@@ -3,7 +3,8 @@ import type { Source } from "../types";
 export default {
   "ux.tools": "I miei strumenti",
   "ux.editTools": "Personalizza",
-  "ux.editPrompt": "Scegli fino a tre pagine in ordine di preferenza. Togli una spunta per cambiare pagina. La scelta vale per questo profilo in questo browser.",
+  "ux.editPrompt":
+    "Scegli fino a tre pagine in ordine di preferenza. Togli una spunta per cambiare pagina. La scelta vale per questo profilo in questo browser.",
   "ux.apply": "Salva scelta",
   "ux.cancelChoice": "Annulla",
   "ux.defaultChoice": "Usa i suggerimenti per ruolo",

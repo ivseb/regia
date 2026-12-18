@@ -20,7 +20,11 @@ export function TestSicurezzaConfig() {
   });
   return (
     <div>
-      <PageHeader path={t("sicurezza.config.path")} title={t("sicurezza.config.title")} aiuto={t("sicurezza.config.intro")} />
+      <PageHeader
+        path={t("sicurezza.config.path")}
+        title={t("sicurezza.config.title")}
+        aiuto={t("sicurezza.config.intro")}
+      />
       <div className="flex max-w-[860px] flex-col gap-6 px-4 pb-8 md:px-7">
         {cfg.isPending && <Loading />}
         <ErrorNote error={cfg.error ?? save.error} />
@@ -30,9 +34,18 @@ export function TestSicurezzaConfig() {
   );
 }
 
-function Form({ c, busy, onSave }: { c: SectestConfig; busy: boolean; onSave: (b: Parameters<typeof sectestApi.saveConfig>[0]) => void }) {
+function Form({
+  c,
+  busy,
+  onSave,
+}: {
+  c: SectestConfig;
+  busy: boolean;
+  onSave: (b: Parameters<typeof sectestApi.saveConfig>[0]) => void;
+}) {
   const t = useT();
-  const months = (kind: string, crit: string) => c.cadence.find((r) => r.kind === kind && r.criticality === crit)?.months ?? 0;
+  const months = (kind: string, crit: string) =>
+    c.cadence.find((r) => r.kind === kind && r.criticality === crit)?.months ?? 0;
   const [grid, setGrid] = useState<Record<string, number>>({});
   const [due, setDue] = useState(c.due_days_before);
   const [notice, setNotice] = useState(c.notice_days);
@@ -96,15 +109,33 @@ function Form({ c, busy, onSave }: { c: SectestConfig; busy: boolean; onSave: (b
         <div className="flex flex-wrap gap-4">
           <label className="flex flex-col gap-1">
             <span className="label">{t("sicurezza.config.notice")}</span>
-            <input className="field w-28" type="number" min={1} max={365} value={notice} onChange={(e) => setNotice(Number(e.target.value))} />
+            <input
+              className="field w-28"
+              type="number"
+              min={1}
+              max={365}
+              value={notice}
+              onChange={(e) => setNotice(Number(e.target.value))}
+            />
           </label>
           <label className="flex flex-col gap-1">
             <span className="label">{t("sicurezza.config.dueBefore")}</span>
-            <input className="field w-28" type="number" min={0} max={90} value={due} onChange={(e) => setDue(Number(e.target.value))} />
+            <input
+              className="field w-28"
+              type="number"
+              min={0}
+              max={90}
+              value={due}
+              onChange={(e) => setDue(Number(e.target.value))}
+            />
           </label>
         </div>
         <div>
-          <button className="btn btn-primary" disabled={busy} onClick={() => onSave({ cadence: cadence(), notice_days: notice, due_days_before: due })}>
+          <button
+            className="btn btn-primary"
+            disabled={busy}
+            onClick={() => onSave({ cadence: cadence(), notice_days: notice, due_days_before: due })}
+          >
             {t("sicurezza.save")}
           </button>
         </div>
@@ -115,7 +146,12 @@ function Form({ c, busy, onSave }: { c: SectestConfig; busy: boolean; onSave: (b
         {c.kinds.map((k) => (
           <label key={k} className="flex flex-col gap-1">
             <span className="label">{t(`sicurezza.kind.${k}`)}</span>
-            <textarea className="field" rows={4} value={tpl[k] ?? ""} onChange={(e) => setTpl({ ...tpl, [k]: e.target.value })} />
+            <textarea
+              className="field"
+              rows={4}
+              value={tpl[k] ?? ""}
+              onChange={(e) => setTpl({ ...tpl, [k]: e.target.value })}
+            />
           </label>
         ))}
         <div>

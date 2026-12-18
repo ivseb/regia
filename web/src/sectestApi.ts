@@ -103,9 +103,25 @@ export type UpdateTest = Partial<{
   report_url: string;
 }>;
 
-export type FindingInput = { title: string; severity: string; reference?: string; description?: string; url?: string; application?: string; requirements?: string[] };
+export type FindingInput = {
+  title: string;
+  severity: string;
+  reference?: string;
+  description?: string;
+  url?: string;
+  application?: string;
+  requirements?: string[];
+};
 
-export type BulkLine = { requirement: string; title?: string; impact?: string; application?: string; reason?: string; detail?: string; finding?: string };
+export type BulkLine = {
+  requirement: string;
+  title?: string;
+  impact?: string;
+  application?: string;
+  reason?: string;
+  detail?: string;
+  finding?: string;
+};
 export type BulkResult = {
   dry_run: boolean;
   action?: string;
@@ -118,8 +134,21 @@ export type BulkResult = {
   message: string;
   by_admin?: boolean;
 };
-export type BulkVerify = { applications?: string[]; work_packages?: string[]; methods?: string[]; exclude?: string[]; note?: string; dry_run?: boolean };
-export type BulkAction = { action: "accept" | "ready"; filter?: { applications?: string[]; work_packages?: string[]; methods?: string[]; stages?: string[] }; note?: string; exclude?: string[]; dry_run?: boolean };
+export type BulkVerify = {
+  applications?: string[];
+  work_packages?: string[];
+  methods?: string[];
+  exclude?: string[];
+  note?: string;
+  dry_run?: boolean;
+};
+export type BulkAction = {
+  action: "accept" | "ready";
+  filter?: { applications?: string[]; work_packages?: string[]; methods?: string[]; stages?: string[] };
+  note?: string;
+  exclude?: string[];
+  dry_run?: boolean;
+};
 
 export type DueItem = {
   application: Ref;
@@ -154,17 +183,29 @@ export const sectestApi = {
   create: (b: CreateTest) => call<TestView>("POST", B, b),
   get: (ref: string) => call<TestView>("GET", `${B}/${q(ref)}`),
   update: (ref: string, b: UpdateTest) => call<TestView>("PATCH", `${B}/${q(ref)}`, b),
-  move: (ref: string, to: string, comment?: string) => call<TestView>("POST", `${B}/${q(ref)}/transitions`, { to, comment }),
-  checklistAdd: (ref: string, item: string) => call<{ items: ChecklistItem[] }>("POST", `${B}/${q(ref)}/checklist`, { item }),
+  move: (ref: string, to: string, comment?: string) =>
+    call<TestView>("POST", `${B}/${q(ref)}/transitions`, { to, comment }),
+  checklistAdd: (ref: string, item: string) =>
+    call<{ items: ChecklistItem[] }>("POST", `${B}/${q(ref)}/checklist`, { item }),
   checklistSet: (ref: string, n: number, b: { done?: boolean; note?: string; due_on?: string; responsible?: string }) =>
     call<{ items: ChecklistItem[] }>("PUT", `${B}/${q(ref)}/checklist/${n}`, b),
-  checklistRemove: (ref: string, n: number) => call<{ items: ChecklistItem[] }>("DELETE", `${B}/${q(ref)}/checklist/${n}`),
-  addFindings: (ref: string, findings: FindingInput[]) => call<{ created: number; findings: FindingBrief[] }>("POST", `${B}/${q(ref)}/findings`, { findings }),
+  checklistRemove: (ref: string, n: number) =>
+    call<{ items: ChecklistItem[] }>("DELETE", `${B}/${q(ref)}/checklist/${n}`),
+  addFindings: (ref: string, findings: FindingInput[]) =>
+    call<{ created: number; findings: FindingBrief[] }>("POST", `${B}/${q(ref)}/findings`, { findings }),
   verify: (ref: string, b: BulkVerify, reason?: string) => call<BulkResult>("POST", `${B}/${q(ref)}/verify`, b, reason),
-  due: (within = 60, kind = "") => call<{ items: DueItem[]; within: number }>("GET", `${B}/due?within=${within}${kind ? `&kind=${q(kind)}` : ""}`),
+  due: (within = 60, kind = "") =>
+    call<{ items: DueItem[]; within: number }>("GET", `${B}/due?within=${within}${kind ? `&kind=${q(kind)}` : ""}`),
   book: (application: string, kind: TestKind) => call<TestView>("POST", `${B}/book`, { application, kind }),
   config: () => call<SectestConfig>("GET", `${B}/config`),
-  saveConfig: (b: Partial<{ checklist_template: Record<string, string[]>; due_days_before: number; notice_days: number; cadence: CadenceRow[] }>) =>
-    call<SectestConfig>("PUT", `${B}/config`, b),
-  bulk: (ref: string, b: BulkAction, reason?: string) => call<BulkResult>("POST", `/elements/${q(ref)}/requirements/bulk`, b, reason),
+  saveConfig: (
+    b: Partial<{
+      checklist_template: Record<string, string[]>;
+      due_days_before: number;
+      notice_days: number;
+      cadence: CadenceRow[];
+    }>,
+  ) => call<SectestConfig>("PUT", `${B}/config`, b),
+  bulk: (ref: string, b: BulkAction, reason?: string) =>
+    call<BulkResult>("POST", `/elements/${q(ref)}/requirements/bulk`, b, reason),
 };

@@ -17,7 +17,8 @@ export default {
   "accordatura3.vulnerabilita.triage.manca_justification": "the reason",
   "accordatura3.vulnerabilita.triage.manca_note": "«how do you know»",
   "accordatura3.vulnerabilita.triage.manca_until": "a valid date",
-  "accordatura3.vulnerabilita.triage.non_puoi": "The statement is written by security, or by the team lead for the team's own applications.",
+  "accordatura3.vulnerabilita.triage.non_puoi":
+    "The statement is written by security, or by the team lead for the team's own applications.",
 
   // Exceptions tab.
   "accordatura3.vulnerabilita.vista.eccezioni_triage": "Exceptions and triage",

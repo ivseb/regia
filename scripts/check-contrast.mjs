@@ -94,8 +94,11 @@ for (const [name, t] of Object.entries(themes)) {
       const want = Object.keys(themes[BASE][mode]);
       const missing = want.filter((k) => !(k in t[mode]));
       const extra = Object.keys(t[mode]).filter((k) => !want.includes(k));
-      errors.push(`${name} ${mode}: variabili diverse da ${BASE}` +
-        (missing.length ? `; mancano ${missing.join(", ")}` : "") + (extra.length ? `; in più ${extra.join(", ")}` : ""));
+      errors.push(
+        `${name} ${mode}: variabili diverse da ${BASE}` +
+          (missing.length ? `; mancano ${missing.join(", ")}` : "") +
+          (extra.length ? `; in più ${extra.join(", ")}` : ""),
+      );
       continue;
     }
     const v = mode === "dark" ? { ...t.light, ...t.dark } : t.light;
@@ -113,9 +116,17 @@ for (const [name, t] of Object.entries(themes)) {
       // Nei temi ad alto contrasto anche i componenti grafici chiedono 4,5:1.
       const min = kind === "label" ? 4.5 : kind === "ui" ? (aaa ? 4.5 : 3) : aaa ? 7 : 4.5;
       const level = kind !== "text" ? (ratio >= min ? "ok" : "NO") : ratio >= 7 ? "AAA" : ratio >= 4.5 ? "AA" : "NO";
-      rows.push({ tema: name, modo: mode === "dark" ? "scuro" : "chiaro", coppia: `${fg} su ${bg}`, rapporto: ratio.toFixed(2), livello: level });
+      rows.push({
+        tema: name,
+        modo: mode === "dark" ? "scuro" : "chiaro",
+        coppia: `${fg} su ${bg}`,
+        rapporto: ratio.toFixed(2),
+        livello: level,
+      });
       if (ratio < min) {
-        errors.push(`${name} ${mode === "dark" ? "scuro" : "chiaro"}: ${fg} su ${bg} = ${ratio.toFixed(2)}:1, minimo ${min}:1`);
+        errors.push(
+          `${name} ${mode === "dark" ? "scuro" : "chiaro"}: ${fg} su ${bg} = ${ratio.toFixed(2)}:1, minimo ${min}:1`,
+        );
       }
     }
   }
@@ -123,13 +134,28 @@ for (const [name, t] of Object.entries(themes)) {
 
 if (!quiet) {
   const w = { tema: 10, modo: 7, coppia: 22, rapporto: 9 };
-  console.log("tema".padEnd(w.tema) + "modo".padEnd(w.modo) + "coppia".padEnd(w.coppia) + "rapporto".padStart(w.rapporto) + "  livello");
+  console.log(
+    "tema".padEnd(w.tema) +
+      "modo".padEnd(w.modo) +
+      "coppia".padEnd(w.coppia) +
+      "rapporto".padStart(w.rapporto) +
+      "  livello",
+  );
   for (const r of rows) {
-    console.log(r.tema.padEnd(w.tema) + r.modo.padEnd(w.modo) + r.coppia.padEnd(w.coppia) + r.rapporto.padStart(w.rapporto) + "  " + r.livello);
+    console.log(
+      r.tema.padEnd(w.tema) +
+        r.modo.padEnd(w.modo) +
+        r.coppia.padEnd(w.coppia) +
+        r.rapporto.padStart(w.rapporto) +
+        "  " +
+        r.livello,
+    );
   }
 }
 if (errors.length) {
   console.error("\nContrasti dei temi: problemi\n- " + errors.join("\n- "));
   process.exit(1);
 }
-console.log(`Contrasti dei temi: ${Object.keys(themes).length} temi, chiaro e scuro, tutti almeno AA (AAA per ${[...AAA_THEMES].join(", ")}).`);
+console.log(
+  `Contrasti dei temi: ${Object.keys(themes).length} temi, chiaro e scuro, tutti almeno AA (AAA per ${[...AAA_THEMES].join(", ")}).`,
+);

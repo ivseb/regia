@@ -11,21 +11,40 @@ import { Markdown } from "../markdown";
 
 const when = (at?: string | null) => (at ? fmtDateTime(at, { dateStyle: "medium", timeStyle: "short" }) : "");
 
-export function ReviewDispute({ v, reviewKey, onDone }: { v: ReviewView; reviewKey: string; onDone: (nv?: ReviewView) => void }) {
+export function ReviewDispute({
+  v,
+  reviewKey,
+  onDone,
+}: {
+  v: ReviewView;
+  reviewKey: string;
+  onDone: (nv?: ReviewView) => void;
+}) {
   const t = useT();
   const d = v.dispute;
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState("");
   const [outcome, setOutcome] = useState(v.review.outcome ?? "");
-  const open = useMutation({ mutationFn: () => reviewsApi.openDispute(reviewKey, note.trim()), onSuccess: (nv) => (setNote(""), setAsking(false), onDone(nv)) });
-  const decide = useMutation({ mutationFn: () => reviewsApi.decideDispute(reviewKey, outcome, note.trim()), onSuccess: (nv) => (setNote(""), onDone(nv)) });
+  const open = useMutation({
+    mutationFn: () => reviewsApi.openDispute(reviewKey, note.trim()),
+    onSuccess: (nv) => (setNote(""), setAsking(false), onDone(nv)),
+  });
+  const decide = useMutation({
+    mutationFn: () => reviewsApi.decideDispute(reviewKey, outcome, note.trim()),
+    onSuccess: (nv) => (setNote(""), onDone(nv)),
+  });
 
   if (!d) {
     if (!v.can.dispute) return null;
     return (
       <section id="disaccordo" className="flex scroll-mt-32 flex-col gap-2" data-testid="disaccordo">
         {!asking ? (
-          <button type="button" className="btn touch-44 self-start" onClick={() => setAsking(true)} data-testid="disaccordo-apri">
+          <button
+            type="button"
+            className="btn touch-44 self-start"
+            onClick={() => setAsking(true)}
+            data-testid="disaccordo-apri"
+          >
             {t("lavoro.disaccordo.apri")}
           </button>
         ) : (
@@ -40,10 +59,21 @@ export function ReviewDispute({ v, reviewKey, onDone }: { v: ReviewView; reviewK
             <p className="m-0 text-[12.5px] text-muted">{t("lavoro.disaccordo.apriAiuto")}</p>
             <label className="flex flex-col gap-1 text-[13px]">
               {t("lavoro.disaccordo.perche")}
-              <textarea className="field min-h-[80px]" value={note} onChange={(e) => setNote(e.target.value)} required aria-required data-testid="disaccordo-nota" />
+              <textarea
+                className="field min-h-[80px]"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                required
+                aria-required
+                data-testid="disaccordo-nota"
+              />
             </label>
             <span className="flex flex-wrap gap-2">
-              <button className="btn btn-primary touch-44" disabled={!note.trim() || open.isPending} data-testid="disaccordo-invia">
+              <button
+                className="btn btn-primary touch-44"
+                disabled={!note.trim() || open.isPending}
+                data-testid="disaccordo-invia"
+              >
                 {t("lavoro.disaccordo.invia")}
               </button>
               <button type="button" className="btn touch-44" onClick={() => setAsking(false)}>
@@ -70,9 +100,16 @@ export function ReviewDispute({ v, reviewKey, onDone }: { v: ReviewView; reviewK
       <SectionTitle>{t("lavoro.disaccordo.titolo")}</SectionTitle>
       <div className={d.open ? "flex flex-col gap-1 border-l-[3px] border-flag pl-3" : "flex flex-col gap-1"}>
         <p className="m-0 text-[13px]" data-testid="disaccordo-stato">
-          {d.open ? t("lavoro.disaccordo.aperto", { who: d.who ?? "" }) : t(d.decision === "changed" ? "lavoro.disaccordo.cambiato" : "lavoro.disaccordo.confermato", { before: d.previous_label ?? "", after: v.review.outcome_label ?? "" })}
+          {d.open
+            ? t("lavoro.disaccordo.aperto", { who: d.who ?? "" })
+            : t(d.decision === "changed" ? "lavoro.disaccordo.cambiato" : "lavoro.disaccordo.confermato", {
+                before: d.previous_label ?? "",
+                after: v.review.outcome_label ?? "",
+              })}
         </p>
-        <p className="m-0 text-[12.5px] text-muted">{t("lavoro.disaccordo.di", { who: d.by ?? "—", when: when(d.at) })}</p>
+        <p className="m-0 text-[12.5px] text-muted">
+          {t("lavoro.disaccordo.di", { who: d.by ?? "—", when: when(d.at) })}
+        </p>
         <div className="break-words text-[13px]">
           <Markdown text={d.note} />
         </div>
@@ -91,7 +128,9 @@ export function ReviewDispute({ v, reviewKey, onDone }: { v: ReviewView; reviewK
         )}
         {!d.open && d.decision !== "changed" && (
           <>
-            <p className="m-0 text-[12.5px] text-muted">{t("lavoro.disaccordo.decisoDa", { who: d.decided_by ?? "—", when: when(d.decided_at) })}</p>
+            <p className="m-0 text-[12.5px] text-muted">
+              {t("lavoro.disaccordo.decisoDa", { who: d.decided_by ?? "—", when: when(d.decided_at) })}
+            </p>
             {d.decision_note && (
               <div className="break-words text-[13px]">
                 <Markdown text={d.decision_note} />
@@ -118,7 +157,13 @@ export function ReviewDispute({ v, reviewKey, onDone }: { v: ReviewView; reviewK
           <div role="radiogroup" aria-label={t("lavoro.disaccordo.esito")} className="flex flex-col gap-1.5">
             {v.outcomes.map((o) => (
               <label key={o.key} className="touch-44 flex items-center gap-2 text-[13px] md:min-h-0">
-                <input type="radio" name="disaccordo-esito" checked={outcome === o.key} onChange={() => setOutcome(o.key)} data-testid={`disaccordo-esito-${o.key}`} />
+                <input
+                  type="radio"
+                  name="disaccordo-esito"
+                  checked={outcome === o.key}
+                  onChange={() => setOutcome(o.key)}
+                  data-testid={`disaccordo-esito-${o.key}`}
+                />
                 <span>
                   {o.label}
                   {o.key === v.review.outcome ? ` · ${t("lavoro.disaccordo.attuale")}` : ""}
@@ -129,9 +174,20 @@ export function ReviewDispute({ v, reviewKey, onDone }: { v: ReviewView; reviewK
           {hint && <p className="m-0 text-[12.5px] text-flag">{hint}</p>}
           <label className="flex flex-col gap-1 text-[13px]">
             {t("lavoro.disaccordo.motivo")}
-            <textarea className="field min-h-[80px]" value={note} onChange={(e) => setNote(e.target.value)} required aria-required data-testid="disaccordo-motivo" />
+            <textarea
+              className="field min-h-[80px]"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              required
+              aria-required
+              data-testid="disaccordo-motivo"
+            />
           </label>
-          <button className="btn btn-primary touch-44 self-start" disabled={!outcome || !!hint || !note.trim() || decide.isPending} data-testid="disaccordo-decidi">
+          <button
+            className="btn btn-primary touch-44 self-start"
+            disabled={!outcome || !!hint || !note.trim() || decide.isPending}
+            data-testid="disaccordo-decidi"
+          >
             {outcome === v.review.outcome ? t("lavoro.disaccordo.conferma") : t("lavoro.disaccordo.cambia")}
           </button>
           <ErrorNote error={decide.error} />

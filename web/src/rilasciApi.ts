@@ -28,10 +28,19 @@ export type ReleaseItem = {
   manual?: ManualLink;
 };
 
-export type ManualLink = { planned?: boolean; baseline?: boolean; id: string; by: string | null; at: string; reason: string };
+export type ManualLink = {
+  planned?: boolean;
+  baseline?: boolean;
+  id: string;
+  by: string | null;
+  at: string;
+  reason: string;
+};
 
 /** Rilascio pianificato dal release manager (devsecops/plans.go). */
-export type ReleasePlan = { frozen_at?: string; display_name?: string;
+export type ReleasePlan = {
+  frozen_at?: string;
+  display_name?: string;
   id: string;
   version: string;
   application_id: string | null;
@@ -106,7 +115,16 @@ export type ReleaseList = {
   grantors: string[];
 };
 
-export type ReleaseFilter = { exact?: string; limit?: number; offset?: number; q?: string; change?: string; environment?: string; status?: ReleaseStatus | ""; application?: string };
+export type ReleaseFilter = {
+  exact?: string;
+  limit?: number;
+  offset?: number;
+  q?: string;
+  change?: string;
+  environment?: string;
+  status?: ReleaseStatus | "";
+  application?: string;
+};
 
 /** La finestra di un rilascio: dal change quando ha la sua, altrimenti dal piano. */
 export type Finestra = { start: string; end: string | null; source: "change" | "plan" };
@@ -169,8 +187,16 @@ export type ReleaseDetail = {
   office?: boolean;
   change_managers?: string[];
   operations?: string[];
-  duties?: {duty: string; member: string; name: string; active: boolean; backup: string; substitute: string; available: boolean}[];
-  removed?: {key:string;reason:string;baseline:boolean;at:string}[];
+  duties?: {
+    duty: string;
+    member: string;
+    name: string;
+    active: boolean;
+    backup: string;
+    substitute: string;
+    available: boolean;
+  }[];
+  removed?: { key: string; reason: string; baseline: boolean; at: string }[];
   release: Release;
   /** Quando esce: dal change o dal piano (L26). */
   finestra?: Finestra | null;
@@ -227,7 +253,15 @@ export type DeclareInfo = {
   pipeline?: { releases: number; service: string; last_at: string } | null;
 };
 
-export type PlanUpdate = { version: string; change?: string; request?: string; planned_for?: string; note?: string; window_start?: string; window_end?: string };
+export type PlanUpdate = {
+  version: string;
+  change?: string;
+  request?: string;
+  planned_for?: string;
+  note?: string;
+  window_start?: string;
+  window_end?: string;
+};
 export type DeclareInput = { at?: string; reason: string; service?: string };
 
 export type ReleaseCommit = { sha: string; title: string; author: string; at: string; url: string };
@@ -279,7 +313,14 @@ export type ReleaseSecurity = {
   today: VersionScan;
   sbom: { format: string; components: number; received_at: string } | null;
   checks_status: string;
-  declared: { critical: number; high: number; medium: number; low: number; fixable_critical: number; fixable_high: number } | null;
+  declared: {
+    critical: number;
+    high: number;
+    medium: number;
+    low: number;
+    fixable_critical: number;
+    fixable_high: number;
+  } | null;
 };
 
 export type ArrivedEnv = {
@@ -391,10 +432,29 @@ export type CertDefects = {
   open: number;
   by_severity: Partial<Record<DefectSeverity, number>>;
   /** Al massimo 50, i più gravi prima. */
-  items: { key: string; summary: string; severity: string; raw_severity: string; status: string; project: string; url: string }[];
+  items: {
+    key: string;
+    summary: string;
+    severity: string;
+    raw_severity: string;
+    status: string;
+    project: string;
+    url: string;
+  }[];
 };
 
-export type CertFindingKind = "change_checks_ko" | "change_conditions_open" | "tests_failed" | "defects_critical" | "defects_high" | "open_bugs" | "cves_critical" | "gate_failed" | "gate_overridden" | "sonar_failed" | "tests_not_run";
+export type CertFindingKind =
+  | "change_checks_ko"
+  | "change_conditions_open"
+  | "tests_failed"
+  | "defects_critical"
+  | "defects_high"
+  | "open_bugs"
+  | "cves_critical"
+  | "gate_failed"
+  | "gate_overridden"
+  | "sonar_failed"
+  | "tests_not_run";
 
 /** Il fascicolo del change con elemento (internal/modules/devsecops/certification_change.go); manca nelle certificazioni di prima. */
 export type ChangeFile = {
@@ -421,7 +481,15 @@ export type ChangeFile = {
     requested_by?: string;
     requested_at: string;
     closed_at?: string;
-    steps: { approver: string; decision: string; decided_by?: string; decided_at?: string; comment?: string; conditions?: string; meeting_at?: string }[];
+    steps: {
+      approver: string;
+      decision: string;
+      decided_by?: string;
+      decided_at?: string;
+      comment?: string;
+      conditions?: string;
+      meeting_at?: string;
+    }[];
   }[];
   meetings: { body: string; at: string; outcome?: string; note?: string; conditions?: string }[];
   conditions: { text: string; owner?: string; due?: string | null; status: "open" | "met"; met_at?: string | null }[];
@@ -453,10 +521,28 @@ export type Certification = {
   defects?: CertDefects | null;
   sonar: { service: string; version: string; name: string; outcome: string; summary: string; url: string }[];
   security: { service: string; version: string; environment: string; cves: VulnSummary | null }[];
-  gate: { service: string; environment: string; version: string; outcome: "pass" | "warn" | "fail"; overridden: boolean; at: string }[];
-  approvals: { service: string; version: string; environment: string; requested_by: string | null; approved_by: string | null; approved_at: string | null }[];
+  gate: {
+    service: string;
+    environment: string;
+    version: string;
+    outcome: "pass" | "warn" | "fail";
+    overridden: boolean;
+    at: string;
+  }[];
+  approvals: {
+    service: string;
+    version: string;
+    environment: string;
+    requested_by: string | null;
+    approved_by: string | null;
+    approved_at: string | null;
+  }[];
   /** I rilievi in testa al documento (assente nelle istantanee più vecchie). */
-  verdict?: { outcome: "clean" | "findings" | "incomplete"; findings: { kind: CertFindingKind; count: number }[]; missing: ("tests" | "security" | "test_scope" | "incomplete_runs")[] } | null;
+  verdict?: {
+    outcome: "clean" | "findings" | "incomplete";
+    findings: { kind: CertFindingKind; count: number }[];
+    missing: ("tests" | "security" | "test_scope" | "incomplete_runs")[];
+  } | null;
   /** Quando i dati sono stati letti (per un'istantanea: quando è stata generata). */
   at: string;
   /** L'istantanea mostrata; nullo = dati dal vivo. */
@@ -487,12 +573,19 @@ export type ServiceNowChange = {
   updated_at?: string | null;
 };
 
-export type CertVersion = { version: number; at: string; by: string | null; sha256: string; evidence_key: string | null };
+export type CertVersion = {
+  version: number;
+  at: string;
+  by: string | null;
+  sha256: string;
+  evidence_key: string | null;
+};
 
 const q = encodeURIComponent;
 
 /** Chi concede il ruolo «Release manager»: i nomi, o il testo di riserva (l'amministratore). */
-export const grantorNames = (names: string[] | undefined, fallback: string): string => (names && names.length > 0 ? names.join(", ") : fallback);
+export const grantorNames = (names: string[] | undefined, fallback: string): string =>
+  names && names.length > 0 ? names.join(", ") : fallback;
 
 export const rilasciApi = {
   release: (id: string) => call<ReleaseDetail>("GET", `/devsecops/releases/${q(id)}`),
@@ -501,8 +594,10 @@ export const rilasciApi = {
   saveSettings: (s: ReleaseSettingsInput) => call<ReleaseSettings>("PUT", "/devsecops/release-settings", s),
   certification: (number: string, version?: number) =>
     call<Certification>("GET", `/devsecops/changes/${q(number)}/certification${version ? `?version=${version}` : ""}`),
-  generateCertification: (number: string) => call<Certification>("POST", `/devsecops/changes/${q(number)}/certification`),
-  businessNotes: (release: string, hint?: string) => call<{ text: string }>("POST", "/ai/release-notes", { release, hint: hint ?? "" }),
+  generateCertification: (number: string) =>
+    call<Certification>("POST", `/devsecops/changes/${q(number)}/certification`),
+  businessNotes: (release: string, hint?: string) =>
+    call<{ text: string }>("POST", "/ai/release-notes", { release, hint: hint ?? "" }),
   // Elenco, rilasci pianificati ed elementi collegati a mano (devsecops/plans.go).
   list: (f: ReleaseFilter) => {
     const p = new URLSearchParams();
@@ -511,17 +606,28 @@ export const rilasciApi = {
     return call<ReleaseList>("GET", `/devsecops/releases${s ? `?${s}` : ""}`);
   },
   plan: (input: PlanInput) => call<ReleaseDetail>("POST", "/devsecops/release-plans", input),
-  cancelPlan: (id: string, reason: string) => call<ReleaseDetail>("POST", `/devsecops/release-plans/${q(id)}/cancel`, { reason }),
+  cancelPlan: (id: string, reason: string) =>
+    call<ReleaseDetail>("POST", `/devsecops/release-plans/${q(id)}/cancel`, { reason }),
   updatePlan: (id: string, input: PlanUpdate) => call<ReleaseDetail>("PUT", `/devsecops/release-plans/${q(id)}`, input),
-  setReleaseChange: (id: string, input: { change?: string; request?: string }) => call<ReleaseDetail>("PUT", `/devsecops/releases/${q(id)}/change`, input),
-  voidRelease: (id: string, reason: string) => call<ReleaseDetail>("POST", `/devsecops/releases/${q(id)}/void`, { reason }),
-  declarePlan: (id: string, input: DeclareInput) => call<ReleaseDetail>("POST", `/devsecops/release-plans/${q(id)}/declare`, input),
+  setReleaseChange: (id: string, input: { change?: string; request?: string }) =>
+    call<ReleaseDetail>("PUT", `/devsecops/releases/${q(id)}/change`, input),
+  voidRelease: (id: string, reason: string) =>
+    call<ReleaseDetail>("POST", `/devsecops/releases/${q(id)}/void`, { reason }),
+  declarePlan: (id: string, input: DeclareInput) =>
+    call<ReleaseDetail>("POST", `/devsecops/release-plans/${q(id)}/declare`, input),
   // Il rilascio di un asset (devsecops/assetplans.go).
   assetForm: (p: { asset?: string; environment?: string; id?: string }) =>
-    call<AssetReleaseForm>("GET", `/devsecops/asset-releases/form?${new URLSearchParams(Object.entries(p).filter((e): e is [string, string] => !!e[1]))}`),
+    call<AssetReleaseForm>(
+      "GET",
+      `/devsecops/asset-releases/form?${new URLSearchParams(Object.entries(p).filter((e): e is [string, string] => !!e[1]))}`,
+    ),
   planAsset: (input: AssetReleaseInput) => call<AssetReleaseForm>("POST", "/devsecops/asset-releases", input),
-  updateAsset: (id: string, input: AssetReleaseInput) => call<AssetReleaseForm>("PUT", `/devsecops/asset-releases/${q(id)}`, input),
-  cancelAsset: (id: string, reason: string) => call<{ ok: boolean }>("POST", `/devsecops/asset-releases/${q(id)}/cancel`, { reason }),
-  addItem: (release: string, element: string, reason: string) => call<ReleaseDetail>("POST", `/devsecops/releases/${q(release)}/items`, { element, reason }),
-  removeItem: (link: string, reason: string) => call<ReleaseDetail>("POST", `/devsecops/release-items/${q(link)}/remove`, { reason }),
+  updateAsset: (id: string, input: AssetReleaseInput) =>
+    call<AssetReleaseForm>("PUT", `/devsecops/asset-releases/${q(id)}`, input),
+  cancelAsset: (id: string, reason: string) =>
+    call<{ ok: boolean }>("POST", `/devsecops/asset-releases/${q(id)}/cancel`, { reason }),
+  addItem: (release: string, element: string, reason: string) =>
+    call<ReleaseDetail>("POST", `/devsecops/releases/${q(release)}/items`, { element, reason }),
+  removeItem: (link: string, reason: string) =>
+    call<ReleaseDetail>("POST", `/devsecops/release-items/${q(link)}/remove`, { reason }),
 };

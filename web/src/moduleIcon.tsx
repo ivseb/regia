@@ -20,7 +20,9 @@ const PATHS: Record<IconKey, ReactNode> = {
       <path d="M14 2v7h7a7 7 0 0 0-7-7z" />
     </>
   ),
-  knowledge: <path d="M3 4h6a3 3 0 0 1 3 3v14a2.5 2.5 0 0 0-2.5-2.5H3zM21 4h-6a3 3 0 0 0-3 3v14a2.5 2.5 0 0 1 2.5-2.5H21z" />,
+  knowledge: (
+    <path d="M3 4h6a3 3 0 0 1 3 3v14a2.5 2.5 0 0 0-2.5-2.5H3zM21 4h-6a3 3 0 0 0-3 3v14a2.5 2.5 0 0 1 2.5-2.5H21z" />
+  ),
   devsecops: (
     <>
       <path d="M12 2.5l8 3v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6z" />
@@ -68,9 +70,22 @@ export function ModuleIcon({ icon, className = "size-4" }: { icon: IconKey; clas
 }
 
 /** Quadratino nel colore del modulo con l'icona in --chip-ink (barra laterale, percorso, riquadri). */
-export function ModuleChip({ module, icon, size = "md", className = "" }: { module?: UiModule; icon?: IconKey; size?: "sm" | "md"; className?: string }) {
+export function ModuleChip({
+  module,
+  icon,
+  size = "md",
+  className = "",
+}: {
+  module?: UiModule;
+  icon?: IconKey;
+  size?: "sm" | "md";
+  className?: string;
+}) {
   return (
-    <span className={`ichip ${size === "sm" ? "ichip-sm" : ""} ${module ? `m-${module}` : ""} ${className}`} aria-hidden="true">
+    <span
+      className={`ichip ${size === "sm" ? "ichip-sm" : ""} ${module ? `m-${module}` : ""} ${className}`}
+      aria-hidden="true"
+    >
       <ModuleIcon icon={icon ?? module ?? "platform"} className="" />
     </span>
   );

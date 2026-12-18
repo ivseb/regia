@@ -33,7 +33,9 @@ function PerGruppo({ c }: { c: CampagnaPagina }) {
       <SectionTitle>{t("campagna.cand.titolo")}</SectionTitle>
       {q.isLoading && <Loading />}
       {q.error && <ErrorNote error={q.error} />}
-      {q.data && q.data.groups.length === 0 && <p className="m-0 text-[13.5px] text-muted">{t("campagna.cand.nessuna")}</p>}
+      {q.data && q.data.groups.length === 0 && (
+        <p className="m-0 text-[13.5px] text-muted">{t("campagna.cand.nessuna")}</p>
+      )}
       {q.data && q.data.groups.length > 0 && (
         <ul className="m-0 grid list-none gap-3 p-0 md:grid-cols-2 xl:grid-cols-3" data-testid="gruppi">
           {q.data.groups.map((g) => (
@@ -42,8 +44,14 @@ function PerGruppo({ c }: { c: CampagnaPagina }) {
               <span className="tabular text-[13px]">
                 {t("campagna.richieste", { count: g.count })} · {moneyShort(g.amount_cents)}
               </span>
-              <span className="text-[12.5px] text-muted">{t("campagna.cand.dentroOltre", { inside: g.inside_count, over: g.over_count })}</span>
-              {g.without_estimate > 0 && <span className="text-[12.5px] text-flag">{t("campagna.cand.senzaStima", { count: g.without_estimate })}</span>}
+              <span className="text-[12.5px] text-muted">
+                {t("campagna.cand.dentroOltre", { inside: g.inside_count, over: g.over_count })}
+              </span>
+              {g.without_estimate > 0 && (
+                <span className="text-[12.5px] text-flag">
+                  {t("campagna.cand.senzaStima", { count: g.without_estimate })}
+                </span>
+              )}
               {g.subgroups.length > 0 && (
                 <ul className="m-0 mt-1 flex list-none flex-col gap-0.5 border-t border-hair p-0 pt-1.5 text-[12.5px]">
                   {g.subgroups.map((s) => (
@@ -67,7 +75,11 @@ function PerGruppo({ c }: { c: CampagnaPagina }) {
 function Inviti({ c, editable }: { c: CampagnaPagina; editable: boolean }) {
   const t = useT();
   const qc = useQueryClient();
-  const groups = useQuery({ queryKey: ["campagne", c.id, "gruppi"], queryFn: () => campagnaApi.groups(c.id), enabled: editable });
+  const groups = useQuery({
+    queryKey: ["campagne", c.id, "gruppi"],
+    queryFn: () => campagnaApi.groups(c.id),
+    enabled: editable,
+  });
   const [member, setMember] = useState("");
   const [group, setGroup] = useState("");
   const invite = useInvioUnico({
@@ -77,21 +89,34 @@ function Inviti({ c, editable }: { c: CampagnaPagina; editable: boolean }) {
       await qc.invalidateQueries({ queryKey: ["campagne"] });
     },
   });
-  const remove = useMutation({ mutationFn: (m: string) => campagnaApi.uninvite(c.id, m), onSuccess: () => qc.invalidateQueries({ queryKey: ["campagne"] }) });
+  const remove = useMutation({
+    mutationFn: (m: string) => campagnaApi.uninvite(c.id, m),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["campagne"] }),
+  });
   return (
     <section className="flex flex-col gap-3" aria-label={t("campagna.inv.titolo")}>
       <SectionTitle>{t("campagna.inv.titolo")}</SectionTitle>
-      <p className="m-0 max-w-3xl text-[13px] text-muted">{c.status === "draft" ? t("campagna.inv.aiutoBozza") : t("campagna.inv.aiuto")}</p>
+      <p className="m-0 max-w-3xl text-[13px] text-muted">
+        {c.status === "draft" ? t("campagna.inv.aiutoBozza") : t("campagna.inv.aiuto")}
+      </p>
       {c.invites.length === 0 && <p className="m-0 text-[13.5px] text-muted">{t("campagna.inv.nessuno")}</p>}
       {c.invites.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-2 p-0" data-testid="elenco-inviti">
           {c.invites.map((i) => (
             <li key={i.member_id} className="flex flex-wrap items-center gap-x-4 gap-y-1 border border-hair p-2.5">
               <span className="min-w-0 flex-1 font-medium break-words">{i.name}</span>
-              <span className="text-[12.5px] text-muted">{i.group_value ? i.group_label : t("campagna.inv.tutti")}</span>
-              <span className="text-[12px] text-muted">{t("campagna.inv.il", { when: fmtDateTime(i.invited_at) })}</span>
+              <span className="text-[12.5px] text-muted">
+                {i.group_value ? i.group_label : t("campagna.inv.tutti")}
+              </span>
+              <span className="text-[12px] text-muted">
+                {t("campagna.inv.il", { when: fmtDateTime(i.invited_at) })}
+              </span>
               {editable && (
-                <button className="btn px-2 py-0.5" onClick={() => remove.mutate(i.member_id)} aria-label={t("campagna.inv.togli", { name: i.name })}>
+                <button
+                  className="btn px-2 py-0.5"
+                  onClick={() => remove.mutate(i.member_id)}
+                  aria-label={t("campagna.inv.togli", { name: i.name })}
+                >
                   {t("campagna.scad.rimuovi")}
                 </button>
               )}
@@ -113,11 +138,24 @@ function Inviti({ c, editable }: { c: CampagnaPagina; editable: boolean }) {
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="flex min-w-0 flex-col gap-1">
               <span className="label text-muted">{t("campagna.inv.persona")}</span>
-              <EntitySelect kind="member" className="field" required noneLabel="—" value={member} onChange={setMember} />
+              <EntitySelect
+                kind="member"
+                className="field"
+                required
+                noneLabel="—"
+                value={member}
+                onChange={setMember}
+              />
             </label>
             <label className="flex min-w-0 flex-col gap-1">
               <span className="label text-muted">{t("campagna.inv.gruppo")}</span>
-              <OptionSelect className="field" value={group} onChange={setGroup} noneLabel={t("campagna.inv.tutti")} options={groups.data?.groups.map((g) => ({ value: g.value, label: g.label })) ?? []} />
+              <OptionSelect
+                className="field"
+                value={group}
+                onChange={setGroup}
+                noneLabel={t("campagna.inv.tutti")}
+                options={groups.data?.groups.map((g) => ({ value: g.value, label: g.label })) ?? []}
+              />
             </label>
           </div>
           <ErrorNote error={invite.error} />
@@ -158,18 +196,33 @@ function InCampagna({ c }: { c: CampagnaPagina }) {
                 <span className="font-mono text-[12px] text-muted">{i.key}</span> {i.title}
               </span>
               {ask !== i.key && (
-                <button type="button" className="btn touch-44 px-2 py-0.5" onClick={() => setAsk(i.key)} aria-label={t("campagna.togli.apri", { key: i.key })}>
+                <button
+                  type="button"
+                  className="btn touch-44 px-2 py-0.5"
+                  onClick={() => setAsk(i.key)}
+                  aria-label={t("campagna.togli.apri", { key: i.key })}
+                >
                   {t("campagna.togli.bottone")}
                 </button>
               )}
             </span>
             {ask === i.key && (
-              <div role="alertdialog" aria-labelledby={`togli-${i.id}`} className="flex flex-col gap-2 border-l-[3px] border-flag pl-3" data-testid="togli-conferma">
+              <div
+                role="alertdialog"
+                aria-labelledby={`togli-${i.id}`}
+                className="flex flex-col gap-2 border-l-[3px] border-flag pl-3"
+                data-testid="togli-conferma"
+              >
                 <p id={`togli-${i.id}`} className="m-0 text-[13px]">
                   {t("campagna.togli.conferma", { key: i.key })}
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" className="btn btn-primary touch-44" disabled={togli.isPending} onClick={() => togli.mutate(i.key)}>
+                  <button
+                    type="button"
+                    className="btn btn-primary touch-44"
+                    disabled={togli.isPending}
+                    onClick={() => togli.mutate(i.key)}
+                  >
                     {t("campagna.togli.si")}
                   </button>
                   <button type="button" className="btn touch-44" onClick={() => setAsk(null)}>
@@ -213,7 +266,12 @@ function DaPortare({ c }: { c: CampagnaPagina }) {
             {items.map((i) => (
               <li key={i.id}>
                 <label className="flex min-h-11 items-start gap-2 border border-hair p-2">
-                  <input type="checkbox" className="mt-1" checked={sel.includes(i.key)} onChange={(e) => setSel((s) => (e.target.checked ? [...s, i.key] : s.filter((x) => x !== i.key)))} />
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={sel.includes(i.key)}
+                    onChange={(e) => setSel((s) => (e.target.checked ? [...s, i.key] : s.filter((x) => x !== i.key)))}
+                  />
                   <span className="flex min-w-0 flex-col">
                     <span className="break-words">
                       <span className="font-mono text-[12px] text-muted">{i.key}</span> {i.title}
@@ -228,7 +286,11 @@ function DaPortare({ c }: { c: CampagnaPagina }) {
             ))}
           </ul>
           <div className="flex flex-wrap gap-2">
-            <button className="btn btn-primary" disabled={add.isPending || sel.length === 0} onClick={() => add.mutate({ refs: sel })}>
+            <button
+              className="btn btn-primary"
+              disabled={add.isPending || sel.length === 0}
+              onClick={() => add.mutate({ refs: sel })}
+            >
               {t("campagna.port.portaScelte", { count: sel.length })}
             </button>
             <button className="btn" disabled={add.isPending || senza === 0} onClick={() => add.mutate({ all: true })}>
@@ -249,7 +311,9 @@ function Workshop({ c }: { c: CampagnaPagina }) {
   const meetings = useQuery({ queryKey: ["sedute", "da", today], queryFn: () => portfolioApi.meetings(today) });
   const [meeting, setMeeting] = useState("");
   const [group, setGroup] = useState("");
-  const go = useInvioUnico({ mutationFn: () => campagnaApi.workshop(c.id, { meeting_id: meeting, group_value: group || null }) });
+  const go = useInvioUnico({
+    mutationFn: () => campagnaApi.workshop(c.id, { meeting_id: meeting, group_value: group || null }),
+  });
   const aperte = (meetings.data?.items ?? []).filter((m) => m.status === "planned" || m.status === "convened");
   return (
     <section className="flex flex-col gap-3" aria-label={t("campagna.ws.titolo")}>
@@ -277,10 +341,18 @@ function Workshop({ c }: { c: CampagnaPagina }) {
           </label>
           <label className="flex min-w-0 flex-col gap-1">
             <span className="label text-muted">{t("campagna.ws.gruppo")}</span>
-            <OptionSelect className="field" value={group} onChange={setGroup} noneLabel={t("campagna.scad.tutti")} options={groups.data?.groups.map((g) => ({ value: g.value, label: g.label })) ?? []} />
+            <OptionSelect
+              className="field"
+              value={group}
+              onChange={setGroup}
+              noneLabel={t("campagna.scad.tutti")}
+              options={groups.data?.groups.map((g) => ({ value: g.value, label: g.label })) ?? []}
+            />
           </label>
         </div>
-        {meetings.data && aperte.length === 0 && <p className="m-0 text-[13px] text-flag">{t("campagna.ws.nessunaSeduta")}</p>}
+        {meetings.data && aperte.length === 0 && (
+          <p className="m-0 text-[13px] text-flag">{t("campagna.ws.nessunaSeduta")}</p>
+        )}
         <ErrorNote error={go.error} />
         {go.data && (
           <p role="status" className="m-0 text-[13px]" data-testid="esito-workshop">

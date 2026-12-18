@@ -4,7 +4,8 @@ import type { Source } from "../types";
 
 export default {
   "portale.decisioni.project": "Progetto {key}",
-  "portale.decisioni.noProjectStep": "Al momento non hai decisioni da prendere per questo progetto. Le nuove richieste di firma compariranno in «Da decidere» nel portale.",
+  "portale.decisioni.noProjectStep":
+    "Al momento non hai decisioni da prendere per questo progetto. Le nuove richieste di firma compariranno in «Da decidere» nel portale.",
   "portale.azione.fase": "Il progetto {key} è nella fase {fase}.",
   "portale.azione.stato": "Progetto {key} · {state}",
   "portale.azione.documenti": "I tuoi documenti",
@@ -12,11 +13,14 @@ export default {
   "portale.azione.ora": "Puoi lavorare subito sui documenti da scrivere.",
   "portale.decisioni.title": "Tocca a te decidere",
   "portale.decisioni.what": "Cosa approvi",
-  "portale.decisioni.cr.ifApprove": "Se approvi: la scadenza proposta diventa quella del progetto, con una nuova baseline. Il budget non cambia con questa firma: si aggiorna con una revisione in Finanza.",
-  "portale.decisioni.cr.ifReject": "Se respingi: restano la scadenza e il budget di oggi; la tua motivazione resta nella storia della change request.",
+  "portale.decisioni.cr.ifApprove":
+    "Se approvi: la scadenza proposta diventa quella del progetto, con una nuova baseline. Il budget non cambia con questa firma: si aggiorna con una revisione in Finanza.",
+  "portale.decisioni.cr.ifReject":
+    "Se respingi: restano la scadenza e il budget di oggi; la tua motivazione resta nella storia della change request.",
   "portale.decisioni.amount": "Importo totale",
   "portale.decisioni.note": "Nota o condizioni",
-  "portale.decisioni.noteHint": "Serve per rinviare, per respingere e per approvare con condizioni. Per approvare e basta puoi lasciarla vuota.",
+  "portale.decisioni.noteHint":
+    "Serve per rinviare, per respingere e per approvare con condizioni. Per approvare e basta puoi lasciarla vuota.",
   "portale.decisioni.approve": "Approva",
   "portale.decisioni.conditions": "Approva con condizioni",
   "portale.decisioni.defer": "Rinvia",

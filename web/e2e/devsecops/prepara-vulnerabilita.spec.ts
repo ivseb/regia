@@ -15,14 +15,24 @@ async function axeSerious(page: Page, selector: string): Promise<{ id: string; t
   await page.addScriptTag({ path: axePath });
   return page.evaluate(async (sel) => {
     // @ts-expect-error axe è globale dopo addScriptTag
-    const r = await window.axe.run(sel, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
+    const r = await window.axe.run(sel, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      resultTypes: ["violations"],
+    });
     return r.violations
       .filter((v: { impact: string }) => v.impact === "serious" || v.impact === "critical")
-      .map((v: { id: string; nodes: { target: string[] }[] }) => ({ id: v.id, targets: v.nodes.slice(0, 5).map((n) => n.target) }));
+      .map((v: { id: string; nodes: { target: string[] }[] }) => ({
+        id: v.id,
+        targets: v.nodes.slice(0, 5).map((n) => n.target),
+      }));
   }, selector);
 }
 
-test("prepara le vulnerabilità: si apre dalla pagina Vulnerabilità, mostra i passi, il pulsante porta alla pagina giusta", async ({ page, playwright, baseURL }) => {
+test("prepara le vulnerabilità: si apre dalla pagina Vulnerabilità, mostra i passi, il pulsante porta alla pagina giusta", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   test.setTimeout(120_000);
   const tag = Date.now().toString(36).toUpperCase().slice(-5) + Math.floor(Math.random() * 100);
   const code = `PV${tag}`;
@@ -35,18 +45,45 @@ test("prepara le vulnerabilità: si apre dalla pagina Vulnerabilità, mostra i p
     csv: `codice;nome;criticita;funzione_critica;classificazione_dati;team;asset\n${code};${name};media;no;nessuno;Team ${code};\n`,
   });
   expect(imp.created, "applicazione importata").toBe(1);
-  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", { name: `CI ${code}`, scopes: ["devsecops.write"] });
+  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", {
+    name: `CI ${code}`,
+    scopes: ["devsecops.write"],
+  });
   const ci = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${token}` } });
   const service = { name: svc, repository: `shop/${svc}`, application: code };
   const at = new Date(Date.now() - 3 * 86_400_000).toISOString();
-  await call(ci, "POST", "/api/v1/devsecops/releases", { format: "regia.devsecops/v1", service, version: "1.0.0", environment: "prod", at });
+  await call(ci, "POST", "/api/v1/devsecops/releases", {
+    format: "regia.devsecops/v1",
+    service,
+    version: "1.0.0",
+    environment: "prod",
+    at,
+  });
   await call(ci, "POST", "/api/v1/devsecops/sboms", {
-    format: "regia.devsecops/v1", service, version: "1.0.0",
-    document: { bomFormat: "CycloneDX", specVersion: "1.5", components: [{ type: "library", name: "lodash", version: "4.17.20", purl: "pkg:npm/lodash@4.17.20" }] },
+    format: "regia.devsecops/v1",
+    service,
+    version: "1.0.0",
+    document: {
+      bomFormat: "CycloneDX",
+      specVersion: "1.5",
+      components: [{ type: "library", name: "lodash", version: "4.17.20", purl: "pkg:npm/lodash@4.17.20" }],
+    },
   });
   await call(ci, "POST", "/api/v1/devsecops/vuln-reports", {
-    format: "regia.devsecops/v1", service, version: "1.0.0", scanner: "grype", scanned_at: at,
-    vulnerabilities: [{ id: `CVE-2026-8${tag.replace(/\D/g, "").padEnd(4, "7").slice(0, 4)}`, severity: "high", package: "lodash", version: "4.17.20", layer: "app" }],
+    format: "regia.devsecops/v1",
+    service,
+    version: "1.0.0",
+    scanner: "grype",
+    scanned_at: at,
+    vulnerabilities: [
+      {
+        id: `CVE-2026-8${tag.replace(/\D/g, "").padEnd(4, "7").slice(0, 4)}`,
+        severity: "high",
+        package: "lodash",
+        version: "4.17.20",
+        layer: "app",
+      },
+    ],
   });
   await ci.dispose();
 
@@ -88,7 +125,11 @@ test("prepara le vulnerabilità: si apre dalla pagina Vulnerabilità, mostra i p
   await expect(page).toHaveURL(/\/profilo$/);
 });
 
-test("prepara le vulnerabilità: il pezzo per la pipeline cambia con il sistema e non mostra il token", async ({ page, playwright, baseURL }) => {
+test("prepara le vulnerabilità: il pezzo per la pipeline cambia con il sistema e non mostra il token", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   test.setTimeout(120_000);
   const tag = Date.now().toString(36).toUpperCase().slice(-5) + Math.floor(Math.random() * 100);
   const code = `PZ${tag}`;
@@ -101,10 +142,19 @@ test("prepara le vulnerabilità: il pezzo per la pipeline cambia con il sistema 
     csv: `codice;nome;criticita;funzione_critica;classificazione_dati;team;asset\n${code};${name};media;no;nessuno;Team ${code};\n`,
   });
   expect(imp.created, "applicazione importata").toBe(1);
-  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", { name: `CI ${code}`, scopes: ["devsecops.write"] });
+  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", {
+    name: `CI ${code}`,
+    scopes: ["devsecops.write"],
+  });
   const ci = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${token}` } });
   const service = { name: svc, repository: `shop/${svc}`, application: code };
-  await call(ci, "POST", "/api/v1/devsecops/releases", { format: "regia.devsecops/v1", service, version: "1.0.0", environment: "prod", at: new Date(Date.now() - 3 * 86_400_000).toISOString() });
+  await call(ci, "POST", "/api/v1/devsecops/releases", {
+    format: "regia.devsecops/v1",
+    service,
+    version: "1.0.0",
+    environment: "prod",
+    at: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+  });
   await ci.dispose();
 
   // --- I dettagli tecnici del passo settimanale, il sistema GitLab CI.

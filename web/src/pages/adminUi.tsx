@@ -29,7 +29,13 @@ export function ConfirmButton({
   const [ask, setAsk] = useState(false);
   if (!ask) {
     return (
-      <button type="button" className={`btn py-1.5 ${danger ? "btn-danger" : ""}`} disabled={disabled} title={title} onClick={() => setAsk(true)}>
+      <button
+        type="button"
+        className={`btn py-1.5 ${danger ? "btn-danger" : ""}`}
+        disabled={disabled}
+        title={title}
+        onClick={() => setAsk(true)}
+      >
         {label}
       </button>
     );
@@ -47,13 +53,23 @@ export function ConfirmButton({
       >
         {confirm}
       </button>
-      <button type="button" className="btn py-1.5" onClick={() => setAsk(false)}>{t("common.cancel")}</button>
+      <button type="button" className="btn py-1.5" onClick={() => setAsk(false)}>
+        {t("common.cancel")}
+      </button>
     </span>
   );
 }
 
 /** Etichetta piccola con bordo (stato, tipo, segnale). */
-export function Tag({ children, tone = "muted", title }: { children: ReactNode; tone?: "muted" | "accent" | "ok" | "flag" | "danger" | "fg"; title?: string }) {
+export function Tag({
+  children,
+  tone = "muted",
+  title,
+}: {
+  children: ReactNode;
+  tone?: "muted" | "accent" | "ok" | "flag" | "danger" | "fg";
+  title?: string;
+}) {
   const cls = {
     muted: "border-hair text-muted",
     accent: "border-accent text-accent",
@@ -63,7 +79,10 @@ export function Tag({ children, tone = "muted", title }: { children: ReactNode; 
     fg: "border-rule text-fg",
   }[tone];
   return (
-    <span title={title} className={`inline-flex items-center whitespace-nowrap border px-1 text-[11px] leading-[16px] font-semibold ${cls}`}>
+    <span
+      title={title}
+      className={`inline-flex items-center whitespace-nowrap border px-1 text-[11px] leading-[16px] font-semibold ${cls}`}
+    >
       {children}
     </span>
   );
@@ -73,9 +92,14 @@ export function Tag({ children, tone = "muted", title }: { children: ReactNode; 
 export function SidePanel({ label, children, onClose }: { label: string; children: ReactNode; onClose: () => void }) {
   const t = useT();
   return (
-    <aside aria-label={label} className="flex min-w-0 flex-[1_1_400px] flex-col gap-5 border-t border-rule px-4 py-5 md:border-t-0 md:border-l md:px-6">
+    <aside
+      aria-label={label}
+      className="flex min-w-0 flex-[1_1_400px] flex-col gap-5 border-t border-rule px-4 py-5 md:border-t-0 md:border-l md:px-6"
+    >
       <div className="flex justify-end md:hidden">
-        <button type="button" className="text-[12px] text-muted underline" onClick={onClose}>{t("common.close")}</button>
+        <button type="button" className="text-[12px] text-muted underline" onClick={onClose}>
+          {t("common.close")}
+        </button>
       </div>
       {children}
     </aside>

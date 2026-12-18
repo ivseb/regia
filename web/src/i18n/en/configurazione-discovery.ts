@@ -1,4 +1,4 @@
-import type {Source} from "../types";
+import type { Source } from "../types";
 export default {
   "configurazione.audit.action.discovery.create": "Discovery created",
   "configurazione.audit.action.discovery.settings": "Discovery settings changed",
@@ -21,5 +21,5 @@ export default {
   "configurazione.audit.action.discovery.ai.interview": "AI interview guide generated",
   "configurazione.audit.action.discovery.ai.analysis": "AI analysis for Discovery",
   "configurazione.audit.action.discovery.ai.vision": "AI Vision proposal generated",
-  "configurazione.audit.action.discovery.ai.candidate": "AI initiative proposal generated"
+  "configurazione.audit.action.discovery.ai.candidate": "AI initiative proposal generated",
 } satisfies Source;

@@ -4,7 +4,8 @@ import type it from "../it/accessi";
 export default {
   "accessi.path": "Configuration · People and access",
   "accessi.title": "Access review",
-  "accessi.intro": "The people in charge confirm or revoke, at regular intervals, access to Regia and to the catalog applications. Revocations follow the usual rules: nobody removes what they could not grant. At closing the outcome becomes compliance evidence.",
+  "accessi.intro":
+    "The people in charge confirm or revoke, at regular intervals, access to Regia and to the catalog applications. Revocations follow the usual rules: nobody removes what they could not grant. At closing the outcome becomes compliance evidence.",
   "accessi.nav.label": "Access review sections",
   "accessi.nav.campaigns": "Campaigns",
   "accessi.nav.applications": "Application access",
@@ -12,7 +13,8 @@ export default {
   "accessi.new": "New campaign",
   "accessi.list": "Campaigns",
   "accessi.empty": "No campaigns. In a campaign the people in charge confirm or revoke access.",
-  "accessi.emptyMine": "No campaigns with items for you to review. Here you only see the campaigns where you are a reviewer.",
+  "accessi.emptyMine":
+    "No campaigns with items for you to review. Here you only see the campaigns where you are a reviewer.",
   "accessi.number": "no. {n}",
   "accessi.progress": "{pct}% · {done} of {total} decided",
   "accessi.mine": { one: "{count} for you to decide", other: "{count} for you to decide" },
@@ -40,19 +42,24 @@ export default {
   "accessi.form.undecided": "At closing, undecided items",
   "accessi.form.reviewer": "Default reviewer",
   "accessi.form.reviewerNone": "Whoever launches the campaign",
-  "accessi.form.reviewerHelpRegia": "Reviews the items without a chosen reviewer. You can choose a reviewer per group and one for external people. Nobody reviews their own access: those items go to whoever launches the campaign.",
-  "accessi.form.reviewerHelpApps": "The items of an application go to the lead of the owner team; the default reviewer covers applications without an owner.",
+  "accessi.form.reviewerHelpRegia":
+    "Reviews the items without a chosen reviewer. You can choose a reviewer per group and one for external people. Nobody reviews their own access: those items go to whoever launches the campaign.",
+  "accessi.form.reviewerHelpApps":
+    "The items of an application go to the lead of the owner team; the default reviewer covers applications without an owner.",
   "accessi.form.controls": "Compliance controls (optional)",
-  "accessi.form.controlsHelp": "The keys of the controls to link the evidence to, besides those subscribed to the iam.access_review collector.",
+  "accessi.form.controlsHelp":
+    "The keys of the controls to link the evidence to, besides those subscribed to the iam.access_review collector.",
   "accessi.form.create": "Create draft",
   "accessi.part.roles": "Roles granted to people",
   "accessi.part.groups": "Group memberships",
   "accessi.part.group_roles": "Roles granted to groups",
   "accessi.part.externals": "External people",
   "accessi.partHelp.roles": "Each role assigned directly to a person.",
-  "accessi.partHelp.groups": "Each person in each group. In groups governed by the IdP a revocation becomes a request to handle in the IdP.",
+  "accessi.partHelp.groups":
+    "Each person in each group. In groups governed by the IdP a revocation becomes a request to handle in the IdP.",
   "accessi.partHelp.group_roles": "Each role granted to a group, which applies to all its members.",
-  "accessi.partHelp.externals": "People without roles of their own, who only see where they have a role on items. Revoking means suspending.",
+  "accessi.partHelp.externals":
+    "People without roles of their own, who only see where they have a role on items. Revoking means suspending.",
   "accessi.undecided.keep": "Are kept",
   "accessi.undecided.revoke": "Are revoked",
   "accessi.field.due": "Due date",
@@ -73,8 +80,14 @@ export default {
   "accessi.action.delete": "Delete draft",
   "accessi.action.deleteConfirm": "Delete",
   "accessi.action.close": "Close campaign",
-  "accessi.action.closeConfirm.keep": { one: "Close: the undecided item is kept", other: "Close: the {count} undecided items are kept" },
-  "accessi.action.closeConfirm.revoke": { one: "Close: the undecided item is revoked", other: "Close: the {count} undecided items are revoked" },
+  "accessi.action.closeConfirm.keep": {
+    one: "Close: the undecided item is kept",
+    other: "Close: the {count} undecided items are kept",
+  },
+  "accessi.action.closeConfirm.revoke": {
+    one: "Close: the undecided item is revoked",
+    other: "Close: the {count} undecided items are revoked",
+  },
   "accessi.action.closeConfirmNone": "Close and record the evidence",
   "accessi.action.export": "Export CSV",
   "accessi.draft.reviewers": "Reviewers",
@@ -138,7 +151,8 @@ export default {
   "accessi.outcome.manual_done": "Marked as done",
   "accessi.outcome.gone": "Already gone",
   "accessi.outcome.failed": "Failed",
-  "accessi.code.admin.escalation": "Whoever decided does not have the permissions they would remove: someone who has them applies it.",
+  "accessi.code.admin.escalation":
+    "Whoever decided does not have the permissions they would remove: someone who has them applies it.",
   "accessi.code.admin.self": "Nobody suspends themselves.",
   "accessi.code.access.self_review": "Nobody removes their own access: another manager applies it.",
   "accessi.code.admin.last_admin": "The organization would be left without active administrators.",
@@ -146,14 +160,16 @@ export default {
   "accessi.code.access.gone": "The access was already gone.",
   "accessi.mineView.path": "Work",
   "accessi.mineView.title": "My access reviews",
-  "accessi.mineView.intro": "The access that open campaigns ask you to keep or revoke. Keep what is still needed; to revoke, write the reason.",
+  "accessi.mineView.intro":
+    "The access that open campaigns ask you to keep or revoke. Keep what is still needed; to revoke, write the reason.",
   "accessi.mineView.empty": "No access to review.",
   "accessi.mineView.count": { one: "{count} access to review", other: "{count} accesses to review" },
   "accessi.todo.title": "Access review",
   "accessi.todo.hint": "Keep or revoke the access assigned to you.",
   "accessi.todo.row": { one: "“{title}”: {count} access to review", other: "“{title}”: {count} accesses to review" },
   "accessi.todo.open": "Review",
-  "accessi.apps.intro": "The accounts and roles each application knows, imported from CSV or through the API. Accounts of people suspended in Regia and accounts that match nobody stand out. The application owner reviews them in the campaigns.",
+  "accessi.apps.intro":
+    "The accounts and roles each application knows, imported from CSV or through the API. Accounts of people suspended in Regia and accounts that match nobody stand out. The application owner reviews them in the campaigns.",
   "accessi.apps.empty": "The catalog has no applications.",
   "accessi.apps.colApp": "Application",
   "accessi.apps.colAccounts": "Accounts",
@@ -187,15 +203,19 @@ export default {
   "accessi.accounts.source.api": "through the API",
   "accessi.accounts.mode.full": "Full (missing accounts are removed)",
   "accessi.accounts.mode.delta": "Additions and changes only",
-  "accessi.accounts.counts": "{added} added, {removed} removed, {changed} changed, {unmatched} not recognized, {verified} revocations verified",
+  "accessi.accounts.counts":
+    "{added} added, {removed} removed, {changed} changed, {unmatched} not recognized, {verified} revocations verified",
   "accessi.import.title": "Import accounts",
-  "accessi.import.help": "A CSV with a header, separated by “;” or “,”. It needs the account (user) column or the email; separate roles with “|”. Italian or English headers work (account, email, name, roles, privileged, last_login). Through the API: POST /api/v1/access/applications/<key>/accounts.",
-  "accessi.import.example": "account;email;name;roles;privileged;last_login\nmrossi;mario.rossi@example.com;Mario Rossi;operator|admin;yes;2026-11-02",
+  "accessi.import.help":
+    "A CSV with a header, separated by “;” or “,”. It needs the account (user) column or the email; separate roles with “|”. Italian or English headers work (account, email, name, roles, privileged, last_login). Through the API: POST /api/v1/access/applications/<key>/accounts.",
+  "accessi.import.example":
+    "account;email;name;roles;privileged;last_login\nmrossi;mario.rossi@example.com;Mario Rossi;operator|admin;yes;2026-11-02",
   "accessi.import.file": "CSV file",
   "accessi.import.mode": "Mode",
   "accessi.import.run": "Import",
   "accessi.import.skipped": { one: "{count} row skipped (row {rows})", other: "{count} rows skipped (rows {rows})" },
-  "accessi.history.intro": "What appeared, disappeared or changed at each import, and the revocations requested, verified or carried out.",
+  "accessi.history.intro":
+    "What appeared, disappeared or changed at each import, and the revocations requested, verified or carried out.",
   "accessi.history.empty": "No events.",
   "accessi.history.event.added": "appeared",
   "accessi.history.event.removed": "disappeared",
@@ -205,7 +225,8 @@ export default {
   "accessi.history.event.revoke_requested": "revocation requested",
   "accessi.history.event.revoke_verified": "revocation verified by import",
   "accessi.history.event.revoke_done": "revocation marked as done",
-  "accessi.expiring.intro": "Access with an expiry in the next 60 days. At expiry roles and groups are removed automatically; an expired member can no longer sign in. Whoever set the expiry and the person get a notice seven days before.",
+  "accessi.expiring.intro":
+    "Access with an expiry in the next 60 days. At expiry roles and groups are removed automatically; an expired member can no longer sign in. Whoever set the expiry and the person get a notice seven days before.",
   "accessi.expiring.empty": "No expiring access.",
   "accessi.expiring.member": "access to the organization",
   "accessi.expiring.role": "role “{role}”",
@@ -220,7 +241,8 @@ export default {
   "accessi.expiry.date": "Expiry date",
   "accessi.expiry.set": "Set",
   "accessi.expiry.remove": "Remove expiry",
-  "accessi.expiry.memberHelp": "After the date the person can no longer sign in and their API tokens stop working. Seven days before we notify them and whoever set the expiry.",
+  "accessi.expiry.memberHelp":
+    "After the date the person can no longer sign in and their API tokens stop working. Seven days before we notify them and whoever set the expiry.",
   "accessi.expiry.short": "expires on {date}",
   "accessi.expiry.add": "expiry",
   "accessi.expiry.change": "change",
@@ -230,10 +252,22 @@ export default {
   "accessi.notif.hint": "Access to review, reminders, revocations to apply, expiries",
   "accessi.notif.plain": "Access review: {title}",
   "accessi.notif.due": " by {date}",
-  "accessi.notif.assigned": { one: "The campaign “{title}” asks you to review one access", other: "The campaign “{title}” asks you to review {count} accesses" },
-  "accessi.notif.reminder": { one: "Reminder: in the campaign “{title}” you still have one access to review", other: "Reminder: in the campaign “{title}” you still have {count} accesses to review" },
-  "accessi.notif.overdue": { one: "The campaign “{title}” is overdue with one item still to decide", other: "The campaign “{title}” is overdue with {count} items still to decide" },
-  "accessi.notif.toApply": { one: "In the campaign “{title}” one revocation is waiting for someone with the permissions to apply it", other: "In the campaign “{title}” {count} revocations are waiting for someone with the permissions to apply them" },
+  "accessi.notif.assigned": {
+    one: "The campaign “{title}” asks you to review one access",
+    other: "The campaign “{title}” asks you to review {count} accesses",
+  },
+  "accessi.notif.reminder": {
+    one: "Reminder: in the campaign “{title}” you still have one access to review",
+    other: "Reminder: in the campaign “{title}” you still have {count} accesses to review",
+  },
+  "accessi.notif.overdue": {
+    one: "The campaign “{title}” is overdue with one item still to decide",
+    other: "The campaign “{title}” is overdue with {count} items still to decide",
+  },
+  "accessi.notif.toApply": {
+    one: "In the campaign “{title}” one revocation is waiting for someone with the permissions to apply it",
+    other: "In the campaign “{title}” {count} revocations are waiting for someone with the permissions to apply them",
+  },
   "accessi.notif.expirySoon": "Expires on {date}: {what}",
   "accessi.notif.expired": "Expired and removed: {what}",
   "accessi.notif.what.member": "{member}'s access to the organization",

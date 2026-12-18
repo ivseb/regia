@@ -131,7 +131,8 @@ export const wikiApi = {
   remove: (id: string) => call<void>("DELETE", `${b}/pages/${encodeURIComponent(id)}`),
   history: (id: string) => call<{ items: WikiRevision[] }>("GET", `${b}/pages/${encodeURIComponent(id)}/history`),
   version: (id: string, n: number) => call<WikiChange>("GET", `${b}/pages/${encodeURIComponent(id)}/versions/${n}`),
-  restore: (id: string, version: number) => call<{ page: WikiPage }>("POST", `${b}/pages/${encodeURIComponent(id)}/restore`, { version }),
+  restore: (id: string, version: number) =>
+    call<{ page: WikiPage }>("POST", `${b}/pages/${encodeURIComponent(id)}/restore`, { version }),
   share: (id: string, shared: boolean) =>
     call<WikiPageView>("POST", `${b}/pages/${encodeURIComponent(id)}/share`, {
       shared,
@@ -140,8 +141,10 @@ export const wikiApi = {
     call<WikiPageView>("POST", `${b}/pages/${encodeURIComponent(id)}/shares`, { members, groups }),
   removeShare: (id: string, share: string) =>
     call<WikiPageView>("DELETE", `${b}/pages/${encodeURIComponent(id)}/shares/${encodeURIComponent(share)}`),
-  promote: (id: string, space: string) => call<{ key: string }>("POST", `${b}/pages/${encodeURIComponent(id)}/promote`, { space }),
-  undo: (revisionId: string) => call<{ page: WikiPage }>("POST", `${b}/revisions/${encodeURIComponent(revisionId)}/undo`),
+  promote: (id: string, space: string) =>
+    call<{ key: string }>("POST", `${b}/pages/${encodeURIComponent(id)}/promote`, { space }),
+  undo: (revisionId: string) =>
+    call<{ page: WikiPage }>("POST", `${b}/revisions/${encodeURIComponent(revisionId)}/undo`),
   /** Tutta la propria wiki: un archivio .zip con un file Markdown per pagina. */
   exportUrl: "/api/v1/wiki/export",
   /** Una pagina (propria o condivisa con te) in un file Markdown. */

@@ -19,7 +19,15 @@ export function useNarrow(): boolean {
   return narrow;
 }
 
-export function ZoomSwitch({ value, options, onChange }: { value: Zoom; options: Zoom[]; onChange: (z: Zoom) => void }) {
+export function ZoomSwitch({
+  value,
+  options,
+  onChange,
+}: {
+  value: Zoom;
+  options: Zoom[];
+  onChange: (z: Zoom) => void;
+}) {
   const t = useT();
   return (
     <div role="radiogroup" aria-label={t("lavoro.timeline.scale")} className="flex border border-rule text-[12px]">
@@ -39,14 +47,29 @@ export function ZoomSwitch({ value, options, onChange }: { value: Zoom; options:
 }
 
 /** Intestazione a due righe: mesi (o anni) sopra, giorni o settimane sotto. */
-export function TimeHeader({ from, days, px, zoom, label }: { from: number; days: number; px: number; zoom: Zoom; label: number }) {
+export function TimeHeader({
+  from,
+  days,
+  px,
+  zoom,
+  label,
+}: {
+  from: number;
+  days: number;
+  px: number;
+  zoom: Zoom;
+  label: number;
+}) {
   const top: { x: number; w: number; text: string }[] = [];
   const bottom: { x: number; w: number; text: string; weekend?: boolean }[] = [];
   const to = addDays(from, days);
   // Riga alta: mesi (anni in scala trimestri).
-  for (let t = from; t < to; ) {
+  for (let t = from; t < to;) {
     const d = new Date(t);
-    const next = zoom === "trimestri" ? Date.UTC(d.getUTCFullYear() + 1, 0, 1) : Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
+    const next =
+      zoom === "trimestri"
+        ? Date.UTC(d.getUTCFullYear() + 1, 0, 1)
+        : Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
     const end = Math.min(next, to);
     top.push({
       x: diffDays(from, t) * px,
@@ -65,7 +88,7 @@ export function TimeHeader({ from, days, px, zoom, label }: { from: number; days
       bottom.push({ x: diffDays(from, t) * px, w: 7 * px, text: String(new Date(t).getUTCDate()) });
     }
   } else {
-    for (let t = from; t < to; ) {
+    for (let t = from; t < to;) {
       const d = new Date(t);
       const step = zoom === "mesi" ? 1 : 3;
       const m0 = zoom === "mesi" ? d.getUTCMonth() : d.getUTCMonth() - (d.getUTCMonth() % 3);
@@ -115,7 +138,12 @@ export function NonWorkdays({ from, days, px, height }: { from: number; days: nu
   return (
     <>
       {cols.map((i) => (
-        <div key={i} aria-hidden="true" className="absolute top-0 bg-hair/45" style={{ left: i * px, width: px, height }} />
+        <div
+          key={i}
+          aria-hidden="true"
+          className="absolute top-0 bg-hair/45"
+          style={{ left: i * px, width: px, height }}
+        />
       ))}
     </>
   );
@@ -124,7 +152,17 @@ export function NonWorkdays({ from, days, px, height }: { from: number; days: nu
 export type Marker = { at: string; label: string; tone: "accent" | "flag" | "muted" };
 
 /** Linee verticali: oggi, scadenze normative, date desiderate. */
-export function Markers({ from, px, height, markers }: { from: number; px: number; height: number; markers: Marker[] }) {
+export function Markers({
+  from,
+  px,
+  height,
+  markers,
+}: {
+  from: number;
+  px: number;
+  height: number;
+  markers: Marker[];
+}) {
   const t = useT();
   const all: Marker[] = [{ at: fmt(today()), label: t("lavoro.timeline.today"), tone: "accent" }, ...markers];
   return (
@@ -133,8 +171,16 @@ export function Markers({ from, px, height, markers }: { from: number; px: numbe
         const x = diffDays(from, Date.parse(m.at + "T00:00:00Z")) * px + px / 2;
         const color = m.tone === "flag" ? "var(--flag)" : m.tone === "accent" ? "var(--accent)" : "var(--muted)";
         return (
-          <div key={m.label + m.at} aria-hidden="true" className="pointer-events-none absolute top-0 z-10" style={{ left: x, height }}>
-            <div className="h-full border-l-[1.5px]" style={{ borderColor: color, borderStyle: m.tone === "muted" ? "dashed" : "solid" }} />
+          <div
+            key={m.label + m.at}
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 z-10"
+            style={{ left: x, height }}
+          >
+            <div
+              className="h-full border-l-[1.5px]"
+              style={{ borderColor: color, borderStyle: m.tone === "muted" ? "dashed" : "solid" }}
+            />
             <span
               className="absolute top-1 left-1 bg-bg px-1 font-mono text-[10.5px] font-semibold whitespace-nowrap"
               style={{ color }}

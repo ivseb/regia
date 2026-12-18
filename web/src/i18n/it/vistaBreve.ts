@@ -6,7 +6,8 @@ export default {
   "vistaBreve.brief": "Vista breve",
   "vistaBreve.full": "Mostra tutto",
   "vistaBreve.showAll": "Mostra tutti i dettagli",
-  "vistaBreve.showAllHint": "Dati, valutazioni dei team, piano, approvazioni, allegati e storia. Torni qui con «Vista breve».",
+  "vistaBreve.showAllHint":
+    "Dati, valutazioni dei team, piano, approvazioni, allegati e storia. Torni qui con «Vista breve».",
   "vistaBreve.how": "Come va",
   "vistaBreve.phase": "Siamo in",
   "vistaBreve.since": { zero: "da oggi", one: "da {count} giorno", other: "da {count} giorni" },
@@ -19,7 +20,10 @@ export default {
   "vistaBreve.decide": "Devi decidere: {stage}",
   "vistaBreve.decideAmount": "Importo: {amount}",
   "vistaBreve.goDecide": "Vai alla decisione",
-  "vistaBreve.claims": { one: "{count} avanzamento o consegna del fornitore da accettare", other: "{count} avanzamenti o consegne del fornitore da accettare" },
+  "vistaBreve.claims": {
+    one: "{count} avanzamento o consegna del fornitore da accettare",
+    other: "{count} avanzamenti o consegne del fornitore da accettare",
+  },
   "vistaBreve.open": "Apri",
   "vistaBreve.numbers": "I numeri",
   "vistaBreve.none": "—",
@@ -39,7 +43,10 @@ export default {
   "vistaBreve.progress": "Avanzamento",
   "vistaBreve.end": "Fine prevista",
   "vistaBreve.deadlineOn": "scadenza {date}",
-  "vistaBreve.lateOn": { one: "oltre la scadenza del {date} di {count} giorno", other: "oltre la scadenza del {date} di {count} giorni" },
+  "vistaBreve.lateOn": {
+    one: "oltre la scadenza del {date} di {count} giorno",
+    other: "oltre la scadenza del {date} di {count} giorni",
+  },
   "vistaBreve.spent": "Speso",
   "vistaBreve.ofApproved": "su {amount} approvati",
   "vistaBreve.nextMilestone": "Prossima milestone",

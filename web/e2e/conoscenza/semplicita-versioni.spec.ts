@@ -9,7 +9,13 @@ const MOBILE = { width: 375, height: 812 };
 async function processoConBozza(page: Page, priority: number) {
   const name = uniq("Versioni");
   const key = name.toLowerCase().replaceAll(/[^a-z0-9]+/g, "_");
-  await call(page.request, "POST", "/api/v1/processes", { key, name, type: "business_request", priority, copy_from: "demand_standard" });
+  await call(page.request, "POST", "/api/v1/processes", {
+    key,
+    name,
+    type: "business_request",
+    priority,
+    copy_from: "demand_standard",
+  });
   await call(page.request, "POST", `/api/v1/processes/${key}/publish`, {});
   const p = await call<{ current: unknown }>(page.request, "GET", `/api/v1/processes/${key}`);
   await call(page.request, "PUT", `/api/v1/processes/${key}/draft`, { definition: p.current, notes: "Nuovo standard" });
@@ -42,12 +48,18 @@ test("pubblica con una data: passi, anteprima della transizione, versione progra
   await expect(page.getByText("in vigore", { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/^programmata (dal |dall.)/).first()).toBeVisible();
   void versioni;
-  const p = await call<{ versions: { number: number; lifecycle: string }[] }>(page.request, "GET", `/api/v1/processes/${key}`);
+  const p = await call<{ versions: { number: number; lifecycle: string }[] }>(
+    page.request,
+    "GET",
+    `/api/v1/processes/${key}`,
+  );
   expect(p.versions.find((v) => v.number === 2)?.lifecycle).toBe("scheduled");
   expect(p.versions.find((v) => v.number === 1)?.lifecycle).toBe("in_force");
 });
 
-test("guide allegate: si aggiungono dalla pagina del processo e si vedono nel percorso della richiesta", async ({ page }) => {
+test("guide allegate: si aggiungono dalla pagina del processo e si vedono nel percorso della richiesta", async ({
+  page,
+}) => {
   await login(page, "admin");
   const { key } = await processoConBozza(page, 930);
   await page.goto(`/processi/${key}`);
@@ -66,7 +78,11 @@ test("guide allegate: si aggiungono dalla pagina del processo e si vedono nel pe
 
   // Una guida del processo standard compare nel percorso di una richiesta che lo usa.
   const shared = uniq("Guida del processo");
-  const g = await call<{ id: string }>(page.request, "POST", "/api/v1/processes/demand_standard/guides", { kind: "link", title: shared, target: "https://esempio.test/standard" });
+  const g = await call<{ id: string }>(page.request, "POST", "/api/v1/processes/demand_standard/guides", {
+    kind: "link",
+    title: shared,
+    target: "https://esempio.test/standard",
+  });
   await page.goto("/e/DEM-5?scheda=sintesi");
   const panel = page.getByRole("region", { name: "Percorso", exact: true });
   await expect(panel.getByRole("link", { name: shared })).toBeVisible();

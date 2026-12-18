@@ -5,7 +5,8 @@ export default {
   "cab.nav": "Standard models",
   "cab.path": "Configuration · Change",
   "cab.indice.t": "Standard change models",
-  "cab.indice.d": "When a change is standard and authorizes itself: condition, window, expiry and sampling, approved by the CAB.",
+  "cab.indice.d":
+    "When a change is standard and authorizes itself: condition, window, expiry and sampling, approved by the CAB.",
   "cab.indice.k": "standard change model CAB authorization window expiry sampling",
   "cab.fascicolo": "Change file",
   "cab.scopo.decisione": "To decide",
@@ -37,11 +38,13 @@ export default {
   "cab.azione.revoca.rejected": "Keep the model",
   "cab.azione.revoca.deferred": "Defer",
   "cab.organo.automatico": "Agenda composed by Regia",
-  "cab.organo.automaticoAiuto": "Every step waiting for the body joins the next meeting; at convocation reviews, revocations and the sample are added.",
+  "cab.organo.automaticoAiuto":
+    "Every step waiting for the body joins the next meeting; at convocation reviews, revocations and the sample are added.",
   "cab.organo.campione": "Sampled changes per meeting",
   "cab.organo.campioneAiuto": "From 0 to 50: how many changes authorized by a model are checked at each meeting.",
   "cab.modelli.title": "Standard change models",
-  "cab.modelli.intro": "A model says when a change is standard: a condition on its data, a window, an expiry and how many changes to review by sampling. The CAB approves it; while it is approved and not expired, changes that meet it are authorized without a meeting.",
+  "cab.modelli.intro":
+    "A model says when a change is standard: a condition on its data, a window, an expiry and how many changes to review by sampling. The CAB approves it; while it is approved and not expired, changes that meet it are authorized without a meeting.",
   "cab.modelli.nuovo": "New model",
   "cab.modelli.vuoto.title": "No models",
   "cab.modelli.vuoto.text": "Create the first standard model: write it as a draft, then send it to the CAB.",

@@ -27,7 +27,8 @@ export default {
   "portale.nuova.driverHint.risk": "it avoids an outage, a security problem or damage.",
   "portale.nuova.files.title": "Attachments",
   "portale.nuova.files.optional": "optional",
-  "portale.nuova.files.hint": "Documents, diagrams or screenshots that help to understand the need. They stay in the draft and become attachments of the request when you send it (at most {max} files).",
+  "portale.nuova.files.hint":
+    "Documents, diagrams or screenshots that help to understand the need. They stay in the draft and become attachments of the request when you send it (at most {max} files).",
   "portale.nuova.files.add": "Add a file",
   "portale.nuova.files.none": "No attachments.",
   "portale.nuova.files.remove": "Remove",
@@ -36,9 +37,11 @@ export default {
   "portale.nuova.files.full": "You have reached the maximum of {max} files.",
   "portale.nuova.optionalEmpty": "optional, not given",
   "portale.nuova.after.title": "After you send it",
-  "portale.nuova.after.read": "The request goes to whoever follows it: they read it, check it is complete and write to you here if they need more.",
+  "portale.nuova.after.read":
+    "The request goes to whoever follows it: they read it, check it is complete and write to you here if they need more.",
   "portale.nuova.after.follow": "You follow its status on the request page: you also get a notification at every step.",
-  "portale.nuova.after.fix": "Until it is taken on you can correct it; afterwards you can tell whoever follows it what needs to be corrected.",
+  "portale.nuova.after.fix":
+    "Until it is taken on you can correct it; afterwards you can tell whoever follows it what needs to be corrected.",
 
   "portale.notif.movedMany": { one: "{count} request moved to “{to}”", other: "{count} requests moved to “{to}”" },
   "portale.notif.last": "latest:",
@@ -52,7 +55,8 @@ export default {
   // «Nudge» (C7).
   "portale.sollecita.button": "Nudge",
   "portale.sollecita.title": "Nudge whoever follows it",
-  "portale.sollecita.what": "You send a notice to {who}: it reminds them you are waiting for an answer. You can do it once a day.",
+  "portale.sollecita.what":
+    "You send a notice to {who}: it reminds them you are waiting for an answer. You can do it once a day.",
   "portale.sollecita.message": "Message (optional)",
   "portale.sollecita.confirm": "Send the nudge",
   "portale.sollecita.done": "You nudged {when}: you can do it again tomorrow.",

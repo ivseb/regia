@@ -5,9 +5,17 @@
 import { test, expect } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, uniq } from "../fixtures";
 
-type Info = { type: string; current: { phases: { description?: string }[] }; versions: { number: number; status: string }[] };
+type Info = {
+  type: string;
+  current: { phases: { description?: string }[] };
+  versions: { number: number; status: string }[];
+};
 
-test("processo: «Riporta la vN in bozza» con Cosa cambia, conferma se c'è una bozza, poi si pubblica", async ({ page, playwright, baseURL }) => {
+test("processo: «Riporta la vN in bozza» con Cosa cambia, conferma se c'è una bozza, poi si pubblica", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const adm = await apiAs(playwright, baseURL!, "admin");
   const proc = await call<{ type: string }>(adm.req, "GET", "/api/v1/processes/demand_standard");
   const nome = uniq("Processo da riportare");
@@ -56,7 +64,11 @@ test("processo: «Riporta la vN in bozza» con Cosa cambia, conferma se c'è una
   expect(v3).toEqual(v1);
 });
 
-test("«Chi approva»: «Torna a questa versione» porta le regole nella modifica e salva una versione nuova", async ({ page, playwright, baseURL }) => {
+test("«Chi approva»: «Torna a questa versione» porta le regole nella modifica e salva una versione nuova", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const adm = await apiAs(playwright, baseURL!, "admin");
   const lista = await call<{ items: { id: string; area: string }[] }>(adm.req, "GET", "/api/v1/approval-policies");
   const id = lista.items.find((p) => p.area === "budget")!.id;
@@ -90,11 +102,16 @@ test("«Chi approva»: «Torna a questa versione» porta le regole nella modific
     expect(storia.items.length).toBeGreaterThanOrEqual(d2.version);
   } finally {
     const ora = await call<Det>(adm.req, "GET", url);
-    if (JSON.stringify(ora.rules.rules) !== JSON.stringify(originale.rules)) await call(adm.req, "PUT", url, { version: ora.version, rules: originale });
+    if (JSON.stringify(ora.rules.rules) !== JSON.stringify(originale.rules))
+      await call(adm.req, "PUT", url, { version: ora.version, rules: originale });
   }
 });
 
-test("SLA delle vulnerabilità: «Ripristina questi valori» dal riquadro e dal registro", async ({ page, playwright, baseURL }) => {
+test("SLA delle vulnerabilità: «Ripristina questi valori» dal riquadro e dal registro", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
   const adm = await apiAs(playwright, baseURL!, "admin");
   type Pol = { matrix: Record<string, Record<string, number | null>> };
   const leggi = async () => (await call<{ policy: Pol }>(adm.req, "GET", "/api/v1/devsecops/vuln/config")).policy;

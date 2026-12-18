@@ -49,7 +49,18 @@ export default function EntitiesTab() {
             className="btn no-underline"
             download
             href={riskApi.registerCSV(
-              ["registro.lei", "entita.lei", "entita.nome", "entita.paese", "entita.tipo", "entita.autorita", "entita.inclusione", "entita.esclusione", "entita.madre_lei", "entita.madre_nome"],
+              [
+                "registro.lei",
+                "entita.lei",
+                "entita.nome",
+                "entita.paese",
+                "entita.tipo",
+                "entita.autorita",
+                "entita.inclusione",
+                "entita.esclusione",
+                "entita.madre_lei",
+                "entita.madre_nome",
+              ],
               "entity",
             )}
           >
@@ -58,7 +69,18 @@ export default function EntitiesTab() {
           <a
             className="btn no-underline"
             download
-            href={riskApi.registerCSV(["entita.lei", "entita.nome", "contratto.riferimento", "contratto.tipo_servizio", "fornitore.nome", "fornitore.lei", "funzioni.critica"], "entity_contract")}
+            href={riskApi.registerCSV(
+              [
+                "entita.lei",
+                "entita.nome",
+                "contratto.riferimento",
+                "contratto.tipo_servizio",
+                "fornitore.nome",
+                "fornitore.lei",
+                "funzioni.critica",
+              ],
+              "entity_contract",
+            )}
           >
             {tr("entita.export.uses")}
           </a>
@@ -70,7 +92,10 @@ export default function EntitiesTab() {
 
 function EntityRow({ e, canEdit, onEdit }: { e: Entity; canEdit: boolean; onEdit: () => void }) {
   const qc = useQueryClient();
-  const del = useMutation({ mutationFn: () => riskApi.deleteEntity(e.id), onSuccess: () => qc.invalidateQueries({ queryKey: ["risk"] }) });
+  const del = useMutation({
+    mutationFn: () => riskApi.deleteEntity(e.id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["risk"] }),
+  });
   return (
     <li className="flex flex-col gap-1 border-b border-hair py-3 text-[13px]" data-testid={`entita-${e.lei}`}>
       <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -78,10 +103,18 @@ function EntityRow({ e, canEdit, onEdit }: { e: Entity; canEdit: boolean; onEdit
         <span className="font-mono text-[12px] text-muted">
           {tr("entita.col.lei")} {e.lei}
         </span>
-        {e.is_register_holder && <span className="border border-accent px-1 text-[11px] font-semibold text-accent">{tr("entita.holder")}</span>}
-        <span className={e.in_scope ? "text-ok" : "text-muted"}>{e.in_scope ? tr("entita.in_scope") : tr("entita.out_of_scope")}</span>
+        {e.is_register_holder && (
+          <span className="border border-accent px-1 text-[11px] font-semibold text-accent">{tr("entita.holder")}</span>
+        )}
+        <span className={e.in_scope ? "text-ok" : "text-muted"}>
+          {e.in_scope ? tr("entita.in_scope") : tr("entita.out_of_scope")}
+        </span>
         {canEdit && (
-          <span className="ml-auto flex gap-3 text-[12px]" role="group" aria-label={tr("entita.actions", { name: e.name })}>
+          <span
+            className="ml-auto flex gap-3 text-[12px]"
+            role="group"
+            aria-label={tr("entita.actions", { name: e.name })}
+          >
             <button className="text-accent underline" onClick={onEdit}>
               {tr("entita.edit")}
             </button>
@@ -104,16 +137,31 @@ function EntityRow({ e, canEdit, onEdit }: { e: Entity; canEdit: boolean; onEdit
         {(e.included_on || e.excluded_on) && (
           <Pair
             k={tr("entita.col.perimeter")}
-            v={[e.included_on ? tr("entita.from", { date: date(e.included_on) }) : "", e.excluded_on ? tr("entita.until", { date: date(e.excluded_on) }) : ""].filter(Boolean).join(" ")}
+            v={[
+              e.included_on ? tr("entita.from", { date: date(e.included_on) }) : "",
+              e.excluded_on ? tr("entita.until", { date: date(e.excluded_on) }) : "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
           />
         )}
-        {(e.parent_lei || e.parent_name) && <Pair k={tr("entita.col.parent")} v={[e.parent_name, e.parent_lei ? `(${e.parent_lei})` : ""].filter(Boolean).join(" ")} />}
+        {(e.parent_lei || e.parent_name) && (
+          <Pair
+            k={tr("entita.col.parent")}
+            v={[e.parent_name, e.parent_lei ? `(${e.parent_lei})` : ""].filter(Boolean).join(" ")}
+          />
+        )}
         {e.contracts.length > 0 && (
           <div className="contents">
             <dt className="text-muted">{tr("entita.col.contracts")}</dt>
             <dd className="m-0 flex flex-wrap gap-x-3">
               {e.contracts.map((c) => (
-                <Link key={c.id} to="/e/$key" params={{ key: c.provider_key }} className="text-accent no-underline hover:underline">
+                <Link
+                  key={c.id}
+                  to="/e/$key"
+                  params={{ key: c.provider_key }}
+                  className="text-accent no-underline hover:underline"
+                >
                   <span className="font-mono text-[12px]">{c.reference}</span> · {c.provider}
                 </Link>
               ))}
@@ -121,7 +169,11 @@ function EntityRow({ e, canEdit, onEdit }: { e: Entity; canEdit: boolean; onEdit
           </div>
         )}
       </dl>
-      {e.notes && <div className="text-muted"><Markdown text={e.notes} /></div>}
+      {e.notes && (
+        <div className="text-muted">
+          <Markdown text={e.notes} />
+        </div>
+      )}
       <ErrorNote error={del.error} />
     </li>
   );
@@ -154,7 +206,11 @@ function EntityForm({ types, entity, onDone }: { types: string[]; entity?: Entit
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
   const save = useInvioUnico({
     mutationFn: () => {
-      const body: EntityInput = { ...f, lei: f.lei.trim().toUpperCase(), parent_lei: f.parent_lei.trim().toUpperCase() };
+      const body: EntityInput = {
+        ...f,
+        lei: f.lei.trim().toUpperCase(),
+        parent_lei: f.parent_lei.trim().toUpperCase(),
+      };
       return entity ? riskApi.updateEntity(entity.id, body) : riskApi.createEntity(body);
     },
     onSuccess: () => {
@@ -175,7 +231,14 @@ function EntityForm({ types, entity, onDone }: { types: string[]; entity?: Entit
       <div className="flex flex-wrap gap-3">
         <label className="flex w-full flex-col gap-1 sm:w-60">
           <span className="label">{tr("entita.form.lei")}</span>
-          <input className="field font-mono uppercase" required value={f.lei} onChange={set("lei")} maxLength={20} aria-describedby="entita-lei-aiuto" />
+          <input
+            className="field font-mono uppercase"
+            required
+            value={f.lei}
+            onChange={set("lei")}
+            maxLength={20}
+            aria-describedby="entita-lei-aiuto"
+          />
         </label>
         <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
           <span className="label">{tr("entita.form.name")}</span>
@@ -205,17 +268,31 @@ function EntityForm({ types, entity, onDone }: { types: string[]; entity?: Entit
         </label>
       </div>
       <label className="flex items-center gap-2 text-[13px]">
-        <input type="checkbox" checked={f.is_register_holder} onChange={(e) => setF((x) => ({ ...x, is_register_holder: e.target.checked }))} />
+        <input
+          type="checkbox"
+          checked={f.is_register_holder}
+          onChange={(e) => setF((x) => ({ ...x, is_register_holder: e.target.checked }))}
+        />
         {tr("entita.form.holder")}
       </label>
       <div className="flex flex-wrap gap-3">
         <label className="flex w-full flex-col gap-1 sm:w-60">
           <span className="label">{tr("entita.form.parent_lei")}</span>
-          <input className="field font-mono uppercase" value={f.parent_lei} onChange={set("parent_lei")} maxLength={20} />
+          <input
+            className="field font-mono uppercase"
+            value={f.parent_lei}
+            onChange={set("parent_lei")}
+            maxLength={20}
+          />
         </label>
         <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
           <span className="label">{tr("entita.form.parent_name")}</span>
-          <input className="field" value={f.parent_name} onChange={set("parent_name")} aria-describedby="entita-madre-aiuto" />
+          <input
+            className="field"
+            value={f.parent_name}
+            onChange={set("parent_name")}
+            aria-describedby="entita-madre-aiuto"
+          />
         </label>
       </div>
       <p id="entita-madre-aiuto" className="m-0 -mt-2 text-[12px] text-muted">

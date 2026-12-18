@@ -18,9 +18,17 @@ test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async
   const { req: dm } = await apiAs(playwright, baseURL!, "dm");
   const app = (await call(dm, "GET", `/api/v1/architecture/applications?q=IAM`)).items[0].id as string;
   const app2 = (await call(dm, "GET", `/api/v1/architecture/applications?q=API-CLI`)).items[0].id as string;
-  for (const [r, ap] of [[a, app], [b, app2]] as const) {
+  for (const [r, ap] of [
+    [a, app],
+    [b, app2],
+  ] as const) {
     await advance(dm, r.id, "Triage", "Valutazione");
-    await call(dm, "POST", `/api/v1/demand/requests/${r.id}/impacts`, { application_id: ap, team_id: team.id, change_kind: "change", estimate_effort_days: 20 });
+    await call(dm, "POST", `/api/v1/demand/requests/${r.id}/impacts`, {
+      application_id: ap,
+      team_id: team.id,
+      change_kind: "change",
+      estimate_effort_days: 20,
+    });
     await call(dm, "POST", `/api/v1/demand/requests/${r.id}/plan/auto`, { replan: true });
   }
   await dm.dispose();
@@ -104,17 +112,28 @@ test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async
   // Gli scenari sono dei dati del tenant: li legge anche l'API.
   const again = await call(admin, "GET", "/api/v1/portfolio/cabina");
   expect(again.scenarios.map((s: { name: string }) => s.name)).toEqual(expect.arrayContaining([nameA, nameB]));
-  for (const s of again.scenarios.filter((x: { name: string }) => [nameA, nameB].includes(x.name))) await call(admin, "DELETE", `/api/v1/portfolio/scenarios/${s.id}`);
+  for (const s of again.scenarios.filter((x: { name: string }) => [nameA, nameB].includes(x.name)))
+    await call(admin, "DELETE", `/api/v1/portfolio/scenarios/${s.id}`);
 
   // Pacchetto della seduta e verbale: una seduta con un punto deciso (presa d'atto, senza quorum).
-  const body = await call<{ id: string }>(admin, "POST", "/api/v1/governance/bodies", { name: uniq("Tavolo cabina"), kind: "steering", chair_id: me.active_tenant!.member_id });
+  const body = await call<{ id: string }>(admin, "POST", "/api/v1/governance/bodies", {
+    name: uniq("Tavolo cabina"),
+    kind: "steering",
+    chair_id: me.active_tenant!.member_id,
+  });
   const title = uniq("Seduta cabina");
   const meeting = await call<{ id: string }>(admin, "POST", "/api/v1/governance/meetings", {
-    body_id: body.id, title, scheduled_at: new Date(Date.now() + 7 * 86_400_000).toISOString(), propose: false,
+    body_id: body.id,
+    title,
+    scheduled_at: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+    propose: false,
   });
   await call(admin, "POST", `/api/v1/governance/meetings/${meeting.id}/items`, { element: a.key });
   await call(admin, "POST", `/api/v1/governance/meetings/${meeting.id}/status`, { status: "held" });
-  await call(admin, "POST", `/api/v1/governance/meetings/${meeting.id}/items/${a.key}/decision`, { decision: "informational", note: "Presa d'atto in cabina." });
+  await call(admin, "POST", `/api/v1/governance/meetings/${meeting.id}/items/${a.key}/decision`, {
+    decision: "informational",
+    note: "Presa d'atto in cabina.",
+  });
   const pack = await call(admin, "GET", `/api/v1/portfolio/sedute/${meeting.id}/pacchetto`);
   expect(pack.items).toHaveLength(1);
   expect(pack.items[0]).toMatchObject({ key: a.key, outcome: "informational" });

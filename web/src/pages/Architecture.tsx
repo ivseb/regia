@@ -1,4 +1,4 @@
-import {useDebounced} from "../casaApi";
+import { useDebounced } from "../casaApi";
 import { Pages } from "../components/Pages";
 import { Quality } from "./ea/Coverage";
 import { EntitySelect, Select } from "../select";
@@ -44,7 +44,12 @@ export function Architecture({ tab: fromRoute }: { tab: Tab }) {
       <AreaTabs catalog={tab} />
       <div className="flex flex-col gap-8 px-4 md:px-7 py-6">
         {tab === "asset" && <Assets canWrite={canWrite} />}
-        {tab === "applicazioni" && <><Quality/><Applications canWrite={canWrite} /></>}
+        {tab === "applicazioni" && (
+          <>
+            <Quality />
+            <Applications canWrite={canWrite} />
+          </>
+        )}
         {tab === "team" && <Teams />}
       </div>
     </>
@@ -76,7 +81,13 @@ function Assets({ canWrite }: { canWrite: boolean }) {
         >
           <label className="flex min-w-0 flex-[1_1_280px] flex-col gap-1">
             <span className="label">{tr("governance.architecture.nuovo_asset_logico")}</span>
-            <input className="field" required value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("governance.architecture.es_area_riservata")} />
+            <input
+              className="field"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={tr("governance.architecture.es_area_riservata")}
+            />
           </label>
           <label className="flex w-40 flex-col gap-1">
             <span className="label">{tr("governance.compliance.tipo")}</span>
@@ -88,17 +99,39 @@ function Assets({ canWrite }: { canWrite: boolean }) {
               ))}
             </Select>
           </label>
-          <button className="btn btn-primary" disabled={create.isPending}>{tr("governance.compliance.aggiungi")}</button>
+          <button className="btn btn-primary" disabled={create.isPending}>
+            {tr("governance.compliance.aggiungi")}
+          </button>
         </form>
       )}
       <ErrorNote error={create.error ?? assets.error} />
-      {assets.data?.items.length === 0 && <p className="text-muted">{tr("governance.architecture.nessun_asset_logico_aggiungine_uno")}</p>}
-      {assets.data?.items.map((a) => <AssetBlock key={a.id} asset={a} canWrite={canWrite} />)}
+      {assets.data?.items.length === 0 && (
+        <p className="text-muted">{tr("governance.architecture.nessun_asset_logico_aggiungine_uno")}</p>
+      )}
+      {assets.data?.items.map((a) => (
+        <AssetBlock key={a.id} asset={a} canWrite={canWrite} />
+      ))}
     </>
   );
 }
 
-const KINDS: Record<string, string> = { get product() { return tr("governance.architecture.prodotto"); }, get service() { return tr("governance.architecture.servizio"); }, get channel() { return tr("governance.architecture.canale"); }, get capability() { return tr("governance.architecture.capacita"); }, get other() { return tr("governance.architecture.altro"); } };
+const KINDS: Record<string, string> = {
+  get product() {
+    return tr("governance.architecture.prodotto");
+  },
+  get service() {
+    return tr("governance.architecture.servizio");
+  },
+  get channel() {
+    return tr("governance.architecture.canale");
+  },
+  get capability() {
+    return tr("governance.architecture.capacita");
+  },
+  get other() {
+    return tr("governance.architecture.altro");
+  },
+};
 
 function AssetBlock({ asset, canWrite }: { asset: Asset; canWrite: boolean }) {
   const qc = useQueryClient();
@@ -127,7 +160,13 @@ function AssetBlock({ asset, canWrite }: { asset: Asset; canWrite: boolean }) {
           <span className="flex items-center gap-3 text-[12px] text-muted">
             <span className="font-mono">{asset.key}</span>
             {canWrite ? (
-              <Select aria-label={tr("governance.compliance.tipo")} className="field touch-44 !w-auto !py-0.5 text-[12px]" value={asset.kind} disabled={setKind.isPending} onChange={(e) => setKind.mutate(e.target.value)}>
+              <Select
+                aria-label={tr("governance.compliance.tipo")}
+                className="field touch-44 !w-auto !py-0.5 text-[12px]"
+                value={asset.kind}
+                disabled={setKind.isPending}
+                onChange={(e) => setKind.mutate(e.target.value)}
+              >
                 {Object.entries(KINDS).map(([k, v]) => (
                   <option key={k} value={k}>
                     {v}
@@ -139,40 +178,56 @@ function AssetBlock({ asset, canWrite }: { asset: Asset; canWrite: boolean }) {
             )}
             {asset.state !== "Attivo" && <span className="text-flag">{asset.state}</span>}
             {canWrite && !adding && (
-              <button className="text-accent underline" onClick={() => setAdding(true)}>{tr("governance.architecture.collega_applicazione")}</button>
+              <button className="text-accent underline" onClick={() => setAdding(true)}>
+                {tr("governance.architecture.collega_applicazione")}
+              </button>
             )}
           </span>
         }
       >
         {asset.name}
       </SectionTitle>
-      {asset.components.length === 0 && <p className="m-0 text-[12.5px] text-muted">{tr("governance.riskdetail.nessuna_applicazione_collegata")}</p>}
+      {asset.components.length === 0 && (
+        <p className="m-0 text-[12.5px] text-muted">{tr("governance.riskdetail.nessuna_applicazione_collegata")}</p>
+      )}
       {asset.components.length > 0 && (
         <div className="overflow-x-auto">
-        <table className="w-full border-collapse">
-          <tbody>
-            {asset.components.map((c) => (
-              <tr key={c.application_id} className="border-b border-hair">
-                <td className="w-32 py-1.5 pr-3 font-mono text-[12px] text-accent">
-                  <Link to="/e/$key" params={{ key: c.code ?? c.key }} className="no-underline">
-                    <CatalogId code={c.code} itemKey={c.key} />
-                  </Link>
-                </td>
-                <td className="px-3 py-1.5 font-medium">{c.name}</td>
-                <td className="px-3 py-1.5 text-[12.5px] text-muted">{c.relation === "uses" ? tr("governance.architecture.usa") : tr("governance.architecture.composto_da")}</td>
-                <td className="px-3 py-1.5">{c.team ?? <span className="text-flag">{tr("governance.vulnerabilities.senza_team")}</span>}</td>
-                <td className="px-3 py-1.5">
-                  <Criticality value={c.criticality} />
-                </td>
-                <td className="py-1.5 pl-3 text-right">
-                  {canWrite && (
-                    <button className="text-[12px] text-muted underline hover:text-danger" disabled={remove.isPending} onClick={() => remove.mutate(c.application_id)}>{tr("governance.riskui.scollega")}</button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          <table className="w-full border-collapse">
+            <tbody>
+              {asset.components.map((c) => (
+                <tr key={c.application_id} className="border-b border-hair">
+                  <td className="w-32 py-1.5 pr-3 font-mono text-[12px] text-accent">
+                    <Link to="/e/$key" params={{ key: c.code ?? c.key }} className="no-underline">
+                      <CatalogId code={c.code} itemKey={c.key} />
+                    </Link>
+                  </td>
+                  <td className="px-3 py-1.5 font-medium">{c.name}</td>
+                  <td className="px-3 py-1.5 text-[12.5px] text-muted">
+                    {c.relation === "uses"
+                      ? tr("governance.architecture.usa")
+                      : tr("governance.architecture.composto_da")}
+                  </td>
+                  <td className="px-3 py-1.5">
+                    {c.team ?? <span className="text-flag">{tr("governance.vulnerabilities.senza_team")}</span>}
+                  </td>
+                  <td className="px-3 py-1.5">
+                    <Criticality value={c.criticality} />
+                  </td>
+                  <td className="py-1.5 pl-3 text-right">
+                    {canWrite && (
+                      <button
+                        className="text-[12px] text-muted underline hover:text-danger"
+                        disabled={remove.isPending}
+                        onClick={() => remove.mutate(c.application_id)}
+                      >
+                        {tr("governance.riskui.scollega")}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
       {adding && (
@@ -183,13 +238,31 @@ function AssetBlock({ asset, canWrite }: { asset: Asset; canWrite: boolean }) {
             add.mutate();
           }}
         >
-          <EntitySelect kind="application" aria-label={tr("governance.requirements.applicazione")} className="field max-w-sm" required noneLabel={tr("governance.riskdetail.scegli_un_applicazione")} filter={(o) => !linked.has(o.value)} value={appId} onChange={setAppId} />
-          <Select aria-label={tr("governance.architecture.relazione")} className="field w-40" value={rel} onChange={(e) => setRel(e.target.value)}>
+          <EntitySelect
+            kind="application"
+            aria-label={tr("governance.requirements.applicazione")}
+            className="field max-w-sm"
+            required
+            noneLabel={tr("governance.riskdetail.scegli_un_applicazione")}
+            filter={(o) => !linked.has(o.value)}
+            value={appId}
+            onChange={setAppId}
+          />
+          <Select
+            aria-label={tr("governance.architecture.relazione")}
+            className="field w-40"
+            value={rel}
+            onChange={(e) => setRel(e.target.value)}
+          >
             <option value="composed_of">{tr("governance.architecture.composto_da")}</option>
             <option value="uses">{tr("governance.architecture.usa")}</option>
           </Select>
-          <button className="btn btn-primary" disabled={add.isPending}>{tr("governance.riskdetail.collega")}</button>
-          <button type="button" className="btn" onClick={() => setAdding(false)}>{tr("governance.compliance.chiudi")}</button>
+          <button className="btn btn-primary" disabled={add.isPending}>
+            {tr("governance.riskdetail.collega")}
+          </button>
+          <button type="button" className="btn" onClick={() => setAdding(false)}>
+            {tr("governance.compliance.chiudi")}
+          </button>
         </form>
       )}
       <ErrorNote error={add.error ?? remove.error ?? setKind.error} />
@@ -199,15 +272,26 @@ function AssetBlock({ asset, canWrite }: { asset: Asset; canWrite: boolean }) {
 
 function Applications({ canWrite }: { canWrite: boolean }) {
   const [search, setSearch] = useState("");
-  const [page,setPage]=useState(0);
-  const needle=useDebounced(search.trim(),200);
-  const apps = useQuery({ queryKey: ["applications",needle,"catalog",page], queryFn: () => api.applications(needle,page*25,25) });
+  const [page, setPage] = useState(0);
+  const needle = useDebounced(search.trim(), 200);
+  const apps = useQuery({
+    queryKey: ["applications", needle, "catalog", page],
+    queryFn: () => api.applications(needle, page * 25, 25),
+  });
   return (
     <>
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex min-w-0 flex-[1_1_280px] flex-col gap-1">
           <span className="label">{tr("governance.risks.cerca")}</span>
-          <input className="field" value={search} onChange={(e) => {setPage(0);setSearch(e.target.value)}} placeholder={tr("governance.architecture.nome_codice_o_chiave")} />
+          <input
+            className="field"
+            value={search}
+            onChange={(e) => {
+              setPage(0);
+              setSearch(e.target.value);
+            }}
+            placeholder={tr("governance.architecture.nome_codice_o_chiave")}
+          />
         </label>
       </div>
       {canWrite && (
@@ -217,18 +301,32 @@ function Applications({ canWrite }: { canWrite: boolean }) {
         </div>
       )}
       <ErrorNote error={apps.error} />
-      <Pages page={page} change={setPage} busy={apps.isFetching} more={!!apps.data?.more}/>
+      <Pages page={page} change={setPage} busy={apps.isFetching} more={!!apps.data?.more} />
       <div className="@container/catalogo min-w-0 overflow-x-auto">
         <table className="tab-schede ux-catalog">
           <thead>
             <tr className="label h-9 text-left">
-              <th scope="col" className="border-b-2 border-rule pr-3">{tr("governance.architecture.codice")}</th>
-              <th scope="col" className="border-b-2 border-rule px-3">{tr("governance.requirements.applicazione")}</th>
-              <th scope="col" className="border-b-2 border-rule px-3">{tr("governance.architecture.team_owner")}</th>
-              <th scope="col" className="border-b-2 border-rule px-3">{tr("governance.riskdetail.criticita")}</th>
-              <th scope="col" className="border-b-2 border-rule px-3">{tr("governance.architecture.dati")}</th>
-              <th scope="col" className="border-b-2 border-rule px-3">{tr("governance.devsecops.asset")}</th>
-              <th scope="col" className="border-b-2 border-rule pl-3">{tr("governance.risks.fase")}</th>
+              <th scope="col" className="border-b-2 border-rule pr-3">
+                {tr("governance.architecture.codice")}
+              </th>
+              <th scope="col" className="border-b-2 border-rule px-3">
+                {tr("governance.requirements.applicazione")}
+              </th>
+              <th scope="col" className="border-b-2 border-rule px-3">
+                {tr("governance.architecture.team_owner")}
+              </th>
+              <th scope="col" className="border-b-2 border-rule px-3">
+                {tr("governance.riskdetail.criticita")}
+              </th>
+              <th scope="col" className="border-b-2 border-rule px-3">
+                {tr("governance.architecture.dati")}
+              </th>
+              <th scope="col" className="border-b-2 border-rule px-3">
+                {tr("governance.devsecops.asset")}
+              </th>
+              <th scope="col" className="border-b-2 border-rule pl-3">
+                {tr("governance.risks.fase")}
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -238,23 +336,47 @@ function Applications({ canWrite }: { canWrite: boolean }) {
                   <CatalogId code={a.code} itemKey={a.key} />
                 </td>
                 <td data-l={tr("governance.requirements.applicazione")} className="px-3 py-2">
-                  <Link to="/e/$key" params={{ key: a.key }} className="touch-44 inline-flex items-center font-semibold text-accent no-underline hover:underline">
+                  <Link
+                    to="/e/$key"
+                    params={{ key: a.key }}
+                    className="touch-44 inline-flex items-center font-semibold text-accent no-underline hover:underline"
+                  >
                     {a.name}
                   </Link>{" "}
                   <EtichettaTerzeParti origin={a.origin} />
                 </td>
-                <td data-l={tr("governance.architecture.team_owner")} className="px-3 py-2">{a.team ?? <span className="text-flag">{tr("governance.vulnerabilities.senza_team")}</span>}</td>
+                <td data-l={tr("governance.architecture.team_owner")} className="px-3 py-2">
+                  {a.team ?? <span className="text-flag">{tr("governance.vulnerabilities.senza_team")}</span>}
+                </td>
                 <td data-l={tr("governance.riskdetail.criticita")} className="px-3 py-2">
                   <Criticality value={a.criticality} critical={a.supports_critical_function} wrap />
                 </td>
-                <td data-l={tr("governance.architecture.dati")} className="corta px-3 py-2">{a.data_classification ? dataText(a) : "—"}</td>
-                <td data-l={tr("governance.devsecops.asset")} className="px-3 py-2 text-[12.5px]">{a.assets.join(", ") || "—"}</td>
-                <td data-l={tr("governance.risks.fase")} className="py-2 pl-3 text-[12.5px] whitespace-nowrap">{a.joined_into ? <span className="text-muted">{tr("applicazione.prodotto.riunita_breve", { title: a.joined_into_title ?? a.joined_into })}</span> : a.state}</td>
+                <td data-l={tr("governance.architecture.dati")} className="corta px-3 py-2">
+                  {a.data_classification ? dataText(a) : "—"}
+                </td>
+                <td data-l={tr("governance.devsecops.asset")} className="px-3 py-2 text-[12.5px]">
+                  {a.assets.join(", ") || "—"}
+                </td>
+                <td data-l={tr("governance.risks.fase")} className="py-2 pl-3 text-[12.5px] whitespace-nowrap">
+                  {a.joined_into ? (
+                    <span className="text-muted">
+                      {tr("applicazione.prodotto.riunita_breve", { title: a.joined_into_title ?? a.joined_into })}
+                    </span>
+                  ) : (
+                    a.state
+                  )}
+                </td>
               </tr>
             ))}
             {apps.data?.items.length === 0 && (
               <tr>
-                <td colSpan={7} className="py-8 text-muted">{tr("governance.architecture.nessuna_applicazione")}{search ? tr("governance.architecture.corrisponde_alla_ricerca") : tr("governance.architecture.importa_il_catalogo_da_csv")}.</td>
+                <td colSpan={7} className="py-8 text-muted">
+                  {tr("governance.architecture.nessuna_applicazione")}
+                  {search
+                    ? tr("governance.architecture.corrisponde_alla_ricerca")
+                    : tr("governance.architecture.importa_il_catalogo_da_csv")}
+                  .
+                </td>
               </tr>
             )}
           </tbody>
@@ -270,7 +392,15 @@ function NewApplication() {
   const tn = useTypeNames();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ name: "", code: "", criticality: "", team_id: "", critical: false, data: "", origin: "internal" });
+  const [f, setF] = useState({
+    name: "",
+    code: "",
+    criticality: "",
+    team_id: "",
+    critical: false,
+    data: "",
+    origin: "internal",
+  });
   const create = useInvioUnico({
     mutationFn: () =>
       api.createApplication({
@@ -312,7 +442,13 @@ function NewApplication() {
       </label>
       <label className="flex w-40 flex-col gap-1">
         <span className="label">{tr("governance.architecture.team_owner")}</span>
-        <EntitySelect kind="team" noneLabel="—" className="field" value={f.team_id} onChange={(v) => setF({ ...f, team_id: v })} />
+        <EntitySelect
+          kind="team"
+          noneLabel="—"
+          className="field"
+          value={f.team_id}
+          onChange={(v) => setF({ ...f, team_id: v })}
+        />
       </label>
       <label className="flex w-44 flex-col gap-1">
         <span className="label">{tr("applicazione.origin")}</span>
@@ -338,16 +474,26 @@ function NewApplication() {
       </div>
       <label className="flex items-center gap-2 pb-2">
         <input type="checkbox" checked={f.critical} onChange={(e) => setF({ ...f, critical: e.target.checked })} />
-        <span>{norme.dora ? tr("governance.architecture.funzione_critica_dora") : tr("shell.ritocchi.funzioneCritica")}</span>
+        <span>
+          {norme.dora ? tr("governance.architecture.funzione_critica_dora") : tr("shell.ritocchi.funzioneCritica")}
+        </span>
       </label>
-      <button className="btn btn-primary" disabled={create.isPending}>{tr("governance.architecture.crea")}</button>
-      <button type="button" className="btn" onClick={() => setOpen(false)}>{tr("governance.compliance.annulla")}</button>
+      <button className="btn btn-primary" disabled={create.isPending}>
+        {tr("governance.architecture.crea")}
+      </button>
+      <button type="button" className="btn" onClick={() => setOpen(false)}>
+        {tr("governance.compliance.annulla")}
+      </button>
       <div className="basis-full">
         <ErrorNote error={create.error} />
       </div>
       {/* Con l'AI accesa: applicazioni simili che potrebbero essere la stessa (seguito dell'ondata 3). */}
       <div className="flex min-w-0 basis-full flex-col">
-        <CreateAssistant type="application" title={f.name} description={f.data && dataText({ data_classification: f.data })} />
+        <CreateAssistant
+          type="application"
+          title={f.name}
+          description={f.data && dataText({ data_classification: f.data })}
+        />
       </div>
     </form>
   );
@@ -388,41 +534,73 @@ function ImportCSV() {
             run.mutate({ text, dry: true });
           }}
         />
-        <button className="btn" onClick={() => file.current?.click()} disabled={run.isPending}>{tr("governance.architecture.importa_da_csv")}</button>
+        <button className="btn" onClick={() => file.current?.click()} disabled={run.isPending}>
+          {tr("governance.architecture.importa_da_csv")}
+        </button>
         <details className="text-[12.5px] text-muted">
           <summary className="cursor-pointer py-2">{tr("ux.csv")}</summary>
-          <Trans k="governance.architecture.colonne_asset_prova" slots={{ cols: /* i18n-ok: nomi delle colonne del file */ <code className="font-mono">codice; nome; criticita; funzione_critica; classificazione_dati; team; asset</code> }} />
+          <Trans
+            k="governance.architecture.colonne_asset_prova"
+            slots={{
+              cols: (
+                /* i18n-ok: nomi delle colonne del file */ <code className="font-mono">
+                  codice; nome; criticita; funzione_critica; classificazione_dati; team; asset
+                </code>
+              ),
+            }}
+          />
         </details>
       </div>
       {report && (
         <div className="flex flex-col gap-2 border-l-2 border-accent pl-4">
           <p className="m-0">
             {report.dry_run ? tr("governance.architecture.prova") : tr("governance.architecture.importate")}
-            <Trans k="governance.architecture.nuove_aggiornate" slots={{ created: <span className="font-semibold">{report.created}</span>, updated: <span className="font-semibold">{report.updated}</span> }} />
+            <Trans
+              k="governance.architecture.nuove_aggiornate"
+              slots={{
+                created: <span className="font-semibold">{report.created}</span>,
+                updated: <span className="font-semibold">{report.updated}</span>,
+              }}
+            />
             {report.errors > 0 && (
               <>
-                , <span className="font-semibold text-danger">{tr("governance.architecture.righe_con_errori", { count: report.errors })}</span>
+                ,{" "}
+                <span className="font-semibold text-danger">
+                  {tr("governance.architecture.righe_con_errori", { count: report.errors })}
+                </span>
               </>
             )}
-            {report.teams_created.length > 0 && tr("governance.architecture.team_nuovi", { p: report.teams_created.join(", ") })}
-            {report.assets_created.length > 0 && tr("governance.architecture.asset_nuovi", { p: report.assets_created.join(", ") })}.
+            {report.teams_created.length > 0 &&
+              tr("governance.architecture.team_nuovi", { p: report.teams_created.join(", ") })}
+            {report.assets_created.length > 0 &&
+              tr("governance.architecture.asset_nuovi", { p: report.assets_created.join(", ") })}
+            .
           </p>
           {report.rows
             .filter((r) => r.outcome === "error")
             .map((r) => (
-              <p key={r.line} className="m-0 text-[12.5px] text-danger">{tr("governance.architecture.riga", { line: r.line })}{" "}{r.name && `(${r.name})`}: {r.message}
+              <p key={r.line} className="m-0 text-[12.5px] text-danger">
+                {tr("governance.architecture.riga", { line: r.line })} {r.name && `(${r.name})`}: {r.message}
               </p>
             ))}
           {report.dry_run && csv && (
             <div className="flex gap-2">
-              <button className="btn btn-primary" disabled={run.isPending || report.created + report.updated === 0} onClick={() => run.mutate({ text: csv, dry: false })}>{tr("governance.architecture.conferma_l_import")}</button>
+              <button
+                className="btn btn-primary"
+                disabled={run.isPending || report.created + report.updated === 0}
+                onClick={() => run.mutate({ text: csv, dry: false })}
+              >
+                {tr("governance.architecture.conferma_l_import")}
+              </button>
               <button
                 className="btn"
                 onClick={() => {
                   setCsv(null);
                   setReport(null);
                 }}
-              >{tr("governance.compliance.annulla")}</button>
+              >
+                {tr("governance.compliance.annulla")}
+              </button>
             </div>
           )}
         </div>
@@ -443,13 +621,25 @@ function TeamSpaceCell({ teamId, canWrite }: { teamId: string; canWrite: boolean
   const sp = spaces.data?.items.find((s) => s.team_id === teamId);
   if (sp)
     return (
-      <Link to="/delivery/board" search={{ spazio: sp.key }} className="font-mono text-[12px] text-accent no-underline hover:underline">{tr("governance.architecture.board", { key: sp.key })}</Link>
+      <Link
+        to="/delivery/board"
+        search={{ spazio: sp.key }}
+        className="font-mono text-[12px] text-accent no-underline hover:underline"
+      >
+        {tr("governance.architecture.board", { key: sp.key })}
+      </Link>
     );
   const proposed = spaces.data?.teams_without_space.find((t) => t.id === teamId)?.proposed_key;
   if (!proposed) return null;
   return canWrite ? (
     <span className="flex flex-col gap-0.5">
-      <button className="btn self-start py-0.5 text-[12.5px]" disabled={create.isPending} onClick={() => create.mutate(proposed)}>{tr("governance.architecture.crea_lo_spazio", { proposed })}</button>
+      <button
+        className="btn self-start py-0.5 text-[12.5px]"
+        disabled={create.isPending}
+        onClick={() => create.mutate(proposed)}
+      >
+        {tr("governance.architecture.crea_lo_spazio", { proposed })}
+      </button>
       {create.error && <span className="text-[12px] text-danger">{create.error.message}</span>}
     </span>
   ) : (
@@ -467,57 +657,71 @@ function Teams() {
       <p className="m-0 max-w-3xl text-muted">{tr("governance.architecture.il_referente_del_team_diventa")}</p>
       <p className="m-0 flex max-w-3xl flex-wrap items-center gap-3">
         <span>{tr("governance.architecture.team_si_gestiscono_in_tempo")}</span>
-        <Link to="/tempo/team" className="btn no-underline">{tr("governance.architecture.gestisci_i_team")}</Link>
+        <Link to="/tempo/team" className="btn no-underline">
+          {tr("governance.architecture.gestisci_i_team")}
+        </Link>
       </p>
       <ErrorNote error={teams.error} />
       <div className="overflow-x-auto">
-      <table className="w-full max-w-3xl border-collapse">
-        <thead>
-          <tr className="label h-9 text-left">
-            <th scope="col" className="border-b-2 border-rule pr-3">{tr("governance.requirements.team")}</th>
-            <th scope="col" className="border-b-2 border-rule px-3">{tr("governance.riskdetail.referente")}</th>
-            <th scope="col" className="border-b-2 border-rule px-3 text-right">{tr("governance.architecture.capacita_gg_sett")}</th>
-            <th scope="col" className="border-b-2 border-rule pl-3 text-right">{tr("governance.compliance.applicazioni")}</th>
-            <th scope="col" className="border-b-2 border-rule pl-3">{tr("governance.architecture.spazio_di_delivery")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {teams.data?.items.map((t) => (
-            <Fragment key={t.id}>
-            <tr className="border-b border-hair">
-              <td className="py-2 pr-3 font-medium">
-                {t.name}
-                <button
-                  type="button"
-                  aria-expanded={delivery === t.id}
-                  className="ml-3 bg-transparent p-0 text-[12px] font-normal text-accent underline"
-                  onClick={() => setDelivery(delivery === t.id ? null : t.id)}
-                >{tr("governance.architecture.consegna")}</button>
-              </td>
-              <td className="px-3 py-1.5">
-                {t.lead ?? <span className="text-flag">{tr("governance.devsecops.nessuno")}</span>}
-              </td>
-              <td className="px-3 py-1.5 text-right">
-                <span className="font-mono text-[12px]">{t.capacity_days_week ?? 5}</span>
-              </td>
-              <td className="py-2 pl-3 text-right font-mono text-[12px]">{t.applications}</td>
-              <td className="py-1.5 pl-3">
-                <TeamSpaceCell teamId={t.id} canWrite={false} />
-              </td>
+        <table className="w-full max-w-3xl border-collapse">
+          <thead>
+            <tr className="label h-9 text-left">
+              <th scope="col" className="border-b-2 border-rule pr-3">
+                {tr("governance.requirements.team")}
+              </th>
+              <th scope="col" className="border-b-2 border-rule px-3">
+                {tr("governance.riskdetail.referente")}
+              </th>
+              <th scope="col" className="border-b-2 border-rule px-3 text-right">
+                {tr("governance.architecture.capacita_gg_sett")}
+              </th>
+              <th scope="col" className="border-b-2 border-rule pl-3 text-right">
+                {tr("governance.compliance.applicazioni")}
+              </th>
+              <th scope="col" className="border-b-2 border-rule pl-3">
+                {tr("governance.architecture.spazio_di_delivery")}
+              </th>
             </tr>
-            {delivery === t.id && (
-              <tr className="border-b border-hair">
-                <td colSpan={5} className="py-3">
-                  <Suspense fallback={<Loading className="m-0 text-muted" />}>
-                    <DoraCard scope="team" subject={t.id} />
-                  </Suspense>
-                </td>
-              </tr>
-            )}
-            </Fragment>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {teams.data?.items.map((t) => (
+              <Fragment key={t.id}>
+                <tr className="border-b border-hair">
+                  <td className="py-2 pr-3 font-medium">
+                    {t.name}
+                    <button
+                      type="button"
+                      aria-expanded={delivery === t.id}
+                      className="ml-3 bg-transparent p-0 text-[12px] font-normal text-accent underline"
+                      onClick={() => setDelivery(delivery === t.id ? null : t.id)}
+                    >
+                      {tr("governance.architecture.consegna")}
+                    </button>
+                  </td>
+                  <td className="px-3 py-1.5">
+                    {t.lead ?? <span className="text-flag">{tr("governance.devsecops.nessuno")}</span>}
+                  </td>
+                  <td className="px-3 py-1.5 text-right">
+                    <span className="font-mono text-[12px]">{t.capacity_days_week ?? 5}</span>
+                  </td>
+                  <td className="py-2 pl-3 text-right font-mono text-[12px]">{t.applications}</td>
+                  <td className="py-1.5 pl-3">
+                    <TeamSpaceCell teamId={t.id} canWrite={false} />
+                  </td>
+                </tr>
+                {delivery === t.id && (
+                  <tr className="border-b border-hair">
+                    <td colSpan={5} className="py-3">
+                      <Suspense fallback={<Loading className="m-0 text-muted" />}>
+                        <DoraCard scope="team" subject={t.id} />
+                      </Suspense>
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
       </div>
     </>
   );
