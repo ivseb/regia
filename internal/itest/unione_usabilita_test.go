@@ -14,7 +14,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Correzioni di usabilità dopo l'unione:
+// Correzioni dopo l'unione:
 //   - la richiesta ferma per il budget compare in «Da fare» con il motivo e il rimedio; chi non apre la
 //     finanza chiede il budget e la finanza lo trova nel suo «Da fare»;
 //   - la stessa persona non decide due passi dello stesso iter (nemmeno da sostituto), e chi ha
@@ -144,7 +144,7 @@ func TestAvvioDaFareConConferma(t *testing.T) {
 	}
 	u["admin"].do("PUT", "/api/v1/elements/"+id+"/stakeholders/project_manager", map[string]any{"reason": "prova", "member_id": u["pm"].member}, http.StatusOK)
 	e.setUpProject("pm", id)
-	// Con il progetto già impostato, la richiesta in «Da fare» rimanda al progetto (P10): l'avvio si fa lì.
+	// Con il progetto già impostato, la richiesta in «Da fare» rimanda al progetto: l'avvio si fa lì.
 	if it := e.find("pm", "requests", id); it == nil || it["kind"] != "project_follow" {
 		t.Fatalf("la richiesta col progetto rimanda al progetto: %v", it)
 	}
@@ -153,8 +153,8 @@ func TestAvvioDaFareConConferma(t *testing.T) {
 	e.move("pm", id, "In esecuzione", "")
 }
 
-// Punto 2: chi ha deciso un passo (anche da sostituto) o ha chiesto l'approvazione non decide un altro
-// passo della stessa richiesta; decide il sostituto di chi resta. Il sostituto nello stesso iter è segnalato.
+// Chi ha deciso un passo (anche da sostituto) o ha chiesto l'approvazione non decide un altro
+// passo della stessa richiesta, nemmeno tramite il suo sostituto. Il sostituto nello stesso iter è segnalato.
 func TestSeparazioneDeiPassi(t *testing.T) {
 	e := newDafareEnv(t)
 	u := e.users
@@ -233,14 +233,21 @@ func TestSeparazioneDeiPassi(t *testing.T) {
 		t.Fatalf("chi ha chiesto decide: %v", s)
 	}
 
-	// La decisione resta al sostituto di Anna.
+	// Il sostituto di Anna non decide al suo posto: Anna è esclusa, e lo è anche chi agisce per lei.
 	anna.do("POST", "/api/v1/me/delegations", map[string]any{"to_member_id": lead.member, "scope": "approvals", "from": today, "to": tomorrow}, http.StatusCreated)
-	if !inbox(lead) {
-		t.Fatal("il secondo passo non arriva al sostituto di Anna")
+	if inbox(lead) {
+		t.Fatal("il secondo passo è nella casella del sostituto di chi ha deciso il primo")
 	}
+	if s := steps(lead)[1]; s["can_decide"] != false {
+		t.Fatalf("secondo passo per il sostituto di Anna: %v", s)
+	}
+	lead.do("POST", "/api/v1/approvals/steps/"+s2["id"].(string)+"/decision", map[string]any{"decision": "approved"}, http.StatusForbidden)
+
+	// Riassegnato a lui, decide in nome proprio.
+	u["admin"].do("POST", "/api/v1/approvals/steps/"+s2["id"].(string)+"/reassign", map[string]any{"member_id": lead.member, "reason": "Anna ha deciso il primo passo"}, http.StatusNoContent)
 	s2 = steps(lead)[1]
-	if s2["can_decide"] != true || s2["on_behalf_of"] != "Anna" {
-		t.Fatalf("secondo passo per il sostituto di Anna: %v", s2)
+	if s2["can_decide"] != true || s2["on_behalf_of"] != nil {
+		t.Fatalf("secondo passo riassegnato al sostituto di Anna: %v", s2)
 	}
 	lead.do("POST", "/api/v1/approvals/steps/"+s2["id"].(string)+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
 	if s := u["admin"].do("GET", "/api/v1/elements/"+id, nil, http.StatusOK)["element"].(map[string]any)["state"]; s != "Pianificazione" {

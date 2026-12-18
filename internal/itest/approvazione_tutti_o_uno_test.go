@@ -23,7 +23,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// K1 e K9 della valutazione di usabilità: «devono firmare tutti» / «ne basta uno» su ogni passo, un gruppo
+// «Devono firmare tutti» / «ne basta uno» su ogni passo, un gruppo
 // come approvatore, l'avviso di «Chi approva» per un passo che nessuno può fare e il messaggio dell'invio
 // che dice dove si rimedia.
 func TestApprovazioneTuttiOUno(t *testing.T) {
@@ -139,7 +139,7 @@ func TestApprovazioneTuttiOUno(t *testing.T) {
 		return nil
 	}
 
-	// --- K1: «tutti» (la scelta iniziale e quella dei passi già esistenti) --------------------
+	// --- «tutti» (la scelta iniziale e quella dei passi già esistenti) --------------------
 	if det := admin.do("GET", polURL, nil, http.StatusOK); obj(list(obj(list(obj(det["rules"])["rules"])[0])["steps"])[1])["mode"] != "all" {
 		t.Fatalf("la politica dei documenti non dice «tutti»: %v", det["rules"])
 	}
@@ -184,7 +184,7 @@ func TestApprovazioneTuttiOUno(t *testing.T) {
 		t.Fatalf("una richiesta aperta prima della scelta si chiude con una firma: «%s»", s)
 	}
 
-	// --- K9: gruppo come approvatore -----------------------------------------------------------
+	// --- Gruppo come approvatore -----------------------------------------------------------
 	var gid, gEmpty string
 	inTen(func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, `insert into groups (tenant_id, id, name) values (app_tenant(), gen_random_uuid(), 'Ufficio progetti') returning id::text`).Scan(&gid); err != nil {
@@ -259,7 +259,7 @@ func TestApprovazioneTuttiOUno(t *testing.T) {
 		t.Fatalf("il membro del gruppo ha deciso ma il documento è «%s»", s)
 	}
 
-	// --- K9: il messaggio dell'invio dice dove si rimedia ---------------------------------------
+	// --- Il messaggio dell'invio dice dove si rimedia ---------------------------------------
 	inTen(func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `insert into stakeholder_roles (tenant_id, id, key, name) values (app_tenant(), gen_random_uuid(), 'pmo_k9', 'PMO')`)
 		return err
@@ -330,6 +330,34 @@ func TestApprovazioneTuttiOUno(t *testing.T) {
 	decide(seconda, stp, http.StatusNoContent)
 	if s := state(key); s != "Approvata" {
 		t.Fatalf("dopo la firma della titolare il documento è «%s»", s)
+	}
+
+	// Il sostituto di chi è escluso non decide al suo posto: l'autore, titolare anche del ruolo che approva, non
+	// si fa approvare il documento da una persona a cui ha delegato.
+	if _, err := tenant.AddMember(ctx, d, tenant.MemberInput{TenantSlug: slug, Email: "sostituto@" + slug + ".test",
+		Name: "Sostituto", Password: testPassword, Roles: []string{"viewer"}}); err != nil {
+		t.Fatal(err)
+	}
+	sostituto := in("Sostituto")
+	inTen(func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `insert into delegations (tenant_id, from_member_id, to_member_id, valid_from, valid_to)
+			values (app_tenant(),$1,$2,now()-interval '1 day',now()+interval '1 day')`, autore.member, sostituto.member)
+		return err
+	})
+	saveSteps([]any{steps[0], map[string]any{"mode": "any", "approvers": []any{map[string]any{"role": knowledge.RoleApprover}}}})
+	pg = autore.do("POST", "/api/v1/kb/spaces/DOC/pages", map[string]any{"title": "Procedura delegata"}, http.StatusCreated)["page"].(map[string]any)
+	key = pg["key"].(string)
+	autore.do("PUT", "/api/v1/kb/pages/"+key+"/control", map[string]any{"controlled": true, "review_months": 12,
+		"reviewers": []string{revisore.member}, "approvers": []string{autore.member, prima.member}}, http.StatusOK)
+	autore.do("POST", "/api/v1/elements/"+pg["id"].(string)+"/transitions", map[string]any{"to": "In revisione"}, http.StatusOK)
+	decide(revisore, stepFor(revisore, key), http.StatusNoContent)
+	stp = stepFor(prima, key)
+	if r := sostituto.doRaw("POST", "/api/v1/approvals/steps/"+stp+"/decision", map[string]any{"decision": "approved"}); r.status != http.StatusForbidden {
+		t.Fatalf("il sostituto del richiedente approva al suo posto: %d %s", r.status, r.body)
+	}
+	decide(prima, stp, http.StatusNoContent)
+	if s := state(key); s != "Approvata" {
+		t.Fatalf("con la firma di chi non è escluso il documento è «%s»: %v", s, activeStep(key))
 	}
 	saveSteps([]any{map[string]any{"mode": "any", "approvers": []any{map[string]any{"role": knowledge.RoleReviewer}, map[string]any{"role": knowledge.RoleApprover}}}})
 	eid, _ = newDocWith(false)

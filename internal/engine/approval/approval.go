@@ -571,9 +571,9 @@ const candidatesSQL = `
 
 // Separazione dei passi (verifica di usabilità): chi ha chiesto l'approvazione, o ne ha già deciso un
 // passo, non decide un altro passo della stessa richiesta, nemmeno da sostituto o tramite il gruppo; la
-// decisione resta agli altri del passo o a un sostituto (anche il suo: è un'altra persona). Succedeva
-// per esempio con un sostituto che è anche il passo successivo. Le decisioni registrate in seduta sono
-// dell'organo e non contano.
+// decisione resta agli altri del passo o al sostituto di uno di loro. Il sostituto di chi è escluso non
+// decide al suo posto: altrimenti chi chiede l'approvazione se la farebbe dare da una persona scelta da lui.
+// Le decisioni registrate in seduta sono dell'organo e non contano.
 const (
 	ExcludedContributor = "contributor" // partecipa al lavoro sottoposto a verifica
 	ExcludedRequested   = "requested"   // ha chiesto l'approvazione
@@ -678,7 +678,39 @@ func mayDecideWhy(ctx context.Context, tx pgx.Tx, stepID, memberID string) (bool
 	if err != nil || why != "" {
 		return false, nil, why, err
 	}
-	return true, from, "", nil
+	if from != nil {
+		// Da sostituto: vale l'esclusione di chi ha delegato. Fra più deleganti si sceglie uno non escluso.
+		froms, err := delegatorsFor(ctx, tx, stepID, memberID)
+		if err != nil {
+			return false, nil, "", err
+		}
+		first := ""
+		for _, f := range froms {
+			w, err := excludedWhy(ctx, tx, stepID, f)
+			if err != nil {
+				return false, nil, "", err
+			}
+			if w == "" {
+				return true, &f, "", nil
+			}
+			if first == "" {
+				first = w
+			}
+		}
+		return false, nil, first, nil
+	}
+	return true, nil, "", nil
+}
+
+// delegatorsFor: chi, tra quelli che possono decidere il passo, ha delegato oggi le approvazioni al membro.
+func delegatorsFor(ctx context.Context, tx pgx.Tx, stepID, memberID string) ([]string, error) {
+	rows, err := tx.Query(ctx, `select distinct d.from_member_id::text from delegations d
+		where d.to_member_id = $2 and d.scope in ('approvals', 'all') and now() between d.valid_from and d.valid_to
+		  and d.from_member_id in (`+candidatesSQL+`) order by 1`, stepID, memberID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
 // mayDecideRaw: l'attore è tra i candidati, oppure ha una delega valida da uno di loro. Non guarda la

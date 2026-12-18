@@ -2,6 +2,10 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 18 dicembre 2026 · Approvazioni più rigorose
+
+Il sostituto di chi è escluso da un passo non lo decide al suo posto. Sono esclusi chi ha chiesto l'approvazione, chi ha preparato il lavoro da approvare e chi ha deciso un altro passo della stessa richiesta. Il passo lo decidono gli altri del passo o i loro sostituti; se non c'è nessun altro, chi amministra l'organizzazione lo riassegna. Nei passi dove devono firmare tutti, ogni persona firma una volta sola: chi ha già firmato non firma di nuovo come sostituto di un'altra.
+
 ## 15 dicembre 2026 · Adozione per gruppo, vulnerabilità e accessi
 
 Puoi personalizzare la navigazione da **Persone e accessi → Gruppi**. Il pilota CVE e il recupero dei dati si gestiscono da **DevSecOps → Vulnerabilità → Prepara**. **Collegamenti delle pipeline** genera una prova per uno o più servizi. Puoi assegnare il censimento di un servizio anche prima di associarlo a un’applicazione. Leggi la [guida al pilota](adozione-cve.md).
