@@ -141,7 +141,7 @@ func (s *Service) SetRequirementLinks(ctx context.Context, tx pgx.Tx, actor engi
 			return nil, err
 		}
 	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "grc", "riferimenti_normativi", refs, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "grc", "regulatory_references", refs, nil); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "grc.requirement_links.set", "requirement", el.ID, map[string]any{"refs": refs}); err != nil {

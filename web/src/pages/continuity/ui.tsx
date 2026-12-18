@@ -22,7 +22,7 @@ import {
   type Issue,
 } from "../../continuityApi";
 
-export type ContinuityView = "panoramica" | "bia" | "test";
+export type ContinuityView = "overview" | "bia" | "test";
 
 /** Sotto-navigazione della scheda Continuità: panoramica, BIA, piano dei test. */
 export function ContinuityNav({ active }: { active: ContinuityView }) {
@@ -33,8 +33,8 @@ export function ContinuityNav({ active }: { active: ContinuityView }) {
     <nav aria-label={t("continuity.nav.label")} className="flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
       <Link
         to="/architecture/continuity"
-        className={cls(active === "panoramica")}
-        aria-current={active === "panoramica" ? "page" : undefined}
+        className={cls(active === "overview")}
+        aria-current={active === "overview" ? "page" : undefined}
       >
         {t("continuity.nav.overview")}
       </Link>

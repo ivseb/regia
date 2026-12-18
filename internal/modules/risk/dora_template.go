@@ -192,13 +192,13 @@ func ddhhmm(minutes int) string {
 
 // doraCriteria traduce i criteri dello schema di partenza nelle scelte del campo 2.5.
 var doraCriteria = map[string]string{
-	"servizi_critici": "critical services affected",
-	"perdita_dati":    "data losses",
-	"clienti":         "clients, financial counterparts and transactions affected",
-	"durata":          "duration and service downtime",
-	"diffusione":      "geographical spread",
-	"economico":       "economic impact",
-	"reputazione":     "reputational impact",
+	"critical_services":   "critical services affected",
+	"data_losses":         "data losses",
+	"clients":             "clients, financial counterparts and transactions affected",
+	"duration":            "duration and service downtime",
+	"geographical_spread": "geographical spread",
+	"economic_impact":     "economic impact",
+	"reputational_impact": "reputational impact",
 }
 
 // PrefillDora prepara il modello della notifica con i dati dell'incidente (incident.manage).
@@ -350,7 +350,7 @@ func (s *Service) PrefillDora(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	if len(critical) > 0 {
 		set("3.22", strings.Join(critical, "; "), "applicazioni impattate con funzione critica")
-	} else if met("servizi_critici") {
+	} else if met("critical_services") {
 		guess("3.22", "servizi critici colpiti (da indicare)", "criterio «servizi critici» soddisfatto")
 	}
 	guess("3.28", strings.Join(comps, "; "), "applicazioni e asset impattati")
@@ -373,7 +373,7 @@ func (s *Service) PrefillDora(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	set("4.8", fmtUTC(iv.ResolvedAt), "risoluzione registrata nell'incidente")
 	if dora != nil {
-		if met("economico") {
+		if met("economic_impact") {
 			set("4.12", "soglia superata", "criterio «impatto economico» soddisfatto")
 		} else {
 			guess("4.12", "soglia non superata", "criterio «impatto economico» non soddisfatto")

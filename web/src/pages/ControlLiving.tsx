@@ -83,7 +83,7 @@ function FactLink({ k, children }: { k: string; children: React.ReactNode }) {
         {children}
       </Link>
     );
-  if (k.startsWith("gate_") || k.startsWith("rilasci_"))
+  if (k.startsWith("gates_") || k.startsWith("releases_"))
     return (
       <Link to="/devsecops" className={cls}>
         {children}

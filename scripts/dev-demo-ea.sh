@@ -36,17 +36,17 @@ cat > $T/ea.json <<'JSON'
     {"code": "CAP-ICT", "name": "Gestione dei fornitori ICT", "parent": "CAP-ACQ", "criticality": "alta", "applications": ["FORN"], "assets": ["Portale fornitori"]}
   ],
   "dependencies": [
-    {"source": "WEB-AR", "target": "API-CLI", "type": "calls_api", "attrs": {"protocol": "REST", "criticality": "high", "data": "anagrafica, rapporti e contratti", "classification": "personali"}},
-    {"source": "APP-MOB", "target": "API-CLI", "type": "calls_api", "attrs": {"protocol": "REST", "criticality": "high", "data": "anagrafica, rapporti e contratti", "classification": "personali"}},
-    {"source": "WEB-AR", "target": "IAM", "type": "uses_app", "attrs": {"protocol": "OIDC", "criticality": "critical", "data": "identità e sessioni", "classification": "riservati"}},
-    {"source": "APP-MOB", "target": "IAM", "type": "uses_app", "attrs": {"protocol": "OIDC", "criticality": "critical", "data": "identità e sessioni", "classification": "riservati"}},
-    {"source": "FORN", "target": "IAM", "type": "uses_app", "attrs": {"protocol": "OIDC", "criticality": "medium", "data": "identità dei fornitori", "classification": "interni"}},
-    {"source": "API-CLI", "target": "PAY", "type": "calls_api", "attrs": {"protocol": "REST", "criticality": "critical", "data": "disposizioni di pagamento", "classification": "riservati"}},
-    {"source": "API-CLI", "target": "IAM", "type": "calls_api", "attrs": {"protocol": "REST", "criticality": "high", "data": "verifica dei token", "classification": "riservati"}},
-    {"source": "PAY", "target": "DWH", "type": "sends_events_to", "attrs": {"protocol": "Kafka", "criticality": "medium", "data": "movimenti contabili", "classification": "personali"}},
-    {"source": "IAM", "target": "DWH", "type": "sends_events_to", "attrs": {"protocol": "Kafka", "criticality": "low", "data": "registro degli accessi", "classification": "riservati"}},
-    {"source": "BI", "target": "DWH", "type": "reads_data_from", "attrs": {"protocol": "JDBC", "criticality": "low", "data": "indicatori aggregati", "classification": "interni"}},
-    {"source": "API-CLI", "target": "DWH", "type": "reads_data_from", "attrs": {"protocol": "JDBC", "criticality": "medium", "data": "storico dei movimenti", "classification": "personali"}}
+    {"source": "WEB-AR", "target": "API-CLI", "type": "calls_api", "attrs": {"protocol": "REST", "criticality": "high", "data": "anagrafica, rapporti e contratti", "classification": "personal"}},
+    {"source": "APP-MOB", "target": "API-CLI", "type": "calls_api", "attrs": {"protocol": "REST", "criticality": "high", "data": "anagrafica, rapporti e contratti", "classification": "personal"}},
+    {"source": "WEB-AR", "target": "IAM", "type": "uses_app", "attrs": {"protocol": "OIDC", "criticality": "critical", "data": "identità e sessioni", "classification": "confidential"}},
+    {"source": "APP-MOB", "target": "IAM", "type": "uses_app", "attrs": {"protocol": "OIDC", "criticality": "critical", "data": "identità e sessioni", "classification": "confidential"}},
+    {"source": "FORN", "target": "IAM", "type": "uses_app", "attrs": {"protocol": "OIDC", "criticality": "medium", "data": "identità dei fornitori", "classification": "internal"}},
+    {"source": "API-CLI", "target": "PAY", "type": "calls_api", "attrs": {"protocol": "REST", "criticality": "critical", "data": "disposizioni di pagamento", "classification": "confidential"}},
+    {"source": "API-CLI", "target": "IAM", "type": "calls_api", "attrs": {"protocol": "REST", "criticality": "high", "data": "verifica dei token", "classification": "confidential"}},
+    {"source": "PAY", "target": "DWH", "type": "sends_events_to", "attrs": {"protocol": "Kafka", "criticality": "medium", "data": "movimenti contabili", "classification": "personal"}},
+    {"source": "IAM", "target": "DWH", "type": "sends_events_to", "attrs": {"protocol": "Kafka", "criticality": "low", "data": "registro degli accessi", "classification": "confidential"}},
+    {"source": "BI", "target": "DWH", "type": "reads_data_from", "attrs": {"protocol": "JDBC", "criticality": "low", "data": "indicatori aggregati", "classification": "internal"}},
+    {"source": "API-CLI", "target": "DWH", "type": "reads_data_from", "attrs": {"protocol": "JDBC", "criticality": "medium", "data": "storico dei movimenti", "classification": "personal"}}
   ],
   "technologies": [
     {"name": "Java", "version": "8", "vendor": "Oracle", "category": "linguaggio", "end_of_support": "2026-12-31", "applications": ["API-CLI", "PAY"]},

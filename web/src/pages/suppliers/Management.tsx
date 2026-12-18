@@ -17,7 +17,7 @@ import { useT } from "../../i18n/react";
 import { ConfirmButton, CopyBox, KV, SidePanel, Tag, dateTime } from "../adminUi";
 import { AwardStatus, dayText } from "./parts";
 
-const NEW = "nuovo";
+const NEW = "new";
 
 function invalidate(qc: ReturnType<typeof useQueryClient>) {
   for (const k of ["suppliers", "supplier", "supplier-assignments"]) void qc.invalidateQueries({ queryKey: [k] });

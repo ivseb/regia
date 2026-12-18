@@ -189,7 +189,7 @@ function Clock({
         <span className="text-[12.5px] text-muted tabular">
           {n.due_at
             ? t("crisis.clock.due", { when: dateTime(n.due_at) })
-            : n.stage_key === "volontaria"
+            : n.stage_key === "voluntary"
               ? t("notifications.voluntary.badge")
               : t("crisis.clock.waiting")}
           {n.status === "draft" ? ` · ${t("crisis.clock.draft")}` : ""}

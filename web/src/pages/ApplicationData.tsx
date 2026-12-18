@@ -1,6 +1,6 @@
 // «Dati» di un'applicazione come scelta guidata: personali, particolari,
 // giudiziari, finanziari, credenziali, nessuno. Finanziari e credenziali contano come dati personali
-// per la privacy, salvo la casella «solo dati aziendali, non di persone» (chiave «aziendali»). Il valore è l'elenco delle chiavi separate da ", ",
+// per la privacy, salvo la casella «solo dati aziendali, non di persone» (chiave «company_only»). Il valore è l'elenco delle chiavi separate da ", ",
 // come lo salva il server (internal/modules/architecture/datakinds.go). Serve alla scheda
 // dell'applicazione (ApplicationFacts.tsx) e alla creazione nel catalogo (Architecture.tsx).
 import type { Application } from "../api";
@@ -8,22 +8,22 @@ import { tr, type Key } from "../i18n/core";
 import { useT } from "../i18n/react";
 
 export const DATA_KINDS = [
-  "personali",
-  "particolari",
-  "giudiziari",
-  "finanziari",
-  "credenziali",
-  "aziendali",
-  "nessuno",
+  "personal",
+  "special",
+  "judicial",
+  "financial",
+  "credentials",
+  "company_only",
+  "none",
 ] as const;
 export type DataKind = (typeof DATA_KINDS)[number];
 
-/** Le caselle dei tipi; «aziendali» è una precisazione di finanziari e credenziali, a parte. */
-const KIND_BOXES = DATA_KINDS.filter((k) => k !== "aziendali");
+/** Le caselle dei tipi; «company_only» è una precisazione di finanziari e credenziali, a parte. */
+const KIND_BOXES = DATA_KINDS.filter((k) => k !== "company_only");
 
 /** «Solo aziendali» ha senso solo con dati finanziari o credenziali. */
 export const companyOnlyApplies = (kinds: readonly string[]) =>
-  kinds.includes("finanziari") || kinds.includes("credenziali");
+  kinds.includes("financial") || kinds.includes("credentials");
 
 /** Valore salvato → chiavi riconosciute (le altre parole si ignorano). */
 export function parseKinds(value: string | null | undefined): DataKind[] {
@@ -31,21 +31,21 @@ export function parseKinds(value: string | null | undefined): DataKind[] {
   return DATA_KINDS.filter((k) => parts.includes(k));
 }
 
-/** Chiavi → valore da salvare, nell'ordine fisso; «nessuno» da solo. */
+/** Chiavi → valore da salvare, nell'ordine fisso; «none» da solo. */
 export function joinKinds(kinds: readonly string[]): string {
-  if (kinds.includes("nessuno")) return "nessuno";
+  if (kinds.includes("none")) return "none";
   return DATA_KINDS.filter((k) => kinds.includes(k)).join(", ");
 }
 
-/** Scelta di una casella: «nessuno» toglie gli altri, un altro tipo toglie «nessuno». */
+/** Scelta di una casella: «none» toglie gli altri, un altro tipo toglie «none». */
 export function toggleKind(kinds: readonly string[], k: DataKind, on: boolean): DataKind[] {
   const cur = parseKinds(joinKinds(kinds));
   if (!on) {
     const rest = cur.filter((x) => x !== k);
-    return companyOnlyApplies(rest) ? rest : rest.filter((x) => x !== "aziendali");
+    return companyOnlyApplies(rest) ? rest : rest.filter((x) => x !== "company_only");
   }
-  if (k === "nessuno") return ["nessuno"];
-  return [...cur.filter((x) => x !== "nessuno"), k];
+  if (k === "none") return ["none"];
+  return [...cur.filter((x) => x !== "none"), k];
 }
 
 export const kindLabel = (k: string) => tr(`application.data.${k}` as Key);
@@ -97,15 +97,15 @@ export function DataKindsPicker({
         ))}
       </div>
       {companyOnlyApplies(kinds) && (
-        <label className="mt-1 flex items-baseline gap-2 text-[13px]" data-testid="dati-solo-aziendali">
+        <label className="mt-1 flex items-baseline gap-2 text-[13px]" data-testid="data-company-only">
           <input
             type="checkbox"
-            checked={kinds.includes("aziendali")}
-            onChange={(e) => onChange(joinKinds(toggleKind(kinds, "aziendali", e.target.checked)))}
+            checked={kinds.includes("company_only")}
+            onChange={(e) => onChange(joinKinds(toggleKind(kinds, "company_only", e.target.checked)))}
           />
           <span>
-            <span className="font-medium">{t("application.data.aziendali.box")}</span>
-            {!compact && <span className="text-muted"> · {t("application.data.aziendali.hint")}</span>}
+            <span className="font-medium">{t("application.data.company_only.box")}</span>
+            {!compact && <span className="text-muted"> · {t("application.data.company_only.hint")}</span>}
           </span>
         </label>
       )}

@@ -23,12 +23,12 @@ func TestProposal(t *testing.T) {
 	}
 	// Intollerabile (4) sull'economico a 4 ore: MTPD 4 h, RTO 1 h, critica.
 	p := propose(&cfg, grid(cfg, func(c, h string) int {
-		if c == "economico" && (h == "4h" || h == "1g") {
+		if c == "economic" && (h == "4h" || h == "1d") {
 			return 4
 		}
 		return 1
 	}))
-	if *p.MTPD != 240 || *p.RTO != 60 || !p.Critical || *p.Category != "economico" || *p.Horizon != "4h" {
+	if *p.MTPD != 240 || *p.RTO != 60 || !p.Critical || *p.Category != "economic" || *p.Horizon != "4h" {
 		t.Fatalf("proposta: %+v", p)
 	}
 	// Già al primo orizzonte: RTO alla metà.
@@ -43,7 +43,7 @@ func TestProposal(t *testing.T) {
 	}
 	// Oltre la soglia della funzione critica (3 giorni): MTPD a 1 settimana non è critica.
 	p = propose(&cfg, grid(cfg, func(c, h string) int {
-		if h == "1s" {
+		if h == "1w" {
 			return 4
 		}
 		return 1
@@ -51,7 +51,7 @@ func TestProposal(t *testing.T) {
 	if *p.MTPD != 10080 || *p.RTO != 4320 || p.Critical {
 		t.Fatalf("oltre la soglia: %+v", p)
 	}
-	if propose(&cfg, Impacts{}) != nil || complete(&cfg, Impacts{"economico": {"1h": 1}}) {
+	if propose(&cfg, Impacts{}) != nil || complete(&cfg, Impacts{"economic": {"1h": 1}}) {
 		t.Fatal("griglia vuota o incompleta")
 	}
 }

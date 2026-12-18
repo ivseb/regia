@@ -306,19 +306,19 @@ export const SHAPE_NAMES = {
   },
 } as Record<string, string>;
 
-export type ColorMode = "criticita" | "time" | "supporto" | "tipo";
+export type ColorMode = "criticality" | "time" | "support" | "type";
 
 export const COLOR_MODES = {
-  get criticita() {
+  get criticality() {
     return tr("ea.canvas.modeCriticality");
   },
   get time() {
     return tr("ea.canvas.modeTime");
   },
-  get supporto() {
+  get support() {
     return tr("ea.canvas.modeSupport");
   },
-  get tipo() {
+  get type() {
     return tr("ea.canvas.modeType");
   },
 } as Record<ColorMode, string>;
@@ -347,11 +347,11 @@ export function daysTo(date?: string | null): number | null {
 /** Classe di riempimento del nodo nel modo di colore scelto. */
 export function nodeFill(n: GraphNode, mode: ColorMode, eolDays = 180): string {
   switch (mode) {
-    case "criticita":
+    case "criticality":
       return n.criticality ? CRIT_FILL[n.criticality] : "fill-hair";
     case "time":
       return n.time ? TIME_FILL[n.time] : "fill-hair";
-    case "supporto": {
+    case "support": {
       const d = daysTo(n.end_of_support);
       if (d === null) return "fill-hair";
       return d < 0 ? "fill-danger" : d <= eolDays ? "fill-flag" : "fill-ok";
@@ -363,7 +363,7 @@ export function nodeFill(n: GraphNode, mode: ColorMode, eolDays = 180): string {
 
 // Le legende si leggono al momento dell'uso, nella lingua corrente.
 export const LEGENDS = {
-  get criticita(): [string, string][] {
+  get criticality(): [string, string][] {
     return [
       ["fill-danger", tr("ea.canvas.legCritical")],
       ["fill-flag", tr("ea.canvas.legHigh")],
@@ -381,7 +381,7 @@ export const LEGENDS = {
       ["fill-hair", tr("ea.canvas.legNotRated")],
     ];
   },
-  get supporto(): [string, string][] {
+  get support(): [string, string][] {
     return [
       ["fill-danger", tr("ea.canvas.legExpired")],
       ["fill-flag", tr("ea.canvas.legExpiring")],
@@ -389,7 +389,7 @@ export const LEGENDS = {
       ["fill-hair", tr("ea.canvas.legNoDate")],
     ];
   },
-  get tipo(): [string, string][] {
+  get type(): [string, string][] {
     return [
       ["fill-fg", tr("ea.canvas.legApplication")],
       ["fill-accent", tr("ea.canvas.legCapability")],

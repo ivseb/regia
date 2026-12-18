@@ -237,9 +237,9 @@ func TestRestoreValues(t *testing.T) {
 		return map[string]any{"name": name, "appetite_score": appetite,
 			"likelihood": []any{map[string]any{"value": 1, "name": "Bassa"}, map[string]any{"value": 2, "name": "Media"}, map[string]any{"value": 3, "name": "Alta"}},
 			"impact":     []any{map[string]any{"value": 1, "name": "Basso"}, map[string]any{"value": 2, "name": "Medio"}, map[string]any{"value": 3, "name": "Alto"}},
-			"bands": []any{map[string]any{"key": "basso", "name": "Basso", "min": 1, "max": 2, "tone": "ok"},
-				map[string]any{"key": "medio", "name": "Medio", "min": 3, "max": 4, "tone": "neutral"},
-				map[string]any{"key": "alto", "name": "Alto", "min": 5, "max": 9, "tone": "danger"}}}
+			"bands": []any{map[string]any{"key": "low", "name": "Basso", "min": 1, "max": 2, "tone": "ok"},
+				map[string]any{"key": "medium", "name": "Medio", "min": 3, "max": 4, "tone": "neutral"},
+				map[string]any{"key": "high", "name": "Alto", "min": 5, "max": 9, "tone": "danger"}}}
 	}
 	adm.do("PUT", "/api/v1/risk-config/matrices/tre", mat("Matrice 3×3", 4), http.StatusOK)
 	adm.do("PUT", "/api/v1/risk-config/matrices/tre", mat("Matrice tre per tre", 6), http.StatusOK)

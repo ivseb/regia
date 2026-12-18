@@ -31,7 +31,7 @@ export function BiaListPage({ capability }: { capability?: string }) {
   );
   const criticalOnly = (ov.data?.summary.critical_functions ?? 0) > 0;
   return (
-    <EaPage active="continuita" title={t("continuity.bia.title")}>
+    <EaPage active="continuity" title={t("continuity.bia.title")}>
       <ContinuityNav active="bia" />
       <p className="m-0 max-w-3xl text-muted">{t("continuity.bia.intro")}</p>
       {list.isPending && <Loading />}

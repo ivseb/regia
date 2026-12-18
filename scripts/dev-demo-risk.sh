@@ -41,7 +41,7 @@ call rischi POST /api/v1/ict/providers/$SEG/contracts "{\"reference\":\"SR-2025-
 # --- Rischi.
 R1=$(call rischi POST /api/v1/risks "{\"title\":\"Indisponibilità prolungata del gateway di pagamento\",\"description\":\"Un guasto del fornitore del gateway blocca gli incassi online.\",\"category\":\"Terze parti\",\"inherent_likelihood\":3,\"inherent_impact\":5,\"owner_id\":\"$SPONSOR\",\"targets\":[\"$PAY\",\"$PAG\"]}" | py 'd["key"]')
 move rischi $R1 Valutato
-call rischi PATCH /api/v1/risks/$R1 '{"residual_likelihood":2,"residual_impact":4,"treatment":"mitigare","treatment_plan":"Secondo gateway attivo in failover, prove trimestrali di commutazione.","treatment_due":"'$(day +45)'","review_due":"'$(day +120)'"}' > /dev/null
+call rischi PATCH /api/v1/risks/$R1 '{"residual_likelihood":2,"residual_impact":4,"treatment":"mitigate","treatment_plan":"Secondo gateway attivo in failover, prove trimestrali di commutazione.","treatment_due":"'$(day +45)'","review_due":"'$(day +120)'"}' > /dev/null
 move rischi $R1 "In trattamento"
 R2=$(call rischi POST /api/v1/risks "{\"title\":\"Concentrazione su un solo fornitore cloud\",\"description\":\"API clienti e area riservata dipendono da un unico fornitore di infrastruttura.\",\"category\":\"Terze parti\",\"inherent_likelihood\":3,\"inherent_impact\":4,\"residual_likelihood\":2,\"residual_impact\":3,\"treatment\":\"accettare\",\"owner_id\":\"$SPONSOR\",\"targets\":[\"$API\",\"$NUV\"]}" | py 'd["key"]')
 move rischi $R2 Valutato
@@ -63,7 +63,7 @@ move incidenti $INC Classificato
 call incidenti POST /api/v1/incidents/$INC/events "{\"kind\":\"communication\",\"text\":\"Avviso ai clienti sull'area riservata e sui canali social\",\"at\":\"$(ago 4)\"}" > /dev/null
 move incidenti $INC "In gestione"
 call incidenti POST /api/v1/incidents/$INC/events "{\"kind\":\"contained\",\"text\":\"Commutazione sul gateway secondario\",\"at\":\"$(ago 2)\"}" > /dev/null
-FIRST=$(call incidenti GET /api/v1/incidents/$INC | py 'next(n["id"] for n in d["notifications"] if n["scheme_key"]=="dora" and n["stage_key"]=="iniziale")')
+FIRST=$(call incidenti GET /api/v1/incidents/$INC | py 'next(n["id"] for n in d["notifications"] if n["scheme_key"]=="dora" and n["stage_key"]=="initial")')
 call incidenti POST /api/v1/regulatory-notifications/$FIRST/submit "{\"content\":\"Indisponibilità del servizio di pagamento online dalle ore indicate; circa il 14% dei clienti coinvolto; commutazione sul gateway secondario in corso.\",\"reference\":\"DEMO-0001\",\"channel\":\"portale dell'autorità\",\"submitted_at\":\"$(ago 3)\"}" > /dev/null
 
 # --- Incidente minore, chiuso senza postmortem.

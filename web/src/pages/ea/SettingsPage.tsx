@@ -24,7 +24,7 @@ export function SettingsPage() {
     enabled: canWrite,
   });
   return (
-    <EaPage active="impostazioni" title={t("ea.order.impostazioni")}>
+    <EaPage active="settings" title={t("ea.order.impostazioni")}>
       {!canWrite ? (
         <p className="m-0 max-w-3xl text-muted" data-testid="impostazioni-senza-permesso">
           {t("ea.order.settingsPermission")}

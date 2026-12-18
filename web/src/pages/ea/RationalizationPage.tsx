@@ -71,7 +71,7 @@ export function RationalizationPage() {
   const orphans = useFilteredPages(d?.orphans ?? [], (a) => [a.name, a.key, a.code]);
   const techs = useQuery({ queryKey: ["ea", "technologies"], queryFn: eaApi.technologies });
   return (
-    <EaPage active="razionalizzazione" title={t("ea.rationalization.title")}>
+    <EaPage active="rationalization" title={t("ea.rationalization.title")}>
       <p className="m-0 max-w-3xl text-muted">{t("ea.ratNotice")}</p>
       <ErrorNote error={r.error} />
       {d && (

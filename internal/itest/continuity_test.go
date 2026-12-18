@@ -121,11 +121,11 @@ func TestContinuity(t *testing.T) {
 	}
 	bcm.do("POST", base+"/bia", map[string]any{"capability": "CAP-BON"}, http.StatusUnprocessableEntity) // già presente
 	grid := map[string]any{}
-	for _, c := range []string{"economico", "normativo", "reputazionale", "clienti"} {
+	for _, c := range []string{"economic", "regulatory", "reputational", "customers"} {
 		row := map[string]any{}
-		for i, h := range []string{"1h", "4h", "1g", "3g", "1s"} {
+		for i, h := range []string{"1h", "4h", "1d", "3d", "1w"} {
 			lv := i + 1
-			if c == "economico" && h == "4h" {
+			if c == "economic" && h == "4h" {
 				lv = 4 // intollerabile a 4 ore
 			}
 			if lv > 5 {
@@ -135,13 +135,13 @@ func TestContinuity(t *testing.T) {
 		}
 		grid[c] = row
 	}
-	bcm.do("PUT", base+"/bia/"+biaKey, map[string]any{"impacts": map[string]any{"economico": map[string]any{"1h": 9}}}, http.StatusUnprocessableEntity)
+	bcm.do("PUT", base+"/bia/"+biaKey, map[string]any{"impacts": map[string]any{"economic": map[string]any{"1h": 9}}}, http.StatusUnprocessableEntity)
 	// Senza RTO e RPO non si invia in revisione.
 	bcm.do("PUT", base+"/bia/"+biaKey, map[string]any{"impacts": grid}, http.StatusOK)
 	bcm.do("POST", "/api/v1/elements/"+bia["id"].(string)+"/transitions", map[string]any{"to": "In revisione"}, http.StatusUnprocessableEntity)
 	b := bcm.do("PUT", base+"/bia/"+biaKey, map[string]any{"critical": true, "critical_reason": "Pagamenti dei clienti", "mtpd_minutes": 240, "rto_minutes": 60, "rpo_minutes": 15}, http.StatusOK)
 	pr := cObj(b["proposal"])
-	if pr["mtpd_minutes"].(float64) != 240 || pr["rto_minutes"].(float64) != 60 || pr["critical"] != true || pr["category"] != "economico" || pr["horizon"] != "4h" {
+	if pr["mtpd_minutes"].(float64) != 240 || pr["rto_minutes"].(float64) != 60 || pr["critical"] != true || pr["category"] != "economic" || pr["horizon"] != "4h" {
 		t.Fatalf("proposta: %s", jsonString(pr))
 	}
 	if b["rto_minutes"].(float64) != 60 || b["approved"] != nil || cObj(b["can"])["edit"] != true {

@@ -179,7 +179,7 @@ func TestEnterpriseArchitecture(t *testing.T) {
 	rel := func(typ, src, tgt string, attrs map[string]any, status int) map[string]any {
 		return arch.do("POST", base+"/relations", map[string]any{"type": typ, "source": src, "target": tgt, "attrs": attrs}, status)
 	}
-	ab := rel("calls_api", "A", "B", map[string]any{"protocol": "REST", "criticality": "alta", "data": "saldi e movimenti", "classification": "personali"}, http.StatusCreated)
+	ab := rel("calls_api", "A", "B", map[string]any{"protocol": "REST", "criticality": "alta", "data": "saldi e movimenti", "classification": "personal"}, http.StatusCreated)
 	if ab["attrs"].(map[string]any)["criticality"] != "high" || ab["source_name"] != "Home banking" || ab["type_name"] != "chiama le API di" {
 		t.Fatalf("dipendenza A→B: %v", ab)
 	}

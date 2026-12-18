@@ -64,10 +64,10 @@ func TestApplicationEdit(t *testing.T) {
 	// --- Chi gestisce l'architettura cambia tutto, codice compreso.
 	got := arch.do("PATCH", base+"/"+id, map[string]any{
 		"code": "AC", "team_id": team["id"], "criticality": "alta", "supports_critical_function": true,
-		"data_classification": "personali, finanziari", "hosting": "cloud UE", "rto_minutes": 240, "rpo_minutes": 60,
+		"data_classification": "personal, financial", "hosting": "cloud UE", "rto_minutes": 240, "rpo_minutes": 60,
 	}, http.StatusOK)
 	if got["code"] != "AC" || got["team"] != "Canali" || got["criticality"] != "high" || got["supports_critical_function"] != true ||
-		got["data_classification"] != "personali, finanziari" || got["hosting"] != "cloud UE" || got["rto_minutes"] != float64(240) || got["rpo_minutes"] != float64(60) {
+		got["data_classification"] != "personal, financial" || got["hosting"] != "cloud UE" || got["rto_minutes"] != float64(240) || got["rpo_minutes"] != float64(60) {
 		t.Fatalf("modifica completa: %s", jsonString(got))
 	}
 	// La scheda dell'elemento porta i valori nuovi.

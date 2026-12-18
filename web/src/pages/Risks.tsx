@@ -13,6 +13,8 @@ import { useRegulations } from "../regulations";
 import { ErrorNote, SectionTitle, date, Loading, useSingleSubmission } from "../ui";
 import {
   riskApi,
+  SUBSTITUTABILITY,
+  TREATMENTS,
   type Cell,
   type Contract,
   type Dashboard,
@@ -138,8 +140,8 @@ function DashboardTab() {
   const [cell, setCell] = useState<Cell | null>(null);
   const perms = useMe().data?.active_tenant?.permissions ?? [];
   const reg = useQuery({
-    queryKey: ["risk", "register", { fase: "aperti" }],
-    queryFn: () => riskApi.risks({ stage: "aperti" }),
+    queryKey: ["risk", "register", { stage: "open" }],
+    queryFn: () => riskApi.risks({ stage: "open" }),
     enabled: reads(perms, "risk.read"),
   });
   const d = dash.data;
@@ -524,10 +526,10 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
   const [s, setSearch] = useRisksSearch();
   // Il testo della ricerca anche in pagina: si scrive senza aspettare l'indirizzo.
   const [q, setQ] = useState(s.q ?? "");
-  // Senza «fase» nell'indirizzo valgono i rischi aperti; «tutte» toglie il filtro.
+  // Senza «stage» nell'indirizzo valgono i rischi aperti; «all» toglie il filtro.
   const f: RiskFilter = {
     q: s.q,
-    stage: s.stage === undefined ? "aperti" : s.stage === "tutte" ? undefined : s.stage,
+    stage: s.stage === undefined ? "open" : s.stage === "all" ? undefined : s.stage,
     level: s.level,
     treatment: s.treatment,
     category: s.category,
@@ -536,7 +538,7 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
   const reg = useQuery({ queryKey: ["risk", "register", f], queryFn: () => riskApi.risks(f) });
   const [creating, setCreating] = useState(!!s.report);
   const set = (k: keyof RiskFilter, v: string | boolean) => {
-    if (k === "stage") setSearch({ stage: v === "" ? "tutte" : v === "aperti" ? undefined : String(v) });
+    if (k === "stage") setSearch({ stage: v === "" ? "all" : v === "open" ? undefined : String(v) });
     else if (k === "over_threshold") setSearch({ over: v ? true : undefined });
     else setSearch({ [k]: v || undefined });
   };
@@ -563,7 +565,7 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
           <span className="label">{tr("governance.risks.fase")}</span>
           <Select className="field" value={f.stage ?? ""} onChange={(e) => set("stage", e.target.value)}>
             <option value="">{tr("governance.risks.tutte")}</option>
-            <option value="aperti">{tr("governance.risks.aperti")}</option>
+            <option value="open">{tr("governance.risks.open")}</option>
             {r?.phases.map((p) => (
               <option key={p}>{p}</option>
             ))}
@@ -584,8 +586,10 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
           <span className="label">{tr("governance.riskdetail.trattamento")}</span>
           <Select className="field" value={f.treatment ?? ""} onChange={(e) => set("treatment", e.target.value)}>
             <option value="">{tr("governance.risks.tutti")}</option>
-            {["mitigare", "accettare", "trasferire", "evitare"].map((t) => (
-              <option key={t}>{t}</option>
+            {Object.keys(TREATMENTS).map((t) => (
+              <option key={t} value={t}>
+                {TREATMENTS[t]}
+              </option>
             ))}
           </Select>
         </label>
@@ -628,7 +632,7 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
       )}
       {r &&
         r.items.length === 0 &&
-        (f.q || f.level || f.treatment || f.category || f.over_threshold || (f.stage && f.stage !== "aperti") ? (
+        (f.q || f.level || f.treatment || f.category || f.over_threshold || (f.stage && f.stage !== "open") ? (
           <p className="text-muted">{tr("governance.risks.no_risk_with_these_filters")}</p>
         ) : (
           <EmptyState
@@ -683,17 +687,17 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
                     )}
                   </td>
                   <td data-l={tr("governance.riskdetail.trattamento")} className="px-3 py-1.5">
-                    {it.treatment || "—"}
-                    {it.treatment_due && it.treatment !== "accettare" && (
+                    {it.treatment_name || "—"}
+                    {it.treatment_due && it.treatment !== "accept" && (
                       <span
                         className={`block text-[12px] tabular ${it.overdue ? "font-semibold text-danger" : "text-muted"}`}
                       >
                         {tr("governance.riskdetail.within_2", { date: date(it.treatment_due) })}
                       </span>
                     )}
-                    {it.acceptance !== "nessuna" && (
+                    {it.acceptance !== "none" && (
                       <span className="block text-[12px] text-muted">
-                        {tr("governance.risks.accettazione", { acceptance: it.acceptance })}
+                        {tr("governance.risks.accettazione", { acceptance: it.acceptance_name })}
                       </span>
                     )}
                   </td>
@@ -1008,7 +1012,7 @@ function ProvidersTab({ canEdit }: { canEdit: boolean }) {
                       {[
                         p.legal_name !== p.name ? p.legal_name : "",
                         p.lei ? `LEI ${p.lei}` : "",
-                        p.is_intragroup ? "intragruppo" : "",
+                        p.is_intragroup ? tr("governance.riskdetail.intragruppo") : "",
                       ]
                         .filter(Boolean)
                         .join(" · ")}
@@ -1195,8 +1199,10 @@ function NewProvider({ onDone }: { onDone: () => void }) {
           <span className="label">{tr("governance.riskdetail.sostituibilita")}</span>
           <Select className="field" value={f.substitutability} onChange={set("substitutability")}>
             <option value="">—</option>
-            {["facile", "media", "difficile", "impossibile"].map((s) => (
-              <option key={s}>{s}</option>
+            {Object.keys(SUBSTITUTABILITY).map((s) => (
+              <option key={s} value={s}>
+                {SUBSTITUTABILITY[s]}
+              </option>
             ))}
           </Select>
         </label>
@@ -1240,7 +1246,7 @@ function IncidentsTab({ canReport, manage }: { canReport: boolean; manage: boole
   const setSearch = (v: string) => setQuery({ search: v || undefined });
   const list = useQuery({
     queryKey: ["risk", "incidents", open, major, search],
-    queryFn: () => riskApi.incidents({ aperti: open, gravi: major, q: search }),
+    queryFn: () => riskApi.incidents({ open, severe: major, q: search }),
   });
   const notices = useQuery({ queryKey: ["risk", "dashboard"], queryFn: riskApi.dashboard });
   const [creating, setCreating] = useState(false);

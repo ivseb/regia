@@ -54,7 +54,7 @@ func (s *Service) DashboardView(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	reg := &RiskRegister{}
 	if d.Sees["risks"] {
-		if reg, err = s.Risks(ctx, tx, actor, RiskFilter{Phase: "aperti"}); err != nil {
+		if reg, err = s.Risks(ctx, tx, actor, RiskFilter{Phase: PhaseOpen}); err != nil {
 			return nil, err
 		}
 	}

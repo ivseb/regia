@@ -31,7 +31,7 @@ Il modulo `governance` gestisce gli organi collegiali (comitato investimenti, st
 - **Seduta** (`meetings`): organo, data, luogo, link, stato, capienza (se è una finestra), presenze, punti (`meeting_items`) con decisione, verbale.
 - **Stati della seduta:** pianificata → convocata → svolta → verbalizzata; annullata. Da pianificata si va a convocata, svolta o annullata; da convocata a svolta o annullata; «verbalizzata» si raggiunge solo approvando il verbale.
 - **Decisioni** su un punto: `approved`, `approved_with_conditions`, `rejected`, `deferred`, `informational` (presa d'atto).
-- **Scopi di un punto:** `decisione`, `ratifica`, `post_review`, `campione`, `informazione`, `revoca`.
+- **Scopi di un punto:** `decision`, `ratification`, `retrospective_review`, `sample`, `information`, `revocation`.
 - **Correzioni** (`meeting_decision_corrections`), **proposte** al comitato, **prenotazioni** di una finestra (stati `booked`, `held`, `cancelled`) con esito promesso e consegnato.
 - **Permessi:** `portfolio.admin` e il responsabile dell'area governance (`engine.RequireConfigure` con `AreaGovernance`) creano e configurano; `element.read` legge; gestiscono una seduta il presidente, il segretario e `portfolio.admin` (`CanManage`).
 

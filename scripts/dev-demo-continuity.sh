@@ -27,7 +27,7 @@ done
 BIA=$(call admin POST /api/v1/continuity/bia '{"capability":"CAP-BON"}')
 if echo "$BIA" | grep -q '"key"'; then
   KEY=$(echo "$BIA" | py 'd["key"]'); ID=$(echo "$BIA" | py 'd["id"]')
-  GRID='{"economico":{"1h":2,"4h":4,"1g":5,"3g":5,"1s":5},"normativo":{"1h":1,"4h":3,"1g":4,"3g":5,"1s":5},"reputazionale":{"1h":2,"4h":3,"1g":4,"3g":5,"1s":5},"clienti":{"1h":3,"4h":4,"1g":5,"3g":5,"1s":5}}'
+  GRID='{"economic":{"1h":2,"4h":4,"1d":5,"3d":5,"1w":5},"regulatory":{"1h":1,"4h":3,"1d":4,"3d":5,"1w":5},"reputational":{"1h":2,"4h":3,"1d":4,"3d":5,"1w":5},"customers":{"1h":3,"4h":4,"1d":5,"3d":5,"1w":5}}'
   call admin PUT /api/v1/continuity/bia/$KEY "{\"impacts\":$GRID,\"critical\":true,\"critical_reason\":\"Pagamenti dei clienti: funzione importante ai sensi DORA (da verificare)\",\"mtpd_minutes\":240,\"rto_minutes\":60,\"rpo_minutes\":15}" > /dev/null
   call admin POST /api/v1/elements/$ID/transitions '{"to":"In revisione"}' > /dev/null
   call admin POST /api/v1/continuity/bia/$KEY/approve '{"comment":"Approvata dal comitato di continuità (dati di esempio)"}' > /dev/null

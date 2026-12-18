@@ -30,7 +30,7 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
   const missing = rows.filter((r) => !r.planned_in_year).length;
   const isRow = (r: TestPlanRow) => !!search.row && (search.row === r.subject.id || search.row === r.subject.key);
   return (
-    <EaPage active="continuita" title={t("continuity.tests.title")}>
+    <EaPage active="continuity" title={t("continuity.tests.title")}>
       <ContinuityNav active="test" />
       <p className="m-0 max-w-3xl text-muted">{t("continuity.tests.intro")}</p>
       <div className="flex items-center gap-2" role="group" aria-label={t("continuity.tests.year")}>

@@ -53,9 +53,11 @@ export type RiskItem = {
   inherent: Score | null;
   residual: Score | null;
   treatment: string;
+  treatment_name: string;
   treatment_due: string | null;
   review_due: string | null;
   acceptance: string;
+  acceptance_name: string;
   owner: string | null;
   targets: string[];
   controls: number;
@@ -265,7 +267,7 @@ export type NoticePrefill = {
 };
 /** Notifica volontaria proposta per l'incidente. */
 export type VoluntaryOption = {
-  key: "dora_volontaria" | "nis2_volontaria";
+  key: "dora_voluntary" | "nis2_voluntary";
   regime: "dora" | "nis2";
   name: string;
   reference: string;
@@ -522,7 +524,7 @@ export const riskApi = {
   updateEntity: (id: string, in_: EntityInput) => call<Entity>("PATCH", `/ict/entities/${q(id)}`, in_),
   deleteEntity: (id: string) => call<void>("DELETE", `/ict/entities/${q(id)}`),
 
-  incidents: (f: { q?: string; aperti?: boolean; gravi?: boolean } = {}) =>
+  incidents: (f: { q?: string; open?: boolean; severe?: boolean } = {}) =>
     call<{ items: IncidentItem[]; partial?: boolean }>("GET", `/incidents${queryString(f)}`),
   createIncident: (in_: IncidentInput) => call<IncidentView>("POST", "/incidents", in_),
   incident: (ref: string) => call<IncidentView>("GET", `/incidents/${q(ref)}`),
@@ -591,6 +593,21 @@ export const TREATMENTS: Record<string, string> = {
   },
   get avoid() {
     return tr("governance.riskapi.evitare");
+  },
+};
+/** Sostituibilità del fornitore: codice → nome. */
+export const SUBSTITUTABILITY: Record<string, string> = {
+  get easy() {
+    return tr("governance.riskdetail.facile");
+  },
+  get medium() {
+    return tr("governance.pipelinepolicy.media");
+  },
+  get hard() {
+    return tr("governance.riskdetail.difficile");
+  },
+  get none() {
+    return tr("governance.riskdetail.impossibile");
   },
 };
 export const EVENT_KINDS: Record<string, string> = {

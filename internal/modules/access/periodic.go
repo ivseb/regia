@@ -29,9 +29,9 @@ func (s *Service) Run(ctx context.Context, interval time.Duration, log *slog.Log
 	}
 	run := func() {
 		if n, err := s.RunOnce(ctx); err != nil {
-			log.Warn("revisione degli accessi: giro periodico", "errore", err)
+			log.Warn("revisione degli accessi: giro periodico", "error", err)
 		} else if n > 0 {
-			log.Info("revisione degli accessi: giro periodico", "operazioni", n)
+			log.Info("revisione degli accessi: giro periodico", "operations", n)
 		}
 	}
 	run()

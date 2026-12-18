@@ -20,7 +20,7 @@ export function CampaignPage({ number }: { number: string }) {
   return (
     <>
       <PageHeader path={t("access.path")} title={c.data ? c.data.title : t("access.title")} />
-      <ReviewsNav active="campagna" />
+      <ReviewsNav active="campaign" />
       <div className="flex max-w-[1100px] flex-col gap-6 px-4 py-4 md:px-7">
         {c.isPending && <Loading />}
         <ErrorNote error={c.error} />

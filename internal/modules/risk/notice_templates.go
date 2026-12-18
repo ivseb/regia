@@ -29,10 +29,10 @@ import (
 
 // Chiavi di schema delle notifiche volontarie (regulatory_notifications.scheme_key).
 const (
-	VoluntaryDORA = "dora_volontaria"
-	VoluntaryNIS2 = "nis2_volontaria"
+	VoluntaryDORA = "dora_voluntary"
+	VoluntaryNIS2 = "nis2_voluntary"
 	// VoluntaryStage è la tappa unica di una notifica volontaria.
-	VoluntaryStage = "volontaria"
+	VoluntaryStage = "voluntary"
 )
 
 // NoticeTemplate è un modello di notifica: i campi, i nomi delle sezioni e i riferimenti.
@@ -728,7 +728,7 @@ var voluntaryTemplates = []*NoticeTemplate{&doraThreatTemplate, &nis2VoluntaryTe
 func (s *Service) VoluntaryOptions(ctx context.Context, tx pgx.Tx, iv *IncidentView) ([]VoluntaryOption, error) {
 	out := []VoluntaryOption{}
 	for _, t := range voluntaryTemplates {
-		regime := strings.TrimSuffix(t.Key, "_volontaria")
+		regime := strings.TrimSuffix(t.Key, "_voluntary")
 		o := VoluntaryOption{Key: t.Key, Regime: regime, Name: t.Name, Reference: t.Sources[0], Available: true}
 		for _, n := range iv.Notifications {
 			if n.SchemeKey == t.Key {
@@ -756,7 +756,7 @@ func (s *Service) VoluntaryOptions(ctx context.Context, tx pgx.Tx, iv *IncidentV
 }
 
 // CreateVoluntary crea la notifica volontaria dell'incidente (incident.manage): senza scadenza,
-// con la tappa unica «Notifica volontaria». key: dora_volontaria o nis2_volontaria.
+// con la tappa unica «Notifica volontaria». key: dora_voluntary o nis2_voluntary.
 func (s *Service) CreateVoluntary(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, key string) (*Notification, error) {
 	if err := requireIncident(actor); err != nil {
 		return nil, err
@@ -777,7 +777,7 @@ func (s *Service) CreateVoluntary(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 	switch {
 	case opt == nil:
-		return nil, engine.InvalidValue("kind", "notifica volontaria non ammessa (dora_volontaria, nis2_volontaria)")
+		return nil, engine.InvalidValue("kind", "notifica volontaria non ammessa (dora_voluntary, nis2_voluntary)")
 	case opt.Reason == "exists":
 		return nil, engine.Duplicate("kind", "la notifica volontaria di questo incidente c'è già")
 	case opt.Reason == "mandatory":

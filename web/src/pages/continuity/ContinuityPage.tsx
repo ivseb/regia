@@ -39,8 +39,8 @@ export function ContinuityPage({ search }: { search: ContinuitySearch }) {
   const issues = (d?.issues ?? []).filter((issue) => !high || issue.severity === "high");
   const filtered = high || !!(search.capability || search.team || search.kind);
   return (
-    <EaPage active="continuita" title={t("continuity.title")}>
-      <ContinuityNav active="panoramica" />
+    <EaPage active="continuity" title={t("continuity.title")}>
+      <ContinuityNav active="overview" />
       <p className="m-0 max-w-3xl text-muted">{t("continuity.intro")}</p>
       {/* Chi guarda senza poter compilare BIA e test: chi lo fa e a chi chiedere il ruolo. */}
       {d?.ready && !d.can.write && <WhoCanDoIt perm="continuity.write" what={t("whoDoesWhat.what.continuity")} />}

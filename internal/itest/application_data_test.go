@@ -73,7 +73,7 @@ func TestGuidedApplicationData(t *testing.T) {
 	if rep["created"] != float64(3) || rep["errors"] != float64(2) {
 		t.Fatalf("import: 3 create e 2 errori: %s", jsonString(rep))
 	}
-	for code, want := range map[string]string{"CRM": "personali, particolari", "BLG": "nessuno", "GIU": "giudiziari, finanziari"} {
+	for code, want := range map[string]string{"CRM": "personal, special", "BLG": "none", "GIU": "judicial, financial"} {
 		if a := app(code); a["data_classification"] != want || a["data_guided"] != true {
 			t.Fatalf("%s: atteso %q: %s", code, want, jsonString(a))
 		}
@@ -81,7 +81,7 @@ func TestGuidedApplicationData(t *testing.T) {
 	// --- PATCH: stessa regola.
 	crm := app("CRM")["id"].(string)
 	admin.do("PATCH", base+"/"+crm, map[string]any{"data_classification": "Anagrafica clienti"}, http.StatusUnprocessableEntity)
-	if got := admin.do("PATCH", base+"/"+crm, map[string]any{"data_classification": "credentials, personal"}, http.StatusOK); got["data_classification"] != "personali, credenziali" {
+	if got := admin.do("PATCH", base+"/"+crm, map[string]any{"data_classification": "credentials, personal"}, http.StatusOK); got["data_classification"] != "personal, credentials" {
 		t.Fatalf("PATCH normalizzata: %s", jsonString(got))
 	}
 
@@ -96,7 +96,7 @@ func TestGuidedApplicationData(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if a := app("L1"); a["data_guided"] != false || jsonString(a["data_kinds"]) != `["personali"]` {
+	if a := app("L1"); a["data_guided"] != false || jsonString(a["data_kinds"]) != `["personal"]` {
 		t.Fatalf("«Anagrafica clienti» si legge come dati personali, da rivedere: %s", jsonString(a))
 	}
 	// Un incidente sull'applicazione con «Anagrafica clienti» è una violazione per il DPO.
@@ -111,7 +111,21 @@ func TestGuidedApplicationData(t *testing.T) {
 	if _, err := d.Owner.Exec(ctx, string(sql)); err != nil { // la migrazione si può ripetere
 		t.Fatal(err)
 	}
-	for code, want := range map[string]any{"L1": "personali", "L2": "dati riservati interni", "L3": "nessuno", "L4": "finanziari", "CRM": "personali, credenziali"} {
+	// La 0175 scrive le chiavi italiane di prima: lette così sono valide ma da salvare di nuovo; la
+	// migrazione dei codici inglesi le traduce (e si può ripetere).
+	if a := app("L1"); a["data_classification"] != "personali" || a["data_guided"] != false {
+		t.Fatalf("chiave italiana prima della traduzione: %s", jsonString(a))
+	}
+	english, err := migrations.FS.ReadFile("0466_english_codes_architecture.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if _, err := d.Owner.Exec(ctx, string(english)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for code, want := range map[string]any{"L1": "personal", "L2": "dati riservati interni", "L3": "none", "L4": "financial", "CRM": "personal, credentials"} {
 		a := app(code)
 		if a["data_classification"] != want || (a["data_guided"] == true) != (code != "L2") {
 			t.Fatalf("%s dopo la migrazione: atteso %v: %s", code, want, jsonString(a))

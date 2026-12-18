@@ -216,7 +216,7 @@ func TestGRCCompliance(t *testing.T) {
 	for _, r := range list(rules["items"]) {
 		matches[obj(r)["key"].(string)] = obj(r)["matches"].(float64)
 	}
-	if matches["dora_funzioni_critiche"] != 1 || matches["gdpr_dati_personali"] != 1 || matches["gdpr_dpia"] != 1 || len(matches) != 3 {
+	if matches["dora_critical_functions"] != 1 || matches["gdpr_personal_data"] != 1 || matches["gdpr_dpia"] != 1 || len(matches) != 3 {
 		t.Fatalf("regole dopo il ricalcolo: %v", matches)
 	}
 	fe := co.do("GET", "/api/v1/grc/scopes/application/FE", nil, http.StatusOK)

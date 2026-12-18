@@ -94,7 +94,7 @@ func (s *Service) LinkEvidence(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		evID, ctrlID).Scan(&out.EvidenceKey, &out.ControlKey); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, evID, actor.MemberID, "grc", "collegata", map[string]any{"control": out.ControlKey, "coverage": in.Coverage, "via": in.Via}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, evID, actor.MemberID, "grc", "linked", map[string]any{"control": out.ControlKey, "coverage": in.Coverage, "via": in.Via}, nil); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "grc.evidence.link", EvidenceType, evID, map[string]any{"control": ctrlID, "coverage": in.Coverage,

@@ -55,7 +55,7 @@ test("l'architetto modifica l'applicazione dalla scheda: codice, criticità, dat
     code,
     criticality: "high",
     supports_critical_function: true,
-    data_classification: "personali, finanziari",
+    data_classification: "personal, financial",
     hosting: "cloud UE",
     rto_minutes: 240,
     rpo_minutes: 30,
@@ -81,7 +81,7 @@ test("dalla continuità «Dichiara l'RTO» apre il modulo sul campo; i fornitori
   const { req: admin } = await apiAs(playwright, baseURL!, "admin");
   const app = await call(admin, "POST", "/api/v1/architecture/applications", {
     name: uniq("Sportello"),
-    data_classification: "personali",
+    data_classification: "personal",
   });
   const prov = await call(admin, "POST", "/api/v1/ict/providers", {
     name: uniq("Hosting Srl"),
@@ -130,7 +130,7 @@ test("incidente con dati personali: chi lo gestisce vede la scadenza del Garante
   const { req: admin } = await apiAs(playwright, baseURL!, "admin");
   const app = await call(admin, "POST", "/api/v1/architecture/applications", {
     name: uniq("Anagrafe clienti"),
-    data_classification: "personali, particolari",
+    data_classification: "personal, special",
   });
   const inc = await call(admin, "POST", "/api/v1/incidents", {
     title: uniq("Accesso anomalo"),

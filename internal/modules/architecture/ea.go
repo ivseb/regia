@@ -42,7 +42,7 @@ const dependencyAttrs = `{"fields":[
  {"key":"protocol","name":"Protocollo","kind":"text","values":["REST","SOAP","gRPC","GraphQL","JDBC","SFTP","MQ","Kafka","File"]},
  {"key":"criticality","name":"Criticità","kind":"enum","values":["low","medium","high","critical"]},
  {"key":"data","name":"Dati scambiati","kind":"text"},
- {"key":"classification","name":"Classificazione dei dati","kind":"text","values":["pubblici","interni","riservati","personali","particolari"]}
+ {"key":"classification","name":"Classificazione dei dati","kind":"text","values":["public","internal","confidential","personal","special"]}
 ]}`
 
 // eaRelationTypes sono i tipi di relazione del pacchetto di partenza. I tipi di sistema si

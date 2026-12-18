@@ -68,17 +68,17 @@ func DefaultConfig(lang string) Config {
 	}
 	return Config{
 		Categories: []Category{
-			{Key: "economico", Name: n("Economico"), Intolerable: 4, Levels: levels()},
-			{Key: "normativo", Name: n("Normativo"), Intolerable: 4, Levels: levels()},
-			{Key: "reputazionale", Name: n("Reputazionale"), Intolerable: 4, Levels: levels()},
-			{Key: "clienti", Name: n("Clienti"), Intolerable: 4, Levels: levels()},
+			{Key: "economic", Name: n("Economico"), Intolerable: 4, Levels: levels()},
+			{Key: "regulatory", Name: n("Normativo"), Intolerable: 4, Levels: levels()},
+			{Key: "reputational", Name: n("Reputazionale"), Intolerable: 4, Levels: levels()},
+			{Key: "customers", Name: n("Clienti"), Intolerable: 4, Levels: levels()},
 		},
 		Horizons: []Horizon{
 			{Key: "1h", Name: n("1 ora"), Minutes: 60},
 			{Key: "4h", Name: n("4 ore"), Minutes: 240},
-			{Key: "1g", Name: n("1 giorno"), Minutes: 1440},
-			{Key: "3g", Name: n("3 giorni"), Minutes: 4320},
-			{Key: "1s", Name: n("1 settimana"), Minutes: 10080},
+			{Key: "1d", Name: n("1 giorno"), Minutes: 1440},
+			{Key: "3d", Name: n("3 giorni"), Minutes: 4320},
+			{Key: "1w", Name: n("1 settimana"), Minutes: 10080},
 		},
 		TestTypes: []TestType{
 			{Key: "tabletop", Name: n("Tabletop"), Description: n("Esercitazione a tavolino sullo scenario, senza toccare i sistemi.")},

@@ -217,7 +217,7 @@ def first_notification(ctx):
         return
     detail = ctx.get(f"/incidents/{found['key']}")
     for n in detail.get("notifications") or []:
-        if n.get("scheme_key") == "dora" and n.get("stage_key") == "iniziale" and n.get("status") in ("pending", "draft"):
+        if n.get("scheme_key") == "dora" and n.get("stage_key") == "initial" and n.get("status") in ("pending", "draft"):
             ctx.api.call("POST", f"/regulatory-notifications/{n['id']}/submit", {
                 "content": "Indisponibilità del servizio di denuncia sinistri online per circa quattro ore; circa l'11% dei clienti coinvolto; "
                            "causa individuata in un guasto del fornitore dell'infrastruttura cloud.",

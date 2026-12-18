@@ -27,7 +27,7 @@ Il formato salvato resta quello di sempre: `{key, name, on, when, actions[]}`. C
 **Date per `at:`** (`Service.DateSources`):
 - `scadenza` e `inizio`: `due_at` e `start_at` dell'elemento;
 - `campo.<chiave>`: i campi data o data e ora del tipo;
-- quelle che i moduli registrano con `DescribeDate(tipo, chiave, nome, sql)`, dove la query restituisce `element_id` e `at`. Oggi il GRC registra `evidenza.scadenza` sulle evidenze e `evidenze.prossima_scadenza` sui controlli (la prossima scadenza delle evidenze valide). Esempio: `at:evidenze.prossima_scadenza:-30` sul processo dei controlli.
+- quelle che i moduli registrano con `DescribeDate(tipo, chiave, nome, sql)`, dove la query restituisce `element_id` e `at`. Oggi il GRC registra `evidence.expiry` sulle evidenze e `evidence.next_expiry` sui controlli (la prossima scadenza delle evidenze valide). Esempio: `at:evidence.next_expiry:-30` sul processo dei controlli.
 
 **Elementi coinvolti** dagli eventi a tempo e periodici: quelli della versione del processo che porta la regola, non cancellati, non in bozza e non chiusi (categoria della fase diversa da `done` e `cancelled`).
 

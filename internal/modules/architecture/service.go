@@ -724,12 +724,12 @@ func firstErr(err, fallback error) error {
 
 // describeFacts dà nomi e valori suggeriti ai fatti del modulo, per l'editor dei processi.
 func describeFacts(eng *engine.Service) {
-	crit := []string{"bassa", "media", "alta", "critica"}
+	crit := []string{"low", "medium", "high", "critical"}
 	eng.DescribeFacts(RequestType,
 		engine.FactInfo{Key: "asset", Name: "Asset citati", Kind: "text"},
 		engine.FactInfo{Key: "applications", Name: "Applicazioni impattate", Kind: "text"},
 		engine.FactInfo{Key: "team", Name: "Team coinvolti", Kind: "text"},
-		engine.FactInfo{Key: "data_classification", Name: "Classificazione dei dati", Kind: "text"},
+		engine.FactInfo{Key: "data_classification", Name: "Classificazione dei dati", Kind: "text", Values: DataKinds},
 		engine.FactInfo{Key: "max_criticality", Name: "Criticità massima delle applicazioni", Kind: "text", Values: crit},
 		engine.FactInfo{Key: "critical_function", Name: "Tocca una funzione critica (DORA)", Kind: "bool"},
 		engine.FactInfo{Key: "impacts", Name: "Impatti sulle applicazioni", Kind: "number", Example: "3"},
@@ -739,7 +739,7 @@ func describeFacts(eng *engine.Service) {
 		engine.FactInfo{Key: "application", Name: "Applicazione", Kind: "text"},
 		engine.FactInfo{Key: "team", Name: "Team", Kind: "text"},
 		engine.FactInfo{Key: "tipo_intervento", Name: "Tipo di intervento", Kind: "text",
-			Values: []string{"nuova componente", "modifica", "configurazione", "dismissione", "nessun intervento"}},
+			Values: []string{"new", "change", "config", "decommission", "none", "verify", "pending"}},
 		engine.FactInfo{Key: "person_days", Name: "Giornate stimate", Kind: "number"},
 		engine.FactInfo{Key: "cost", Name: "Costo (euro)", Kind: "number"},
 		engine.FactInfo{Key: "criticality", Name: "Criticità dell'applicazione", Kind: "text", Values: crit},
@@ -750,7 +750,7 @@ func describeFacts(eng *engine.Service) {
 		engine.FactInfo{Key: "code", Name: "Codice", Kind: "text"},
 		engine.FactInfo{Key: "criticality", Name: "Criticità", Kind: "text", Values: crit},
 		engine.FactInfo{Key: "critical_function", Name: "Funzione critica (DORA)", Kind: "bool"},
-		engine.FactInfo{Key: "data_classification", Name: "Classificazione dei dati", Kind: "text"},
+		engine.FactInfo{Key: "data_classification", Name: "Classificazione dei dati", Kind: "text", Values: DataKinds},
 		engine.FactInfo{Key: "hosting", Name: "Hosting", Kind: "text"},
 		engine.FactInfo{Key: "team", Name: "Team", Kind: "text"},
 		engine.FactInfo{Key: "asset", Name: "Asset", Kind: "text"},

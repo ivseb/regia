@@ -49,10 +49,10 @@ func (s *Service) RunDeadlines(ctx context.Context, d *db.DB, interval time.Dura
 	run := func() {
 		rep, err := s.CheckDeadlines(ctx, d)
 		if err != nil {
-			log.Warn("scadenze di rischi, contratti e notifiche", "errore", err)
+			log.Warn("scadenze di rischi, contratti e notifiche", "error", err)
 		} else if rep.total() > 0 {
-			log.Info("scadenze di rischi, contratti e notifiche", "contratti", rep.Contracts, "revisioni", rep.Reviews,
-				"trattamenti", rep.Treatments, "accettazioni_scadute", rep.Expired, "notifiche", rep.Notifications, "notifiche_scadute", rep.Overdue)
+			log.Info("scadenze di rischi, contratti e notifiche", "contracts", rep.Contracts, "reviews", rep.Reviews,
+				"treatments", rep.Treatments, "expired_acceptances", rep.Expired, "notifications", rep.Notifications, "overdue_notifications", rep.Overdue)
 		}
 	}
 	run()

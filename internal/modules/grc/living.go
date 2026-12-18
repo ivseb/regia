@@ -541,7 +541,7 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8)`, id, p.State, facts, decision, c.Effectiveness, result, in.Note, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "grc", "proposta_efficacia", decision, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "grc", "effectiveness_proposal", decision, nil); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "grc.control.proposal."+in.Decision, ControlType, id, map[string]any{

@@ -361,9 +361,9 @@ func (s *Service) RunBookingReminders(ctx context.Context, d *db.DB, interval ti
 	run := func() {
 		n, err := s.CheckBookingReminders(ctx, d)
 		if err != nil {
-			log.Warn("solleciti degli esiti degli organi", "errore", err)
+			log.Warn("solleciti degli esiti degli organi", "error", err)
 		} else if n > 0 {
-			log.Info("solleciti degli esiti degli organi", "solleciti", n)
+			log.Info("solleciti degli esiti degli organi", "reminders", n)
 		}
 	}
 	run()

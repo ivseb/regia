@@ -204,8 +204,8 @@ export default {
   "access.apps.lastReview": "rivisti il {date}",
 
   "access.accounts.views": "Viste dei conti",
-  "access.accounts.view.conti": "Conti",
-  "access.accounts.view.storico": "Storico",
+  "access.accounts.view.accounts": "Conti",
+  "access.accounts.view.history": "Storico",
   "access.accounts.title": "Conti",
   "access.accounts.status": "Quali conti",
   "access.accounts.active": "Attivi",

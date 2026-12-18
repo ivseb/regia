@@ -19,26 +19,26 @@ import { useT } from "../../i18n/react";
 import { tr } from "../../i18n/core";
 import { Markdown } from "../../markdown";
 
-type Mode = "copertura" | "criticita";
+type Mode = "coverage" | "criticality";
 
-type Coverage = { direct: number; total: number; status: "scoperta" | "coperta" | "duplicata" };
+type Coverage = { direct: number; total: number; status: "uncovered" | "covered" | "duplicated" };
 
 const STATUS: Record<Coverage["status"], { border: string; text: string; label: string }> = {
-  scoperta: {
+  uncovered: {
     border: "border-danger",
     text: "text-danger",
     get label() {
       return tr("ea.capabilities.statusNone");
     },
   },
-  coperta: {
+  covered: {
     border: "border-ok",
     text: "text-ok",
     get label() {
       return tr("ea.capabilities.statusCovered");
     },
   },
-  duplicata: {
+  duplicated: {
     border: "border-flag",
     text: "text-flag",
     get label() {
@@ -61,7 +61,7 @@ export function CapabilityPage() {
   const canWrite = canWriteEA(perms);
   const caps = useQuery({ queryKey: ["ea", "capabilities"], queryFn: eaApi.capabilities });
   const settings = useQuery({ queryKey: ["ea", "settings"], queryFn: eaApi.settings, staleTime: 60_000 });
-  const [mode, setMode] = useState<Mode>("copertura");
+  const [mode, setMode] = useState<Mode>("coverage");
   const [selected, setSelected] = useState<string | null>(null);
   const [creating, setCreating] = useState<string | null>(null); // "" = radice, id = figlia
   const list = useMemo(() => caps.data?.items ?? [], [caps.data]);
@@ -83,7 +83,7 @@ export function CapabilityPage() {
       out.set(c.id, {
         direct,
         total: apps.size,
-        status: apps.size === 0 ? "scoperta" : direct >= dupMin ? "duplicata" : "coperta",
+        status: apps.size === 0 ? "uncovered" : direct >= dupMin ? "duplicated" : "covered",
       });
       return apps;
     };
@@ -101,7 +101,7 @@ export function CapabilityPage() {
   const empty = !!caps.data && list.length === 0;
   const sel = list.find((c) => c.id === selected);
   const counts = useMemo(() => {
-    const c = { scoperta: 0, coperta: 0, duplicata: 0 };
+    const c = { uncovered: 0, covered: 0, duplicated: 0 };
     for (const v of coverage.values()) c[v.status]++;
     return c;
   }, [coverage]);
@@ -133,12 +133,12 @@ export function CapabilityPage() {
           <label className="flex w-48 flex-col gap-1">
             <span className="label">{t("ea.capabilities.color")}</span>
             <Select className="field" value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
-              <option value="copertura">{t("ea.capabilities.byCoverage")}</option>
-              <option value="criticita">{t("ea.capabilities.byCriticality")}</option>
+              <option value="coverage">{t("ea.capabilities.byCoverage")}</option>
+              <option value="criticality">{t("ea.capabilities.byCriticality")}</option>
             </Select>
           </label>
           <p className="m-0 flex flex-wrap gap-x-4 gap-y-1 pb-2 text-[12.5px]">
-            {mode === "copertura"
+            {mode === "coverage"
               ? (Object.keys(STATUS) as Coverage["status"][]).map((s) => (
                   <span key={s} className="flex items-center gap-1.5">
                     <span className={`inline-block h-3 w-1 border-l-4 ${STATUS[s].border}`} aria-hidden="true" />
@@ -238,7 +238,7 @@ function CapBox({
   );
   const cov = coverage.get(cap.id)!;
   const border =
-    mode === "copertura" ? STATUS[cov.status].border : cap.criticality ? CRIT_BORDER[cap.criticality] : "border-hair";
+    mode === "coverage" ? STATUS[cov.status].border : cap.criticality ? CRIT_BORDER[cap.criticality] : "border-hair";
   const on = selected === cap.id;
   const retired = cap.state_category === "done";
   const label = (

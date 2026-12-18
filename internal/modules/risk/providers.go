@@ -1030,27 +1030,27 @@ func cv(c *Contract, f func(*Contract) string) string {
 // Il catalogo delle colonne segue la struttura del registro delle informazioni (entità,
 // accordi contrattuali, fornitori, funzioni, catena di subfornitura), con nomi nostri.
 var columnList = []colDef{
-	{ColumnInfo{"registro.lei", "LEI dell'entità che tiene il registro", "Entità", ""}, func(r registerRow) string { return hv(r, func(e *Entity) string { return e.LEI }) }},
-	{ColumnInfo{"registro.nome", "Entità che tiene il registro", "Entità", ""}, func(r registerRow) string { return hv(r, func(e *Entity) string { return e.Name }) }},
-	{ColumnInfo{"entita.lei", "LEI dell'entità", "Entità", "Per contratto: le entità che lo usano"}, func(r registerRow) string { return ev(r, func(e *Entity) string { return e.LEI }) }},
-	{ColumnInfo{"entita.nome", "Nome dell'entità", "Entità", "Per contratto: le entità che lo usano"}, func(r registerRow) string { return ev(r, func(e *Entity) string { return e.Name }) }},
-	{ColumnInfo{"entita.paese", "Paese dell'entità", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return sqlval.Deref(e.Country) }) }},
-	{ColumnInfo{"entita.tipo", "Tipo di entità", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return e.EntityType }) }},
-	{ColumnInfo{"entita.autorita", "Autorità competente", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return e.CompetentAuthority }) }},
-	{ColumnInfo{"entita.inclusione", "Data di inclusione nel perimetro", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return sqlval.Deref(e.IncludedOn) }) }},
-	{ColumnInfo{"entita.esclusione", "Data di esclusione dal perimetro", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return sqlval.Deref(e.ExcludedOn) }) }},
-	{ColumnInfo{"entita.madre_lei", "LEI dell'entità madre", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return sqlval.Deref(e.ParentLEI) }) }},
-	{ColumnInfo{"entita.madre_nome", "Entità madre", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return e.ParentName }) }},
-	{ColumnInfo{"contratto.riferimento", "Riferimento del contratto", "Accordo contrattuale", "Identificativo interno dell'accordo"}, func(r registerRow) string { return cv(r.c, func(c *Contract) string { return c.Reference }) }},
-	{ColumnInfo{"contratto.tipo_servizio", "Tipo di servizio ICT", "Accordo contrattuale", ""}, func(r registerRow) string { return cv(r.c, func(c *Contract) string { return c.ServiceType }) }},
-	{ColumnInfo{"contratto.servizi", "Servizi forniti", "Accordo contrattuale", ""}, func(r registerRow) string { return cv(r.c, func(c *Contract) string { return c.Services }) }},
-	{ColumnInfo{"contratto.inizio", "Data di inizio", "Accordo contrattuale", ""}, func(r registerRow) string {
+	{ColumnInfo{"register.lei", "LEI dell'entità che tiene il registro", "Entità", ""}, func(r registerRow) string { return hv(r, func(e *Entity) string { return e.LEI }) }},
+	{ColumnInfo{"register.name", "Entità che tiene il registro", "Entità", ""}, func(r registerRow) string { return hv(r, func(e *Entity) string { return e.Name }) }},
+	{ColumnInfo{"entity.lei", "LEI dell'entità", "Entità", "Per contratto: le entità che lo usano"}, func(r registerRow) string { return ev(r, func(e *Entity) string { return e.LEI }) }},
+	{ColumnInfo{"entity.name", "Nome dell'entità", "Entità", "Per contratto: le entità che lo usano"}, func(r registerRow) string { return ev(r, func(e *Entity) string { return e.Name }) }},
+	{ColumnInfo{"entity.country", "Paese dell'entità", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return sqlval.Deref(e.Country) }) }},
+	{ColumnInfo{"entity.type", "Tipo di entità", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return e.EntityType }) }},
+	{ColumnInfo{"entity.authority", "Autorità competente", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return e.CompetentAuthority }) }},
+	{ColumnInfo{"entity.included_on", "Data di inclusione nel perimetro", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return sqlval.Deref(e.IncludedOn) }) }},
+	{ColumnInfo{"entity.excluded_on", "Data di esclusione dal perimetro", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return sqlval.Deref(e.ExcludedOn) }) }},
+	{ColumnInfo{"entity.parent_lei", "LEI dell'entità madre", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return sqlval.Deref(e.ParentLEI) }) }},
+	{ColumnInfo{"entity.parent_name", "Entità madre", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return e.ParentName }) }},
+	{ColumnInfo{"contract.reference", "Riferimento del contratto", "Accordo contrattuale", "Identificativo interno dell'accordo"}, func(r registerRow) string { return cv(r.c, func(c *Contract) string { return c.Reference }) }},
+	{ColumnInfo{"contract.service_type", "Tipo di servizio ICT", "Accordo contrattuale", ""}, func(r registerRow) string { return cv(r.c, func(c *Contract) string { return c.ServiceType }) }},
+	{ColumnInfo{"contract.services", "Servizi forniti", "Accordo contrattuale", ""}, func(r registerRow) string { return cv(r.c, func(c *Contract) string { return c.Services }) }},
+	{ColumnInfo{"contract.start", "Data di inizio", "Accordo contrattuale", ""}, func(r registerRow) string {
 		return cv(r.c, func(c *Contract) string { return sqlval.Deref(c.StartDate) })
 	}},
-	{ColumnInfo{"contratto.fine", "Data di scadenza", "Accordo contrattuale", ""}, func(r registerRow) string {
+	{ColumnInfo{"contract.end", "Data di scadenza", "Accordo contrattuale", ""}, func(r registerRow) string {
 		return cv(r.c, func(c *Contract) string { return sqlval.Deref(c.EndDate) })
 	}},
-	{ColumnInfo{"contratto.preavviso_giorni", "Preavviso di disdetta (giorni)", "Accordo contrattuale", ""}, func(r registerRow) string {
+	{ColumnInfo{"contract.notice_days", "Preavviso di disdetta (giorni)", "Accordo contrattuale", ""}, func(r registerRow) string {
 		return cv(r.c, func(c *Contract) string {
 			if c.NoticeDays == nil {
 				return ""
@@ -1058,8 +1058,8 @@ var columnList = []colDef{
 			return strconv.Itoa(*c.NoticeDays)
 		})
 	}},
-	{ColumnInfo{"contratto.rinnovo_automatico", "Rinnovo automatico", "Accordo contrattuale", ""}, func(r registerRow) string { return cv(r.c, func(c *Contract) string { return yesNo(c.AutoRenewal) }) }},
-	{ColumnInfo{"contratto.costo_annuo", "Costo annuo", "Accordo contrattuale", "In unità della valuta, con due decimali"}, func(r registerRow) string {
+	{ColumnInfo{"contract.auto_renewal", "Rinnovo automatico", "Accordo contrattuale", ""}, func(r registerRow) string { return cv(r.c, func(c *Contract) string { return yesNo(c.AutoRenewal) }) }},
+	{ColumnInfo{"contract.annual_cost", "Costo annuo", "Accordo contrattuale", "In unità della valuta, con due decimali"}, func(r registerRow) string {
 		return cv(r.c, func(c *Contract) string {
 			if c.AnnualCostCents == nil {
 				return ""
@@ -1067,24 +1067,24 @@ var columnList = []colDef{
 			return fmt.Sprintf("%d,%02d", *c.AnnualCostCents/100, *c.AnnualCostCents%100)
 		})
 	}},
-	{ColumnInfo{"contratto.valuta", "Valuta", "Accordo contrattuale", ""}, func(r registerRow) string {
+	{ColumnInfo{"contract.currency", "Valuta", "Accordo contrattuale", ""}, func(r registerRow) string {
 		return cv(r.c, func(c *Contract) string { return sqlval.Deref(c.Currency) })
 	}},
-	{ColumnInfo{"contratto.legge_applicabile", "Legge applicabile", "Accordo contrattuale", ""}, func(r registerRow) string {
+	{ColumnInfo{"contract.governing_law", "Legge applicabile", "Accordo contrattuale", ""}, func(r registerRow) string {
 		return cv(r.c, func(c *Contract) string { return sqlval.Deref(c.GoverningLaw) })
 	}},
-	{ColumnInfo{"contratto.ubicazione_dati", "Paesi di conservazione dei dati", "Accordo contrattuale", ""}, func(r registerRow) string {
+	{ColumnInfo{"contract.data_locations", "Paesi di conservazione dei dati", "Accordo contrattuale", ""}, func(r registerRow) string {
 		return cv(r.c, func(c *Contract) string { return strings.Join(c.DataLocations, ", ") })
 	}},
-	{ColumnInfo{"contratto.ubicazione_trattamento", "Paesi di trattamento dei dati", "Accordo contrattuale", ""}, func(r registerRow) string {
+	{ColumnInfo{"contract.processing_locations", "Paesi di trattamento dei dati", "Accordo contrattuale", ""}, func(r registerRow) string {
 		return cv(r.c, func(c *Contract) string { return strings.Join(c.ProcessingLocation, ", ") })
 	}},
-	{ColumnInfo{"contratto.strategia_uscita", "Strategia di uscita", "Accordo contrattuale", ""}, func(r registerRow) string { return cv(r.c, func(c *Contract) string { return c.ExitStrategy }) }},
-	{ColumnInfo{"contratto.uscita_provata", "Strategia di uscita provata il", "Accordo contrattuale", ""}, func(r registerRow) string {
+	{ColumnInfo{"contract.exit_strategy", "Strategia di uscita", "Accordo contrattuale", ""}, func(r registerRow) string { return cv(r.c, func(c *Contract) string { return c.ExitStrategy }) }},
+	{ColumnInfo{"contract.exit_tested", "Strategia di uscita provata il", "Accordo contrattuale", ""}, func(r registerRow) string {
 		return cv(r.c, func(c *Contract) string { return sqlval.Deref(c.ExitTestedOn) })
 	}},
-	{ColumnInfo{"funzioni.descrizione", "Funzioni supportate", "Funzioni", ""}, func(r registerRow) string { return cv(r.c, func(c *Contract) string { return c.Functions }) }},
-	{ColumnInfo{"funzioni.critica", "Supporta una funzione critica o importante", "Funzioni", "Dichiarato nel contratto o derivato dalle applicazioni"}, func(r registerRow) string {
+	{ColumnInfo{"functions.description", "Funzioni supportate", "Funzioni", ""}, func(r registerRow) string { return cv(r.c, func(c *Contract) string { return c.Functions }) }},
+	{ColumnInfo{"functions.critical", "Supporta una funzione critica o importante", "Funzioni", "Dichiarato nel contratto o derivato dalle applicazioni"}, func(r registerRow) string {
 		return cv(r.c, func(c *Contract) string {
 			crit := c.CriticalFunction
 			for _, a := range c.Applications {
@@ -1093,10 +1093,10 @@ var columnList = []colDef{
 			return yesNo(crit)
 		})
 	}},
-	{ColumnInfo{"funzioni.criticita", "Criticità del servizio", "Funzioni", ""}, func(r registerRow) string { return cv(r.c, func(c *Contract) string { return c.CriticalityName }) }},
-	{ColumnInfo{"applicazioni.nomi", "Applicazioni servite", "Funzioni", ""}, func(r registerRow) string { return appNames(r.c, func(a Ref) string { return a.Title }) }},
-	{ColumnInfo{"applicazioni.chiavi", "Chiavi delle applicazioni", "Funzioni", ""}, func(r registerRow) string { return appNames(r.c, func(a Ref) string { return a.Key }) }},
-	{ColumnInfo{"applicazioni.critiche", "Applicazioni con funzione critica", "Funzioni", ""}, func(r registerRow) string {
+	{ColumnInfo{"functions.criticality", "Criticità del servizio", "Funzioni", ""}, func(r registerRow) string { return cv(r.c, func(c *Contract) string { return c.CriticalityName }) }},
+	{ColumnInfo{"applications.names", "Applicazioni servite", "Funzioni", ""}, func(r registerRow) string { return appNames(r.c, func(a Ref) string { return a.Title }) }},
+	{ColumnInfo{"applications.keys", "Chiavi delle applicazioni", "Funzioni", ""}, func(r registerRow) string { return appNames(r.c, func(a Ref) string { return a.Key }) }},
+	{ColumnInfo{"applications.critical", "Applicazioni con funzione critica", "Funzioni", ""}, func(r registerRow) string {
 		return appNames(r.c, func(a Ref) string {
 			if a.Critical {
 				return a.Title
@@ -1104,18 +1104,18 @@ var columnList = []colDef{
 			return ""
 		})
 	}},
-	{ColumnInfo{"fornitore.chiave", "Chiave del fornitore", "Fornitore", ""}, func(r registerRow) string { return r.p.Key }},
-	{ColumnInfo{"fornitore.nome", "Fornitore", "Fornitore", ""}, func(r registerRow) string { return r.p.Name }},
-	{ColumnInfo{"fornitore.ragione_sociale", "Ragione sociale", "Fornitore", ""}, func(r registerRow) string { return r.p.LegalName }},
-	{ColumnInfo{"fornitore.lei", "Codice LEI", "Fornitore", ""}, func(r registerRow) string { return sqlval.Deref(r.p.LEI) }},
-	{ColumnInfo{"fornitore.paese", "Paese della sede", "Fornitore", ""}, func(r registerRow) string { return sqlval.Deref(r.p.Country) }},
-	{ColumnInfo{"fornitore.tipo", "Tipo di fornitore", "Fornitore", ""}, func(r registerRow) string { return sqlval.Deref(r.p.ProviderType) }},
-	{ColumnInfo{"fornitore.intragruppo", "Intragruppo", "Fornitore", ""}, func(r registerRow) string { return yesNo(r.p.Intragroup) }},
-	{ColumnInfo{"fornitore.sostituibilita", "Sostituibilità", "Fornitore", ""}, func(r registerRow) string { return r.p.SubstName }},
-	{ColumnInfo{"fornitore.critico", "Fornitore critico (calcolato)", "Fornitore", ""}, func(r registerRow) string { return yesNo(r.p.Critical) }},
-	{ColumnInfo{"fornitore.motivo_criticita", "Motivo della criticità", "Fornitore", ""}, func(r registerRow) string { return r.p.CriticalReason }},
-	{ColumnInfo{"fornitore.fase", "Stato del fornitore", "Fornitore", ""}, func(r registerRow) string { return r.p.Phase }},
-	{ColumnInfo{"subfornitura.nomi", "Subappaltatori", "Catena di subfornitura", ""}, func(r registerRow) string {
+	{ColumnInfo{"provider.key", "Chiave del fornitore", "Fornitore", ""}, func(r registerRow) string { return r.p.Key }},
+	{ColumnInfo{"provider.name", "Fornitore", "Fornitore", ""}, func(r registerRow) string { return r.p.Name }},
+	{ColumnInfo{"provider.legal_name", "Ragione sociale", "Fornitore", ""}, func(r registerRow) string { return r.p.LegalName }},
+	{ColumnInfo{"provider.lei", "Codice LEI", "Fornitore", ""}, func(r registerRow) string { return sqlval.Deref(r.p.LEI) }},
+	{ColumnInfo{"provider.country", "Paese della sede", "Fornitore", ""}, func(r registerRow) string { return sqlval.Deref(r.p.Country) }},
+	{ColumnInfo{"provider.type", "Tipo di fornitore", "Fornitore", ""}, func(r registerRow) string { return sqlval.Deref(r.p.ProviderType) }},
+	{ColumnInfo{"provider.intragroup", "Intragruppo", "Fornitore", ""}, func(r registerRow) string { return yesNo(r.p.Intragroup) }},
+	{ColumnInfo{"provider.substitutability", "Sostituibilità", "Fornitore", ""}, func(r registerRow) string { return r.p.SubstName }},
+	{ColumnInfo{"provider.critical", "Fornitore critico (calcolato)", "Fornitore", ""}, func(r registerRow) string { return yesNo(r.p.Critical) }},
+	{ColumnInfo{"provider.critical_reason", "Motivo della criticità", "Fornitore", ""}, func(r registerRow) string { return r.p.CriticalReason }},
+	{ColumnInfo{"provider.stage", "Stato del fornitore", "Fornitore", ""}, func(r registerRow) string { return r.p.Phase }},
+	{ColumnInfo{"subcontracting.names", "Subappaltatori", "Catena di subfornitura", ""}, func(r registerRow) string {
 		return cv(r.c, func(c *Contract) string {
 			var out []string
 			for _, s := range c.Subcontractors {
@@ -1128,7 +1128,7 @@ var columnList = []colDef{
 			return strings.Join(out, "; ")
 		})
 	}},
-	{ColumnInfo{"subfornitura.servizi", "Servizi subappaltati", "Catena di subfornitura", ""}, func(r registerRow) string {
+	{ColumnInfo{"subcontracting.services", "Servizi subappaltati", "Catena di subfornitura", ""}, func(r registerRow) string {
 		return cv(r.c, func(c *Contract) string {
 			var out []string
 			for _, s := range c.Subcontractors {
@@ -1159,10 +1159,10 @@ func ColumnCatalog() []ColumnInfo {
 }
 
 func defaultColumns() []Column {
-	keys := []string{"contratto.riferimento", "fornitore.nome", "fornitore.lei", "fornitore.paese", "fornitore.intragruppo", "contratto.tipo_servizio",
-		"contratto.servizi", "funzioni.descrizione", "funzioni.critica", "applicazioni.nomi", "contratto.inizio", "contratto.fine",
-		"contratto.preavviso_giorni", "contratto.ubicazione_dati", "contratto.ubicazione_trattamento", "subfornitura.nomi",
-		"fornitore.sostituibilita", "contratto.strategia_uscita", "fornitore.critico"}
+	keys := []string{"contract.reference", "provider.name", "provider.lei", "provider.country", "provider.intragroup", "contract.service_type",
+		"contract.services", "functions.description", "functions.critical", "applications.names", "contract.start", "contract.end",
+		"contract.notice_days", "contract.data_locations", "contract.processing_locations", "subcontracting.names",
+		"provider.substitutability", "contract.exit_strategy", "provider.critical"}
 	out := make([]Column, len(keys))
 	for i, k := range keys {
 		out[i] = Column{Key: k, Label: columnCatalog[k].Label}
