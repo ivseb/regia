@@ -364,7 +364,7 @@ func TestGRCConformita(t *testing.T) {
 	// Evidenza con scadenza vicina: in scadenza, poi scaduta.
 	soon := time.Now().AddDate(0, 0, 10).Format(time.DateOnly)
 	ev2 := owner.do("POST", "/api/v1/grc/evidence", map[string]any{"controls": []string{rel["key"].(string)}, "kind": "link", "title": "Registro dei rilasci di ottobre",
-		"url": "https://ci.example.test/rilasci/ottobre", "valid_until": soon}, http.StatusCreated)
+		"url": "https://ci.example.test/releases/ottobre", "valid_until": soon}, http.StatusCreated)
 	co.do("POST", "/api/v1/grc/evidence/"+ev2["key"].(string)+"/validate", map[string]any{}, http.StatusOK)
 	dash := aud.do("GET", "/api/v1/grc/dashboard", nil, http.StatusOK)
 	deadlines := aud.do("GET", "/api/v1/deadlines?kind=evidenza", nil, http.StatusOK)
@@ -396,7 +396,7 @@ func TestGRCConformita(t *testing.T) {
 	ed.do("POST", "/api/v1/grc/evidence/automatic", map[string]any{"collector": "devsecops.release", "external_ref": "r1"}, http.StatusForbidden)
 	bot.do("POST", "/api/v1/grc/evidence/automatic", map[string]any{"collector": "devsecops.release"}, http.StatusUnprocessableEntity)
 	auto := bot.do("POST", "/api/v1/grc/evidence/automatic", map[string]any{"collector": "devsecops.release", "external_ref": "fe-2.4.0-prod",
-		"title": "Rilascio 2.4.0 del frontend in produzione", "url": "https://ci.example.test/rilasci/fe-2.4.0", "application": "FE"}, http.StatusCreated)
+		"title": "Rilascio 2.4.0 del frontend in produzione", "url": "https://ci.example.test/releases/fe-2.4.0", "application": "FE"}, http.StatusCreated)
 	if auto["created"] != true || len(list(auto["controls"])) != 1 || list(auto["controls"])[0] != rel["key"] {
 		t.Fatalf("evidenza automatica: %v", auto)
 	}

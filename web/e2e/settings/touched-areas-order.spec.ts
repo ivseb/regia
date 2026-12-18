@@ -100,7 +100,7 @@ test("aree toccate: l'ordine di priorità si dà con i pulsanti, chi legge vede 
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
     version: el.element.version,
-    fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
+    fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
   });
   await budgetApprovato(playwright, baseURL!, key);
   await advance(dm.req, id, "Approvazione");

@@ -173,7 +173,7 @@ export function AcceptanceBlock({ d }: { d: CycleView }) {
             <span className="text-[12.5px] text-muted">{t(`test.acc.why.${a.why}` as Key)}</span>
           )}
           {a.step_id && (
-            <Link to="/portale/firma/$step" params={{ step: a.step_id }} className="btn self-start no-underline">
+            <Link to="/portal/signature/$step" params={{ step: a.step_id }} className="btn self-start no-underline">
               {t("test.acc.sign")}
             </Link>
           )}

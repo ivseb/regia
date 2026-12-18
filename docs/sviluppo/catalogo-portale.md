@@ -1,8 +1,8 @@
 # Catalogo del portale (ondata 3)
 
-Il portale dei richiedenti (`/portale`) mostra un **catalogo di voci**: carte con nome, descrizione, icona generica e
+Il portale dei richiedenti (`/portal`) mostra un **catalogo di voci**: carte con nome, descrizione, icona generica e
 categoria, con ricerca. Ogni voce crea un elemento di un tipo, con il suo modulo a passi e le sue regole di
-instradamento. Si configura in Configurazione → Portale (`/configurazione/portale`, `tenant.admin` o `portfolio.admin`).
+instradamento. Si configura in Configurazione → Portale (`/settings/portal`, `tenant.admin` o `portfolio.admin`).
 
 ## Modello
 

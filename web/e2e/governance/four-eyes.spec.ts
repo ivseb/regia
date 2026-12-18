@@ -21,24 +21,24 @@ test("una responsabile prepara, l'altra la trova nel Da fare e approva", async (
   try {
     // Chi l'ha preparata la vede, ma non può approvarla; può ritirarla.
     await login(page, "rischi");
-    await page.goto(`/configurazione/modifiche/${id}`);
+    await page.goto(`/settings/proposals/${id}`);
     await expect(page.getByRole("heading", { name: /Chi accetta i rischi/ }).first()).toBeVisible();
     await expect(page.getByTestId("modifica-stato")).toContainText("In attesa di approvazione");
     await expect(page.getByTestId("modifica-approva")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Ritira" })).toBeVisible();
     // La riga sulla pagina dell'oggetto.
-    await page.goto("/rischi?tab=configurazione");
+    await page.goto("/risks?tab=configurazione");
     await expect(page.getByTestId("proposta-in-attesa").first()).toContainText("in attesa di approvazione");
 
     // L'altra responsabile: la proposta è nel suo «Da fare».
     await login(page, "rischi2");
-    await page.goto("/da-fare");
+    await page.goto("/todo");
     await mostraTutteDaFare(page);
     const sezione = page.locator("#da-fare-configurazione");
     await expect(sezione).toContainText("Modifiche da approvare");
     await expect(sezione.getByTestId("dafare-modifica").first()).toContainText("Chi accetta i rischi");
     await sezione.getByRole("link", { name: "Guarda e decidi" }).first().click();
-    await expect(page).toHaveURL(new RegExp(`/configurazione/modifiche/${id}`));
+    await expect(page).toHaveURL(new RegExp(`/settings/proposals/${id}`));
     await expect(page.getByTestId("modifica-pagina")).toContainText("Cosa cambia");
     await expectNoHorizontalScroll(page);
 
@@ -48,7 +48,7 @@ test("una responsabile prepara, l'altra la trova nel Da fare e approva", async (
     await page.getByRole("button", { name: "Annulla" }).click();
     await page.getByTestId("modifica-approva").click();
     await expect(page.getByTestId("modifica-stato")).toContainText("Approvata");
-    await page.goto("/da-fare");
+    await page.goto("/todo");
     await mostraTutteDaFare(page);
     await expect(page.locator("#da-fare-configurazione")).toHaveCount(0);
   } finally {
@@ -64,7 +64,7 @@ test.describe("telefono", () => {
     page,
   }) => {
     await login(page, "admin");
-    await page.goto("/configurazione/modifiche");
+    await page.goto("/settings/proposals");
     await expect(page.getByTestId("modifiche-pagina")).toBeVisible();
     await expect(page.getByTestId("sensibile-approval_policy")).toBeEnabled();
     await expectNoHorizontalScroll(page);
@@ -73,7 +73,7 @@ test.describe("telefono", () => {
 
 test("solo l'amministratore cambia l'elenco di cosa passa dai quattro occhi", async ({ page }) => {
   await login(page, "rischi");
-  await page.goto("/configurazione/modifiche");
+  await page.goto("/settings/proposals");
   await expect(page.getByTestId("modifiche-sensibili")).toContainText("Solo l'amministratore");
   await expect(page.getByTestId("sensibile-risk_matrix")).toBeDisabled();
   await expect(page.getByTestId("sensibili-salva")).toHaveCount(0);

@@ -1,12 +1,12 @@
 # Cabina di portafoglio
 
-> **Dall'accordatura (dicembre 2026):** questa pagina è l'unico «Portafoglio». Nell'interfaccia la parola «Cabina» non compare più; `/graduatoria` reindirizza a `/cabina` (con `vista`, `unita`, `periodo`) e `Ranking.tsx` non esiste più. La Cabina ha assorbito scorecard, budget simulato, spostamento con motivazione e colonne valore/costo, scadenza e cumulata. Nel codice e nelle API il nome resta «cabina».
+> **Dall'accordatura (dicembre 2026):** questa pagina è l'unico «Portafoglio». Nell'interfaccia la parola «Cabina» non compare più; `/ranking` reindirizza a `/control-room` (con `vista`, `unita`, `periodo`) e `Ranking.tsx` non esiste più. La Cabina ha assorbito scorecard, budget simulato, spostamento con motivazione e colonne valore/costo, scadenza e cumulata. Nel codice e nelle API il nome resta «cabina».
 
-Pagina `/cabina` (ondata 3, proposta 9): graduatoria, budget, capacità dei team, roadmap, scenari e pacchetto della seduta insieme. Il codice sta in `web/src/pages/ControlRoom.tsx`, `ControlRoomMeeting.tsx` e `control-room-calc.ts` (calcoli puri, provati in `web/test/control-room-calc.test.ts`).
+Pagina `/control-room` (ondata 3, proposta 9): graduatoria, budget, capacità dei team, roadmap, scenari e pacchetto della seduta insieme. Il codice sta in `web/src/pages/ControlRoom.tsx`, `ControlRoomMeeting.tsx` e `control-room-calc.ts` (calcoli puri, provati in `web/test/control-room-calc.test.ts`).
 
 ## Una chiamata sola
 
-`GET /api/v1/portfolio/cabina?unit=&period=&budget_cents=` (`internal/api/control_room.go`) restituisce tutto: la graduatoria di sempre (`ranking`), il plafond dell'esercizio (`plafond`), per ogni richiesta sponsor, unità, rischio di esecuzione e sforzo per team (`rows`), le finestre della roadmap (`windows`), la capacità settimanale dei team e il carico del resto del piano (`weeks`, `teams`, da `planning.PortfolioLoad`) e gli scenari. Nessuna chiamata per riga.
+`GET /api/v1/portfolio/control-room?unit=&period=&budget_cents=` (`internal/api/control_room.go`) restituisce tutto: la graduatoria di sempre (`ranking`), il plafond dell'esercizio (`plafond`), per ogni richiesta sponsor, unità, rischio di esecuzione e sforzo per team (`rows`), le finestre della roadmap (`windows`), la capacità settimanale dei team e il carico del resto del piano (`weeks`, `teams`, da `planning.PortfolioLoad`) e gli scenari. Nessuna chiamata per riga.
 
 La linea di taglio, il budget residuo, i team in sovraccarico e la fine prevista si ricalcolano nel browser (`evalCut`) mentre si sposta la linea: il carico di un team in una settimana è `base + somma degli sforzi delle richieste sopra la linea`, contro la capacità (festività e assenze già tolte dal server).
 
@@ -34,7 +34,7 @@ Per seguire l’esempio della demo vedi [Portafoglio e budget](../guide/03-porta
 
 ## Pacchetto della seduta
 
-`GET /api/v1/portfolio/sedute/{id}/pacchetto`: l'ordine del giorno con importo, punteggio, posizione in graduatoria, esito delle valutazioni e requisiti verificati. `POST .../verbale` crea la pagina in Knowledge (`knowledge.CreatePage`, primo spazio scrivibile o `space`) e la collega con la relazione «documenta» (`knowledge.Link`) alle richieste decise; per seduta e giorno la pagina è una sola (rigenerare aggiunge solo i collegamenti). Il verbale è un testo di partenza: l'approvazione ufficiale resta quella della seduta (Governance). «Stampa il pacchetto» usa `#print-root` e `web/src/control-room-print.css`.
+`GET /api/v1/portfolio/meetings/{id}/pack`: l'ordine del giorno con importo, punteggio, posizione in graduatoria, esito delle valutazioni e requisiti verificati. `POST .../verbale` crea la pagina in Knowledge (`knowledge.CreatePage`, primo spazio scrivibile o `space`) e la collega con la relazione «documenta» (`knowledge.Link`) alle richieste decise; per seduta e giorno la pagina è una sola (rigenerare aggiunge solo i collegamenti). Il verbale è un testo di partenza: l'approvazione ufficiale resta quella della seduta (Governance). «Stampa il pacchetto» usa `#print-root` e `web/src/control-room-print.css`.
 
 ## Telefono
 

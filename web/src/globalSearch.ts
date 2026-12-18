@@ -75,7 +75,7 @@ export function useRelatedResults(me: Me | undefined, text: string, scope = "") 
   const cycles = useQuery({
     queryKey: ["global-cycles", org?.member_id, q],
     queryFn: () => testingApi.cycles({ q }),
-    enabled: enabled && (!scope || scope === "cycles") && pathVisible(me, "/test/cicli"),
+    enabled: enabled && (!scope || scope === "cycles") && pathVisible(me, "/test/cycles"),
     staleTime: 30_000,
     retry: false,
   });
@@ -83,7 +83,7 @@ export function useRelatedResults(me: Me | undefined, text: string, scope = "") 
   const releases = useQuery({
     queryKey: ["global-releases", org?.member_id],
     queryFn: () => pannelliApi.rilasci(),
-    enabled: enabled && (!scope || scope === "releases") && pathVisible(me, "/rilasci"),
+    enabled: enabled && (!scope || scope === "releases") && pathVisible(me, "/releases"),
     staleTime: 60_000,
     retry: false,
   });

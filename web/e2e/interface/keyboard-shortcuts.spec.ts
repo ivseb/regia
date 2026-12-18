@@ -9,7 +9,7 @@ const palette = (page: Page) => page.getByRole("dialog", { name: "Palette dei co
 
 test("il pannello «?» elenca le scorciatoie e «g» + lettera porta alla pagina", async ({ page }) => {
   await login(page, "dm");
-  await page.goto("/richieste");
+  await page.goto("/requests");
   await expect(page.getByRole("heading", { name: "Richieste", level: 1 })).toBeVisible();
   await reteFerma(page); // le scorciatoie si registrano a pagina pronta
 
@@ -28,16 +28,16 @@ test("il pannello «?» elenca le scorciatoie e «g» + lettera porta alla pagin
   // «Vai a»: due tasti.
   await page.keyboard.press("g");
   await page.keyboard.press("c");
-  await expect(page).toHaveURL(/\/cruscotto/);
+  await expect(page).toHaveURL(/\/dashboard/);
   await page.keyboard.press("g");
   await page.keyboard.press("b");
   await expect(page).toHaveURL(/\/delivery\/board/);
 
   // Mentre si scrive in un campo le lettere non sono scorciatoie.
-  await page.goto("/richieste");
+  await page.goto("/requests");
   await page.getByRole("button", { name: /Cerca o vai a/ }).click();
   await palette(page).getByRole("combobox").fill("gc?");
-  await expect(page).toHaveURL(/\/richieste/);
+  await expect(page).toHaveURL(/\/requests/);
   await expect(palette(page)).toBeVisible();
 });
 
@@ -46,7 +46,7 @@ test("j e k scorrono le righe della lista e Invio apre l'elemento", async ({ pag
   const { key } = await newRequest(req, uniq("Voce della lista da tastiera"));
   await req.dispose();
   await login(page, "dm");
-  await page.goto(`/richieste?q=${encodeURIComponent(`chiave: ${key}`)}`);
+  await page.goto(`/requests?q=${encodeURIComponent(`chiave: ${key}`)}`);
   await expect(page.getByRole("row").filter({ hasText: key })).toBeVisible();
   await reteFerma(page);
   await page.keyboard.press("j");
@@ -58,7 +58,7 @@ test("j e k scorrono le righe della lista e Invio apre l'elemento", async ({ pag
 
 test("«+ Crea» crea una richiesta e una story con un dialogo breve", async ({ page }) => {
   await login(page, "dm");
-  await page.goto("/richieste");
+  await page.goto("/requests");
   await expect(page.getByRole("heading", { name: "Richieste", level: 1 })).toBeVisible();
 
   // Dal pulsante nella barra laterale: una richiesta.
@@ -107,7 +107,7 @@ test("⌘K: persone, unità, pagine della configurazione ed elementi con «Asseg
   await dev.req.dispose();
 
   await login(page, "admin");
-  await page.goto("/richieste");
+  await page.goto("/requests");
   await expect(page.getByRole("heading", { name: "Richieste", level: 1 })).toBeVisible();
   await reteFerma(page);
   const input = palette(page).getByRole("combobox", { name: "Cerca elementi, pagine e azioni" });
@@ -120,7 +120,7 @@ test("⌘K: persone, unità, pagine della configurazione ed elementi con «Asseg
     .getByRole("option", { name: /Marta Ferri/ });
   await expect(persona).toBeVisible();
   await persona.click();
-  await expect(page).toHaveURL(/\/richieste\?q=assegnatario/);
+  await expect(page).toHaveURL(/\/requests\?q=assegnatario/);
 
   // Una pagina della configurazione.
   await page.keyboard.press("ControlOrMeta+k");
@@ -130,7 +130,7 @@ test("⌘K: persone, unità, pagine della configurazione ed elementi con «Asseg
     .getByRole("option", { name: /Persone e accessi/ });
   await expect(cfg).toBeVisible();
   await cfg.click();
-  await expect(page).toHaveURL(/\/configurazione\/persone/);
+  await expect(page).toHaveURL(/\/settings\/people/);
 
   // Un elemento di un altro modulo (lavoro): il tipo accanto alla chiave e «Assegna a me» con Tab + Invio.
   await page.keyboard.press("ControlOrMeta+k");
@@ -175,7 +175,7 @@ test("con un modulo spento ⌘K e «+ Crea» non lo propongono", async ({ page }
   const acceso = prima.items.find((m) => m.key === "grc")!.enabled;
   try {
     await call(page.request, "PUT", "/api/v1/tenant/modules", { modules: { grc: true } });
-    await page.goto("/richieste");
+    await page.goto("/requests");
     await reteFerma(page);
     await page.keyboard.press("ControlOrMeta+k");
     await palette(page).getByRole("combobox").fill("crea: rischio");
@@ -203,7 +203,7 @@ test("con un modulo spento ⌘K e «+ Crea» non lo propongono", async ({ page }
 
 test("il revisore non ha «+ Crea» né comandi di creazione", async ({ page }) => {
   await login(page, "revisore");
-  await page.goto("/conformita");
+  await page.goto("/compliance");
   await reteFerma(page);
   await expect(page.getByRole("button", { name: /^\+ Crea/ })).toHaveCount(0);
   await page.keyboard.press("c");
@@ -222,7 +222,7 @@ test("filtro: i campi del tipo della lista in cima; la lista richieste ha le col
   const { key } = await newRequest(req, uniq("Richiesta con colonne"));
   await req.dispose();
   await login(page, "dm");
-  await page.goto(`/richieste?q=${encodeURIComponent(`chiave: ${key}`)}`);
+  await page.goto(`/requests?q=${encodeURIComponent(`chiave: ${key}`)}`);
   const tabella = page.getByRole("table");
   for (const colonna of ["Unità", "Sponsor", "Stima", "Scadenza", "Punteggio", "Fase", "Responsabile"]) {
     await expect(tabella.getByRole("columnheader", { name: colonna })).toBeVisible();
@@ -244,7 +244,7 @@ test("filtro: i campi del tipo della lista in cima; la lista richieste ha le col
 test("telefono a 375 px: «+ Crea» raggiungibile e ⌘K a tutto schermo", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "dm");
-  await page.goto("/richieste");
+  await page.goto("/requests");
   await expect(page.getByRole("heading", { name: "Richieste", level: 1 })).toBeVisible();
   const crea = page.getByRole("button", { name: "+ Crea" });
   await expect(crea).toBeVisible();
@@ -281,7 +281,7 @@ test.describe("in inglese", () => {
 
   test("pannello «?», «+ Create» e ⌘K senza parole italiane", async ({ page }) => {
     await login(page, "admin");
-    await page.goto("/richieste");
+    await page.goto("/requests");
     await reteFerma(page);
     await page.keyboard.press("?");
     const help = page.getByRole("dialog", { name: "Keyboard shortcuts" });

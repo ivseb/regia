@@ -97,7 +97,7 @@ function CellBody({ c, published }: { c: MatrixCell; published?: boolean }) {
       <span className="flex flex-wrap items-baseline gap-x-2">
         {c.release_id ? (
           <Link
-            to="/rilasci/$id"
+            to="/releases/$id"
             params={{ id: c.release_id }}
             className="font-mono text-[12.5px] tabular [overflow-wrap:anywhere]"
             title={tr("releases.apri_rilascio")}

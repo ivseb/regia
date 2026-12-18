@@ -254,7 +254,7 @@ function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void
             {it.fallback && (
               <p className="m-0 text-[12.5px]" data-testid="dafare-ripiego">
                 {t("whoDoesWhat.todo.fallback", { duty: dutyName(it.fallback) })}{" "}
-                <Link to="/configurazione/persone" search={{ tab: "compiti" }}>
+                <Link to="/settings/people" search={{ tab: "compiti" }}>
                   {t("whoDoesWhat.todo.assign")}
                 </Link>
               </p>
@@ -288,14 +288,14 @@ export function Target({ it, className, children }: { it: TodoItem; className: s
     case "test":
     case "test_cycle":
       return (
-        <Link to="/test/cicli/$id" params={{ id: it.context_id ?? "" }} className={className}>
+        <Link to="/test/cycles/$id" params={{ id: it.context_id ?? "" }} className={className}>
           {children}
         </Link>
       );
     case "vuln":
     case "vuln_team":
       return (
-        <Link to="/devsecops/vulnerabilita" search={{ vista: "elenco", q: it.key }} className={className}>
+        <Link to="/devsecops/vulnerabilities" search={{ vista: "elenco", q: it.key }} className={className}>
           {children}
         </Link>
       );
@@ -316,7 +316,7 @@ export function Target({ it, className, children }: { it: TodoItem; className: s
       if (!it.key) return <span className={className}>{children}</span>;
       if (it.note === "kb_document")
         return (
-          <Link to="/documenti/$key" params={{ key: it.key }} className={className}>
+          <Link to="/documents/$key" params={{ key: it.key }} className={className}>
             {children}
           </Link>
         );
@@ -340,7 +340,7 @@ export function Target({ it, className, children }: { it: TodoItem; className: s
     case "meeting_minutes":
     case "meeting_approve":
       return (
-        <Link to="/governance/sedute/$id" params={{ id: it.id }} className={className}>
+        <Link to="/governance/meetings/$id" params={{ id: it.id }} className={className}>
           {children}
         </Link>
       );
@@ -355,19 +355,19 @@ export function Target({ it, className, children }: { it: TodoItem; className: s
     case "document":
     case "reading":
       return (
-        <Link to="/documenti/$key" params={{ key: it.key ?? it.id }} className={className}>
+        <Link to="/documents/$key" params={{ key: it.key ?? it.id }} className={className}>
           {children}
         </Link>
       );
     case "coverage":
       return (
-        <Link to="/configurazione/persone" search={{ tab: "compiti" }} className={className}>
+        <Link to="/settings/people" search={{ tab: "compiti" }} className={className}>
           {children}
         </Link>
       );
     case "waiver":
       return (
-        <Link to="/scadenze" className={className}>
+        <Link to="/deadlines" className={className}>
           {children}
         </Link>
       );
@@ -629,7 +629,7 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
       return (
         <div className="flex flex-wrap gap-2">
           <Link
-            to="/finanza"
+            to="/finance"
             search={{ tab: "budget", richiesta: it.key }}
             className="btn btn-primary touch-44 no-underline"
           >
@@ -899,7 +899,7 @@ function RunTest({ it }: { it: TodoItem }) {
   const nav = useNavigate();
   const start = useMutation({
     mutationFn: () => testingApi.startRun(it.id),
-    onSuccess: (r) => void nav({ to: "/test/esecuzioni/$id", params: { id: r.id } }),
+    onSuccess: (r) => void nav({ to: "/test/runs/$id", params: { id: r.id } }),
   });
   return (
     <div className="flex flex-col gap-1.5">
@@ -913,7 +913,7 @@ function RunTest({ it }: { it: TodoItem }) {
           {t(it.resume ? "todo.s.resume" : "todo.s.run")}
         </button>
         {it.context_id && (
-          <Link to="/test/cicli/$id" params={{ id: it.context_id }} className="btn btn-quiet touch-44 no-underline">
+          <Link to="/test/cycles/$id" params={{ id: it.context_id }} className="btn btn-quiet touch-44 no-underline">
             {t("todo.s.open")}
           </Link>
         )}

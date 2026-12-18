@@ -36,13 +36,13 @@ export function GateOverview({ cfg, env }: { cfg: GateConfig; env: string | null
         </Blocco>
         <Blocco
           titolo={t("settings.gatevista.pipeline")}
-          link={<Link to="/configurazione/devsecops/politica">{t("settings.gatevista.modificaPipeline")}</Link>}
+          link={<Link to="/settings/devsecops/policy">{t("settings.gatevista.modificaPipeline")}</Link>}
         >
           {pipeline.data ? <PipelinePerClasse state={pipeline.data} /> : <Vuoto query={pipeline} />}
         </Blocco>
         <Blocco
           titolo={t("settings.gatevista.vulnerabilita")}
-          link={<Link to="/configurazione/vulnerabilita">{t("settings.gatevista.modificaVuln")}</Link>}
+          link={<Link to="/settings/vulnerabilities">{t("settings.gatevista.modificaVuln")}</Link>}
         >
           {vuln.data ? <SoglieVuln policy={vuln.data.policy} gate={policy} /> : <Vuoto query={vuln} />}
         </Blocco>

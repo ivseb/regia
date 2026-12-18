@@ -49,7 +49,7 @@ function Frame({ children }: { children: ReactNode }) {
     <section className="flex min-w-0 flex-col gap-3" aria-label={t("continuity.block.title")}>
       <SectionTitle
         aside={
-          <Link to="/architettura/continuita" className="text-[12px] text-accent underline">
+          <Link to="/architecture/continuity" className="text-[12px] text-accent underline">
             {t("continuity.block.all")}
           </Link>
         }
@@ -179,7 +179,7 @@ function ServedCapabilities({ d }: { d: ApplicationContinuity }) {
       {caps.length === 0 && (
         <p className="m-0 text-[12.5px]">
           <span className="text-muted">{t("continuity.block.nessunaCapability")} </span>
-          <Link to="/architettura/capability">{t("continuity.block.collega")}</Link>
+          <Link to="/architecture/capability">{t("continuity.block.collega")}</Link>
         </p>
       )}
       <ul className="m-0 flex list-none flex-col p-0">
@@ -300,7 +300,7 @@ function CapabilityBlock({ d }: { d: CapabilityContinuity }) {
       ) : (
         <p className="m-0 text-[12.5px]">
           <span className="text-muted">{t("continuity.block.noBia")} </span>
-          <Link to="/architettura/continuita/bia" search={{ capability: d.capability.key }}>
+          <Link to="/architecture/continuity/bia" search={{ capability: d.capability.key }}>
             {t("continuity.block.goBia")}
           </Link>
         </p>
@@ -369,7 +369,7 @@ function Plans({ plans, can, target }: { plans: PlanRef[]; can: Can; target: str
         {plans.map((p) => (
           <li key={p.page.id} className="flex flex-wrap items-baseline gap-x-3 border-b border-hair py-1 text-[12.5px]">
             {p.page.key ? (
-              <Link to="/documenti/$key" params={{ key: p.page.key }} className="min-w-0 flex-[1_1_180px]">
+              <Link to="/documents/$key" params={{ key: p.page.key }} className="min-w-0 flex-[1_1_180px]">
                 {p.page.title}
               </Link>
             ) : (

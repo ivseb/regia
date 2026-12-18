@@ -11,14 +11,14 @@ import (
 
 // Selettore dell'organizzazione: «nell'altra mi aspetta qualcosa?».
 //
-//	GET /api/v1/me/da-fare-altrove   per ogni altra organizzazione attiva di cui la persona è membro,
+//	GET /api/v1/me/todo-elsewhere   per ogni altra organizzazione attiva di cui la persona è membro,
 //	                                  quante cose ha in «Da fare» (lo stesso numero del campanello)
 //
 // Si leggono solo le organizzazioni di cui l'account è membro (p.Tenants): nulla delle altre. Chi ha
 // il ruolo di fornitore non ha «Da fare» e non compare. Se il conteggio di un'organizzazione fallisce
 // la voce manca: il selettore mostra il nome senza numero.
 func (s *Server) orgDaFareRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/me/da-fare-altrove", session(s.daFareAltrove))
+	mux.HandleFunc("GET /api/v1/me/todo-elsewhere", session(s.daFareAltrove))
 }
 
 type daFareAltrove struct {

@@ -45,7 +45,7 @@ export default function CodeSection({ refKey, open = true }: { refKey: string; o
           {rel?.release_id && (
             <>
               {" "}
-              <Link to="/rilasci/$id" params={{ id: rel.release_id }} data-testid="link-rilascio">
+              <Link to="/releases/$id" params={{ id: rel.release_id }} data-testid="link-rilascio">
                 {t("releases.apri_rilascio")}
               </Link>
             </>

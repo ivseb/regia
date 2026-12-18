@@ -1,5 +1,5 @@
 import { DependencyPath as PercorsoOperativo } from "./Presidio";
-// Il percorso di un'applicazione (/devsecops/applicazioni/$key): in cima che cosa gira in ogni ambiente e a che punto è
+// Il percorso di un'applicazione (/devsecops/applications/$key): in cima che cosa gira in ogni ambiente e a che punto è
 // ogni ramo, con la sicurezza di oggi (InstallationsStatus.tsx); poi ciò che c'è da fare sulle vulnerabilità e, chiuse, le
 // tappe dal ramo alla produzione di ogni componente, con i nomi della sua pipeline (internal/modules/devsecops/journey.go). Si apre dal nome dell'applicazione in tutti i pannelli.
 import { useMe } from "../../shell";
@@ -101,7 +101,7 @@ function Componente({ p, solo }: { p: DependencyPath; solo: boolean }) {
     >
       {p.stages.length === 0 ? (
         <p className="mt-4 mb-0 text-muted">
-          {tr("panels.per.vuoto")} <Link to="/configurazione/collegamenti">{tr("panels.come_si_collega")}</Link>
+          {tr("panels.per.vuoto")} <Link to="/settings/links">{tr("panels.come_si_collega")}</Link>
         </p>
       ) : (
         <ol className="percorso m-0 mt-5 list-none p-0">
@@ -143,7 +143,7 @@ export function PercorsoApplicazionePage({ application }: { application: string 
       {q.isPending && <Loading rows={6} />}
       {q.data && items.length === 0 && (
         <p className="m-0 max-w-[70ch] text-muted">
-          {tr("panels.per.vuoto")} <Link to="/configurazione/collegamenti">{tr("panels.come_si_collega")}</Link>
+          {tr("panels.per.vuoto")} <Link to="/settings/links">{tr("panels.come_si_collega")}</Link>
         </p>
       )}
       {q.data && items.length > 0 && <StatoApplicazione application={application} />}

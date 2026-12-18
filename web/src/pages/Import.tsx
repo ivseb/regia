@@ -55,7 +55,7 @@ function dataTypeLabel(t: ReturnType<typeof useT>, dataType: string): string {
 export function ImportPage({ runId, embedded }: { runId?: string; embedded?: boolean }) {
   const t = useT();
   const navigate = useNavigate();
-  const open = (run?: string) => navigate({ to: "/configurazione/import", search: { run } });
+  const open = (run?: string) => navigate({ to: "/settings/import", search: { run } });
   const catalog = useQuery({ queryKey: ["imports", "catalog"], queryFn: importApi.catalog });
   if (catalog.error instanceof ApiError && catalog.error.status === 403) {
     return (

@@ -111,7 +111,7 @@ test("fornitore delegato: affidamento, scheda dell'applicazione e portale del fo
 
   // --- L'amministratore crea il fornitore, affida l'applicazione e invita una persona.
   await login(page, "admin");
-  await page.goto("/configurazione/fornitori");
+  await page.goto("/settings/suppliers");
   await expect(page.getByRole("heading", { name: "Fornitori e affidamenti", level: 1 })).toBeVisible();
   await page.getByRole("button", { name: "Nuovo fornitore" }).click();
   const panel = page.getByTestId("pannello-fornitore");
@@ -179,7 +179,7 @@ test("fornitore delegato: affidamento, scheda dell'applicazione e portale del fo
   await sp.getByRole("button", { name: "Continua" }).first().click();
 
   // Il suo portale: il nome del fornitore, la frase sul perimetro, solo l'applicazione affidata.
-  await expect(sp).toHaveURL(/\/fornitore$/);
+  await expect(sp).toHaveURL(/\/supplier$/);
   await expect(sp.getByRole("heading", { name: supplierName, level: 1 })).toBeVisible();
   await expect(
     sp.getByText("Qui trovate gli incarichi personali e le applicazioni affidate alla vostra azienda."),
@@ -217,15 +217,15 @@ test("fornitore delegato: affidamento, scheda dell'applicazione e portale del fo
   await expect(sp.getByText(cveHigh)).toBeVisible();
 
   // Gli indirizzi dell'applicazione interna riportano al portale.
-  for (const path of ["/lavoro", "/devsecops", "/configurazione/fornitori"]) {
+  for (const path of ["/lavoro", "/devsecops", "/settings/suppliers"]) {
     await sp.goto(path);
-    await expect(sp).toHaveURL(/\/fornitore$/);
+    await expect(sp).toHaveURL(/\/supplier$/);
     await expect(sp.getByRole("heading", { name: supplierName, level: 1 })).toBeVisible();
   }
 
   // Il link a un'applicazione affidata (per esempio da un'email) apre i suoi problemi.
   await sp.goto(`/e/${appKey}`);
-  await expect(sp).toHaveURL(new RegExp(`/fornitore\\?app=${appKey}$`));
+  await expect(sp).toHaveURL(new RegExp(`/supplier\\?app=${appKey}$`));
   await expect(sp.getByText(`Solo ${appName}`)).toBeVisible();
   await expect(rows).toHaveCount(2);
 
@@ -275,7 +275,7 @@ test("incarico personale a termine, riconsegna e rapporto approvato sul change",
     await call(sp.request, "POST", "/api/v1/auth/login", { email, password: PASSWORD });
     const mfa = await call(sp.request, "POST", "/api/v1/auth/mfa/setup");
     await call(sp.request, "POST", "/api/v1/auth/mfa/setup/confirm", { code: totp(mfa.secret) });
-    await page.goto(`/sicurezza/test/${security.key}`);
+    await page.goto(`/security/test/${security.key}`);
     const work = page.getByTestId("security-work");
     await work.getByText("Affida il test a una persona").click();
     await scegli(work.getByRole("combobox").first(), { value: inv.member_id });
@@ -289,7 +289,7 @@ test("incarico personale a termine, riconsegna e rapporto approvato sul change",
     await work.getByRole("checkbox").check();
     await work.getByRole("button", { name: "Conferisci incarico" }).click();
     await expect(work.getByTestId("security-work-record")).toContainText(person);
-    await sp.goto("/fornitore");
+    await sp.goto("/supplier");
     const mine = sp.getByTestId("supplier-security-work");
     await expect(mine).toContainText("Estratto anonimizzato");
     await expect(mine).not.toContainText("Istruzioni interne riservate");

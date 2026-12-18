@@ -32,7 +32,7 @@ test("crea la prova, entra, cambia un processo e promuovi: il principale ha la f
     ).items.find((i) => i.key === "stima_max")!.until;
   const until = (await lockOf()) === "Triage" ? "Valutazione" : "Triage";
 
-  await page.goto("/configurazione/prova");
+  await page.goto("/settings/sandbox");
   await expect(page.getByRole("heading", { name: "Ambiente di prova", level: 1 })).toBeVisible();
   await expect(page.getByTestId("prova-barra")).toHaveCount(0); // nel principale non c'è la barra
   // Cosa si copia e cosa no, detto chiaramente.
@@ -52,11 +52,11 @@ test("crea la prova, entra, cambia un processo e promuovi: il principale ha la f
   const bar = page.getByTestId("prova-barra");
   await expect(bar).toBeVisible();
   await expect(bar).toContainText("Ambiente di prova");
-  await page.goto("/richieste");
+  await page.goto("/requests");
   await expect(page.getByTestId("prova-barra")).toBeVisible();
 
   // Nella prova: nuova fase nel processo e pubblicazione, con le pagine normali.
-  await page.goto(`/processi/${key}`);
+  await page.goto(`/processes/${key}`);
   await page.getByRole("button", { name: "+ Fase" }).click();
   const props = page.getByRole("complementary", { name: "Proprietà dell'elemento selezionato" });
   const phaseName = props.getByLabel(/^Nome/).first();
@@ -71,7 +71,7 @@ test("crea la prova, entra, cambia un processo e promuovi: il principale ha la f
 
   // Il principale non è ancora cambiato (si guarda dall'API della prova stessa tramite il confronto).
   await page.getByTestId("prova-barra").getByRole("link", { name: "Promuovi nel principale" }).click();
-  await expect(page).toHaveURL(/\/configurazione\/prova/);
+  await expect(page).toHaveURL(/\/settings\/sandbox/);
   const voce = page.getByTestId(`prova-voce-process-${key}`);
   await expect(voce).toBeVisible();
   await expect(voce).toHaveAttribute("data-change", "modified");
@@ -101,14 +101,14 @@ test("crea la prova, entra, cambia un processo e promuovi: il principale ha la f
   expect(await lockOf()).toBe(until);
 
   // Lo storico del principale la mostra.
-  await page.goto("/configurazione/prova");
+  await page.goto("/settings/sandbox");
   await expect(page.getByTestId("prova-storico-riga").first()).toContainText("2 oggetti");
 });
 
 test("telefono a 375 px: pagina e barra senza scorrimento orizzontale, bersagli da 44 px", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "prova", "prova");
-  await page.goto("/configurazione/prova");
+  await page.goto("/settings/sandbox");
   await expect(page.getByTestId("prova-collegata")).toBeVisible();
   await expectNoHorizontalScroll(page);
   await page.getByTestId("prova-collegata").getByRole("button", { name: "Entra nell'ambiente di prova" }).click();
@@ -122,7 +122,7 @@ test("telefono a 375 px: pagina e barra senza scorrimento orizzontale, bersagli 
     const box = await target.boundingBox();
     expect(box!.height, "bersaglio alto almeno 44 px").toBeGreaterThanOrEqual(43.5);
   }
-  await page.goto("/configurazione/prova");
+  await page.goto("/settings/sandbox");
   await expectNoHorizontalScroll(page);
   await bar.getByRole("button", { name: "Torna al principale" }).click();
   await expect(page.getByTestId("prova-barra")).toHaveCount(0);

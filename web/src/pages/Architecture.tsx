@@ -657,7 +657,7 @@ function Teams() {
       <p className="m-0 max-w-3xl text-muted">{tr("governance.architecture.il_referente_del_team_diventa")}</p>
       <p className="m-0 flex max-w-3xl flex-wrap items-center gap-3">
         <span>{tr("governance.architecture.team_si_gestiscono_in_tempo")}</span>
-        <Link to="/tempo/team" className="btn no-underline">
+        <Link to="/time/team" className="btn no-underline">
           {tr("governance.architecture.gestisci_i_team")}
         </Link>
       </p>

@@ -34,8 +34,8 @@ test("portale: con una bozza aperta «Inizia una richiesta nuova» parte dal pri
   const nuova = uniq("Archivio dei verbali");
   try {
     await login(page, "finanza");
-    // «Nuova richiesta» apre /portale/nuova: prima chiede se riprendere la bozza o iniziarne una nuova.
-    await page.goto("/portale/nuova");
+    // «Nuova richiesta» apre /portal/new: prima chiede se riprendere la bozza o iniziarne una nuova.
+    await page.goto("/portal/new");
     const scelta = page.getByTestId("riprendi-o-nuova");
     await expect(scelta).toBeVisible();
     await expect(scelta.getByRole("link", { name: `Riprendi «${vecchia}»` })).toBeVisible();
@@ -234,12 +234,12 @@ test("stato del progetto: il PMO chiede un aggiornamento al PM e il PM riceve l'
   // Il PM trova l'avviso tra le notifiche, con la nota; lui non vede «Chiedi un aggiornamento».
   await page.context().clearCookies();
   await login(page, "dev");
-  await page.goto("/notifiche");
+  await page.goto("/notifications");
   const avviso = page.getByText(`ti chiede di aggiornare lo status report di ${p.key}`).first();
   await expect(avviso).toBeVisible();
   await expect(page.getByText(nota).first()).toBeVisible();
   // In «Da fare» la richiesta è una voce dei progetti, con la nota e il pulsante che porta alla scheda «Stato».
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   const voce = page.locator("#da-fare-progetti li").filter({ hasText: nota });
   await expect(voce).toContainText("Ti hanno chiesto un aggiornamento dello status report");

@@ -15,7 +15,7 @@ import { modulesApi } from "../modules";
 import { goals, profile, suggest, toggleGoal, template, type LaunchDraft, type Plan } from "../launch";
 
 type Models = (k: ModelKey) => ReactNode;
-const endpoint = "/avvio/guida";
+const endpoint = "/setup/guida";
 export function LaunchGuide({ models }: { models: Models }) {
   const t = useT();
   const me = useMe().data?.active_tenant;
@@ -176,7 +176,7 @@ function ModulePlan({ plan, models }: { plan: Plan; models: Models }) {
             {t("setupGuide.enable")}
           </button>
         )}
-        <a className="btn" href="/configurazione/moduli">
+        <a className="btn" href="/settings/modules">
           {t("setupGuide.manage")}
         </a>
       </div>

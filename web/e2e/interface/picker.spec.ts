@@ -50,7 +50,7 @@ test("persona tra molte: niente richieste finché non si apre, ricerca sul serve
 }) => {
   await login(page, "dm");
   const urls = spiaMembri(page);
-  await page.goto("/richieste/nuova");
+  await page.goto("/requests/new");
   const sponsor = page.getByLabel("Sponsor");
   await expect(sponsor).toBeVisible();
   await reteFerma(page);
@@ -115,7 +115,7 @@ test("persona tra molte: niente richieste finché non si apre, ricerca sul serve
 
 test("persona tra molte: nessun risultato e ricerca per parte del nome", async ({ page }) => {
   await login(page, "dm");
-  await page.goto("/richieste/nuova");
+  await page.goto("/requests/new");
   await page.getByLabel("Sponsor").click();
   const cerca = page.getByRole("combobox", { name: /^Cerca/ });
   await cerca.fill("qqqqqq-inesistente");
@@ -171,7 +171,7 @@ test("scelta multipla a chip: aggiunge dalla ricerca, toglie con la ×, salva", 
 
 test("lista statica: sotto le 8 voci niente ricerca, da 8 in su sì", async ({ page }) => {
   await login(page, "dm");
-  await page.goto("/richieste/nuova");
+  await page.goto("/requests/new");
   const driver = page.getByLabel("Motivazione principale");
   await driver.click();
   await expect(page.getByRole("listbox")).toBeVisible();
@@ -185,7 +185,7 @@ test("lista statica: sotto le 8 voci niente ricerca, da 8 in su sì", async ({ p
   await expect(driver).toBeFocused();
 
   await login(page, "admin");
-  await page.goto("/configurazione/campi");
+  await page.goto("/settings/fields");
   await page.getByRole("button", { name: "Nuovo campo" }).click();
   const editor = page.getByRole("complementary", { name: "Modifica del campo" });
   const tipo = editor.getByLabel(/^Tipo di dato/);
@@ -203,7 +203,7 @@ test.describe("telefono", () => {
 
   test("375 px: pannello a tutto schermo con la ricerca in alto e bersagli da 44 px", async ({ page }) => {
     await login(page, "dm");
-    await page.goto("/richieste/nuova");
+    await page.goto("/requests/new");
     const sponsor = page.getByLabel("Sponsor");
     await sponsor.scrollIntoViewIfNeeded();
     await sponsor.tap();

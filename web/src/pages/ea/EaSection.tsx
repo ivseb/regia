@@ -35,7 +35,7 @@ function ProfileView({ profile }: { profile: Profile }) {
     mutationFn: (level: C4Level) => eaApi.generateC4(n.id, level),
     onSuccess: (d) => {
       qc.invalidateQueries({ queryKey: ["ea", "diagrams"] });
-      nav({ to: "/architettura/diagrammi/$id", params: { id: d.id } });
+      nav({ to: "/architecture/diagrams/$id", params: { id: d.id } });
     },
   });
   const remove = useMutation({
@@ -73,7 +73,7 @@ function ProfileView({ profile }: { profile: Profile }) {
       <SectionTitle
         aside={
           <span className="flex gap-3 text-[12px]">
-            <Link to="/architettura/mappa" search={{ nodo: n.key }} className="text-accent underline">
+            <Link to="/architecture/map" search={{ nodo: n.key }} className="text-accent underline">
               {t("ea.sections.onMap")}
             </Link>
             <a className="text-accent underline" href={eaApi.impactCsvUrl(n.key, "dependents")} download>
@@ -295,7 +295,7 @@ function Lifecycle({ profile, canWrite }: { profile: Profile; canWrite: boolean 
                     k="ea.order.sezione.noCatalogo"
                     slots={{
                       link: (
-                        <Link to="/architettura/impostazioni" className="text-accent underline">
+                        <Link to="/architecture/impostazioni" className="text-accent underline">
                           {t("ea.order.impostazioni")}
                         </Link>
                       ),

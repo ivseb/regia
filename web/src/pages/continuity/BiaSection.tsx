@@ -124,7 +124,7 @@ function BiaEditor({ view, refKey }: { view: BiaView; refKey: string }) {
     <section className="flex min-w-0 flex-col gap-5" aria-label={t("continuity.biaSection.title")}>
       <SectionTitle
         aside={
-          <Link to="/architettura/continuita/bia" className="text-[12px] text-accent underline">
+          <Link to="/architecture/continuity/bia" className="text-[12px] text-accent underline">
             {t("continuity.biaSection.allBia")}
           </Link>
         }

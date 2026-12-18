@@ -97,7 +97,7 @@ test("Configurazione → Progetti: un ruolo obbligatorio si salva e resta dopo i
   const before = await call<{ roles: { key: string; required: boolean }[] }>(req, "GET", "/api/v1/projects/settings");
   await login(page, "admin");
   try {
-    await page.goto("/configurazione/progetti");
+    await page.goto("/settings/projects");
     await expect(page.getByRole("heading", { level: 1, name: "Progetti" })).toBeVisible();
     const riga = page
       .getByRole("listitem")
@@ -144,7 +144,7 @@ test("a 375 px la scheda di un'attività e quella del work package non scorrono 
     await reteFerma(page);
     await expectNoHorizontalScroll(page);
   }
-  await page.goto("/configurazione/progetti");
+  await page.goto("/settings/projects");
   await expect(page.getByRole("heading", { level: 1, name: "Progetti" })).toBeVisible();
   await expectNoHorizontalScroll(page);
 });

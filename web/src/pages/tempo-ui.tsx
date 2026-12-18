@@ -6,9 +6,9 @@ import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
 
 const TABS: [string, Key, string][] = [
-  ["/tempo", "work.tempoui.timesheet", "timesheet"],
-  ["/tempo/report", "work.tempoui.report", "report"],
-  ["/tempo/team", "work.tempoui.team", "team"],
+  ["/time", "work.tempoui.timesheet", "timesheet"],
+  ["/time/report", "work.tempoui.report", "report"],
+  ["/time/team", "work.tempoui.team", "team"],
 ];
 
 /** Schede del tempo: unica navigazione tra Timesheet, Report e Team; il contatore dice che cosa conta. */

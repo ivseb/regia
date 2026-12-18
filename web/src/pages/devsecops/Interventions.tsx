@@ -1,5 +1,5 @@
 import { ExposureBlock } from "./ExposureBlock";
-// DevSecOps, «Vulnerabilità» (/devsecops/vulnerabilita): per intervento, cioè per cosa da fare, non per
+// DevSecOps, «Vulnerabilità» (/devsecops/vulnerabilities): per intervento, cioè per cosa da fare, non per
 // singola segnalazione (internal/modules/devsecops/interventions.go). Ogni vulnerabilità sta in un posto solo:
 // da fare, già corretta e in attesa del rilascio, senza correzione, decisa. L'elenco delle singole CVE, le
 // correzioni, le eccezioni e le campagne si aprono da qui (pages/Vulnerabilities.tsx).
@@ -128,7 +128,7 @@ export function FaiIntervento({ i }: { i: Intervento }): ReactNode {
   if (only || i.state === "nofix") return assegna;
   if (i.state === "ready")
     return i.release ? (
-      <Link to="/rilasci" search={{ rilascio: i.release }} className="btn py-1.5 no-underline">
+      <Link to="/releases" search={{ rilascio: i.release }} className="btn py-1.5 no-underline">
         {tr("panels.vai.rilasci")}
       </Link>
     ) : (
@@ -225,7 +225,7 @@ function Righe({ stato, items }: { stato: StatoIntervento; items: Intervento[] }
                     </summary>
                     <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[12.5px]">
                       {cve.map((c) => (
-                        <Link key={c} to="/devsecops/vulnerabilita" search={{ vista: "cve", cve: c }}>
+                        <Link key={c} to="/devsecops/vulnerabilities" search={{ vista: "cve", cve: c }}>
                           {c}
                         </Link>
                       ))}
@@ -338,7 +338,7 @@ export function InterventiPage({
       title={tr("panels.vulnerabilita")}
       testid="pannello-vulnerabilita"
       actions={
-        <Link to="/devsecops/vulnerabilita/prepara" className="btn no-underline" data-testid="vai-prepara">
+        <Link to="/devsecops/vulnerabilities/prepare" className="btn no-underline" data-testid="vai-prepara">
           {tr("prepare.link")}
         </Link>
       }
@@ -352,7 +352,7 @@ export function InterventiPage({
                 {delleApp.length === 0 && !d.operations?.installs.length && !search.app && (
                   <>
                     {" "}
-                    <Link to="/configurazione/collegamenti">{tr("panels.come_si_collega")}</Link>
+                    <Link to="/settings/links">{tr("panels.come_si_collega")}</Link>
                   </>
                 )}
               </>
@@ -420,23 +420,23 @@ export function InterventiPage({
           className="flex flex-wrap gap-x-5 gap-y-1.5"
           data-testid="vulnerabilita-altro"
         >
-          <Link to="/devsecops/vulnerabilita" search={{ vista: "elenco" }}>
+          <Link to="/devsecops/vulnerabilities" search={{ vista: "elenco" }}>
             {tr("panels.vul.vai.elenco")}
           </Link>
-          <Link to="/devsecops/vulnerabilita" search={{ vista: "cve" }}>
+          <Link to="/devsecops/vulnerabilities" search={{ vista: "cve" }}>
             {tr("panels.vul.vai.cve")}
           </Link>
-          <Link to="/devsecops/vulnerabilita" search={{ vista: "correzioni" }}>
+          <Link to="/devsecops/vulnerabilities" search={{ vista: "correzioni" }}>
             {tr("panels.vul.vai.correzioni")}
           </Link>
-          <Link to="/devsecops/vulnerabilita" search={{ vista: "eccezioni" }}>
+          <Link to="/devsecops/vulnerabilities" search={{ vista: "eccezioni" }}>
             {tr("panels.vul.vai.eccezioni")}
           </Link>
-          <Link to="/devsecops/vulnerabilita" search={{ vista: "campagne" }}>
+          <Link to="/devsecops/vulnerabilities" search={{ vista: "campagne" }}>
             {tr("panels.vul.vai.campagne")}
           </Link>
           {!only && (
-            <Link to="/devsecops/vulnerabilita" search={{ vista: "operazioni" }}>
+            <Link to="/devsecops/vulnerabilities" search={{ vista: "operazioni" }}>
               {tr("panels.vul.vai.operazioni")}
             </Link>
           )}
@@ -463,7 +463,7 @@ export function InterventiPage({
             ))}
             <Link
               className="inline-flex min-h-11 items-center"
-              to="/devsecops/ambienti"
+              to="/devsecops/environments"
               search={{ app: search.app, tipo: "tutti" }}
             >
               {tr("panels.qa.compareEnv")}

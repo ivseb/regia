@@ -113,7 +113,7 @@ test("mappatura guidata: scelgo i requisiti, il controllo e li associo in blocco
     text: "Piani di continuità e ripristino delle funzioni critiche.",
   });
   await login(page, "conformita");
-  await page.goto("/conformita?tab=mappatura");
+  await page.goto("/compliance?tab=mappatura");
   await expect(page.getByRole("heading", { name: "Mappatura guidata" })).toBeVisible();
   const left = page.getByTestId("map-left");
   const right = page.getByTestId("map-right");
@@ -154,7 +154,7 @@ test("telefono a 375 px: proposta e mappatura senza scorrimento orizzontale, una
   }
   await expectNoHorizontalScroll(page);
 
-  await page.goto("/conformita?tab=mappatura");
+  await page.goto("/compliance?tab=mappatura");
   const left = page.getByTestId("map-left");
   const right = page.getByTestId("map-right");
   await expect(left).toBeVisible();

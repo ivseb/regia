@@ -1,4 +1,4 @@
-// DevSecOps, «Cruscotto» (/devsecops/cruscotto): come sta ciò che gira, su tutte le applicazioni. In cima i numeri con
+// DevSecOps, «Cruscotto» (/devsecops/dashboard): come sta ciò che gira, su tutte le applicazioni. In cima i numeri con
 // il confronto di una settimana fa, poi l'andamento, la griglia area × ambiente, i rilasci e una riga per servizio.
 // I filtri stanno nell'indirizzo e valgono per tutti i grafici: un clic su un numero o su una casella li cambia.
 import { useMemo, useState, type ReactNode } from "react";
@@ -57,13 +57,13 @@ function Perimetro({ items }: { items: InstallazioneOggi[] }) {
         </strong>
         <span>{tr("testing.qa.fresh", { n: items.length - absent - old, total: items.length })}</span>
         {absent + old > 0 && <span className="text-flag">{tr("testing.qa.unknown", { old, absent })}</span>}
-        <Link to="/devsecops/ambienti" search={{ tipo: "tutti" }}>
+        <Link to="/devsecops/environments" search={{ tipo: "tutti" }}>
           {tr("testing.qa.installations")}
         </Link>
       </div>
       <div className="flex min-w-0 flex-col gap-1">
         <span className="text-[14px]">{tr("testing.qa.decisions")}</span>
-        <Link to="/devsecops/vulnerabilita">{tr("testing.qa.queue")}</Link>
+        <Link to="/devsecops/vulnerabilities">{tr("testing.qa.queue")}</Link>
       </div>
     </section>
   );
@@ -486,7 +486,7 @@ function Rilasci({ d, items }: { d: Cruscotto; items: InstallazioneOggi[] }) {
                     <span key={r.service_id + r.version + r.environment} className="mr-3 inline-block text-[13.5px]">
                       {chiavi.get(`${r.service_id} ${r.environment}`)}{" "}
                       {r.release_id ? (
-                        <Link to="/rilasci/$id" params={{ id: r.release_id }} className="nome">
+                        <Link to="/releases/$id" params={{ id: r.release_id }} className="nome">
                           <Mono>{r.version}</Mono>
                         </Link>
                       ) : (
@@ -508,7 +508,7 @@ function Rilasci({ d, items }: { d: Cruscotto; items: InstallazioneOggi[] }) {
             ))}
             {uscite.length > USCITE && (
               <li className="pt-2">
-                <Link to="/rilasci">{tr("panels.cru.tutti_i_rilasci")}</Link>
+                <Link to="/releases">{tr("panels.cru.tutti_i_rilasci")}</Link>
               </li>
             )}
           </ul>
@@ -643,7 +643,7 @@ export function CruscottoPage({
           {d.truncated && <p className="m-0 text-muted">{tr("panels.troncato")}</p>}
           {tutte.length === 0 ? (
             <p className="m-0 max-w-[70ch] text-muted">
-              {tr("panels.cru.vuoto")} <Link to="/configurazione/collegamenti">{tr("panels.come_si_collega")}</Link>
+              {tr("panels.cru.vuoto")} <Link to="/settings/links">{tr("panels.come_si_collega")}</Link>
             </p>
           ) : (
             <>

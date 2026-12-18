@@ -89,10 +89,10 @@ test("etichette nel backlog, nelle richieste e in «Il mio lavoro» a 375 px", a
   await expect(page).toHaveURL(/q=.*etichetta/);
 
   // Richieste: i chip sotto il titolo, «+N» oltre il limite, il clic filtra.
-  await page.goto("/richieste?vista=lista");
+  await page.goto("/requests?vista=lista");
   await expect(page.getByRole("button", { name: `Filtra per l'etichetta ${a}` }).first()).toBeVisible();
   await expectNoHorizontalScroll(page);
-  await page.goto("/richieste?vista=tabella");
+  await page.goto("/requests?vista=tabella");
   await expect(page.getByRole("button", { name: `Filtra per l'etichetta ${a}` }).first()).toBeVisible();
   await page
     .getByRole("button", { name: `Filtra per l'etichetta ${a}` })
@@ -102,7 +102,7 @@ test("etichette nel backlog, nelle richieste e in «Il mio lavoro» a 375 px", a
   await expect(page.getByRole("link", { name: richiesta.key }).first()).toBeVisible();
 
   // Il mio lavoro: la pagina resta leggibile.
-  await page.goto("/delivery/mio-lavoro");
+  await page.goto("/delivery/my-work");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expectNoHorizontalScroll(page);
 });
@@ -123,7 +123,7 @@ test("etichette: colonna selezionabile e «+N» nella tabella, intestazione di f
   await req.dispose();
 
   await login(page, "admin");
-  await page.goto("/richieste?vista=tabella");
+  await page.goto("/requests?vista=tabella");
   await page.getByRole("button", { name: /^Colonne/ }).click();
   await page.getByRole("checkbox", { name: "Etichette" }).check();
   const riga = page.getByRole("row").filter({ hasText: r.key });

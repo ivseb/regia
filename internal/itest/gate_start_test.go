@@ -72,7 +72,7 @@ func TestCancelloAvvioBloccato(t *testing.T) {
 	}
 	before := item("Analisi", fid)
 	after := item("Realizzazione", second["id"].(string))
-	plan := "/progetti/" + key + "/piano"
+	plan := "/projects/" + key + "/plan"
 
 	// Il passaggio «Avvia» (verso In corso) e il suo controllo del cancello.
 	startOf := func(ref string) (map[string]any, map[string]any) {

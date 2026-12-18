@@ -1,7 +1,7 @@
 import { useFilteredPages } from "../../components/Pages";
 import { featureOn } from "../../modules";
 import { useMe } from "../../shell";
-// DevSecOps, «Ambienti» (/devsecops/ambienti): quali versioni girano davvero, e quante critiche e alte hanno,
+// DevSecOps, «Ambienti» (/devsecops/environments): quali versioni girano davvero, e quante critiche e alte hanno,
 // prodotto per prodotto. Le colonne sono gli ambienti che arrivano dalle pipeline, con i loro nomi. Chi non ha
 // problemi sta dietro un pulsante. Sotto, gli ambienti temporanei e ciò che non risulta installato.
 // «Indirizzi ed esposizione» (vista=installazioni) è l'elenco di pages/devsecops/InstallationsList.tsx.
@@ -50,7 +50,7 @@ export function Cella({ c }: { c: MatrixCell }) {
         </span>
       )}
       {releases && c.release_id ? (
-        <Link to="/rilasci/$id" params={{ id: c.release_id }} className="nome" title={tr("releases.apri_rilascio")}>
+        <Link to="/releases/$id" params={{ id: c.release_id }} className="nome" title={tr("releases.apri_rilascio")}>
           <Mono>{c.version}</Mono>
         </Link>
       ) : (
@@ -351,7 +351,7 @@ export function AmbientiPage({ search, onSearch }: { search: AmbientiSearch; onS
     return (
       <Pannello title={tr("panels.ambienti")} testid="pannello-ambienti">
         <p className="m-0">
-          <Link to="/devsecops/ambienti">{tr("panels.amb.torna")}</Link>
+          <Link to="/devsecops/environments">{tr("panels.amb.torna")}</Link>
         </p>
         <Sezione title={tr("panels.amb.indirizzi")} note={tr("panels.amb.indirizzi.nota")}>
           <div className="pt-4">
@@ -411,7 +411,7 @@ export function AmbientiPage({ search, onSearch }: { search: AmbientiSearch; onS
               tr("panels.amb.vuoto_filtri")
             ) : (
               <>
-                {tr("panels.amb.vuoto")} <Link to="/configurazione/collegamenti">{tr("panels.come_si_collega")}</Link>
+                {tr("panels.amb.vuoto")} <Link to="/settings/links">{tr("panels.come_si_collega")}</Link>
               </>
             )}
           </p>
@@ -441,7 +441,7 @@ export function AmbientiPage({ search, onSearch }: { search: AmbientiSearch; onS
               {tr("panels.amb.come")}
             </button>
             {". "}
-            <Link to="/devsecops/ambienti" search={{ vista: "installazioni" }} data-testid="vai-installazioni">
+            <Link to="/devsecops/environments" search={{ vista: "installazioni" }} data-testid="vai-installazioni">
               {tr("panels.amb.indirizzi")}
             </Link>
           </p>
@@ -520,7 +520,7 @@ export function AmbientiPage({ search, onSearch }: { search: AmbientiSearch; onS
             <span key={x.key}>
               {i > 0 && ", "}
               {x.app ? (
-                <Link to="/devsecops/applicazioni/$key" params={{ key: x.app }}>
+                <Link to="/devsecops/applications/$key" params={{ key: x.app }}>
                   {x.name}
                 </Link>
               ) : (

@@ -130,7 +130,7 @@ export function RemedyButton({
   if (r.kind === "impacts") return <EstimatesAwaited elementKey={elementKey} />;
   const go = () => {
     if (r.kind === "budget") {
-      void navigate({ to: "/finanza", search: { tab: "budget", richiesta: elementKey } });
+      void navigate({ to: "/finance", search: { tab: "budget", richiesta: elementKey } });
       return;
     }
     if (r.kind === "link" && r.target?.startsWith("/")) {

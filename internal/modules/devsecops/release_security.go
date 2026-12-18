@@ -10,7 +10,7 @@ import (
 	"regia/internal/modules/devsecops/contract"
 )
 
-// Sicurezza e percorso della versione di un rilascio (/rilasci/$id).
+// Sicurezza e percorso della versione di un rilascio (/releases/$id).
 //
 //   - Security: le CVE della versione rilasciata al momento del rilascio (l'ultima analisi per
 //     scanner con scanned_at non oltre il rilascio) e oggi (l'ultima analisi per scanner),

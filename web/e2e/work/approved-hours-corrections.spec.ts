@@ -45,7 +45,7 @@ test("ore approvate: la persona chiede la correzione e chi ha approvato riapre l
   // La persona: la settimana è chiusa, ma dice come correggerla.
   const motivo = uniq("Il martedì erano 4 ore");
   await login(page, "dev");
-  await page.goto(`/tempo?settimana=${week}`);
+  await page.goto(`/time?settimana=${week}`);
   await expect(page.getByText(/la richiesta arriva a chi l'ha approvata/)).toBeVisible();
   await page.getByRole("button", { name: "Chiedi una correzione" }).click();
   const dialogo = page.getByRole("dialog");
@@ -57,7 +57,7 @@ test("ore approvate: la persona chiede la correzione e chi ha approvato riapre l
   // Chi ha approvato la trova tra le settimane da decidere e la riapre.
   await page.context().clearCookies();
   await login(page, "admin");
-  await page.goto("/tempo");
+  await page.goto("/time");
   const riga = page.getByRole("listitem").filter({ hasText: motivo });
   await expect(riga).toBeVisible();
   await expect(riga.getByRole("button", { name: "Lascia chiusa" })).toBeVisible();
@@ -146,7 +146,7 @@ test("vulnerabilità: chi fa sicurezza riapre una chiusa con il motivo", async (
   });
 
   await login(page, "sicurezza");
-  await page.goto("/devsecops/vulnerabilita?vista=elenco");
+  await page.goto("/devsecops/vulnerabilities?vista=elenco");
   await page.getByRole("button", { name: "Chiuse e risolte" }).click();
   await page
     .getByRole("checkbox", { name: new RegExp(scelta.cve) })
@@ -167,10 +167,10 @@ test("vulnerabilità: chi fa sicurezza riapre una chiusa con il motivo", async (
 
 test("i team si creano in Timesheet → Team; Architettura mostra e rimanda lì", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/architettura?tab=team");
+  await page.goto("/architecture?tab=team");
   await expect(page.getByRole("button", { name: "Aggiungi" })).toHaveCount(0);
   await page.getByRole("link", { name: "Gestisci i team" }).click();
-  await expect(page).toHaveURL(/\/tempo\/team/);
+  await expect(page).toHaveURL(/\/time\/team/);
   const nome = uniq("Team unico");
   const form = page.getByRole("form", { name: "Nuovo team" });
   await form.getByLabel("Nuovo team").fill(nome);

@@ -26,7 +26,7 @@ function invalidate(qc: ReturnType<typeof useQueryClient>) {
 export function FornitoriPage({ selected }: { selected?: string }) {
   const t = useT();
   const navigate = useNavigate();
-  const select = (sel?: string) => navigate({ to: "/configurazione/fornitori", search: { sel }, replace: true });
+  const select = (sel?: string) => navigate({ to: "/settings/suppliers", search: { sel }, replace: true });
   const list = useQuery({ queryKey: ["suppliers"], queryFn: fornitoriApi.list });
   const [archived, setArchived] = useState(false);
   const header = <PageHeader path={t("suppliers.gestione.path")} title={t("suppliers.gestione.title")} />;

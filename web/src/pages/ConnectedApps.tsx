@@ -1,5 +1,5 @@
 // Collegamento delle app con OAuth al server MCP (docs/ai-mcp.md «Collegare con OAuth»):
-//   - ConsentPage: la pagina del consenso (/autorizza), con la sessione web di Regia;
+//   - ConsentPage: la pagina del consenso (/authorize), con la sessione web di Regia;
 //   - ConnectedApps: «App collegate» nel profilo, accanto ai token personali;
 //   - TenantOAuthSection: interruttore e app collegate dell'organizzazione (Configurazione → AI);
 //   - PlatformOAuthSection: interruttori dell'istanza e client registrati (Organizzazioni).
@@ -51,7 +51,7 @@ const REASONS: Record<string, Key> = {
   oauth_off: "oauth.consent.reason.oauthOff",
 };
 
-/** Pagina del consenso: /autorizza?richiesta=<id> (oppure ?errore=<codice> se la richiesta non è valida). */
+/** Pagina del consenso: /authorize?richiesta=<id> (oppure ?errore=<codice> se la richiesta non è valida). */
 export function ConsentPage({ request, error, reason }: { request?: string; error?: string; reason?: string }) {
   const t = useT();
   const info = useQuery({

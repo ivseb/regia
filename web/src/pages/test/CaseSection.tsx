@@ -522,7 +522,7 @@ function CaseRuns({ v }: { v: CaseView }) {
             className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair py-1.5 text-[13px]"
           >
             <OutcomeTag outcome={r.in_progress ? "not_completed" : r.status} />
-            <Link to="/test/esecuzioni/$id" params={{ id: r.id }} className="text-fg">
+            <Link to="/test/runs/$id" params={{ id: r.id }} className="text-fg">
               {r.executed_at ? date(r.executed_at) : t("testing.caseRuns.inProgress")}
             </Link>
             <span className="min-w-0 flex-1 break-words text-muted">

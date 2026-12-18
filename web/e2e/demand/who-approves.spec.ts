@@ -26,7 +26,7 @@ test("budget: chi gestisce la finanza aggiunge una soglia, vede cosa cambia e lo
   baseURL,
 }) => {
   await login(page, "finanza");
-  await page.goto("/finanza?tab=struttura");
+  await page.goto("/finance?tab=struttura");
   const budget = page.getByRole("region", { name: "Budget", exact: true });
   await expect(budget.getByTestId("chi-approva-gestisce")).toContainText("Lo gestisce: Finanza");
   const soglie = budget.getByTestId("chi-approva-soglia");
@@ -52,7 +52,7 @@ test("budget: chi gestisce la finanza aggiunge una soglia, vede cosa cambia e lo
   // Quattro occhi: la modifica è una proposta, l'iter resta com'è finché un secondo responsabile non approva.
   await expect(page.getByTestId("proposta-in-attesa").first()).toContainText("in attesa di approvazione");
   await approvaProposte(playwright, baseURL!);
-  await page.goto("/finanza?tab=struttura");
+  await page.goto("/finance?tab=struttura");
   await expect(soglie).toHaveCount(prima + 1);
 
   // Lo storico: la versione in vigore e quella di prima, con chi l'ha sostituita (chi ha approvato).
@@ -75,13 +75,13 @@ test("budget: chi gestisce la finanza aggiunge una soglia, vede cosa cambia e lo
   await cambia.getByRole("button", { name: "Pubblica" }).click();
   await expect(page.getByTestId("proposta-in-attesa").first()).toContainText("in attesa di approvazione");
   await approvaProposte(playwright, baseURL!);
-  await page.goto("/finanza?tab=struttura");
+  await page.goto("/finance?tab=struttura");
   await expect(soglie).toHaveCount(prima);
 });
 
 test("processo: scheda «Chi approva» dall'editor, passi per nome, anteprima e scarta", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/processi/demand_standard");
+  await page.goto("/processes/demand_standard");
   await page.getByRole("tab", { name: "Chi approva" }).click();
   const politica = page.getByTestId("chi-approva-politica").filter({ hasText: "Fase «Approvazione»" });
   await apriRegolaChiApprova(politica);
@@ -105,7 +105,7 @@ test("processo: scheda «Chi approva» dall'editor, passi per nome, anteprima e 
   await expect(politica.getByRole("button", { name: "Modifica" })).toBeVisible();
 
   // Il link dell'editor (?vista=chi-approva&politica=<id>) apre questa scheda.
-  await page.goto("/processi/demand_standard?vista=chi-approva");
+  await page.goto("/processes/demand_standard?vista=chi-approva");
   await expect(page.getByRole("tab", { name: "Chi approva" })).toHaveAttribute("aria-selected", "true");
   await expect(politica).toBeVisible();
 });
@@ -114,7 +114,7 @@ test("processo: ogni passo dice se devono firmare tutti o ne basta uno, e un gru
   page,
 }) => {
   await login(page, "admin");
-  await page.goto("/processi/demand_standard");
+  await page.goto("/processes/demand_standard");
   await page.getByRole("tab", { name: "Chi approva" }).click();
   const politica = page.getByTestId("chi-approva-politica").filter({ hasText: "Fase «Approvazione»" });
   await apriRegolaChiApprova(politica);
@@ -149,7 +149,7 @@ test("processo: una regola può avere una condizione («Solo se…»), scritta c
   page,
 }) => {
   await login(page, "admin");
-  await page.goto("/processi/demand_standard");
+  await page.goto("/processes/demand_standard");
   await page.getByRole("tab", { name: "Chi approva" }).click();
   const politica = page.getByTestId("chi-approva-politica").filter({ hasText: "Fase «Approvazione»" });
   await apriRegolaChiApprova(politica);
@@ -173,7 +173,7 @@ test("processo: una regola può avere una condizione («Solo se…»), scritta c
 
 test("chi non gestisce l'area vede chi approva in sola lettura", async ({ page }) => {
   await login(page, "dm");
-  await page.goto("/rischi?tab=configurazione");
+  await page.goto("/risks?tab=configurazione");
   const politica = page.getByTestId("chi-approva-politica").first();
   await expect(politica).toBeVisible();
   await expect(politica.getByTestId("chi-approva-gestisce")).toContainText("Sola lettura");
@@ -184,12 +184,12 @@ test("chi non gestisce l'area vede chi approva in sola lettura", async ({ page }
 test("documenti controllati e deroghe ai gate: la stessa vista nelle loro pagine", async ({ page }) => {
   await login(page, "admin");
   const spaces = await call<{ items: { key: string }[] }>(page.request, "GET", "/api/v1/kb/spaces");
-  await page.goto(`/documenti/spazi/${spaces.items[0].key}/impostazioni`);
+  await page.goto(`/documents/spaces/${spaces.items[0].key}/settings`);
   const doc = page.getByTestId("chi-approva-politica").filter({ hasText: "Documenti controllati" });
   await expect(doc.getByTestId("chi-approva-soglia")).toHaveCount(1);
   await doc.getByTestId("chi-approva-dettagli").locator("summary").first().click();
   await expect(doc.getByTestId("chi-approva-esiti")).toContainText("Se approvata passa in «Approvata»");
-  await page.goto("/configurazione/gate");
+  await page.goto("/settings/gate");
   const gate = page.getByTestId("chi-approva-politica").filter({ hasText: "Override dei gate di rilascio" });
   await expect(gate).toBeVisible();
   // Nessuna soglia qui: «Sempre», senza «Aggiungi una soglia» anche in modifica.
@@ -203,7 +203,7 @@ test.describe("telefono", () => {
 
   test("375 px: le soglie vanno a capo, nessuno scorrimento orizzontale", async ({ page }) => {
     await login(page, "finanza");
-    await page.goto("/finanza?tab=struttura");
+    await page.goto("/finance?tab=struttura");
     const budget = page.getByRole("region", { name: "Budget", exact: true });
     await expect(budget.getByTestId("chi-approva-soglia").first()).toBeVisible();
     await expectNoHorizontalScroll(page);
@@ -216,7 +216,7 @@ test.describe("telefono", () => {
 
   test("375 px: la condizione di una regola sta nello schermo", async ({ page }) => {
     await login(page, "admin");
-    await page.goto("/processi/demand_standard");
+    await page.goto("/processes/demand_standard");
     await page.getByRole("tab", { name: "Chi approva" }).click();
     const politica = page.getByTestId("chi-approva-politica").filter({ hasText: "Fase «Approvazione»" });
     await apriRegolaChiApprova(politica);

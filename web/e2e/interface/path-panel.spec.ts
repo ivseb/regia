@@ -18,7 +18,7 @@ type Pc = {
 
 test("richiesta: dati del percorso coerenti con valutazioni, impatti e fasi", async ({ playwright, baseURL }) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const pc = await call<Pc>(req, "GET", "/api/v1/elements/DEM-5/percorso");
+  const pc = await call<Pc>(req, "GET", "/api/v1/elements/DEM-5/path");
   const det = await call<{ element: { state: string }; phases: { name: string }[] }>(
     req,
     "GET",
@@ -41,7 +41,7 @@ test("richiesta: dati del percorso coerenti con valutazioni, impatti e fasi", as
   );
   expect(pc.todo.length).toBeGreaterThan(0);
   // Un elemento che non è una richiesta né un impatto: errore di validazione, non un 500.
-  const bad = await req.get("/api/v1/elements/ARC-6/percorso");
+  const bad = await req.get("/api/v1/elements/ARC-6/path");
   expect(bad.status()).toBe(422);
 });
 
@@ -51,7 +51,7 @@ test("pannello Percorso: fasi, cosa faccio adesso, chi è coinvolto e cosa succe
   baseURL,
 }) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const pc = await call<Pc>(req, "GET", "/api/v1/elements/DEM-5/percorso");
+  const pc = await call<Pc>(req, "GET", "/api/v1/elements/DEM-5/path");
   await login(page, "admin");
   await page.goto("/e/DEM-5?scheda=sintesi");
   const panel = page.getByRole("region", { name: "Percorso", exact: true });
@@ -109,9 +109,9 @@ test("impatto: il percorso funziona anche sull'impatto e la richiesta elenca l'i
     application_id: app.id,
     change_kind: "change",
   });
-  const onReq = await call<Pc>(dm, "GET", `/api/v1/elements/${r.key}/percorso`);
+  const onReq = await call<Pc>(dm, "GET", `/api/v1/elements/${r.key}/path`);
   expect(onReq.impacts).toHaveLength(1);
-  const onImp = await call<Pc & { request_key: string }>(dm, "GET", `/api/v1/elements/${impact.id}/percorso`);
+  const onImp = await call<Pc & { request_key: string }>(dm, "GET", `/api/v1/elements/${impact.id}/path`);
   expect(onImp.type).toBe("impact");
   expect(onImp.request_key).toBe(r.key);
   await login(page, "dm");

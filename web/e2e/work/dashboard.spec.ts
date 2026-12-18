@@ -20,7 +20,7 @@ test("cruscotto: un numero porta alla lista giusta", async ({ page, playwright, 
   await dm.req.dispose();
 
   await login(page, "pmo");
-  await page.goto("/cruscotto");
+  await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "Cruscotto di portafoglio" })).toBeVisible();
   await scegli(page.getByRole("form", { name: "Filtri" }).getByLabel("Unità"), unitName);
   await expect(page).toHaveURL(/[?&]unit=/);
@@ -31,7 +31,7 @@ test("cruscotto: un numero porta alla lista giusta", async ({ page, playwright, 
 
   // "Inviata: 2" apre la lista con la query della fase e dell'unità: proprio quelle due.
   await phases.getByRole("link", { name: "Inviata: 2. Apri la lista" }).click();
-  await expect(page).toHaveURL(/\/richieste\?q=/);
+  await expect(page).toHaveURL(/\/requests\?q=/);
   const q = await page.getByRole("combobox", { name: "QUERY" }).inputValue();
   expect(q).toMatch(/fase: "Inviata"/);
   const body = page.getByRole("table").getByRole("rowgroup").nth(1);

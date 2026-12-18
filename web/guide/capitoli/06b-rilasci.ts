@@ -101,7 +101,7 @@ film(F, async (s) => {
     },
     async () => {
       await s.click(page.getByRole("link", { name: t("Releases", "Rilasci"), exact: true }).first());
-      await expect(page).toHaveURL(/\/rilasci$/);
+      await expect(page).toHaveURL(/\/releases$/);
       await expect(page.getByTestId("rilascio").first()).toBeVisible();
     },
   );
@@ -171,7 +171,7 @@ film(F, async (s) => {
     },
     async () => {
       await s.click(form.getByTestId("conferma-pianifica"));
-      await expect(page).toHaveURL(/\/rilasci\/[0-9a-f-]{36}$/);
+      await expect(page).toHaveURL(/\/releases\/[0-9a-f-]{36}$/);
       await s.spot(page.getByTestId("rilascio-pianificato"));
     },
   );
@@ -239,7 +239,7 @@ film(F, async (s) => {
     },
     async () => {
       await s.click(page.getByTestId("link-certificazione"));
-      await expect(page).toHaveURL(/certificazione/);
+      await expect(page).toHaveURL(/certification/);
     },
   );
   await s.step(
@@ -265,7 +265,7 @@ film(F, async (s) => {
       it: "In Pianificazione cerca la versione e confrontala con il perimetro concordato.",
     },
     async () => {
-      await page.goto("/rilasci");
+      await page.goto("/releases");
       await s.click(page.getByRole("button", { name: t("Planning", "Pianificazione"), exact: true }));
       await s.type(
         page.getByRole("searchbox", {
@@ -283,8 +283,8 @@ film(F, async (s) => {
       it: "Apri la verifica UAT del componente dichiarato. Confronta change e versione prima di usare gli esiti.",
     },
     async () => {
-      await page.goto("/rilasci");
-      await s.click(page.locator('a[href*="/test/cicli?"][href*="versione="]').first());
+      await page.goto("/releases");
+      await s.click(page.locator('a[href*="/test/cycles?"][href*="versione="]').first());
       await s.spot(page.getByTestId("release-test-scope"));
     },
   );
@@ -294,13 +294,13 @@ film(F, async (s) => {
       it: "Da lì si aprono le metriche di consegna: ogni quanto si rilascia, in quanto tempo, quanti vanno male.",
     },
     async () => {
-      await page.goto("/rilasci");
+      await page.goto("/releases");
       await s.click(
         page
           .getByTestId("pannello-rilasci")
           .getByRole("link", { name: t("Delivery metrics", "Metriche di consegna"), exact: true }),
       );
-      await expect(page).toHaveURL(/metriche/);
+      await expect(page).toHaveURL(/metrics/);
       await s.settle();
       await mostra(page.getByTestId("metrica-spiegazione").first());
     },
@@ -311,7 +311,7 @@ film(F, async (s) => {
       it: "In Configurazione, la politica della pipeline dice quali controlli servono e chi li esegue davvero.",
     },
     async () => {
-      await page.goto("/configurazione/devsecops/politica?tab=aderenza");
+      await page.goto("/settings/devsecops/policy?tab=aderenza");
       await s.settle();
       const head = page.getByText(/^(Which checks are missing|Quali controlli mancano)$/i).first();
       const sec = head.locator("xpath=ancestor::section[1]");
@@ -324,7 +324,7 @@ film(F, async (s) => {
       it: "Regole del gate, impostazioni dei rilasci e politica DevSecOps sono quelle di questa organizzazione: si cambiano in Configurazione.",
     },
     async () => {
-      await page.goto("/configurazione/gate");
+      await page.goto("/settings/gate");
       await s.settle();
       await s.spot(page.getByRole("heading", { level: 1 }));
     },

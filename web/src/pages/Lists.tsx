@@ -9,7 +9,7 @@ import { useT } from "../i18n/react";
 
 export function Lists() {
   const t = useT();
-  const { lista } = listRoute.useParams();
+  const { list: lista } = listRoute.useParams();
   const search = listRoute.useSearch();
   const navigate = useNavigate({ from: listRoute.fullPath });
   const config = LISTS[lista];
@@ -28,7 +28,7 @@ export function Lists() {
                     .map((c, i) => (
                       <span key={c.page}>
                         {i > 0 && ", "}
-                        <Link to="/elenco/$lista" params={{ lista: c.page }}>
+                        <Link to="/lists/$list" params={{ list: c.page }}>
                           {c.title.toLowerCase()}
                         </Link>
                       </span>

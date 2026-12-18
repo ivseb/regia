@@ -40,7 +40,7 @@ const TAB_LABELS: Record<GitHubTab, Key> = {
   sincronizzazioni: "github.tab.sincronizzazioni",
 };
 const NEW = "nuovo";
-const PATH = "/configurazione/integrazioni/github";
+const PATH = "/settings/integrations/github";
 
 const SYNC: Record<SyncStatus, { label: Key; tone: "ok" | "flag" | "danger" | "muted" }> = {
   running: { label: "github.sync.running", tone: "muted" },

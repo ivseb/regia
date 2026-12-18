@@ -25,7 +25,7 @@ async function noItalian(page: Page, where: string, area: Locator = page.locator
 
 test("conformità in inglese: schede, panoramica, controlli e requisiti", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/conformita");
+  await page.goto("/compliance");
   await expect(page.getByRole("heading", { name: "Compliance", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Overview" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Regulations" })).toBeVisible();
@@ -46,7 +46,7 @@ test("conformità in inglese: schede, panoramica, controlli e requisiti", async 
 
 test("rischi in inglese: cruscotto, registro, fornitori e incidenti", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/rischi");
+  await page.goto("/risks");
   await expect(page.getByText("Risks and incidents").first()).toBeVisible();
   await expect(page.getByRole("tab", { name: "Dashboard" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "ICT providers" })).toBeVisible();
@@ -89,7 +89,7 @@ test("incidente in inglese: banda, impatto e notifiche normative", async ({ page
 
 test("vulnerabilità in inglese: che cosa fare, elenco e decisioni", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/devsecops/vulnerabilita");
+  await page.goto("/devsecops/vulnerabilities");
   await expect(page.getByRole("heading", { name: "Vulnerabilities", exact: true, level: 1 })).toBeVisible();
   await expect(page.getByTestId("interventi-riepilogo")).toBeVisible();
   await noItalian(page, "vulnerabilità, che cosa fare");
@@ -105,21 +105,21 @@ test("DevSecOps in inglese: i pannelli, le metriche e l'aderenza della pipeline"
   await login(page, "admin");
   for (const [path, title] of [
     ["/devsecops", "Overview"],
-    ["/devsecops/cruscotto", "Dashboard"],
-    ["/devsecops/sviluppo", "Development"],
-    ["/rilasci", "Releases and certifications"],
-    ["/devsecops/ambienti", "Environments"],
-    ["/configurazione/collegamenti", "Pipeline connections"],
+    ["/devsecops/dashboard", "Dashboard"],
+    ["/devsecops/development", "Development"],
+    ["/releases", "Releases and certifications"],
+    ["/devsecops/environments", "Environments"],
+    ["/settings/links", "Pipeline connections"],
   ]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: title, exact: true, level: 1 })).toBeVisible();
     await reteFerma(page);
     await noItalian(page, title);
   }
-  await page.goto("/devsecops/metriche");
+  await page.goto("/devsecops/metrics");
   await expect(page.getByRole("heading", { name: "Delivery metrics" })).toBeVisible();
   await noItalian(page, "metriche DORA");
-  await page.goto("/configurazione/devsecops/politica?tab=aderenza");
+  await page.goto("/settings/devsecops/policy?tab=aderenza");
   await expect(page.getByRole("heading", { name: "Pipeline policy", exact: true })).toBeVisible();
   await reteFerma(page);
   await noItalian(page, "aderenza");
@@ -136,16 +136,16 @@ test("rischio, requisiti, architettura e politica della pipeline in inglese", as
   // La cornice della pagina (schede, campi) è di un'altra area: si guarda solo la scheda dei dettagli.
   await noItalian(page, "dettaglio del rischio", page.getByRole("tabpanel").first());
 
-  await page.goto("/requisiti");
+  await page.goto("/requirements");
   await expect(page.getByText("To verify").first()).toBeVisible();
   await noItalian(page, "requisiti da verificare");
 
-  await page.goto("/architettura");
+  await page.goto("/architecture");
   await expect(page.getByRole("heading", { name: "Architecture", exact: true })).toBeVisible();
   await expect(page.getByText("Logical assets").first()).toBeVisible();
   await noItalian(page, "architettura");
 
-  await page.goto("/configurazione/devsecops/politica");
+  await page.goto("/settings/devsecops/policy");
   await expect(page.getByRole("heading", { name: "Pipeline policy", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Matrix" })).toBeVisible();
   await noItalian(page, "politica della pipeline");

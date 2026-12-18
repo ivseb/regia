@@ -125,7 +125,7 @@ export function ChiFaCosaTab() {
       {off.size > 0 && (
         <p className="m-0 text-[12.5px] text-muted">
           {t("whoDoesWhat.offModules", { names: [...off].map(moduleName).join(", ") })}{" "}
-          <Link to="/configurazione/moduli">{t("whoDoesWhat.modulesLink")}</Link>
+          <Link to="/settings/modules">{t("whoDoesWhat.modulesLink")}</Link>
         </p>
       )}
     </div>
@@ -171,7 +171,7 @@ function ProjectLeadRow({ people }: { people: ProjectManager[] }) {
         </span>
       )}
       <span className="text-[12.5px] text-muted">
-        {t("whoDoesWhat.pm.how")} <Link to="/progetti">{t("whoDoesWhat.pm.link")}</Link>
+        {t("whoDoesWhat.pm.how")} <Link to="/projects">{t("whoDoesWhat.pm.link")}</Link>
       </span>
     </div>
   );
@@ -227,7 +227,7 @@ function DutyRow({ d }: { d: DutyCoverage }) {
           </button>
         )}
         {d.roles.length === 0 && (
-          <Link to="/configurazione/persone" search={{ tab: "ruoli" }}>
+          <Link to="/settings/people" search={{ tab: "ruoli" }}>
             {t("whoDoesWhat.createRole")}
           </Link>
         )}

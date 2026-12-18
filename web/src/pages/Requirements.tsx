@@ -736,7 +736,7 @@ export function RequirementDetail({ refKey }: { refKey: string }) {
                 <span>
                   {tr("governance.requirements.prescrizione_della_valutazione")}{" "}
                   <Link
-                    to="/valutazioni/$key"
+                    to="/assessments/$key"
                     params={{ key: r.review_key }}
                     className="font-mono text-accent no-underline hover:underline"
                   >
@@ -749,7 +749,7 @@ export function RequirementDetail({ refKey }: { refKey: string }) {
               <span>
                 {tr("governance.requisitiQ.origine.regola")}{" "}
                 <Link
-                  to="/valutazioni/$key"
+                  to="/assessments/$key"
                   params={{ key: r.review_key }}
                   className="font-mono text-accent no-underline hover:underline"
                 >

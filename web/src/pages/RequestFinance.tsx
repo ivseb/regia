@@ -14,7 +14,7 @@ import type { ApprovalRequestMore } from "../approvalsApi";
 
 // "Budget e costi" nel dettaglio della richiesta (demand.md §9-10): preventivo, budget
 // approvato, consuntivo e impegnato, con la barra consumo/budget. Sono aggregati, visibili
-// a chi vede la richiesta; voci, persone e tariffe restano nella pagina /finanza (finance.read).
+// a chi vede la richiesta; voci, persone e tariffe restano nella pagina /finance (finance.read).
 
 export function RequestFinance({ detail }: { detail: ElementDetail }) {
   const t = useT();
@@ -69,11 +69,11 @@ export function RequestFinance({ detail }: { detail: ElementDetail }) {
           d.can_see_details ? (
             <span className="flex flex-wrap gap-x-3">
               {/* «Dettaglio» porta al budget della richiesta; i costi restano a un clic. */}
-              <Link to="/finanza" search={{ richiesta: key }} className="text-[12px] text-accent underline">
+              <Link to="/finance" search={{ richiesta: key }} className="text-[12px] text-accent underline">
                 {t("budget.reqfin.detail")}
               </Link>
               <Link
-                to="/finanza"
+                to="/finance"
                 search={{ tab: "costi", richiesta: key }}
                 className="text-[12px] text-accent underline"
               >
@@ -89,7 +89,7 @@ export function RequestFinance({ detail }: { detail: ElementDetail }) {
       {d.can_edit && d.can_see_details && !open && (d.approved_cents == null || draft) && (
         <p className="m-0 flex flex-wrap items-center gap-3" data-rimedio="budget">
           <Link
-            to="/finanza"
+            to="/finance"
             search={{ richiesta: key }}
             className="btn btn-primary no-underline"
             data-testid="prepara-budget"

@@ -23,7 +23,7 @@ test("dettaglio di una richiesta in inglese", async ({ page, playwright, baseURL
   const rq = await newRequest(r.req, uniq("Inventory of company phones"));
   await r.req.dispose();
   await login(page, "pmo");
-  await page.goto(`/richieste/${rq.key}`);
+  await page.goto(`/requests/${rq.key}`);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("heading", { name: /Inventory of company phones/ }).first()).toBeVisible();
   await reteFerma(page);
@@ -32,7 +32,7 @@ test("dettaglio di una richiesta in inglese", async ({ page, playwright, baseURL
 
 test("board, backlog e timesheet in inglese", async ({ page }) => {
   await login(page, "pmo");
-  for (const path of ["/delivery/board", "/delivery/backlog", "/tempo", "/tempo/report"]) {
+  for (const path of ["/delivery/board", "/delivery/backlog", "/time", "/time/report"]) {
     await page.goto(path);
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await reteFerma(page);
@@ -42,7 +42,7 @@ test("board, backlog e timesheet in inglese", async ({ page }) => {
 
 test("cruscotto e richieste in inglese", async ({ page }) => {
   await login(page, "pmo");
-  for (const path of ["/cruscotto", "/richieste"]) {
+  for (const path of ["/dashboard", "/requests"]) {
     await page.goto(path);
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await reteFerma(page);
@@ -52,7 +52,7 @@ test("cruscotto e richieste in inglese", async ({ page }) => {
 
 test("portale del richiedente in inglese", async ({ page }) => {
   await login(page, "richiedente");
-  for (const path of ["/portale", "/portale/nuova"]) {
+  for (const path of ["/portal", "/portal/new"]) {
     await page.goto(path);
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await reteFerma(page);

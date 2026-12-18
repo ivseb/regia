@@ -99,7 +99,7 @@ function motivo(s: PrepStep, f: PrepFacts, recentDays: number): string {
 function LinkIntegrazione({ kind, id, children }: { kind: string; id?: string | null; children: ReactNode }) {
   const search = { tab: "repository" as const, ...(id ? { integrazione: id } : {}) };
   const to = paginaIntegrazione(kind);
-  if (to === "/configurazione/integrazioni/gitlab")
+  if (to === "/settings/integrations/gitlab")
     return (
       <Link to={to} search={{ tab: "progetti", ...(id ? { integrazione: id } : {}) }} className="btn no-underline">
         {children}
@@ -132,13 +132,13 @@ function Azione({ app, s, v }: { app: PrepApp; s: PrepStep; v: PrepView }) {
       if (kinds.length === 0) {
         return (
           <span className="flex flex-wrap gap-2">
-            <Link to="/configurazione/integrazioni/github" className="btn no-underline">
+            <Link to="/settings/integrations/github" className="btn no-underline">
               {tr("prepare.collega_github")}
             </Link>
-            <Link to="/configurazione/integrazioni/gitea" className="btn no-underline">
+            <Link to="/settings/integrations/gitea" className="btn no-underline">
               {tr("prepare.collega_gitea")}
             </Link>
-            <Link to="/configurazione/integrazioni/gitlab" className="btn no-underline">
+            <Link to="/settings/integrations/gitlab" className="btn no-underline">
               {tr("prepare.collega_gitlab")}
             </Link>
           </span>
@@ -160,25 +160,21 @@ function Azione({ app, s, v }: { app: PrepApp; s: PrepStep; v: PrepView }) {
       if (s.reason === "profile_ready") return null;
       if (!v.can_policy) return nota("release_scan");
       return (
-        <Link
-          to="/configurazione/devsecops/politica"
-          search={{ tab: "adozione" }}
-          className="btn self-start no-underline"
-        >
+        <Link to="/settings/devsecops/policy" search={{ tab: "adozione" }} className="btn self-start no-underline">
           {tr("prepare.azione.pipeline")}
         </Link>
       );
     case "weekly_scan":
       if (!v.can_token) return nota("weekly_scan");
       return (
-        <Link to="/profilo" className="btn self-start no-underline">
+        <Link to="/profile" className="btn self-start no-underline">
           {tr("prepare.azione.token")}
         </Link>
       );
     case "actions":
       if (!v.can_actions) return nota("actions");
       return (
-        <Link to="/configurazione/vulnerabilita" search={{ scheda: "azioni" }} className="btn self-start no-underline">
+        <Link to="/settings/vulnerabilities" search={{ scheda: "azioni" }} className="btn self-start no-underline">
           {tr("prepare.azione.azioni")}
         </Link>
       );
@@ -554,7 +550,7 @@ export function PreparaPage() {
         path={crumbs("devsecops", "vulnerabilities")}
         title={tr("prepare.titolo")}
         actions={
-          <Link to="/devsecops/vulnerabilita" className="btn no-underline">
+          <Link to="/devsecops/vulnerabilities" className="btn no-underline">
             {tr("prepare.torna")}
           </Link>
         }
@@ -650,13 +646,13 @@ export function PreparaPage() {
                 <p className="m-0 max-w-3xl text-muted">{tr("prepare.vuoto")}</p>
                 {v.can_connect && (
                   <span className="flex flex-wrap gap-2">
-                    <Link to="/configurazione/integrazioni/github" className="btn no-underline">
+                    <Link to="/settings/integrations/github" className="btn no-underline">
                       {tr("prepare.collega_github")}
                     </Link>
-                    <Link to="/configurazione/integrazioni/gitea" className="btn no-underline">
+                    <Link to="/settings/integrations/gitea" className="btn no-underline">
                       {tr("prepare.collega_gitea")}
                     </Link>
-                    <Link to="/configurazione/integrazioni/gitlab" className="btn no-underline">
+                    <Link to="/settings/integrations/gitlab" className="btn no-underline">
                       {tr("prepare.collega_gitlab")}
                     </Link>
                   </span>

@@ -16,7 +16,7 @@ test("etichette: opzione di un campo e fase di un processo tradotte in inglese",
     data_type: "enum",
     options: [{ name: opt }, { name: uniq("Posta") }],
   });
-  await page.goto("/configurazione/campi");
+  await page.goto("/settings/fields");
   await page.getByRole("button", { name, exact: true }).click();
   const editor = page.getByRole("complementary", { name: "Modifica del campo" });
   await editor.getByText("Traduzioni", { exact: true }).click();
@@ -29,7 +29,7 @@ test("etichette: opzione di un campo e fase di un processo tradotte in inglese",
   }).toPass();
 
   // Fase di un processo: nell'editor, riquadro «Traduzioni» della fase.
-  await page.goto("/processi");
+  await page.goto("/processes");
   await page.getByRole("button", { name: "Nuovo processo" }).click();
   const form = page.getByRole("region", { name: "Nuovo processo" });
   await form.getByLabel("Copiando un processo esistente").check();
@@ -76,7 +76,7 @@ test.describe("in inglese", () => {
       data_type: "enum",
       options: [{ name: opt, labels: { en: "Phone line" } }, { name: uniq("Posta") }],
     });
-    await page.goto("/configurazione/campi");
+    await page.goto("/settings/fields");
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     const row = page.getByRole("row").filter({ has: page.getByRole("button", { name, exact: true }) });
     await expect(row.getByText("Phone line")).toBeVisible();

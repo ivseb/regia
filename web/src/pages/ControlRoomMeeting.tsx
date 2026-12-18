@@ -89,7 +89,7 @@ export function ControlRoomMeeting() {
                 </button>
               )}
               <Link
-                to="/governance/sedute/$id"
+                to="/governance/meetings/$id"
                 params={{ id: d.id }}
                 className="touch-44 flex items-center text-accent underline"
               >
@@ -104,7 +104,7 @@ export function ControlRoomMeeting() {
             {t(verbale.data.created ? "work.cabina.pack.minutesCreated" : "work.cabina.pack.minutesExists", {
               linked: verbale.data.linked,
             })}{" "}
-            <Link to="/documenti/$key" params={{ key: verbale.data.key }} className="font-mono text-accent underline">
+            <Link to="/documents/$key" params={{ key: verbale.data.key }} className="font-mono text-accent underline">
               {verbale.data.key}
             </Link>
           </p>

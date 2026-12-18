@@ -156,7 +156,7 @@ export function ReviewInbox() {
                   title={t("work.reviews.noneToCompile")}
                   text={t("work.reviews.noneToCompileText")}
                   action={
-                    <Link to="/richieste" className="btn no-underline">
+                    <Link to="/requests" className="btn no-underline">
                       {t("work.reviews.goToRequests")}
                     </Link>
                   }
@@ -172,7 +172,7 @@ export function ReviewInbox() {
                   title={t("work.reviews.noneToExamine")}
                   text={t("work.reviews.noneToExamineText")}
                   action={
-                    <Link to="/configurazione/valutazioni" className="btn no-underline">
+                    <Link to="/settings/assessments" className="btn no-underline">
                       {t("work.reviews.configure")}
                     </Link>
                   }
@@ -227,7 +227,7 @@ function InboxTable({
           {items.map((r) => (
             <li key={r.id} className="border-b border-hair">
               <Link
-                to="/valutazioni/$key"
+                to="/assessments/$key"
                 params={{ key: r.key }}
                 className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 py-2.5 text-fg no-underline hover:bg-sel/50 @min-[44rem]/inbox:grid-cols-[96px_minmax(0,1.3fr)_minmax(0,1fr)_120px_130px] @min-[44rem]/inbox:items-center"
               >
@@ -1003,7 +1003,7 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
         {r.superseded_by && (
           <p className="m-0 text-[13px] text-flag">
             {t("work.reviews.supersededBy")}{" "}
-            <Link to="/valutazioni/$key" params={{ key: r.superseded_by }} className="font-mono">
+            <Link to="/assessments/$key" params={{ key: r.superseded_by }} className="font-mono">
               {r.superseded_by}
             </Link>
           </p>

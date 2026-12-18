@@ -321,7 +321,7 @@ func TestCorrezioneOreInDaFare(t *testing.T) {
 	if len(w) != 1 || w[0]["kind"] != "correction" || w[0]["reason"] != "Il martedì erano 6 ore" || w[0]["week"] != w1 {
 		t.Fatalf("richiesta di correzione in «Da fare»: %v", w)
 	}
-	// Riaperta come in /tempo: la voce sparisce.
+	// Riaperta come in /time: la voce sparisce.
 	lead.do("POST", "/api/v1/work/timesheet/reopen", map[string]any{"member": dev.member, "week": w1, "reason": ""}, http.StatusNoContent)
 	if w := weeks(); len(w) != 0 {
 		t.Fatalf("dopo la riapertura: %v", w)

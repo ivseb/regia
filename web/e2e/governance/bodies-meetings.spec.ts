@@ -34,7 +34,7 @@ test("nuovo organo: obbligatori segnati, errore sotto il campo e «Dove intervie
   await form.getByRole("button", { name: "Crea l'organo" }).click();
   const riga = page.locator("li", { hasText: nome });
   await expect(riga.getByTestId("organo-dove")).toBeVisible();
-  await expect(riga.getByTestId("organo-aggiungi-cancello")).toHaveAttribute("href", "/configurazione/chi-approva");
+  await expect(riga.getByTestId("organo-aggiungi-cancello")).toHaveAttribute("href", "/settings/who-approves");
   await page.screenshot({ path: test.info().outputPath("organo-nuovo-1440.png"), fullPage: true });
   await expectNoHorizontalScroll(page);
 });

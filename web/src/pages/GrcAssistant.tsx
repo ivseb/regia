@@ -231,7 +231,7 @@ function SaveDraft({ source, kind, title, text }: { source: string; kind: DocKin
     return (
       <p className="m-0 text-[13px] text-ok" role="status">
         {t("ai.grc.draft.saved", { state: save.data.state })}{" "}
-        <Link to="/documenti/$key" params={{ key: save.data.key }} className="font-mono">
+        <Link to="/documents/$key" params={{ key: save.data.key }} className="font-mono">
           {save.data.key}
         </Link>
       </p>

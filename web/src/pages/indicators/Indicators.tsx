@@ -1,4 +1,4 @@
-// Pagina /indicatori: le schede degli indicatori configurati, con valore, obiettivo, stato, andamento e formula.
+// Pagina /indicators: le schede degli indicatori configurati, con valore, obiettivo, stato, andamento e formula.
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -37,7 +37,7 @@ export function IndicatoriPage() {
         title={t("indicators.title")}
         actions={
           canConfigure ? (
-            <Link to="/configurazione/indicatori" className="btn no-underline" data-testid="configura-indicatori">
+            <Link to="/settings/indicators" className="btn no-underline" data-testid="configura-indicatori">
               {t("indicators.configura")}
             </Link>
           ) : undefined

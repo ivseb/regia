@@ -31,7 +31,7 @@ test("campagna: creazione, apertura, censimento con la linea, chiusura con la ba
   }
 
   await login(page, "admin");
-  await page.goto("/campagne");
+  await page.goto("/campaigns");
   await expect(page.getByRole("heading", { name: "Campagne", level: 1 })).toBeVisible();
   await page.getByTestId("nuova-campagna").click();
   const form = page.getByTestId("form-nuova-campagna");
@@ -41,7 +41,7 @@ test("campagna: creazione, apertura, censimento con la linea, chiusura con la ba
   await form.getByRole("button", { name: "Crea la campagna" }).click();
   await expect(page.getByRole("heading", { name: titolo, level: 1 })).toBeVisible();
   await expect(page.getByTestId("stato-campagna")).toHaveText("In preparazione");
-  const id = page.url().split("/campagne/")[1];
+  const id = page.url().split("/campaigns/")[1];
 
   // Le richieste entrano nella campagna (dalla sezione Candidature si portano dentro anche tutte insieme).
   await call(req, "POST", `/api/v1/demand/campaigns/${id}/candidates`, { refs: keys });
@@ -109,7 +109,7 @@ test("campagna: l'elenco mostra la fase corrente e la barra del plafond", async 
   const titolo = uniq("Campagna elenco");
   await call(req, "POST", "/api/v1/demand/campaigns", { fiscal_year_id: fy.id, title: titolo });
   await login(page, "admin");
-  await page.goto("/campagne");
+  await page.goto("/campaigns");
   const riga = page.getByTestId("elenco-campagne").locator("li", { hasText: titolo });
   await expect(riga).toContainText("Raccolta idee");
   await expect(riga.getByTestId("barra-plafond")).toContainText("5 k€");

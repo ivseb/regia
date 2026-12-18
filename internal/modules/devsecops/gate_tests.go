@@ -47,7 +47,7 @@ func (s *Service) ruleTests(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateRu
 		return []GateReason{g.reason(r, "pass", "Nessun numero di change: la regola non si applica.", "")}, nil
 	}
 	label := numbers[0]
-	link := s.link("/change/" + url.PathEscape(label) + "/certificazione")
+	link := s.link("/change/" + url.PathEscape(label) + "/certification")
 	var c testCounts
 	var sets int
 	err = tx.QueryRow(ctx, `select count(distinct s.id), `+countCols+`

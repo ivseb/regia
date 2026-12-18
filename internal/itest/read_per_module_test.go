@@ -313,7 +313,7 @@ func TestLetturaPerModulo(t *testing.T) {
 	if len(apps) != 1 || obj(apps[0])["name"] != "Pagamenti" || obj(apps[0])["code"] != "PAG" || len(obj(apps[0])) > 4 {
 		t.Errorf("richiedente: dell'applicazione solo nome e codice, trovato %v", apps)
 	}
-	for _, path := range []string{"/api/v1/architecture/assets", "/api/v1/mappa-processi", "/api/v1/config-owners", "/api/v1/config-sensitive",
+	for _, path := range []string{"/api/v1/architecture/assets", "/api/v1/process-map", "/api/v1/config-owners", "/api/v1/config-sensitive",
 		"/api/v1/work/spaces", V + "/risks", V + "/dashboard"} {
 		if r := rq.doRaw("GET", path, nil); r.status != http.StatusForbidden {
 			t.Errorf("richiedente: %s risponde %d, atteso 403", path, r.status)

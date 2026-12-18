@@ -24,9 +24,9 @@ test("coinvolgi un team in quattro passi: anteprima, conferma, regola pubblicata
   const before = await call(page.request, "GET", `/api/v1/processes/${key}`);
 
   // L'ingresso è nella pagina dei team.
-  await page.goto("/tempo/team");
+  await page.goto("/time/team");
   await page.getByRole("link", { name: "Coinvolgi un team" }).click();
-  await expect(page).toHaveURL(/\/configurazione\/coinvolgi/);
+  await expect(page).toHaveURL(/\/settings\/involve/);
 
   // 1. Un team nuovo.
   await page.getByLabel("Un team nuovo: lo creo ora").check();
@@ -66,7 +66,7 @@ test("coinvolgi un team in quattro passi: anteprima, conferma, regola pubblicata
 
   await expect(page.getByRole("link", { name: "Modifica il questionario" })).toBeVisible();
   await page.getByRole("link", { name: "Vedi la regola" }).click();
-  await expect(page).toHaveURL(new RegExp(`/processi/${key}\\?regola=`));
+  await expect(page).toHaveURL(new RegExp(`/processes/${key}\\?regola=`));
 });
 
 test("coinvolgi un team: dal telefono (375 px) i passi stanno in colonna, e dalle valutazioni si arriva alla procedura", async ({
@@ -74,7 +74,7 @@ test("coinvolgi un team: dal telefono (375 px) i passi stanno in colonna, e dall
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "admin");
-  await page.goto("/configurazione/valutazioni");
+  await page.goto("/settings/assessments");
   await page.getByRole("link", { name: "Coinvolgi un team" }).click();
   await expect(page.getByRole("heading", { name: "Coinvolgi un team" })).toBeVisible();
   await expectNoHorizontalScroll(page);

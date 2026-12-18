@@ -26,7 +26,7 @@ export function WaitingProposals({ kinds, objKey }: { kinds: string[]; objKey?: 
       data-testid="proposta-in-attesa"
     >
       <span>{t("settings.quattroOcchi.banner", { count: mine.length })}</span>
-      <Link to="/configurazione/modifiche/$id" params={{ id: mine[0].id }} className="text-accent underline">
+      <Link to="/settings/proposals/$id" params={{ id: mine[0].id }} className="text-accent underline">
         {t("settings.quattroOcchi.banner.open")}
       </Link>
     </p>

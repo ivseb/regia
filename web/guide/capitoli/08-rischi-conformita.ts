@@ -90,7 +90,7 @@ film(F, async (s) => {
   }
 
   // ---- Ripresa ----
-  await s.login("incidenti", "/rischi?tab=incidenti");
+  await s.login("incidenti", "/risks?tab=incidenti");
   await opening(s, F);
 
   // 1. L'incidente
@@ -157,7 +157,7 @@ film(F, async (s) => {
       it: "La vista di crisi mette orologio, impatto e bozza della notifica in un'unica schermata.",
     },
     async () => {
-      await s.page.goto(`/crisi/${incKey}`);
+      await s.page.goto(`/crisis/${incKey}`);
       await s.settle();
     },
   );
@@ -169,7 +169,7 @@ film(F, async (s) => {
       it: "Federica, la risk manager, vede il nodo: un solo fornitore regge tutti i bonifici istantanei. Registra il rischio.",
     },
     async () => {
-      await s.login("rischi", "/rischi?tab=rischi");
+      await s.login("rischi", "/risks?tab=rischi");
       await s.click(s.page.getByRole("button", { name: s.t(/new ict risk/i, /nuovo rischio ict/i) }));
     },
   );
@@ -278,7 +278,7 @@ film(F, async (s) => {
       it: "Laura, la compliance officer, apre Conformità: lo stesso controllo ora risponde a un rischio e a DORA.",
     },
     async () => {
-      await s.login("conformita", "/conformita?tab=controlli");
+      await s.login("conformita", "/compliance?tab=controlli");
       await s.spot(s.page.getByRole("link", { name: /GRC-6/ }).first());
     },
   );
@@ -297,7 +297,7 @@ film(F, async (s) => {
       it: "Le revisioni degli accessi alimentano quelle evidenze. Franco, l'auditor, legge ogni campagna senza poter cambiare nulla.",
     },
     async () => {
-      await s.login("revisore", "/configurazione/revisioni-accessi");
+      await s.login("revisore", "/settings/access-reviews");
       await s.settle();
       await s.spot(s.page.getByText(reviewTitle).first());
     },
@@ -326,7 +326,7 @@ film(F, async (s) => {
       it: "Regimi, criteri e scadenze delle notifiche sono di questa organizzazione: si cambiano in Configurazione.",
     },
     async () => {
-      await s.login("rischi", "/rischi?tab=configurazione");
+      await s.login("rischi", "/risks?tab=configurazione");
       await s.settle();
       const norms = s.page
         .getByText(s.t("Which regulations apply to the organization", "A quali norme è soggetta l'organizzazione"))

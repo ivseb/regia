@@ -134,7 +134,7 @@ function derogaTarget(
     };
   if (kind === "vulnerabilities")
     return {
-      to: "/devsecops/vulnerabilita",
+      to: "/devsecops/vulnerabilities",
       search: { vista: "elenco" },
       label: tr("governance.gatepanel.chiedi_deroga_vulnerabilita"),
     };
@@ -161,7 +161,7 @@ function ChangeFix({ d }: { d: DecisionView }) {
       )}
       {!d.change && d.can_plan && d.version && (
         <Link
-          to="/rilasci"
+          to="/releases"
           search={{
             pianifica: true,
             applicazione: d.application.id,
@@ -174,7 +174,7 @@ function ChangeFix({ d }: { d: DecisionView }) {
         </Link>
       )}
       {d.release_id && (
-        <Link to="/rilasci/$id" params={{ id: d.release_id }} className="self-start text-[12.5px]">
+        <Link to="/releases/$id" params={{ id: d.release_id }} className="self-start text-[12.5px]">
           {t("releases.manage.gate.apri_rilascio")}
         </Link>
       )}
@@ -312,7 +312,7 @@ export function GatePanel({ refKey }: { refKey: string }) {
         <div className="flex flex-col gap-2 border-l-2 border-rule pl-3">
           <p className="m-0">{tr("governance.gatepanel.nessuna_regola_del_gate_e")}</p>
           {p.can_configure && (
-            <Link to="/configurazione/gate" className="self-start">
+            <Link to="/settings/gate" className="self-start">
               {tr("governance.gatepanel.configura_le_regole_del_gate")}
             </Link>
           )}
@@ -348,7 +348,7 @@ export function GatePanel({ refKey }: { refKey: string }) {
           {tr("gate.decisioni.tutte")}
         </Link>
         {p.can_configure && p.configured && (
-          <Link to="/configurazione/gate" className="text-[12.5px]">
+          <Link to="/settings/gate" className="text-[12.5px]">
             {tr("governance.gatepanel.configurazione_gate_di_rilascio")}
           </Link>
         )}

@@ -23,7 +23,7 @@ export function ContinuityPage({ search }: { search: ContinuitySearch }) {
   });
   const set = (patch: Partial<ContinuitySearch>) =>
     nav({
-      to: "/architettura/continuita",
+      to: "/architecture/continuity",
       search: (s: ContinuitySearch) => ({ ...s, ...patch }) as ContinuitySearch,
       replace: true,
     });
@@ -114,7 +114,7 @@ export function ContinuityPage({ search }: { search: ContinuitySearch }) {
                   className="btn"
                   onClick={() => {
                     setHigh(false);
-                    void nav({ to: "/architettura/continuita", search: {}, replace: true });
+                    void nav({ to: "/architecture/continuity", search: {}, replace: true });
                   }}
                 >
                   {t("continuity.filter.clear")}

@@ -78,7 +78,7 @@ test.describe("AI, ondata 2: domande sul grafo, streaming, MCP", () => {
       title,
       description: "Richiesta per le domande sul grafo.",
     });
-    await page.goto("/da-fare");
+    await page.goto("/todo");
     await mostraTutteDaFare(page);
     await openGraph(page);
     const answer = await askGraph(page, "Quali richieste aperte ci sono?");
@@ -98,7 +98,7 @@ test.describe("AI, ondata 2: domande sul grafo, streaming, MCP", () => {
     await answer.getByRole("button", { name: "Salva come vista" }).click();
     await expect(answer.getByText("Vista salvata.")).toBeVisible();
     await answer.getByRole("link", { name: "Aprila" }).click();
-    await expect(page).toHaveURL(/\/elenco\/domande\?v=/);
+    await expect(page).toHaveURL(/\/lists\/domande\?v=/);
     await expect(page.getByRole("heading", { name: "Domande sul grafo" })).toBeVisible();
     await expect(page.getByRole("link", { name: el.key }).first()).toBeVisible();
   });
@@ -106,7 +106,7 @@ test.describe("AI, ondata 2: domande sul grafo, streaming, MCP", () => {
   test("una query non valida si corregge una volta e lo si vede", async ({ page }) => {
     await login(page, "admin", TENANT);
     await enableFake(page.request);
-    await page.goto("/da-fare");
+    await page.goto("/todo");
     await mostraTutteDaFare(page);
     await openGraph(page);
     const answer = await askGraph(page, "Quali applicazioni critiche abbiamo?");
@@ -125,7 +125,7 @@ test.describe("AI, ondata 2: domande sul grafo, streaming, MCP", () => {
       title,
       description: "Testo.",
     });
-    await page.goto("/da-fare");
+    await page.goto("/todo");
     await mostraTutteDaFare(page);
     await page.getByTestId("apri-assistente").click();
     const panel = page.getByTestId("assistente");
@@ -156,7 +156,7 @@ test.describe("AI, ondata 2: domande sul grafo, streaming, MCP", () => {
     const list = { jsonrpc: "2.0", id: 1, method: "tools/list" };
     expect((await mcp(list)).status()).toBe(403);
 
-    await page.goto("/configurazione/ai");
+    await page.goto("/settings/ai");
     await expect(page.getByTestId("mcp-indirizzo")).toContainText("/api/v1/mcp");
     await page.getByLabel("Server MCP acceso").check();
     await page.getByRole("button", { name: "Salva le impostazioni" }).click();
@@ -175,7 +175,7 @@ test.describe("AI, ondata 2: domande sul grafo, streaming, MCP", () => {
       "/api/v1/ai/usage",
     );
     expect(usage.recent.some((c) => c.feature === "mcp" && c.provider === "client")).toBeTruthy();
-    await page.goto("/configurazione/ai/consumo");
+    await page.goto("/settings/ai/usage");
     await expect(page.getByText("Server MCP").first()).toBeVisible();
   });
 
@@ -192,27 +192,27 @@ test.describe("AI, ondata 2: domande sul grafo, streaming, MCP", () => {
     const used = await usage();
     await enableFake(page.request, { monthly_token_budget: used + (used - before) + 10 });
     await call(page.request, "POST", "/api/v1/ai/graph", { question: "Quali richieste aperte ci sono?" });
-    await page.goto("/notifiche");
+    await page.goto("/notifications");
     const row = page.getByRole("link", { name: /Il budget dell'AI di/ }).first();
     await expect(row).toBeVisible();
     await row.click();
-    await expect(page).toHaveURL(/\/configurazione\/ai\/consumo$/);
+    await expect(page).toHaveURL(/\/settings\/ai\/usage$/);
     await enableFake(page.request);
   });
 
   test("a 375 px e con axe: pannello delle domande sul grafo ed elenco", async ({ page }) => {
     await login(page, "admin", TENANT);
     await enableFake(page.request);
-    await page.goto("/configurazione/ai");
+    await page.goto("/settings/ai");
     await expect(page.getByRole("heading", { level: 1, name: "Intelligenza artificiale" })).toBeVisible();
     await reteFerma(page);
     expect(await seriousA11y(page)).toEqual([]);
     await page.setViewportSize({ width: 375, height: 812 });
     await expectNoHorizontalScroll(page);
-    await page.goto("/elenco/domande");
+    await page.goto("/lists/domande");
     await expect(page.getByRole("heading", { name: "Domande sul grafo" })).toBeVisible();
     await expectNoHorizontalScroll(page);
-    await page.goto("/da-fare");
+    await page.goto("/todo");
     await mostraTutteDaFare(page);
     await page.getByRole("button", { name: "Menu" }).click();
     await openGraph(page);

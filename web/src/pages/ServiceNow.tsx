@@ -40,7 +40,7 @@ const TAB_LABELS: Record<ServiceNowTab, Key> = {
   sincronizzazioni: "servicenow.tab.sincronizzazioni",
 };
 const NEW = "nuovo";
-const PATH = "/configurazione/integrazioni/servicenow";
+const PATH = "/settings/integrations/servicenow";
 const DEFAULT_CLASS = "cmdb_ci_service";
 const PRIORITIES = [1, 2, 3, 4, 5] as const;
 const PRIO_LABELS: Record<(typeof PRIORITIES)[number], Key> = {
@@ -1230,7 +1230,7 @@ function RecordsTab({ it }: { it: SNIntegration }) {
             params={{ count: it.records.pending }}
             slots={{
               link: (
-                <Link to="/rischi" search={{ tab: "incidenti" }}>
+                <Link to="/risks" search={{ tab: "incidenti" }}>
                   {t("servicenow.pendingLink")}
                 </Link>
               ),
@@ -1246,7 +1246,7 @@ function RecordsTab({ it }: { it: SNIntegration }) {
             params={{ count: it.records.held }}
             slots={{
               link: (
-                <Link to="/rischi" search={{ tab: "incidenti" }}>
+                <Link to="/risks" search={{ tab: "incidenti" }}>
                   {t("servicenow.pendingLink")}
                 </Link>
               ),

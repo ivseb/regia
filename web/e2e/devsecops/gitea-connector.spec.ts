@@ -6,7 +6,7 @@ import { login } from "../fixtures";
 test.describe("Connettore Gitea", () => {
   test("si apre e salva una configurazione", async ({ page }) => {
     await login(page, "admin");
-    await page.goto("/configurazione/integrazioni/gitea");
+    await page.goto("/settings/integrations/gitea");
     await expect(page.getByRole("heading", { name: "Gitea" })).toBeVisible();
     await page.getByRole("button", { name: "Nuova integrazione" }).click();
     const nome = `Gitea locale ${Date.now()}`;
@@ -24,7 +24,7 @@ test.describe("Connettore Gitea", () => {
   test("a 375 px non scorre in orizzontale", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await login(page, "admin");
-    await page.goto("/configurazione/integrazioni/gitea");
+    await page.goto("/settings/integrations/gitea");
     await expect(page.getByRole("heading", { name: "Gitea" })).toBeVisible();
     const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(over).toBeLessThanOrEqual(1);

@@ -1,7 +1,7 @@
 import { Delivery } from "./devsecops/Presidio";
 // Metriche di consegna: le quattro chiavi DORA
 // dai rilasci, dai deploy, dai controlli e dagli incidenti già in Regia.
-// - DoraPage: /devsecops/metriche, cruscotto con trend, grafici, confronto e approfondimento;
+// - DoraPage: /devsecops/metrics, cruscotto con trend, grafici, confronto e approfondimento;
 // - DoraCard: riquadro compatto nella pagina dell'applicazione e del team;
 // - le soglie dei livelli e i criteri di fallimento si modificano con l'anteprima dell'effetto.
 import { Select } from "../select";
@@ -1575,7 +1575,7 @@ export function DoraCard({ scope, subject }: { scope: Scope; subject: string }) 
       )}
       {d && hasData && (
         <Link
-          to="/devsecops/metriche"
+          to="/devsecops/metrics"
           search={{ periodo: "month", ambito: scope, soggetto: d.subject.id }}
           className="text-[13px]"
         >

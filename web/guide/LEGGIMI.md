@@ -46,7 +46,7 @@ Le schermate vanno in `docs/guide/img/NN-nome.it.jpg`. Filmato, copertina e sott
 3. **Si agisce come una persona**: `s.click`, `s.type`, `s.hover`, `s.scroll`, `s.spot` (mette in
    evidenza). Mai `locator.click()` diretto dentro un passo: il puntatore non si muoverebbe.
    I selettori per ruolo e nome, nella lingua del video (`s.t("Requests", "Richieste")`).
-4. **Si cambia persona con `s.login("sponsor", "/da-fare")`** tra un passo e l'altro, e la didascalia
+4. **Si cambia persona con `s.login("sponsor", "/todo")`** tra un passo e l'altro, e la didascalia
    lo dice («Now as the sponsor…»). Le persone dei dati di esempio sono in `scripts/dev-seed.sh`.
 5. **Niente attese fisse lunghe**: lo studio tiene già ogni didascalia il tempo di leggerla.
 6. **Guarda il risultato.** Dopo ogni ripresa estrai qualche fotogramma

@@ -339,7 +339,7 @@ export const dafareApi = {
   silenced: () => call<{ items: string[] }>("GET", "/me/silenced"),
   silence: (ref: string, on: boolean) => call<void>(on ? "PUT" : "DELETE", `/me/silenced/${q(ref)}`),
   /** «Chi sei per Regia» (internal/api/roles.go): i profili dai ruoli che la persona ha davvero. */
-  profile: () => call<MyProfile>("GET", "/me/profilo"),
+  profile: () => call<MyProfile>("GET", "/me/profile"),
   /** SAL e deliverable in attesa del progetto (Panoramica). */
   supplierWaiting: (ref: string) => call<{ items: SupplierWaiting[] }>("GET", `/projects/${q(ref)}/supplier-waiting`),
   /** Gli epic nati dal work package accettato, con la board (internal/api/todo_tasks.go). */

@@ -22,12 +22,12 @@ export const CATALOG_TABS: { id: CatalogTab; label: Key }[] = [
 ];
 
 export const EA_TABS: { id: EaTab; label: Key; to: string; module?: ModuleKey }[] = [
-  { id: "dipendenze", label: "ea.tabs.dependencies", to: "/architettura/dipendenze" },
-  { id: "capability", label: "ea.tabs.capability", to: "/architettura/capability" },
-  { id: "mappa", label: "ea.tabs.map", to: "/architettura/mappa" },
-  { id: "diagrammi", label: "ea.tabs.diagrams", to: "/architettura/diagrammi" },
-  { id: "razionalizzazione", label: "ea.tabs.rationalization", to: "/architettura/razionalizzazione" },
-  { id: "continuita", label: "continuity.tab", to: "/architettura/continuita", module: "continuity" },
+  { id: "dipendenze", label: "ea.tabs.dependencies", to: "/architecture/dipendenze" },
+  { id: "capability", label: "ea.tabs.capability", to: "/architecture/capability" },
+  { id: "mappa", label: "ea.tabs.map", to: "/architecture/map" },
+  { id: "diagrammi", label: "ea.tabs.diagrams", to: "/architecture/diagrams" },
+  { id: "razionalizzazione", label: "ea.tabs.rationalization", to: "/architecture/razionalizzazione" },
+  { id: "continuita", label: "continuity.tab", to: "/architecture/continuity", module: "continuity" },
 ];
 
 const tabClass = (on: boolean) =>
@@ -67,7 +67,7 @@ export function AreaTabs({ catalog, active }: { catalog?: CatalogTab; active?: E
             key={c.id}
             role="tab"
             aria-selected={catalog === c.id}
-            to="/architettura"
+            to="/architecture"
             search={{ tab: c.id }}
             className={tabClass(catalog === c.id)}
           >
@@ -88,7 +88,7 @@ export function AreaTabs({ catalog, active }: { catalog?: CatalogTab; active?: E
         ))}
         {canConfigure && (
           <Link
-            to="/architettura/impostazioni"
+            to="/architecture/impostazioni"
             data-testid="link-impostazioni-architettura"
             title={t("ea.order.impostazioni")}
             className={`ml-auto shrink-0 pb-2.5 text-[12.5px] whitespace-nowrap ${active === "impostazioni" ? "font-semibold text-fg" : "text-muted hover:text-fg"}`}

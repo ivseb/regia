@@ -85,13 +85,13 @@ func TestCoinvolgiUnTeam(t *testing.T) {
 
 	// Solo l'amministratore; niente da fare = errore; fase inesistente = errore.
 	body := map[string]any{"new_team": "Cloud broker", "process": "demand_standard", "phase": "Valutazione", "review": true, "work": true}
-	man.do("POST", "/api/v1/coinvolgi/anteprima", body, http.StatusForbidden)
-	admin.do("POST", "/api/v1/coinvolgi/anteprima", map[string]any{"new_team": "X", "process": "demand_standard"}, http.StatusUnprocessableEntity)
-	admin.do("POST", "/api/v1/coinvolgi/anteprima", map[string]any{"new_team": "X", "process": "demand_standard", "phase": "Inesistente", "review": true}, http.StatusUnprocessableEntity)
+	man.do("POST", "/api/v1/involve/preview", body, http.StatusForbidden)
+	admin.do("POST", "/api/v1/involve/preview", map[string]any{"new_team": "X", "process": "demand_standard"}, http.StatusUnprocessableEntity)
+	admin.do("POST", "/api/v1/involve/preview", map[string]any{"new_team": "X", "process": "demand_standard", "phase": "Inesistente", "review": true}, http.StatusUnprocessableEntity)
 
 	// L'anteprima descrive tutto e non scrive niente (nemmeno il team nuovo).
 	v0, ty0 := versions(), nTypes()
-	pre := admin.do("POST", "/api/v1/coinvolgi/anteprima", body, http.StatusOK)
+	pre := admin.do("POST", "/api/v1/involve/preview", body, http.StatusOK)
 	if pre["applied"] != false || pre["team_new"] != true || obj(pre["review"])["type_key"] != "parere_cloud_broker" || pre["version"].(float64) != float64(v0+1) {
 		t.Fatalf("anteprima: %v", pre)
 	}
@@ -100,7 +100,7 @@ func TestCoinvolgiUnTeam(t *testing.T) {
 	}
 
 	// La conferma scrive.
-	done := admin.do("POST", "/api/v1/coinvolgi", body, http.StatusOK)
+	done := admin.do("POST", "/api/v1/involve", body, http.StatusOK)
 	if done["applied"] != true || versions() != v0+1 || nTypes() != ty0+1 || !hasTeam("Cloud broker") {
 		t.Fatalf("conferma: %v", done)
 	}
@@ -135,7 +135,7 @@ func TestCoinvolgiUnTeam(t *testing.T) {
 
 	// Chi amministra i processi usa la procedura con un team che c'è già; un team nuovo no (serve
 	// anche il permesso di modificare l'architettura).
-	if e := pa.do("POST", "/api/v1/coinvolgi/anteprima", map[string]any{"new_team": "Legale", "process": "demand_standard", "review": true}, http.StatusUnprocessableEntity); e["code"] != "validation.coinvolgi.new_team_forbidden" {
+	if e := pa.do("POST", "/api/v1/involve/preview", map[string]any{"new_team": "Legale", "process": "demand_standard", "review": true}, http.StatusUnprocessableEntity); e["code"] != "validation.coinvolgi.new_team_forbidden" {
 		t.Fatalf("team nuovo senza architecture.write: %v", e)
 	}
 	var cloudID string
@@ -145,12 +145,12 @@ func TestCoinvolgiUnTeam(t *testing.T) {
 		}
 	}
 	v1 := versions()
-	byPA := pa.do("POST", "/api/v1/coinvolgi", map[string]any{"team_id": cloudID, "process": "demand_standard", "phase": "Triage", "work": true}, http.StatusOK)
+	byPA := pa.do("POST", "/api/v1/involve", map[string]any{"team_id": cloudID, "process": "demand_standard", "phase": "Triage", "work": true}, http.StatusOK)
 	if byPA["applied"] != true || byPA["team_new"] != false || byPA["team"] != "Cloud broker" || versions() != v1+1 {
 		t.Fatalf("procedura di chi amministra i processi: %v", byPA)
 	}
 
 	// Una bozza aperta nel processo blocca la procedura (non si pubblica il lavoro di qualcun altro).
 	admin.do("PUT", "/api/v1/processes/demand_standard/draft", map[string]any{"definition": obj(proc["current"])}, http.StatusOK)
-	admin.do("POST", "/api/v1/coinvolgi", map[string]any{"new_team": "Altro", "process": "demand_standard", "review": true}, http.StatusUnprocessableEntity)
+	admin.do("POST", "/api/v1/involve", map[string]any{"new_team": "Altro", "process": "demand_standard", "review": true}, http.StatusUnprocessableEntity)
 }

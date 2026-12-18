@@ -78,7 +78,7 @@ async function prepare(title: string) {
   const el = await call(dm, "GET", `/api/v1/elements/${req.id}`);
   await call(dm, "PATCH", `/api/v1/elements/${req.id}`, {
     version: el.element.version,
-    fields: { piano_rilascio: "https://intranet.example.com/rilasci/bonifici-istantanei" },
+    fields: { piano_rilascio: "https://intranet.example.com/releases/bonifici-istantanei" },
   });
   // Il budget sta nell'esercizio 2027 (in pianificazione): quello 2026 è quasi pieno per i dati degli altri capitoli.
   const ov = await call(admin, "GET", "/api/v1/finance/overview");
@@ -160,7 +160,7 @@ film(F, async (s) => {
   const palette = () => s.page.getByRole("dialog", { name: s.t("Command palette", "Palette dei comandi") });
 
   // ---- Sara, demand manager
-  await s.login("dm", "/da-fare");
+  await s.login("dm", "/todo");
   await opening(s, F);
   await s.step(
     {
@@ -225,7 +225,7 @@ film(F, async (s) => {
     },
     async () => {
       await s.click(s.page.getByRole("button", { name: /Open results and filters|Apri risultati e filtri/ }));
-      await s.page.waitForURL(/\/cerca/);
+      await s.page.waitForURL(/\/search/);
       await s.page.getByRole("link", { name: title, exact: true }).first().waitFor();
       await s.spot(s.page.locator("main").getByRole("combobox").first());
       await s.photo();
@@ -265,7 +265,7 @@ film(F, async (s) => {
   );
 
   // ---- Marta, sponsor: un menu più corto
-  await s.login("sponsor", "/da-fare");
+  await s.login("sponsor", "/todo");
   await s.step(
     {
       en: "Marta Ferri signs as sponsor. Her menu reflects her roles.",
@@ -290,7 +290,7 @@ film(F, async (s) => {
   );
 
   // ---- Anna, sviluppatrice
-  await s.login("dev", "/da-fare");
+  await s.login("dev", "/todo");
   await s.step(
     {
       en: "Now Anna Moretti, a developer. Same page, different person: Regia shows her own roles and her team's work.",
@@ -388,7 +388,7 @@ film(F, async (s) => {
     async () => {
       await s.press("Escape");
       await s.click(nav.getByRole("link", { name: new RegExp(`^${s.t("Activity", "Attività")}`) }).first());
-      await s.page.waitForURL(/\/notifiche/);
+      await s.page.waitForURL(/\/notifications/);
       await s.settle();
       await s.spot(s.page.getByRole("heading", { level: 1 }));
     },
@@ -399,7 +399,7 @@ film(F, async (s) => {
       it: "Persi? «Come funziona Regia» racconta in pochi passi la storia di una richiesta, con un esempio vero.",
     },
     async () => {
-      await s.page.goto("/da-fare");
+      await s.page.goto("/todo");
       await s.settle();
       if ((await s.page.getByTestId("chi-sei").getAttribute("aria-expanded")) === "false")
         await s.click(s.page.getByTestId("chi-sei"));
@@ -429,7 +429,7 @@ film(F, async (s) => {
       it: "Il suo profilo imposta la lingua dell'interfaccia per il suo account. Lei guarda soltanto: non si salva nulla.",
     },
     async () => {
-      await s.page.goto("/profilo");
+      await s.page.goto("/profile");
       await s.settle();
       const lang = s.page.getByRole("heading", { name: s.t("Language", "Lingua"), exact: true }).first();
       await mid(lang);

@@ -15,7 +15,7 @@ test("una voce che porta speso e impegnato oltre il budget approvato lo dice a c
   await budgetApprovato(playwright, baseURL!, r.key); // 10.000 €
 
   await login(page, "admin");
-  await page.goto("/finanza?tab=costi");
+  await page.goto("/finance?tab=costi");
   await page.getByRole("button", { name: "Nuova voce" }).click();
   const form = page.locator("form").filter({ hasText: "Nuova voce di costo" });
   await scegli(form.getByRole("combobox", { name: "Richiesta" }), new RegExp(r.key), { cerca: r.key });

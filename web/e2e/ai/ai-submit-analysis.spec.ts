@@ -106,7 +106,7 @@ test.describe("Analisi all'invio della richiesta", () => {
     expect((await rich.get(`/api/v1/demand/requests/${key}/ai-impacts`)).status()).toBe(403);
     await rich.dispose();
     await login(page, "richiedente", TENANT);
-    await page.goto(`/portale/richieste/${key}`);
+    await page.goto(`/portal/requests/${key}`);
     await expect(page.getByRole("heading", { name: "Pagamenti più sicuri contro le frodi" })).toBeVisible();
     await expect(page.getByText("Analisi all'invio", { exact: true })).toHaveCount(0);
     await expect(page.getByText("Sicurezza informatica", { exact: true })).toHaveCount(0);
@@ -137,7 +137,7 @@ test.describe("Analisi all'invio della richiesta", () => {
 
   test("nel form della nuova richiesta la categoria si accetta o si scarta", async ({ page }) => {
     await login(page, "admin", TENANT);
-    await page.goto("/richieste/nuova");
+    await page.goto("/requests/new");
     await page.getByLabel("Titolo", { exact: true }).fill("Piano di continuità del frontend");
     await page
       .getByLabel("Bisogno e obiettivo")

@@ -240,7 +240,7 @@ export function C4Editor({
       }),
     onSuccess: (d) => {
       qc.invalidateQueries({ queryKey: ["ea", "diagrams"] });
-      nav({ to: "/architettura/diagrammi/$id", params: { id: d.id } });
+      nav({ to: "/architecture/diagrams/$id", params: { id: d.id } });
     },
   });
   const [dirty, setDirty] = useState(false);
@@ -316,7 +316,7 @@ export function C4Editor({
     mutationFn: () => eaApi.deleteDiagram(diagram.id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["ea", "diagrams"] });
-      nav({ to: "/architettura/diagrammi" });
+      nav({ to: "/architecture/diagrams" });
     },
   });
   const conflict = save.error instanceof ApiError && save.error.status === 409;
@@ -440,7 +440,7 @@ export function C4Editor({
     <div className="flex min-w-0 flex-col lg:flex-row">
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex flex-wrap items-center gap-2 px-4 py-2 md:px-7">
-          <Link to="/architettura/diagrammi" className="text-[12.5px] text-accent underline">
+          <Link to="/architecture/diagrams" className="text-[12.5px] text-accent underline">
             {t("ea.c4.all")}
           </Link>
           <span className="text-[12.5px] text-muted">{t("ea.c4.header", { level: LEVELS[spec.level] })}</span>

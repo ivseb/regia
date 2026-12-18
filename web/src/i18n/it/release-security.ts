@@ -1,4 +1,4 @@
-// Dettaglio di un rilascio (/rilasci/$id): «Sicurezza di questa versione» e «Dove è arrivata»
+// Dettaglio di un rilascio (/releases/$id): «Sicurezza di questa versione» e «Dove è arrivata»
 // (web/src/pages/Release.tsx).
 import type { Source } from "../types";
 

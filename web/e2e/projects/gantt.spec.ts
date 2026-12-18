@@ -33,7 +33,7 @@ test("Gantt: trascina una barra e verifica la cascata", async ({ page, playwrigh
   expect(b(api).start! > b(iam).end!).toBeTruthy();
 
   await login(page, "dm");
-  await page.goto(`/richieste/${key}/piano`);
+  await page.goto(`/requests/${key}/plan`);
   const iamBar = page.getByRole("button", { name: /^IAM \/ SSO: / });
   const apiBar = page.getByRole("button", { name: /^Backend API clienti: / });
   await expect(iamBar).toBeVisible();

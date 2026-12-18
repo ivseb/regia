@@ -81,7 +81,7 @@ test("agenda prenotabile: pubblica, prenota con allegato, promette la data e con
   );
   const meeting = lista.items[0].meeting_id;
   await call(admin.req, "POST", `/api/v1/governance/meetings/${meeting}/status`, { status: "held" });
-  await page.goto(`/governance/sedute/${meeting}`);
+  await page.goto(`/governance/meetings/${meeting}`);
   const prenSeduta = page.getByTestId("prenotazione-seduta");
   await expect(prenSeduta).toContainText(prj.key);
   await expect(prenSeduta).toContainText("Chiediamo il parere sull'architettura a eventi");
@@ -102,7 +102,7 @@ test("agenda prenotabile: pubblica, prenota con allegato, promette la data e con
   await expect(page.getByTestId("esito-atteso")).toContainText(/attese entro (il |l')/);
 
   // La consegna dell'esito chiude la scadenza.
-  await page.goto(`/governance/sedute/${meeting}`);
+  await page.goto(`/governance/meetings/${meeting}`);
   await page.getByTestId("apri-consegna").click();
   await page
     .getByTestId("consegna-esito")

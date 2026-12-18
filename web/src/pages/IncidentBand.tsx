@@ -67,7 +67,7 @@ export function IncidentBand({
       {!done && (
         <div className="flex items-center gap-3 px-4 py-2 md:px-7">
           <Link
-            to="/crisi/$key"
+            to="/crisis/$key"
             params={{ key: refKey }}
             className="inline-flex min-h-[44px] items-center font-semibold md:min-h-[24px]"
           >

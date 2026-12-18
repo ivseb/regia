@@ -22,7 +22,7 @@ Il modulo `governance` gestisce gli organi collegiali (comitato investimenti, st
   - agenda prenotabile: `GET|POST /bodies/{id}/slots`, `GET /governance/slots`, `POST /slots/move`, `POST /meetings/{id}/slot/cancel`, `GET|POST /meetings/{id}/bookings` (e `…/{booking}/cancel`, `/promise`, `/deliver`), `GET /governance/bookings`;
   - proposte: `GET|POST /governance/requests/{ref}/proposals`, `POST /governance/proposals/{id}/add|decline|withdraw`.
 - Migrazioni: `0013_scorecard_governance.sql` (base), `0045_ondata1_governo.sql`, `0180_comitati_correzioni.sql`, `0337_ratifica_fuori_seduta.sql`, `0338_punto_ratifica.sql`, `0343_agenda_prenotabile_organi.sql`, `0344_prenotazioni_sedute.sql`, `0354_ritiro_e_proposta_comitato.sql`, `0356_proposte_comitato_rls.sql`, `0414_governo_responsabilita.sql`.
-- Web: `web/src/pages/Governance.tsx`, `ProposeCommittee.tsx`, `ControlRoomMeeting.tsx`, cartelle `web/src/pages/committees/` e `web/src/pages/agenda/`; client `web/src/committeesApi.ts`, `agendaApi.ts`. Rotte `/governance` e `/governance/sedute/$id`.
+- Web: `web/src/pages/Governance.tsx`, `ProposeCommittee.tsx`, `ControlRoomMeeting.tsx`, cartelle `web/src/pages/committees/` e `web/src/pages/agenda/`; client `web/src/committeesApi.ts`, `agendaApi.ts`. Rotte `/governance` e `/governance/meetings/$id`.
 - Testi: `web/src/i18n/{it,en}/governance.ts`, `governance-meetings.ts`, `bodies-meetings.ts`, `committees.ts`, `committee-proposal.ts`, `agenda.ts`, `byAdmin-agenda.ts`.
 
 ## Modello

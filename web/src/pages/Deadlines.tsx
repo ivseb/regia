@@ -153,7 +153,7 @@ function Row({ it }: { it: DeadlineItem }) {
         {/* Eccezioni e piani di rimedio non sono elementi: si aprono nel registro delle eccezioni. */}
         {it.kind === "eccezione" || it.kind === "piano_rimedio" || it.kind === "tappa" ? (
           <Link
-            to="/devsecops/vulnerabilita"
+            to="/devsecops/vulnerabilities"
             search={{ vista: "eccezioni" }}
             className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline"
           >

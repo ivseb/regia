@@ -39,15 +39,15 @@ test("Moduli · 25 viste isolate, pagine complementari e ripristino", async ({ p
   const workPackage = "/e/" + wp.key;
   const paths: Record<string, string[]> = {
     discovery: ["/discovery"],
-    projects: ["/progetti", docTab, "/e/" + pj.key + "?scheda=requisiti", workPackage],
-    knowledge: ["/documenti", "/documenti/" + doc.key],
+    projects: ["/projects", docTab, "/e/" + pj.key + "?scheda=requisiti", workPackage],
+    knowledge: ["/documents", "/documents/" + doc.key],
     work: ["/delivery/board", "/delivery/backlog"],
-    demand: ["/richieste", "/richieste/nuova", "/governance"],
-    devsecops: ["/devsecops", "/devsecops/vulnerabilita", "/rilasci", "/change/calendario", "/configurazione/avvio"],
-    architecture: ["/architettura", "/architettura/capability"],
-    testing: ["/test", "/configurazione/test"],
-    grc: ["/conformita", "/rischi"],
-    continuity: ["/architettura/continuita", "/configurazione/continuita"],
+    demand: ["/requests", "/requests/new", "/governance"],
+    devsecops: ["/devsecops", "/devsecops/vulnerabilities", "/releases", "/change/calendar", "/settings/setup"],
+    architecture: ["/architecture", "/architecture/capability"],
+    testing: ["/test", "/settings/test"],
+    grc: ["/compliance", "/risks"],
+    continuity: ["/architecture/continuity", "/settings/continuita"],
   };
   const faults: string[] = [];
   let current = "";
@@ -96,7 +96,7 @@ test("Pipeline · dal repository alla prova e alla prima ricezione con il solo D
   const api = page.request;
   try {
     await only("devsecops");
-    await page.goto("/configurazione/collegamenti");
+    await page.goto("/settings/links");
     const guide = page.getByTestId("pipeline-guide");
     await guide.getByPlaceholder("org/shop").fill("demo/vendite");
     await guide.getByPlaceholder("shop-api, shop-web").fill("vendite-api, vendite-web");
@@ -127,7 +127,7 @@ test("Pipeline · dal repository alla prova e alla prima ricezione con il solo D
     };
     await send("check-runs", real);
     await send("check-runs", real);
-    await page.goto("/devsecops/vulnerabilita/prepara");
+    await page.goto("/devsecops/vulnerabilities/prepare");
     await expect(page.getByTestId("pipeline-unmapped")).toContainText("Servizi da associare · 1");
     await expectNoHorizontalScroll(page);
     const signals = async () => (await call(api, "GET", "/api/v1/devsecops/signals")).items;
@@ -141,7 +141,7 @@ test("Pipeline · dal repository alla prova e alla prima ricezione con il solo D
     expect(await signals()).toMatchObject([
       { service_id: before.service_id, first_seen_at: before.first_seen_at, application: "Vendite" },
     ]);
-    await page.goto("/devsecops/vulnerabilita/prepara");
+    await page.goto("/devsecops/vulnerabilities/prepare");
     await expect(page.getByTestId("cve-profile")).toContainText("Servizi 1");
     await expectNoHorizontalScroll(page);
   } finally {
@@ -167,7 +167,7 @@ test("Gruppo pilota · ingresso CVE, menu, permessi, rimozione e ritorno al prof
   const act = "/api/v1/admin/impersonation";
   const me = async () => (await call(api, "GET", "/api/v1/me")).active_tenant;
   try {
-    await page.goto("/devsecops/vulnerabilita/prepara");
+    await page.goto("/devsecops/vulnerabilities/prepare");
     const panel = page.getByTestId("cve-profile");
     await panel.getByText(/Perimetro operativo CVE/).click();
     const trigger = panel.getByRole("combobox");
@@ -189,23 +189,23 @@ test("Gruppo pilota · ingresso CVE, menu, permessi, rimozione e ritorno al prof
     });
     await call(api, "POST", act, { member_id, read_only: true });
     expect((await me()).cve_only).toBeTruthy();
-    await page.goto("/rilasci");
-    await expect(page).toHaveURL(/\/devsecops\/vulnerabilita/);
+    await page.goto("/releases");
+    await expect(page).toHaveURL(/\/devsecops\/vulnerabilities/);
     await reteFerma(page);
     await expect(page.getByTestId("simula-barra")).toBeVisible();
-    await expect(page.locator("a[href='/rilasci']:visible")).toHaveCount(0);
-    await expect(page.locator("a[href='/progetti']:visible")).toHaveCount(0);
+    await expect(page.locator("a[href='/releases']:visible")).toHaveCount(0);
+    await expect(page.locator("a[href='/projects']:visible")).toHaveCount(0);
     await expect(page.getByTestId("apri-assistente")).toHaveCount(0);
-    await page.goto("/devsecops/vulnerabilita/prepara");
+    await page.goto("/devsecops/vulnerabilities/prepare");
     await expect(page.getByTestId("pipeline-unmapped")).toBeVisible();
     await reteFerma(page);
     expect(faults).toEqual([]);
     await call(api, "DELETE", act);
     await call(api, "PUT", profile, { scope: "group", group_id: group, features: ["releases"] });
     await call(api, "POST", act, { member_id, read_only: true });
-    await page.goto("/rilasci");
+    await page.goto("/releases");
     await reteFerma(page);
-    await expect(page).toHaveURL(/\/rilasci/);
+    await expect(page).toHaveURL(/\/releases/);
     await expect(page.locator("main")).toContainText("Rilasci");
     expect(faults).toEqual([]);
     await call(api, "DELETE", act);
@@ -223,7 +223,7 @@ test("Ingressi alternativi · richiesta minima e ripresa senza AI o doppioni", a
   const { only, restore } = await sandbox(page, "ingressi");
   try {
     await only("demand");
-    await page.goto("/richieste/nuova");
+    await page.goto("/requests/new");
     await page.getByTestId("request-minimal").check();
     const form = page.locator("main form").last();
     await form.locator("input[required]").first().fill("Aggiornare le quietanze");
@@ -232,7 +232,7 @@ test("Ingressi alternativi · richiesta minima e ripresa senza AI o doppioni", a
     await expect(page).toHaveURL(/\/e\//);
     await only("projects");
     const start = async () => {
-      await page.goto("/progetti/nuovo");
+      await page.goto("/projects/new");
       await page.getByTestId("toggle-resume").click();
       const f = page.getByTestId("project-resume");
       await f.locator("input").first().fill("Tariffe e rinnovi annuali");
@@ -274,10 +274,10 @@ test("Navigazione · profili combinati, admin escluso e nessun nuovo permesso", 
   const write = (id: string, modules: string[], revision = "") =>
     call(api, "PUT", endpoint, { group_id: id, modules, revision });
   const state = async () => (await call(api, "GET", "/api/v1/me")).active_tenant;
-  await page.goto("/configurazione/moduli");
+  await page.goto("/settings/modules");
   await expect(page.getByRole("link", { name: /Personalizza il menu/ })).toBeVisible();
   await expect(page.getByTestId("cve-profile")).toHaveCount(0);
-  await page.goto("/configurazione/persone?tab=gruppi&sel=" + a);
+  await page.goto("/settings/people?tab=gruppi&sel=" + a);
   const card = page.getByTestId("group-navigation");
   await card.getByLabel("Progetti", { exact: true }).check();
   await card.getByRole("button", { name: "Salva menu" }).click();
@@ -290,9 +290,9 @@ test("Navigazione · profili combinati, admin escluso e nessun nuovo permesso", 
   try {
     expect((await state()).navigation_modules).toEqual(["demand", "projects"]);
     expect((await api.get(endpoint)).status()).toBe(403);
-    await page.goto("/progetti");
-    await expect(page.locator("a[href='/progetti']:visible").first()).toBeVisible();
-    await expect(page.locator("a[href='/documenti']:visible")).toHaveCount(0);
+    await page.goto("/projects");
+    await expect(page.locator("a[href='/projects']:visible").first()).toBeVisible();
+    await expect(page.locator("a[href='/documents']:visible")).toHaveCount(0);
   } finally {
     await call(api, "DELETE", act);
   }

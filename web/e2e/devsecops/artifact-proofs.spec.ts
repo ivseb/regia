@@ -29,7 +29,7 @@ test("Prove per artefatto · esito API, versione e incarico dal rischio residuo"
       { id: cve, severity: "critical", package: "example", version: "1.1.0", fixed_in: "1.2.0", layer: "app" },
     ],
   });
-  await page.goto("/rilasci/" + release.id);
+  await page.goto("/releases/" + release.id);
   const panel = page.getByTestId("artifact-evidence");
   await panel.locator("summary").first().click();
   await panel.getByRole("button", { name: "Verifica specifica API" }).click();
@@ -103,7 +103,7 @@ test("Recupero · replay verificato e conservato in un’organizzazione isolata"
   const at = gap.started_at;
   await deliver("b200", at);
   await deliver("b200", at);
-  await page.goto("/devsecops/vulnerabilita/prepara");
+  await page.goto("/devsecops/vulnerabilities/prepare");
   const panel = page.getByTestId("cve-profile");
   await panel.getByText("Confronta fonti e ricevute", { exact: true }).last().click();
   await panel.getByLabel(/Conservazione presso la fonte/).fill("30");

@@ -90,10 +90,10 @@ export function Root() {
   const me = useMe();
   // Link monouso (invito, scelta della password): pagine pubbliche, con o senza sessione.
   const path = useRouterState({ select: (s) => s.location.pathname });
-  if (path.startsWith("/invito/") || path.startsWith("/password/")) return <Outlet />;
+  if (path.startsWith("/invite/") || path.startsWith("/password/")) return <Outlet />;
   if (me.isPending) return null;
   // Consenso al collegamento di un'app (OAuth): senza menu; senza sessione prima l'accesso, poi si torna qui.
-  if (path === "/autorizza") {
+  if (path === "/authorize") {
     const needsLogin =
       me.error instanceof ApiError &&
       me.error.status === 401 &&
@@ -135,7 +135,7 @@ function Guscio({ me }: { me: Me }) {
         <Outlet />
       </PortalShell>
     );
-  // Persone dei fornitori delegati: solo il loro portale (/fornitore), con le API che il server lascia passare.
+  // Persone dei fornitori delegati: solo il loro portale (/supplier), con le API che il server lascia passare.
   if (me.active_tenant?.member_type === "supplier") {
     return (
       <Suspense fallback={null}>
@@ -166,7 +166,7 @@ function Simula({ me }: { me: Me }) {
 // All'apertura di «Da fare» il totale è già nella risposta usata dalla pagina.
 // Menu, campanello e lista condividono la stessa lettura e lo stesso aggiornamento.
 function useTodoCounter(enabled: boolean) {
-  const home = useRouterState({ select: (s) => s.location.pathname === "/da-fare" });
+  const home = useRouterState({ select: (s) => s.location.pathname === "/todo" });
   const list = useQuery({
     queryKey: ["todo"],
     queryFn: dafareApi.todo,
@@ -292,7 +292,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
   const mobileCreate =
     canCreate &&
     !MOBILE_CREATE_EXCLUDED.some((x) => path === x || path.startsWith(x + "/")) &&
-    !path.includes("/sedute/");
+    !path.includes("/meetings/");
   const openCreate = useCallback((kind?: CreateKind) => setCreating({ kind }), []);
   const visita = useVisita();
   const tenantName =
@@ -344,7 +344,10 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
 
   // Pagine raggiungibili con «g» + lettera: le pagine del menu (con i permessi e i moduli accesi) e le due fisse.
   const allowedKey = pages.map((i) => i.to ?? "").join("|");
-  const allowed = useMemo(() => new Set<string>(["/notifiche", "/profilo", ...allowedKey.split("|")]), [allowedKey]);
+  const allowed = useMemo(
+    () => new Set<string>(["/notifications", "/profile", ...allowedKey.split("|")]),
+    [allowedKey],
+  );
   // Aree del menu: partono aperte quelle dei ruoli della persona, le altre chiuse; un clic le apre o le chiude e
   // la scelta si ricorda per persona, su questo browser. Quella della pagina attiva resta sempre aperta.
   const member = me.active_tenant?.member_id ?? "";
@@ -378,7 +381,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
   // Titolo della scheda del browser: la voce di menu della pagina corrente (le pagine con un
   // titolo proprio, come elementi e documenti, lo impostano dopo aver caricato i dati).
   // Il layout effect gira prima degli effetti dei figli: le pagine con un titolo proprio (e la pagina
-  // «non trovato», anche sotto una voce di menu come /architettura/xyz) lo impostano dopo di lui.
+  // «non trovato», anche sotto una voce di menu come /architecture/xyz) lo impostano dopo di lui.
   const navTitle = pageTitleFor(path, pages);
   useLayoutEffect(() => {
     if (navTitle) document.title = `${navTitle} · Regia`;
@@ -477,7 +480,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
             </div>
             {me.is_platform_admin && (
               <Link
-                to={"/piattaforma/organizzazioni" as never}
+                to={"/platform/organizations" as never}
                 className="-mt-3 flex min-h-11 shrink-0 items-center text-[12.5px] text-muted underline hover:text-fg md:min-h-0"
               >
                 {t("organizations.gestisci")}
@@ -589,7 +592,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
               </button>
               <div className="flex items-center gap-2.5">
                 <Link
-                  to="/profilo"
+                  to="/profile"
                   title={t("shell.profileLink")}
                   className="flex min-w-0 flex-1 items-center gap-2.5 text-fg no-underline hover:text-accent"
                 >
@@ -647,7 +650,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
         >
           {!me.active_tenant ? (
             // Le pagine di piattaforma restano raggiungibili al superamministratore anche senza organizzazione attiva.
-            me.is_platform_admin && path.startsWith("/piattaforma/") ? (
+            me.is_platform_admin && path.startsWith("/platform/") ? (
               <PageEnter path={path}>{children}</PageEnter>
             ) : suspendedOrgs.length > 0 ? (
               <OrganizationSuspended names={suspendedOrgs.map((o) => o.name)} />
@@ -666,7 +669,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
               </AssistantScope.Provider>
             </>
           ) : cveOnly(me) ? (
-            <Navigate to="/devsecops/vulnerabilita" replace />
+            <Navigate to="/devsecops/vulnerabilities" replace />
           ) : (
             <ModuleOff module={moduleOfPath(path)!} me={me} />
           )}
@@ -739,13 +742,13 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
 
 /** Percorsi le cui voci restano attive anche nelle sottopagine. */
 const NAV_PREFIX = new Set([
-  "/processi",
-  "/configurazione/valutazioni",
-  "/configurazione/campi",
-  "/configurazione/tipi",
-  "/configurazione/requisiti",
-  "/documenti",
-  "/architettura",
+  "/processes",
+  "/settings/assessments",
+  "/settings/fields",
+  "/settings/types",
+  "/settings/requirements",
+  "/documents",
+  "/architecture",
 ]);
 
 const CLOSED_KEY = "regia.menu.chiuse";
@@ -1012,10 +1015,7 @@ function MenuIcone(p: MenuIconeProps) {
             <span className="text-[15px] font-bold">{p.tenantName}</span>
           )}
           {me.is_platform_admin && (
-            <Link
-              to={"/piattaforma/organizzazioni" as never}
-              className="text-[12.5px] text-muted underline hover:text-fg"
-            >
+            <Link to={"/platform/organizations" as never} className="text-[12.5px] text-muted underline hover:text-fg">
               {t("organizations.gestisci")}
             </Link>
           )}
@@ -1182,7 +1182,7 @@ function MenuIcone(p: MenuIconeProps) {
         >
           <div className="flex w-[248px] flex-col gap-3 p-3">
             <Link
-              to="/profilo"
+              to="/profile"
               title={t("shell.profileLink")}
               className="flex min-w-0 flex-col text-fg no-underline hover:text-accent"
             >
@@ -1435,7 +1435,7 @@ function PageEnter({ path, children }: { path: string; children: ReactNode }) {
 }
 
 /** Pagine con azioni dedicate sul telefono. */
-const MOBILE_CREATE_EXCLUDED = ["/crisi", "/e", "/configurazione", "/delivery/board", "/portale"];
+const MOBILE_CREATE_EXCLUDED = ["/crisis", "/e", "/settings", "/delivery/board", "/portal"];
 
 const MODULE_NAMES: Record<ModuleKey, Key> = {
   demand: "shell.module.demand",
@@ -1467,7 +1467,7 @@ function ModuleOff({ module, me }: { module: ModuleKey; me: Me }) {
         <p className="m-0">{t("shell.moduleOff.text", { name: t(MODULE_NAMES[module]) })}</p>
         {canSwitch ? (
           <div className="flex gap-2">
-            <Link to="/configurazione/moduli" className="btn btn-primary no-underline">
+            <Link to="/settings/modules" className="btn btn-primary no-underline">
               {t("shell.moduleOff.goTo")}
             </Link>
           </div>
@@ -1481,14 +1481,14 @@ function ModuleOff({ module, me }: { module: ModuleKey; me: Me }) {
 
 const EXTRA_TITLES: [string, Key][] = [
   ["/privacy", "shell.nav.privacy"],
-  ["/graduatoria", "shell.menu.portfolio"],
-  ["/finanza", "budget.finance.title"],
+  ["/ranking", "shell.menu.portfolio"],
+  ["/finance", "budget.finance.title"],
   ["/budget", "portfolio.tab.areas"],
-  ["/piattaforma/organizzazioni", "organizations.title"],
-  ["/mappa-processi", "map.title"],
-  ["/configurazione/chi-approva", "owners.chiApprova.title"],
-  ["/configurazione/coinvolgi", "settings.coinvolgi.title"],
-  ["/configurazione/automazioni", "settings.automazioni.titolo"],
+  ["/platform/organizations", "organizations.title"],
+  ["/process-map", "map.title"],
+  ["/settings/who-approves", "owners.chiApprova.title"],
+  ["/settings/involve", "settings.coinvolgi.title"],
+  ["/settings/automations", "settings.automazioni.titolo"],
 ];
 
 /**
@@ -1509,12 +1509,12 @@ function pageTitleFor(path: string, pages: NavItem[]): string | null {
   )[0];
   if (own) return tr(own[1]);
   if (best) return best.label;
-  if (path.startsWith("/notifiche")) return tr("todo.nav.activity");
+  if (path.startsWith("/notifications")) return tr("todo.nav.activity");
   // Le vecchie code, ora dentro «Da fare», conservano il loro titolo.
-  if (path === "/approvazioni") return tr("shell.nav.approvals");
-  if (path === "/valutazioni") return tr("shell.nav.reviews");
-  if (path === "/requisiti") return tr("shell.nav.verify");
-  if (path.startsWith("/profilo")) return tr("shell.portal.profile");
+  if (path === "/approvals") return tr("shell.nav.approvals");
+  if (path === "/assessments") return tr("shell.nav.reviews");
+  if (path === "/requirements") return tr("shell.nav.verify");
+  if (path.startsWith("/profile")) return tr("shell.portal.profile");
   return null;
 }
 
@@ -1610,7 +1610,7 @@ function Bell({ enabled, todo = false }: { enabled: boolean; todo?: boolean }) {
       : t("shell.notifications");
   return (
     <Link
-      to={todo ? "/da-fare" : "/notifiche"}
+      to={todo ? "/todo" : "/notifications"}
       aria-label={label}
       title={label}
       className="relative flex size-11 items-center justify-center text-fg no-underline hover:text-accent md:size-8"
@@ -1643,7 +1643,7 @@ function Bell({ enabled, todo = false }: { enabled: boolean; todo?: boolean }) {
 // solo il portale, le notifiche e il profilo. I link agli elementi (dalle notifiche)
 // portano alla richiesta nel portale.
 
-const PORTAL_PATHS = ["/portale", "/notifiche", "/profilo"];
+const PORTAL_PATHS = ["/portal", "/notifications", "/profile"];
 
 /** Il selettore dell'organizzazione: lo stesso nella barra laterale e nella testata del portale. Il nome lungo sta su una riga con i puntini. */
 function OrgSelect({ me, onPick, className = "" }: { me: Me; onPick: (tenantId: string) => void; className?: string }) {
@@ -1702,10 +1702,10 @@ function PortalShell({ me, children }: { me: Me; children: ReactNode }) {
     if (allowed) return;
     const m = /^\/(?:e|richieste)\/([A-Za-z][A-Za-z0-9_]*-\d+)/.exec(path);
     // I documenti del piano (link dal cancello e dalle notifiche) si scrivono dal portale, se se ne è autori.
-    const doc = /^\/documenti\/([A-Za-z][A-Za-z0-9_]*-\d+)$/.exec(path);
-    if (doc) navigate({ to: "/portale/documenti/$key", params: { key: doc[1].toUpperCase() }, replace: true });
-    else if (m) navigate({ to: "/portale/richieste/$key", params: { key: m[1].toUpperCase() }, replace: true });
-    else navigate({ to: "/portale", replace: true });
+    const doc = /^\/documents\/([A-Za-z][A-Za-z0-9_]*-\d+)$/.exec(path);
+    if (doc) navigate({ to: "/portal/documents/$key", params: { key: doc[1].toUpperCase() }, replace: true });
+    else if (m) navigate({ to: "/portal/requests/$key", params: { key: m[1].toUpperCase() }, replace: true });
+    else navigate({ to: "/portal", replace: true });
   }, [allowed, path, navigate]);
   const tenantName = me.tenants.find((t) => t.tenant_id === me.active_tenant?.tenant_id)?.name ?? "Regia";
   // chi è in più organizzazioni sceglie per quale chiede. Dopo il cambio si torna all'inizio del portale
@@ -1716,7 +1716,7 @@ function PortalShell({ me, children }: { me: Me; children: ReactNode }) {
     onSuccess: (m) => {
       qc.setQueryData(["me"], m);
       qc.resetQueries({ predicate: (q) => !(q.queryKey.length === 1 && q.queryKey[0] === "me") });
-      navigate({ to: (m.active_tenant?.member_type === "requester" ? "/portale" : "/") as never });
+      navigate({ to: (m.active_tenant?.member_type === "requester" ? "/portal" : "/") as never });
     },
   });
   const logout = useMutation({
@@ -1738,7 +1738,7 @@ function PortalShell({ me, children }: { me: Me; children: ReactNode }) {
         {several ? (
           <>
             <Link
-              to="/portale"
+              to="/portal"
               className="flex shrink-0 items-center text-fg no-underline max-md:size-9 max-md:justify-center"
               aria-label={t("shell.portal.name")}
             >
@@ -1747,7 +1747,7 @@ function PortalShell({ me, children }: { me: Me; children: ReactNode }) {
             <OrgSelect me={me} className="sm:max-w-[340px]" onPick={(id) => switchTenant.mutate(id)} />
           </>
         ) : (
-          <Link to="/portale" className="flex min-w-0 items-center gap-2.5 text-fg no-underline">
+          <Link to="/portal" className="flex min-w-0 items-center gap-2.5 text-fg no-underline">
             <Logo />
             <span className="truncate text-[15px] font-bold" title={tenantName}>
               {tenantName}
@@ -1757,14 +1757,14 @@ function PortalShell({ me, children }: { me: Me; children: ReactNode }) {
         )}
         <span className="ml-auto flex shrink-0 items-center gap-1.5">
           {/* Nella home del portale il catalogo ha già «Inizia» per ogni voce: il pulsante della testata sarebbe un doppione. */}
-          {path.replace(/\/+$/, "") !== "/portale" && (
-            <Link to="/portale/nuova" className="btn btn-primary hidden py-1 no-underline sm:inline-flex">
+          {path.replace(/\/+$/, "") !== "/portal" && (
+            <Link to="/portal/new" className="btn btn-primary hidden py-1 no-underline sm:inline-flex">
               {tn.create("business_request", t("shell.portal.requestFallback"))}
             </Link>
           )}
           <Bell enabled={!!me.active_tenant} />
           <Link
-            to="/profilo"
+            to="/profile"
             title={t("shell.portal.profile")}
             className="flex size-8 items-center justify-center no-underline"
           >

@@ -69,7 +69,7 @@ function PlanRow({ r }: { r: ReleaseRow }) {
       className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5"
       data-testid="change-rilascio"
     >
-      <Link to="/rilasci/$id" params={{ id: r.id }} className="font-mono tabular">
+      <Link to="/releases/$id" params={{ id: r.id }} className="font-mono tabular">
         {r.version}
       </Link>
       <span>{r.application || r.space || r.service}</span>
@@ -114,7 +114,7 @@ function PlanFromChange({ c, environments, onClose }: { c: ChangeView; environme
       void qc.invalidateQueries({ queryKey: ["releases"] });
       for (const key of ["change", "change-calendar", "change-register", "inbox", "cab-file"])
         void qc.invalidateQueries({ queryKey: [key] });
-      void navigate({ to: "/rilasci/$id", params: { id: res.plan?.id ?? res.release.id } });
+      void navigate({ to: "/releases/$id", params: { id: res.plan?.id ?? res.release.id } });
     },
   });
   return (

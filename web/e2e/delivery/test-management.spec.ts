@@ -100,12 +100,12 @@ test("ciclo: casi pianificati, esecuzione passo per passo, bug dal passo fallito
   });
   await call(page.request, "POST", `/api/v1/testing/cycles/${cy.id}/items`, { cases: [c.key] });
 
-  await page.goto("/test/cicli");
+  await page.goto("/test/cycles");
   await page.getByRole("link", { name: cy.name }).click();
   await expect(page.getByRole("heading", { name: cy.name })).toBeVisible();
   const items = page.getByRole("region", { name: "Casi pianificati" });
   await items.getByRole("button", { name: "Esegui" }).click();
-  await expect(page).toHaveURL(/\/test\/esecuzioni\//);
+  await expect(page).toHaveURL(/\/test\/runs\//);
 
   // Passo 1 superato, passo 2 fallito con il risultato effettivo e il bug.
   const step1 = page.getByRole("listitem", { name: "Passo 1" });
@@ -132,7 +132,7 @@ test("ciclo: casi pianificati, esecuzione passo per passo, bug dal passo fallito
 test("a 375 px: cicli ed esecuzione senza scorrimento orizzontale, pulsanti da 44 px", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await login(page, "admin");
-  await page.goto("/test/cicli");
+  await page.goto("/test/cycles");
   await expect(page.getByRole("region", { name: "Elenco dei cicli" })).toBeVisible();
   await reteFerma(page);
   await expectNoHorizontalScroll(page);
@@ -140,7 +140,7 @@ test("a 375 px: cicli ed esecuzione senza scorrimento orizzontale, pulsanti da 4
   const demo = cycles.items.find((c: { name: string }) => c.name === "Regressione area riservata 3.2");
   const cy = await call(page.request, "GET", `/api/v1/testing/cycles/${demo.id}`);
   await page.setViewportSize({ width: 790, height: 900 });
-  await page.goto(`/test/cicli/${demo.id}`);
+  await page.goto(`/test/cycles/${demo.id}`);
   const value = page.getByRole("region", { name: "Dati del ciclo" }).locator("dd").first();
   await expect(value).toBeVisible();
   expect((await value.boundingBox())!.width).toBeGreaterThan(150);
@@ -148,7 +148,7 @@ test("a 375 px: cicli ed esecuzione senza scorrimento orizzontale, pulsanti da 4
   await page.setViewportSize({ width: 375, height: 800 });
   const it = cy.items.find((x: { steps: number; open_run_id: string | null }) => x.steps > 0);
   const run = await call(page.request, "POST", `/api/v1/testing/items/${it.id}/runs`);
-  await page.goto(`/test/esecuzioni/${run.id}`);
+  await page.goto(`/test/runs/${run.id}`);
   const ok = page.getByRole("listitem", { name: "Passo 1" }).getByRole("button", { name: "Superato" });
   await expect(ok).toBeVisible();
   expect((await ok.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -158,7 +158,7 @@ test("a 375 px: cicli ed esecuzione senza scorrimento orizzontale, pulsanti da 4
 
 test("configurazione: strumento dei test e risultati JUnit dalla pipeline", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/configurazione/test");
+  await page.goto("/settings/test");
   await expect(page.getByRole("heading", { name: "Gestione dei test", level: 1 })).toBeVisible();
   const tool = page.getByRole("region", { name: "Strumento dei test" });
   await expect(tool.getByRole("radio", { name: /^Entrambi/ })).toBeChecked();
@@ -170,6 +170,6 @@ test("configurazione: strumento dei test e risultati JUnit dalla pipeline", asyn
   expect(r.status()).toBe(202);
   const rep = await r.json();
   expect(rep.passed).toBe(1);
-  await page.goto(`/test/cicli/${rep.cycle.id}`);
+  await page.goto(`/test/cycles/${rep.cycle.id}`);
   await expect(page.getByRole("heading", { name: "Automatici · 3.3.0 · ci" })).toBeVisible();
 });

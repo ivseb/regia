@@ -17,13 +17,13 @@ const ORDINE = [
   "Razionalizzazione",
 ];
 const PAGINE = [
-  "/architettura",
-  "/architettura/dipendenze",
-  "/architettura/capability",
-  "/architettura/mappa",
-  "/architettura/diagrammi",
-  "/architettura/razionalizzazione",
-  "/architettura/impostazioni",
+  "/architecture",
+  "/architecture/dipendenze",
+  "/architecture/capability",
+  "/architecture/map",
+  "/architecture/diagrams",
+  "/architecture/razionalizzazione",
+  "/architecture/impostazioni",
 ];
 
 let TENANT = "";
@@ -75,7 +75,7 @@ test.describe("Area Architettura", () => {
       await expect(bar.getByText("Catalogo", { exact: true })).toBeVisible();
       await expect(bar.getByText("Analisi", { exact: true })).toBeVisible();
     }
-    await page.goto("/architettura/dipendenze");
+    await page.goto("/architecture/dipendenze");
     await expect(page.getByRole("tab", { name: "Dipendenze" })).toHaveAttribute("aria-selected", "true");
     // A 375 px scorre la sola barra, non la pagina.
     await page.setViewportSize({ width: 375, height: 800 });
@@ -88,7 +88,7 @@ test.describe("Area Architettura", () => {
 
   test("Dipendenze vuota: spiega, dà l'esempio e apre il modulo; i tipi non sono più qui", async ({ page }) => {
     await login(page, "admin", TENANT);
-    await page.goto("/architettura/dipendenze");
+    await page.goto("/architecture/dipendenze");
     const vuoto = page.getByTestId("stato-vuoto");
     await expect(vuoto).toContainText("Nessuna dipendenza dichiarata");
     await expect(vuoto).toContainText("Compilandola si sblocca");
@@ -106,7 +106,7 @@ test.describe("Area Architettura", () => {
 
   test("Capability vuota: spiega, esempio e apre il modulo", async ({ page }) => {
     await login(page, "admin", TENANT);
-    await page.goto("/architettura/capability");
+    await page.goto("/architecture/capability");
     const vuoto = page.getByTestId("stato-vuoto");
     await expect(vuoto).toContainText("Nessuna capability definita");
     await expect(vuoto).toContainText("copertura");
@@ -157,7 +157,7 @@ test.describe("Area Architettura", () => {
         },
       }),
     );
-    await page.goto("/architettura/capability");
+    await page.goto("/architecture/capability");
     await page.getByRole("button", { name: new RegExp(name) }).click();
     const panel = page.getByRole("complementary", { name: new RegExp(name) });
     const link = panel.getByRole("link", { name: app.name });
@@ -187,7 +187,7 @@ test.describe("Area Architettura", () => {
     page,
   }) => {
     await login(page, "admin", TENANT);
-    await page.goto("/architettura/razionalizzazione");
+    await page.goto("/architecture/razionalizzazione");
     const non = page.getByTestId("non-valutate");
     await expect(non).toContainText("3 applicazioni da valutare");
     await expect(non).toContainText("dalla scheda di ogni applicazione");
@@ -196,7 +196,7 @@ test.describe("Area Architettura", () => {
     await expect(page.getByTestId("stato-vuoto")).toContainText("Nessuna tecnologia nel catalogo");
     await foto(page, "razionalizzazione");
     await page.getByRole("link", { name: "Aggiungi la prima tecnologia" }).click();
-    await expect(page).toHaveURL(/\/architettura\/impostazioni$/);
+    await expect(page).toHaveURL(/\/architecture\/impostazioni$/);
     await expect(page.getByRole("heading", { name: "Tecnologie" })).toBeVisible();
   });
 
@@ -206,7 +206,7 @@ test.describe("Area Architettura", () => {
     baseURL,
   }) => {
     await login(page, "admin", TENANT);
-    await page.goto("/architettura/impostazioni");
+    await page.goto("/architecture/impostazioni");
     await expect(page.getByRole("heading", { name: "Tipi di relazione" })).toBeVisible();
     await expect(page.getByRole("row").filter({ hasText: "chiama le API di" }).first()).toContainText("calls_api");
     await expect(page.getByRole("heading", { name: "Tecnologie" })).toBeVisible();
@@ -216,10 +216,10 @@ test.describe("Area Architettura", () => {
     const dev = await browser.newContext({ baseURL });
     const p2 = await dev.newPage();
     await login(p2, "dm");
-    await p2.goto("/architettura");
+    await p2.goto("/architecture");
     await expect(p2.getByTestId("area-schede")).toBeVisible();
     await expect(p2.getByTestId("link-impostazioni-architettura")).toHaveCount(0);
-    await p2.goto("/architettura/impostazioni");
+    await p2.goto("/architecture/impostazioni");
     await expect(p2.getByTestId("impostazioni-senza-permesso")).toBeVisible();
     await expect(p2.getByRole("heading", { name: "Tipi di relazione" })).toHaveCount(0);
     await dev.close();
@@ -229,12 +229,12 @@ test.describe("Area Architettura", () => {
     page,
   }) => {
     await login(page, "admin", TENANT);
-    await page.goto("/architettura/mappa");
+    await page.goto("/architecture/map");
     const nota = page.getByTestId("mappa-un-tipo");
     await expect(nota).toContainText("nessun collegamento");
     await expect(nota.getByRole("link", { name: "Vai a Dipendenze" })).toHaveAttribute(
       "href",
-      "/architettura/dipendenze",
+      "/architecture/dipendenze",
     );
     await expect(page.getByLabel("Etichette sempre")).toBeChecked();
     await foto(page, "mappa-vuota");
@@ -249,7 +249,7 @@ test.describe("Area Architettura", () => {
 
   test("Mappa del demo: nomi sempre scritti con pochi nodi, leggibili a 1400 px", async ({ page }) => {
     await login(page, "arch");
-    await page.goto("/architettura/mappa");
+    await page.goto("/architecture/map");
     await expect(page.getByLabel("Etichette sempre")).toBeChecked();
     const t = page.locator("svg[role=img] text").first();
     await expect(t).toBeVisible();

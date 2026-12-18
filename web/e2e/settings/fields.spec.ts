@@ -14,7 +14,7 @@ test("campi personalizzati: crea, compila e filtra con la query", async ({ page,
   const name = uniq("Utenti coinvolti");
   const fkey = name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
   await login(page, "admin");
-  await page.goto("/configurazione/campi");
+  await page.goto("/settings/fields");
   await page.getByRole("button", { name: "Nuovo campo" }).click();
   const editor = page.getByRole("complementary", { name: "Modifica del campo" });
   await editor.getByLabel("Nome", { exact: true }).fill(name);
@@ -40,10 +40,10 @@ test("campi personalizzati: crea, compila e filtra con la query", async ({ page,
   await expect(page.getByRole("button", { name: `Modifica ${name}` })).toContainText("250");
 
   // Filtro con la query: la richiesta con 250 utenti c'è, l'altra (vuota) no.
-  await page.goto(`/richieste?q=${encodeURIComponent(`tipo: business_request ${fkey}: >100`)}`);
+  await page.goto(`/requests?q=${encodeURIComponent(`tipo: business_request ${fkey}: >100`)}`);
   await expect(page.getByRole("link", { name: key, exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: otherKey, exact: true })).toHaveCount(0);
-  await page.goto(`/richieste?q=${encodeURIComponent(`tipo: business_request ${fkey}: <100`)}`);
+  await page.goto(`/requests?q=${encodeURIComponent(`tipo: business_request ${fkey}: <100`)}`);
   await expect(page.getByRole("heading", { name: "Richieste", level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: key, exact: true })).toHaveCount(0);
   // Dalla barra della query, scrivendo.
@@ -119,7 +119,7 @@ test("campo calcolato: la classe si ricava dalla tabella, si forza con il motivo
 
   // Nella configurazione la tabella è una griglia che scorre dentro il suo riquadro, anche a 375 px.
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto(`/configurazione/campi?campo=${classe}`);
+  await page.goto(`/settings/fields?campo=${classe}`);
   const grid = page.getByTestId("formula-griglia");
   await expect(grid).toBeVisible();
   await expect(grid.getByLabel(`Risultato per Nuovo e Alta`)).toBeVisible();
@@ -138,7 +138,7 @@ test("criticità: l'azienda sceglie i nomi e la scheda dell'applicazione li most
     criticality: "critical",
   });
   await login(page, "admin");
-  await page.goto("/configurazione/applicazioni");
+  await page.goto("/settings/applications");
   await page.getByLabel("Nome dell'azienda per Critica").fill("Livello 1");
   await page.getByRole("button", { name: "Salva", exact: true }).click();
   await expect(page.getByText("Nomi salvati.")).toBeVisible();

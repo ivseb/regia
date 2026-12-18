@@ -714,7 +714,7 @@ export const api = {
   previewPublish: (ref: string, o: PublishOptions) =>
     call<PublishPreview>("POST", `/processes/${q(ref)}/publish/preview`, o),
   setVigore: (ref: string, n: number, body: { effective_from?: string; effective_to?: string }) =>
-    call<ProcessInfo>("PATCH", `/processes/${q(ref)}/versions/${n}/vigore`, body),
+    call<ProcessInfo>("PATCH", `/processes/${q(ref)}/versions/${n}/effective`, body),
   guides: (ref: string) => call<{ items: Guide[] }>("GET", `/processes/${q(ref)}/guides`),
   addGuide: (ref: string, g: GuideInput) => call<Guide>("POST", `/processes/${q(ref)}/guides`, g),
   updateGuide: (ref: string, id: string, g: GuideInput) =>
@@ -1353,7 +1353,7 @@ export const portfolioApi = {
   cabina: (unit?: string, period?: string, budgetCents?: number | null) =>
     call<Cabina>(
       "GET",
-      `/portfolio/cabina?${qs({ unit, period, budget_cents: budgetCents != null ? String(budgetCents) : undefined })}`,
+      `/portfolio/control-room?${qs({ unit, period, budget_cents: budgetCents != null ? String(budgetCents) : undefined })}`,
     ),
   saveScenario: (s: {
     simulation?: SavedSimulation;
@@ -1363,9 +1363,9 @@ export const portfolioApi = {
     item_keys: string[];
   }) => call<PortfolioScenario>("POST", "/portfolio/scenarios", s),
   deleteScenario: (id: string) => call<void>("DELETE", `/portfolio/scenarios/${q(id)}`),
-  sedutaPackage: (id: string) => call<SedutaPackage>("GET", `/portfolio/sedute/${q(id)}/pacchetto`),
+  sedutaPackage: (id: string) => call<SedutaPackage>("GET", `/portfolio/meetings/${q(id)}/pack`),
   generateVerbale: (id: string, space?: string) =>
-    call<VerbaleResult>("POST", `/portfolio/sedute/${q(id)}/verbale`, { space: space ?? "" }),
+    call<VerbaleResult>("POST", `/portfolio/meetings/${q(id)}/minutes`, { space: space ?? "" }),
   rankingCsvUrl: (budgetCents?: number | null, unit?: string, period?: string) =>
     `/api/v1/portfolio/ranking.csv?${qs({ budget_cents: budgetCents != null ? String(budgetCents) : undefined, unit, period })}`,
   move: (ref: string, position: number | null, reason: string) =>
@@ -1417,7 +1417,7 @@ export const portfolioApi = {
 };
 
 // ---------------------------------------------------------------------
-// Budget e costi: /finanza per chi ha finance.read, totali
+// Budget e costi: /finance per chi ha finance.read, totali
 // aggregati della richiesta per tutti quelli che la vedono.
 // ---------------------------------------------------------------------
 

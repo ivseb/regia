@@ -31,7 +31,7 @@ test("Discovery · consenso, Vision e due Demand distinti @readability", async (
   const me = (await login(page, "admin", slug)).active_tenant!;
   const tenant = me.tenant_id;
   page.setDefaultTimeout(7500);
-  await page.goto("/configurazione/moduli");
+  await page.goto("/settings/modules");
   await expect(page.getByText("Discovery", { exact: true }).first()).toBeVisible();
   await shot("01-prima");
   await call(api, "PUT", "/api/v1/tenant/modules", { modules: { discovery: true } });
@@ -98,7 +98,7 @@ test("Discovery · consenso, Vision e due Demand distinti @readability", async (
   await expect(button("Salva in Demand")).toBeDisabled();
   await desk.getByLabel(/Autorizzo la pubblicazione/).check();
   await button("Salva in Demand").click();
-  await expect(desk.locator('.ds-status a[href^="/richieste/"]')).toHaveCount(2);
+  await expect(desk.locator('.ds-status a[href^="/requests/"]')).toHaveCount(2);
   await shot("03-iniziative");
   const requestKey = async (title: string) =>
     (await desk.locator(".ds-branch").filter({ hasText: title }).locator(".ds-status a").first().innerText()).split(

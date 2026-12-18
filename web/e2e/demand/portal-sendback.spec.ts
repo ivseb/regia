@@ -19,7 +19,7 @@ test("richiesta rimandata: perché è tornata, modifica con il modulo e nuovo in
   await dm.req.dispose();
 
   await login(page, "richiedente");
-  await page.goto(`/portale/richieste/${key}`);
+  await page.goto(`/portal/requests/${key}`);
   const why = page.getByRole("region", { name: "Perché è tornata da te" });
   await expect(why).toContainText(motivo);
   await expect(why).toContainText("passando da «Inviata»");
@@ -85,7 +85,7 @@ test("sponsor: la voce lo fa scegliere al richiedente, che lo cerca per nome", a
 
   // L'amministratore sceglie «Lo indica il richiedente nel modulo» e pubblica.
   await login(page, "admin");
-  await page.goto("/configurazione/portale");
+  await page.goto("/settings/portal");
   await page.getByRole("button", { name: `Modifica ${label}`, exact: true }).click();
   await expect(page.getByRole("heading", { name: label, level: 2 })).toBeVisible();
   const sezione = page.getByRole("region", { name: "Sponsor" });
@@ -99,7 +99,7 @@ test("sponsor: la voce lo fa scegliere al richiedente, che lo cerca per nome", a
   // Il richiedente cerca lo sponsor per nome nel primo passo e lo ritrova nel riepilogo.
   await page.context().clearCookies();
   await login(page, "richiedente");
-  await page.goto(`/portale/nuova?tipo=${entry.key}`);
+  await page.goto(`/portal/new?tipo=${entry.key}`);
   await expect(page.getByRole("heading", { name: label, level: 1 })).toBeVisible();
   const title = uniq("Firma digitale dei verbali");
   await page.getByRole("textbox", { name: /In una riga, cosa ti serve/ }).fill(title);
@@ -120,7 +120,7 @@ test("sponsor: la voce lo fa scegliere al richiedente, che lo cerca per nome", a
     .getByRole("button", { name: "Invia lo stesso" })
     .click({ timeout: 2000 })
     .catch(() => undefined);
-  await expect(page).toHaveURL(/\/portale\/richieste\/[A-Z]+-\d+/);
+  await expect(page).toHaveURL(/\/portal\/requests\/[A-Z]+-\d+/);
   const key = /[A-Z]+-\d+$/.exec(new URL(page.url()).pathname)![0];
   const chi = page.getByRole("complementary", { name: "Riepilogo" });
   await expect(chi.getByText("Marta Ferri")).toBeVisible();

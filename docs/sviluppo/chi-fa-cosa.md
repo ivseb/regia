@@ -31,7 +31,7 @@ intera (`config_owners`, `auth.AreaPermission`). Le implicazioni valgono come al
 
 ## Dove si vede
 
-- `GET /api/v1/admin/chi-fa-cosa` (`tenant.admin`): tutte le azioni con i ruoli che le danno, le persone e
+- `GET /api/v1/admin/who-does-what` (`tenant.admin`): tutte le azioni con i ruoli che le danno, le persone e
   `blocking_gaps`. Interfaccia: **Configurazione → Persone → Chi fa cosa** (`web/src/pages/WhoDoesWhat.tsx`), con
   «Assegna il ruolo» accanto a ogni azione (riusa `POST /admin/roles/{id}/assignments`). Voce dell'indice e di ⌘K.
 - **Moduli**: accendendo un modulo, sotto compare «Chi lavorerà in …?» con le azioni del modulo senza nessuno
@@ -46,7 +46,7 @@ intera (`config_owners`, `auth.AreaPermission`). Le implicazioni valgono come al
 
 ## Chi può farlo
 
-`GET /api/v1/chi-puo?perm=…` (`element.read`): per chi si trova davanti un'azione che non può fare. Restituisce i
+`GET /api/v1/who-can?perm=…` (`element.read`): per chi si trova davanti un'azione che non può fare. Restituisce i
 ruoli che danno il permesso, fino a cinque persone che lo hanno (escluso chi chiede) con quante altre, e fino a tre
 amministratori che concedono il ruolo. Componente `ChiPuoFarlo` (`web/src/pages/WhoCanDoIt.tsx`), usato nella
 revisione degli accessi, nella continuità (scheda e BIA da approvare), nei rischi, negli incidenti e nelle
@@ -62,7 +62,7 @@ gli accessi e chi li controlla). I conti delle applicazioni restano a chi gestis
 
 ## Altro
 
-- `/continuita` porta a `/architettura/continuita` (non era una pagina).
+- `/continuity` porta a `/architecture/continuity` (non era una pagina).
 - Dati di esempio (`scripts/dev-seed.sh`): ogni ruolo operativo ha almeno una persona (`test@`, `collaudo@`,
   `continuita@`, `accessi@`, `devsecops@demo.test`, oltre a quelle che c'erano).
 

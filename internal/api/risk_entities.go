@@ -18,8 +18,8 @@ func (s *Server) riskEntityRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/ict/entities", inTenant(s.createEntity))
 	mux.HandleFunc("PATCH /api/v1/ict/entities/{id}", inTenant(s.updateEntity))
 	mux.HandleFunc("DELETE /api/v1/ict/entities/{id}", inTenant(s.deleteEntity))
-	mux.HandleFunc("GET /api/v1/norme", inTenant(s.getNorme))
-	mux.HandleFunc("PUT /api/v1/norme", inTenant(s.putNorme))
+	mux.HandleFunc("GET /api/v1/regulations", inTenant(s.getNorme))
+	mux.HandleFunc("PUT /api/v1/regulations", inTenant(s.putNorme))
 	mux.HandleFunc("GET /api/v1/regulatory-notifications/{id}/template", inTenant(s.notificationTemplate))
 	mux.HandleFunc("POST /api/v1/incidents/{ref}/voluntary-notifications", inTenant(s.createVoluntaryNotification))
 }

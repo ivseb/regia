@@ -29,7 +29,7 @@ export function ChangeSection({ refKey }: { refKey: string }) {
     <div className="flex flex-col gap-5" data-testid="change-section">
       {pathOn(me.data, "/change/cab") && (
         <Link
-          to="/change/cab/fascicolo/$ref"
+          to="/change/cab/dossier/$ref"
           params={{ ref: c.key }}
           className="btn self-start no-underline"
           data-testid="change-cab-file"
@@ -119,7 +119,7 @@ export function ChangeSection({ refKey }: { refKey: string }) {
         )}
       </section>
 
-      {pathOn(me.data, "/rilasci") && (
+      {pathOn(me.data, "/releases") && (
         <section className="flex flex-col gap-2" aria-label={t("change.releases")}>
           <SectionTitle>{t("change.releases")}</SectionTitle>
           {c.releases.length === 0 ? (
@@ -140,8 +140,8 @@ export function ChangeSection({ refKey }: { refKey: string }) {
           )}
           <ChangeReleasePlans c={c} />
           <Link
-            to="/change/$numero/certificazione"
-            params={{ numero: c.number }}
+            to="/change/$number/certification"
+            params={{ number: c.number }}
             className="touch-44 max-md:inline-flex max-md:items-center self-start text-[13px] text-accent underline"
             data-testid="change-certification-link"
           >
@@ -151,7 +151,7 @@ export function ChangeSection({ refKey }: { refKey: string }) {
       )}
 
       <Checks refKey={refKey} />
-      {pathOn(me.data, "/sicurezza/test") &&
+      {pathOn(me.data, "/security/test") &&
         me.data?.active_tenant?.permissions.some((p) => ["*", "tenant.admin", "devsecops.vuln"].includes(p)) && (
           <SupplierReports change={c.key} />
         )}

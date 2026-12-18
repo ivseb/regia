@@ -208,7 +208,7 @@ Alcuni documenti non li sceglie l'autore: li chiede il piano documentale del pro
 - Se il documento viene respinto, torna in bozza con la nota di chi l'ha respinto; lei lo corregge e lo rimanda.
 - Se il documento non ha approvatori, quando è pronto lo segna completato.
 
-L'accesso vale per la sola pagina del suo documento, finché il piano la chiede. Non dà lo spazio, le altre pagine, revisori e approvatori né la decisione. Un link a `/documenti/<chiave>` (per esempio dal cancello) la porta al documento nel portale.
+L'accesso vale per la sola pagina del suo documento, finché il piano la chiede. Non dà lo spazio, le altre pagine, revisori e approvatori né la decisione. Un link a `/documents/<chiave>` (per esempio dal cancello) la porta al documento nel portale.
 
 ## Riportare il collaudo nel verbale
 

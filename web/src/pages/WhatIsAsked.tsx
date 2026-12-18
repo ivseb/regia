@@ -330,7 +330,7 @@ function RigaBR({ projectKey }: { projectKey: string }) {
       <span className="font-mono text-[12px]" data-testid="riga-br-stato">
         {stato}
       </span>
-      <Link to="/documenti/$key" params={{ key: br.page_key! }} className="text-accent underline">
+      <Link to="/documents/$key" params={{ key: br.page_key! }} className="text-accent underline">
         {t("whatIsAsked.brief.apri")}
       </Link>
     </div>

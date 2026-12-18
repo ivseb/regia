@@ -32,7 +32,7 @@ test("documento e tabella in locale, bozza e decisione separata sugli impatti", 
     zipSync({ "word/document.xml": strToU8(xml), "word/embeddings/document1.bin": strToU8("Allegato") }),
   );
   await page.setViewportSize({ width: 375, height: 825 });
-  await page.goto("/richieste/nuova");
+  await page.goto("/requests/new");
   const box = page.getByTestId("brief");
   const open = () => box.getByRole("button", { name: "Apri", exact: true }).click();
   const upload = (value: unknown) =>
@@ -126,7 +126,7 @@ test("documento e tabella in locale, bozza e decisione separata sugli impatti", 
   );
   expect(generated.answer.title).toBe("Riepilogo di prova");
   expect(generated.usage.input).toBeGreaterThan(0);
-  await page.goto("/richieste/nuova");
+  await page.goto("/requests/new");
   await open();
   await box.getByText("Incolla testo o trascrizione").click();
   await box.getByRole("textbox", { name: "Incolla testo o trascrizione" }).fill("Riconciliazione giornaliera");
@@ -140,7 +140,7 @@ test("documento e tabella in locale, bozza e decisione separata sugli impatti", 
 
 test("portale senza accesso al catalogo e senza invio automatico", async ({ page }) => {
   await login(page, "richiedente");
-  await page.goto("/portale/nuova");
+  await page.goto("/portal/new");
   const box = page.getByTestId("brief");
   const fresh = page.getByRole("button", { name: "Inizia una richiesta nuova" });
   await box.or(fresh).first().waitFor();

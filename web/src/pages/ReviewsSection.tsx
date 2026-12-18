@@ -32,7 +32,7 @@ export default function ReviewsSection({ refKey, on }: { refKey: string; on: Rev
     onSuccess: (v) => {
       qc.invalidateQueries({ queryKey: ["reviews"] });
       qc.invalidateQueries({ queryKey: ["element", refKey] });
-      navigate({ to: "/valutazioni/$key", params: { key: v.review.key } });
+      navigate({ to: "/assessments/$key", params: { key: v.review.key } });
     },
   });
   const data = list.data;
@@ -103,7 +103,7 @@ export default function ReviewsSection({ refKey, on }: { refKey: string; on: Rev
           {shown.map((r) => (
             <li key={r.id} className="border-b border-hair">
               <Link
-                to="/valutazioni/$key"
+                to="/assessments/$key"
                 params={{ key: r.key }}
                 className="flex flex-col gap-0.5 py-2 text-fg no-underline hover:bg-sel/50"
               >

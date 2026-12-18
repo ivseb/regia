@@ -114,8 +114,7 @@ function NewImport() {
   if (src.length === 0)
     return (
       <p className="m-0 border border-rule p-3">
-        {t("testing.migration.noSource")}{" "}
-        <Link to="/configurazione/integrazioni/alm">{t("testing.config.almLink")}</Link>
+        {t("testing.migration.noSource")} <Link to="/settings/integrations/alm">{t("testing.config.almLink")}</Link>
       </p>
     );
   return (

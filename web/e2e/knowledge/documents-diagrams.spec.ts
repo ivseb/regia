@@ -25,7 +25,7 @@ test("pagina con diagramma, aggiornamento della vista e copia esportabile", asyn
     title: uniq("Flussi di incasso"),
     body: "## Pagamento del premio\n\nIl portale invia la richiesta al servizio di incasso.",
   });
-  const route = "/documenti/" + doc.key;
+  const route = "/documents/" + doc.key;
   const btn = (name: string) => page.getByRole("button", { name, exact: true });
   await page.goto(route + "?vista=modifica");
   await btn("Diagramma").click();
@@ -43,7 +43,7 @@ test("pagina con diagramma, aggiornamento della vista e copia esportabile", asyn
   const inline = page.getByTestId("diagram-inline");
   await expect(inline.getByRole("link", { name: "Apri in Architettura" })).toHaveAttribute(
     "href",
-    "/architettura/diagrammi/" + d.id,
+    "/architecture/diagrams/" + d.id,
   );
   await expect(inline).toContainText("Vista aggiornata · v1");
   const version = await call(page.request, "GET", "/api/v1/kb/pages/" + doc.key);
@@ -89,7 +89,7 @@ test("pagina con diagramma, aggiornamento della vista e copia esportabile", asyn
 test("Pagine sul telefono mantiene il focus nel pannello e lo restituisce alla chiusura", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "admin");
-  await page.goto("/documenti/DOC-6");
+  await page.goto("/documents/DOC-6");
   const open = page.getByRole("button", { name: "Pagine", exact: true });
   await open.click();
   const panel = page.getByRole("dialog", { name: "Pagine dello spazio" });

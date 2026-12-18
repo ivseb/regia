@@ -30,7 +30,7 @@ test("il demand manager chiede un chiarimento, il richiedente lo vede in cima e 
   // Lato richiedente: in home è in evidenza, nella pagina è in cima con il campo per rispondere.
   await page.context().clearCookies();
   await login(page, "richiedente");
-  await page.goto("/portale");
+  await page.goto("/portal");
   await mostraTuttoPortale(page);
   const tornate = page.getByTestId("portale-tornate");
   await expect(tornate).toContainText("Ti hanno fatto una domanda");
@@ -62,7 +62,7 @@ test("il demand manager chiede un chiarimento, il richiedente lo vede in cima e 
 
   // A 375 px la domanda sta nella prima schermata e non c'è scorrimento orizzontale.
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto(`/portale/richieste/${key}`);
+  await page.goto(`/portal/requests/${key}`);
   await expect(page.getByTestId("portale-domande-storia")).toBeVisible();
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: "test-results/portale-chiarimento-375.png", fullPage: true });
@@ -90,7 +90,7 @@ test("home del portale: una sola lista di bozze, e la richiesta inviata si segna
   await ric.req.dispose();
 
   await login(page, "richiedente");
-  await page.goto("/portale");
+  await page.goto("/portal");
   await mostraTuttoPortale(page);
   // La richiesta ancora da inviare sta con le bozze, non tra le richieste; le carte non ripetono le bozze.
   await expect(page.getByRole("region", { name: "Bozze" }).getByText(bozza)).toBeVisible();
@@ -99,7 +99,7 @@ test("home del portale: una sola lista di bozze, e la richiesta inviata si segna
   await expect(page.getByRole("button", { name: "Ricomincia" })).toHaveCount(0);
 
   // Inviata: il blocco del richiedente tiene il modulo chiuso, ma non si resta senza strada: «Segnala una correzione».
-  await page.goto(`/portale/richieste/${key}`);
+  await page.goto(`/portal/requests/${key}`);
   await page.getByTestId("correzione-apri").click();
   await page
     .getByRole("textbox", { name: "Che cosa va corretto" })

@@ -1,5 +1,5 @@
 import { useHistoryPage } from "../components/HistoryPages";
-// Vulnerabilità, viste di dettaglio (/devsecops/vulnerabilita?vista=…): l'elenco completo con le azioni in
+// Vulnerabilità, viste di dettaglio (/devsecops/vulnerabilities?vista=…): l'elenco completo con le azioni in
 // blocco, la ricerca per CVE, le correzioni giudicate, le decisioni (eccezioni e dichiarazioni VEX), le campagne
 // e le azioni chieste ai repository. Si parte da devsecops/Interventions.tsx, che dice che cosa fare.
 // I dati vengono dai report delle pipeline: Regia non esegue scansioni.
@@ -1304,7 +1304,7 @@ export function VulnerabilitiesPage() {
   // La vista, la CVE e la correzione aperte stanno nell'indirizzo: si condividono e tornano con «indietro».
   const go = (v: Vista, open = "") =>
     navigate({
-      to: "/devsecops/vulnerabilita",
+      to: "/devsecops/vulnerabilities",
       search: {
         q: search.q,
         vista: v,
@@ -1404,7 +1404,7 @@ export function VulnerabilitiesPage() {
         )}
         {canRead && (
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <Link to="/devsecops/vulnerabilita" className="text-accent underline" data-testid="torna-interventi">
+            <Link to="/devsecops/vulnerabilities" className="text-accent underline" data-testid="torna-interventi">
               {tr("panels.vul.torna")}
             </Link>
             {/* Quello che uno scanner non trova (penetration test, audit) lo aggiunge chi fa sicurezza. */}

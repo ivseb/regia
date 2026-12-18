@@ -42,7 +42,7 @@ const TAB_LABELS: Record<GitLabTab, Key> = {
   sincronizzazioni: "gitlab.tab.sincronizzazioni",
 };
 const NEW = "nuovo";
-const PATH = "/configurazione/integrazioni/gitlab";
+const PATH = "/settings/integrations/gitlab";
 
 const SYNC: Record<SyncStatus, { label: Key; tone: "ok" | "flag" | "danger" | "muted" }> = {
   running: { label: "gitlab.sync.running", tone: "muted" },

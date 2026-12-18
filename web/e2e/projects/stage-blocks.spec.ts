@@ -23,7 +23,7 @@ test("stima bloccata dall'Approvazione: motivo, «Correggi la fase» e sblocco",
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
     version: el.element.version,
-    fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
+    fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
   });
   await advance(dm.req, id, "Approvazione");
 
@@ -65,7 +65,7 @@ test("stima bloccata dall'Approvazione: motivo, «Correggi la fase» e sblocco",
 
 test("la scheda del processo mostra «Modificabile fino a» dei dati della richiesta", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/processi/demand_standard");
+  await page.goto("/processes/demand_standard");
   const blocchi = page.getByTestId("blocchi-tipo");
   await expect(blocchi.getByRole("heading", { name: /Modificabile fino a/ })).toBeVisible();
   await expect(blocchi.getByLabel("Stima massima")).toHaveAttribute("data-value", "Prioritizzazione");

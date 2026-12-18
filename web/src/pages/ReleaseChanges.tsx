@@ -1,4 +1,4 @@
-// «Cosa è stato rilasciato» nella pagina di un rilascio (/rilasci/$id): i commit fra il rilascio
+// «Cosa è stato rilasciato» nella pagina di un rilascio (/releases/$id): i commit fra il rilascio
 // precedente e questo (anche senza chiavi di elementi), le vulnerabilità chiuse e introdotte e i
 // pacchetti cambiati. Dove il dato manca lo dice, con il motivo: mai uno zero muto.
 import { tr } from "../i18n/core";

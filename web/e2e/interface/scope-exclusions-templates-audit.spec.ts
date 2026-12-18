@@ -61,7 +61,7 @@ test("perimetri: due esclusioni di fila restano tutte e due e l'approvatore legg
 
   // L'approvatore legge nomi e motivi, non identificativi.
   await login(page, "admin");
-  await page.goto(`/configurazione/modifiche/${id}`);
+  await page.goto(`/settings/proposals/${id}`);
   const pagina = page.getByTestId("modifica-pagina");
   await expect(pagina).toContainText(`Non si applica a`);
   await expect(pagina).toContainText(app.name);
@@ -74,12 +74,12 @@ test("perimetri: due esclusioni di fila restano tutte e due e l'approvatore legg
 
 test("i modelli comuni dei documenti si aprono dalle impostazioni", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/configurazione");
+  await page.goto("/settings");
   await page
     .getByRole("link", { name: /Modelli comuni dei documenti/ })
     .first()
     .click();
-  await expect(page).toHaveURL(/\/documenti\/modelli-comuni/);
+  await expect(page).toHaveURL(/\/documents\/common-templates/);
   await expect(page.getByRole("heading", { name: "Modelli comuni dei documenti", level: 1 })).toBeVisible();
   const nome = uniq("Verbale comune");
   await page.getByRole("button", { name: "Nuovo template" }).click();
@@ -92,7 +92,7 @@ test("i modelli comuni dei documenti si aprono dalle impostazioni", async ({ pag
 
 test("il registro di audit dice i dettagli in parole", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/configurazione/audit");
+  await page.goto("/settings/audit");
   await page.getByRole("button", { name: "dettagli" }).first().click();
   const dettagli = page.getByTestId("dettagli-audit").first();
   await expect(dettagli).toBeVisible();
@@ -101,13 +101,13 @@ test("il registro di audit dice i dettagli in parole", async ({ page }) => {
 
 test("il fuoco va sul primo campo di «Nuova regola» e del santo patrono", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/configurazione/avvisi");
+  await page.goto("/settings/notices");
   await page.getByTestId("avvisi-nuova").click();
   const modulo = page.getByTestId("avvisi-modulo");
   await expect(modulo).toBeVisible();
   expect(await modulo.evaluate((f) => f.contains(document.activeElement))).toBe(true);
 
-  await page.goto("/configurazione/calendari");
+  await page.goto("/settings/calendars");
   await page.getByTestId("calendario-nuovo").click();
   await page.getByTestId("calendario-aggiungi-patron").click();
   await expect(
@@ -120,7 +120,7 @@ test("il fuoco va sul primo campo di «Nuova regola» e del santo patrono", asyn
 
 test("Sicurezza operativa segnala un rischio dal cruscotto dei rischi", async ({ page }) => {
   await login(page, "sicurezza");
-  await page.goto("/rischi");
+  await page.goto("/risks");
   await page.getByRole("link", { name: "Segnala un rischio" }).click();
   await expect(page).toHaveURL(/tab=rischi.*segnala=true|segnala=true.*tab=rischi/);
   // Il modulo è già aperto: il campo del rischio si compila subito.

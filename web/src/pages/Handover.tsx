@@ -73,7 +73,7 @@ function ItemLink({ it }: { it: HandoverItem }) {
   if (it.kind === "space" && it.detail === "knowledge" && it.key)
     return (
       <Link
-        to="/documenti/spazi/$space"
+        to="/documents/spaces/$space"
         params={{ space: it.key }}
         className="font-mono text-[12px] text-accent no-underline hover:underline"
       >

@@ -99,7 +99,7 @@ export function ApplicationFacts({ app }: { app: App }) {
           {t("work.elementsections.application")}
         </SectionTitle>
         {moduleOn(me, "devsecops") && has("element.read") && !editing && (
-          <Link className="self-start" to="/configurazione/collegamenti" search={{ app: app.id } as never}>
+          <Link className="self-start" to="/settings/links" search={{ app: app.id } as never}>
             {t("adoption.titleGuide")}
           </Link>
         )}
@@ -429,7 +429,7 @@ function ApplicationProviders({ app }: { app: App }) {
               {t("application.providers.link")}
             </button>
           </form>
-          <Link to="/rischi" search={{ tab: "fornitori" }} className="text-[12.5px] text-accent underline">
+          <Link to="/risks" search={{ tab: "fornitori" }} className="text-[12.5px] text-accent underline">
             {t("application.providers.new")}
           </Link>
         </>

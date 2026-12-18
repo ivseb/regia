@@ -3,7 +3,7 @@ import { expectNoHorizontalScroll, login, scegli } from "../fixtures";
 
 test("una proposta si può confrontare e riaprire senza registrare sistemi nel catalogo", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/architettura/diagrammi");
+  await page.goto("/architecture/diagrams");
   const form = page.getByRole("form", { name: "Disegna a mano" });
   await form.getByLabel("Nome").fill("Flusso rinnovo " + Date.now());
   await form.getByRole("button", { name: "Crea il diagramma" }).click();

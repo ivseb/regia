@@ -73,7 +73,7 @@ test.describe("AI: invio della domanda nel pannello", () => {
       description: "Testo.",
     });
     const release = await holdAsk(page);
-    await page.goto("/da-fare");
+    await page.goto("/todo");
     await mostraTutteDaFare(page);
     await page.getByTestId("apri-assistente").click();
     const panel = page.getByTestId("assistente");
@@ -119,7 +119,7 @@ test.describe("AI: invio della domanda nel pannello", () => {
         body: JSON.stringify({ status: 503, code: "ai.provider_down", detail: "fornitore non raggiungibile" }),
       }),
     );
-    await page.goto("/da-fare");
+    await page.goto("/todo");
     await mostraTutteDaFare(page);
     await page.getByTestId("apri-assistente").click();
     const panel = page.getByTestId("assistente");
@@ -138,7 +138,7 @@ test.describe("AI: invio della domanda nel pannello", () => {
     await login(page, "admin", TENANT);
     await enableFake(page.request);
     const release = await holdAsk(page);
-    await page.goto("/da-fare");
+    await page.goto("/todo");
     await mostraTutteDaFare(page);
     await page.getByRole("button", { name: "Menu" }).click();
     await page.getByTestId("apri-assistente").click();

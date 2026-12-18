@@ -37,17 +37,17 @@ test("shell, ⌘K, Knowledge, mappa dell'architettura e import in inglese", asyn
   await expect(dialog).toBeHidden();
 
   // Knowledge.
-  await page.goto("/documenti");
+  await page.goto("/documents");
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
   await senzaItaliano(page, "Knowledge");
 
   // Mappa dell'architettura.
-  await page.goto("/architettura/mappa");
+  await page.goto("/architecture/map");
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
   await senzaItaliano(page, "mappa dell'architettura");
 
   // Import.
-  await page.goto("/configurazione/import");
+  await page.goto("/settings/import");
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
   await senzaItaliano(page, "import");
 });

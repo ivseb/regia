@@ -48,7 +48,7 @@ test("vista di crisi a 375 px: orologio, azioni in barra fissa da 44 px, decisio
   const inc = await crisisIncident(req, uniq("Crisi telefono"), [app.key], { sparse: true });
   await page.setViewportSize(MOBILE);
   await login(page, "incidenti");
-  await page.goto(`/crisi/${inc.key}`);
+  await page.goto(`/crisis/${inc.key}`);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Crisi telefono");
 
   // L'orologio della prossima notifica è subito in vista, con il conto alla rovescia.
@@ -122,7 +122,7 @@ test("vista di crisi sul desktop: due colonne, barra in riga, applicazioni colpi
   const app = await firstApplication(req);
   const inc = await crisisIncident(req, uniq("Crisi desktop"), [app.key]);
   await login(page, "incidenti");
-  await page.goto(`/crisi/${inc.key}`);
+  await page.goto(`/crisis/${inc.key}`);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Crisi desktop");
   const bar = page.getByRole("navigation", { name: "Azioni dell'incidente" });
   expect(await bar.evaluate((el) => getComputedStyle(el).position)).toBe("static");
@@ -143,7 +143,7 @@ test("la banda dell'incidente porta alla vista di crisi", async ({ page, playwri
   await login(page, "incidenti");
   await page.goto(`/e/${inc.key}`);
   await page.getByLabel("Da fare sull'incidente").getByRole("link", { name: "Apri la vista di crisi" }).click();
-  await expect(page).toHaveURL(new RegExp(`/crisi/${inc.key}$`));
+  await expect(page).toHaveURL(new RegExp(`/crisis/${inc.key}$`));
   await expect(page.getByRole("region", { name: "Orologio delle notifiche" })).toBeVisible();
   // Senza applicazioni collegate la vista lo dice, e lo dice anche la bozza.
   await expect(page.getByRole("region", { name: "Impatto su applicazioni e servizi" })).toContainText(
@@ -160,7 +160,7 @@ test("incidente chiuso: la prossima azione è il postmortem", async ({ page, pla
   const v = await call<{ next: { kind: string } }>(req, "GET", `/api/v1/incidents/${inc.key}/crisis`);
   expect(["close", "notify", "postmortem"]).toContain(v.next.kind);
   await login(page, "incidenti");
-  await page.goto(`/crisi/${inc.key}`);
+  await page.goto(`/crisis/${inc.key}`);
   await expect(page.getByRole("region", { name: "Prossima azione" })).toBeVisible();
 });
 
@@ -193,7 +193,7 @@ test("vulnerabilità: crea l'elemento di lavoro e chiedi l'eccezione, con il col
   const it = items.find((x) => x.stage === "open" && !x.exception && x.application_key && x.application);
   test.skip(!it, "nessuna vulnerabilità aperta con un'applicazione nei dati demo");
   await login(page, "admin");
-  await page.goto(`/devsecops/vulnerabilita?q=${encodeURIComponent(it!.cve)}`);
+  await page.goto(`/devsecops/vulnerabilities?q=${encodeURIComponent(it!.cve)}`);
   const row = page
     .locator("li")
     .filter({ has: page.getByRole("button", { name: new RegExp(it!.cve) }) })
@@ -355,7 +355,7 @@ test("aderenza mancante: lavoro e pull request di adozione collegati alla stessa
     target_label: "Adozione della pipeline",
   });
   await login(page, "admin");
-  await page.goto("/configurazione/devsecops/politica?tab=aderenza");
+  await page.goto("/settings/devsecops/policy?tab=aderenza");
   const row = page
     .locator("li")
     .filter({ has: page.getByRole("button", { name: new RegExp(app!.name) }) })
@@ -385,7 +385,7 @@ test.describe("in inglese", () => {
     const inc = await crisisIncident(req, uniq("Crisis in English"), [app.key], { sparse: true });
     await page.setViewportSize(MOBILE);
     await login(page, "incidenti");
-    await page.goto(`/crisi/${inc.key}`);
+    await page.goto(`/crisis/${inc.key}`);
     await expect(page.getByRole("region", { name: "Notification clock" })).toBeVisible();
     await expect(page.getByText("Next notification")).toBeVisible();
     await expect(page.getByRole("region", { name: "Next action" })).toBeVisible();

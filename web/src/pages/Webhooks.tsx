@@ -41,7 +41,7 @@ const STATUS: Record<Delivery["status"], { label: string; tone: "ok" | "flag" | 
 export function Webhooks({ selected }: { selected?: string }) {
   const t = useT();
   const navigate = useNavigate();
-  const select = (sel?: string) => navigate({ to: "/configurazione/webhook", search: { sel } });
+  const select = (sel?: string) => navigate({ to: "/settings/webhooks", search: { sel } });
   const list = useQuery({ queryKey: ["webhooks"], queryFn: webhookApi.list, refetchInterval: 15_000 });
   const [secret, setSecret] = useState<{ name: string; value: string } | null>(null);
   const panel = useRef<HTMLDivElement>(null);

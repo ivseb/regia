@@ -152,7 +152,7 @@ test("«Causa: fornitore terzo» si sceglie dall'elenco dei fornitori", async ({
 
 test("heatmap: il clic su una cella elenca i rischi, con le frecce da inerente a residuo", async ({ page }) => {
   await login(page, "rischi");
-  await page.goto("/rischi");
+  await page.goto("/risks");
   await expect(page.getByRole("heading", { level: 1, name: "Rischi e incidenti" })).toBeVisible();
   const cell = page.locator('svg g[role="button"][tabindex="0"]').first();
   await expect(cell).toBeVisible();
@@ -172,7 +172,7 @@ test("heatmap: il clic su una cella elenca i rischi, con le frecce da inerente a
 test("gate: un solo stato per rilascio e «Chiedi override» parte dal motivo del blocco", async ({ page }) => {
   await login(page, "admin");
   // Le decisioni del gate hanno la loro pagina: non stanno più in fondo a «Pianifica un rilascio», che rimanda lì.
-  await page.goto("/rilasci?elenco=1");
+  await page.goto("/releases?elenco=1");
   await page.getByTestId("vai-decisioni-gate").click();
   await expect(page).toHaveURL(/\/devsecops\/gate$/);
   const gate = page.locator("main");
@@ -195,7 +195,7 @@ test("gate: un solo stato per rilascio e «Chiedi override» parte dal motivo de
 test("vulnerabilità a 375 px: prima che cosa fare, e nell'elenco i filtri dietro un pulsante", async ({ page }) => {
   await page.setViewportSize(MOBILE);
   await login(page, "sicurezza");
-  await page.goto("/devsecops/vulnerabilita");
+  await page.goto("/devsecops/vulnerabilities");
   await expect(page.getByTestId("interventi-riepilogo")).toBeInViewport();
   await expectNoHorizontalScroll(page);
   await page.getByTestId("vulnerabilita-altro").getByRole("link", { name: "Elenco completo" }).click();
@@ -210,7 +210,7 @@ test("vulnerabilità a 375 px: prima che cosa fare, e nell'elenco i filtri dietr
 
 test("conformità: copertura pesata per criticità e scheda del controllo su «Conformità»", async ({ page }) => {
   await login(page, "conformita");
-  await page.goto("/conformita");
+  await page.goto("/compliance");
   await expect(page.getByText("Copertura pesata per criticità").first()).toBeVisible();
   const dash = await page.request.get("/api/v1/grc/dashboard");
   const tenant = ((await dash.json()) as { tenant: { percent: number; weighted_percent: number; applicable: number } })
@@ -245,7 +245,7 @@ test("architettura: codice di catalogo in evidenza, chiave piccola accanto, vali
       .first(),
   ).toHaveText(el.key);
 
-  await page.goto("/architettura?tab=applicazioni");
+  await page.goto("/architecture?tab=applicazioni");
   const row = page.getByRole("row").filter({ hasText: "APP-MOB" });
   await expect(row).toBeVisible();
   await expect(row.getByTitle(/Chiave dell'elemento/)).toHaveText(el.key);
@@ -258,7 +258,7 @@ test("mappa dell'architettura: etichette dei nodi visibili sopra una soglia di z
   page,
 }) => {
   await login(page, "arch");
-  await page.goto("/architettura/mappa");
+  await page.goto("/architecture/map");
   const labels = page.locator("svg[role=img] text");
   await expect(labels.first()).toBeVisible();
   await expect.poll(() => labels.count()).toBeGreaterThan(3);

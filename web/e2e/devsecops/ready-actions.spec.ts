@@ -22,11 +22,11 @@ test("dalle Impostazioni: un passaggio per tornare indietro, con anteprima e con
   const { key, name } = await nuovoProcesso(page);
   const before = await call(page.request, "GET", `/api/v1/processes/${key}`);
 
-  await page.goto("/configurazione");
+  await page.goto("/settings");
   const cosa = page.getByRole("region", { name: "Cosa vuoi fare?" });
   await cosa.getByRole("button", { name: /^Altre \d+ domande$/ }).click();
   await cosa.getByRole("link", { name: /Aggiungere un passaggio per tornare indietro/ }).click();
-  await expect(page).toHaveURL(/\/configurazione\/azioni\/indietro/);
+  await expect(page).toHaveURL(/\/settings\/actions\/indietro/);
 
   await scegli(page.getByLabel("Quale processo"), name);
   await scegli(page.getByLabel("Da quale fase si torna indietro"), "Valutazione");
@@ -49,7 +49,7 @@ test("dalle Impostazioni: un passaggio per tornare indietro, con anteprima e con
   );
   expect(t).toBeTruthy();
   await page.getByRole("link", { name: "Apri il processo" }).click();
-  await expect(page).toHaveURL(new RegExp(`/processi/${key}`));
+  await expect(page).toHaveURL(new RegExp(`/processes/${key}`));
 });
 
 test("dalla pagina del processo, dal telefono: rendi obbligatorio un campo con il processo già scelto", async ({
@@ -65,9 +65,9 @@ test("dalla pagina del processo, dal telefono: rendi obbligatorio un campo con i
   // Il campo nuovo vale per tutte le richieste della demo condivisa: alla fine si toglie, anche se il test
   // fallisce, altrimenti cambia i moduli del portale degli altri test che girano in parallelo.
   try {
-    await page.goto(`/processi/${key}`);
+    await page.goto(`/processes/${key}`);
     await page.getByTestId("azione-campo").click();
-    await expect(page).toHaveURL(/\/configurazione\/azioni\/campo\?oggetto=/);
+    await expect(page).toHaveURL(/\/settings\/actions\/campo\?oggetto=/);
     // L'oggetto è già scelto; la pagina sta in colonna.
     await expect.poll(async () => valoreScelto(page.getByLabel("Quale processo"))).toBe(key);
     await expectNoHorizontalScroll(page);
@@ -95,12 +95,12 @@ test("dalla pagina del processo, dal telefono: rendi obbligatorio un campo con i
 
 test("le azioni non compaiono a chi non può farle", async ({ page }) => {
   await login(page, "sponsor");
-  await page.goto("/configurazione");
+  await page.goto("/settings");
   // Chi non configura niente non ha nemmeno «Cosa vuoi fare?».
   await expect(page.getByLabel("Cerca una impostazione")).toBeVisible();
   for (const id of ["azDomanda", "azCampo", "azIndietro", "azSla", "azNorma"])
     await expect(page.getByTestId(`domanda-${id}`)).toHaveCount(0);
   // Una pagina di azione aperta a mano non scrive: il server dice di no.
-  const r = await page.request.post("/api/v1/azioni-pronte/sla", { data: { severity: "high", days: 5 } });
+  const r = await page.request.post("/api/v1/ready-actions/sla", { data: { severity: "high", days: 5 } });
   expect(r.status()).toBe(403);
 });

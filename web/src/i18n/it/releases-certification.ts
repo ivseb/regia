@@ -1,4 +1,4 @@
-// Certificazione del rilascio (pagina /change/$numero/certificazione) e impostazioni dei
+// Certificazione del rilascio (pagina /change/$number/certification) e impostazioni dei
 // rilasci nella configurazione DevSecOps (chiusura con le parole chiave, sezioni).
 import type { Source } from "../types";
 

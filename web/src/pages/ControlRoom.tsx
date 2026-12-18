@@ -53,7 +53,7 @@ import { PortfolioTabs } from "./portfolio-ui";
 import { Altro, Gruppo, Numero, useRicordato, useSpiega } from "../tidy";
 
 // Cabina di portafoglio: graduatoria, budget, capacità dei team, roadmap, scenari
-// e pacchetto della seduta sulla stessa pagina, con un solo carico di dati (GET /portfolio/cabina).
+// e pacchetto della seduta sulla stessa pagina, con un solo carico di dati (GET /portfolio/control-room).
 // La linea di taglio si sposta (trascinando o con le frecce) e tutto il resto si ricalcola nel browser.
 
 export type Pending = { item: RankItem; from: number; to: number | null };
@@ -94,7 +94,7 @@ export function CabinaPage({
   const navigate = useNavigate();
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   useDropBadSearch(q.error, !!(unit || period), () =>
-    navigate({ to: "/cabina", search: { vista: view === "scorecard" ? "scorecard" : undefined }, replace: true }),
+    navigate({ to: "/control-room", search: { vista: view === "scorecard" ? "scorecard" : undefined }, replace: true }),
   );
   return (
     <>
@@ -106,7 +106,7 @@ export function CabinaPage({
           <>
             {projectsOn && (
               <Link
-                to="/progetti"
+                to="/projects"
                 hash="semafori"
                 className="btn btn-quiet no-underline max-sm:hidden"
                 title={t("controlRoom.ranking.projectsHint")}
@@ -117,16 +117,16 @@ export function CabinaPage({
             )}
             <Altro testId="portafoglio-altro">
               {projectsOn && (
-                <Link to="/progetti" hash="semafori" className="sm:!hidden">
+                <Link to="/projects" hash="semafori" className="sm:!hidden">
                   {t("controlRoom.ranking.projects")}
                 </Link>
               )}
               {view === "scorecard" ? (
-                <Link to="/cabina" search={{ unita: unit, periodo: period }}>
+                <Link to="/control-room" search={{ unita: unit, periodo: period }}>
                   {t("controlRoom.view.main")}
                 </Link>
               ) : (
-                <Link to="/cabina" search={{ vista: "scorecard" }}>
+                <Link to="/control-room" search={{ vista: "scorecard" }}>
                   {t("budget.rank.tab.scorecard")}
                   {q.data?.ranking.scorecard ? (
                     <span className="ml-1 font-mono text-[11.5px] tabular">v{q.data.ranking.scorecard.version}</span>
@@ -144,7 +144,7 @@ export function CabinaPage({
       {view === "scorecard" ? (
         <>
           <p className="m-0 px-4 pt-3 md:px-7">
-            <Link to="/cabina" search={{ unita: unit, periodo: period }} className="text-accent underline">
+            <Link to="/control-room" search={{ unita: unit, periodo: period }} className="text-accent underline">
               ‹ {t("controlRoom.view.main")}
             </Link>
           </p>
@@ -320,7 +320,7 @@ function AreaPicker({ unit, period }: { unit?: string; period?: string }) {
   );
   if (!units.data || units.data.items.length === 0) return null;
   const go = (u?: string, p?: string) =>
-    navigate({ to: "/cabina", search: { unita: u || undefined, periodo: u ? p || undefined : undefined } });
+    navigate({ to: "/control-room", search: { unita: u || undefined, periodo: u ? p || undefined : undefined } });
   return (
     <section aria-label={t("budget.rank.area.title")} className="flex flex-wrap items-end gap-x-3 gap-y-2">
       <Field label={t("budget.rank.area.unit")} className="w-48 max-w-full">

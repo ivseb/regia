@@ -43,7 +43,7 @@ film(F, async (s) => {
   const nav = s.page.getByRole("navigation", { name: s.t("Main navigation", "Navigazione principale") });
   void nav;
 
-  await s.login("admin", "/configurazione");
+  await s.login("admin", "/settings");
   await opening(s, F);
 
   // ---- 1. Persone
@@ -67,7 +67,7 @@ film(F, async (s) => {
           .getByRole("link", { name: new RegExp(s.t("People, roles and groups", "Persone, ruoli e gruppi")) })
           .first(),
       );
-      await s.page.waitForURL(/\/configurazione\/persone/);
+      await s.page.waitForURL(/\/settings\/people/);
       await s.settle();
     },
   );
@@ -112,7 +112,7 @@ film(F, async (s) => {
       it: "La scheda «Ruoli» elenca i ruoli di sistema, ognuno con una frase che dice che cosa permette.",
     },
     async () => {
-      await s.page.goto("/configurazione/persone");
+      await s.page.goto("/settings/people");
       await s.click(s.page.getByRole("tab", { name: s.t("Roles", "Ruoli"), exact: true }));
       await s.settle();
     },
@@ -147,7 +147,7 @@ film(F, async (s) => {
       it: "Ora le approvazioni. «Chi approva» mostra tutti gli iter in una pagina: chi firma, in che ordine, sopra quale soglia.",
     },
     async () => {
-      await s.page.goto("/configurazione/chi-approva");
+      await s.page.goto("/settings/who-approves");
       await s.settle();
       await s.spot(s.page.getByRole("heading", { level: 1 }));
     },
@@ -274,12 +274,12 @@ film(F, async (s) => {
       it: "Processi: ogni tipo di elemento ha il suo. Ecco quello delle richieste, con fasi, passaggi e regole.",
     },
     async () => {
-      await s.page.goto("/processi");
+      await s.page.goto("/processes");
       await s.settle();
       const link = s.page.getByRole("link", { name: /Ciclo di vita della domanda/ }).first();
       await mid(link);
       await s.click(link);
-      await s.page.waitForURL(/\/processi\/demand_standard/);
+      await s.page.waitForURL(/\/processes\/demand_standard/);
       await s.settle();
     },
   );
@@ -311,7 +311,7 @@ film(F, async (s) => {
       it: "Per rendere obbligatorio un campo c'è un percorso guidato: scegli il processo, la fase da raggiungere e il campo.",
     },
     async () => {
-      await s.page.goto("/configurazione/azioni/campo?oggetto=demand_standard");
+      await s.page.goto("/settings/actions/campo?oggetto=demand_standard");
       await s.settle();
 
       await s.click(s.page.getByRole("combobox", { name: s.t("To enter which phase", "Per entrare in quale fase") }));
@@ -347,7 +347,7 @@ film(F, async (s) => {
       it: "I moduli accendono o spengono intere aree per l'organizzazione. I dati di un modulo spento si conservano.",
     },
     async () => {
-      await s.page.goto("/configurazione/moduli");
+      await s.page.goto("/settings/modules");
       await s.settle();
       await s.spot(s.page.getByRole("heading", { level: 1 }));
     },
@@ -358,7 +358,7 @@ film(F, async (s) => {
       it: "Le modifiche delicate di chi non è amministratore aspettano una seconda persona. L'elenco dice quali.",
     },
     async () => {
-      await s.page.goto("/configurazione/modifiche");
+      await s.page.goto("/settings/proposals");
       await s.settle();
       const h = s.page.getByRole("heading", {
         name: s.t("What needs a second approval", "Cosa passa dalla seconda approvazione"),
@@ -388,7 +388,7 @@ film(F, async (s) => {
     },
     async () => {
       await s.click(s.page.getByTestId("simula-entra").filter({ visible: true }));
-      await s.page.waitForURL(/portale/);
+      await s.page.waitForURL(/portal/);
       await s.spot(s.page.getByTestId("simula-barra"));
     },
   );
@@ -408,7 +408,7 @@ film(F, async (s) => {
       it: "Il registro di audit scrive chi ha cambiato che cosa e quando, in frasi chiare. Ecco le modifiche appena fatte.",
     },
     async () => {
-      await s.page.goto("/configurazione/audit");
+      await s.page.goto("/settings/audit");
       await s.settle();
       await s.spot(s.page.getByRole("heading", { level: 1 }));
     },

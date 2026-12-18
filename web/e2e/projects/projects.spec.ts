@@ -33,7 +33,7 @@ async function approvedRequestWithImpacts(playwright: Parameters<typeof apiAs>[0
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
     version: el.element.version,
-    fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
+    fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
   });
   await budgetApprovato(playwright, baseURL!, key); // in Approvazione con il budget approvato
   await advance(dm.req, id, "Approvazione");
@@ -93,7 +93,7 @@ test("richiesta approvata: il progetto, la Panoramica e i work package agili", a
 
 test("Nuovo progetto misto: Panoramica vuota con le fasi", async ({ page }) => {
   await login(page, "dm");
-  await page.goto("/progetti/nuovo");
+  await page.goto("/projects/new");
   const title = uniq("Archivio documentale");
   await page.getByLabel("Titolo").fill(title);
   await page.getByRole("radio", { name: /Misto/ }).check();
@@ -103,7 +103,7 @@ test("Nuovo progetto misto: Panoramica vuota con le fasi", async ({ page }) => {
   // Le fasi stanno nel Piano: in Panoramica solo quella in corso, in una riga.
   await expect(page.getByTestId("fase-corrente")).toBeVisible();
 
-  await page.goto("/progetti");
+  await page.goto("/projects");
   await expect(page.getByRole("table", { name: "Progetti" }).getByText(title)).toBeVisible();
   await page.setViewportSize({ width: 790, height: 900 });
   await expect(page.getByRole("list", { name: "Progetti" }).getByText(title)).toBeVisible();
@@ -125,7 +125,7 @@ test("telefono: Panoramica e tabella senza scorrimento orizzontale", async ({ pa
   await page.getByRole("tab", { name: "Work package" }).click();
   await expect(page.getByRole("list", { name: "Work package del progetto" })).toBeVisible();
   await expectNoHorizontalScroll(page);
-  await page.goto("/progetti");
+  await page.goto("/projects");
   await expect(page.getByRole("list", { name: "Progetti" })).toBeVisible();
   await expectNoHorizontalScroll(page);
 });

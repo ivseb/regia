@@ -7,7 +7,7 @@ import { call, login, uniq, scegli, apriGruppiConfigurazione } from "../fixtures
 
 test("condizione costruita visivamente: righe, gruppi, frase e conteggio degli elementi", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/processi/demand_standard");
+  await page.goto("/processes/demand_standard");
   const builder = page.getByRole("group", { name: "Si applica quando" });
   await expect(builder).toBeVisible();
   await builder.getByRole("button", { name: "+ Aggiungi una riga" }).click();
@@ -51,14 +51,14 @@ test("stessa condizione visuale in applicabilità GRC, filtro dei webhook e «Vi
 }) => {
   await login(page, "admin");
   // Applicabilità delle norme: il conteggio dei perimetri sostituisce il pulsante «Prova».
-  await page.goto("/conformita?tab=regole");
+  await page.goto("/compliance?tab=regole");
   const regola = page.getByRole("group", { name: "Si applica solo se" }).first();
   await expect(regola).toBeVisible();
   await expect(regola.getByTestId("cond-conteggio")).toContainText(/Oggi la condizione è vera per \d+ su \d+/);
   await expect(page.getByRole("button", { name: "Prova", exact: true })).toHaveCount(0);
 
   // Webhook: il filtro è un costruttore, con i dati di base o del tipo scelto.
-  await page.goto("/configurazione/webhook?sel=nuovo");
+  await page.goto("/settings/webhooks?sel=nuovo");
   const filtro = page.getByRole("group", { name: /Filtro sull'elemento/ });
   await expect(filtro).toBeVisible();
   await filtro.getByRole("button", { name: "+ Aggiungi una riga" }).click();
@@ -71,14 +71,14 @@ test("stessa condizione visuale in applicabilità GRC, filtro dei webhook e «Vi
     "/api/v1/fields",
   );
   const campo = campi.items.find((c) => !c.archived && c.types.length > 0)!;
-  await page.goto(`/configurazione/campi?campo=${campo.key}`);
+  await page.goto(`/settings/fields?campo=${campo.key}`);
   await page.getByRole("button", { name: "Regole", exact: true }).first().click();
   await expect(page.getByRole("group", { name: "Visibile se" })).toBeVisible();
 });
 
 test("indice Configurazione: per obiettivo, con ricerca e pagine sparse", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/configurazione");
+  await page.goto("/settings");
   await expect(page.getByRole("heading", { name: "Configurazione", level: 1 })).toBeVisible();
   for (const g of [
     "people",
@@ -113,15 +113,15 @@ test("indice Configurazione: per obiettivo, con ricerca e pagine sparse", async 
 
   await page.getByLabel("Cerca una impostazione").fill("webhook");
   await page.getByRole("link", { name: "Apri Webhook" }).click();
-  await expect(page).toHaveURL(/\/configurazione\/webhook/);
+  await expect(page).toHaveURL(/\/settings\/webhooks/);
 
   // La voce di menu porta qui.
   await page.getByRole("link", { name: "Configurazione", exact: true }).first().click();
-  await expect(page).toHaveURL(/\/configurazione$/);
+  await expect(page).toHaveURL(/\/settings$/);
 
   // Chi non amministra vede solo ciò che può usare (nessuna pagina di amministrazione).
   await login(page, "dev");
-  await page.goto("/configurazione");
+  await page.goto("/settings");
   await expect(page.getByRole("link", { name: "Apri Persone, ruoli e gruppi" })).toHaveCount(0);
   await apriGruppiConfigurazione(page);
   await expect(page.getByRole("link", { name: "Apri Aspetto" })).toBeVisible();
@@ -145,7 +145,7 @@ test("processo: bozza → differenze → pubblica (e scarta)", async ({ page }) 
     priority: 900,
   });
 
-  await page.goto(`/processi/${key}`);
+  await page.goto(`/processes/${key}`);
   const bozza = page.getByRole("region", { name: "Bozza e pubblicazione" });
   await expect(bozza).toContainText("Nessuna modifica");
   const priorita = page.getByRole("textbox", { name: "Priorità", exact: true }); // c'è anche il blocco per fase del campo «Priorità»
@@ -170,7 +170,7 @@ test("processo: bozza → differenze → pubblica (e scarta)", async ({ page }) 
 
 test("tipo di elemento: bozza con «Cosa cambia» prima di pubblicare", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/configurazione/tipi");
+  await page.goto("/settings/types");
   await page
     .getByRole("region", { name: "Architettura" })
     .getByRole("button", { name: /capability/ })
@@ -188,7 +188,7 @@ test("tipo di elemento: bozza con «Cosa cambia» prima di pubblicare", async ({
 
 test("gate di rilascio: bozza dell'ambiente con «Cosa cambia»", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/configurazione/gate");
+  await page.goto("/settings/gate");
   const bozza = page.getByRole("region", { name: "Bozza e pubblicazione" });
   await expect(bozza).toBeVisible();
   await expect(bozza).toContainText("Nessuna modifica");
@@ -203,7 +203,7 @@ test("gate di rilascio: bozza dell'ambiente con «Cosa cambia»", async ({ page 
 
 test("tipo di valutazione: «Quando si apre» con le regole dei processi, esiti e ruoli come righe", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/configurazione/valutazioni?tab=tipi");
+  await page.goto("/settings/assessments?tab=tipi");
   const quando = page.getByTestId("quando-si-apre").first();
   await expect(quando).toBeVisible();
   // Almeno un tipo ha una regola di apertura nel processo della domanda.
@@ -230,7 +230,7 @@ test("tipo di valutazione: «Quando si apre» con le regole dei processi, esiti 
 
 test("import unificati: una pagina, modelli CSV scaricabili", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/configurazione/import");
+  await page.goto("/settings/import");
   await expect(page.getByTestId("import-cosa").getByRole("link")).toHaveCount(4);
   for (const [cosa, file, colonne] of [
     ["applicazioni", "modello-applicazioni.csv", "codice;nome;descrizione;criticita"],
@@ -238,7 +238,7 @@ test("import unificati: una pagina, modelli CSV scaricabili", async ({ page }) =
     ["organizzazione", "modello-organizzazione.csv", "nome;codice;padre"],
     ["lavoro", "modello-lavoro.csv", "chiave;titolo;tipo"],
   ] as const) {
-    await page.goto(cosa === "lavoro" ? "/configurazione/import" : `/configurazione/import?cosa=${cosa}`);
+    await page.goto(cosa === "lavoro" ? "/settings/import" : `/settings/import?cosa=${cosa}`);
     const modello = page.getByTestId("modello-csv");
     await expect(modello).toContainText(colonne);
     const [download] = await Promise.all([
@@ -253,15 +253,15 @@ test("import unificati: una pagina, modelli CSV scaricabili", async ({ page }) =
     expect(testo.replace(/^﻿/, "").split("\r\n")[0]).toContain(colonne);
   }
   // Le procedure esistenti restano nella stessa pagina.
-  await page.goto("/configurazione/import?cosa=applicazioni");
+  await page.goto("/settings/import?cosa=applicazioni");
   await expect(page.getByRole("heading", { name: "Applicazioni da CSV" })).toBeVisible();
-  await page.goto("/configurazione/import?cosa=organizzazione");
+  await page.goto("/settings/import?cosa=organizzazione");
   await expect(page.getByRole("heading", { name: /Import/ }).first()).toBeVisible();
 });
 
 test("applicazioni da CSV: prova senza scrivere, poi conferma", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/configurazione/import?cosa=applicazioni");
+  await page.goto("/settings/import?cosa=applicazioni");
   const nome = uniq("App da modello");
   const csv = `codice;nome;criticita;team\n;${nome};alta;\n`;
   await page
@@ -277,7 +277,7 @@ test.describe("in inglese", () => {
 
   test("indice, bozza, condizione e import in inglese", async ({ page }) => {
     await login(page, "admin");
-    await page.goto("/configurazione");
+    await page.goto("/settings");
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await expect(page.getByRole("heading", { name: "Configuration", level: 1 })).toBeVisible();
     await expect(page.getByTestId("obiettivo-people")).toContainText("People and access");
@@ -285,7 +285,7 @@ test.describe("in inglese", () => {
     await page.getByLabel("Search a setting").fill("thresholds");
     await expect(page.getByRole("link", { name: "Open DORA thresholds" })).toBeVisible();
 
-    await page.goto("/processi/demand_standard");
+    await page.goto("/processes/demand_standard");
     const builder = page.getByRole("group", { name: "Applies when" });
     await expect(builder).toBeVisible();
     await builder.getByRole("button", { name: "+ Add a row" }).click();
@@ -302,7 +302,7 @@ test.describe("in inglese", () => {
     await expect(bozza.getByRole("button", { name: "Discard changes" })).toBeVisible();
     await bozza.getByRole("button", { name: "Discard changes" }).click();
 
-    await page.goto("/configurazione/import?cosa=applicazioni");
+    await page.goto("/settings/import?cosa=applicazioni");
     await expect(page.getByText("What are you importing?")).toBeVisible();
     await expect(page.getByRole("button", { name: "Download modello-applicazioni.csv" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "CSV template" })).toBeVisible();

@@ -36,7 +36,7 @@ export function CampagnaPage({ id }: { id: string }) {
     <>
       <PageHeader path={t("campaign.crumb")} title={c?.title ?? t("campaign.title")} actions={c && <Azioni c={c} />} />
       <div className="flex flex-col gap-4 px-4 pb-10 md:px-7">
-        <Link to="/campagne" className="w-fit text-[13px]">
+        <Link to="/campaigns" className="w-fit text-[13px]">
           ← {t("campaign.tutte")}
         </Link>
         {q.isLoading && <Loading />}

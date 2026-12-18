@@ -61,7 +61,7 @@ test("catalogo: voce «Accesso a un sistema» con due passi e campo condizionale
 
   // --- L'amministratore disegna la voce.
   await login(page, "admin");
-  await page.goto("/configurazione/portale");
+  await page.goto("/settings/portal");
   await expect(page.getByRole("heading", { name: "Catalogo del portale", level: 1 })).toBeVisible();
   const label = uniq("Accesso a un sistema");
   await page.getByRole("textbox", { name: "Nome della voce" }).fill(label);
@@ -113,7 +113,7 @@ test("catalogo: voce «Accesso a un sistema» con due passi e campo condizionale
 
   // --- Il richiedente la trova nel catalogo e la compila.
   await login(page, "richiedente");
-  await page.goto("/portale");
+  await page.goto("/portal");
   const catalog = page.getByRole("region", { name: "Di cosa hai bisogno?" });
   // La ricerca c'è solo con molte voci: con poche basta guardarle.
   const search = catalog.getByRole("searchbox", { name: "Cerca nel catalogo" });
@@ -148,7 +148,7 @@ test("catalogo: voce «Accesso a un sistema» con due passi e campo condizionale
     .getByRole("button", { name: "Invia lo stesso" })
     .click({ timeout: 2000 })
     .catch(() => undefined);
-  await expect(page).toHaveURL(/\/portale\/richieste\/[A-Z]+-\d+/);
+  await expect(page).toHaveURL(/\/portal\/requests\/[A-Z]+-\d+/);
   const key = /[A-Z]+-\d+$/.exec(new URL(page.url()).pathname)![0];
 
   // --- L'elemento è del tipo giusto, assegnato al referente del team, con priorità ed etichetta.
@@ -173,7 +173,7 @@ test("portale: richieste simili con «È questa» e «No, è diversa»", async (
   for (const x of drafts.drafts) await call(who.req, "DELETE", `/api/v1/portal/drafts/${x.id}`);
   try {
     await login(page, "dev");
-    await page.goto("/portale/nuova");
+    await page.goto("/portal/new");
     await page
       .getByRole("textbox", { name: /In una riga, cosa ti serve/ })
       .fill(`Nuovo portale clienti ${word} per i sinistri`);
@@ -184,7 +184,7 @@ test("portale: richieste simili con «È questa» e «No, è diversa»", async (
     await expect(simili.getByRole("button", { name: new RegExp(`No, è diversa ${a.key}`) })).toHaveCount(0);
     // «È questa»: la persona si aggiunge alla richiesta già aperta, con un commento, senza duplicarla.
     await simili.getByRole("button", { name: new RegExp(`È questa ${b.key}`) }).click();
-    await expect(page).toHaveURL(new RegExp(`/portale/richieste/${b.key}`));
+    await expect(page).toHaveURL(new RegExp(`/portal/requests/${b.key}`));
     await expect(page.getByText("Ho la stessa esigenza: mi aggiungo a questa richiesta.")).toBeVisible();
     const mine = await call(who.req, "GET", "/api/v1/portal");
     expect(mine.requests.map((r: { key: string }) => r.key)).toContain(b.key);
@@ -199,7 +199,7 @@ test("catalogo: la ricerca compare da 6 voci in su e con poche voci non c'è", a
   const n = ((await call(rich.req, "GET", "/api/v1/portal")).entries as unknown[]).length;
   await rich.req.dispose();
   await login(page, "richiedente");
-  await page.goto("/portale");
+  await page.goto("/portal");
   const catalog = page.getByRole("region", { name: "Di cosa hai bisogno?" });
   const search = catalog.getByRole("searchbox", { name: "Cerca nel catalogo" });
   // Il catalogo di partenza ha poche voci: senza ricerca. Dopo averlo portato a 6, la ricerca c'è.
@@ -208,7 +208,7 @@ test("catalogo: la ricerca compare da 6 voci in su e con poche voci non c'è", a
     await expect(search).toHaveCount(0);
   }
   await catalogoDa(playwright, baseURL!, SEARCH_FROM);
-  await page.goto("/portale");
+  await page.goto("/portal");
   await expect(search).toBeVisible();
 });
 
@@ -220,7 +220,7 @@ test("catalogo a 375 px: carte, ricerca, editor a schede senza scorrimento orizz
   await catalogoDa(playwright, baseURL!, SEARCH_FROM);
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "richiedente");
-  await page.goto("/portale");
+  await page.goto("/portal");
   const catalog = page.getByRole("region", { name: "Di cosa hai bisogno?" });
   await expect(catalog.getByRole("searchbox", { name: "Cerca nel catalogo" })).toBeVisible();
   await expectNoHorizontalScroll(page);
@@ -231,7 +231,7 @@ test("catalogo a 375 px: carte, ricerca, editor a schede senza scorrimento orizz
   await expectNoHorizontalScroll(page);
 
   await login(page, "admin");
-  await page.goto("/configurazione/portale");
+  await page.goto("/settings/portal");
   await expect(page.getByRole("heading", { name: "Voci del catalogo", level: 3 })).toBeVisible();
   await expectNoHorizontalScroll(page);
   await page

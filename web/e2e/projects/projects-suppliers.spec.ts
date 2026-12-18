@@ -125,7 +125,7 @@ test("due progetti sulla stessa applicazione nello stesso periodo: il piano e la
   const box = page.getByTestId("panoramica-conflitti");
   await expect(box).toContainText(b.key);
   await expect(box).toContainText(`Applicazione ${code}`);
-  await page.goto(`/progetti/${a.key}/piano`);
+  await page.goto(`/projects/${a.key}/plan`);
   await expect(page.getByText("Conflitto").first()).toBeVisible();
   await req.dispose();
 });
@@ -145,7 +145,7 @@ test("programma: scheda Programmi, numeri aggregati, progetti e roadmap", async 
   });
 
   await login(page, "admin");
-  await page.goto("/progetti");
+  await page.goto("/projects");
   await page.getByRole("tab", { name: "Programmi" }).click();
   const list = page.getByRole("table", { name: "Programmi" });
   await list.getByRole("link", { name: pg.key }).click();

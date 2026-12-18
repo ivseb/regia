@@ -574,7 +574,7 @@ function RuleRuns({ processKey, ruleKey }: { processKey: string; ruleKey: string
         </ul>
       )}
       <Link
-        to="/configurazione/automazioni"
+        to="/settings/automations"
         search={{ processo: processKey }}
         className="inline-flex min-h-11 items-center text-[12.5px] text-accent"
       >

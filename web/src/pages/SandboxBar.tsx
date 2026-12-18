@@ -21,7 +21,7 @@ export function SandboxBar() {
       <span className="text-[13px] font-bold">{t("shell.prova.titolo")}</span>
       <span className="text-[13px]">{t("shell.prova.testo")}</span>
       <Link
-        to={"/configurazione/prova" as never}
+        to={"/settings/sandbox" as never}
         className="touch-44 inline-flex items-center text-[13px] font-semibold text-accent underline"
       >
         {t("shell.prova.promuovi")}

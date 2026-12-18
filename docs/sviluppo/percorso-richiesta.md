@@ -4,7 +4,7 @@
 Ondata «semplicità»: chi amministra o usa Regia deve vedere subito dove si trova una richiesta, chi è coinvolto, che lavoro ne nasce e cosa succede dopo. Specifica: `replica/prossimi-passi.md`. Migrazioni: nessuna.
 
 **Endpoint** (`internal/api/request_path.go`, rotta registrata da `percorsoRoutes` in `server.go`)
-- `GET /api/v1/elements/{ref}/percorso`: sola lettura, una transazione con permessi e RLS di chi chiede. Vale per `business_request` e per `impact`; per gli altri tipi risponde 422 (`validation.percorso.of_request`).
+- `GET /api/v1/elements/{ref}/path`: sola lettura, una transazione con permessi e RLS di chi chiede. Vale per `business_request` e per `impact`; per gli altri tipi risponde 422 (`validation.percorso.of_request`).
 - Risposta: `phases` (fatte, attuale, prossime; le fuori percorso restano marcate `off_path`), `reviews` (aperte e chiuse, con tipo e team), `approvals` in attesa, `impacts` per team, `delivery` (epic e avanzamento delle story, da `work.Service.DeliveryOf`), `next` (passaggi dalla fase attuale con motivi di blocco, valutazioni obbligatorie aperte e approvazioni che si aspettano), `triggers` (regole del processo `enter:<fase>` dei passaggi in avanti), `todo` («Cosa faccio adesso»).
 - Tutto è calcolato dai dati configurati: le fasi e i passaggi vengono dal motore (`Phases`, `Available`), le regole dalla versione di processo in uso dall'elemento (`process_versions.definition`), e una regola con `when` sui fatti della richiesta si valuta con `ElementFacts` (`when_met`); la condizione propria dell'azione, valida per ogni impatto, resta in `action_when`. I tipi di valutazione citati dalle regole prendono il nome da `review_types`.
 - `todo`: prima ciò che tocca a chi guarda (`decide`, `compile_review`, `exam_review`, `advance`, `unblock`, `create_epic`), poi ciò che si aspetta (`wait_approval`, `wait_review`, `wait_team`, `wait_work`), `nothing` se non c'è niente. Il client sceglie il testo dal `kind`; i nomi sono dati del tenant.
@@ -32,6 +32,6 @@ API: `GET/PUT /demand/settings`, `GET/POST /projects/{ref}/return`, `GET /projec
 
 Per un utente di tipo `requester`, un collegamento a `/e/{chiave}` può arrivare al portale con la chiave di un progetto. Quando la ricerca della richiesta non lo trova e il tipo o la posta confermano il progetto, `Portal.tsx` mostra la scheda di firma nel portale. Evita un nuovo rinvio alla pagina interna.
 
-`PortalDecisions.tsx` filtra i passi assegnati alla persona per quella chiave. Il collaudo (`test_acceptance`) apre `/portale/firma/{step}`. Una risposta positiva senza passi mostra il messaggio di assenza di decisioni. Un errore di lettura deve restare distinguibile da una lista vuota.
+`PortalDecisions.tsx` filtra i passi assegnati alla persona per quella chiave. Il collaudo (`test_acceptance`) apre `/portal/signature/{step}`. Una risposta positiva senza passi mostra il messaggio di assenza di decisioni. Un errore di lettura deve restare distinguibile da una lista vuota.
 
 Nel collaudo con `web/e2e/demand/portal-decisions.spec.ts` e `web/e2e/demand/portal-project.spec.ts` verifica sia la decisione dello sponsor sia il ritorno al portale senza passi aperti. Il riepilogo del progetto rimane raggiungibile dalla [richiesta](../guide/02-richieste.md).

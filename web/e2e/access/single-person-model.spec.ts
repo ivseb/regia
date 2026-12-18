@@ -16,7 +16,7 @@ test("persona sola: un passo da «Inizia da qui» alla board con Attività e Ide
   expect(sw.ok()).toBeTruthy();
 
   // «Inizia da qui» → Modelli: la scheda del modello e la sua anteprima.
-  await page.goto("/configurazione/avvio?tab=modelli");
+  await page.goto("/settings/setup?tab=modelli");
   const scheda = page.getByTestId("modello-persona_sola");
   await expect(scheda).toContainText("Persona sola / home lab");
   await scheda.getByRole("button", { name: "Vedi cosa crea" }).click();
@@ -75,7 +75,7 @@ test("persona sola: un passo da «Inizia da qui» alla board con Attività e Ide
   const dopo = await call(
     page.request,
     "GET",
-    `/api/v1/avvio/modelli/persona_sola?board_key=${chiave}&team_name=${encodeURIComponent("Home lab")}`,
+    `/api/v1/setup/models/persona_sola?board_key=${chiave}&team_name=${encodeURIComponent("Home lab")}`,
   );
   expect(dopo.new).toBe(0);
 });

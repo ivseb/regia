@@ -43,7 +43,7 @@ export function ImportHub({ cosa, runId }: { cosa?: ImportWhat; runId?: string }
           {kinds.map((k) => (
             <Link
               key={k}
-              to="/configurazione/import"
+              to="/settings/import"
               search={{ cosa: k === "lavoro" ? undefined : k }}
               aria-current={current === k ? "page" : undefined}
               className={`btn no-underline ${current === k ? "border-accent bg-sel font-semibold" : ""}`}
@@ -108,7 +108,7 @@ function CostsPanel() {
           k="casa.import.costsNote"
           slots={{
             link: (
-              <Link to="/finanza" search={{ tab: "costi" }}>
+              <Link to="/finance" search={{ tab: "costi" }}>
                 {t("casa.import.costsLink")}
               </Link>
             ),

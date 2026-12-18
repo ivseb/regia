@@ -123,7 +123,7 @@ test("triage: vista per CVE, «non ci riguarda» per un'applicazione e barra del
 
   // --- Chi fa sicurezza apre la vista per CVE: la CVE è usata in attacchi nel mondo, su due applicazioni, senza triage.
   await login(page, "sicurezza");
-  await page.goto(`/devsecops/vulnerabilita?q=${cve}`);
+  await page.goto(`/devsecops/vulnerabilities?q=${cve}`);
   await page.getByRole("button", { name: "Cerca una CVE" }).click();
   await expect(page).toHaveURL(/vista=cve/);
   const riga = page.getByTestId("riga-cve").filter({ hasText: cve });

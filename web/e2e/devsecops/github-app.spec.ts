@@ -4,7 +4,7 @@
 import { test, expect } from "@playwright/test";
 import { login } from "../fixtures";
 
-const PAGE = "/configurazione/integrazioni/github";
+const PAGE = "/settings/integrations/github";
 
 test.describe("GitHub App con un clic", () => {
   test("la procedura manda il manifest a GitHub", async ({ page }) => {

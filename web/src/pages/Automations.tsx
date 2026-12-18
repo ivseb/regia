@@ -39,7 +39,7 @@ export function AutomazioniPage({ search }: { search: AutomazioniSearch }) {
         path={t("settings.path.processes")}
         title={t("settings.automazioni.titolo")}
         actions={
-          <Link to="/processi" className="btn no-underline">
+          <Link to="/processes" className="btn no-underline">
             {t("settings.automazioni.processi")}
           </Link>
         }
@@ -170,7 +170,7 @@ function Esecuzioni({ search }: { search: AutomazioniSearch }) {
   const giorni = search.giorni ?? PERIODO_PREDEFINITO;
   const set = (patch: Partial<AutomazioniSearch>) =>
     nav({
-      to: "/configurazione/automazioni",
+      to: "/settings/automations",
       search: (prev: AutomazioniSearch) => {
         const next: AutomazioniSearch = { ...prev, ...patch };
         if (!next.esito) delete next.esito;
@@ -300,7 +300,7 @@ function Riga({ r }: { r: AutomationRun }) {
         <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{r.rule_name || r.rule_key}</span>
         {r.process_key && (
           <Link
-            to="/processi/$key"
+            to="/processes/$key"
             params={{ key: r.process_key }}
             search={{ regola: r.rule_key }}
             className="min-w-0 text-[12.5px] text-accent [overflow-wrap:anywhere]"

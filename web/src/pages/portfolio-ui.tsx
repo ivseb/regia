@@ -80,7 +80,7 @@ function PageTabs({
         </nav>
       </TabRail>
     ) : null;
-  // La scheda attiva è quella col percorso più lungo che contiene la pagina (/devsecops contiene /devsecops/metriche).
+  // La scheda attiva è quella col percorso più lungo che contiene la pagina (/devsecops contiene /devsecops/metrics).
   const current = tabs.filter((it) => under(path, it.to!)).sort((a, b) => b.to!.length - a.to!.length)[0];
   return (
     <TabRail>
@@ -94,7 +94,7 @@ function PageTabs({
               <Link
                 to={it.to!}
                 aria-current={active ? "page" : undefined}
-                // Il Link marcherebbe da solo /devsecops attiva anche su /devsecops/metriche: decide `current`.
+                // Il Link marcherebbe da solo /devsecops attiva anche su /devsecops/metrics: decide `current`.
                 activeOptions={{ exact: true, includeSearch: false }}
                 className={`touch-44 inline-flex shrink-0 items-center whitespace-nowrap pb-2 no-underline ${
                   open
@@ -134,9 +134,9 @@ export function PortfolioTabs() {
   const t = useT();
   return (
     <PageTabs
-      paths={["/cabina", "/campagne", "/governance"]}
+      paths={["/control-room", "/campaigns", "/governance"]}
       label={t("shell.menu.portfolio")}
-      labels={{ "/cabina": t("shell.menu.portfolio"), "/governance": t("portfolio.tab.committees") }}
+      labels={{ "/control-room": t("shell.menu.portfolio"), "/governance": t("portfolio.tab.committees") }}
     />
   );
 }
@@ -153,9 +153,9 @@ export function FinanceTabs({ sub }: { sub?: ReactNode } = {}) {
   return (
     <PageTabs
       sub={sub}
-      paths={["/finanza", "/budget"]}
+      paths={["/finance", "/budget"]}
       label={t("shell.nav.finance")}
-      labels={{ "/finanza": t("portfolio.tab.requests"), "/budget": t("portfolio.tab.areas") }}
+      labels={{ "/finance": t("portfolio.tab.requests"), "/budget": t("portfolio.tab.areas") }}
     />
   );
 }
@@ -171,7 +171,7 @@ export function DevsecopsTabs() {
 /** Schede dei rilasci: l'elenco con i pannelli e il calendario. */
 export function RilasciTabs() {
   const t = useT();
-  return <PageTabs paths={RILASCI_TABS} label={t("shell.nav.rilasci")} labels={{ "/rilasci": t("panels.rilasci") }} />;
+  return <PageTabs paths={RILASCI_TABS} label={t("shell.nav.rilasci")} labels={{ "/releases": t("panels.rilasci") }} />;
 }
 
 /** Schede di Rischi e conformità, secondo i permessi: Rischi e incidenti, Conformità, Privacy, Spazio dell'auditor. */

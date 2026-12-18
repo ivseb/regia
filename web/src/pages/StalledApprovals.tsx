@@ -26,7 +26,7 @@ function Row({ it }: { it: OpenApproval }) {
       <td className="px-3 py-2.5">
         {timesheet ? (
           <Link
-            to="/tempo"
+            to="/time"
             search={{ settimana: it.timesheet_week ?? undefined, persona: it.timesheet_member ?? undefined }}
             className="touch-44 inline-flex flex-wrap items-center gap-x-1.5 font-medium text-fg no-underline hover:underline"
           >
@@ -91,7 +91,7 @@ export function ApprovazioniFermeNote() {
   if (stuck === 0) return null;
   return (
     <p className="m-0 text-[13px]" data-testid="ferme-richiamo">
-      <Link to="/approvazioni/ferme" className="font-semibold text-fg">
+      <Link to="/approvals/stalled" className="font-semibold text-fg">
         {t("stalled.note", { count: stuck })}
       </Link>
       <span className="text-muted"> · {t("stalled.note.hint", { count: stuck })}</span>

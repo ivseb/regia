@@ -22,7 +22,7 @@ test("un modulo spento sparisce da menu, ⌘K e pagine, e le sue API rispondono 
     "testing",
   ]);
   try {
-    await page.goto("/configurazione/moduli");
+    await page.goto("/settings/modules");
     await expect(page.getByRole("heading", { name: "Moduli", level: 1 })).toBeVisible();
     const nav = page.getByRole("navigation", { name: "Navigazione principale" });
     await expect(nav.getByRole("link", { name: "Documenti", exact: true })).toBeVisible();
@@ -39,8 +39,8 @@ test("un modulo spento sparisce da menu, ⌘K e pagine, e le sue API rispondono 
     // Indice degli elenchi: sparisce l'elenco dei documenti, gli altri restano.
     await nav.getByRole("link", { name: "Elenchi", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Elenchi", level: 1 })).toBeVisible();
-    await expect(page.locator('a[href="/elenco/rischi"]').first()).toBeVisible();
-    await expect(page.locator('a[href="/elenco/documenti"]')).toHaveCount(0);
+    await expect(page.locator('a[href="/lists/rischi"]').first()).toBeVisible();
+    await expect(page.locator('a[href="/lists/documenti"]')).toHaveCount(0);
 
     // ⌘K: la pagina non si trova più, le altre sì.
     await page.keyboard.press("ControlOrMeta+k");
@@ -53,7 +53,7 @@ test("un modulo spento sparisce da menu, ⌘K e pagine, e le sue API rispondono 
     await page.keyboard.press("Escape");
 
     // Pagina: l'indirizzo diretto dice che il modulo è spento (e come riaccenderlo).
-    await page.goto("/documenti");
+    await page.goto("/documents");
     await expect(page.getByRole("heading", { name: "Modulo spento", level: 1 })).toBeVisible();
     await expect(page.getByRole("link", { name: "Vai ai moduli" })).toBeVisible();
     await expect(page).toHaveTitle("Modulo spento · Regia");
@@ -67,7 +67,7 @@ test("un modulo spento sparisce da menu, ⌘K e pagine, e le sue API rispondono 
   }
   // Riacceso, tutto torna com'era.
   expect((await page.request.get("/api/v1/kb/spaces")).status()).toBe(200);
-  await page.goto("/documenti");
+  await page.goto("/documents");
   await expect(
     page
       .getByRole("navigation", { name: "Navigazione principale" })
@@ -79,7 +79,7 @@ test("il revisore ha il menu ridotto ai moduli di controllo", async ({ page }) =
   await login(page, "revisore");
   const me = await call(page.request, "GET", "/api/v1/me");
   expect(me.active_tenant.menu_profile).toBe("auditor");
-  await page.goto("/conformita");
+  await page.goto("/compliance");
   const nav = page.getByRole("navigation", { name: "Navigazione principale" });
   for (const name of ["Rischi e conformità", "DevSecOps", "Architettura", "Documenti", "Registro di audit"]) {
     await expect(nav.getByRole("link", { name, exact: true }), name).toBeVisible();
@@ -116,7 +116,7 @@ test("⌘K mostra il tipo accanto alla chiave e raggruppa i risultati per tipo",
   const { key } = await newRequest(req, uniq(`Rilievo ${word} sul catalogo`));
   await req.dispose();
   await login(page, "dm");
-  await page.goto("/richieste");
+  await page.goto("/requests");
   await expect(page.getByRole("heading", { name: "Richieste", level: 1 })).toBeVisible();
   await page.keyboard.press("ControlOrMeta+k");
   const dialog = page.getByRole("dialog", { name: "Palette dei comandi" });
@@ -150,17 +150,17 @@ test("⌘K mostra il tipo accanto alla chiave e raggruppa i risultati per tipo",
 
 test("404: pagina con stile, titolo e link per ripartire", async ({ page }) => {
   await login(page, "dm");
-  await page.goto("/architettura/applicazioni-che-non-esiste");
+  await page.goto("/architecture/applicazioni-che-non-esiste");
   await expect(page.getByRole("heading", { name: "Pagina non trovata", level: 1 })).toBeVisible();
   await expect(page).toHaveTitle("Pagina non trovata · Regia");
-  await expect(page.getByText("/architettura/applicazioni-che-non-esiste")).toBeVisible();
+  await expect(page.getByText("/architecture/applicazioni-che-non-esiste")).toBeVisible();
   await page.getByRole("link", { name: "Vai all'inizio" }).click();
   await expect(page).not.toHaveURL(/non-esiste/);
 });
 
 test("menu e titoli: «Governance» e «Architettura» uguali nel menu e nelle pagine", async ({ page }) => {
   await login(page, "dm");
-  await page.goto("/architettura/mappa");
+  await page.goto("/architecture/map");
   const nav = page.getByRole("navigation", { name: "Navigazione principale" });
   // «Governance» è una scheda del «Portafoglio» (menu snello), con lo stesso nome nella scheda e nella pagina.
   await expect(nav.getByRole("link", { name: "Portafoglio", exact: true })).toBeVisible();
@@ -184,7 +184,7 @@ test("menu e titoli: «Governance» e «Architettura» uguali nel menu e nelle p
   }
   // Il titolo della pagina segue il nome della voce.
   await expect(page).toHaveTitle("Organi e sedute · Regia");
-  await page.goto("/richieste/nuova");
+  await page.goto("/requests/new");
   await expect(page.getByRole("heading", { name: "Nuova richiesta", level: 1 })).toBeVisible();
 });
 
@@ -193,7 +193,7 @@ test.describe("telefono (375 px)", () => {
 
   test("bersagli da 44 px, salto al contenuto e titolo di pagina", async ({ page }) => {
     await login(page, "dm");
-    await page.goto("/richieste");
+    await page.goto("/requests");
     await expect(page.getByRole("heading", { name: "Richieste", level: 1 })).toBeVisible();
     await expect(page).toHaveTitle("Richieste · Regia");
     await expectNoHorizontalScroll(page);

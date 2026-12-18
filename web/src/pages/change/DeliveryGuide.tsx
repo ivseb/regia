@@ -13,7 +13,7 @@ import { useMe } from "../../shell";
 export function DeliveryGuide({ plan, change }: { plan?: ReactNode; change?: ReactNode }) {
   const t = useT(),
     me = useMe().data;
-  const hasChange = pathOn(me, "/change/calendario");
+  const hasChange = pathOn(me, "/change/calendar");
   return (
     <section
       data-testid="delivery-guide"
@@ -33,7 +33,7 @@ export function DeliveryGuide({ plan, change }: { plan?: ReactNode; change?: Rea
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             {change}
             <Link
-              to="/change/calendario"
+              to="/change/calendar"
               search={{ vista: "registro" }}
               className="touch-44 max-md:inline-flex max-md:items-center text-sm"
             >
@@ -48,7 +48,7 @@ export function DeliveryGuide({ plan, change }: { plan?: ReactNode; change?: Rea
           <p className="m-0 grow text-sm text-muted">{t("scale.reviewTip")}</p>
           <Link
             className="btn touch-44 no-underline"
-            to="/change/calendario"
+            to="/change/calendar"
             search={{ vista: "registro", filtro: "decisioni" }}
           >
             {t("scale.inbox")}
@@ -175,7 +175,7 @@ export function ChangeGuide({
         {session && pathOn(me, "/change/cab") && (
           <Link
             className="touch-44 max-md:inline-flex max-md:items-center"
-            to="/change/cab/fascicolo/$ref"
+            to="/change/cab/dossier/$ref"
             params={{ ref }}
           >
             {t("releases.desk.file")}

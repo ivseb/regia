@@ -117,7 +117,7 @@ export function AnnullaRegistrazione({ d, id }: { d: ReleaseDetail; id: string }
     mutationFn: () => rilasciApi.voidRelease(id, reason.trim()),
     onSuccess: (res) => {
       refresh();
-      void navigate({ to: "/rilasci/$id", params: { id: res.plan?.id ?? res.release.id } });
+      void navigate({ to: "/releases/$id", params: { id: res.plan?.id ?? res.release.id } });
     },
   });
   if (!d.can_void) return null;

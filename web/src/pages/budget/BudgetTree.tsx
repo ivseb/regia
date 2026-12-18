@@ -51,7 +51,7 @@ export function BudgetTreePage({ period }: { period?: string }) {
           <p className="m-0 max-w-[70ch] text-muted">
             {t("budget.tree.noPeriods")}{" "}
             {finance && (
-              <Link to="/finanza" className="text-accent underline">
+              <Link to="/finance" className="text-accent underline">
                 {t("budget.tree.toFinance")}
               </Link>
             )}
@@ -203,7 +203,7 @@ function PeriodBody({ period, cur, finance }: { period: BudgetPeriod; cur: strin
           </button>
         )}
         {finance && period.status === "closed" && <UndoClose period={period} />}
-        <Link to="/finanza" search={{ tab: "struttura" }} className="ml-auto text-[12.5px] text-accent underline">
+        <Link to="/finance" search={{ tab: "struttura" }} className="ml-auto text-[12.5px] text-accent underline">
           {t("budget.tree.settings")}
         </Link>
       </div>

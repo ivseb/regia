@@ -94,7 +94,7 @@ export function DocumentPlanTab({ refKey }: { refKey: string }) {
             <span className="flex min-w-48 flex-1 flex-col">
               <span className="font-semibold">
                 {x.page_key ? (
-                  <Link to="/documenti/$key" params={{ key: x.page_key }} className="text-accent underline">
+                  <Link to="/documents/$key" params={{ key: x.page_key }} className="text-accent underline">
                     {x.name}
                   </Link>
                 ) : (
@@ -157,7 +157,7 @@ export function DocumentPlanTab({ refKey }: { refKey: string }) {
             )}
             {x.page_key && (x.page_version >= 2 || x.approved_version != null) && (
               <Link
-                to="/documenti/stampa/$key"
+                to="/documents/print/$key"
                 params={{ key: x.page_key }}
                 className="text-[12.5px] text-accent underline"
               >
@@ -169,7 +169,7 @@ export function DocumentPlanTab({ refKey }: { refKey: string }) {
       </ul>
       <div className="flex flex-wrap gap-3">
         {v.has_rows && (
-          <Link to="/progetti/$key/fascicolo" params={{ key: refKey }} className="btn touch-44 no-underline">
+          <Link to="/projects/$key/dossier" params={{ key: refKey }} className="btn touch-44 no-underline">
             {t("docplan.scheda.dossier")}
           </Link>
         )}

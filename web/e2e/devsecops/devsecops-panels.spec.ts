@@ -38,7 +38,7 @@ test("da «Da decidere» al pannello giusto, e il percorso dell'applicazione", a
   await expect(page.getByRole("heading", { name: "Team Canali" })).toBeVisible();
   await expect(page.getByTestId("decisione").first()).toBeVisible();
 
-  await page.goto("/devsecops/sviluppo");
+  await page.goto("/devsecops/development");
   await page.getByTestId("tabella-rami").getByRole("link", { name: "web-spedizioni" }).first().click();
   await expect(page.getByTestId("percorso-applicazione")).toBeVisible();
   // In cima che cosa gira, con la sicurezza di oggi; poi ogni ramo con dove gira.
@@ -52,7 +52,7 @@ test("da «Da decidere» al pannello giusto, e il percorso dell'applicazione", a
 
 test("Cruscotto: i numeri, i grafici e i filtri con un clic, che restano nell'indirizzo", async ({ page }) => {
   await login(page, "admin", "esempio");
-  await page.goto("/devsecops/cruscotto");
+  await page.goto("/devsecops/dashboard");
   const righe = page.locator('[data-testid^="stato-"]');
   await expect(page.getByTestId("andamento-critical")).toBeVisible();
   await expect(page.getByTestId("numero-critiche")).toContainText("in più di una settimana fa");
@@ -72,7 +72,7 @@ test("Cruscotto: i numeri, i grafici e i filtri con un clic, che restano nell'in
   await page.reload();
   await expect(page.getByTestId("stato-web-spedizioni-preproduzione")).toBeVisible();
   // I rilasci si raggruppano per change, anche con più servizi.
-  await page.goto("/devsecops/cruscotto?giorni=90");
+  await page.goto("/devsecops/dashboard?giorni=90");
   await expect(page.getByTestId("rilasci").getByTestId("uscita").filter({ hasText: "CHG-2164" })).toContainText(
     "api-spedizioni",
   );
@@ -80,17 +80,17 @@ test("Cruscotto: i numeri, i grafici e i filtri con un clic, che restano nell'in
 
 test("la scheda di un asset apre il cruscotto già filtrato", async ({ page }) => {
   await login(page, "admin", "esempio");
-  await page.goto("/devsecops/cruscotto?per=asset");
+  await page.goto("/devsecops/dashboard?per=asset");
   await expect(page.getByTestId("griglia")).toContainText("Consegnare un pacco");
   await page.goto("/e/AST-1?scheda=produzione");
   await page.getByTestId("vai-cruscotto").click();
-  await expect(page).toHaveURL(/cruscotto\?asset=AST-1/);
+  await expect(page).toHaveURL(/dashboard\?asset=AST-1/);
   await expect(page.getByTestId("togli-filtri")).toBeVisible();
 });
 
 test("Sviluppo: i rami con la pull request, il robot, le differenze di vulnerabilità e i filtri", async ({ page }) => {
   await login(page, "admin", "esempio");
-  await page.goto("/devsecops/sviluppo");
+  await page.goto("/devsecops/development");
   const robot = page.getByTestId("ramo-renovate/vite-8");
   await expect(robot).toContainText("#");
   await expect(robot).toContainText("aperta da un robot");
@@ -98,7 +98,7 @@ test("Sviluppo: i rami con la pull request, il robot, le differenze di vulnerabi
   const prima = await page.locator('[data-testid^="ramo-"]').count();
   await page.getByTestId("mostra-fermi").click();
   expect(await page.locator('[data-testid^="ramo-"]').count()).toBeGreaterThan(prima);
-  await page.goto("/devsecops/sviluppo?chi=persone");
+  await page.goto("/devsecops/development?chi=persone");
   await expect(page.locator('[data-testid^="ramo-"]').first()).toBeVisible();
   await expect(robot).toHaveCount(0);
   await page.getByTestId("sviluppo-vista").getByRole("button", { name: "Aggiornamenti e immagini" }).click();
@@ -108,7 +108,7 @@ test("Sviluppo: i rami con la pull request, il robot, le differenze di vulnerabi
 
 test("Rilasci: che cosa manca, la change provvisoria, le certificazioni fatte", async ({ page }) => {
   await login(page, "admin", "esempio");
-  await page.goto("/rilasci");
+  await page.goto("/releases");
   const provvisorio = page.getByTestId("rilascio").filter({ hasText: "provvisori" }).first();
   await expect(provvisorio).toBeVisible();
   if ((await provvisorio.getAttribute("open")) === null) await provvisorio.locator("summary").first().click();
@@ -124,7 +124,7 @@ test("Rilasci: che cosa manca, la change provvisoria, le certificazioni fatte", 
 
 test("Ambienti e Vulnerabilità: prima chi ha qualcosa, il resto a richiesta", async ({ page }) => {
   await login(page, "admin", "esempio");
-  await page.goto("/devsecops/ambienti");
+  await page.goto("/devsecops/environments");
   await expect(page.getByTestId("matrice-ambienti")).toBeVisible();
   const righe = page.locator('[data-testid^="riga-"]');
   const prima = await righe.count();
@@ -133,7 +133,7 @@ test("Ambienti e Vulnerabilità: prima chi ha qualcosa, il resto a richiesta", a
   await page.getByTestId("ambienti-tipo").getByRole("button", { name: "Tutti" }).click();
   await expect(page.getByTestId("ambienti-temporanei")).toBeVisible();
 
-  await page.goto("/devsecops/vulnerabilita");
+  await page.goto("/devsecops/vulnerabilities");
   await expect(page.getByTestId("interventi-todo").getByTestId("intervento").first()).toBeVisible();
   // Già corretta: si dice dove gira la versione nuova, non la vecchia.
   await expect(page.getByTestId("interventi-ready").getByRole("row").filter({ hasText: "2026.11.2" })).toContainText(
@@ -146,27 +146,27 @@ test("Ambienti e Vulnerabilità: prima chi ha qualcosa, il resto a richiesta", a
 
 test("un'azione chiesta da un pannello parte e si ritrova tra le azioni chieste", async ({ page }) => {
   await login(page, "admin", "esempio");
-  await page.goto("/devsecops/sviluppo");
+  await page.goto("/devsecops/development");
   await page.getByTestId("ramo-renovate/vite-8").getByTestId("azione-merge_update").click();
   const dialogo = page.getByRole("dialog");
   await dialogo.getByTestId("azione-conferma").click();
   await expect(page.getByText(/OP-\d+/).first()).toBeVisible();
-  await page.goto("/devsecops/vulnerabilita?vista=operazioni");
+  await page.goto("/devsecops/vulnerabilities?vista=operazioni");
   await expect(page.getByText(/OP-\d+/).first()).toBeVisible();
 });
 
 const PAGINE = [
   "/devsecops",
   "/devsecops/pipeline",
-  "/devsecops/cruscotto",
-  "/devsecops/cruscotto?per=asset&env=tutti&giorni=90",
-  "/devsecops/applicazioni/ARC-1",
-  "/devsecops/sviluppo",
-  "/devsecops/sviluppo?vista=aggiornamenti",
-  "/rilasci",
-  "/devsecops/ambienti?tipo=tutti",
-  "/devsecops/vulnerabilita",
-  "/configurazione/collegamenti",
+  "/devsecops/dashboard",
+  "/devsecops/dashboard?per=asset&env=tutti&giorni=90",
+  "/devsecops/applications/ARC-1",
+  "/devsecops/development",
+  "/devsecops/development?vista=aggiornamenti",
+  "/releases",
+  "/devsecops/environments?tipo=tutti",
+  "/devsecops/vulnerabilities",
+  "/settings/links",
 ];
 for (const width of [1440, 375]) {
   test(`i pannelli a ${width} px: niente scorrimento di lato, niente errori di accessibilità`, async ({ page }) => {
@@ -189,11 +189,11 @@ for (const width of [1440, 375]) {
 test("gli indirizzi di prima portano alle pagine nuove", async ({ page }) => {
   await login(page, "admin", "esempio");
   for (const [prima, dopo] of [
-    ["/devsecops/applicazioni", /\/devsecops\/ambienti$/],
-    ["/devsecops/installazioni", /\/devsecops\/ambienti\?vista=installazioni/],
-    ["/devsecops/aderenza", /\/configurazione\/devsecops\/politica\?tab=aderenza/],
-    ["/devsecops/vulnerabilita?vista=ambienti", /\/devsecops\/ambienti$/],
-    ["/devsecops/vulnerabilita?vista=aggiornamenti", /\/devsecops\/sviluppo\?vista=aggiornamenti/],
+    ["/devsecops/applications", /\/devsecops\/environments$/],
+    ["/devsecops/installazioni", /\/devsecops\/environments\?vista=installazioni/],
+    ["/devsecops/aderenza", /\/settings\/devsecops\/policy\?tab=aderenza/],
+    ["/devsecops/vulnerabilities?vista=ambienti", /\/devsecops\/environments$/],
+    ["/devsecops/vulnerabilities?vista=aggiornamenti", /\/devsecops\/development\?vista=aggiornamenti/],
   ] as const) {
     await page.goto(prima);
     await expect(page).toHaveURL(dopo);
@@ -215,16 +215,16 @@ test("presidio operativo, ricerca e cronologia del servizio", async ({ page }) =
   await panel.getByRole("button", { name: "Cronologia e controlli" }).first().click();
   await expect(panel.getByTestId("pipeline-history")).toBeVisible();
   await expectNoHorizontalScroll(page);
-  await page.goto("/devsecops/vulnerabilita");
+  await page.goto("/devsecops/vulnerabilities");
   await page
     .getByTestId("exposure")
     .getByRole("button", { name: /Tutte le esposizioni/ })
     .click();
   await expect(page.getByTestId("exposure-list")).toBeVisible();
-  await page.goto("/devsecops/vulnerabilita/prepara");
+  await page.goto("/devsecops/vulnerabilities/prepare");
   const goal = page.getByTestId("adoption-goal");
   await goal.getByRole("button", { name: "Ricevere scansioni" }).click();
   await expect(goal).toContainText("senza accesso al repository");
-  await page.goto("/devsecops/metriche");
+  await page.goto("/devsecops/metrics");
   await expect(page.getByTestId("delivery-summary")).toContainText("rework_for");
 });

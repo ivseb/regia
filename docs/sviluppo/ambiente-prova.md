@@ -1,6 +1,6 @@
 # Ambiente di prova e promuovi (ondata 3, configurazione §5)
 
-Pagina `/configurazione/prova` («Ambiente di prova», solo `tenant.admin`) e barra «Ambiente di prova» nel tenant di prova. Codice: `internal/api/prova*.go`, `web/src/pages/Sandbox.tsx`, `web/src/pages/SandboxBar.tsx`, `web/src/sandboxApi.ts`, migrazione `0065_ambiente_prova.sql`.
+Pagina `/settings/sandbox` («Ambiente di prova», solo `tenant.admin`) e barra «Ambiente di prova» nel tenant di prova. Codice: `internal/api/prova*.go`, `web/src/pages/Sandbox.tsx`, `web/src/pages/SandboxBar.tsx`, `web/src/sandboxApi.ts`, migrazione `0065_ambiente_prova.sql`.
 
 ## Modello
 La prova è un **tenant vero**, `<slug>-prova`, creato con `tenant.Create` sullo stesso account dell'amministratore (compare nel menu delle organizzazioni). Niente secondo database. `sandbox_links` ha una riga in ciascun tenant (la RLS vede solo la propria): nel principale `role = 'principale'`, nella prova `role = 'prova'`; `sandbox_promotions` è lo storico, nel principale. Ogni lettura e scrittura si fa dopo `set_config('app.tenant_id', …)` sul tenant giusto, dentro una sola transazione: la RLS vale sempre.
@@ -15,7 +15,7 @@ Con «campione» si copiano fino a 6 elementi per tipo, solo dei tipi senza este
 ## Confronto e promozione
 `snapshot` legge sei tipi di oggetto (campi con opzioni, tipi con i loro campi, processi, gate, organi, cataloghi) e ne fa un'impronta. Alla creazione e dopo ogni promozione la **baseline** (impronte, in `sandbox_links.baseline` della prova) ricorda lo stato di partenza: si propone ciò che la prova ha cambiato rispetto a lei. Se anche il principale è cambiato dopo la copia l'oggetto è «conflitto» (non preselezionato). Ogni voce è aggiunta, modificata o tolta (i tolti diventano archiviati) con «Cosa cambia»; per i processi si confrontano fasi, passaggi, gate e regole.
 
-`POST /api/v1/prova/promuovi` rilegge il confronto, applica nell'ordine campi → tipi → processi → gate → organi → cataloghi, tutto in una transazione (se un oggetto non è valido nel principale non cambia niente). I processi passano da `Export` della prova e `Import(publish)` del principale: nuova versione pubblicata, le richieste già avviate restano sulla loro e si migrano come al solito. Audit `sandbox.promote` in entrambi i tenant, riga di storico nel principale.
+`POST /api/v1/sandbox/promote` rilegge il confronto, applica nell'ordine campi → tipi → processi → gate → organi → cataloghi, tutto in una transazione (se un oggetto non è valido nel principale non cambia niente). I processi passano da `Export` della prova e `Import(publish)` del principale: nuova versione pubblicata, le richieste già avviate restano sulla loro e si migrano come al solito. Audit `sandbox.promote` in entrambi i tenant, riga di storico nel principale.
 
 «Ricrea la prova» svuota la prova (elementi e configurazione) e la ricopia dal principale.
 

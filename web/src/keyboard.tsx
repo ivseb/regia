@@ -73,7 +73,7 @@ function Kbd({ children }: { children: string }) {
 
 export function ShortcutsPanel({ onClose, allowed }: { onClose: () => void; allowed: ReadonlySet<string> }) {
   const t = useT();
-  const go = GO_KEYS.filter((g) => allowed.has(g.to) || (g.to === "/tempo" && allowed.has("/tempo/report")));
+  const go = GO_KEYS.filter((g) => allowed.has(g.to) || (g.to === "/time" && allowed.has("/time/report")));
   return (
     <Dialog title={t("keyboard.help.title")} onClose={onClose} wide>
       {/* Per chi è nuovo: la visita guidata e la pagina che spiega come si collegano le cose. */}
@@ -153,9 +153,9 @@ export function ShortcutsPanel({ onClose, allowed }: { onClose: () => void; allo
 function defaultKind(path: string, kinds: CreateKind[]): CreateKind | undefined {
   const pick = (k: CreateKind) => (kinds.includes(k) ? k : undefined);
   if (path.startsWith("/delivery")) return pick("story");
-  if (path.startsWith("/documenti")) return pick("document");
-  if (path.startsWith("/rischi")) return pick("risk") ?? pick("risk_report");
-  if (path.startsWith("/architettura")) return pick("application");
+  if (path.startsWith("/documents")) return pick("document");
+  if (path.startsWith("/risks")) return pick("risk") ?? pick("risk_report");
+  if (path.startsWith("/architecture")) return pick("application");
   if (path.startsWith("/test")) return pick("test_case");
   return pick("request") ?? kinds[0];
 }
@@ -281,7 +281,7 @@ export function CreateDialog({
       notify(t("keyboard.created", { key: r.key }));
       onClose();
       if (r.document)
-        navigate({ to: "/documenti/$key", params: { key: r.key }, search: { vista: "modifica" } as never });
+        navigate({ to: "/documents/$key", params: { key: r.key }, search: { vista: "modifica" } as never });
       else navigate({ to: "/e/$key", params: { key: r.key } });
     },
   });
@@ -322,7 +322,7 @@ export function CreateDialog({
                   className="btn btn-primary"
                   onClick={() => {
                     onClose();
-                    navigate({ to: "/rischi", search: { tab: "rischi", segnala: true } as never });
+                    navigate({ to: "/risks", search: { tab: "rischi", segnala: true } as never });
                   }}
                 >
                   {t("keyboard.createKinds.segnala.apri")}

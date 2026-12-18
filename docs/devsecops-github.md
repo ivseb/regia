@@ -2,7 +2,7 @@
 
 Regia legge da GitHub quello che le pipeline producono già (repository, Release con i loro allegati, deploy, esiti dei controlli, pull request dei robot delle dipendenze) e lo collega alle applicazioni del catalogo. **Di norma non scrive su GitHub** e non esegue pipeline. Le eccezioni sono facoltative e da attivare a parte: le pull request di Regia (adozione guidata del §8 e configurazione di Renovate del §9: un branch nuovo, mai il branch principale) e l'avvio nel CI delle azioni consentite, fuori produzione (§9). Il disegno è in [replica/devsecops.md](../replica/devsecops.md) §2 e §4.
 
-Dove: **Configurazione → GitHub** (pagina `/configurazione/integrazioni/github`, schede Integrazioni, Repository, Profili di pipeline, Sincronizzazioni; serve il permesso «Amministrare l'organizzazione»).
+Dove: **Configurazione → GitHub** (pagina `/settings/integrations/github`, schede Integrazioni, Repository, Profili di pipeline, Sincronizzazioni; serve il permesso «Amministrare l'organizzazione»).
 
 In breve: su GitHub si crea e si installa una GitHub App (§1–2, con un clic da Regia); in Regia si prova la connessione e si associano i repository (§3); si verifica come al §10; gli errori tipici sono al §11.
 

@@ -267,7 +267,7 @@ func TestOIDCLogin(t *testing.T) {
 	t.Run("flusso completo con account esistente", func(t *testing.T) {
 		idp.next(map[string]any{"sub": sub, "email": strings.ToUpper(email), "email_verified": true})
 		c := browser()
-		if loc := ssoLogin(t, c, app, "/richieste?q=aperte", nil); loc != "/richieste?q=aperte" {
+		if loc := ssoLogin(t, c, app, "/requests?q=aperte", nil); loc != "/requests?q=aperte" {
 			t.Fatalf("redirect finale: %q", loc)
 		}
 		if s := status(t, c, app.URL+"/api/v1/me"); s != http.StatusOK {

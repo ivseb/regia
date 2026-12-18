@@ -79,7 +79,7 @@ test("disaccordo sull'esito: sale al responsabile del team, che cambia l'esito",
 
   // Chi l'ha chiesta non è d'accordo: lo dice, con il perché.
   await login(page, "dm");
-  await page.goto(`/valutazioni/${rk}`);
+  await page.goto(`/assessments/${rk}`);
   const box = page.getByTestId("disaccordo");
   await box.getByTestId("disaccordo-apri").click();
   await expect(box.getByTestId("disaccordo-invia")).toBeDisabled();
@@ -95,7 +95,7 @@ test("disaccordo sull'esito: sale al responsabile del team, che cambia l'esito",
 
   // Il responsabile lo trova in «Da fare» e decide.
   await login(page, "lead");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   const riga = page
     .locator("div")
@@ -104,7 +104,7 @@ test("disaccordo sull'esito: sale al responsabile del team, che cambia l'esito",
     .last();
   await expect(riga).toContainText("Disaccordo da decidere");
   await riga.getByRole("link", { name: "Decidi" }).click();
-  await expect(page).toHaveURL(new RegExp(`/valutazioni/${rk}`));
+  await expect(page).toHaveURL(new RegExp(`/assessments/${rk}`));
   const decisione = page.getByTestId("disaccordo-decisione");
   await expect(decisione.getByTestId("disaccordo-decidi")).toHaveText("Conferma l'esito");
   await expect(decisione.getByTestId("disaccordo-decidi")).toBeDisabled();
@@ -126,7 +126,7 @@ test("disaccordo sull'esito: sale al responsabile del team, che cambia l'esito",
 
   // Deciso: chi l'ha chiesta legge la decisione e non può riaprire il disaccordo.
   await login(page, "dm");
-  await page.goto(`/valutazioni/${rk}`);
+  await page.goto(`/assessments/${rk}`);
   await expect(page.getByTestId("disaccordo-stato")).toContainText("Esito cambiato");
   await expect(page.getByTestId("disaccordo-apri")).toHaveCount(0);
   for (const r of [admin, dm, esamina, capo]) await r.dispose();

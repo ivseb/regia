@@ -45,7 +45,7 @@ export function InProduction({ refKey }: { refKey: string }) {
               <span className="block text-[12px] text-muted">
                 {i.production?.in_production && i.production.at ? (
                   i.production.release_id ? (
-                    <Link to="/rilasci/$id" params={{ id: i.production.release_id }}>
+                    <Link to="/releases/$id" params={{ id: i.production.release_id }}>
                       {t("releases.prod.dal", {
                         data: date(i.production.at),
                         servizio: i.production.service,

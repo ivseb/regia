@@ -1246,7 +1246,7 @@ function WindowFields({
         )}
         <span className="text-[12px] text-muted">
           {t("gate.window.sharedBlackouts")}{" "}
-          <Link to="/change/calendario" className="text-accent underline">
+          <Link to="/change/calendar" className="text-accent underline">
             {t("gate.window.openCalendar")}
           </Link>
         </span>
@@ -1441,7 +1441,7 @@ function EvidenceMap({ cfg }: { cfg: GateConfig }) {
         <p className="m-0 border-l-2 border-rule pl-3">
           <Trans
             k="settings.gate.noControlsYet"
-            slots={{ link: <Link to="/conformita">{t("settings.gate.crealiInConformita")}</Link> }}
+            slots={{ link: <Link to="/compliance">{t("settings.gate.crealiInConformita")}</Link> }}
           />
         </p>
       )}

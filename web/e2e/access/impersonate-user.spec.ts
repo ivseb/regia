@@ -69,7 +69,7 @@ test("l'amministratore simula una persona, cambia persona e torna se stesso", as
     .getByTestId("simula-entra")
     .click();
   await expect(page.getByTestId("simula-barra")).toContainText("Luca Neri");
-  await expect(page).toHaveURL(/\/portale/);
+  await expect(page).toHaveURL(/\/portal/);
   await page.screenshot({ path: `${SHOTS}/portale-1400.png` });
 
   // Torna se stesso: amministratore come prima.
@@ -84,10 +84,10 @@ test("l'amministratore simula una persona, cambia persona e torna se stesso", as
   ).json();
   expect(avvii.items.length).toBeGreaterThan(0);
   expect(avvii.items[0].actor_member_id).toBe(me.impersonated_by.member_id);
-  await page.goto("/configurazione/audit?entity_id=" + me.active_tenant.member_id);
+  await page.goto("/settings/audit?entity_id=" + me.active_tenant.member_id);
   await expect(page.getByText("Simulazione di un utente avviata").first()).toBeVisible();
   // La delega è di Giulia Sala, con la nota di chi la simulava.
-  await page.goto("/configurazione/audit?entity_id=" + delega);
+  await page.goto("/settings/audit?entity_id=" + delega);
   await expect(page.getByTestId("audit-simulata-da").first()).toHaveText("simulata da Admin Demo");
   await page.screenshot({ path: `${SHOTS}/audit-1400.png` });
   await page.request.delete("/api/v1/members/" + me.active_tenant.member_id + "/delegations/" + delega);
@@ -103,7 +103,7 @@ test("chi non amministra non ha il comando e non può simulare", async ({ page }
 
 test("da Persone e accessi si apre la scelta già sulla persona", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/configurazione/persone");
+  await page.goto("/settings/people");
   await page.getByPlaceholder("Cerca per nome o email").fill("Irene Fabbri");
   await page.getByText("Irene Fabbri").first().click();
   await page.getByTestId("simula-da-persona").click();
@@ -175,7 +175,7 @@ test("accesso a un oggetto da configurazione e dalla persona", async ({ page }) 
   await login(page, "admin");
   const items = (await (await page.request.get("/api/v1/elements?q=tipo:business_request")).json()).items;
   const key = items.find((e: { key: string }) => !!e.key).key as string;
-  await page.goto("/configurazione");
+  await page.goto("/settings");
   const links = page.getByTestId("config-accessi");
   await expect(links.getByRole("link")).toHaveCount(5);
   await links.getByRole("link", { name: "Accesso a un oggetto" }).click();
@@ -189,7 +189,7 @@ test("accesso a un oggetto da configurazione e dalla persona", async ({ page }) 
   await expect(channels).toContainText("Scaricare l’ultimo allegato");
   await panel.scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${SHOTS}/accessi-oggetto-1400.png` });
-  await page.goto("/configurazione/persone");
+  await page.goto("/settings/people");
   await page.getByPlaceholder("Cerca per nome o email").fill("Irene Fabbri");
   await page.getByText("Irene Fabbri").first().click();
   await panel.getByTestId("object-access-ref").fill(key);
@@ -209,7 +209,7 @@ test("anteprima di ingresso in un gruppo locale senza cambiare la persona", asyn
     const roles = await call(page.request, "GET", "/api/v1/admin/roles");
     const role = roles.items.find((r: { key: string }) => r.key === "finance");
     grant = (await call(page.request, "POST", `/api/v1/admin/roles/${role.id}/assignments`, { group_id: group.id })).id;
-    await page.goto("/configurazione/persone?tab=identita");
+    await page.goto("/settings/people?tab=identita");
     const panel = page.getByTestId("idp-preview");
     const query = page.waitForResponse(
       (response) =>

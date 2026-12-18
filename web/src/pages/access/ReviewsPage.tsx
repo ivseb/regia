@@ -72,7 +72,7 @@ function CampaignsTab() {
             >
               <span className="min-w-0">
                 <Link
-                  to="/configurazione/revisioni-accessi/$number"
+                  to="/settings/access-reviews/$number"
                   params={{ number: String(c.number) }}
                   className="font-medium text-fg no-underline hover:underline"
                 >
@@ -147,7 +147,7 @@ function NewCampaign({ onCancel }: { onCancel: () => void }) {
       };
       return accessApi.create(input);
     },
-    onSuccess: (c) => nav({ to: "/configurazione/revisioni-accessi/$number", params: { number: String(c.number) } }),
+    onSuccess: (c) => nav({ to: "/settings/access-reviews/$number", params: { number: String(c.number) } }),
   });
   const withAccounts = (apps.data?.items ?? []).filter((a) => a.accounts > 0);
   return (
@@ -336,7 +336,7 @@ function ApplicationsTab() {
             >
               <span className="min-w-0">
                 <Link
-                  to="/configurazione/revisioni-accessi/applicazioni/$app"
+                  to="/settings/access-reviews/applications/$app"
                   params={{ app: a.key }}
                   className="font-medium text-fg no-underline hover:underline"
                 >
@@ -391,7 +391,7 @@ function ExpiringTab() {
             <span className="min-w-0">
               {x.member_id ? (
                 <Link
-                  to="/configurazione/persone"
+                  to="/settings/people"
                   search={{ tab: "membri", sel: x.member_id }}
                   className="font-medium text-fg no-underline hover:underline"
                 >

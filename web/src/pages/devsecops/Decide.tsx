@@ -149,25 +149,25 @@ export function VaiAlPannello({
   switch (d.panel) {
     case "sviluppo":
       return (
-        <Link to="/devsecops/sviluppo" search={{ app }} className={cls}>
+        <Link to="/devsecops/development" search={{ app }} className={cls}>
           {tr("panels.vai.sviluppo")}
         </Link>
       );
     case "rilasci":
       return (
-        <Link to="/rilasci" search={{ rilascio: d.release || undefined }} className={cls}>
+        <Link to="/releases" search={{ rilascio: d.release || undefined }} className={cls}>
           {tr("panels.vai.rilasci")}
         </Link>
       );
     case "ambienti":
       return (
-        <Link to="/devsecops/ambienti" search={{ app }} className={cls}>
+        <Link to="/devsecops/environments" search={{ app }} className={cls}>
           {tr("panels.vai.ambienti")}
         </Link>
       );
     default:
       return (
-        <Link to="/devsecops/vulnerabilita" search={{ app }} className={cls}>
+        <Link to="/devsecops/vulnerabilities" search={{ app }} className={cls}>
           {tr("panels.vai.vulnerabilita")}
         </Link>
       );
@@ -258,7 +258,7 @@ export function DeciderePage() {
               {d.total === 0 && !mine && (
                 <>
                   {" "}
-                  <Link to="/configurazione/collegamenti">{tr("panels.come_si_collega")}</Link>
+                  <Link to="/settings/links">{tr("panels.come_si_collega")}</Link>
                 </>
               )}
             </p>

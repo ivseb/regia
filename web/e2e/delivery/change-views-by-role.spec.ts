@@ -39,7 +39,7 @@ test("la stessa change vista da chi chiede, chi decide e l’amministratore", as
   const step = data.approvals[0].steps[0];
   await expect(step.approver).toContain("Paolo Riva");
   expect(step.can_decide).toBe(true);
-  const registry = "/change/calendario?vista=registro";
+  const registry = "/change/calendar?vista=registro";
   await page.goto(registry + "&filtro=miei&q=" + c.key);
   const mine = page.getByTestId("change-register");
   await expect(mine).toContainText("creato da un collega");
@@ -109,7 +109,7 @@ test("sul telefono si raggiungono il registro, la coda e il CAB con comandi di a
     const side = await control.evaluate((el: HTMLElement) => Math.min(el.offsetWidth, el.offsetHeight));
     expect(side).toBeGreaterThanOrEqual(44);
   };
-  for (const url of ["/rilasci", "/change/calendario"]) {
+  for (const url of ["/releases", "/change/calendar"]) {
     await page.goto(url);
     const guide = page.getByTestId("delivery-guide");
     await touch(guide.getByRole("link", { name: "Registro change" }));

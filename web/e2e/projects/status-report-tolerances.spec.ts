@@ -72,7 +72,7 @@ test("tolleranze del progetto dall'interfaccia; un work package aggiunto dopo la
   await call(req, "POST", `/api/v1/projects/${p.key}/baselines`, { note: "e2e" });
 
   await login(page, "admin");
-  await page.goto(`/progetti/${p.key}/piano`);
+  await page.goto(`/projects/${p.key}/plan`);
   const tol = page.getByTestId("tolleranze-progetto");
   await expect(tol).toContainText("tolleranze dell'organizzazione");
   await tol.getByRole("button", { name: "Cambia le tolleranze del progetto" }).click();

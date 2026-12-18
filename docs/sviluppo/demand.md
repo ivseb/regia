@@ -152,7 +152,7 @@ Configurazione → Valutazioni → Modelli (`web/src/pages/questionnaireEditor/`
   - `GET /api/v1/groups`: gruppi (per i campi di tipo gruppo).
 - **Gate implicito:** i passaggi verso una fase in cui un campo visibile è obbligatorio rispondono 422 con «per passare a «Fase» compila: …»; `transitions[].blocked` lo riporta.
 - **Ruolo** «Amministratore dei campi» (`fields_admin`): `element.read` e `fields.admin`.
-- **Pagine:** `/configurazione/campi`, `/e/{chiave}` (alias `/richieste/{chiave}`, `?scheda=dettagli|analisi|valutazioni|piano|approvazioni|allegati`).
+- **Pagine:** `/settings/fields`, `/e/{chiave}` (alias `/requests/{chiave}`, `?scheda=dettagli|analisi|valutazioni|piano|approvazioni|allegati`).
 - **Dati di esempio:** `scripts/dev-demo-fields.sh [url]`, richiamato da `dev-demo-data.sh`.
 
 ## Status report, cruscotto e portale (sdlc.md §10, passi 13 e 14)
@@ -166,5 +166,5 @@ Configurazione → Valutazioni → Modelli (`web/src/pages/questionnaireEditor/`
 - **Campi di query nuovi:** `unita`, `driver`, `obbligatoria: sì`, `budget_approvato: presente`, `con_costi: presente`, `semaforo: rosso`, `prossimo_report: <oggi`, `valutatore: Sicurezza`, `scadenza_sla: <oggi`.
 - **Notifiche:** tipo `report` (promemoria al PM con `event` `due`/`overdue`, invio con `submitted`).
 - **Job:** `regia serve` controlla ogni ora periodicità e promemoria (`report.RunReminders`).
-- **Pagine:** scheda «Stato» in `/e/{chiave}`, `/cruscotto`, `/portale`, `/portale/nuova`, `/portale/richieste/{chiave}`, `/configurazione/avanzamento`. I membri `requester` vedono solo il guscio del portale.
+- **Pagine:** scheda «Stato» in `/e/{chiave}`, `/dashboard`, `/portal`, `/portal/new`, `/portal/requests/{chiave}`, `/settings/progress`. I membri `requester` vedono solo il guscio del portale.
 - **Dati di esempio:** `scripts/dev-demo-report.sh [url]`, richiamato da `dev-demo-data.sh`.

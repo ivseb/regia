@@ -232,9 +232,9 @@ function TodoAction({
   const text = lookup(`path.richiesta.act.${d.kind}`);
   if (!text) return null;
   const cls = `btn touch-44 ${primary ? "btn-primary" : d.mine ? "" : "btn-quiet"}`;
-  if (d.link?.startsWith("/valutazioni/") && d.key) {
+  if (d.link?.startsWith("/assessments/") && d.key) {
     return (
-      <Link to="/valutazioni/$key" params={{ key: d.key }} className={`${cls} no-underline`}>
+      <Link to="/assessments/$key" params={{ key: d.key }} className={`${cls} no-underline`}>
         {text}
       </Link>
     );
@@ -303,7 +303,7 @@ function Involved({ p, onTab }: { p: PercorsoData; onTab: (t: TabKey) => void })
             {p.reviews.map((r) => (
               <li key={r.key} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px]">
                 <Link
-                  to="/valutazioni/$key"
+                  to="/assessments/$key"
                   params={{ key: r.key }}
                   className="font-mono text-[12px] text-accent no-underline hover:underline"
                 >

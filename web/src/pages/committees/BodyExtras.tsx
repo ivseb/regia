@@ -88,7 +88,7 @@ export function DoveInterviene({ body }: { body: GovBody }) {
         <p className="m-0 text-[12.5px]">{t("bodies.dove.inAttesa", { count: u.open_steps })}</p>
       )}
       <p className="m-0 text-[12.5px]">
-        <Link to="/configurazione/chi-approva" className="text-accent underline" data-testid="organo-aggiungi-cancello">
+        <Link to="/settings/who-approves" className="text-accent underline" data-testid="organo-aggiungi-cancello">
           {t("bodies.dove.aggiungi")}
         </Link>
       </p>
@@ -290,7 +290,7 @@ export function ArchiviaOrgano({ body }: { body: GovBody }) {
                   <li key={p.policy_id}>{p.name}</li>
                 ))}
               </ul>
-              <Link to="/configurazione/chi-approva" className="text-accent underline">
+              <Link to="/settings/who-approves" className="text-accent underline">
                 {t("bodies.archivia.vaiRegole")}
               </Link>
             </div>

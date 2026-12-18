@@ -210,7 +210,7 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
         },
       });
     },
-    onSuccess: (d) => nav({ to: "/architettura/diagrammi/$id", params: { id: d.id } }),
+    onSuccess: (d) => nav({ to: "/architecture/diagrams/$id", params: { id: d.id } }),
   });
 
   return (
@@ -415,7 +415,7 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
             {edgeKinds.length === 0
               ? t("ea.order.mappa.nessunCollegamento")
               : t("ea.order.mappa.unTipo", { type: typeOf.get(edgeKinds[0])?.outward_name ?? edgeKinds[0] })}{" "}
-            <Link to="/architettura/dipendenze" className="text-accent underline">
+            <Link to="/architecture/dipendenze" className="text-accent underline">
               {t("ea.order.mappa.vaiDipendenze")}
             </Link>
           </p>

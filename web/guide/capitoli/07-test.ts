@@ -242,7 +242,7 @@ film(F, async (s) => {
     },
     async () => {
       await s.page.goto(
-        `/test/cicli?stato=all&app=${mobile.id}&versione=3.2.0&change=${encodeURIComponent(change)}&tipo=accettazione`,
+        `/test/cycles?stato=all&app=${mobile.id}&versione=3.2.0&change=${encodeURIComponent(change)}&tipo=accettazione`,
       );
       await s.spot(s.page.getByTestId("release-test-scope"));
     },
@@ -362,7 +362,7 @@ film(F, async (s) => {
       it: "Di nuovo nel ciclo: un caso superato, uno fallito, uno da eseguire, e il bug è nell'elenco.",
     },
     async () => {
-      await s.page.goto(`/test/cicli/${cycle.id}`);
+      await s.page.goto(`/test/cycles/${cycle.id}`);
       await s.settle();
       await s.page
         .getByRole("heading", { name: s.t("Defects found", "Difetti trovati") })
@@ -395,7 +395,7 @@ film(F, async (s) => {
       it: "Ruoli, tipi di caso e regole del gate sono di questa organizzazione: si cambiano in Configurazione.",
     },
     async () => {
-      await s.page.goto("/configurazione/test");
+      await s.page.goto("/settings/test");
       await s.settle();
       await s.page
         .getByText(s.t("Space for new automated cases", "Spazio dei casi automatici nuovi"))

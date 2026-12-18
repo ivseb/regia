@@ -343,7 +343,7 @@ export function Voce({ b }: { b: Booking }) {
     <li className="flex flex-col gap-1.5 border-b border-hair py-3" data-testid="prenotazione">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="text-[15px] font-semibold">{b.body}</span>
-        <Link to="/governance/sedute/$id" params={{ id: b.meeting_id }} className="text-[13px] text-accent underline">
+        <Link to="/governance/meetings/$id" params={{ id: b.meeting_id }} className="text-[13px] text-accent underline">
           <span className="first-letter:uppercase">
             {slotWhen({ scheduled_at: b.scheduled_at, duration_minutes: null })}
           </span>

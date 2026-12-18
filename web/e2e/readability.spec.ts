@@ -17,10 +17,10 @@ const risoluzioni = [
   [350, 700],
 ];
 const viste = [
-  "/configurazione/avvio?tab=guida",
-  "/change/calendario?vista=registro",
-  "/change/calendario?vista=registro&filtro=decisioni",
-  "/rilasci?vista=pianificazione",
+  "/settings/setup?tab=guida",
+  "/change/calendar?vista=registro",
+  "/change/calendar?vista=registro&filtro=decisioni",
+  "/releases?vista=pianificazione",
   "/e/PRJ-1",
   "/e/PRJ-1?scheda=piano",
   "/e/ARC-6",
@@ -31,27 +31,27 @@ const viste = [
   "/e/RIS-1",
   "/e/INC-1",
   "/e/CHG-1",
-  "/processi/demand_standard",
-  "/richieste/DEM-3/piano",
-  "/conformita?tab=controlli",
-  "/conformita?tab=evidenze",
-  "/rilasci?elenco=true",
-  "/documenti/spazi/DOC",
-  "/documenti/DOC-1",
-  "/elenco/impatti",
-  "/elenco/asset",
-  "/architettura/mappa?nodo=ARC-6",
+  "/processes/demand_standard",
+  "/requests/DEM-3/plan",
+  "/compliance?tab=controlli",
+  "/compliance?tab=evidenze",
+  "/releases?elenco=true",
+  "/documents/spaces/DOC",
+  "/documents/DOC-1",
+  "/lists/impatti",
+  "/lists/asset",
+  "/architecture/map?nodo=ARC-6",
 ];
 const dettagli = [
-  ["/rilasci", "devsecops/releases"],
-  ["/governance/sedute", "governance/meetings"],
-  ["/architettura/diagrammi", "architecture/diagrams"],
-  ["/test/cicli", "testing/cycles"],
+  ["/releases", "devsecops/releases"],
+  ["/governance/meetings", "governance/meetings"],
+  ["/architecture/diagrams", "architecture/diagrams"],
+  ["/test/cycles", "testing/cycles"],
 ];
 
 function indirizzo(path: string) {
   if (path === "/test" || path.startsWith("/delivery/")) return path + "?spazio=WEB";
-  if (path === "/cerca") return "/cerca?q=portale";
+  if (path === "/search") return "/search?q=portale";
   return path;
 }
 
@@ -111,7 +111,7 @@ async function apri(page: Page, path: string) {
   );
   if (path === "/discovery")
     await expect(page.getByTestId("discovery").getByRole("button", { name: /Nuova Discovery/ })).toBeVisible();
-  if (path === "/configurazione/avvio?tab=guida")
+  if (path === "/settings/setup?tab=guida")
     await expect(page.getByRole("button", { name: /1 · Obiettivi/ })).toBeVisible();
   expect(new URL(page.url()).pathname).toBe(path.split("?")[0]);
 }
@@ -156,18 +156,18 @@ test.describe("Leggibilità", { tag: "@readability" }, () => {
     );
     const moduli = new Set(
       pagineStatiche
-        .filter((p) => !p.startsWith("/configurazione/"))
+        .filter((p) => !p.startsWith("/settings/"))
         .map(moduleOfPath)
         .filter(Boolean),
     );
     expect(items.filter((m) => !m.enabled).map((m) => m.key)).toEqual(["discovery"]);
     expect([...moduli].sort()).toEqual(items.map((m) => m.key).sort());
-    expect(pagineStatiche).toContain("/architettura/capability");
+    expect(pagineStatiche).toContain("/architecture/capability");
     expect(pagineStatiche.length).toBeGreaterThan(100);
   });
 
   for (const path of [...pagineStatiche.map(indirizzo), ...viste]) {
-    const utente = path.startsWith("/portale") ? "richiedente" : "admin";
+    const utente = path.startsWith("/portal") ? "richiedente" : "admin";
     test(`${path} · ${utente}`, async ({ page }, info) => {
       await accediPerVista(page, utente, path);
       await apri(page, path);
@@ -202,9 +202,9 @@ test.describe("Leggibilità", { tag: "@readability" }, () => {
         },
       }),
     );
-    await apri(page, "/tempo/report");
+    await apri(page, "/time/report");
     await expect(page.locator("tfoot").getByRole("link", { name: /senza tariffa/i })).toBeVisible();
-    await verifica(page, info, "/tempo/report");
+    await verifica(page, info, "/time/report");
   });
 
   test("Elenco test · più applicazioni, esito e conteggio", async ({ page }, info) => {
@@ -226,9 +226,9 @@ test.describe("Leggibilità", { tag: "@readability" }, () => {
         },
       }),
     );
-    await apri(page, "/sicurezza/test");
+    await apri(page, "/security/test");
     await expect(page.getByText(/CRM-CLI, POL-CORE/)).toBeVisible();
-    await verifica(page, info, "/sicurezza/test");
+    await verifica(page, info, "/security/test");
   });
 
   test("Documenti · avviso e nomi dei revisori", async ({ page }, info) => {
@@ -247,16 +247,16 @@ test.describe("Leggibilità", { tag: "@readability" }, () => {
         },
       });
     });
-    await apri(page, "/documenti/DOC-1");
+    await apri(page, "/documents/DOC-1");
     const pannello = page.getByTestId("chi-firma-e-perche");
     await expect(pannello.getByText("Revisore dimostrativo").first()).toBeVisible();
     await expect(pannello.getByText(/stessa persona/i)).toBeVisible();
-    await verifica(page, info, "/documenti/DOC-1");
+    await verifica(page, info, "/documents/DOC-1");
   });
 
   test("Architettura · dettaglio capability con applicazioni collegate", async ({ page }, info) => {
     await login(page, "arch");
-    const path = "/architettura/capability";
+    const path = "/architecture/capability";
     await apri(page, path);
     const nome = /Bonifici e giroconti/i;
     await page.getByRole("button", { name: nome }).first().click();

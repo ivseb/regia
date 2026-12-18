@@ -30,7 +30,7 @@ function tomorrow() {
 test("pubblica con una data: passi, anteprima della transizione, versione programmata", async ({ page }) => {
   await login(page, "admin");
   const { key } = await processoConBozza(page, 920);
-  await page.goto(`/processi/${key}`);
+  await page.goto(`/processes/${key}`);
   const flow = page.getByRole("region", { name: "Pubblica con una data" });
   await expect(flow).toBeVisible();
   await expect(flow.getByRole("list", { name: "Passi della pubblicazione" }).locator("li")).toHaveCount(4);
@@ -62,7 +62,7 @@ test("guide allegate: si aggiungono dalla pagina del processo e si vedono nel pe
 }) => {
   await login(page, "admin");
   const { key } = await processoConBozza(page, 930);
-  await page.goto(`/processi/${key}`);
+  await page.goto(`/processes/${key}`);
   const guide = page.getByRole("region", { name: "Guide allegate" });
   await expect(guide.getByText("Nessuna guida allegata.")).toBeVisible();
   const title = uniq("Linee guida");
@@ -93,7 +93,7 @@ test("telefono a 375 px: pagina del processo con la pubblicazione e le guide", a
   await page.setViewportSize(MOBILE);
   await login(page, "admin");
   const { key } = await processoConBozza(page, 940);
-  await page.goto(`/processi/${key}`);
+  await page.goto(`/processes/${key}`);
   const flow = page.getByRole("region", { name: "Pubblica con una data" });
   await flow.getByRole("button", { name: "Vedi l'anteprima" }).click();
   await expect(flow.getByText(/entra in vigore subito/)).toBeVisible();

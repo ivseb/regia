@@ -28,7 +28,7 @@ test("modello Kanban con anteprima, colonna a due fasi, spostamento e WIP supera
   }
 
   await login(page, "admin");
-  await page.goto("/tempo/team");
+  await page.goto("/time/team");
   const sezione = page.getByRole("region", { name: team });
   const colonne = sezione.getByTestId("board-colonne");
   await expect(colonne).toBeVisible();
@@ -107,7 +107,7 @@ test("un team senza configurazione ha una colonna per fase; a 375 px niente scor
 
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "admin");
-  await page.goto("/tempo/team");
+  await page.goto("/time/team");
   const colonne = page.getByRole("region", { name: team }).getByTestId("board-colonne");
   await expect(colonne).toContainText("Una colonna per fase del processo");
   await expectNoHorizontalScroll(page);

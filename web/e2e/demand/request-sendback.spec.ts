@@ -27,7 +27,7 @@ test("ritorno alla richiesta: il progetto riporta, il business chiude dal portal
   const el = await call<Detail>(dm.req, "GET", `/api/v1/elements/${id}`);
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
     version: el.element.version,
-    fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
+    fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
   });
   await advance(dm.req, id, "Approvazione");
   const deciders: APIRequestContext[] = [];
@@ -72,7 +72,7 @@ test("ritorno alla richiesta: il progetto riporta, il business chiude dal portal
 
   // Il business decide dal portale: chiude.
   await login(page, "richiedente");
-  await page.goto(`/portale/richieste/${key}`);
+  await page.goto(`/portal/requests/${key}`);
   const box = page.getByTestId("portale-ritorno");
   await expect(box).toContainText("Il fornitore non consegna entro giugno");
   await box.getByTestId("ritorno-scelta-close").check();

@@ -41,7 +41,7 @@ function CampaignBody({ c }: { c: Campaign }) {
     mutationFn: () => accessApi.remove(c.number),
     onSuccess: () => {
       refresh();
-      nav({ to: "/configurazione/revisioni-accessi" });
+      nav({ to: "/settings/access-reviews" });
     },
   });
   const autoN = (c.counts.auto_keep ?? 0) + (c.counts.auto_revoke ?? 0);
@@ -548,7 +548,7 @@ export function ItemRow({
         <div className="flex min-w-0 flex-col gap-0.5">
           {showCampaign && (
             <Link
-              to="/configurazione/revisioni-accessi/$number"
+              to="/settings/access-reviews/$number"
               params={{ number: String(it.campaign_number) }}
               className="text-[12px] text-muted no-underline hover:underline"
             >

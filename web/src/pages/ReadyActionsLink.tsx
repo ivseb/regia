@@ -17,8 +17,8 @@ export function AzioneLink({
   const t = useT();
   return (
     <Link
-      to="/configurazione/azioni/$nome"
-      params={{ nome }}
+      to="/settings/actions/$name"
+      params={{ name: nome }}
       search={{ oggetto, fase }}
       data-testid={`azione-${nome}`}
       className={className ?? "inline-flex min-h-11 items-center text-accent underline md:min-h-0"}

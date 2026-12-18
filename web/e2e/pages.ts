@@ -7,7 +7,7 @@ import { call, createTenant, login } from "./fixtures";
 // Percorsi statici del router, compresi quelli registrati con eaPage.
 // I rimandi portano a pagine già incluse. Il consenso OAuth richiede parametri specifici.
 const router = readFileSync(resolve(import.meta.dirname, "..", "src", "router.tsx"), "utf8");
-const esclusi = new Set(["/", "/continuita", "/graduatoria", "/configurazione/percorso", "/autorizza"]);
+const esclusi = new Set(["/", "/continuity", "/ranking", "/settings/path", "/authorize"]);
 const percorsi = router.matchAll(/(?:\bpath\s*:\s*|\beaPage\(\s*)["'](\/[^"'$]*)["']/g);
 export const pagineStatiche = [...new Set(Array.from(percorsi, (m) => m[1]))].filter((p) => !esclusi.has(p)).sort();
 

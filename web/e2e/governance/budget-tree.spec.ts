@@ -93,7 +93,7 @@ test("organizzazione: crea un'area e un reparto, sposta, e nomina una persona re
   const area = uniq("Area");
   const area2 = uniq("Area");
   const rep = uniq("Reparto");
-  await page.goto("/configurazione/organizzazione");
+  await page.goto("/settings/organization");
   await expect(page.getByRole("heading", { name: "Organizzazione", level: 1 })).toBeVisible();
 
   // Due aree in cima.
@@ -138,7 +138,7 @@ test("organizzazione: l'import CSV mostra l'anteprima e si conferma", async ({ p
   await login(page, "admin");
   const a = uniq("Imp");
   const code = `IMP-${Math.floor(Math.random() * 1e7)}`;
-  await page.goto("/configurazione/organizzazione");
+  await page.goto("/settings/organization");
   await page.getByLabel("Contenuto del file CSV").fill(`nome;codice;tipo\n${a};${code};area\n`);
   await page.getByRole("button", { name: "Anteprima" }).click();
   await expect(page.getByText("1 da creare")).toBeVisible();
@@ -218,7 +218,7 @@ test("un responsabile di reparto vede solo il suo sottoalbero, anche nel cruscot
   await expect(page.getByText(/Plafond|plafond/)).toHaveCount(0);
 
   // «Il mio budget» nel cruscotto.
-  await page.goto("/cruscotto");
+  await page.goto("/dashboard");
   const mine = page.getByRole("region", { name: "Il mio budget" }).locator(`[data-mine="${s.rep.name}"]`);
   await expect(mine).toBeVisible();
   await expect(mine).toContainText("100.000");
@@ -265,7 +265,7 @@ test("graduatoria per area e periodo: «cosa entra» usa il residuo dello stanzi
   });
 
   await login(page, "finanza");
-  await page.goto("/cabina");
+  await page.goto("/control-room");
   await expect(page.locator("[data-cabina-ranking] tbody tr[data-pos]").first()).toBeVisible();
   // Sotto la linea di taglio si vedono le prime cinque richieste: le altre dietro «Mostra tutte».
   const tutte = page.getByTestId("graduatoria-tutte");
@@ -311,7 +311,7 @@ test("a 375 px l'albero è a carte, con discesa nei figli, senza scorrimento ori
   await areaCard.getByRole("button", { name: /^Scendi/ }).click();
   await expect(page.locator(`[data-node="${s.rep.name}"]`)).toBeVisible();
   await expectNoHorizontalScroll(page);
-  await page.goto("/configurazione/organizzazione");
+  await page.goto("/settings/organization");
   await expect(page.getByRole("heading", { name: "Organizzazione", level: 1 })).toBeVisible();
   await expectNoHorizontalScroll(page);
 });
@@ -336,7 +336,7 @@ test.describe("in inglese", () => {
     await expect(page.getByText("The preview is valid")).toBeVisible();
 
     await login(page, "admin");
-    await page.goto("/configurazione/organizzazione");
+    await page.goto("/settings/organization");
     await expect(page.getByRole("heading", { name: "Organization", level: 1 })).toBeVisible();
     await expect(page.getByRole("button", { name: "Add a top-level unit" })).toBeVisible();
   });

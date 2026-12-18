@@ -40,7 +40,7 @@ test("«Avvia» dietro un cancello da chiedere è bloccato e porta al piano", as
   );
   await expect(motivo.first()).toBeVisible();
   await page.getByRole("button", { name: "Chiedi l'approvazione del cancello" }).first().click();
-  await expect(page).toHaveURL(new RegExp(`/progetti/${project.key}/piano`));
+  await expect(page).toHaveURL(new RegExp(`/projects/${project.key}/plan`));
   await expect(page.getByText("cancello: da chiedere").first()).toBeVisible();
   await expect(page.getByText("cancello: aperto")).toHaveCount(0);
 });

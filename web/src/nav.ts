@@ -58,7 +58,7 @@ const DEFAULT_NAMES: NavNames = { plural: (_k, f) => f, create: (_k, f) => newLa
  */
 export type MenuView = { team: boolean; all: boolean; path: string };
 
-const DELIVERY_PAGES = ["/delivery/board", "/delivery/backlog", "/delivery/mio-lavoro"];
+const DELIVERY_PAGES = ["/delivery/board", "/delivery/backlog", "/delivery/my-work"];
 
 /** La persona lavora in quest'area? Nel dubbio sì: meglio una voce in più che una funzione irraggiungibile. */
 function worksIn(to: string, perms: string[], team: boolean, c: NavCounts): boolean {
@@ -66,13 +66,13 @@ function worksIn(to: string, perms: string[], team: boolean, c: NavCounts): bool
   const any = (...ps: string[]) => ps.some((p) => perms.includes(p));
   const write = any("element.write");
   if (DELIVERY_PAGES.includes(to)) return write || team;
-  if (to === "/tempo" || to === "/tempo/report")
+  if (to === "/time" || to === "/time/report")
     return write || team || any("finance.read", "portfolio.admin") || (c.timePending ?? 0) > 0;
   if (to === "/test") return write || perms.some((p) => p.startsWith("testing."));
   if (RILASCI_TABS.includes(to))
     return write || team || perms.some((p) => p.startsWith("devsecops.") || p.startsWith("release."));
-  if (to === "/devsecops/vulnerabilita" && any("vuln.read")) return true;
-  if (DEVSECOPS_TABS.includes(to) || to === "/devsecops/metriche")
+  if (to === "/devsecops/vulnerabilities" && any("vuln.read")) return true;
+  if (DEVSECOPS_TABS.includes(to) || to === "/devsecops/metrics")
     return write || perms.some((p) => p.startsWith("devsecops.") || p.startsWith("release."));
   return true;
 }
@@ -83,11 +83,11 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
   const has = (...ps: string[]) => perms.includes("*") || ps.some((p) => perms.includes(p));
 
   const demand: NavItem[] = [
-    { to: "/richieste", label: names.plural("business_request", tr("shell.nav.requests")) },
-    { to: "/cruscotto", label: tr("shell.nav.dashboard") },
+    { to: "/requests", label: names.plural("business_request", tr("shell.nav.requests")) },
+    { to: "/dashboard", label: tr("shell.nav.dashboard") },
     { to: "/roadmap", label: tr("shell.nav.roadmap") },
-    { to: "/cabina", label: tr("shell.menu.portfolio") },
-    { to: "/campagne", label: tr("campaign.title") },
+    { to: "/control-room", label: tr("shell.menu.portfolio") },
+    { to: "/campaigns", label: tr("campaign.title") },
     // Chi siede in un organo (presidente, segretario o membro) trova le sedute come voce propria,
     // «Comitati», non come terza scheda del Portafoglio.
     // L'amministratore la vede sempre, anche senza sedere in un organo.
@@ -95,25 +95,25 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
       ? { to: "/governance", label: tr("shell.navTasks.committees"), solo: true, match: "/governance" }
       : { to: "/governance", label: tr("shell.nav.governance") },
     // Budget e costi: solo per finanza e PMO.
-    ...(has("finance.read") ? [{ to: "/finanza", label: tr("shell.nav.finance") }] : []),
+    ...(has("finance.read") ? [{ to: "/finance", label: tr("shell.nav.finance") }] : []),
     // Budget gerarchico: l'albero dei budget; ciò che si vede lo decide il database.
     ...(has("element.read") ? [{ to: "/budget", label: tr("budget.nav.tree") }] : []),
     // Indicatori configurabili e monitoraggio per eccezione.
     ...(has("element.read")
       ? [
-          { to: "/indicatori", label: tr("indicators.nav") },
-          { to: "/monitoraggio", label: tr("monitoring.nav") },
+          { to: "/indicators", label: tr("indicators.nav") },
+          { to: "/monitoring", label: tr("monitoring.nav") },
         ]
       : []),
     // Le code «Le mie approvazioni», «Le mie valutazioni» e «Da verificare» sono ora in «Da fare»: le pagine
     // restano raggiungibili dall'indirizzo e rimandano lì.
     // Chi non può scrivere (per esempio il revisore) non vede le voci che servono a creare o a registrare.
-    ...(has("element.write") ? [{ to: "/richieste/nuova", label: names.create("business_request", "Richiesta") }] : []),
+    ...(has("element.write") ? [{ to: "/requests/new", label: names.create("business_request", "Richiesta") }] : []),
     // Portale del richiedente (piano, passo 14): per vedere ciò che vedono i richiedenti.
     ...(has("portal.submit", "element.write")
       ? [
           {
-            to: "/portale",
+            to: "/portal",
             label: tr("shell.nav.portal", {
               type: names.plural("business_request", tr("shell.nav.requests")).toLowerCase(),
             }),
@@ -125,8 +125,8 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
   // Progetti: il piano del PM sopra le epiche.
   const projects: NavItem[] = has("element.read")
     ? [
-        { to: "/progetti", label: names.plural("project", tr("shell.nav.projects")) },
-        ...(has("element.write") ? [{ to: "/progetti/nuovo", label: names.create("project", "Progetto") }] : []),
+        { to: "/projects", label: names.plural("project", tr("shell.nav.projects")) },
+        ...(has("element.write") ? [{ to: "/projects/new", label: names.create("project", "Progetto") }] : []),
       ]
     : [];
 
@@ -134,14 +134,14 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
   const delivery: NavItem[] = [
     { to: "/delivery/board", label: tr("shell.nav.board") },
     { to: "/delivery/backlog", label: tr("shell.nav.backlog") },
-    { to: "/delivery/mio-lavoro", label: tr("shell.nav.mywork") },
+    { to: "/delivery/my-work", label: tr("shell.nav.mywork") },
     // Una sola voce: Timesheet, Report e Team sono schede dentro «Tempo» (pages/tempo-ui.tsx).
     {
-      to: has("element.write") ? "/tempo" : "/tempo/report",
+      to: has("element.write") ? "/time" : "/time/report",
       label: tr("shell.nav.time"),
       count: c.timePending,
       countLabel: tr("shell.nav.toApprove"),
-      match: "/tempo",
+      match: "/time",
       hot: true,
     },
     // Gestione dei test (modulo «testing», spento di default): piano, cicli ed esecuzione.
@@ -150,8 +150,8 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     // il pulsante «Pianifica un rilascio» è visibile a tutti e dice chi lo concede. Con il calendario è una voce sola.
     ...(has("element.read")
       ? [
-          { to: "/rilasci", label: tr("panels.rilasci") },
-          { to: "/change/calendario", label: tr("calendar.nav") },
+          { to: "/releases", label: tr("panels.rilasci") },
+          { to: "/change/calendar", label: tr("calendar.nav") },
         ]
       : []),
   ];
@@ -161,27 +161,27 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
   const readEl = has("element.read");
   const grc: NavItem[] = [
     // Spazio dell'auditor: per chi ha il permesso di audit.
-    ...(has("grc.audit") ? [{ to: "/audit-spazio", label: tr("shell.nav.auditSpace") }] : []),
+    ...(has("grc.audit") ? [{ to: "/audit-space", label: tr("shell.nav.auditSpace") }] : []),
     // Lettura per modulo: la voce c'è per chi legge almeno uno dei tre registri o può segnalare.
     // Chi non legge i registri ma ha rischi o incidenti suoi (titolare, segnalatore) la tiene: lì trova i suoi.
     ...(readEl && (seesRiskArea(perms) || me.active_tenant?.own_risks)
-      ? [{ to: "/rischi", label: tr("shell.nav.risks") }]
+      ? [{ to: "/risks", label: tr("shell.nav.risks") }]
       : []),
     // Conformità (piano, passo 20): con grc.read o grc.admin; senza, la voce non compare.
-    ...(has("grc.read", "grc.admin") ? [{ to: "/conformita", label: tr("shell.nav.compliance") }] : []),
+    ...(has("grc.read", "grc.admin") ? [{ to: "/compliance", label: tr("shell.nav.compliance") }] : []),
     // Vista DPO: con privacy.read o privacy.write.
     ...(has("privacy.read", "privacy.write") ? [{ to: "/privacy", label: tr("shell.nav.privacy") }] : []),
     // Scadenze di deroghe, eccezioni, piani di rimedio e test di sicurezza: scheda di Rischi e conformità
     // (la coda la filtra il database per chi guarda).
-    ...(readEl ? [{ to: "/scadenze", label: tr("waivers.nav.scadenze") }] : []),
+    ...(readEl ? [{ to: "/deadlines", label: tr("waivers.nav.scadenze") }] : []),
     // Revisione degli accessi: il responsabile degli accessi ha la sua voce, non solo ⌘K. Conta il
     // permesso vero e proprio: l'amministratore ("*") la trova già nell'indice della Configurazione.
     ...(perms.includes("access.review")
       ? [
           {
-            to: "/configurazione/revisioni-accessi",
+            to: "/settings/access-reviews",
             label: tr("access.title"),
-            match: "/configurazione/revisioni-accessi",
+            match: "/settings/access-reviews",
           },
         ]
       : []),
@@ -190,26 +190,26 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     // per la revisione degli accessi: l'amministratore ("*") la trova nella scheda e in ⌘K, e il suo menu
     // resta corto. Con il modulo spento la voce sparisce (pathVisible).
     ...(["continuity.write", "continuity.approve", "continuity.admin"].some((p) => perms.includes(p))
-      ? [{ to: "/architettura/continuita", label: tr("continuity.tab"), match: "/architettura/continuita" }]
+      ? [{ to: "/architecture/continuity", label: tr("continuity.tab"), match: "/architecture/continuity" }]
       : []),
   ];
   const devsecops: NavItem[] = readEl
     ? [
         { to: "/devsecops", label: tr("shell.nav.devsecops") },
-        { to: "/devsecops/cruscotto", label: tr("panels.cruscotto") },
+        { to: "/devsecops/dashboard", label: tr("panels.cruscotto") },
         { to: "/devsecops/pipeline", label: tr("oversight.pipeline") },
-        { to: "/devsecops/sviluppo", label: tr("panels.sviluppo") },
-        { to: "/devsecops/ambienti", label: tr("panels.ambienti") },
+        { to: "/devsecops/development", label: tr("panels.sviluppo") },
+        { to: "/devsecops/environments", label: tr("panels.ambienti") },
         // Il referente di un team la tiene anche senza leggerle tutte: lì trova quelle del suo team.
         ...(reads(perms, "vuln.read") || me.active_tenant?.leads_team
-          ? [{ to: "/devsecops/vulnerabilita", label: tr("panels.vulnerabilita") }]
+          ? [{ to: "/devsecops/vulnerabilities", label: tr("panels.vulnerabilita") }]
           : []),
-        { to: "/sicurezza/test", label: tr("security.nav.menu"), match: "/sicurezza/test" },
-        { to: "/devsecops/metriche", label: tr("shell.nav.metrics") },
+        { to: "/security/test", label: tr("security.nav.menu"), match: "/security/test" },
+        { to: "/devsecops/metrics", label: tr("shell.nav.metrics") },
       ]
     : [];
-  const documents: NavItem[] = [{ to: "/documenti", label: tr("shell.nav.documents") }];
-  const architecture: NavItem[] = [{ to: "/architettura", label: tr("shell.nav.architecture") }];
+  const documents: NavItem[] = [{ to: "/documents", label: tr("shell.nav.documents") }];
+  const architecture: NavItem[] = [{ to: "/architecture", label: tr("shell.nav.architecture") }];
 
   // Elenchi con filtri visuali, viste salvate e raggruppamento (piano, passo 16).
   const lists: NavItem[] = readEl
@@ -226,105 +226,99 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     // Chi è responsabile di un processo, di un questionario, di un catalogo… (config_owners) trova
     // la voce anche senza il permesso d'area: la modifica è poi per oggetto (can_edit).
     ...(has("process.admin") || managesAny(me, "processes")
-      ? [{ to: "/processi", label: tr("shell.nav.processes") }]
+      ? [{ to: "/processes", label: tr("shell.nav.processes") }]
       : []),
     ...(has("process.admin") || managesAny(me, "reviews")
-      ? [{ to: "/configurazione/valutazioni", label: tr("shell.nav.reviewCfg") }]
+      ? [{ to: "/settings/assessments", label: tr("shell.nav.reviewCfg") }]
       : []),
     // Requisiti: requirements.admin (chi ha process.admin lo ha per implicazione).
     ...(has("requirements.admin") || managesAny(me, "requirements")
-      ? [{ to: "/configurazione/requisiti", label: tr("shell.nav.reqCfg") }]
+      ? [{ to: "/settings/requirements", label: tr("shell.nav.reqCfg") }]
       : []),
     // Chi approva: per chi è responsabile di un iter (gli altri la trovano dall'indice o dalla pagina del processo).
-    ...(managesAny(me, "approvals")
-      ? [{ to: "/configurazione/chi-approva", label: tr("owners.chiApprova.title") }]
-      : []),
+    ...(managesAny(me, "approvals") ? [{ to: "/settings/who-approves", label: tr("owners.chiApprova.title") }] : []),
     // Classi di deroga: chi amministra l'istanza, i processi o DevSecOps.
     ...(has("tenant.admin", "process.admin") || dsoAdmin
-      ? [{ to: "/configurazione/deroghe", label: tr("waivers.nav.classi") }]
+      ? [{ to: "/settings/waivers", label: tr("waivers.nav.classi") }]
       : []),
     // Modifiche da approvare (quattro occhi): chi gestisce una parte della configurazione o amministra.
     ...(isAdmin ||
     has("process.admin", "requirements.admin", "devsecops.admin", "risk.admin", "grc.admin", "finance.write") ||
     (me?.active_tenant?.config ?? []).length > 0
-      ? [{ to: "/configurazione/modifiche", label: tr("settings.quattroOcchi.title") }]
+      ? [{ to: "/settings/proposals", label: tr("settings.quattroOcchi.title") }]
       : []),
     // Campi personalizzati: amministratore dei campi (fields.admin) o del tenant.
-    ...(has("fields.admin", "tenant.admin") ? [{ to: "/configurazione/campi", label: tr("shell.nav.fields") }] : []),
+    ...(has("fields.admin", "tenant.admin") ? [{ to: "/settings/fields", label: tr("shell.nav.fields") }] : []),
     // Organizzazione: albero delle unità, persone con ruolo, import CSV (la visibilità dei budget lo segue).
-    ...(has("tenant.admin", "finance.write")
-      ? [{ to: "/configurazione/organizzazione", label: tr("budget.nav.org") }]
-      : []),
+    ...(has("tenant.admin", "finance.write") ? [{ to: "/settings/organization", label: tr("budget.nav.org") }] : []),
     // Calendari: giorni lavorativi, chiusure, santo patrono; anche per il responsabile dell'area Organizzazione.
     ...(has("tenant.admin", "finance.write") || managesAny(me, "organization")
-      ? [{ to: "/configurazione/calendari", label: tr("calendars.nav") }]
+      ? [{ to: "/settings/calendars", label: tr("calendars.nav") }]
       : []),
     // Continuità: categorie d'impatto, orizzonti e tipi di test (come nell'indice della Configurazione).
     ...(has("continuity.admin", "tenant.admin")
-      ? [{ to: "/configurazione/continuita", label: tr("continuity.config.title") }]
+      ? [{ to: "/settings/continuita", label: tr("continuity.config.title") }]
       : []),
     // Progetti: modello predefinito, nascita dalla richiesta, ruoli del progetto (tenant.admin).
-    ...(isAdmin ? [{ to: "/configurazione/progetti", label: tr("shell.nav.projectsCfg") }] : []),
-    ...(isAdmin ? [{ to: "/configurazione/piano-documentale", label: tr("docplan.nav.plan") }] : []),
-    ...(isAdmin ? [{ to: "/configurazione/modelli-di-piano", label: tr("docplan.nav.templates") }] : []),
+    ...(isAdmin ? [{ to: "/settings/projects", label: tr("shell.nav.projectsCfg") }] : []),
+    ...(isAdmin ? [{ to: "/settings/document-plan", label: tr("docplan.nav.plan") }] : []),
+    ...(isAdmin ? [{ to: "/settings/plan-templates", label: tr("docplan.nav.templates") }] : []),
     // Tipi di elemento: nomi, icone e colori per tenant (tenant.admin).
-    ...(isAdmin ? [{ to: "/configurazione/tipi", label: tr("shell.nav.types") }] : []),
+    ...(isAdmin ? [{ to: "/settings/types", label: tr("shell.nav.types") }] : []),
     // Status report e portale: governo del portafoglio o amministratore.
-    ...(has("portfolio.admin", "tenant.admin")
-      ? [{ to: "/configurazione/avanzamento", label: tr("shell.nav.progress") }]
-      : []),
+    ...(has("portfolio.admin", "tenant.admin") ? [{ to: "/settings/progress", label: tr("shell.nav.progress") }] : []),
     ...(has("portfolio.admin", "tenant.admin") || managesAny(me, "portal")
-      ? [{ to: "/configurazione/portale", label: tr("settings.portale.nav") }]
+      ? [{ to: "/settings/portal", label: tr("settings.portale.nav") }]
       : []),
     ...(dsoAdmin
       ? [
-          { to: "/configurazione/devsecops", label: tr("shell.nav.devsecops") },
-          { to: "/configurazione/collegamenti", label: tr("panels.col.titolo") },
-          { to: "/configurazione/gate", label: tr("shell.nav.gate") },
-          { to: "/configurazione/change/modelli", label: tr("cab.nav") },
-          { to: "/configurazione/indicatori", label: tr("indicators.nav") },
-          { to: "/configurazione/vulnerabilita", label: tr("shell.nav.vulnCfg") },
-          { to: "/configurazione/devsecops/politica", label: tr("shell.nav.policy") },
+          { to: "/settings/devsecops", label: tr("shell.nav.devsecops") },
+          { to: "/settings/links", label: tr("panels.col.titolo") },
+          { to: "/settings/gate", label: tr("shell.nav.gate") },
+          { to: "/settings/change/models", label: tr("cab.nav") },
+          { to: "/settings/indicators", label: tr("indicators.nav") },
+          { to: "/settings/vulnerabilities", label: tr("shell.nav.vulnCfg") },
+          { to: "/settings/devsecops/policy", label: tr("shell.nav.policy") },
           // Fornitori delegati: applicazioni affidate con una data di fine (pages/suppliers/Management.tsx).
-          { to: "/configurazione/fornitori", label: tr("suppliers.nav") },
+          { to: "/settings/suppliers", label: tr("suppliers.nav") },
         ]
       : []),
     // Persone e accessi, moduli e webhook (tenant.admin), Registro di audit (audit.read): piano, passo 15.
     ...(isAdmin
       ? [
-          { to: "/configurazione/avvio", label: tr("settings.avvio.nav") },
-          { to: "/configurazione/prova", label: tr("settings.prova.nav") },
-          { to: "/configurazione/persone", label: tr("shell.nav.people") },
-          { to: "/configurazione/moduli", label: tr("shell.nav.modules") },
-          { to: "/configurazione/webhook", label: tr("shell.nav.webhook") },
+          { to: "/settings/setup", label: tr("settings.avvio.nav") },
+          { to: "/settings/sandbox", label: tr("settings.prova.nav") },
+          { to: "/settings/people", label: tr("shell.nav.people") },
+          { to: "/settings/modules", label: tr("shell.nav.modules") },
+          { to: "/settings/webhooks", label: tr("shell.nav.webhook") },
         ]
       : []),
-    ...(has("tenant.admin", "audit.read") ? [{ to: "/configurazione/audit", label: tr("shell.nav.audit") }] : []),
+    ...(has("tenant.admin", "audit.read") ? [{ to: "/settings/audit", label: tr("shell.nav.audit") }] : []),
     // Import di progetti da Jira, YouTrack e CSV, connettori GitHub, GitLab, Gitea, ServiceNow e ALM (tenant.admin).
     ...(isAdmin
       ? [
-          { to: "/configurazione/import", label: tr("shell.nav.import") },
-          { to: "/configurazione/integrazioni/github", label: tr("shell.nav.github") },
-          { to: "/configurazione/integrazioni/gitlab", label: tr("shell.nav.gitlab") },
-          { to: "/configurazione/integrazioni/gitea", label: tr("shell.nav.gitea") },
-          { to: "/configurazione/integrazioni/servicenow", label: tr("shell.nav.servicenow") },
-          { to: "/configurazione/integrazioni/alm", label: tr("shell.nav.alm") },
-          { to: "/configurazione/integrazioni/sonar", label: tr("shell.nav.sonar") },
-          { to: "/configurazione/test", label: tr("testing.config.nav") },
-          { to: "/configurazione/sicurezza-test", label: tr("security.config.nav") },
-          { to: "/configurazione/ai", label: tr("ai.nav.settings") },
-          { to: "/configurazione/ai/consumo", label: tr("ai.nav.usage") },
+          { to: "/settings/import", label: tr("shell.nav.import") },
+          { to: "/settings/integrations/github", label: tr("shell.nav.github") },
+          { to: "/settings/integrations/gitlab", label: tr("shell.nav.gitlab") },
+          { to: "/settings/integrations/gitea", label: tr("shell.nav.gitea") },
+          { to: "/settings/integrations/servicenow", label: tr("shell.nav.servicenow") },
+          { to: "/settings/integrations/alm", label: tr("shell.nav.alm") },
+          { to: "/settings/integrations/sonar", label: tr("shell.nav.sonar") },
+          { to: "/settings/test", label: tr("testing.config.nav") },
+          { to: "/settings/sicurezza-test", label: tr("security.config.nav") },
+          { to: "/settings/ai", label: tr("ai.nav.settings") },
+          { to: "/settings/ai/usage", label: tr("ai.nav.usage") },
         ]
       : []),
   ];
 
   // Indice per obiettivo: la casa unica delle impostazioni (compare solo a chi ne ha almeno una).
-  if (config.length > 0) config.unshift({ to: "/configurazione", label: tr("casa.nav.config") });
+  if (config.length > 0) config.unshift({ to: "/settings", label: tr("casa.nav.config") });
   // Menu personale: «Da fare» è la prima voce, poi le Attività (gli avvisi).
   const personal: NavItem[] = [
     ...(me.active_tenant?.discovery ? [{ to: "/discovery", label: tr("discovery.name") }] : []),
-    { to: "/da-fare", label: tr("todo.nav.todo"), count: c.todo, more: c.todoMore, hot: true },
-    { to: "/notifiche", label: tr("todo.nav.activity"), count: c.activity },
+    { to: "/todo", label: tr("todo.nav.todo"), count: c.todo, more: c.todoMore, hot: true },
+    { to: "/notifications", label: tr("todo.nav.activity"), count: c.activity },
   ];
 
   const sections: NavSection[] = [
@@ -361,25 +355,25 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
 const under = (path: string, base: string) => path === base || path.startsWith(base + "/");
 
 /** Pagine che escono dal menu: si raggiungono dalle testate delle pagine e da ⌘K. */
-const MENU_OUT = new Set(["/richieste/nuova", "/portale", "/progetti/nuovo", "/devsecops/metriche"]);
-const PORTFOLIO = ["/cabina", "/campagne", "/governance"];
-const FINANCE = ["/finanza", "/budget"];
-const CONFIG = ["/configurazione", "/processi"];
+const MENU_OUT = new Set(["/requests/new", "/portal", "/projects/new", "/devsecops/metrics"]);
+const PORTFOLIO = ["/control-room", "/campaigns", "/governance"];
+const FINANCE = ["/finance", "/budget"];
+const CONFIG = ["/settings", "/processes"];
 /** Le pagine di DevSecOps e di Rischi e conformità: una voce sola con le schede (portfolio-ui.tsx). */
 export const DEVSECOPS_TABS = [
   "/devsecops",
-  "/devsecops/cruscotto",
+  "/devsecops/dashboard",
   "/devsecops/pipeline",
-  "/devsecops/sviluppo",
-  "/devsecops/ambienti",
-  "/devsecops/vulnerabilita",
-  "/sicurezza/test",
+  "/devsecops/development",
+  "/devsecops/environments",
+  "/devsecops/vulnerabilities",
+  "/security/test",
 ];
 /** Rilasci e il loro calendario: una voce di Delivery con due schede. */
-export const RILASCI_TABS = ["/rilasci", "/change/calendario"];
-export const GRC_TABS = ["/rischi", "/conformita", "/privacy", "/audit-spazio", "/scadenze"];
+export const RILASCI_TABS = ["/releases", "/change/calendar"];
+export const GRC_TABS = ["/risks", "/compliance", "/privacy", "/audit-space", "/deadlines"];
 /** Il cruscotto con il monitoraggio per eccezione e gli indicatori: una voce sola con le schede. */
-export const DASHBOARD_TABS = ["/cruscotto", "/monitoraggio", "/indicatori"];
+export const DASHBOARD_TABS = ["/dashboard", "/monitoring", "/indicators"];
 
 /**
  * Un gruppo di pagine che nel menu diventa una voce sola. `make` riceve le pagine raggiungibili del
@@ -399,14 +393,14 @@ const firstOf = (m: NavItem[], order: string[]) => order.find((to) => m.some((x)
 export function grcOrder(perms: string[]): string[] {
   const own = (p: string) => perms.includes(p);
   const first = own("grc.audit")
-    ? "/audit-spazio"
+    ? "/audit-space"
     : own("*") || own("risk.admin")
-      ? "/rischi"
+      ? "/risks"
       : own("grc.admin") || own("grc.read")
-        ? "/conformita"
+        ? "/compliance"
         : own("privacy.write") || own("privacy.read")
           ? "/privacy"
-          : "/rischi";
+          : "/risks";
   return [first, ...GRC_TABS.filter((x) => x !== first)];
 }
 
@@ -443,15 +437,15 @@ const GROUPS: Group[] = [
       single(m, () => ({ to: firstOf(m, grcOrder(perms)), label: tr("shell.colori.section.grc"), also: GRC_TABS })),
   },
   {
-    of: (to) => to.startsWith("/elenco/"),
-    make: () => [{ to: "/elenco", label: tr("shell.nav.section.lists"), also: ["/elenco"] }],
+    of: (to) => to.startsWith("/lists/"),
+    make: () => [{ to: "/lists", label: tr("shell.nav.section.lists"), also: ["/lists"] }],
   },
-  // L'indice /configurazione c'è solo se il profilo di menu lo mostra; senza, le voci restano com'erano.
+  // L'indice /settings c'è solo se il profilo di menu lo mostra; senza, le voci restano com'erano.
   {
     of: (to) => CONFIG.some((b) => under(to, b)),
     make: (m) =>
-      m.some((x) => x.to === "/configurazione")
-        ? [{ to: "/configurazione", label: tr("shell.nav.section.config"), also: CONFIG }]
+      m.some((x) => x.to === "/settings")
+        ? [{ to: "/settings", label: tr("shell.nav.section.config"), also: CONFIG }]
         : m,
   },
 ];
@@ -504,8 +498,8 @@ export function menuTrimmed(me: Me, c: NavCounts, names: NavNames, view: Pick<Me
  */
 export function navPages(me: Me, c: NavCounts = {}, names: NavNames = DEFAULT_NAMES): NavItem[] {
   const items = allSections(me, c, names).flatMap((s) => s.items);
-  if (items.some((it) => it.to?.startsWith("/elenco/")))
-    items.push({ to: "/elenco", label: tr("shell.nav.section.lists") });
+  if (items.some((it) => it.to?.startsWith("/lists/")))
+    items.push({ to: "/lists", label: tr("shell.nav.section.lists") });
   return items;
 }
 

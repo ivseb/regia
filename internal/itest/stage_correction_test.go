@@ -55,7 +55,7 @@ func TestCorreggiFase(t *testing.T) {
 	const proc = "/api/v1/processes/demand_standard"
 	versions := func() int { return len(list(admin.do("GET", proc, nil, http.StatusOK)["versions"])) }
 	correction := func(u *user, key string) map[string]any {
-		return obj(u.do("GET", "/api/v1/elements/"+key+"/percorso", nil, http.StatusOK)["phase_correction"])
+		return obj(u.do("GET", "/api/v1/elements/"+key+"/path", nil, http.StatusOK)["phase_correction"])
 	}
 
 	// Una richiesta inviata e poi ritirata: ha attraversato Bozza e Inviata.

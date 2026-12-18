@@ -99,7 +99,7 @@ function AzioneRenovate({
         >
           {p.reason === "none" ? tr("vulnerabilities.rnv.azione.non_configurata") : SPENTO[p.reason]}
           {p.reason === "none" || p.reason === "unapproved" || p.reason === "blocked" || p.reason === "read_only" ? (
-            <Link to="/configurazione/vulnerabilita" search={{ scheda: "azioni" }} className="text-[12px]">
+            <Link to="/settings/vulnerabilities" search={{ scheda: "azioni" }} className="text-[12px]">
               {tr("remedies.op.sblocca.azioni")}
             </Link>
           ) : (
@@ -110,7 +110,7 @@ function AzioneRenovate({
       {last && (
         <span className="flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
           <Link
-            to="/devsecops/vulnerabilita"
+            to="/devsecops/vulnerabilities"
             search={{ vista: "operazioni", op: last.code }}
             className="font-mono font-semibold"
           >

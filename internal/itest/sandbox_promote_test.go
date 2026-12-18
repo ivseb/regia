@@ -67,20 +67,20 @@ func TestAmbienteProvaPromuovi(t *testing.T) {
 	}
 
 	// Solo l'amministratore.
-	ed.do("POST", "/api/v1/prova", nil, http.StatusForbidden)
-	ed.do("GET", "/api/v1/prova/differenze", nil, http.StatusForbidden)
-	if st := adm.do("GET", "/api/v1/prova", nil, http.StatusOK); st["role"] != "none" || st["can_manage"] != true {
+	ed.do("POST", "/api/v1/sandbox", nil, http.StatusForbidden)
+	ed.do("GET", "/api/v1/sandbox/diff", nil, http.StatusForbidden)
+	if st := adm.do("GET", "/api/v1/sandbox", nil, http.StatusOK); st["role"] != "none" || st["can_manage"] != true {
 		t.Fatalf("stato iniziale: %v", st)
 	}
-	adm.do("GET", "/api/v1/prova/differenze", nil, http.StatusUnprocessableEntity) // nessuna prova collegata
+	adm.do("GET", "/api/v1/sandbox/diff", nil, http.StatusUnprocessableEntity) // nessuna prova collegata
 
 	// Un elemento nel principale, con testo che non deve arrivare nella prova.
 	adm.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Richiesta riservata del principale"}, http.StatusCreated)
 
 	// Crea la prova (con campione) e una seconda volta no.
-	adm.do("POST", "/api/v1/prova", map[string]any{"sample": true}, http.StatusCreated)
-	adm.do("POST", "/api/v1/prova", nil, http.StatusUnprocessableEntity)
-	st := adm.do("GET", "/api/v1/prova", nil, http.StatusOK)
+	adm.do("POST", "/api/v1/sandbox", map[string]any{"sample": true}, http.StatusCreated)
+	adm.do("POST", "/api/v1/sandbox", nil, http.StatusUnprocessableEntity)
+	st := adm.do("GET", "/api/v1/sandbox", nil, http.StatusOK)
 	sbxID := obj(st["linked"])["tenant_id"].(string)
 	if st["role"] != "principale" || obj(st["linked"])["slug"] != slug+"-prova" || st["with_sample"] != true {
 		t.Fatalf("stato dopo la creazione: %v", st)
@@ -103,13 +103,13 @@ func TestAmbienteProvaPromuovi(t *testing.T) {
 	}
 
 	// Il confronto parte vuoto: la prova è identica al principale.
-	if diff := adm.do("GET", "/api/v1/prova/differenze", nil, http.StatusOK); len(list(diff["items"])) != 0 {
+	if diff := adm.do("GET", "/api/v1/sandbox/diff", nil, http.StatusOK); len(list(diff["items"])) != 0 {
 		t.Fatalf("differenze iniziali: %v", diff["items"])
 	}
 
 	// Entra nella prova e cambia un processo e un campo.
 	sbxMember := obj(adm.do("POST", "/api/v1/me/tenant", map[string]any{"tenant_id": sbxID}, http.StatusOK)["active_tenant"])["member_id"]
-	if st := adm.do("GET", "/api/v1/prova", nil, http.StatusOK); st["role"] != "prova" {
+	if st := adm.do("GET", "/api/v1/sandbox", nil, http.StatusOK); st["role"] != "prova" {
 		t.Fatalf("nella prova: %v", st)
 	}
 	procs := adm.do("GET", "/api/v1/processes/demand_standard", nil, http.StatusOK)
@@ -132,7 +132,7 @@ func TestAmbienteProvaPromuovi(t *testing.T) {
 	nv := len(list(before["versions"]))
 
 	// Diff: il campo è nuovo, il processo è modificato; nient'altro.
-	diff := adm.do("GET", "/api/v1/prova/differenze", nil, http.StatusOK)
+	diff := adm.do("GET", "/api/v1/sandbox/diff", nil, http.StatusOK)
 	got := map[string]string{}
 	for _, it := range list(diff["items"]) {
 		o := obj(it)
@@ -149,20 +149,20 @@ func TestAmbienteProvaPromuovi(t *testing.T) {
 	}
 
 	// Promozione selettiva: solo il campo. Le scelte fuori dal confronto sono rifiutate.
-	adm.do("POST", "/api/v1/prova/promuovi", map[string]any{"items": []any{}}, http.StatusUnprocessableEntity)
-	adm.do("POST", "/api/v1/prova/promuovi", map[string]any{"items": []any{map[string]any{"kind": "field", "key": "non_esiste"}}}, http.StatusUnprocessableEntity)
-	adm.do("POST", "/api/v1/prova/promuovi", map[string]any{"items": []any{map[string]any{"kind": "field", "key": "campo_prova"}}}, http.StatusOK)
+	adm.do("POST", "/api/v1/sandbox/promote", map[string]any{"items": []any{}}, http.StatusUnprocessableEntity)
+	adm.do("POST", "/api/v1/sandbox/promote", map[string]any{"items": []any{map[string]any{"kind": "field", "key": "non_esiste"}}}, http.StatusUnprocessableEntity)
+	adm.do("POST", "/api/v1/sandbox/promote", map[string]any{"items": []any{map[string]any{"kind": "field", "key": "campo_prova"}}}, http.StatusOK)
 	adm.do("GET", "/api/v1/fields/campo_prova", nil, http.StatusOK)
 	if v := list(adm.do("GET", "/api/v1/processes/demand_standard", nil, http.StatusOK)["versions"]); len(v) != nv {
 		t.Fatalf("il processo non andava promosso: %d versioni, erano %d", len(v), nv)
 	}
-	diff = adm.do("GET", "/api/v1/prova/differenze", nil, http.StatusOK)
+	diff = adm.do("GET", "/api/v1/sandbox/diff", nil, http.StatusOK)
 	if its := list(diff["items"]); len(its) != 5 {
 		t.Fatalf("dopo la promozione del campo restano gli altri cinque: %v", its)
 	}
 
 	// Il tipo cambiato porta con sé il campo associato; il tipo nuovo, il gate e l'organo vengono con la loro promozione.
-	diff = adm.do("GET", "/api/v1/prova/differenze", nil, http.StatusOK)
+	diff = adm.do("GET", "/api/v1/sandbox/diff", nil, http.StatusOK)
 	var pick []any
 	for _, it := range list(diff["items"]) {
 		if o := obj(it); o["kind"] != "process" {
@@ -172,7 +172,7 @@ func TestAmbienteProvaPromuovi(t *testing.T) {
 	if len(pick) != 4 {
 		t.Fatalf("da promuovere: %v", pick)
 	}
-	adm.do("POST", "/api/v1/prova/promuovi", map[string]any{"items": pick}, http.StatusOK)
+	adm.do("POST", "/api/v1/sandbox/promote", map[string]any{"items": pick}, http.StatusOK)
 	adm.do("GET", "/api/v1/types/tipo_prova", nil, http.StatusOK)
 	if n := count("select count(*) from element_types where tenant_id = $1 and key = 'business_request' and name = 'Richiesta rinominata nella prova'", cr.TenantID); n != 1 {
 		t.Fatal("il tipo modificato non è stato promosso")
@@ -186,18 +186,18 @@ func TestAmbienteProvaPromuovi(t *testing.T) {
 	if n := count("select count(*) from type_fields tf join field_defs f on f.id = tf.field_id and f.tenant_id = tf.tenant_id join element_types t on t.id = tf.type_id and t.tenant_id = tf.tenant_id where tf.tenant_id = $1 and f.key = 'campo_prova' and t.key = 'business_request'", cr.TenantID); n != 1 {
 		t.Fatal("il campo del tipo non è stato promosso")
 	}
-	diff = adm.do("GET", "/api/v1/prova/differenze", nil, http.StatusOK)
+	diff = adm.do("GET", "/api/v1/sandbox/diff", nil, http.StatusOK)
 	if its := list(diff["items"]); len(its) != 1 || obj(its[0])["kind"] != "process" {
 		t.Fatalf("resta solo il processo: %v", its)
 	}
 
 	// Poi il processo: diventa una versione nuova pubblicata, con la modifica.
-	adm.do("POST", "/api/v1/prova/promuovi", map[string]any{"items": []any{map[string]any{"kind": "process", "key": "demand_standard"}}}, http.StatusOK)
+	adm.do("POST", "/api/v1/sandbox/promote", map[string]any{"items": []any{map[string]any{"kind": "process", "key": "demand_standard"}}}, http.StatusOK)
 	after := adm.do("GET", "/api/v1/processes/demand_standard", nil, http.StatusOK)
 	if len(list(after["versions"])) != nv+1 || obj(list(obj(after["current"])["phases"])[0])["description"] != "Cambiata nella prova" {
 		t.Fatalf("processo promosso: %v", after["versions"])
 	}
-	if diff := adm.do("GET", "/api/v1/prova/differenze", nil, http.StatusOK); len(list(diff["items"])) != 0 {
+	if diff := adm.do("GET", "/api/v1/sandbox/diff", nil, http.StatusOK); len(list(diff["items"])) != 0 {
 		t.Fatalf("dopo la promozione non resta niente: %v", diff["items"])
 	}
 
@@ -211,7 +211,7 @@ func TestAmbienteProvaPromuovi(t *testing.T) {
 	if n := count("select count(*) from audit_log where tenant_id = $1 and action = 'sandbox.create'", cr.TenantID); n != 1 {
 		t.Fatalf("audit della creazione: %d", n)
 	}
-	if h := list(adm.do("GET", "/api/v1/prova/promozioni", nil, http.StatusOK)["items"]); len(h) != 3 {
+	if h := list(adm.do("GET", "/api/v1/sandbox/promotions", nil, http.StatusOK)["items"]); len(h) != 3 {
 		t.Fatalf("storico: %v", h)
 	}
 	if n := count("select count(*) from sandbox_promotions where tenant_id = $1", sbxID); n != 0 {
@@ -222,10 +222,10 @@ func TestAmbienteProvaPromuovi(t *testing.T) {
 	// cambiamento fatto nella prova e non promosso si perde.
 	adm.do("POST", "/api/v1/me/tenant", map[string]any{"tenant_id": sbxID}, http.StatusOK)
 	adm.do("POST", "/api/v1/fields", map[string]any{"key": "campo_perso", "name": "Campo perso", "data_type": "string"}, http.StatusCreated)
-	adm.do("POST", "/api/v1/prova/ricrea", nil, http.StatusOK)
+	adm.do("POST", "/api/v1/sandbox/recreate", nil, http.StatusOK)
 	adm.do("GET", "/api/v1/fields/campo_perso", nil, http.StatusNotFound)
 	adm.do("GET", "/api/v1/fields/campo_prova", nil, http.StatusOK)
-	if diff := adm.do("GET", "/api/v1/prova/differenze", nil, http.StatusOK); len(list(diff["items"])) != 0 {
+	if diff := adm.do("GET", "/api/v1/sandbox/diff", nil, http.StatusOK); len(list(diff["items"])) != 0 {
 		t.Fatalf("dopo «ricrea» non ci sono differenze: %v", diff["items"])
 	}
 	// Nel principale, dopo aver ricreato, non c'è niente della prova.

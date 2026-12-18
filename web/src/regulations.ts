@@ -9,8 +9,8 @@ import type { Bound } from "./i18n/core";
 export type Norme = { dora: boolean; can_edit: boolean };
 
 export const normeApi = {
-  get: () => call<Norme>("GET", "/norme"),
-  save: (dora: boolean) => call<Norme>("PUT", "/norme", { dora }),
+  get: () => call<Norme>("GET", "/regulations"),
+  save: (dora: boolean) => call<Norme>("PUT", "/regulations", { dora }),
 };
 
 type T = Bound["t"];

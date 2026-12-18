@@ -31,7 +31,7 @@ test("approvazione dello sponsor dall'inbox", async ({ page, playwright, baseURL
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
     version: el.element.version,
-    fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
+    fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
   });
   await dm.req.dispose();
   await page.reload();
@@ -41,7 +41,7 @@ test("approvazione dello sponsor dall'inbox", async ({ page, playwright, baseURL
 
   await page.context().clearCookies();
   await login(page, "sponsor");
-  await page.goto("/approvazioni");
+  await page.goto("/approvals");
   await expect(page.getByRole("heading", { name: "Le mie approvazioni" })).toBeVisible();
   const row = page.getByRole("row", { name: new RegExp(`${key} ${title}`) });
   await expect(row).toBeVisible();
@@ -53,7 +53,7 @@ test("approvazione dello sponsor dall'inbox", async ({ page, playwright, baseURL
   await page.getByRole("button", { name: "Approva", exact: true }).click();
   await expect(page.getByText("Fase attuale: Pianificazione")).toBeVisible();
 
-  await page.goto("/approvazioni");
+  await page.goto("/approvals");
   await expect(page.getByRole("heading", { name: "Le mie approvazioni" })).toBeVisible();
   await expect(page.getByRole("row", { name: new RegExp(`${key} `) })).toHaveCount(0);
 });

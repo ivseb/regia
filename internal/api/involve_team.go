@@ -24,8 +24,8 @@ import (
 
 // Procedura guidata «Coinvolgi un team».
 //
-//	POST /api/v1/coinvolgi/anteprima   cosa verrebbe scritto, senza scrivere niente
-//	POST /api/v1/coinvolgi             lo scrive: tipo di valutazione, regola e nuova versione del processo
+//	POST /api/v1/involve/preview   cosa verrebbe scritto, senza scrivere niente
+//	POST /api/v1/involve             lo scrive: tipo di valutazione, regola e nuova versione del processo
 //
 // Nessuna area è cablata: la procedura scrive solo configurazione che l'amministratore potrebbe
 // fare a mano (tipo di valutazione con il suo questionario, regola del processo, nuova versione).
@@ -35,8 +35,8 @@ import (
 // anche il permesso di modificare l'architettura (o tenant.admin), come dalla pagina dei team; gli
 // altri scelgono un team che c'è già.
 func (s *Server) coinvolgiRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("POST /api/v1/coinvolgi/anteprima", canCoinvolgi(s.coinvolgiPreview))
-	mux.HandleFunc("POST /api/v1/coinvolgi", canCoinvolgi(s.coinvolgiApply))
+	mux.HandleFunc("POST /api/v1/involve/preview", canCoinvolgi(s.coinvolgiPreview))
+	mux.HandleFunc("POST /api/v1/involve", canCoinvolgi(s.coinvolgiApply))
 }
 
 // canCoinvolgi lascia passare chi amministra i processi o l'organizzazione.

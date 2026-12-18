@@ -45,7 +45,7 @@ richiesta, `DecideWeek` la apre al momento.
 Un solo kind, `timesheet` (`internal/engine/notify/timesheet.go`), senza elemento (`element_id` nullo), con
 `event` nel payload: `submitted` (a chi approva), `approved`, `rejected` (con `comment`) e `reopened` (alla persona).
 Più settimane inviate dalla stessa persona restano **una** notifica non letta per approvatore (`weeks`, `count`).
-Preferenze, silenziamento per tipo ed email (outbox, con il link `/tempo?persona=&settimana=`) come per gli altri
+Preferenze, silenziamento per tipo ed email (outbox, con il link `/time?persona=&settimana=`) come per gli altri
 tipi. Testi: lato server in `notify.timesheet.*`, lato client `work.notifications.timesheet.*`
 (`web/src/i18n/{it,en}/work-timesheet.ts`).
 

@@ -19,7 +19,7 @@ import (
 
 // Budget e costi (docs/sviluppo/demand.md).
 //
-// Le rotte /api/v1/finance/* sono la pagina /finanza: servono finance.read e aprono la
+// Le rotte /api/v1/finance/* sono la pagina /finance: servono finance.read e aprono la
 // transazione con app.finance = 'on' (solo dopo il controllo del permesso), così la RLS
 // lascia leggere tariffe e voci. Le scritture chiedono anche finance.write (nel modulo).
 // I totali della richiesta e l'earned value sono aggregati: bastano i permessi di lettura

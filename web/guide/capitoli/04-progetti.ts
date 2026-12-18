@@ -61,7 +61,7 @@ async function prepara(s: Studio) {
 
 film(F, async (s) => {
   const d = await prepara(s);
-  await s.login("pmo", "/progetti");
+  await s.login("pmo", "/projects");
   const page = s.page;
   // I giri precedenti della ripresa lasciano progetti annullati con lo stesso nome: si tolgono dalla vista (non dai dati) prima del cartello.
   await page
@@ -245,7 +245,7 @@ film(F, async (s) => {
       it: "Fasi, ruoli e regole dei progetti sono quelli di questa organizzazione: si cambiano in Configurazione.",
     },
     async () => {
-      await s.login("admin", "/configurazione/progetto");
+      await s.login("admin", "/settings/project");
       await s.spot(page.getByTestId("progetto-fasi"));
     },
   );
@@ -266,7 +266,7 @@ film(F, async (s) => {
     },
     async () => {
       await s.click(page.getByTestId("progetto-approva-modifica"));
-      await page.waitForURL(/chi-approva#/);
+      await page.waitForURL(/who-approves#/);
       await s.spot(page.locator(new URL(page.url()).hash).getByTestId("chi-approva-soglia").first());
     },
   );

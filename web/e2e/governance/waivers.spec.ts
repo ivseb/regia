@@ -54,7 +54,7 @@ test("chiedo un piano di rimedio a tappe e lo ritrovo nel registro delle eccezio
 
   // --- Dalla pagina: seleziono la CVE e chiedo un piano di rimedio con una tappa.
   await login(page, "admin");
-  await page.goto(`/devsecops/vulnerabilita?q=${cve}`);
+  await page.goto(`/devsecops/vulnerabilities?q=${cve}`);
   await page.getByRole("checkbox", { name: `Seleziona ${cve}` }).check();
   await page.getByRole("button", { name: "Chiedi eccezione…" }).click();
   const dlg = page.getByRole("dialog");
@@ -68,7 +68,7 @@ test("chiedo un piano di rimedio a tappe e lo ritrovo nel registro delle eccezio
   await expect(dlg).toBeHidden();
 
   // --- Il registro lo mostra come piano, con la tappa.
-  await page.goto("/devsecops/vulnerabilita?vista=eccezioni");
+  await page.goto("/devsecops/vulnerabilities?vista=eccezioni");
   const riga = page
     .getByRole("listitem")
     .filter({ has: page.getByRole("list", { name: "Tappe del piano" }) })
@@ -82,7 +82,7 @@ test("chiedo un piano di rimedio a tappe e lo ritrovo nel registro delle eccezio
 test("a 375 px la coda delle scadenze si legge senza scorrimento orizzontale", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await login(page, "admin");
-  await page.goto("/scadenze");
+  await page.goto("/deadlines");
   await expect(page.getByRole("heading", { name: "Scadenze" }).first()).toBeVisible();
   await reteFerma(page);
   await expectNoHorizontalScroll(page);

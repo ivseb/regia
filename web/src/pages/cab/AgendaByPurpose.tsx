@@ -122,7 +122,7 @@ export function TipoPunto({ type, typeName, itemKey }: { type?: string; typeName
     <span className="flex flex-wrap items-center gap-x-2">
       <span className="border border-rule px-1 text-[10.5px] font-semibold text-muted">{typeName ?? type}</span>
       {type === "change" && (
-        <Link to="/change/$numero/certificazione" params={{ numero: itemKey }} className="text-[12px]">
+        <Link to="/change/$number/certification" params={{ number: itemKey }} className="text-[12px]">
           {t("cab.fascicolo")}
         </Link>
       )}

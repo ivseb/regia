@@ -469,7 +469,7 @@ function Editor({
         title,
         company,
         stamp: t("ideaGuide.format", { n: d.revision }),
-        source: new URL(internal ? "/richieste" : "/portale", location.origin).href,
+        source: new URL(internal ? "/requests" : "/portal", location.origin).href,
       });
     },
   });
@@ -495,7 +495,7 @@ function Editor({
             {d.portal && d.entry && d.portal !== "-" && (
               <Link
                 className="btn btn-primary self-start"
-                to="/portale/nuova"
+                to="/portal/new"
                 search={{ tipo: d.entry, bozza: d.portal }}
                 onClick={close}
               >
@@ -505,7 +505,7 @@ function Editor({
             {d.published && d.published !== "-" && (
               <Link
                 className="btn btn-primary self-start"
-                to={internal ? "/e/$key" : "/portale/richieste/$key"}
+                to={internal ? "/e/$key" : "/portal/requests/$key"}
                 params={{ key: d.published }}
                 onClick={close}
               >

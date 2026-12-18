@@ -148,7 +148,7 @@ export async function passaggioInAltro(page: Page, nome: RegExp) {
 /**
  * «Da fare» tiene in vista al più cinque voci per sezione («Mostra tutte (N)») e parte con «In attesa di
  * altri» chiusa: apre tutte le sezioni chiuse e clicca ogni «Mostra tutte (N)», così le prove trovano la
- * voce cercata anche tra le altre. Si chiama dopo `page.goto("/da-fare")` (o dopo una ricarica).
+ * voce cercata anche tra le altre. Si chiama dopo `page.goto("/todo")` (o dopo una ricarica).
  */
 export async function mostraTutteDaFare(page: Page) {
   const sezioni = page.locator('section[id^="da-fare-"]');

@@ -71,7 +71,7 @@ test.describe("AI: fornitori nativi", () => {
   test("Bedrock e Vertex: regione e credenziali, che non tornano indietro", async ({ page }) => {
     await login(page, "admin", TENANT);
     await resetAI(page.request);
-    await page.goto("/configurazione/ai");
+    await page.goto("/settings/ai");
     await expect(page.getByRole("heading", { name: "Intelligenza artificiale" })).toBeVisible();
 
     // Bedrock con le chiavi d'accesso IAM; prima una regione sbagliata.
@@ -124,7 +124,7 @@ test.describe("AI: fornitori nativi", () => {
     await login(page, "admin", TENANT);
     await resetAI(page.request);
     await call(page.request, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Finto ondata 6" });
-    await page.goto("/configurazione/ai");
+    await page.goto("/settings/ai");
     const row = page.getByTestId("fornitore").filter({ hasText: "Finto ondata 6" });
     await row.getByRole("button", { name: "Prova la connessione" }).click();
     const result = row.getByTestId("prova-esito");
@@ -167,7 +167,7 @@ test.describe("AI: fornitori nativi", () => {
     );
     const m = cfg.matrices.find((x) => x.is_default) ?? cfg.matrices[0];
     const lik = m.likelihood[m.likelihood.length - 1];
-    await page.goto("/rischi?tab=rischi");
+    await page.goto("/risks?tab=rischi");
     await page
       .getByRole("button", { name: /rischio$/i })
       .first()
@@ -189,7 +189,7 @@ test.describe("AI: fornitori nativi", () => {
   }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await login(page, "admin", TENANT);
-    await page.goto("/configurazione/ai");
+    await page.goto("/settings/ai");
     await expect(page.getByRole("heading", { name: "Intelligenza artificiale" })).toBeVisible();
     await page.getByRole("button", { name: "Aggiungi fornitore" }).click();
     const form = page.getByRole("form", { name: "Aggiungi fornitore" });

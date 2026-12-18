@@ -78,7 +78,7 @@ test.describe("AI, ondata 4: wiki personale", () => {
       title: uniq("Archivio dei verbali"),
       description: "Testo.",
     });
-    await page.goto("/profilo");
+    await page.goto("/profile");
     await page.getByRole("link", { name: "Apri la mia wiki" }).click();
     await expect(page.getByRole("heading", { name: "La mia wiki", level: 1 })).toBeVisible();
     await expect(page.getByText("Senza l'AI accesa la wiki si scrive a mano.")).toBeVisible();
@@ -147,7 +147,7 @@ test.describe("AI, ondata 4: wiki personale", () => {
     });
 
     // La risposta dell'assistente si aggiunge alla wiki.
-    await page.goto("/profilo/wiki");
+    await page.goto("/profile/wiki");
     await page.getByTestId("apri-assistente").click();
     const panel = page.getByTestId("assistente");
     await panel.getByLabel("La tua domanda").fill(`cerca Firma digitale`);
@@ -159,7 +159,7 @@ test.describe("AI, ondata 4: wiki personale", () => {
     await expect(answer.getByRole("status")).toContainText("Aggiunto a «Appunti».");
     await page.keyboard.press("Escape");
 
-    await page.goto("/profilo/wiki");
+    await page.goto("/profile/wiki");
     const ai = page.getByTestId("wiki-assistente");
     await expect(ai).toBeVisible();
     await ai.getByLabel("Lascia che l'assistente tenga aggiornata la wiki").check();
@@ -214,7 +214,7 @@ test.describe("AI, ondata 4: wiki personale", () => {
   test("a 375 px: niente scorrimento orizzontale, axe e target tattili", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await login(page, "admin", TENANT);
-    await page.goto("/profilo/wiki");
+    await page.goto("/profile/wiki");
     await expect(page.getByTestId("wiki-assistente")).toBeVisible();
     await expect(page.getByRole("list", { name: "Modifiche recenti della wiki" })).toBeVisible();
     await expectNoHorizontalScroll(page);

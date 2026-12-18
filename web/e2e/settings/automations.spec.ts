@@ -29,7 +29,7 @@ async function regole(page: Page, key: string): Promise<Regola[]> {
 test("regola a tempo: 30 giorni prima della scadenza aggiungi un commento, con l'anteprima", async ({ page }) => {
   await login(page, "admin");
   const key = await nuovoProcesso(page);
-  await page.goto(`/processi/${key}`);
+  await page.goto(`/processes/${key}`);
   await page.getByRole("button", { name: "+ Nuova regola" }).click();
   const frase = page.getByTestId("regola-frase");
   await expect(frase).toBeVisible();
@@ -63,7 +63,7 @@ test("su cambio del titolo avvisa chi segue; ogni lunedì, solo se…, la frase 
   await login(page, "admin");
   const key = await nuovoProcesso(page);
   const ereditate = (await regole(page, key)).length;
-  await page.goto(`/processi/${key}`);
+  await page.goto(`/processes/${key}`);
 
   // Quando cambia il titolo → notifica a chi segue l'elemento, con il valore di prima nel testo.
   await page.getByRole("button", { name: "+ Nuova regola" }).click();
@@ -104,7 +104,7 @@ test("su cambio del titolo avvisa chi segue; ogni lunedì, solo se…, la frase 
 test("cambia fase: la fase di arrivo dal menu, la motivazione da modello, la frase si legge", async ({ page }) => {
   await login(page, "admin");
   const key = await nuovoProcesso(page);
-  await page.goto(`/processi/${key}`);
+  await page.goto(`/processes/${key}`);
   await page.getByRole("button", { name: "+ Nuova regola" }).click();
   const frase = page.getByTestId("regola-frase");
   await scegli(frase.getByLabel("Evento della regola"), "cambia un campo…");
@@ -127,6 +127,6 @@ test("cambia fase: la fase di arrivo dal menu, la motivazione da modello, la fra
   ]);
   await call(page.request, "POST", `/api/v1/processes/${key}/publish`, { notes: "cambia fase" });
   // Le esecuzioni di tutte le regole sono a un clic dalla pagina delle automazioni.
-  await page.goto(`/configurazione/automazioni?processo=${key}`);
+  await page.goto(`/settings/automations?processo=${key}`);
   await expect(page.getByTestId("automazioni-vuoto")).toBeVisible();
 });

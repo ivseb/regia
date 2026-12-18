@@ -118,7 +118,7 @@ func TestProgettoAnnullatoLaRichiestaTornaAlDemand(t *testing.T) {
 	}
 	// I due passaggi sono di chi governa la domanda, con la motivazione.
 	// La pagina della richiesta dice la stessa cosa: tocca a chi può decidere, e il progetto si presenta come annullato.
-	if got := jsonString(admin.do("GET", "/api/v1/elements/"+key+"/percorso", nil, http.StatusOK)["todo"]); !strings.Contains(got, `"project_cancelled"`) {
+	if got := jsonString(admin.do("GET", "/api/v1/elements/"+key+"/path", nil, http.StatusOK)["todo"]); !strings.Contains(got, `"project_cancelled"`) {
 		t.Fatalf("«Cosa faccio adesso» deve dire a chi governa la domanda di decidere: %s", got)
 	}
 	if rp := admin.do("GET", "/api/v1/demand/requests/"+key+"/project", nil, http.StatusOK); rp["cancelled"] != true {

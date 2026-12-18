@@ -146,7 +146,7 @@ systemctl start regia
 
 ## Organizzazioni e superamministratore
 
-Le organizzazioni (tenant) si creano dall'interfaccia (voce «Gestisci organizzazioni», pagina `/piattaforma/organizzazioni`), ma solo dal **superamministratore dell'istanza**. Quel ruolo non si dà dall'interfaccia: lo si assegna da riga di comando a un account già esistente.
+Le organizzazioni (tenant) si creano dall'interfaccia (voce «Gestisci organizzazioni», pagina `/platform/organizations`), ma solo dal **superamministratore dell'istanza**. Quel ruolo non si dà dall'interfaccia: lo si assegna da riga di comando a un account già esistente.
 
 ```
 regia platform-admin grant  --data ./data --email nome@dominio   # dà il ruolo

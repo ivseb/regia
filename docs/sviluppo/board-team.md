@@ -24,7 +24,7 @@ Scrum, Kanban (senza sprint, WIP 3 e 2 sulle colonne centrali) e Supporto (senza
 
 ## Interfaccia
 
-`web/src/pages/BoardColumnsEditor.tsx`, dentro ogni team di Tempo → Team (`/tempo/team`). Colonne con nome, colore, WIP, fasi da menu multiplo, per tipo, riordino con frecce o trascinamento. Sul telefono tutto in una colonna, bersagli da 44 px. Un team senza spazio propone di crearlo scegliendo il modello. Testi in `work-board.ts` (chiavi `work.boardTeam.`) e `errors-board.ts`.
+`web/src/pages/BoardColumnsEditor.tsx`, dentro ogni team di Tempo → Team (`/time/team`). Colonne con nome, colore, WIP, fasi da menu multiplo, per tipo, riordino con frecce o trascinamento. Sul telefono tutto in una colonna, bersagli da 44 px. Un team senza spazio propone di crearlo scegliendo il modello. Testi in `work-board.ts` (chiavi `work.boardTeam.`) e `errors-board.ts`.
 
 ## Non fatto
 

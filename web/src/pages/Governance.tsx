@@ -353,7 +353,7 @@ function MonthGrid({ month, items }: { month: Date; items: MeetingSummary[] }) {
             {(d ? (byDay.get(d) ?? []) : []).map((m) => (
               <Link
                 key={m.id}
-                to="/governance/sedute/$id"
+                to="/governance/meetings/$id"
                 params={{ id: m.id }}
                 className={`mt-1 block truncate border-l-2 pl-1 text-[11.5px] no-underline hover:underline ${
                   m.status === "cancelled" ? "border-muted text-muted line-through" : "border-accent text-fg"
@@ -378,7 +378,7 @@ function MeetingList({ items, empty }: { items: MeetingSummary[]; empty: string 
       {items.map((m) => (
         <li key={m.id} className="border-b border-hair">
           <Link
-            to="/governance/sedute/$id"
+            to="/governance/meetings/$id"
             params={{ id: m.id }}
             className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2 text-fg no-underline hover:bg-sel/50"
           >
@@ -433,7 +433,7 @@ export function NewMeeting({ bodies, onDone }: { bodies: GovBody[]; onDone: () =
       qc.invalidateQueries({ queryKey: ["meetings"] });
       qc.invalidateQueries({ queryKey: ["bodies"] });
       onDone();
-      nav({ to: cab ? "/change/cab/sedute/$id" : "/governance/sedute/$id", params: { id: m.id } });
+      nav({ to: cab ? "/change/cab/meetings/$id" : "/governance/meetings/$id", params: { id: m.id } });
     },
   });
   const sel = bodies.find((b) => b.id === body);

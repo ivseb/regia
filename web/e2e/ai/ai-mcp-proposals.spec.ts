@@ -102,7 +102,7 @@ test.describe("Proposte dall'assistente MCP", () => {
     await expect(items).toHaveCount(0);
 
     // La resa le conta in una riga a parte, senza costo.
-    await page.goto("/configurazione/ai/consumo");
+    await page.goto("/settings/ai/usage");
     const row = page.getByTestId("resa-proposte").locator('tr[data-feature="story:mcp"]');
     await expect(row).toContainText("dall'assistente (MCP), senza costo");
     await expect(row.locator("td").nth(2)).toHaveText("1"); // accettate

@@ -1,6 +1,6 @@
 import { ChangeRegister } from "./change/ChangeRegister";
 import { DeliveryGuide } from "./change/DeliveryGuide";
-// Calendario dei change: /change/calendario (router.tsx, changeCalendarRoute).
+// Calendario dei change: /change/calendar (router.tsx, changeCalendarRoute).
 // Per mese: i change con la loro finestra (colore per classe), i blocchi dei rilasci, le sedute del CAB e
 // del CAB ristretto, e i conflitti da guardare. Sotto il tablet la griglia lascia il posto a un elenco.
 // I blocchi condivisi li gestisce chi configura il gate (devsecops.admin).
@@ -35,7 +35,7 @@ export function ChangeCalendarPage() {
   const qc = useQueryClient();
   const me = useMe().data;
   const cab = pathOn(me, "/change/cab"),
-    releases = pathOn(me, "/rilasci");
+    releases = pathOn(me, "/releases");
   const perms = me?.active_tenant?.permissions ?? [];
   const canEdit = perms.some((p) => ["*", "tenant.admin", "devsecops.admin"].includes(p));
   const canCreate = useCanCreateChange();
@@ -88,7 +88,7 @@ export function ChangeCalendarPage() {
         label: `${fmtTime(m.scheduled_at)} ${m.body}`,
         title: t("calendar.meetingTitle", { body: m.body, when: fmtDateTime(m.scheduled_at) }),
         tone: "muted",
-        onSelect: () => nav({ to: "/change/cab/sedute/$id", params: { id: m.id } }),
+        onSelect: () => nav({ to: "/change/cab/meetings/$id", params: { id: m.id } }),
       });
     }
     for (const r of data.releases ?? []) {
@@ -108,7 +108,7 @@ export function ChangeCalendarPage() {
           change: r.change ? ` · ${r.change}` : "",
         }),
         tone: "accent",
-        onSelect: () => nav({ to: "/rilasci/$id", params: { id: r.id } }),
+        onSelect: () => nav({ to: "/releases/$id", params: { id: r.id } }),
       });
     }
     for (const c of data.changes) {
@@ -150,7 +150,7 @@ export function ChangeCalendarPage() {
           data || registry ? (
             <span className="flex flex-wrap items-start gap-2">
               {registry && (
-                <Link className="btn no-underline" to="/change/calendario">
+                <Link className="btn no-underline" to="/change/calendar">
                   {t("calendar.title")}
                 </Link>
               )}
@@ -216,7 +216,7 @@ export function ChangeCalendarPage() {
                       data.can_plan
                         ? (day) => (
                             <Link
-                              to="/rilasci"
+                              to="/releases"
                               search={{ pianifica: true, giorno: day }}
                               className="touch-44 px-1 font-mono text-[12px] leading-none text-accent no-underline hover:underline"
                               aria-label={t("releases.calendario.nuovo_giorno", {
@@ -312,7 +312,7 @@ function AgendaList({
         <button
           type="button"
           className="touch-44 cursor-pointer bg-transparent p-0 text-left text-accent underline"
-          onClick={() => nav({ to: "/change/cab/sedute/$id", params: { id: m.id } })}
+          onClick={() => nav({ to: "/change/cab/meetings/$id", params: { id: m.id } })}
         >
           {m.body}
         </button>
@@ -330,7 +330,7 @@ function AgendaList({
                   <button
                     type="button"
                     className="touch-44 cursor-pointer bg-transparent p-0 text-left text-accent underline"
-                    onClick={() => nav({ to: "/rilasci/$id", params: { id: r.id } })}
+                    onClick={() => nav({ to: "/releases/$id", params: { id: r.id } })}
                   >
                     {t("releases.calendario.rilascio", { nome: r.name, versione: r.version })}
                   </button>{" "}

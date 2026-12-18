@@ -108,13 +108,13 @@ test("«Cosa vuoi fare?» mostra solo ciò che la persona può fare", () => {
 
   // La domanda porta alla scheda giusta, con l'aiuto quando il link da solo non basta.
   const q = tutte.find((d) => d.id === "azDomanda")!;
-  assert.equal(q.to, "/configurazione/azioni/domanda");
+  assert.equal(q.to, "/settings/actions/domanda");
   assert.match(q.hint ?? "", /Valutazioni/);
   // Una domanda per compito: niente doppioni dell'azione pronta, «Decidere chi approva» porta a «Chi approva».
   const idsTutte = ids(tutte);
   for (const doppione of ["obbligatorio", "questionario", "norma", "approvaBudget"])
     assert.ok(!idsTutte.includes(doppione), doppione);
-  assert.equal(tutte.find((d) => d.id === "approva")!.to, "/configurazione/chi-approva");
+  assert.equal(tutte.find((d) => d.id === "approva")!.to, "/settings/who-approves");
   assert.ok(ids(cosaFare(me(["element.read", "finance.write"]))).includes("approva"));
   assert.match(tutte.find((d) => d.id === "riprendi")!.hint ?? "", /Riprendi/);
 });
@@ -133,7 +133,7 @@ test("accessi e collegamenti hanno una destinazione diretta per gli amministrato
     assert.deepEqual(first.search, { tab });
   }
   for (const q of ["GitHub Actions", "workflow", "CLI", "collegare pipeline"]) {
-    assert.equal(searchEntries(all, q)[0].to, "/configurazione/collegamenti", q);
+    assert.equal(searchEntries(all, q)[0].to, "/settings/links", q);
   }
   const viewer = configEntries(me(["element.read"]));
   assert.ok(!viewer.some((e) => ["roles", "groups", "objectAccess", "collegamenti"].includes(e.id)));

@@ -15,7 +15,7 @@ test("valutazione: compila il questionario, poi il team decide", async ({ page, 
 
   // Compilazione.
   await login(page, "dm");
-  await page.goto(`/valutazioni/${rk}`);
+  await page.goto(`/assessments/${rk}`);
   await expect(page.getByRole("heading", { name: "Parere compliance e DORA", level: 1 })).toBeVisible();
   const send = page.getByRole("button", { name: "Invia al team" });
   await expect(send).toBeDisabled();
@@ -33,11 +33,11 @@ test("valutazione: compila il questionario, poi il team decide", async ({ page, 
   // Il team Compliance la trova tra le sue e decide.
   await page.context().clearCookies();
   await login(page, "compliance");
-  await page.goto("/valutazioni");
+  await page.goto("/assessments");
   const link = page.getByRole("link", { name: new RegExp(rk) }).first();
   await expect(link).toBeVisible();
   await link.click();
-  await expect(page).toHaveURL(new RegExp(`/valutazioni/${rk}`));
+  await expect(page).toHaveURL(new RegExp(`/assessments/${rk}`));
   await page.getByRole("button", { name: "Prendi in carico" }).click();
   await expect(page.getByText(/Fase: In esame/).first()).toBeVisible();
 
@@ -117,7 +117,7 @@ test("valutazione a punteggio: cosa scrive sull'elemento e forzatura motivata", 
   // Configurazione: la sezione «Cosa scrive sull'elemento» c'è, con la frase e senza scorrimento orizzontale a 375 px.
   await login(page, "admin");
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto("/configurazione/valutazioni?tab=tipi");
+  await page.goto("/settings/assessments?tab=tipi");
   const tipo = page
     .getByRole("listitem")
     .filter({ hasText: `Dimensione ${id}` })
@@ -145,7 +145,7 @@ test("valutazione a punteggio: cosa scrive sull'elemento e forzatura motivata", 
   await admin.dispose();
   await page.context().clearCookies();
   await login(page, "compliance");
-  await page.goto(`/valutazioni/${rk}`);
+  await page.goto(`/assessments/${rk}`);
   await page.getByRole("button", { name: "Prendi in carico" }).click();
   await expect(page.getByText(/Fase: In esame/).first()).toBeVisible();
   const outcomesBox = page.getByRole("radiogroup", { name: "Esito" });

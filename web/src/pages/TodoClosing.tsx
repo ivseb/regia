@@ -111,7 +111,7 @@ export function MeetingProposalActions({ it, onDone }: { it: TodoItem; onDone: (
     onSuccess: (m) => {
       onDone({
         text: t("committee.todo.added", { key: it.key ?? it.title, date: fmtDate(m.scheduled_at) }),
-        link: { label: t("committee.todo.openMeeting"), to: "/governance/sedute/$id", params: { id: m.id } },
+        link: { label: t("committee.todo.openMeeting"), to: "/governance/meetings/$id", params: { id: m.id } },
       });
       refresh();
     },

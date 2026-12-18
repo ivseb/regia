@@ -52,7 +52,7 @@ test("risk owner: dal pannello Campi e dal passaggio bloccato al modulo «Valuta
 
 test("chi segnala un rischio sa chi lo prende in carico", async ({ page }) => {
   await login(page, "dev");
-  await page.goto("/rischi?tab=rischi&segnala=true");
+  await page.goto("/risks?tab=rischi&segnala=true");
   const titolo = uniq("Chiavette USB non cifrate");
   await page.getByRole("textbox", { name: "Rischio", exact: true }).fill(titolo);
   await page.getByRole("button", { name: "Segnala il rischio" }).click();
@@ -107,7 +107,7 @@ test("segretario: il suo organo in «Nuova seduta», l'inizio fuori data chiesto
   ).toBeTruthy();
 
   // Iniziare la seduta cinque giorni prima lo dice e chiede «Inizia lo stesso»; il segretario risulta presente.
-  await page.goto(`/governance/sedute/${meeting.id}`);
+  await page.goto(`/governance/meetings/${meeting.id}`);
   await expect(page.getByRole("heading", { name: titolo })).toBeVisible();
   await page.getByRole("button", { name: "Inizia la seduta" }).click();
   const conferma = page.getByRole("group", { name: "Inizia la seduta" });
@@ -145,7 +145,7 @@ test("DPO: notifica al Garante nella vista di crisi, chi apre le violazioni, nes
 
   await login(page, "dpo");
   // La vista di crisi conta anche la notifica al Garante, scaduta, e porta alla Vista DPO.
-  await page.goto(`/crisi/${b.key}`);
+  await page.goto(`/crisis/${b.key}`);
   const gdpr = page.getByTestId("crisi-gdpr");
   await expect(gdpr).toContainText("Notifica al Garante");
   await expect(gdpr).toContainText("72 ore è passato");
@@ -201,7 +201,7 @@ test("compliance: dal requisito senza controlli si collega un controllo esistent
   const c = await call<{ key: string }>(conf.req, "POST", "/api/v1/grc/controls", { title: titolo });
   try {
     await login(page, "conformita");
-    await page.goto(`/conformita?tab=normative&normativa=${fw}&requisito=${req!.id}`);
+    await page.goto(`/compliance?tab=normative&normativa=${fw}&requisito=${req!.id}`);
     const box = page.getByTestId("requisito-controlli");
     await expect(box).toContainText("Nessun controllo collegato.");
     await box.getByRole("button", { name: "Collega un controllo esistente" }).click();
@@ -218,7 +218,7 @@ test("compliance: dal requisito senza controlli si collega un controllo esistent
 
 test("auditor: la briciola dello spazio dell'auditor è leggibile", async ({ page }) => {
   await login(page, "revisore");
-  await page.goto("/audit-spazio");
+  await page.goto("/audit-space");
   await expect(page.getByText("rischi e conformità / spazio dell'auditor")).toBeVisible();
-  await expect(page.getByText("/audit-spazio", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("/audit-space", { exact: true })).toHaveCount(0);
 });

@@ -105,7 +105,7 @@ test("correzioni: un override rosso con i motivi, la firma e la correzione nel d
 
   // --- L'amministratore apre la vista «Correzioni» filtrata sul servizio.
   await login(page, "admin");
-  await page.goto(`/devsecops/vulnerabilita?q=${svc}`);
+  await page.goto(`/devsecops/vulnerabilities?q=${svc}`);
   await page.getByTestId("vulnerabilita-viste").getByRole("button", { name: "Correzioni in corso" }).click();
   await expect(page).toHaveURL(/vista=correzioni/);
   await page.getByRole("group", { name: "Stato delle correzioni" }).getByRole("button", { name: "Da firmare" }).click();
@@ -171,7 +171,7 @@ test("correzioni: un override rosso con i motivi, la firma e la correzione nel d
   await expect(firmata.getByRole("button", { name: "Ritira" })).toBeVisible();
 
   // --- Il dettaglio della vulnerabilità mostra la correzione e porta alla vista delle correzioni.
-  await page.goto(`/devsecops/vulnerabilita?q=${cve}`);
+  await page.goto(`/devsecops/vulnerabilities?q=${cve}`);
   const voce = page.locator("li").filter({ has: page.getByRole("button", { name: new RegExp(cve) }) });
   await voce.getByRole("button", { name: new RegExp(cve) }).click();
   const corr = voce.getByTestId("correzioni-vulnerabilita");
@@ -185,7 +185,7 @@ test("correzioni: un override rosso con i motivi, la firma e la correzione nel d
 
   // --- La pagina della CVE: il titolo è il suo codice, dice come si chiude, porta la linea del tempo della
   // correzione e un collegamento alla correzione dalla riga dell'applicazione.
-  await page.goto(`/devsecops/vulnerabilita?vista=cve&cve=${cve}`);
+  await page.goto(`/devsecops/vulnerabilities?vista=cve&cve=${cve}`);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(cve);
   const come = page.getByTestId("come-si-chiude");
   await expect(come).toContainText("Si chiude da sola quando la produzione non ha più la versione");

@@ -32,21 +32,21 @@ export function ContinuityNav({ active }: { active: ContinuityView }) {
   return (
     <nav aria-label={t("continuity.nav.label")} className="flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
       <Link
-        to="/architettura/continuita"
+        to="/architecture/continuity"
         className={cls(active === "panoramica")}
         aria-current={active === "panoramica" ? "page" : undefined}
       >
         {t("continuity.nav.overview")}
       </Link>
       <Link
-        to="/architettura/continuita/bia"
+        to="/architecture/continuity/bia"
         className={cls(active === "bia")}
         aria-current={active === "bia" ? "page" : undefined}
       >
         {t("continuity.nav.bia")}
       </Link>
       <Link
-        to="/architettura/continuita/test"
+        to="/architecture/continuity/test"
         className={cls(active === "test")}
         aria-current={active === "test" ? "page" : undefined}
       >
@@ -147,21 +147,21 @@ export function IssueAction({ issue }: { issue: Issue }) {
           {label}
         </Link>
       );
-    case "/documenti":
+    case "/documents":
       return (
-        <Link to="/documenti" className={cls}>
+        <Link to="/documents" className={cls}>
           {label}
         </Link>
       );
-    case "/architettura/continuita/test":
+    case "/architecture/continuity/test":
       return (
-        <Link to="/architettura/continuita/test" search={l.search} className={cls}>
+        <Link to="/architecture/continuity/test" search={l.search} className={cls}>
           {label}
         </Link>
       );
-    case "/architettura/continuita/bia":
+    case "/architecture/continuity/bia":
       return (
-        <Link to="/architettura/continuita/bia" search={l.search} className={cls}>
+        <Link to="/architecture/continuity/bia" search={l.search} className={cls}>
           {label}
         </Link>
       );

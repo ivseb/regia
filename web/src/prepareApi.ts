@@ -97,9 +97,8 @@ export function riepilogo(items: PrepApp[]): {
 /** La pagina dell'integrazione dove si collega il repository: quella del servizio, se c'è. */
 export function paginaIntegrazione(
   kind: string,
-):
-  "/configurazione/integrazioni/github" | "/configurazione/integrazioni/gitea" | "/configurazione/integrazioni/gitlab" {
-  if (kind === "gitea") return "/configurazione/integrazioni/gitea";
-  if (kind === "gitlab") return "/configurazione/integrazioni/gitlab";
-  return "/configurazione/integrazioni/github";
+): "/settings/integrations/github" | "/settings/integrations/gitea" | "/settings/integrations/gitlab" {
+  if (kind === "gitea") return "/settings/integrations/gitea";
+  if (kind === "gitlab") return "/settings/integrations/gitlab";
+  return "/settings/integrations/github";
 }

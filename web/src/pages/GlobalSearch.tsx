@@ -40,7 +40,7 @@ export function GlobalSearch({ q = "", tipo = "" }: { q?: string; tipo?: string 
   const me = useQuery({ queryKey: ["me"], queryFn: api.me }).data;
   const types = useSearchTypes(me);
   const related = useRelatedResults(me, q, tipo);
-  const directory = !!me && pathVisible(me, "/richieste");
+  const directory = !!me && pathVisible(me, "/requests");
   const people = useQuery({
     queryKey: ["global-people", me?.active_tenant?.member_id, q],
     queryFn: () => searchEntities("member", q, { limit: 30 }),
@@ -60,7 +60,7 @@ export function GlobalSearch({ q = "", tipo = "" }: { q?: string; tipo?: string 
   const [text, setText] = useState(q);
   useEffect(() => setText(q), [q]);
   const run = (term: string, scope: string) =>
-    navigate({ to: "/cerca", search: { q: term.trim(), tipo: scope || undefined } });
+    navigate({ to: "/search", search: { q: term.trim(), tipo: scope || undefined } });
   const query = paletteQuery(q, tipo ? types.filter((k) => k === tipo) : types);
   const search = useInfiniteQuery({
     queryKey: ["search", "global", me?.active_tenant?.member_id, query],
@@ -119,8 +119,8 @@ export function GlobalSearch({ q = "", tipo = "" }: { q?: string; tipo?: string 
                     {tn.plural(k)}
                   </option>
                 ))}
-              {pathVisible(me, "/test/cicli") && <option value="cycles">{t("palette.group.cycles")}</option>}
-              {pathVisible(me, "/rilasci") && <option value="releases">{t("palette.group.releases")}</option>}
+              {pathVisible(me, "/test/cycles") && <option value="cycles">{t("palette.group.cycles")}</option>}
+              {pathVisible(me, "/releases") && <option value="releases">{t("palette.group.releases")}</option>}
             </Select>
           </label>
           <button className="btn btn-primary">{t("palette.submit")}</button>
@@ -157,15 +157,15 @@ export function GlobalSearch({ q = "", tipo = "" }: { q?: string; tipo?: string 
                   <span>{tn.name(el.type, el.type_name)}</span>
                   <span>{stamp || el.state}</span>
                   <span>{ago(el.updated_at)}</span>
-                  {el.type === "change" && pathVisible(me, "/rilasci") && (
-                    <Link to="/change/$numero/certificazione" params={{ numero: el.key }}>
+                  {el.type === "change" && pathVisible(me, "/releases") && (
+                    <Link to="/change/$number/certification" params={{ number: el.key }}>
                       {t("palette.cert")}
                     </Link>
                   )}
                 </div>
                 <Link
                   className={title}
-                  to={el.type === "page" ? "/documenti/$key" : "/e/$key"}
+                  to={el.type === "page" ? "/documents/$key" : "/e/$key"}
                   params={{ key: el.key }}
                 >
                   {el.title}
@@ -185,7 +185,7 @@ export function GlobalSearch({ q = "", tipo = "" }: { q?: string; tipo?: string 
             <span className="text-xs text-muted">
               {[t("palette.group.cycles"), c.version, c.environment, c.change_number].filter(Boolean).join(" · ")}
             </span>
-            <Link className={title} to="/test/cicli/$id" params={{ id: c.id }}>
+            <Link className={title} to="/test/cycles/$id" params={{ id: c.id }}>
               {c.name}
             </Link>
           </article>
@@ -195,7 +195,7 @@ export function GlobalSearch({ q = "", tipo = "" }: { q?: string; tipo?: string 
             <span className="text-xs text-muted">
               {[t("palette.group.releases"), g.change, ...g.components.map((c) => c.to)].filter(Boolean).join(" · ")}
             </span>
-            <Link className={title} to="/rilasci" search={{ rilascio: g.key }}>
+            <Link className={title} to="/releases" search={{ rilascio: g.key }}>
               {g.title || g.change || g.key}
             </Link>
           </article>
@@ -205,7 +205,7 @@ export function GlobalSearch({ q = "", tipo = "" }: { q?: string; tipo?: string 
             <span className="text-xs text-muted">
               {[t("keyboard.group.people"), m.detail].filter(Boolean).join(" · ")}
             </span>
-            <Link className={title} to="/richieste" search={{ q: `assegnatario: "${m.label.replace(/"/g, "")}"` }}>
+            <Link className={title} to="/requests" search={{ q: `assegnatario: "${m.label.replace(/"/g, "")}"` }}>
               {m.label} · {t("palette.assigned")}
             </Link>
           </article>
@@ -215,7 +215,7 @@ export function GlobalSearch({ q = "", tipo = "" }: { q?: string; tipo?: string 
             <span className="text-xs text-muted">{t("keyboard.group.units")}</span>
             <Link
               className={title}
-              to="/richieste"
+              to="/requests"
               search={{ q: `tipo: business_request unita: "${u.name.replace(/"/g, "")}"` }}
             >
               {u.name} · {t("palette.requests")}

@@ -41,7 +41,7 @@ function riga(page: import("@playwright/test").Page, week: string) {
 test("l'approvatore approva da «Da fare» senza aprire il tempo", async ({ page, playwright, baseURL }) => {
   const { admin, dev, week } = await prepara(playwright, baseURL!);
   await login(page, "admin");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   const r = riga(page, week);
   await expect(r).toBeVisible();
@@ -49,7 +49,7 @@ test("l'approvatore approva da «Da fare» senza aprire il tempo", async ({ page
   await r.getByRole("button", { name: "Approva" }).click();
   await expect(page.getByRole("status").filter({ hasText: /Anna Moretti approvata|approvata/ })).toBeVisible();
   await expect(r).toHaveCount(0);
-  await expect(page).toHaveURL(/\/da-fare/);
+  await expect(page).toHaveURL(/\/todo/);
   const dopo = await call(dev.req, "GET", `/api/v1/work/timesheet?week=${week}`);
   expect(dopo.status).toBe("approved");
   await admin.req.dispose();
@@ -63,7 +63,7 @@ test("respingere da «Da fare» vuole il motivo, e la settimana torna modificabi
 }) => {
   const { admin, dev, week } = await prepara(playwright, baseURL!);
   await login(page, "admin");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   const r = riga(page, week);
   await r.getByRole("button", { name: "Respingi" }).click();
@@ -99,7 +99,7 @@ test("a 375 px i pulsanti sono alti 44 px e la pagina non scorre di lato", async
   await dev.req.dispose();
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "admin");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   const r = riga(page, week);
   await expect(r).toBeVisible();
@@ -121,7 +121,7 @@ test("chi ha inviato la settimana non vede i pulsanti di decisione sulla propria
   await admin.req.dispose();
   await dev.req.dispose();
   await login(page, "dev");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   await expect(page.getByRole("heading", { name: "Da fare" }).first()).toBeVisible();
   await expect(page.locator(`a[href*="settimana=${week}"]`)).toHaveCount(0);

@@ -97,7 +97,7 @@ export function ProposeCommittee({
                 {p.status === "added" && p.meeting_id && (
                   <>
                     {" "}
-                    <Link to="/governance/sedute/$id" params={{ id: p.meeting_id }} className="text-accent underline">
+                    <Link to="/governance/meetings/$id" params={{ id: p.meeting_id }} className="text-accent underline">
                       {t("committee.status.addedLink")}
                     </Link>
                   </>

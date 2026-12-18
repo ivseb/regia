@@ -176,8 +176,8 @@ func TestAccettazioneFirmata(t *testing.T) {
 	if stepID == "" {
 		t.Fatal("la referente di business non ha il passo di accettazione nella posta")
 	}
-	altro.do("GET", "/api/v1/approvals/steps/"+stepID+"/firma", nil, http.StatusForbidden)
-	rv := ref.do("GET", "/api/v1/approvals/steps/"+stepID+"/firma", nil, http.StatusOK)
+	altro.do("GET", "/api/v1/approvals/steps/"+stepID+"/signature", nil, http.StatusForbidden)
+	rv := ref.do("GET", "/api/v1/approvals/steps/"+stepID+"/signature", nil, http.StatusOK)
 	review := obj(rv["review"])
 	if rv["kind"] != "test_acceptance" || obj(review["cycle"])["name"] != "UAT 1.0" || len(list(review["cases"])) != 2 || obj(review["exit"])["met"] != true || rv["decided"] != nil {
 		t.Fatalf("riepilogo da firmare: %s", jsonString(rv))
@@ -193,7 +193,7 @@ func TestAccettazioneFirmata(t *testing.T) {
 	pm.do("POST", "/api/v1/approvals/steps/"+stepID+"/decision", map[string]any{"decision": "approved"}, http.StatusForbidden)
 	ref.do("POST", "/api/v1/approvals/steps/"+stepID+"/decision", map[string]any{"decision": "approved", "comment": "Provato con il mio team"}, http.StatusNoContent)
 	// Riaprendo il collegamento la pagina dice chi ha firmato, quando e con quale nota.
-	if dd := obj(ref.do("GET", "/api/v1/approvals/steps/"+stepID+"/firma", nil, http.StatusOK)["decided"]); dd["outcome"] != "approved" || dd["note"] != "Provato con il mio team" || dd["by"] == "" {
+	if dd := obj(ref.do("GET", "/api/v1/approvals/steps/"+stepID+"/signature", nil, http.StatusOK)["decided"]); dd["outcome"] != "approved" || dd["note"] != "Provato con il mio team" || dd["by"] == "" {
 		t.Fatalf("decisione già presa: %v", dd)
 	}
 	cv = qa.do("GET", base+"/cycles/"+cid, nil, http.StatusOK)
@@ -350,7 +350,7 @@ func TestDocumentoControllatoFirmatoSenzaLeggereLoSpazio(t *testing.T) {
 	if stepID == "" {
 		t.Fatal("la referente non ha il passo di revisione del documento")
 	}
-	rv := ref.do("GET", "/api/v1/approvals/steps/"+stepID+"/firma", nil, http.StatusOK)
+	rv := ref.do("GET", "/api/v1/approvals/steps/"+stepID+"/signature", nil, http.StatusOK)
 	pg, _ := rv["page"].(map[string]any)
 	if rv["kind"] != "page" || pg["key"] != sk || !strings.Contains(pg["body"].(string), "Cosa proviamo") {
 		t.Fatalf("versione da firmare: %s", jsonString(rv))
@@ -361,6 +361,6 @@ func TestDocumentoControllatoFirmatoSenzaLeggereLoSpazio(t *testing.T) {
 			t.Fatalf("la pagina %s non si deve leggere: %d", k, code)
 		}
 	}
-	e.apr.do("GET", "/api/v1/approvals/steps/"+stepID+"/firma", nil, http.StatusForbidden) // non è il suo passo (decide dopo)
+	e.apr.do("GET", "/api/v1/approvals/steps/"+stepID+"/signature", nil, http.StatusForbidden) // non è il suo passo (decide dopo)
 	ref.do("POST", "/api/v1/approvals/steps/"+stepID+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
 }

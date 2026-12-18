@@ -331,7 +331,7 @@ film(F, async (s) => {
       it: "La seconda non ha nessuna correzione. Aspettare non è un piano: serve una decisione scritta.",
     },
     async () => {
-      await page.goto(`/devsecops/vulnerabilita?q=${svc}`);
+      await page.goto(`/devsecops/vulnerabilities?q=${svc}`);
       await s.settle();
       await openRow(cveHigh);
       await mostra(row(cveHigh));
@@ -389,7 +389,7 @@ film(F, async (s) => {
       it: "Ora come Elena Conti, l'architetto: la richiesta è nei suoi Da fare. Approva.",
     },
     async () => {
-      await s.login("arch", "/da-fare");
+      await s.login("arch", "/todo");
       const card = page.locator("li, article, section").filter({ hasText: excKey }).last();
       await card.scrollIntoViewIfNeeded();
       await s.click(card.getByRole("button", { name: t("Approve", "Approva"), exact: true }).first());
@@ -428,7 +428,7 @@ film(F, async (s) => {
       expect(mine, "passo della responsabile dei rischi").toBeTruthy();
       await call(fed, "POST", `/api/v1/approvals/steps/${mine!.step_id}/decision`, { decision: "approved" });
       await fed.dispose();
-      await s.login("sicurezza", "/devsecops/vulnerabilita?vista=eccezioni");
+      await s.login("sicurezza", "/devsecops/vulnerabilities?vista=eccezioni");
       await mostra(eccezione());
     },
   );
@@ -470,7 +470,7 @@ film(F, async (s) => {
       it: "Anna fa l'aggiornamento in un ramo. La pagina dell'applicazione dice che il ramo ne chiude una, e dove gira.",
     },
     async () => {
-      await page.goto(`/devsecops/applicazioni/${appKey}`);
+      await page.goto(`/devsecops/applications/${appKey}`);
       await s.settle();
       await mostra(page.getByTestId(`ramo-${FIX}`));
     },
@@ -497,7 +497,7 @@ film(F, async (s) => {
         checks,
       });
       await scan("1.4.1", ora, [high]);
-      await page.goto(`/devsecops/applicazioni/${appKey}`);
+      await page.goto(`/devsecops/applications/${appKey}`);
       await s.settle();
       await expect(inProd).toContainText("1.4.1");
       await s.spot(inProd);
@@ -509,7 +509,7 @@ film(F, async (s) => {
       it: "Nessuno l'ha dovuta chiudere: la nuova analisi non la trova più, quindi Regia l'ha chiusa da sola.",
     },
     async () => {
-      await page.goto("/devsecops/vulnerabilita?vista=elenco");
+      await page.goto("/devsecops/vulnerabilities?vista=elenco");
       await s.settle();
       await s.click(page.getByRole("button", { name: t("Closed and resolved", "Chiuse e risolte"), exact: true }));
       await s.type(page.getByRole("searchbox", { name: t("Search", "Cerca"), exact: true }), cveCrit);
@@ -523,7 +523,7 @@ film(F, async (s) => {
       it: "Scadenze e chi approva le eccezioni sono quelle di questa organizzazione: si cambiano in Configurazione.",
     },
     async () => {
-      await page.goto("/configurazione/vulnerabilita");
+      await page.goto("/settings/vulnerabilities");
       await s.settle();
       await s.spot(page.getByRole("heading", { level: 1 }));
     },

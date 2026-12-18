@@ -17,7 +17,7 @@ func TestChiFaCosa(t *testing.T) {
 
 	duty := func(key string) map[string]any {
 		t.Helper()
-		for _, it := range cList(e.admin.do("GET", "/api/v1/admin/chi-fa-cosa", nil, http.StatusOK)["items"]) {
+		for _, it := range cList(e.admin.do("GET", "/api/v1/admin/who-does-what", nil, http.StatusOK)["items"]) {
 			if d := cObj(it); d["key"] == key {
 				return d
 			}
@@ -33,7 +33,7 @@ func TestChiFaCosa(t *testing.T) {
 		return out
 	}
 	gaps := func() int {
-		return int(e.admin.do("GET", "/api/v1/admin/chi-fa-cosa", nil, http.StatusOK)["blocking_gaps"].(float64))
+		return int(e.admin.do("GET", "/api/v1/admin/who-does-what", nil, http.StatusOK)["blocking_gaps"].(float64))
 	}
 	todoKinds := func(u *user) []map[string]any {
 		out := []map[string]any{}
@@ -57,7 +57,7 @@ func TestChiFaCosa(t *testing.T) {
 	if before == 0 {
 		t.Fatal("un'organizzazione con la sola amministratrice ha azioni scoperte")
 	}
-	if av := e.admin.do("GET", "/api/v1/avvio", nil, http.StatusOK); int(av["role_gaps"].(float64)) != before {
+	if av := e.admin.do("GET", "/api/v1/setup", nil, http.StatusOK); int(av["role_gaps"].(float64)) != before {
 		t.Fatalf("role_gaps di «Inizia da qui» = %v, «Chi fa cosa» = %d", av["role_gaps"], before)
 	}
 	if !slices.ContainsFunc(todoKinds(e.admin), func(m map[string]any) bool { return m["kind"] == "coverage" && m["note"] == fmt.Sprint(before) }) {
@@ -78,19 +78,19 @@ func TestChiFaCosa(t *testing.T) {
 	}
 
 	// Chi può farlo: chi lo ha (escluso chi chiede), il ruolo, chi lo concede.
-	w := lead.do("GET", "/api/v1/chi-puo?perm=grc.admin", nil, http.StatusOK)
+	w := lead.do("GET", "/api/v1/who-can?perm=grc.admin", nil, http.StatusOK)
 	if fmt.Sprint(w["holders"]) != "[Conf]" || !strings.Contains(fmt.Sprint(w["roles"]), "Compliance") || fmt.Sprint(w["grantors"]) != "[Amministratrice]" {
 		t.Fatalf("chi può grc.admin: %v", w)
 	}
-	if w := conf.do("GET", "/api/v1/chi-puo?perm=grc.admin", nil, http.StatusOK); len(cList(w["holders"])) != 0 {
+	if w := conf.do("GET", "/api/v1/who-can?perm=grc.admin", nil, http.StatusOK); len(cList(w["holders"])) != 0 {
 		t.Fatalf("chi chiede non si conta: %v", w)
 	}
-	if w := lead.do("GET", "/api/v1/chi-puo?perm=access.review", nil, http.StatusOK); len(cList(w["holders"])) != 0 || len(cList(w["roles"])) != 1 {
+	if w := lead.do("GET", "/api/v1/who-can?perm=access.review", nil, http.StatusOK); len(cList(w["holders"])) != 0 || len(cList(w["roles"])) != 1 {
 		t.Fatalf("nessuno gestisce le revisioni degli accessi: %v", w)
 	}
-	lead.do("GET", "/api/v1/chi-puo?perm=boh.boh", nil, http.StatusBadRequest)
-	lead.do("GET", "/api/v1/chi-puo?perm=tenant.admin", nil, http.StatusBadRequest)
-	lead.do("GET", "/api/v1/admin/chi-fa-cosa", nil, http.StatusForbidden)
+	lead.do("GET", "/api/v1/who-can?perm=boh.boh", nil, http.StatusBadRequest)
+	lead.do("GET", "/api/v1/who-can?perm=tenant.admin", nil, http.StatusBadRequest)
+	lead.do("GET", "/api/v1/admin/who-does-what", nil, http.StatusForbidden)
 
 	// Evidenza in bozza della conformità: la valida lei, l'amministratrice non la vede in «Da fare».
 	ctl := conf.do("POST", "/api/v1/grc/controls", map[string]any{"title": "Revisione degli accessi privilegiati", "text": "Revisione semestrale.", "frequency": "semiannual"}, http.StatusCreated)

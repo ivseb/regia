@@ -11,7 +11,7 @@ test("bozza privata ripresa da un altro browser, pubblicazione e ricerca per con
   const token = "testoverbale" + Date.now();
   const title = "Verbale " + Date.now();
   const draft = await call(page.request, "POST", "/api/v1/kb/drafts", { space: "DOC", title });
-  await page.goto("/documenti/bozze/" + draft.id);
+  await page.goto("/documents/drafts/" + draft.id);
   const editor = page.getByRole("group", { name: "Editor a blocchi" });
   await editor.getByRole("textbox", { name: "Paragrafo" }).first().fill(token);
   const bar = editor.getByRole("toolbar", { name: "Scrittura e inserimento" });
@@ -27,25 +27,25 @@ test("bozza privata ripresa da un altro browser, pubblicazione e ricerca per con
   const second = await browser.newPage({ baseURL });
   try {
     await login(second, "admin");
-    await second.goto("/documenti");
+    await second.goto("/documents");
     await second.getByText(title, { exact: true }).locator("../..").getByRole("link", { name: "Riprendi" }).click();
     await expect(second.getByRole("textbox", { name: "Titolo 2" })).toHaveText(token);
     await second.getByRole("button", { name: "Condividi nello spazio" }).click();
-    await expect(second).toHaveURL(/\/documenti\/DOC-\d+$/);
+    await expect(second).toHaveURL(/\/documents\/DOC-\d+$/);
     const key = second.url().split("/").pop()!;
     await second.getByRole("button", { name: /Cerca in tutta Regia/ }).click();
     await second.getByRole("combobox", { name: "Cerca elementi, pagine e azioni" }).fill(key);
     await expect(second.getByRole("option", { name: new RegExp(title) })).toBeVisible();
     await second.getByRole("button", { name: /Apri risultati e filtri/ }).click();
     await expect(second.getByRole("link", { name: title })).toBeVisible();
-    await second.goto("/documenti");
+    await second.goto("/documents");
     await second.getByRole("searchbox", { name: "Cerca nei documenti" }).fill(token);
     await second.getByRole("searchbox", { name: "Cerca nei documenti" }).press("Enter");
     await expect(second.getByRole("article").filter({ hasText: title })).toContainText("Condivisa v1");
     await second.setViewportSize({ width: 375, height: 815 });
     await expectNoHorizontalScroll(second);
     await second.getByRole("link", { name: title }).click();
-    await expect(second).toHaveURL(new RegExp("/documenti/" + key + "$"));
+    await expect(second).toHaveURL(new RegExp("/documents/" + key + "$"));
   } finally {
     await second.close();
   }
@@ -55,12 +55,12 @@ test("pagina con tabella e accenti esportata in PDF e DOCX", async ({ page }) =>
   await login(page, "admin");
   const { page: doc } = await call(page.request, "POST", "/api/v1/kb/spaces/DOC/pages", {
     title: "Verifica esportazione " + Date.now(),
-    body: "## Sintesi\n\nQualità e **conformità**. [Cicli](/test/cicli)\n\n| Prova | Stato |\n| --- | --- |\n| Login | Superata |\n\n- [x] Fatto",
+    body: "## Sintesi\n\nQualità e **conformità**. [Cicli](/test/cycles)\n\n| Prova | Stato |\n| --- | --- |\n| Login | Superata |\n\n- [x] Fatto",
   });
-  await page.goto("/documenti/" + doc.key);
+  await page.goto("/documents/" + doc.key);
   await expect(page.locator(".kb-page").getByRole("link", { name: "Cicli", exact: true })).toHaveAttribute(
     "href",
-    "/test/cicli",
+    "/test/cycles",
   );
   for (const format of ["PDF", "DOCX"]) {
     await page.getByRole("button", { name: "Esporta", exact: true }).click();
@@ -84,7 +84,7 @@ test("inserisce nel testo le versioni del change e distingue l’anteprima dalla
     title: "Nota di rilascio " + Date.now(),
     body: "## Comunicazione\n\nImpatto sul portale.",
   });
-  const url = "/documenti/" + doc.key;
+  const url = "/documents/" + doc.key;
   await page.goto(url + "?vista=modifica");
   await page.getByRole("button", { name: /Inserisci nota di rilascio/ }).click();
   const board = await call<{ groups: { change: string; components: unknown[] }[] }>(
@@ -102,7 +102,7 @@ test("inserisce nel testo le versioni del change e distingue l’anteprima dalla
   const body = page.locator(".kb-page");
   await expect(body.getByRole("link", { name: "Anteprima del rilascio" })).toHaveAttribute(
     "href",
-    new URL("/change/" + encodeURIComponent(change!) + "/certificazione", page.url()).href,
+    new URL("/change/" + encodeURIComponent(change!) + "/certification", page.url()).href,
   );
   await expect(body.getByRole("table").first()).toContainText("Dichiarata");
   await expect(body).toContainText("Impatto sul portale");

@@ -33,7 +33,7 @@ test("Piano: fissa la baseline, la milestone slitta oltre la tolleranza e nasce 
   });
 
   await login(page, "admin");
-  await page.goto(`/progetti/${key}/piano`);
+  await page.goto(`/projects/${key}/plan`);
   const panel = page.getByRole("region", { name: "Baseline e change request" });
   await expect(panel.getByText(/non ha ancora una baseline/)).toBeVisible();
   await panel.getByRole("textbox", { name: "Nota (facoltativa)" }).fill("Piano approvato");
@@ -79,7 +79,7 @@ test("Configurazione → Progetti: tolleranze della baseline", async ({ page, pl
     "/api/v1/projects/settings",
   );
   await login(page, "admin");
-  await page.goto("/configurazione/progetti");
+  await page.goto("/settings/projects");
   const days = page.getByRole("spinbutton", { name: "Giorni lavorativi su milestone e fine" });
   await expect(days).toHaveValue(String(before.tolerance_days));
   await expect(page.getByRole("spinbutton", { name: "Percentuale sul budget" })).toHaveValue(

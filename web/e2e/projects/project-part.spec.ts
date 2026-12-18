@@ -76,7 +76,7 @@ test("la parte del progetto: il referente la accetta, nomina chi la segue, la st
   await expect(page.getByTestId("voce-elimina")).toHaveCount(0);
   await expectNoHorizontalScroll(page);
   // In testa a Progetti chi segue la parte la ritrova, con la prossima milestone.
-  await page.goto("/progetti");
+  await page.goto("/projects");
   const mie = page.getByTestId("mie-parti");
   await expect(mie.getByRole("link", { name: /Area clienti/ }).first()).toBeVisible();
   await expect(mie).toContainText("Collaudo dell'area");

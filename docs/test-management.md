@@ -86,7 +86,7 @@ In cima alla pagina dei cicli, **Da eseguire** elenca i casi assegnati a te nei 
 
 ### Aprire i test di un rilascio
 
-Da [Rilasci](rilasci.md) segui **Verifica UAT** sul componente. Il collegamento a `/test/cicli` imposta `app`, `versione`, `change`, `tipo=accettazione` e `stato=all`. Include quindi anche i cicli conclusi. Se non trovi un ciclo verifica i filtri prima di crearne un altro.
+Da [Rilasci](rilasci.md) segui **Verifica UAT** sul componente. Il collegamento a `/test/cycles` imposta `app`, `versione`, `change`, `tipo=accettazione` e `stato=all`. Include quindi anche i cicli conclusi. Se non trovi un ciclo verifica i filtri prima di crearne un altro.
 
 Nel ciclo di accettazione con casi pianificati espandi **Stato attuale dei casi**. Leggi lo stato e confronta la revisione eseguita con quella attuale. Se sono diverse, verifica cosa è cambiato e quali prove ripetere. La richiesta di firma conserva la revisione eseguita e lo stato rilevato. Vedi il [tutorial con esecuzione e apertura del difetto](guide/07-test.md).
 

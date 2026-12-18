@@ -48,7 +48,7 @@ test("il release manager pianifica dal change, sposta la data e registra a mano 
   await form.getByTestId("conferma-pianifica-dal-change").click();
 
   // La pagina del rilascio pianificato: il prossimo passo dice chi porta avanti il change.
-  await expect(page).toHaveURL(/\/rilasci\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/releases\/[0-9a-f-]{36}$/);
   const passo = page.getByTestId("prossimo-passo");
   await expect(passo).toBeVisible();
   await expect(page.getByTestId("prossimo-passo-testo")).toHaveAttribute("data-passo", "authorize");
@@ -85,13 +85,13 @@ test("il release manager pianifica dal change, sposta la data e registra a mano 
   const rilascio = page.url();
 
   // Nell'elenco dei rilasci e nella scheda del change.
-  await page.goto(`/rilasci?change=${chg.number}`);
+  await page.goto(`/releases?change=${chg.number}`);
   await expect(page.getByTestId("riga-a-mano")).toContainText("Dichiarato a mano da Irene Fabbri");
   await page.goto(`/e/${chg.key}`);
   await expect(page.getByTestId("change-rilascio-a-mano")).toContainText("Dichiarato a mano da Irene Fabbri");
 
   // Nella certificazione del change.
-  await page.goto(`/change/${chg.number}/certificazione`);
+  await page.goto(`/change/${chg.number}/certification`);
   await expect(page.locator("#contenuto").getByTestId("certificazione-a-mano").first()).toContainText(
     "Dichiarato a mano da Irene Fabbri",
   );

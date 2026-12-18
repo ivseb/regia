@@ -1,4 +1,4 @@
-// Configurazione della gestione dei test (/configurazione/test): lo strumento dei test
+// Configurazione della gestione dei test (/settings/test): lo strumento dei test
 // dell'organizzazione (ALM, Regia o entrambi) con le eccezioni per applicazione, lo spazio dei
 // casi automatici e come mandare i risultati JUnit dalla pipeline.
 import { useState } from "react";
@@ -72,7 +72,7 @@ export function TestConfigPageForm({ embedded = false }: { embedded?: boolean })
                   cases: d.native.cases,
                   cycles: d.native.cycles,
                 })}{" "}
-                <Link to="/configurazione/integrazioni/alm">{t("testing.config.almLink")}</Link>
+                <Link to="/settings/integrations/alm">{t("testing.config.almLink")}</Link>
               </p>
             </section>
 

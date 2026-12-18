@@ -51,7 +51,7 @@ test("si marca riservata con l'elenco, gli altri non la trovano, si toglie", asy
   expect(mine.items.map((i) => i.key)).toContain(key);
 
   // Negli elenchi un segno «Accesso ristretto» accanto al titolo (non «Riservata»: è un valore della Classificazione).
-  await page.goto("/richieste");
+  await page.goto("/requests");
   await expect(page.getByText("Accesso ristretto", { exact: true }).first()).toBeVisible();
 
   // Vista da telefono: niente scorrimento orizzontale.

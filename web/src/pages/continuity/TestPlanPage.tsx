@@ -1,4 +1,4 @@
-// Piano annuale dei test di resilienza (/architettura/continuita/test?anno=): righe = funzioni
+// Piano annuale dei test di resilienza (/architecture/continuity/test?anno=): righe = funzioni
 // critiche e oggetti con test nell'anno, colonne = mesi (sul telefono un elenco), chi non ha test
 // nell'anno è evidenziato; «Pianifica» crea un test dalla riga.
 import { useEffect, useRef, useState } from "react";
@@ -24,7 +24,7 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
   const year = search.anno ?? new Date().getFullYear();
   const plan = useQuery({ queryKey: ["continuity", "tests", year], queryFn: () => continuityApi.tests(year) });
   const [planning, setPlanning] = useState<TestPlanRow | null>(null);
-  const go = (y: number) => nav({ to: "/architettura/continuita/test", search: { anno: y }, replace: true });
+  const go = (y: number) => nav({ to: "/architecture/continuity/test", search: { anno: y }, replace: true });
   const d = plan.data;
   const rows = d?.rows ?? [];
   const missing = rows.filter((r) => !r.planned_in_year).length;

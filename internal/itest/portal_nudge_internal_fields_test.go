@@ -219,7 +219,7 @@ func TestSelettoreOrganizzazioneConNumero(t *testing.T) {
 	defer srv.Close()
 	doppio := login(t, srv.URL, mail("doppio"), testPassword)
 	doppio.do("POST", "/api/v1/me/tenant", map[string]any{"tenant_id": tenants[0]}, http.StatusOK)
-	items := doppio.do("GET", "/api/v1/me/da-fare-altrove", nil, http.StatusOK)["items"].([]any)
+	items := doppio.do("GET", "/api/v1/me/todo-elsewhere", nil, http.StatusOK)["items"].([]any)
 	if len(items) != 1 {
 		t.Fatalf("solo l'altra organizzazione della persona: %v", items)
 	}
@@ -232,7 +232,7 @@ func TestSelettoreOrganizzazioneConNumero(t *testing.T) {
 		t.Fatalf("la risposta dà più del numero: %v", it)
 	}
 	// Chi ha una sola organizzazione non vede nulla.
-	if got := login(t, srv.URL, mail("estraneo"), testPassword).do("GET", "/api/v1/me/da-fare-altrove", nil, http.StatusOK)["items"].([]any); len(got) != 0 {
+	if got := login(t, srv.URL, mail("estraneo"), testPassword).do("GET", "/api/v1/me/todo-elsewhere", nil, http.StatusOK)["items"].([]any); len(got) != 0 {
 		t.Fatalf("chi ha una sola organizzazione: %v", got)
 	}
 }

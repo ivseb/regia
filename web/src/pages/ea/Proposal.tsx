@@ -129,7 +129,7 @@ export function RelatedDiagrams({ refKey, via }: { refKey: string; via?: boolean
     <div className="flex flex-wrap items-center gap-2 text-[13px]">
       <b>{via ? t("ea.proposal.viaRelease") + " · " + refKey : t("ea.proposal.views")}</b>
       {q.data.items.map((d) => (
-        <Link className="text-accent underline" to="/architettura/diagrammi/$id" params={{ id: d.id }} key={d.id}>
+        <Link className="text-accent underline" to="/architecture/diagrams/$id" params={{ id: d.id }} key={d.id}>
           {d.name} · v{d.version}
         </Link>
       ))}

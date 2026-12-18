@@ -38,7 +38,7 @@ test("requisito: verifica con evidenza dall'inbox del verificatore", async ({ pa
   });
 
   await login(page, "sicurezza");
-  await page.goto("/requisiti");
+  await page.goto("/requirements");
   await expect(page.getByRole("heading", { name: "Da verificare" })).toBeVisible();
   const item = page.getByRole("link", { name: new RegExp(`${reqKey} .*${title}`) });
   await expect(item).toBeVisible();
@@ -54,7 +54,7 @@ test("requisito: verifica con evidenza dall'inbox del verificatore", async ({ pa
   expect(r.cells[0].status).toBe("verified");
 
   // Non è più nell'inbox.
-  await page.goto("/requisiti");
+  await page.goto("/requirements");
   await expect(page.getByRole("heading", { name: "Da verificare" })).toBeVisible();
   await expect(page.getByRole("link", { name: new RegExp(reqKey + " ") })).toHaveCount(0);
   await admin.req.dispose();

@@ -1,5 +1,5 @@
 // Portafoglio: il cursore del budget sposta la linea di taglio e aggiorna dentro, impegnato
-// e residuo; la simulazione si annulla senza salvare. Il vecchio indirizzo /graduatoria porta qui.
+// e residuo; la simulazione si annulla senza salvare. Il vecchio indirizzo /ranking porta qui.
 import { test, expect } from "@playwright/test";
 import { apiAs, call, apriSimula, login, uniq, unitaRichiedente } from "../fixtures";
 
@@ -37,7 +37,7 @@ test("portafoglio: cursore del budget e linea di taglio", async ({ page, playwri
   const cab = await call<{ ranking: { items: { estimate_cents: number | null }[] } }>(
     req,
     "GET",
-    "/api/v1/portfolio/cabina",
+    "/api/v1/portfolio/control-room",
   );
   const est = cab.ranking.items.map((i) => (i.estimate_cents ?? 0) / 100_000);
   const cum1 = est[0];
@@ -46,8 +46,8 @@ test("portafoglio: cursore del budget e linea di taglio", async ({ page, playwri
   expect(cum2).toBeGreaterThan(cum1);
 
   await login(page, "admin", "altro");
-  await page.goto("/graduatoria");
-  await expect(page).toHaveURL(/\/cabina$/);
+  await page.goto("/ranking");
+  await expect(page).toHaveURL(/\/control-room$/);
   await expect(page.getByRole("heading", { level: 1, name: "Portafoglio" })).toBeVisible();
   const panel = page.getByRole("region", { name: "Budget disponibile" });
   await apriSimula(page);
@@ -98,10 +98,10 @@ test("portafoglio: sposta una richiesta di una posizione con motivazione", async
     });
     await call(req, "POST", `/api/v1/elements/${c.id}/transitions`, { to: "Inviata" });
   }
-  const before = await call<{ ranking: { items: { key: string }[] } }>(req, "GET", "/api/v1/portfolio/cabina");
+  const before = await call<{ ranking: { items: { key: string }[] } }>(req, "GET", "/api/v1/portfolio/control-room");
   await req.dispose();
   await login(page, "admin", "altro");
-  await page.goto("/cabina");
+  await page.goto("/control-room");
   const second = before.ranking.items[1].key;
   await page.getByRole("button", { name: new RegExp(`Sposta ${second} più in alto`) }).click();
   await page.getByLabel(/Motivazione/).fill("Priorità decisa dal comitato");
@@ -141,7 +141,7 @@ test("portafoglio: si riordina trascinando la riga, con gli stessi vincoli delle
   await mk("Trascina libera due");
   type Item = { key: string; is_mandatory: boolean };
   const get = async () =>
-    (await call<{ ranking: { items: Item[] } }>(req, "GET", "/api/v1/portfolio/cabina")).ranking.items;
+    (await call<{ ranking: { items: Item[] } }>(req, "GET", "/api/v1/portfolio/control-room")).ranking.items;
   const before = await get();
   await req.dispose();
   const mandatory = before.filter((i) => i.is_mandatory);
@@ -150,7 +150,7 @@ test("portafoglio: si riordina trascinando la riga, con gli stessi vincoli delle
   expect(free.length).toBeGreaterThan(1);
 
   await login(page, "admin", "altro");
-  await page.goto("/cabina");
+  await page.goto("/control-room");
   const rows = page.locator("[data-cabina-ranking] tbody tr[data-pos]");
   // Sotto la linea di taglio si vedono le prime cinque richieste: le altre dietro «Mostra tutte».
   await expect(rows.first()).toBeVisible();

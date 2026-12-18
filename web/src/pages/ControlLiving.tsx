@@ -79,7 +79,7 @@ function FactLink({ k, children }: { k: string; children: React.ReactNode }) {
   const cls = "touch-44 inline-flex items-center text-accent underline";
   if (k.startsWith("vuln_"))
     return (
-      <Link to="/devsecops/vulnerabilita" className={cls}>
+      <Link to="/devsecops/vulnerabilities" className={cls}>
         {children}
       </Link>
     );
@@ -90,7 +90,7 @@ function FactLink({ k, children }: { k: string; children: React.ReactNode }) {
       </Link>
     );
   return (
-    <Link to="/conformita" search={{ tab: "evidenze" }} className={cls}>
+    <Link to="/compliance" search={{ tab: "evidenze" }} className={cls}>
       {children}
     </Link>
   );

@@ -115,7 +115,7 @@ function Outcome({ d, l }: { d: Desk; l: Connection }) {
   return (
     <section className="ds-status ds-stack">
       <div className="ds-line">
-        <a href={"/richieste/" + encodeURIComponent(code)}>
+        <a href={"/requests/" + encodeURIComponent(code)}>
           {code} · v{l.version}
         </a>
         <span className={"ds-pill " + (approved ? "ds-ok" : decision === "deferred" ? "ds-hold" : "")}>
@@ -141,7 +141,7 @@ function Outcome({ d, l }: { d: Desk; l: Connection }) {
         </details>
       )}
       {l.project && (
-        <a href={"/progetti/" + encodeURIComponent(l.project) + "/piano"}>
+        <a href={"/projects/" + encodeURIComponent(l.project) + "/plan"}>
           {l.project} · {t("operational")}
         </a>
       )}

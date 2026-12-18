@@ -35,7 +35,7 @@ export function AssignedTo({ appKey }: { appKey: string }) {
           </span>
           {manage && (
             <Link
-              to="/configurazione/fornitori"
+              to="/settings/suppliers"
               search={{ sel: a.supplier_id }}
               className="text-[12px] text-accent underline"
             >
@@ -47,7 +47,7 @@ export function AssignedTo({ appKey }: { appKey: string }) {
       {live.length === 0 && manage && (
         <p className="m-0 text-muted">
           {t("suppliers.app.none")}{" "}
-          <Link to="/configurazione/fornitori" className="text-[12px] text-accent underline">
+          <Link to="/settings/suppliers" className="text-[12px] text-accent underline">
             {t("suppliers.app.assign")}
           </Link>
         </p>

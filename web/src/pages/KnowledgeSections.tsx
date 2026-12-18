@@ -109,7 +109,7 @@ export function LinkedDocuments({ refKey, open }: { refKey: string; open: boolea
           const row = (
             <div key={d.key} className="min-w-0 flex-1">
               <Link
-                to="/documenti/$key"
+                to="/documents/$key"
                 params={{ key: d.key }}
                 className="flex min-w-0 flex-col py-0.5 text-[13px] text-fg no-underline hover:text-accent"
               >
@@ -133,7 +133,7 @@ export function LinkedDocuments({ refKey, open }: { refKey: string; open: boolea
                     <Link
                       className="text-[13px]"
                       key={p.at}
-                      to="/documenti/$key"
+                      to="/documents/$key"
                       params={{ key: d.key }}
                       search={{ vista: "storia", v: p.revision }}
                     >
@@ -152,7 +152,7 @@ export function LinkedDocuments({ refKey, open }: { refKey: string; open: boolea
                         <Link
                           className="block py-1 text-[13px]"
                           key={i}
-                          to="/documenti/$key"
+                          to="/documents/$key"
                           params={{ key: d.key }}
                           search={{ vista: "storia", v: p.revision }}
                         >

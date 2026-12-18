@@ -7,12 +7,12 @@ import { passaggioInAltro, reteFerma } from "../fixtures";
 
 test("404 dentro la shell: pagina con stile e link per ripartire", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/architettura/applicazioni");
+  await page.goto("/architecture/applicazioni");
   await expect(page.getByRole("heading", { name: "Pagina non trovata", level: 1 })).toBeVisible();
-  await expect(page.getByText("/architettura/applicazioni")).toBeVisible();
+  await expect(page.getByText("/architecture/applicazioni")).toBeVisible();
   await page.getByRole("link", { name: "Vai all'inizio" }).click();
   // L'inizio è «Da fare» per tutti i ruoli, amministratore compreso (start-page-todo.spec.ts).
-  await expect(page).toHaveURL(/\/da-fare$/);
+  await expect(page).toHaveURL(/\/todo$/);
 });
 
 test("board su telefono: si apre sulla prima colonna con schede", async ({ page }) => {
@@ -68,14 +68,14 @@ test("triage: il pulsante principale è il passaggio in avanti", async ({ page, 
 
 test("pagina dei gruppi: il testo segue l'impostazione di ereditarietà", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/configurazione/persone?tab=gruppi");
+  await page.goto("/settings/people?tab=gruppi");
   await expect(page.getByText(/ruoli di un gruppo valgono anche per i membri dei suoi sottogruppi/)).toBeVisible();
   await expect(page.getByText(/non passano dal gruppo padre/)).toHaveCount(0);
 });
 
 test("campo personalizzato: il tipo si sceglie, non c'è un predefinito", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/configurazione/campi");
+  await page.goto("/settings/fields");
   await page.getByRole("button", { name: "Nuovo campo" }).click();
   const editor = page.getByRole("complementary", { name: "Modifica del campo" });
   await editor.getByLabel("Nome", { exact: true }).fill("Campo senza tipo");
@@ -89,7 +89,7 @@ test("campo personalizzato: il tipo si sceglie, non c'è un predefinito", async 
 
 test("nuovo processo: la priorità proposta non pareggia e un pareggio viene segnalato", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/processi");
+  await page.goto("/processes");
   await page.getByRole("button", { name: "Nuovo processo" }).click();
   const form = page.getByRole("region", { name: "Nuovo processo" });
   await scegli(form.getByLabel("Tipo di elemento"), { value: "business_request" });
@@ -104,7 +104,7 @@ test("nuovo processo: la priorità proposta non pareggia e un pareggio viene seg
 test("documento Knowledge a 1024 px: titolo a capo tra le parole e testo vicino alla testata", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await login(page, "admin");
-  await page.goto("/documenti/DOC-6");
+  await page.goto("/documents/DOC-6");
   const h1 = page.getByRole("heading", { level: 1 });
   await expect(h1).toBeVisible();
   const title = (await h1.innerText()).trim();
@@ -140,7 +140,7 @@ test("documento Knowledge a 1024 px: titolo a capo tra le parole e testo vicino 
 
 test("diagramma dei processi: sta nella colonna e si può tornare alle dimensioni reali", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/processi/demand_standard");
+  await page.goto("/processes/demand_standard");
   const diagram = page.getByRole("group", { name: "Diagramma delle fasi e dei passaggi" });
   await expect(diagram).toBeVisible();
   const box = page.locator("#editor-diagram .overflow-x-auto").first();
@@ -165,6 +165,6 @@ test("⌘K trova le vulnerabilità per identificativo", async ({ page }) => {
   await expect(option).toBeVisible();
   const cve = /CVE-2026-4\d+/.exec(await option.innerText())![0];
   await option.click();
-  await expect(page).toHaveURL(new RegExp(`/devsecops/vulnerabilita\\?.*q=${cve}`));
+  await expect(page).toHaveURL(new RegExp(`/devsecops/vulnerabilities\\?.*q=${cve}`));
   await expect(page.getByText(cve).first()).toBeVisible();
 });

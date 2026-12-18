@@ -39,7 +39,7 @@ film(F, async (s) => {
   const SPACE = "PMO";
 
   // Dati: fuori ripresa. Lo spazio dei project manager, la richiesta da citare, nessuna pagina di un giro precedente.
-  await s.login("pmo", "/documenti");
+  await s.login("pmo", "/documents");
   const api = page.request;
   const sp = await api.post("/api/v1/kb/spaces", { data: { key: SPACE, name: "PMO" } });
   void sp; // già presente dai giri precedenti: va bene
@@ -54,7 +54,7 @@ film(F, async (s) => {
   if (!reqKey) {
     await s.login("richiedente", "/");
     reqKey = (await newRequest(page.request, REQ)).key;
-    await s.login("pmo", "/documenti");
+    await s.login("pmo", "/documents");
   }
   const APP = "ARC-3"; // Modulo pagamenti, dei dati di esempio
 
@@ -178,7 +178,7 @@ film(F, async (s) => {
       it: "Ritrova la pagina condivisa cercando parole del testo.",
     },
     async () => {
-      await page.goto("/documenti");
+      await page.goto("/documents");
       await s.type(
         page.getByRole("searchbox", { name: t("Search documents", "Cerca nei documenti") }),
         t("instant payments", "bonifici istantanei"),
@@ -267,7 +267,7 @@ film(F, async (s) => {
   );
 
   // Il team
-  await s.login("dev", "/documenti");
+  await s.login("dev", "/documents");
   await s.step(
     {
       en: "Now as Anna Moretti, the developer: Documents shows what she has to read.",
@@ -352,7 +352,7 @@ film(F, async (s) => {
     },
   );
 
-  await s.login("pmo", "/documenti");
+  await s.login("pmo", "/documents");
   await s.step(
     {
       en: "Back to Davide: the campaign shows who has confirmed and who is still missing.",

@@ -8,7 +8,7 @@ Le configurazioni devono poter passare ai responsabili d'area (sicurezza, archit
 
 `CorrectPhase` controlla motivazione e fase di arrivo, scrive lo stato con `writeState` (la stessa scrittura di `Transition`, che azzera `resolved_at` uscendo da una fase finale), chiude le `approval_requests` in attesa (`cancelled`), scrive la storia (`state` con `corrected: true` e la motivazione), l'audit `element.correct_phase` e l'avviso `phase` a chi segue la richiesta (richiedente compreso). Non esegue le regole di uscita e di ingresso né le reazioni dei moduli (`AfterTransition`), e non tocca il processo.
 
-**API**: `POST /api/v1/elements/{ref}/correct-phase` con `{to, reason}`; il percorso (`GET /api/v1/elements/{ref}/percorso`) restituisce `phase_correction` (null se non serve o se chi guarda non amministra i processi). Errori: `validation.element.correct_phase_not_needed`, `validation.element.correct_phase_target`, `reason` obbligatoria.
+**API**: `POST /api/v1/elements/{ref}/correct-phase` con `{to, reason}`; il percorso (`GET /api/v1/elements/{ref}/path`) restituisce `phase_correction` (null se non serve o se chi guarda non amministra i processi). Errori: `validation.element.correct_phase_not_needed`, `validation.element.correct_phase_target`, `reason` obbligatoria.
 
 **Interfaccia**: `web/src/pages/FixRequestStage.tsx` nel pannello Percorso, accanto a «Riprendi» (`RequestPathVersions.tsx`); testi in `path-fix-stage.ts`, etichetta dell'audit in `settings-fix-stage-audit.ts`, riga della storia `work.elementsections.h.stateCorrected`.
 
@@ -50,7 +50,7 @@ Nei testi di configurazione il gate di processo è «controllo» (il gate di ril
 
 ## Quarta ondata: quattro occhi, azioni pronte, ritorno alle versioni, registro, calendario, avvisi
 
-- [Quattro occhi](quattro-occhi.md): `config_proposals` e `config_sensitive_settings` (migrazione 0168), registro `engine.FourEyes` con `Register`/`SubmitOrApply`; le rotte di salvataggio sensibili rispondono 202 con la proposta; «Da fare», avvisi `config_change`, pagina `/configurazione/modifiche`. Il motore delle approvazioni non è stato riusato: gli approvatori qui sono dinamici (chi supera `CanConfigure` sull'oggetto, tranne chi propone).
+- [Quattro occhi](quattro-occhi.md): `config_proposals` e `config_sensitive_settings` (migrazione 0168), registro `engine.FourEyes` con `Register`/`SubmitOrApply`; le rotte di salvataggio sensibili rispondono 202 con la proposta; «Da fare», avvisi `config_change`, pagina `/settings/proposals`. Il motore delle approvazioni non è stato riusato: gli approvatori qui sono dinamici (chi supera `CanConfigure` sull'oggetto, tranne chi propone).
 - [Azioni pronte](azioni-pronte.md): procedure brevi sul modello di «Coinvolgi un team», con anteprima eseguita e annullata, permesso dell'oggetto e quattro occhi per gli oggetti sensibili.
 - [Torna a questa versione](torna-versione.md): «Riporta la vN in bozza» per i processi, «Torna a questa versione» per «Chi approva», «Ripristina questi valori» dal registro per le impostazioni non versionate.
 - [Registro leggibile](registro-config.md): etichette per ogni azione (controllate da `TestOgniAzioneHaLEtichetta`), aree (`audit.AreaOf`, indice nella migrazione 0169), `GET /api/v1/config-audit` e il riquadro «Ultime modifiche qui».

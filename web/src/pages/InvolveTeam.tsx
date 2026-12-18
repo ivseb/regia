@@ -328,7 +328,7 @@ function Done({ r }: { r: CoinvolgiResult }) {
       <Summary r={r} />
       <div className="flex flex-wrap gap-x-5 gap-y-2">
         <Link
-          to="/processi/$key"
+          to="/processes/$key"
           params={{ key: r.rule.process }}
           search={{ regola: r.rule.key }}
           className="text-accent underline"
@@ -337,14 +337,14 @@ function Done({ r }: { r: CoinvolgiResult }) {
         </Link>
         {r.review && (
           <Link
-            to="/configurazione/valutazioni"
+            to="/settings/assessments"
             search={{ tab: "modelli", modello: r.review.template_key }}
             className="text-accent underline"
           >
             {t("settings.coinvolgi.fatto.modificaQuestionario")}
           </Link>
         )}
-        <Link to="/configurazione/coinvolgi" className="text-accent underline" reloadDocument>
+        <Link to="/settings/involve" className="text-accent underline" reloadDocument>
           {t("settings.coinvolgi.fatto.altro")}
         </Link>
       </div>

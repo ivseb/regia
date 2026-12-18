@@ -559,14 +559,14 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/portfolio/ranking.csv", inTenant(s.rankingCSV))
 	mux.HandleFunc("PUT /api/v1/portfolio/ranking/{ref}", inTenant(s.moveInRanking))
 	mux.HandleFunc("PUT /api/v1/portfolio/settings", inTenant(s.updatePortfolioSettings))
-	mux.HandleFunc("GET /api/v1/portfolio/cabina", inTenant(s.getCabina))
+	mux.HandleFunc("GET /api/v1/portfolio/control-room", inTenant(s.getCabina))
 	mux.HandleFunc("GET /api/v1/elements/{ref}/outcome", inTenant(s.outcome))
 	mux.HandleFunc("POST /api/v1/elements/{ref}/outcome", inTenant(s.outcome))
 	mux.HandleFunc("GET /api/v1/portfolio/checkpoints", inTenant(s.myCheckpoints))
 	mux.HandleFunc("POST /api/v1/portfolio/scenarios", inTenant(s.saveScenario))
 	mux.HandleFunc("DELETE /api/v1/portfolio/scenarios/{id}", inTenant(s.deleteScenario))
-	mux.HandleFunc("GET /api/v1/portfolio/sedute/{id}/pacchetto", inTenant(s.getSedutaPackage))
-	mux.HandleFunc("POST /api/v1/portfolio/sedute/{id}/verbale", inTenant(s.generateVerbale))
+	mux.HandleFunc("GET /api/v1/portfolio/meetings/{id}/pack", inTenant(s.getSedutaPackage))
+	mux.HandleFunc("POST /api/v1/portfolio/meetings/{id}/minutes", inTenant(s.generateVerbale))
 
 	// Governance: organi e sedute.
 	s.gov = governance.New(s.eng, s.approvals)

@@ -65,18 +65,18 @@ export function useOwnerNames(area: ConfigArea, kind: ConfigKind, objectKey: str
 
 /** Dove si configura ciascuna area, per i link di «Le mie aree». */
 const AREA_HOME: Record<ConfigArea, string> = {
-  processes: "/processi",
-  reviews: "/configurazione/valutazioni",
-  requirements: "/configurazione/requisiti",
-  devsecops: "/configurazione/devsecops",
-  approvals: "/configurazione/chi-approva",
-  portal: "/configurazione/portale",
+  processes: "/processes",
+  reviews: "/settings/assessments",
+  requirements: "/settings/requirements",
+  devsecops: "/settings/devsecops",
+  approvals: "/settings/who-approves",
+  portal: "/settings/portal",
   governance: "/governance",
-  organization: "/configurazione/calendari",
-  compliance: "/conformita",
-  risks: "/rischi",
-  continuity: "/architettura/continuita",
-  documents: "/documenti",
+  organization: "/settings/calendars",
+  compliance: "/compliance",
+  risks: "/risks",
+  continuity: "/architecture/continuity",
+  documents: "/documents",
 };
 
 /** Per un oggetto, la pagina in cui si modifica (dove la rotta lo permette). */
@@ -85,7 +85,7 @@ export function objectLink(
   kind: string,
   key: string,
 ): { to: string; params?: Record<string, string> } {
-  if (area === "processes" && kind === "process") return { to: "/processi/$key", params: { key } };
+  if (area === "processes" && kind === "process") return { to: "/processes/$key", params: { key } };
   return { to: AREA_HOME[area] };
 }
 

@@ -20,7 +20,7 @@ import {
 test.skip(!process.env.CONTROLLO_VISIVO, "controllo visivo: parte solo con CONTROLLO_VISIVO=1");
 
 type Voce = { path: string | ((page: Page) => Promise<string | null>); etichetta: string; utenti: string[] };
-const PERSONALI = ["/portale", "/portale/nuova", "/da-fare", "/approvazioni", "/notifiche", "/profilo", "/richieste"];
+const PERSONALI = ["/portal", "/portal/new", "/todo", "/approvals", "/notifications", "/profile", "/requests"];
 const TAB = [
   "sintesi",
   "panoramica",
@@ -74,21 +74,21 @@ for (const [t, e] of [
 voci.push({
   path: async (page) => {
     const k = await primo("project")(page);
-    return k ? `/progetti/${k}/piano` : null;
+    return k ? `/projects/${k}/plan` : null;
   },
-  etichetta: "/progetti/<progetto>/piano",
+  etichetta: "/projects/<progetto>/piano",
   utenti: ["admin"],
 });
-voci.push({ path: "/documenti/DOC-6", etichetta: "/documenti/DOC-6", utenti: ["admin"] });
+voci.push({ path: "/documents/DOC-6", etichetta: "/documents/DOC-6", utenti: ["admin"] });
 voci.push({
-  path: "/change/CHG0045120/certificazione",
-  etichetta: "/change/CHG0045120/certificazione",
+  path: "/change/CHG0045120/certification",
+  etichetta: "/change/CHG0045120/certification",
   utenti: ["admin"],
 });
-voci.push({ path: "/richieste/DEM-4/piano", etichetta: "/richieste/DEM-4/piano", utenti: ["admin"] });
+voci.push({ path: "/requests/DEM-4/plan", etichetta: "/requests/DEM-4/plan", utenti: ["admin"] });
 voci.push({
-  path: "/portale/richieste/DEM-4",
-  etichetta: "/portale/richieste/DEM-4",
+  path: "/portal/requests/DEM-4",
+  etichetta: "/portal/requests/DEM-4",
   utenti: ["admin", "richiedente"],
 });
 voci.push({
@@ -96,9 +96,9 @@ voci.push({
     const r = await call<{ items: { id: string }[] }>(page.request, "GET", "/api/v1/devsecops/releases").catch(
       () => null,
     );
-    return r?.items?.[0] ? `/rilasci/${r.items[0].id}` : null;
+    return r?.items?.[0] ? `/releases/${r.items[0].id}` : null;
   },
-  etichetta: "/rilasci/<rilascio>",
+  etichetta: "/releases/<rilascio>",
   utenti: ["admin"],
 });
 voci.push({
@@ -106,25 +106,25 @@ voci.push({
     const r = await call<{ items: { id: string }[] }>(page.request, "GET", "/api/v1/governance/meetings").catch(
       () => null,
     );
-    return r?.items?.[0] ? `/governance/sedute/${r.items[0].id}` : null;
+    return r?.items?.[0] ? `/governance/meetings/${r.items[0].id}` : null;
   },
-  etichetta: "/governance/sedute/<seduta>",
+  etichetta: "/governance/meetings/<seduta>",
   utenti: ["admin"],
 });
 voci.push({
   path: async (page) => {
     const r = await call<{ items: { key: string }[] }>(page.request, "GET", "/api/v1/processes").catch(() => null);
-    return r?.items?.[0] ? `/processi/${r.items[0].key}` : null;
+    return r?.items?.[0] ? `/processes/${r.items[0].key}` : null;
   },
-  etichetta: "/processi/<processo>",
+  etichetta: "/processes/<processo>",
   utenti: ["admin"],
 });
 voci.push({
   path: async (page) => {
     const r = await call<{ items: { key: string }[] }>(page.request, "GET", "/api/v1/kb/spaces").catch(() => null);
-    return r?.items?.[0] ? `/documenti/spazi/${r.items[0].key}` : null;
+    return r?.items?.[0] ? `/documents/spaces/${r.items[0].key}` : null;
   },
-  etichetta: "/documenti/spazi/<spazio>",
+  etichetta: "/documents/spaces/<spazio>",
   utenti: ["admin"],
 });
 for (const k of ["DEM-4", "ARC-5"])

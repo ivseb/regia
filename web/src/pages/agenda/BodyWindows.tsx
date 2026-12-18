@@ -126,7 +126,7 @@ function Riga({ slot, canManage, onMove }: { slot: Slot; canManage: boolean; onM
     <li className="flex flex-col gap-1.5 border-b border-hair py-2" data-testid="finestra">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <Link
-          to="/governance/sedute/$id"
+          to="/governance/meetings/$id"
           params={{ id: slot.meeting_id }}
           className="text-[14px] font-semibold text-fg no-underline hover:underline"
         >

@@ -235,7 +235,7 @@ function History({ app }: { app: string }) {
               {e.campaign_number && (
                 <>
                   {" · "}
-                  <Link to="/configurazione/revisioni-accessi/$number" params={{ number: String(e.campaign_number) }}>
+                  <Link to="/settings/access-reviews/$number" params={{ number: String(e.campaign_number) }}>
                     {t("access.number", { n: e.campaign_number })}
                   </Link>
                 </>

@@ -57,7 +57,7 @@ func TestAIWikiCondivisione(t *testing.T) {
 	q := e.obj(e.ed.do("POST", "/api/v1/wiki/pages", map[string]any{"title": "Decisioni del comitato", "body": "- avanti con DEM-7"}, http.StatusCreated)["page"])
 	qid := q["id"].(string)
 	pg := e.obj(e.ed.do("POST", "/api/v1/wiki/pages", map[string]any{"title": "Piano condiviso",
-		"body": "Segue DEM-7 e PRJ-2.\nVedi [le decisioni](/profilo/wiki/" + qid + "#avanti)."}, http.StatusCreated)["page"])
+		"body": "Segue DEM-7 e PRJ-2.\nVedi [le decisioni](/profile/wiki/" + qid + "#avanti)."}, http.StatusCreated)["page"])
 	pid := pg["id"].(string)
 	page := "/api/v1/wiki/pages/" + pid
 

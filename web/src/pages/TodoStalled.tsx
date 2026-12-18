@@ -149,7 +149,7 @@ export function RigheSole({ data }: { data: Todo }) {
               <span className="font-semibold text-flag">{t("todo.fermi.releasesLate", { count: rel.late })}</span>
             </>
           )}{" "}
-          <Link to="/rilasci" className="text-accent underline">
+          <Link to="/releases" className="text-accent underline">
             {t("todo.fermi.releasesLink")}
           </Link>
         </p>

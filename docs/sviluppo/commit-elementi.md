@@ -62,7 +62,7 @@ Dopo ogni sincronizzazione riuscita (o parziale) il connettore chiede il ricalco
 ha ancora nessuna metrica (`RecomputeDoraIfEmpty`); un errore è solo un avviso nelle statistiche.
 
 ## Rilascio → elementi
-`GET /api/v1/devsecops/releases/{id}` e la pagina `/rilasci/$id` (link da «Ultimi rilasci» in `/devsecops`
+`GET /api/v1/devsecops/releases/{id}` e la pagina `/releases/$id` (link da «Ultimi rilasci» in `/devsecops`
 e dal blocco «Codice»). Dal menu apri **Rilasci → Pianificazione** e cerca la versione. Vedi `release_items.go`, `scope.go` e `web/src/pages/Release.tsx`.
 
 - **Finestra** `(from, to]` sul servizio e sull'ambiente del rilascio. `to` è il primo deploy riuscito di
@@ -119,7 +119,7 @@ che mancano.
   e non succede altro: la sincronizzazione prosegue.
 
 ## Certificazione del rilascio
-Documento di una pagina per numero di change: `/change/$numero/certificazione` (link stabile da mettere
+Documento di una pagina per numero di change: `/change/$number/certification` (link stabile da mettere
 nella change; vale anche un alias del numero), `GET/POST /api/v1/devsecops/changes/{number}/certification`.
 File: `certification.go`, `web/src/pages/Certification.tsx`. Il PDF è la stampa del browser.
 - Sezioni (configurabili e ordinabili, `cert_sections`): change e richiesta; rilasci della change;

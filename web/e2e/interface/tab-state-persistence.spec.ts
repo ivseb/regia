@@ -64,7 +64,7 @@ test("dati della richiesta: il testo resta cambiando scheda, uscendo dalla pagin
   // Confermando si esce.
   page.once("dialog", (d) => void d.accept());
   await nav.getByRole("link", { name: "Richieste", exact: true }).click();
-  await expect(page).toHaveURL(/\/richieste/);
+  await expect(page).toHaveURL(/\/requests/);
 });
 
 test("nuovo budget: le righe e il totale restano cambiando scheda", async ({ page, playwright, baseURL }) => {
@@ -172,7 +172,7 @@ test("doppio clic su «Crea il progetto» e su «Crea» di una nuova applicazion
 }) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   await login(page, "admin");
-  await page.goto("/progetti/nuovo");
+  await page.goto("/projects/new");
   const title = uniq("Progetto doppio clic");
   await page.getByLabel("Titolo").fill(title);
   await page.getByRole("button", { name: "Crea il progetto" }).dblclick();
@@ -181,7 +181,7 @@ test("doppio clic su «Crea il progetto» e su «Crea» di una nuova applicazion
   const projects = await call<{ items: { title: string }[] }>(req, "GET", "/api/v1/projects");
   expect(projects.items.filter((x) => x.title === title)).toHaveLength(1);
 
-  await page.goto("/architettura?tab=applicazioni");
+  await page.goto("/architecture?tab=applicazioni");
   await page.getByRole("button", { name: /^Nuova applicazione/ }).click();
   const name = uniq("App doppio clic");
   await page.getByLabel("Nome", { exact: true }).fill(name);
@@ -228,7 +228,7 @@ test("foglio ore: «1 ora e mezza» si salva, un testo non valido resta con l'er
   };
 
   await login(page, "dev");
-  await page.goto(`/tempo?settimana=${week}`);
+  await page.goto(`/time?settimana=${week}`);
   const cella = (d: number) => page.locator(`[data-cell="${item.id}:${d}"]`);
   await cella(1).fill("1 ora e mezza");
   await cella(1).press("Tab");
@@ -242,8 +242,8 @@ test("foglio ore: «1 ora e mezza» si salva, un testo non valido resta con l'er
 
   // Uscendo dalla pagina senza lasciare la cella il valore si salva lo stesso.
   await cella(3).fill("2 ore");
-  await page.evaluate(() => (document.querySelector('a[href^="/tempo/report"]') as HTMLAnchorElement).click());
-  await expect(page).toHaveURL(/\/tempo\/report/);
+  await page.evaluate(() => (document.querySelector('a[href^="/time/report"]') as HTMLAnchorElement).click());
+  await expect(page).toHaveURL(/\/time\/report/);
   await expect.poll(async () => (await giorni())[3]).toBe(120);
   await admin.req.dispose();
   await dev.req.dispose();
@@ -261,7 +261,7 @@ test("correzione delle ore approvate: la data della richiesta si legge", async (
   await call(dev.req, "POST", "/api/v1/work/timesheet/correction", { week, reason: uniq("Mancava mezz'ora") });
 
   await login(page, "dev");
-  await page.goto(`/tempo?settimana=${week}`);
+  await page.goto(`/time?settimana=${week}`);
   await expect(page.getByText(/Hai chiesto una correzione (il |l')\d{1,2}\/\d{1,2}\/\d{4}/)).toBeVisible();
   await expect(page.getByText("Hai chiesto una correzione il —")).toHaveCount(0);
   await admin.req.dispose();
@@ -279,13 +279,13 @@ test("questionario: l'ultima risposta si salva anche cambiando pagina subito", a
   const rk = opened.review.key as string;
 
   await login(page, "dm");
-  await page.goto(`/valutazioni/${rk}`);
+  await page.goto(`/assessments/${rk}`);
   const testo = uniq("Gestione dei contratti dei clienti");
   await page.getByRole("textbox", { name: /Per quale finalità/ }).fill(testo);
   // Subito un'altra pagina, prima del salvataggio automatico e senza lasciare il campo (come con una
   // scorciatoia o «indietro»): il clic dallo script non sposta il fuoco.
-  await page.evaluate(() => (document.querySelector('nav a[href="/richieste"]') as HTMLAnchorElement).click());
-  await expect(page).toHaveURL(/\/richieste/);
+  await page.evaluate(() => (document.querySelector('nav a[href="/requests"]') as HTMLAnchorElement).click());
+  await expect(page).toHaveURL(/\/requests/);
   await expect
     .poll(async () => JSON.stringify((await call(dm.req, "GET", `/api/v1/reviews/${rk}`)).answers ?? {}))
     .toContain(testo);
@@ -308,7 +308,7 @@ test("registro dei rischi e degli incidenti: i filtri restano con «indietro»",
   await rischi.req.dispose();
 
   await login(page, "admin");
-  await page.goto("/rischi?tab=rischi");
+  await page.goto("/risks?tab=rischi");
   await page.getByRole("textbox", { name: "Cerca", exact: true }).fill(title);
   await expect(page).toHaveURL(/[?&]q=/);
   await page.getByRole("link", { name: risk.key, exact: true }).click();
@@ -336,13 +336,13 @@ test("eliminazione di un'applicazione: si torna al catalogo e con «indietro» n
   const name = uniq("Applicazione da eliminare");
   const app = await call<{ key: string }>(req, "POST", "/api/v1/architecture/applications", { name });
   await login(page, "admin");
-  await page.goto("/architettura?tab=applicazioni");
+  await page.goto("/architecture?tab=applicazioni");
   await page.goto(`/e/${app.key}`);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(name);
   const del = page.getByTestId("elimina-elemento");
   await del.getByRole("button", { name: "Elimina" }).click();
   await del.getByRole("button", { name: "Elimina" }).click();
-  await expect(page).toHaveURL(/\/architettura\?tab=applicazioni/);
+  await expect(page).toHaveURL(/\/architecture\?tab=applicazioni/);
   await page.goBack();
   await expect(page).not.toHaveURL(new RegExp(`/e/${app.key}`));
   await expect(page.getByRole("heading", { level: 1, name })).toHaveCount(0);

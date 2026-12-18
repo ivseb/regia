@@ -60,7 +60,7 @@ test("lo sponsor con il solo ruolo Richiedente decide un budget dal portale", as
   await login(page, "richiedente");
   const me = await call(page.request, "GET", "/api/v1/me");
   expect(me.active_tenant.permissions).not.toContain("finance.read");
-  await page.goto("/portale");
+  await page.goto("/portal");
   // La casa segnala subito la decisione che aspetta.
   const da = page.getByTestId("portale-da-decidere");
   await expect(da).toBeVisible();
@@ -74,7 +74,7 @@ test("lo sponsor con il solo ruolo Richiedente decide un budget dal portale", as
     .getByRole("link", { name: /Apri e decidi/ })
     .first()
     .click();
-  await expect(page).toHaveURL(new RegExp(`/portale/richieste/${key}$`));
+  await expect(page).toHaveURL(new RegExp(`/portal/requests/${key}$`));
   const box = page.getByTestId("portale-decisione");
   await expect(box.getByRole("heading", { name: "Tocca a te decidere" })).toBeVisible();
   await expect(box.getByTestId("decisione-cosa")).toContainText(/v1/);
@@ -94,7 +94,7 @@ test("lo sponsor con il solo ruolo Richiedente decide un budget dal portale", as
   const posta = await call<{ items: { element_key: string }[] }>(page.request, "GET", "/api/v1/approvals/inbox");
   expect(posta.items.some((i) => i.element_key === key)).toBe(false);
   // Tornato alla casa, non c'è più nulla da decidere per questa richiesta.
-  await page.goto("/portale");
+  await page.goto("/portal");
   await expect(page.getByTestId("portale-da-decidere")).toHaveCount(0);
   await admin.req.dispose();
 });
@@ -126,7 +126,7 @@ test("nel portale si consulta il progetto e si firma soltanto il passo assegnato
   await expect(page.getByRole("link", { name: /in Regia/ })).toHaveCount(0);
   await foto(page, "portale-progetto-senza-firme");
   await card.getByRole("link").click();
-  await expect(page).toHaveURL(/\/portale\/?$/);
+  await expect(page).toHaveURL(/\/portal\/?$/);
 
   // Dopo l'assegnazione il portale offre il dettaglio completo per chi decide.
   await call(admin.req, "POST", `/api/v1/plan-phases/${phase.id}/gate`);
@@ -153,7 +153,7 @@ test("lo sponsor può rinviare con una nota, dal portale", async ({ page, playwr
   const { key } = await newRequest(admin.req, uniq("Nuovo archivio"), { extra: { sponsor_id: sponsor } });
   await budgetInviato(admin.req, key);
   await login(page, "richiedente");
-  await page.goto(`/portale/richieste/${key}`);
+  await page.goto(`/portal/requests/${key}`);
   const box = page.getByTestId("portale-decisione");
   await box.getByRole("textbox", { name: /Nota o condizioni/ }).fill("Torna con i numeri del secondo semestre");
   await box.getByRole("button", { name: "Rinvia" }).click();
@@ -172,17 +172,17 @@ test("«Inizia da qui»: i team senza referente portano alla pagina dei team, do
   const p = await call<{ tappe: { key: string; issues: { code: string; count: number }[] }[] }>(
     admin.req,
     "GET",
-    "/api/v1/avvio/percorso",
+    "/api/v1/setup/path",
   );
   const issue = p.tappe.find((x) => x.key === "spazi")!.issues.find((x) => x.code === "spazio_team_senza_referente");
   expect(issue?.count ?? 0).toBeGreaterThan(0);
 
   await login(page, "admin");
-  await page.goto("/configurazione/avvio");
+  await page.goto("/settings/setup");
   const riga = page.getByTestId("percorso-incoerenza-spazio_team_senza_referente");
   await expect(riga).toContainText(/senza referente/);
   await riga.locator("xpath=..").getByRole("link", { name: "Scegli il referente del team" }).click();
-  await expect(page).toHaveURL(/\/tempo\/team/);
+  await expect(page).toHaveURL(/\/time\/team/);
   const selettore = page.getByTestId(`team-referente-${t.id}`);
   await expect(selettore).toBeVisible();
   await selettore.scrollIntoViewIfNeeded();

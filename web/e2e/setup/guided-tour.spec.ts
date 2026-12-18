@@ -38,7 +38,7 @@ async function expectStep(page: Page, n: number, title: RegExp) {
 
 test("la visita segue DEM-3 dalla richiesta alla certificazione", async ({ page }) => {
   await login(page, "dm");
-  await page.goto("/richieste");
+  await page.goto("/requests");
   await page.getByTestId("avvia-visita").click();
 
   const dlg = page.getByRole("dialog", { name: "Tutto parte da una richiesta" });
@@ -86,20 +86,20 @@ test("la visita segue DEM-3 dalla richiesta alla certificazione", async ({ page 
 
   await next();
   await expectStep(page, 8, /Il rilascio/);
-  await expect(page).toHaveURL(/\/rilasci\//);
+  await expect(page).toHaveURL(/\/releases\//);
 
   await next();
   await expectStep(page, 9, /Le vulnerabilità/);
-  await expect(page).toHaveURL(/\/devsecops\/vulnerabilita$/);
+  await expect(page).toHaveURL(/\/devsecops\/vulnerabilities$/);
 
   await next();
   await expectStep(page, 10, /La certificazione/);
-  await expect(page).toHaveURL(/\/change\/DEM-3\/certificazione/);
+  await expect(page).toHaveURL(/\/change\/DEM-3\/certification/);
 
   // Indietro torna alle vulnerabilità; un ricaricamento non perde il passo.
   await tour(page).getByRole("button", { name: "Indietro" }).click();
   await expectStep(page, 9, /Le vulnerabilità/);
-  await expect(page).toHaveURL(/\/devsecops\/vulnerabilita$/);
+  await expect(page).toHaveURL(/\/devsecops\/vulnerabilities$/);
   await page.reload();
   await expectStep(page, 9, /Le vulnerabilità/);
   await next();
@@ -115,7 +115,7 @@ test("la visita segue DEM-3 dalla richiesta alla certificazione", async ({ page 
 
 test("dal pannello «?» e da tastiera: frecce per i passi, Esc per uscire", async ({ page }) => {
   await login(page, "dm");
-  await page.goto("/richieste");
+  await page.goto("/requests");
   await expect(page.getByRole("heading", { name: "Richieste", level: 1 })).toBeVisible();
   await page.keyboard.press("?");
   const help = page.getByRole("dialog", { name: "Scorciatoie da tastiera" });
@@ -145,7 +145,7 @@ test("dal pannello «?» e da tastiera: frecce per i passi, Esc per uscire", asy
 test("sul telefono: fumetto in basso, nessuno scorrimento laterale, nessuna violazione axe grave", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "dm");
-  await page.goto("/richieste");
+  await page.goto("/requests");
   await page.getByRole("button", { name: "Menu" }).click();
   await page.getByTestId("avvia-visita").click();
   await expectStep(page, 1, /Tutto parte da una richiesta/);
@@ -176,14 +176,14 @@ test("senza richieste la visita spiega a parole e non cambia pagina", async ({ p
   await createTenant(req, "Org visita " + slug, slug);
   await req.dispose();
   await login(page, "admin", slug);
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await page.getByTestId("avvia-visita").click();
   await expectStep(page, 1, /Tutto parte da una richiesta/);
   await expect(tour(page)).toContainText("non c'è ancora una richiesta da mostrare");
   await expect(tour(page).getByRole("heading", { level: 2 })).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await expectStep(page, 2, /Le valutazioni/);
-  await expect(page).toHaveURL(/\/da-fare$/);
+  await expect(page).toHaveURL(/\/todo$/);
 });
 
 test("il «?» accanto al tipo spiega il termine e porta alla documentazione", async ({ page }) => {

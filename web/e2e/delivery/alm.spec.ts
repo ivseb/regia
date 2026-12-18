@@ -13,7 +13,7 @@ const root = resolve(import.meta.dirname, "..", "..", "..");
 // Una porta per ogni server di prova (E2E_PORT 8140-8149 → 8200-8209), o E2E_ALM_PORT.
 const port = Number(process.env.E2E_ALM_PORT || 8200 + (Number(process.env.E2E_PORT || 8140) - 8140));
 const server = `http://127.0.0.1:${port}/qcbin`;
-const PATH = "/configurazione/integrazioni/alm";
+const PATH = "/settings/integrations/alm";
 const TITLE = "ALM / Quality Center";
 
 function listening(): Promise<boolean> {
@@ -161,7 +161,7 @@ test("certificazione del rilascio: test set di ALM e difetti aperti, anche a 375
     },
   });
   expect(r.ok(), await r.text()).toBeTruthy();
-  await page.goto("/change/CHG0045120/certificazione");
+  await page.goto("/change/CHG0045120/certification");
   // La pagina ha anche la copia per la stampa: si guarda la sezione Test a schermo.
   const sez = page.getByRole("region", { name: "Test", exact: true });
   await expect(sez.getByText("Sistema - ordini", { exact: true })).toBeVisible();
@@ -177,7 +177,7 @@ test("certificazione del rilascio: test set di ALM e difetti aperti, anche a 375
 
 test("gate di rilascio: la regola «Test del change» si aggiunge con le soglie predefinite", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/configurazione/gate");
+  await page.goto("/settings/gate");
   const bozza = page.getByRole("region", { name: "Bozza e pubblicazione" });
   await expect(bozza).toBeVisible();
   const add = page.getByRole("button", { name: "Test del change", exact: true });

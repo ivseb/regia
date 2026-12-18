@@ -92,12 +92,12 @@ func TestProvaBlocchiDeiDati(t *testing.T) {
 	}
 
 	// La prova li copia, e il confronto parte vuoto.
-	adm.do("POST", "/api/v1/prova", nil, http.StatusCreated)
-	sbxID := obj(adm.do("GET", "/api/v1/prova", nil, http.StatusOK)["linked"])["tenant_id"].(string)
+	adm.do("POST", "/api/v1/sandbox", nil, http.StatusCreated)
+	sbxID := obj(adm.do("GET", "/api/v1/sandbox", nil, http.StatusOK)["linked"])["tenant_id"].(string)
 	if l := locks(sbxID); mode(sbxID) != "configured" || len(l) != len(main0) || l["stima_max"] != "Valutazione" || l["driver"] != "Prioritizzazione" {
 		t.Fatalf("blocchi copiati nella prova: %s %v", mode(sbxID), l)
 	}
-	if diff := adm.do("GET", "/api/v1/prova/differenze", nil, http.StatusOK); len(list(diff["items"])) != 0 {
+	if diff := adm.do("GET", "/api/v1/sandbox/diff", nil, http.StatusOK); len(list(diff["items"])) != 0 {
 		t.Fatalf("differenze iniziali: %v", diff["items"])
 	}
 
@@ -112,7 +112,7 @@ func TestProvaBlocchiDeiDati(t *testing.T) {
 	}
 
 	// Il confronto mostra il tipo cambiato, un dato per riga.
-	diff := adm.do("GET", "/api/v1/prova/differenze", nil, http.StatusOK)
+	diff := adm.do("GET", "/api/v1/sandbox/diff", nil, http.StatusOK)
 	items := list(diff["items"])
 	if len(items) != 1 || obj(items[0])["kind"] != "type" || obj(items[0])["key"] != "business_request" {
 		t.Fatalf("differenze: %v", items)
@@ -129,7 +129,7 @@ func TestProvaBlocchiDeiDati(t *testing.T) {
 	}
 
 	// La promozione del tipo porta i blocchi nel principale.
-	adm.do("POST", "/api/v1/prova/promuovi", map[string]any{"items": []any{map[string]any{"kind": "type", "key": "business_request"}}}, http.StatusOK)
+	adm.do("POST", "/api/v1/sandbox/promote", map[string]any{"items": []any{map[string]any{"kind": "type", "key": "business_request"}}}, http.StatusOK)
 	if l := locks(cr.TenantID); mode(cr.TenantID) != "configured" || len(l) != len(main0)-1 || l["stima_max"] != "Triage" || l["obbligatoria"] != "Valutazione" || l["driver"] != "" {
 		t.Fatalf("blocchi promossi: %s %v", mode(cr.TenantID), l)
 	}
@@ -142,7 +142,7 @@ func TestProvaBlocchiDeiDati(t *testing.T) {
 	if until["stima_max"] != "Triage" || until["driver"] != "" || until["obbligatoria"] != "Valutazione" {
 		t.Fatalf("blocchi in vigore nel principale: %v", until)
 	}
-	if diff := adm.do("GET", "/api/v1/prova/differenze", nil, http.StatusOK); len(list(diff["items"])) != 0 {
+	if diff := adm.do("GET", "/api/v1/sandbox/diff", nil, http.StatusOK); len(list(diff["items"])) != 0 {
 		t.Fatalf("dopo la promozione non resta niente: %v", diff["items"])
 	}
 }
@@ -157,16 +157,16 @@ func TestProvaBlocchiPredefiniti(t *testing.T) {
 	if pe.mode(pe.tenantID) != "" || len(pe.locks(pe.tenantID)) != 0 {
 		t.Fatal("l'organizzazione nuova non ha blocchi configurati")
 	}
-	adm.do("POST", "/api/v1/prova", nil, http.StatusCreated)
-	sbxID := obj(adm.do("GET", "/api/v1/prova", nil, http.StatusOK)["linked"])["tenant_id"].(string)
-	if diff := adm.do("GET", "/api/v1/prova/differenze", nil, http.StatusOK); len(list(diff["items"])) != 0 {
+	adm.do("POST", "/api/v1/sandbox", nil, http.StatusCreated)
+	sbxID := obj(adm.do("GET", "/api/v1/sandbox", nil, http.StatusOK)["linked"])["tenant_id"].(string)
+	if diff := adm.do("GET", "/api/v1/sandbox/diff", nil, http.StatusOK); len(list(diff["items"])) != 0 {
 		t.Fatalf("differenze iniziali: %v", diff["items"])
 	}
 	adm.do("POST", "/api/v1/me/tenant", map[string]any{"tenant_id": sbxID}, http.StatusOK)
 	adm.do("PUT", "/api/v1/types/business_request/locks/stima_max", map[string]any{"until": "Triage"}, http.StatusOK)
 	adm.do("POST", "/api/v1/me/tenant", map[string]any{"tenant_id": pe.tenantID}, http.StatusOK)
 
-	items := list(adm.do("GET", "/api/v1/prova/differenze", nil, http.StatusOK)["items"])
+	items := list(adm.do("GET", "/api/v1/sandbox/diff", nil, http.StatusOK)["items"])
 	if len(items) != 1 {
 		t.Fatalf("differenze: %v", items)
 	}
@@ -188,7 +188,7 @@ func TestProvaBlocchiPredefiniti(t *testing.T) {
 	if len(lines) != 2 || lines[0] != "stima_max:Prioritizzazione>Triage:Stima massima" || lines[1] != "mode:configured" {
 		t.Fatalf("righe del confronto: %v", lines)
 	}
-	adm.do("POST", "/api/v1/prova/promuovi", map[string]any{"items": []any{map[string]any{"kind": "type", "key": "business_request"}}}, http.StatusOK)
+	adm.do("POST", "/api/v1/sandbox/promote", map[string]any{"items": []any{map[string]any{"kind": "type", "key": "business_request"}}}, http.StatusOK)
 	if l := pe.locks(pe.tenantID); pe.mode(pe.tenantID) != "configured" || l["stima_max"] != "Triage" || l["stima_min"] != "Prioritizzazione" {
 		t.Fatalf("blocchi promossi: %s %v", pe.mode(pe.tenantID), l)
 	}

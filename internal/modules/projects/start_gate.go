@@ -79,9 +79,9 @@ func closedGateOf(ctx context.Context, tx pgx.Tx, elementID string) (*closedGate
 	switch {
 	case ownerKey == nil:
 	case ownerType != nil && *ownerType == RequestType:
-		g.Plan = "/richieste/" + *ownerKey + "/piano"
+		g.Plan = "/requests/" + *ownerKey + "/plan"
 	default:
-		g.Plan = "/progetti/" + *ownerKey + "/piano"
+		g.Plan = "/projects/" + *ownerKey + "/plan"
 	}
 	return &g, nil
 }

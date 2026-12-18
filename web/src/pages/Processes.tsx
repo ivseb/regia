@@ -92,7 +92,7 @@ export function Processes() {
     mutationFn: async (f: File) => api.importProcess(JSON.parse(await f.text()), false),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["processes"] });
-      nav({ to: "/processi/$key", params: { key: r.process.key } });
+      nav({ to: "/processes/$key", params: { key: r.process.key } });
     },
   });
   return (
@@ -128,7 +128,7 @@ export function Processes() {
       <Intro />
       <p className="mx-4 mt-0 mb-3 max-w-3xl text-[13px] text-muted md:mx-7">
         {t("settings.automazioni.linkPrima")}{" "}
-        <Link to="/configurazione/automazioni" className="text-accent">
+        <Link to="/settings/automations" className="text-accent">
           {t("settings.automazioni.link")}
         </Link>
         .
@@ -207,7 +207,7 @@ export function Processes() {
                       </span>
                     ) : (
                       <Link
-                        to="/processi/$key"
+                        to="/processes/$key"
                         params={{ key: p.key }}
                         className="font-medium text-fg no-underline hover:underline"
                       >
@@ -225,7 +225,7 @@ export function Processes() {
                     {p.archived && <span className="ml-2 text-[12px]">{t("settings.common.archiviato")}</span>}
                     {stale.length > 0 && (
                       <Link
-                        to="/processi/$key"
+                        to="/processes/$key"
                         params={{ key: p.key }}
                         hash="migrazione"
                         className="mt-0.5 block text-[12px] font-semibold text-flag no-underline hover:underline"
@@ -314,7 +314,7 @@ function Migrazione({ p }: { p: ProcessInfo }) {
     return <span className="text-muted">{t("settings.mappa.tuttiSullaCorrente", { version: cur.number })}</span>;
   return (
     <Link
-      to="/processi/$key"
+      to="/processes/$key"
       params={{ key: p.key }}
       hash="migrazione"
       className="font-semibold text-flag no-underline hover:underline"
@@ -361,7 +361,7 @@ function ProcessCard({ p, all }: { p: ProcessInfo; all: ProcessInfo[] }) {
           <span className="font-semibold">{p.name}</span>
         ) : (
           <Link
-            to="/processi/$key"
+            to="/processes/$key"
             params={{ key: p.key }}
             className="inline-flex min-h-11 min-w-0 items-center font-semibold text-fg no-underline hover:underline md:min-h-0"
           >
@@ -407,7 +407,7 @@ function ProcessCard({ p, all }: { p: ProcessInfo; all: ProcessInfo[] }) {
 }
 
 /** Che cos'è un processo, con l'esempio del ciclo di vita della domanda. */
-/** /processi senza delega: quale delega serve e chi la assegna. */
+/** /processes senza delega: quale delega serve e chi la assegna. */
 function NoDelegation() {
   const t = useT();
   const who = useGrantors();
@@ -552,7 +552,7 @@ function NewProcess({ items, onClose }: { items: ProcessInfo[]; onClose: () => v
       qc.invalidateQueries({ queryKey: ["processes"] });
       qc.invalidateQueries({ queryKey: ["processCatalog"] });
       onClose();
-      nav({ to: "/processi/$key", params: { key: p.key } });
+      nav({ to: "/processes/$key", params: { key: p.key } });
     },
   });
   const ready = name.trim() && effectiveKey && type && (origin === "blank" || source);

@@ -120,7 +120,7 @@ function ElencoCVE({ title, list }: { title: string; list: PromoCVE[] }) {
             className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1"
           >
             <Link
-              to="/devsecops/vulnerabilita"
+              to="/devsecops/vulnerabilities"
               search={{ vista: "cve", cve: c.cve }}
               className="font-mono font-semibold [overflow-wrap:anywhere]"
             >

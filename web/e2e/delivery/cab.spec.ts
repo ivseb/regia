@@ -9,7 +9,7 @@ test("modelli standard: si crea una bozza, si scrive il resto e si vede che non 
   baseURL,
 }) => {
   await login(page, "admin");
-  await page.goto("/configurazione/change/modelli");
+  await page.goto("/settings/change/models");
   await expect(page.getByRole("heading", { name: "Modelli di change standard" }).first()).toBeVisible();
   const nome = uniq("Aggiornamento sicurezza");
   await page.getByTestId("nuovo-modello").click();
@@ -67,7 +67,7 @@ test("seduta del CAB: i punti stanno raggruppati per scopo, con gli esiti dello 
     attendance: [{ member_id: me, present: true }],
   });
   await login(page, "admin");
-  await page.goto(`/governance/sedute/${meeting.id}`);
+  await page.goto(`/governance/meetings/${meeting.id}`);
   await expect(page.getByTestId("scopo-revisione_a_posteriori")).toContainText("Revisioni a posteriori");
   await expect(page.getByRole("button", { name: "Conferma l'esito" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Non confermato" })).toBeVisible();

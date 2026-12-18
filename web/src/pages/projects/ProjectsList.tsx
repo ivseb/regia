@@ -1,7 +1,7 @@
 import { Pages } from "../../components/Pages";
 import { useDebounced } from "../../casaApi";
 import { AlreadyStarted } from "./AlreadyStarted";
-// Elenco dei progetti (/progetti) e «Nuovo progetto» (/progetti/nuovo).
+// Elenco dei progetti (/projects) e «Nuovo progetto» (/projects/new).
 import { BriefEntry } from "../BriefEntry";
 import { RAG_LABEL, type RAG } from "../../reportApi";
 import { useEffect, useState, type FormEvent } from "react";
@@ -48,7 +48,7 @@ export function ProjectsPage() {
   const [held, setHeld] = useState(false);
   const [attention, setAttention] = useState(false);
   // Passo 6: la scheda «Semafori» (mappa del portafoglio) c'è sempre.
-  // «Stato dei progetti» dalla graduatoria apre /progetti#semafori.
+  // «Stato dei progetti» dalla graduatoria apre /projects#semafori.
   const [tab, setTab] = useState<"progetti" | "programmi" | "semafori">(() =>
     window.location.hash === "#semafori" ? "semafori" : "progetti",
   );
@@ -99,7 +99,7 @@ export function ProjectsPage() {
           canWrite &&
           !onPrograms &&
           !onMap && (
-            <Link to="/progetti/nuovo" className="btn btn-primary no-underline">
+            <Link to="/projects/new" className="btn btn-primary no-underline">
               {t("projects.list.new")}
             </Link>
           )
@@ -217,7 +217,7 @@ export function ProjectsPage() {
               title={t("projects.list.emptyTitle")}
               text={t("projects.list.emptyText")}
               action={
-                <Link to="/progetti/nuovo" className="btn no-underline">
+                <Link to="/projects/new" className="btn no-underline">
                   {t("projects.list.new")}
                 </Link>
               }
@@ -732,7 +732,7 @@ export function NewProjectPage() {
           >
             {create.isPending ? t("projects.new.creating") : t("projects.new.create")}
           </button>
-          <Link to="/progetti" className="btn no-underline">
+          <Link to="/projects" className="btn no-underline">
             {t("projects.new.cancel")}
           </Link>
         </div>

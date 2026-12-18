@@ -48,17 +48,17 @@ const AREA_STEP: Record<TappaKey, StepKey | null> = {
 
 /** Dove si sistema ogni incoerenza. */
 const ISSUE_LINK: Record<IssueCode, { to: string; search?: Record<string, string> }> = {
-  team_senza_membri: { to: "/tempo/team" },
-  team_senza_spazio: { to: "/tempo/team" },
-  processo_non_pubblicato: { to: "/processi" },
-  processo_di_partenza: { to: "/processi" },
-  valutazione_team_senza_membri: { to: "/configurazione/valutazioni", search: { tab: "team" } },
-  valutazione_senza_regola: { to: "/configurazione/valutazioni", search: { tab: "tipi" } },
-  regola_valutazione_mancante: { to: "/processi" },
-  approvazione_senza_politica: { to: "/processi" },
-  spazio_senza_responsabile: { to: "/documenti" },
-  spazio_team_senza_referente: { to: "/tempo/team" },
-  ruoli_scoperti: { to: "/configurazione/persone", search: { tab: "compiti" } },
+  team_senza_membri: { to: "/time/team" },
+  team_senza_spazio: { to: "/time/team" },
+  processo_non_pubblicato: { to: "/processes" },
+  processo_di_partenza: { to: "/processes" },
+  valutazione_team_senza_membri: { to: "/settings/assessments", search: { tab: "team" } },
+  valutazione_senza_regola: { to: "/settings/assessments", search: { tab: "tipi" } },
+  regola_valutazione_mancante: { to: "/processes" },
+  approvazione_senza_politica: { to: "/processes" },
+  spazio_senza_responsabile: { to: "/documents" },
+  spazio_team_senza_referente: { to: "/time/team" },
+  ruoli_scoperti: { to: "/settings/people", search: { tab: "compiti" } },
 };
 
 /** Testi di un passo: i due passi aggiunti con l'unificazione delle guide stanno nelle chiavi «accordatura2.c». */
@@ -81,7 +81,7 @@ export function AvvioPage({ tab }: { tab: AvvioTab }) {
           {TABS.map((k) => (
             <Link
               key={k}
-              to="/configurazione/avvio"
+              to="/settings/setup"
               search={{ tab: k }}
               role="tab"
               aria-selected={tab === k}
@@ -157,9 +157,9 @@ function Steps() {
           const gaps = st.key === "persone" && st.reason === "ruoli_scoperti";
           const title = gaps ? t("settings.avvio.gapsTitle") : t(stepText(st.key, "title"));
           const link = gaps
-            ? { to: "/configurazione/persone", search: { tab: "compiti" } }
+            ? { to: "/settings/people", search: { tab: "compiti" } }
             : spaceIssues.length > 0 && spaceIssues.every((x) => x.code === "spazio_team_senza_referente")
-              ? { to: "/tempo/team" }
+              ? { to: "/time/team" }
               : STEP_LINK[st.key];
           return (
             <li
@@ -246,7 +246,7 @@ function Steps() {
         })}
       </ol>
       <div className="flex flex-wrap items-center gap-3">
-        <Link to="/mappa-processi" className="btn no-underline" data-testid="avvio-vai-mappa">
+        <Link to="/process-map" className="btn no-underline" data-testid="avvio-vai-mappa">
           {t("path.mappa")}
         </Link>
         {complete && !s.closed && (
@@ -291,7 +291,7 @@ function StepZero({ model }: { model: string }) {
           {model ? t("settings.avvio.zero.fatto", { name: t(modelKey(model, "nome")) }) : t("settings.avvio.zero.text")}
         </span>
       </div>
-      <Link to="/configurazione/avvio" search={{ tab: model ? "applicato" : "modelli" }} className="btn no-underline">
+      <Link to="/settings/setup" search={{ tab: model ? "applicato" : "modelli" }} className="btn no-underline">
         {model ? t("settings.avvio.vediApplicato") : t("settings.avvio.zero.scegli")}
       </Link>
     </div>
@@ -529,14 +529,10 @@ function Models({ suggested }: { suggested?: ModelKey }) {
                           {t("settings.persona.fattoVaiBoard")}
                         </Link>
                       )}
-                      <Link
-                        to="/configurazione/avvio"
-                        search={{ tab: "passi" }}
-                        className="btn btn-primary no-underline"
-                      >
+                      <Link to="/settings/setup" search={{ tab: "passi" }} className="btn btn-primary no-underline">
                         {t("settings.avvio.tornaAiPassi")}
                       </Link>
-                      <Link to="/configurazione/avvio" search={{ tab: "applicato" }} className="btn no-underline">
+                      <Link to="/settings/setup" search={{ tab: "applicato" }} className="btn no-underline">
                         {t("settings.avvio.vediApplicato")}
                       </Link>
                     </div>
@@ -915,7 +911,7 @@ function AppliedTab() {
             </span>
           </div>
         ))}
-        <Link to="/configurazione/moduli" className="touch-44 mt-2 inline-flex items-center text-accent underline">
+        <Link to="/settings/modules" className="touch-44 mt-2 inline-flex items-center text-accent underline">
           {t("settings.avvio.gestisciModuli")}
         </Link>
       </section>

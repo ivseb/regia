@@ -9,7 +9,7 @@ const example = {
 };
 const pane = (page: Page) => page.getByTestId("brief");
 async function open(page: Page) {
-  await page.goto("/progetti/nuovo");
+  await page.goto("/projects/new");
   const box = pane(page);
   await box.getByRole("button", { name: "Apri", exact: true }).click();
   await box.locator('input[accept*="docx"]').setInputFiles(example);

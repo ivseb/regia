@@ -40,7 +40,7 @@ export function DaFareAgenda({ items }: { items: AgendaTodo[] }) {
             </span>
           )}
           <Link
-            to="/governance/sedute/$id"
+            to="/governance/meetings/$id"
             params={{ id: x.meeting_id }}
             className="btn touch-44 self-start no-underline"
           >

@@ -39,7 +39,7 @@ film(F, async (s) => {
   page.setDefaultTimeout(12_000);
 
   // Dati: fuori ripresa. Si toglie il gateway di un giro precedente (con le sue dipendenze) per ripartire puliti.
-  await s.login("arch", "/architettura");
+  await s.login("arch", "/architecture");
   const apps = await call<{ items: { id: string; key: string; code: string }[] }>(
     page.request,
     "GET",
@@ -65,7 +65,7 @@ film(F, async (s) => {
     });
     await call(page.request, "DELETE", `/api/v1/elements/${a.key}`);
   }
-  await page.goto("/architettura");
+  await page.goto("/architecture");
   await s.settle();
 
   const tabs = page.getByTestId("area-schede");

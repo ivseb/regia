@@ -1,4 +1,4 @@
-// Pagine pubbliche dei link monouso (piano, passo 15): accettare un invito (/invito/<token>)
+// Pagine pubbliche dei link monouso (piano, passo 15): accettare un invito (/invite/<token>)
 // e scegliere una password (/password/<token>). Si aprono anche senza sessione.
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";

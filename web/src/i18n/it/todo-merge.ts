@@ -15,7 +15,7 @@ export default {
   // Richiesta ferma: il motivo e il rimedio sono sotto
   "todo.s.blockedTitle": "Ferma: {label}",
 
-  // Correzione delle ore chiesta da una persona del team (come in /tempo)
+  // Correzione delle ore chiesta da una persona del team (come in /time)
   "todo.time.correction": "{member} chiede una correzione della settimana {week}: «{reason}»",
   "todo.time.reopen": "Riapri la settimana",
   "todo.time.keepClosed": "Lascia chiusa",

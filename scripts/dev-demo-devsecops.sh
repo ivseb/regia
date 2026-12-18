@@ -286,7 +286,7 @@ def demo_ops():
     linked = ask({"kind": "prepare_fix", "finding": finding_of("CVE-2026-43390")})
     if linked.get("expected_ref"):
         push("fix-attempts", {"service": svc_of("identity-broker"), "ref": linked["expected_ref"], "branch": linked["expected_ref"], "engine": "correttore CI",
-                              "url": "https://git.example.test/piattaforma/identity-broker/pull/318", "base_version": "4.2.0", "version": "4.2.1",
+                              "url": "https://git.example.test/platform/identity-broker/pull/318", "base_version": "4.2.0", "version": "4.2.1",
                               "status": "proposed", "at": at(0, 9), "summary": "Aggiornata keycloak-core alla 24.0.6 (stessa versione principale).",
                               "changes": [{"package": "keycloak-core", "from": "24.0.5", "to": "24.0.6", "strategy": "direct"}],
                               "checks": [{"name": "test", "before": "passed", "after": "passed"}], "tests": {"before": 188, "after": 188},

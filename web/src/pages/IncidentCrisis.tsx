@@ -545,7 +545,7 @@ function AppCard({ a, detected }: { a: CrisisApp; detected: string }) {
         {a.vulns.open === 0 ? (
           <span className="text-muted">{t("crisis.impact.noVulns")}</span>
         ) : (
-          <Link to="/devsecops/vulnerabilita" search={{ vista: "elenco", q: a.ref.title }}>
+          <Link to="/devsecops/vulnerabilities" search={{ vista: "elenco", q: a.ref.title }}>
             {t("crisis.impact.vulnsText", { open: a.vulns.open, overdue: a.vulns.overdue, critical: a.vulns.critical })}
           </Link>
         )}

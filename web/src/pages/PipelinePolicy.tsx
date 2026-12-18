@@ -278,7 +278,7 @@ export function PipelinePolicyPage({ tab, from }: { tab: PolicyTab; from?: numbe
           {TABS.map((t) => (
             <Link
               key={t.key}
-              to="/configurazione/devsecops/politica"
+              to="/settings/devsecops/policy"
               search={{ tab: t.key }}
               role="tab"
               aria-selected={tab === t.key}
@@ -1102,11 +1102,7 @@ function VersionsTab({ state }: { state: PolicyState }) {
         )}
         {state.can_edit && to > 0 && to !== state.version && (
           <div>
-            <Link
-              to="/configurazione/devsecops/politica"
-              search={{ tab: "matrice", da: to }}
-              className="btn no-underline"
-            >
+            <Link to="/settings/devsecops/policy" search={{ tab: "matrice", da: to }} className="btn no-underline">
               {tr("governance.pipelinepolicy.ripristina_nella_matrice")}
             </Link>
           </div>
@@ -1147,7 +1143,7 @@ function AdoptionTab({ state }: { state: PolicyState }) {
             k="governance.pipelinepolicy.non_c_e_nessun_profilo_di"
             slots={{
               link: (
-                <Link to="/configurazione/integrazioni/github" search={{ tab: "profili" }}>
+                <Link to="/settings/integrations/github" search={{ tab: "profili" }}>
                   {tr("governance.pipelinepolicy.configurazione_github_profili_di_pipeline")}
                 </Link>
               ),

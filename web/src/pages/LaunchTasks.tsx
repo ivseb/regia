@@ -12,7 +12,7 @@ import { GuidedTool } from "./LaunchPeople";
 
 const Owners = lazy(() => import("./OwnersConfig").then((m) => ({ default: m.ResponsabiliTab })));
 type State = LaunchTask["state"];
-const path = "/avvio/incarichi";
+const path = "/setup/assignments";
 export function useLaunchTasks(enabled: boolean) {
   const active = useMe().data?.active_tenant;
   return useQuery({

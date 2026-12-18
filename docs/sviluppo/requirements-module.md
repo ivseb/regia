@@ -17,7 +17,7 @@ Il modulo tiene i requisiti di una richiesta, di un progetto e di ogni applicazi
   - `starter/`: processi `requirement_standard` ed `exception_standard` e il pacchetto `requisiti_standard`.
 - Rotte in `internal/api/requirements.go`: `GET /api/v1/requirements/inbox`; `GET|POST /elements/{ref}/requirements` (anche `.csv`, `/baseline`); `GET|PATCH /requirements/{ref}`; `POST /requirements/{ref}/cells/{impact}/ready` e `/verify`; `POST /requirements/{ref}/exceptions`, `GET|PATCH /exceptions/{ref}`; `GET /release-gate` (permesso `release.read`); `/requirement-config` con impostazioni, politica, cataloghi, anteprima, esporta e importa. Le rotte di verifica in blocco e delle azioni in blocco sono descritte in [requisiti.md](requisiti.md).
 - Migrazioni: `0020_requisiti.sql` (tabelle), `0035_gate_rilascio.sql` (gate), `0075_requisiti_da_questionari.sql`, `0310_dossier_e_requisiti_su_progetto.sql`, `0332_test_sicurezza.sql`, `0335_classi_di_deroga.sql`, `0350_responsabile_requisiti.sql`.
-- Web: `web/src/pages/Requirements.tsx` (matrice, scheda), `RequirementsConfig.tsx`, `RequirementPicker.tsx`; client `web/src/requirementsApi.ts`; rotte `/requisiti` e `/configurazione/requisiti`. Testi: `web/src/i18n/{it,en}/settings-requirements-rules.ts`, `governance-requirements-questionnaires.ts`, `work-requirements.ts`.
+- Web: `web/src/pages/Requirements.tsx` (matrice, scheda), `RequirementsConfig.tsx`, `RequirementPicker.tsx`; client `web/src/requirementsApi.ts`; rotte `/requirements` e `/settings/requirements`. Testi: `web/src/i18n/{it,en}/settings-requirements-rules.ts`, `governance-requirements-questionnaires.ts`, `work-requirements.ts`.
 - Job: `regia serve` esegue `RunExpiry` ogni ora (chiude le deroghe scadute).
 
 ## Modello

@@ -1,4 +1,4 @@
-// Note di rilascio generate (pagina /rilasci/$id): `pnpm test` (node:test).
+// Note di rilascio generate (pagina /releases/$id): `pnpm test` (node:test).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setLang, tr } from "../src/i18n/core.ts";

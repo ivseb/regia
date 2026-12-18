@@ -506,7 +506,7 @@ function BreachesTab({ canWrite }: { canWrite: boolean }) {
             {b.personal ? t("governance.privacy.breach.link") : t("governance.privacy.breach.mark")}
           </button>
         )}
-        <Link to="/crisi/$key" params={{ key: b.key }} className="inline-flex min-h-[44px] items-center">
+        <Link to="/crisis/$key" params={{ key: b.key }} className="inline-flex min-h-[44px] items-center">
           {t("governance.privacy.breach.crisis")}
         </Link>
       </div>

@@ -49,10 +49,10 @@ export function CabDesk() {
               {t("releases.desk.createSession")}
             </button>
           )}
-          <Link className="btn no-underline" to="/change/calendario">
+          <Link className="btn no-underline" to="/change/calendar">
             {t("releases.desk.calendar")}
           </Link>
-          <Link className="btn no-underline" to="/configurazione/change/modelli">
+          <Link className="btn no-underline" to="/settings/change/models">
             {t("releases.desk.models")}
           </Link>
           {canCreate && (
@@ -73,7 +73,7 @@ export function CabDesk() {
         <p className="m-0 max-w-3xl text-muted">{t("scale.cabText")}</p>
         <Link
           className="btn touch-44 self-start no-underline"
-          to="/change/calendario"
+          to="/change/calendar"
           search={{ vista: "registro", filtro: "decisioni" }}
         >
           {t("scale.inbox")}
@@ -141,7 +141,7 @@ export function CabDesk() {
               <Link
                 className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-hair py-3 [overflow-wrap:anywhere]"
                 key={m.id}
-                to="/change/cab/sedute/$id"
+                to="/change/cab/meetings/$id"
                 params={{ id: m.id }}
               >
                 <span className="min-w-0 font-semibold">

@@ -134,7 +134,7 @@ test.describe("Story dall'epic", () => {
     await expect(items).toHaveCount(0);
 
     // La resa delle proposte conta gli esiti.
-    await page.goto("/configurazione/ai/consumo");
+    await page.goto("/settings/ai/usage");
     const row = page.getByTestId("resa-proposte").locator('tr[data-feature="story"]');
     await expect(row).toContainText("Story dall'epic");
     await expect(row.locator("td").nth(2)).toHaveText("2"); // accettate

@@ -11,7 +11,7 @@ Disegno in [replica/devsecops.md](../../replica/devsecops.md) (stato in §7); mi
 - **Letture:** `GET /api/v1/devsecops/overview`, `GET /api/v1/devsecops/elements/{chiave}/panel`, `GET /api/v1/devsecops/services/{id}`, `GET /api/v1/devsecops/config` (`element.read`).
 - **Installazioni** (un servizio in un ambiente; scrive chi governa i rilasci): `GET /api/v1/devsecops/installations` (tutte; filtri `q`, `team`, `origin`, `environment`, `exposure` con `none` per quelle non indicate, `retired=1`; al massimo 500), `GET /api/v1/devsecops/elements/{ref}/installations`, `POST /api/v1/devsecops/installations` (dichiarata a mano), `PATCH /api/v1/devsecops/installations/{id}` (indirizzo, esposizione, nota, dismissione con motivo, riattivazione). `POST /api/v1/devsecops/elements/{ref}/join` con `{"applications", "dry_run"}` riunisce altre applicazioni di terze parti in quella indicata (`devsecops.admin` o `tenant.admin`).
 - **Configurazione** (`devsecops.admin` o `tenant.admin`): `PUT /api/v1/devsecops/config/settings` con `{"production_envs", "stale_days", "change_field", "runtimes": [{"name", "version", "end_of_support"}]}`, `PATCH /api/v1/devsecops/environments/{id}` con `{"production", "ordinal"}`, `PATCH /api/v1/devsecops/services/{id}` con `{"application"}`, `PATCH /api/v1/devsecops/changes/{id}` con `{"request", "number", "title"}`; `POST /api/v1/devsecops/services` da una sessione censisce un servizio non ancora sulla pipeline.
-- **Pagine:** scheda «Produzione» dell'asset logico e «Servizi e rilasci» dell'applicazione (`/e/ARC-3?scheda=produzione`), `/devsecops` (Governo), `/configurazione/devsecops`.
+- **Pagine:** scheda «Produzione» dell'asset logico e «Servizi e rilasci» dell'applicazione (`/e/ARC-3?scheda=produzione`), `/devsecops` (Governo), `/settings/devsecops`.
 - **Dati di esempio:** `scripts/dev-demo-devsecops.sh [url]`, richiamato da `dev-demo-data.sh`: nove servizi delle applicazioni demo con sei settimane di rilasci, staging e preprod, SBOM, CVE inventate, due servizi non ancora sulla pipeline. Verifica da sola il requisito «Segreti fuori dal codice sorgente» del portale B2B lasciato da verificare da `dev-demo-requirements.sh`.
 - **Dopo l'aggiornamento:** `regia tenant provision --slug <tenant>` aggiunge il ruolo «Pipeline» ai tenant esistenti.
 
@@ -29,7 +29,7 @@ Disegno in [replica/devsecops.md](../../replica/devsecops.md) §3.2 (stato in §
 - **Eccezioni:** `vuln_exceptions` (una per applicazione), approvazione sul motore (`@vuln_exception`, soggetto `vuln_exception`, richiesta sull'elemento applicazione, soglie `risk_lte`/`risk_gt` sulla gravità più alta: 1 bassa … 4 critica, separazione dei compiti). Collegamento facoltativo a un rischio con la relazione `risk_of` (rischio → applicazione).
 - **Job:** `dsoSvc.RunVulnerabilities` ogni 15 minuti (`serve.go`): ricalcolo, eccezioni scadute e avvisi, escalation. Notifiche `KindVulnerability` (`notify/vuln.go`) sull'applicazione.
 - **Fatti:** `vuln_scadute`, `vuln_in_scadenza`, `vuln_eccezioni` sull'applicazione e sulla richiesta (applicazioni degli impatti).
-- **Pagine:** `/devsecops/vulnerabilita`, `/configurazione/vulnerabilita`. Dati di esempio: `scripts/dev-demo-vulnerabilities.sh [url]`, richiamato da `dev-demo-data.sh`.
+- **Pagine:** `/devsecops/vulnerabilities`, `/settings/vulnerabilities`. Dati di esempio: `scripts/dev-demo-vulnerabilities.sh [url]`, richiamato da `dev-demo-data.sh`.
 
 ## DevSecOps, connettore GitHub e profili di pipeline (piano, passo 21)
 
@@ -44,7 +44,7 @@ Guida per chi configura in [devsecops-github.md](../devsecops-github.md); stato 
   - `/api/v1/devsecops/github/integrations[/{id}]` con `test`, `webhook-secret`, `repositories`, `discover`, `repositories/{repo}` (PUT `{"status","application_id","service_name"}`), `repositories/accept`, `sync[?full=true]`, `runs`, `preview`;
   - `/api/v1/devsecops/pipeline-profiles` con `import`, `validate`, `{id}`, `{id}/versions/{n}`, `{id}/export`;
   - webhook `POST /api/v1/devsecops/github/webhook/{id}` senza sessione, con la firma.
-- **Interfaccia:** `/configurazione/integrazioni/github` (schede Integrazioni, Repository, Profili di pipeline, Sincronizzazioni).
+- **Interfaccia:** `/settings/integrations/github` (schede Integrazioni, Repository, Profili di pipeline, Sincronizzazioni).
 - **Finto GitHub:** `regia dev fake-github [--addr 127.0.0.1:8122] [--enterprise] [--key file.pem] [--token …]` con un'organizzazione `esempio` inventata. Regia va avviato con `--dev`, che accetta `http://127.0.0.1`. Gli stessi dati (`fakegithub.Demo`) e le stesse fixture servono ai test.
 
 ## DevSecOps, gate di rilascio (piano, passo 21, fase 4)
@@ -62,7 +62,7 @@ Guida per chi configura in [devsecops-github.md](../devsecops-github.md); stato 
 
 ## DevSecOps, metriche DORA delle quattro chiavi (piano, passo 21, fase 5a)
 
-Cruscotto `/devsecops/metriche` («Metriche di consegna», in Governo). Migrazione `0036_metriche_dora.sql`; codice in `internal/modules/devsecops/dora*.go`, rotte in `internal/api/devsecops_dora.go`, interfaccia in `web/src/pages/Dora.tsx` e `web/src/doraApi.ts`. Il disegno e le approssimazioni stanno in `replica/devsecops.md` §7.
+Cruscotto `/devsecops/metrics` («Metriche di consegna», in Governo). Migrazione `0036_metriche_dora.sql`; codice in `internal/modules/devsecops/dora*.go`, rotte in `internal/api/devsecops_dora.go`, interfaccia in `web/src/pages/Dora.tsx` e `web/src/doraApi.ts`. Il disegno e le approssimazioni stanno in `replica/devsecops.md` §7.
 
 - **Punti:** in `metric_points` (chiavi `dora.deploy_frequency`, `dora.lead_time_days`, `dora.change_failure_rate`, `dora.mttr_hours`, `dora.level`), con ambito (`tenant`, `team`, `application`, `asset`, `service`), soggetto e periodo (`week`, `month`, `quarter`, di calendario in UTC). La chiave primaria si allarga con `scope`, `subject_id` e `period`.
 - **Ricalcolo:** job `RunDora` ogni ora (periodo in corso e precedente, tutta la finestra una volta al giorno e all'avvio) e `POST /devsecops/dora/recompute` (catalogo o amministratore) per tutta la finestra: 26 settimane, 12 mesi, 8 trimestri.
@@ -81,7 +81,7 @@ Disegno e stato in [replica/devsecops.md](../../replica/devsecops.md) §3.3, §3
 - **Aderenza:** `GET /api/v1/devsecops/adherence` (portafoglio) e `GET /api/v1/devsecops/elements/{chiave}/pipeline` (applicazione o asset, con l'elenco «cosa manca» e le pull request).
 - **Adozione** (stessi permessi della modifica): `GET /applications/{id}/adoption`, `GET /adoption/repositories?q=`, `POST /adoption/preview|download|pull-request`, `POST /applications/{id}/adoption/sync`.
 - **Fatti** dell'applicazione: `aderenza_pipeline`, `controlli_mancanti`, `controlli_mancanti_elenco`.
-- **Pagine:** `/configurazione/devsecops/politica` (matrice, versioni, adozione e, nella scheda «Chi la segue», l'aderenza), sezione «Pipeline e politica» della scheda Produzione.
+- **Pagine:** `/settings/devsecops/policy` (matrice, versioni, adozione e, nella scheda «Chi la segue», l'aderenza), sezione «Pipeline e politica» della scheda Produzione.
 - **Dati di esempio:** `scripts/dev-demo-policy.sh [url]`, richiamato da `dev-demo-data.sh`. Per provare anche le pull request: `./bin/regia dev fake-github --enterprise --write` e `FINTO_GH_URL=http://127.0.0.1:8122 scripts/dev-demo-policy.sh`.
 - **Prova:** `go test ./internal/itest -run PipelinePolicy`; il finto GitHub ha le scritture (`internal/devtools/fakegithub/pulls.go`), provate in `go test ./internal/devtools/...`.
 
@@ -92,7 +92,7 @@ Guida per chi configura in [devsecops-gitlab.md](../devsecops-gitlab.md); stato 
 - **Codice:** `connectors/gitlab` (integrazioni, progetti, sincronizzazione, webhook, anteprima, preset, artefatti) e `connectors/gitlab/glapi` (client REST v4 con la sola libreria standard). Riusa, senza modificarli, `ghapi.Policy` e `ghapi.NewHTTPClient` (SSRF e CA interna), `ghconn.Suggest`, `ghconn.ValidateDefinition` e i tipi di anteprima; i profili sono quelli di tutti i connettori.
 - **Collegamento:** gli oggetti vanno a `contract.Ingestor` passato da `serve.go` (`devsecopsGitLab`). In `api.New` senza `Options.GitLab` il servizio si crea senza job. Il job parte con `glSvc.Run(ctx, time.Minute)`.
 - **API:** `/api/v1/devsecops/gitlab/integrations[/{id}]` con `test`, `webhook-secret`, `projects`, `discover`, `projects/{project}` (PUT), `projects/accept`, `sync[?full=true]`, `runs`, `preview`; `presets`; webhook `POST /api/v1/devsecops/gitlab/webhook/{id}` senza sessione, con `X-Gitlab-Token`.
-- **Interfaccia:** `/configurazione/integrazioni/gitlab` (schede Integrazioni, Progetti, Profili di pipeline, Sincronizzazioni), con il percorso guidato in cinque passi.
+- **Interfaccia:** `/settings/integrations/gitlab` (schede Integrazioni, Progetti, Profili di pipeline, Sincronizzazioni), con il percorso guidato in cinque passi.
 - **Finto GitLab:** `regia dev fake-gitlab [--addr 127.0.0.1:8174] [--token …]` con un gruppo `esempio` inventato; con `--dev`. Gli stessi dati (`fakegitlab.Demo`) servono ai test.
 
 ## DevSecOps, connettore ServiceNow in sola lettura
@@ -133,7 +133,7 @@ Guida per chi configura in [devsecops-servicenow.md](../devsecops-servicenow.md)
   - `GET /incidents?application=&integration=&proposals=true` e `GET /changes?application=` con `element.read`; le proposte richiedono anche il permesso di segnalare un incidente;
   - `GET /incidents/{id}/proposal`, `POST /incidents/{id}/promote` (`risk.CreateIncident` e collegamento nella stessa transazione), `POST /incidents/{id}/link`, `POST /incidents/{id}/decision` (`counted`, `excluded`, `pending`), con `element.write` o `incident.manage`;
   - webhook `POST /api/v1/devsecops/servicenow/webhook/{id}`, senza sessione, con `X-Regia-Signature`.
-- **Interfaccia:** `/configurazione/integrazioni/servicenow`, sezione ServiceNow nella scheda dell'applicazione, proposte nella scheda Incidenti di Rischi e incidenti, link esterni nel dettaglio DORA, opzione nella regola del gate.
+- **Interfaccia:** `/settings/integrations/servicenow`, sezione ServiceNow nella scheda dell'applicazione, proposte nella scheda Incidenti di Rischi e incidenti, link esterni nel dettaglio DORA, opzione nella regola del gate.
 - **Finto ServiceNow:** `regia dev fake-servicenow [--addr 127.0.0.1:8190] [--user …] [--password …] [--client-id …] [--client-secret …]`, da usare con `--dev`.
   - Implementa la Table API in lettura con un sottoinsieme delle encoded query (`=`, `!=`, `IN`, `>=`, `>`, `<=`, `<`, `^`, `^OR`, `ORDERBY`, `ORDERBYDESC`), Basic, OAuth e le ACL negate.
   - Gli stessi dati (`fakeservicenow.Demo`) e lo stesso server servono ai test.
@@ -170,7 +170,7 @@ Guida per chi configura in [devsecops-alm.md](../devsecops-alm.md). È il primo 
 - **API** (`internal/api/devsecops_alm.go`):
   - `/api/v1/devsecops/alm/integrations[/{id}]` con `test`, `units`, `units/{id}` (PUT `{"status","application_id"}`), `units/accept`, `discover`, `sync[?full=true]` e `runs`: richiede `tenant.admin`, e le modifiche della configurazione solo una sessione;
   - `GET /api/v1/devsecops/alm/test-sets?integration=&change=&limit=` con `element.read`.
-- **Interfaccia:** `/configurazione/integrazioni/alm`, sezione Test della certificazione del rilascio, regola «Test del change» e sorgente di evidenza in Gate di rilascio.
+- **Interfaccia:** `/settings/integrations/alm`, sezione Test della certificazione del rilascio, regola «Test del change» e sorgente di evidenza in Gate di rilascio.
 - **Finto ALM:** `regia dev fake-alm [--addr 127.0.0.1:8191] [--legacy] [--xsrf] [--client-id …] [--client-secret …] [--user …] [--password …]`, da usare con `--dev`.
   - Implementa accesso, sessione, domini e lettura delle collezioni, con un sottoinsieme della sintassi delle query (`campo[valore]`, `>=`, `<=`, `>`, `<`, `<>`, ` or `, condizioni unite da `;`).
   - Un campo sconosciuto risponde 400; le collezioni negate 403.
@@ -202,7 +202,7 @@ Guida per chi configura in [devsecops-sonar.md](../devsecops-sonar.md). Legge il
 - **API** (`internal/api/devsecops_sonar.go`):
   - `/api/v1/devsecops/sonar/integrations[/{id}]` con `test`, `projects`, `projects/{id}` (PUT `{"status","application_id"}`), `projects/accept`, `discover`, `sync` e `runs`: richiede `tenant.admin`, e le modifiche della configurazione solo una sessione;
   - `GET /api/v1/devsecops/sonar/quality?application=&integration=&limit=` con `element.read`.
-- **Interfaccia:** `/configurazione/integrazioni/sonar` (`Sonar.tsx`), riquadro «Qualità del codice» nella scheda «Servizi e rilasci» dell'applicazione (`SonarQuality.tsx`), regola «Qualità del codice» in Gate di rilascio.
+- **Interfaccia:** `/settings/integrations/sonar` (`Sonar.tsx`), riquadro «Qualità del codice» nella scheda «Servizi e rilasci» dell'applicazione (`SonarQuality.tsx`), regola «Qualità del codice» in Gate di rilascio.
 - **Finto Sonar:** `regia dev fake-sonar [--addr 127.0.0.1:8192] [--token …] [--organization …] [--basic] [--regia-demo]`, da usare con `--dev`.
   - Implementa le sette chiamate del client, con paginazione, organizzazione obbligatoria se impostata, 403 sui progetti negati e 404 sugli sconosciuti.
   - Gli stessi dati (`fakesonar.Demo`) e lo stesso server servono ai test. `fakesonar.DemoRegia` usa le chiavi dei servizi del tenant demo.

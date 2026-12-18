@@ -77,7 +77,7 @@ test.describe("Questionari precompilati dall'AI", () => {
 
   test("senza AI la valutazione è identica, con le domande da guardare evidenziate", async ({ page }) => {
     await login(page, "admin", TENANT);
-    await page.goto(`/valutazioni/${REVIEW}`);
+    await page.goto(`/assessments/${REVIEW}`);
     const hosting = page.locator("#domanda-hosting");
     await expect(hosting.getByText("Genera prescrizioni o requisiti")).toBeVisible();
     await expect(page.getByRole("button", { name: "Proponi le risposte" })).toHaveCount(0);
@@ -89,7 +89,7 @@ test.describe("Questionari precompilati dall'AI", () => {
     await setAI(req, true);
     await req.dispose();
     await login(page, "admin", TENANT);
-    await page.goto(`/valutazioni/${REVIEW}`);
+    await page.goto(`/assessments/${REVIEW}`);
     const section = page.getByRole("region", { name: "Soluzione", exact: true });
     await section.getByRole("button", { name: "Proponi le risposte" }).click();
     await expect(section.getByText(/proposte con fonte/)).toBeVisible();
@@ -112,7 +112,7 @@ test.describe("Questionari precompilati dall'AI", () => {
   test("a 375 px: niente scorrimento orizzontale e nessun problema serio di accessibilità", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await login(page, "admin", TENANT);
-    await page.goto(`/valutazioni/${REVIEW}`);
+    await page.goto(`/assessments/${REVIEW}`);
     const section = page.getByRole("region", { name: "Soluzione", exact: true });
     await section.getByRole("button", { name: "Proponi le risposte" }).click();
     await expect(page.locator("#domanda-descrizione").getByTestId("proposta-ai")).toBeVisible();

@@ -4,7 +4,7 @@ Per chi vede Regia la prima volta: le funzioni sono collegate, ma l'app è divis
 
 ## Visita guidata «La storia di una richiesta»
 
-Undici passi che portano di pagina in pagina seguendo una richiesta vera: richiesta, valutazioni, impatti, approvazione, progetto, epic e story, commit e produzione, rilascio, vulnerabilità, certificazione, riepilogo. Il passo delle vulnerabilità apre il cruscotto `/devsecops/vulnerabilita` se DevSecOps è acceso. L'elenco dei passi è `VISITA_STEPS` in `web/src/visita.ts`: l'invito «Una visita in N passi» lo conta da lì.
+Undici passi che portano di pagina in pagina seguendo una richiesta vera: richiesta, valutazioni, impatti, approvazione, progetto, epic e story, commit e produzione, rilascio, vulnerabilità, certificazione, riepilogo. Il passo delle vulnerabilità apre il cruscotto `/devsecops/vulnerabilities` se DevSecOps è acceso. L'elenco dei passi è `VISITA_STEPS` in `web/src/visita.ts`: l'invito «Una visita in N passi» lo conta da lì.
 
 - **Stato:** `web/src/visita.ts`, piccolo e caricato subito (`startVisita`, `goVisita`, `stopVisita`, `useVisita` con `useSyncExternalStore`). Il passo sta in `sessionStorage` (`regia.visita`): un ricaricamento non lo perde.
 - **Fumetto:** `web/src/pages/GuidedTour.tsx`, caricato da `shell.tsx` solo a visita aperta. È un `role="dialog"` **non modale** (`aria-modal="false"`): la pagina sotto resta leggibile e usabile. Il fuoco va sul titolo a navigazione finita, se non è già nel fumetto; il titolo è `aria-live`. Esc esce, le frecce cambiano passo. Sul telefono è un riquadro in basso alto al massimo metà schermo; da 768 px sta in basso a destra.
@@ -20,7 +20,7 @@ Undici passi che portano di pagina in pagina seguendo una richiesta vera: richie
 
 ## «Chi sei per Regia» in «Da fare»
 
-`GET /api/v1/me/profilo` (`internal/api/roles.go`, rotta in `todoRoutes`): sola lettura con la RLS di chi chiede. Legge i ruoli del tenant (`role_assignments`), i ruoli sugli oggetti (`stakeholders`), entrambi anche tramite i gruppi (`member_groups`), e i team (`team_members`). `profilesOf` (funzione pura, `roles_test.go`) li traduce in profili, in quest'ordine: `admin`, `demand_manager`, `decider` (sponsor, referente di business), `project_manager` (anche PMO e `portfolio_manager`), `team` (membro o referente del team), `finance`, `assurance` (valutatori, architetti, compliance, DPO, rischi, incidenti, auditor), `requester`. `editor` e `viewer` da soli non danno un profilo.
+`GET /api/v1/me/profile` (`internal/api/roles.go`, rotta in `todoRoutes`): sola lettura con la RLS di chi chiede. Legge i ruoli del tenant (`role_assignments`), i ruoli sugli oggetti (`stakeholders`), entrambi anche tramite i gruppi (`member_groups`), e i team (`team_members`). `profilesOf` (funzione pura, `roles_test.go`) li traduce in profili, in quest'ordine: `admin`, `demand_manager`, `decider` (sponsor, referente di business), `project_manager` (anche PMO e `portfolio_manager`), `team` (membro o referente del team), `finance`, `assurance` (valutatori, architetti, compliance, DPO, rischi, incidenti, auditor), `requester`. `editor` e `viewer` da soli non danno un profilo.
 
 `web/src/pages/TodoRole.tsx` mostra «Per Regia sei: …» e per ogni profilo il prossimo passo e la pagina da cui partire, solo se il modulo è acceso. Non nasconde moduli. Testi nell'area `dafare-ruolo`.
 

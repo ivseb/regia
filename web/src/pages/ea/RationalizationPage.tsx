@@ -110,7 +110,7 @@ export function RationalizationPage() {
             {repeated.items.map((x) => (
               <div key={x.capability_id} className="flex flex-col gap-1 border-b border-hair py-2">
                 <span>
-                  <Link to="/architettura/capability" className="font-semibold text-fg no-underline hover:underline">
+                  <Link to="/architecture/capability" className="font-semibold text-fg no-underline hover:underline">
                     {x.capability_name}
                   </Link>
                   <span className="ml-2 text-[12px] text-muted">{x.path.slice(0, -1).join(" / ")}</span>
@@ -144,7 +144,7 @@ export function RationalizationPage() {
                 unlocks={t("ea.order.rat.tecVuotaSblocca")}
                 canWrite={canWrite}
                 extra={
-                  <Link to="/architettura/impostazioni" className="btn btn-primary no-underline">
+                  <Link to="/architecture/impostazioni" className="btn btn-primary no-underline">
                     {t("ea.order.rat.tecAggiungi")}
                   </Link>
                 }
@@ -205,7 +205,7 @@ export function RationalizationPage() {
                     <AppName a={a} />
                   </span>
                   <span className="text-muted">{a.time ? TIME[a.time] : ""}</span>
-                  <Link to="/architettura/mappa" search={{ nodo: a.key }} className="text-accent underline">
+                  <Link to="/architecture/map" search={{ nodo: a.key }} className="text-accent underline">
                     {t("ea.rationalization.dependents", { count: a.dependents })}
                   </Link>
                 </p>

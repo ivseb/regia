@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 
 test("in fondo allo storico ritrovo la versione, il change e il piano", async ({ page }) => {
   test.setTimeout(110000);
-  await page.goto("/rilasci?elenco=true");
+  await page.goto("/releases?elenco=true");
   await expect(page.locator("main tbody tr")).toHaveCount(25);
   await page.getByTestId("page-controls").getByRole("button", { name: "Avanti" }).click();
   await expect(page).toHaveURL(/pagina=2/);
@@ -27,7 +27,7 @@ test("in fondo allo storico ritrovo la versione, il change e il piano", async ({
   await page.keyboard.type("SC-500");
   await expect(list.getByRole("option", { name: /SC-500/ })).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.goto("/change/calendario?vista=registro&filtro=conclusi");
+  await page.goto("/change/calendar?vista=registro&filtro=conclusi");
   const entries = page.getByTestId("change-register");
   await expect(entries.getByRole("link")).toHaveCount(25);
   await entries.getByRole("button", { name: "Avanti" }).click();
@@ -36,7 +36,7 @@ test("in fondo allo storico ritrovo la versione, il change e il piano", async ({
   await entries.getByRole("searchbox").press("Enter");
   await expect(entries.getByRole("link")).toHaveCount(1);
   await expect(entries.getByRole("link")).toContainText("CHG-130000");
-  await page.goto("/rilasci?vista=pianificazione&filtro=piano-500");
+  await page.goto("/releases?vista=pianificazione&filtro=piano-500");
   await expect(page.locator("main article")).toContainText("piano-500");
   const exact = await call(page.request, "GET", "/api/v1/devsecops/releases?change=CHG-10050&exact=1");
   expect(exact.items).toHaveLength(0);
@@ -60,19 +60,19 @@ test("il filtro cerca anche oltre la prima pagina di catalogo, progetti e dipend
 });
 
 for (const path of [
-  "/rilasci",
-  "/rilasci?vista=pianificazione",
-  "/architettura",
-  "/architettura/dipendenze",
-  "/architettura/razionalizzazione",
-  "/architettura/continuita/bia",
-  "/architettura/capability",
-  "/configurazione/persone",
-  "/configurazione/collegamenti",
-  "/configurazione/devsecops",
-  "/devsecops/vulnerabilita/prepara",
-  "/documenti/spazi/DOC",
-  "/progetti",
+  "/releases",
+  "/releases?vista=pianificazione",
+  "/architecture",
+  "/architecture/dipendenze",
+  "/architecture/razionalizzazione",
+  "/architecture/continuity/bia",
+  "/architecture/capability",
+  "/settings/people",
+  "/settings/links",
+  "/settings/devsecops",
+  "/devsecops/vulnerabilities/prepare",
+  "/documents/spaces/DOC",
+  "/projects",
   "/roadmap",
 ]) {
   test("dimensioni e leggibilità con dati sintetici " + path, async ({ page }, info) => {
@@ -118,7 +118,7 @@ test("lo spazio grande carica un ramo e trova anche l’ultimo documento", async
     if (r.url().includes("/api/v1/kb/spaces/DOC")) hits.push(r.url());
   });
   const pending = page.waitForResponse((r) => r.url().includes("/kb/spaces/DOC?browse=auto"));
-  await page.goto("/documenti/spazi/DOC");
+  await page.goto("/documents/spaces/DOC");
   const res = await pending;
   const bytes = (await res.body()).length;
   const data = await res.json();
@@ -182,7 +182,7 @@ test("le decisioni precedenti si leggono all’apertura e arrivano fino all’ul
 });
 
 test("la ricerca nei registri riparte dalla prima pagina e trova anche i change meno recenti", async ({ page }) => {
-  await page.goto("/configurazione/devsecops");
+  await page.goto("/settings/devsecops");
   const search = page.getByRole("searchbox", { name: "Cerca per numero o titolo" });
   const registry = page.locator("section").filter({ has: search }).last();
   const nav = registry.getByTestId("page-controls").first();

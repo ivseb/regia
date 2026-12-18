@@ -62,7 +62,7 @@ test("il ciclo di accettazione si chiede dal ciclo e la referente di business lo
 
   // Dal ciclo: i criteri riga per riga e la richiesta di firma.
   await login(page, "admin");
-  await page.goto(`/test/cicli/${cy.id}`);
+  await page.goto(`/test/cycles/${cy.id}`);
   const box = page.getByTestId("accettazione");
   await expect(box.getByTestId("criteri-uscita")).toBeVisible();
   await expect(box).toContainText("Tutti i criteri sono soddisfatti");
@@ -71,11 +71,11 @@ test("il ciclo di accettazione si chiede dal ciclo e la referente di business lo
   // I casi stanno sopra i criteri; a esecuzione conclusa, «Torna al ciclo» e niente vicolo cieco.
   const casiY = (await page.getByRole("region", { name: "Casi pianificati" }).boundingBox())!.y;
   expect(casiY).toBeLessThan((await box.boundingBox())!.y);
-  await page.goto(`/test/esecuzioni/${run.id}`);
+  await page.goto(`/test/runs/${run.id}`);
   const dopoEsecuzione = page.getByTestId("dopo-esecuzione");
   await expect(dopoEsecuzione).toContainText("Nel ciclo non restano casi da eseguire.");
   await dopoEsecuzione.getByRole("link", { name: "Torna al ciclo" }).click();
-  await expect(page).toHaveURL(new RegExp(`/test/cicli/${cy.id}`));
+  await expect(page).toHaveURL(new RegExp(`/test/cycles/${cy.id}`));
   await box.getByRole("button", { name: "Chiedi l'accettazione" }).click();
   await expect(page.getByTestId("accettazione-esito")).toHaveText(/Chiesta/);
 
@@ -83,14 +83,14 @@ test("il ciclo di accettazione si chiede dal ciclo e la referente di business lo
   await login(page, "richiedente");
   const me = await call(page.request, "GET", "/api/v1/me");
   expect(me.active_tenant.permissions).not.toContain("element.read");
-  await page.goto("/portale");
+  await page.goto("/portal");
   const da = page.getByTestId("portale-da-decidere");
   await expect(da).toContainText(pj.key);
   await da
     .getByRole("link", { name: /Apri e decidi/ })
     .first()
     .click();
-  await expect(page).toHaveURL(/\/portale\/firma\//);
+  await expect(page).toHaveURL(/\/portal\/signature\//);
   const firma = page.getByTestId("portale-firma");
   await expect(firma).toContainText(nome);
   await expect(firma.getByTestId("criteri-uscita")).toBeVisible();
@@ -106,7 +106,7 @@ test("il ciclo di accettazione si chiede dal ciclo e la referente di business lo
   expect(dopo.acceptance.status).toBe("signed");
   expect(dopo.acceptance.note).toBe("Provato con il mio team");
   await login(page, "admin");
-  await page.goto(`/test/cicli/${cy.id}`);
+  await page.goto(`/test/cycles/${cy.id}`);
   await expect(page.getByTestId("accettazione-esito")).toHaveText("Firmata");
   await foto(page, "ciclo-firmato");
 });

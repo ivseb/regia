@@ -1,4 +1,4 @@
-// «Chi approva» come pagina a sé (/configurazione/chi-approva): tutti gli iter di approvazione in un
+// «Chi approva» come pagina a sé (/settings/who-approves): tutti gli iter di approvazione in un
 // posto, per chi è responsabile di un iter (o delle approvazioni) e non ha la pagina dei processi.
 // Chi non può modificare un iter lo vede in sola lettura, con «Lo gestisce: …».
 import { PageHeader } from "../../shell";

@@ -19,7 +19,7 @@ import (
 // Accettazione firmata dal business e matrice di tracciabilità (docs/test-management.md):
 //
 //	POST /api/v1/testing/cycles/{id}/acceptance   chiede l'accettazione del ciclo (corpo vuoto); 422 con le righe se i criteri non bastano
-//	GET  /api/v1/approvals/steps/{id}/firma       ciò che si firma: {kind: "test_acceptance", review} o {kind: "page", page};
+//	GET  /api/v1/approvals/steps/{id}/signature       ciò che si firma: {kind: "test_acceptance", review} o {kind: "page", page};
 //	                                              lo vede chi decide il passo, chi l'ha chiesto e chi l'ha deciso, senza element.read
 //	GET  /api/v1/projects/{ref}/traceability      matrice del progetto (?uncovered=true, ?defects=true)
 //	GET  /api/v1/projects/{ref}/traceability.csv  la stessa matrice in CSV
@@ -28,7 +28,7 @@ import (
 // ({"kind": "accettazione", "project": "PRJ-3", "exit_criteria": {...}}); GET /testing/cycles accetta ?kind= e ?project=.
 func (s *Server) testingAcceptanceRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/testing/cycles/{id}/acceptance", inTenant(s.tmRequestAcceptance))
-	mux.HandleFunc("GET /api/v1/approvals/steps/{id}/firma", inTenant(s.approvalStepSign))
+	mux.HandleFunc("GET /api/v1/approvals/steps/{id}/signature", inTenant(s.approvalStepSign))
 	mux.HandleFunc("GET /api/v1/projects/{ref}/traceability", inTenant(s.tmTraceability))
 	mux.HandleFunc("GET /api/v1/projects/{ref}/traceability.csv", inTenant(s.tmTraceabilityCSV))
 }

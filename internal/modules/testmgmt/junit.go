@@ -241,7 +241,7 @@ func (s *Service) ImportJUnit(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			values (app_tenant(), gen_random_uuid(), 'native', $1, $2, 'open', $3, $4, $5, $6, true, $7, current_date) returning id`,
 			setKey, truncate(name, 300), version, env, change, app.ID, nullable(actor.MemberID)).Scan(&setID)
 		if err == nil {
-			_, err = tx.Exec(ctx, `update test_sets set url = '/test/cicli/' || id where id = $1`, setID)
+			_, err = tx.Exec(ctx, `update test_sets set url = '/test/cycles/' || id where id = $1`, setID)
 		}
 	}
 	if err != nil {

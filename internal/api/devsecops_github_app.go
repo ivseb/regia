@@ -23,7 +23,7 @@ import (
 // Le tre GET sono navigazioni del browser (cookie di sessione SameSite=Lax): rispondono con un
 // redirect verso GitHub o verso la pagina di configurazione, mai con JSON.
 
-const githubConfigPage = "/configurazione/integrazioni/github"
+const githubConfigPage = "/settings/integrations/github"
 
 func (s *Server) githubAppRoutes(mux *http.ServeMux) {
 	const b = "/api/v1/devsecops/github"

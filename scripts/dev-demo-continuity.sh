@@ -38,5 +38,5 @@ WHEN=$(python3 -c "import datetime; print((datetime.date.today()+datetime.timede
 call admin POST /api/v1/continuity/tests "{\"subject\":\"PAY\",\"type\":\"restore\",\"planned_on\":\"$WHEN\"}" > /dev/null
 
 N=$(call admin GET /api/v1/continuity/overview | py 'len(d["issues"])')
-echo "continuità di esempio pronta: $N incoerenze da guardare in /architettura/continuita"
+echo "continuità di esempio pronta: $N incoerenze da guardare in /architecture/continuity"
 rm -rf $T

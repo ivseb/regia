@@ -36,7 +36,7 @@ async function requestInApproval(
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
     version: el.element.version,
-    fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
+    fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
   });
   await budgetApprovato(playwright, baseURL!, key); // in Approvazione con il budget approvato
   await advance(dm.req, id, "Approvazione");
@@ -55,7 +55,7 @@ test("decisione in linea: motivazione e Invio, con il contesto della richiesta",
 }) => {
   const { key, title } = await requestInApproval(playwright, baseURL!, "Archivio digitale delle delibere");
   await login(page, "sponsor");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   await expect(page.getByRole("heading", { name: "Da fare", level: 1 })).toBeVisible();
   const card = page.getByRole("listitem", { name: key, exact: true });
@@ -82,7 +82,7 @@ test("decisione in linea: motivazione e Invio, con il contesto della richiesta",
 test("decisione in linea: approva con una nota facoltativa", async ({ page, playwright, baseURL }) => {
   const { key } = await requestInApproval(playwright, baseURL!, "Registro dei trattamenti fornitori");
   await login(page, "sponsor");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   const card = page.getByRole("listitem", { name: key, exact: true });
   await card.getByRole("button", { name: "Approva", exact: true }).click();
@@ -117,7 +117,7 @@ test("organo senza decisione in linea: «Apri il pacchetto» al posto dei pulsan
   await patch(false);
   try {
     await login(page, "admin");
-    await page.goto("/da-fare");
+    await page.goto("/todo");
     await mostraTutteDaFare(page);
     const card = page.getByRole("listitem", { name: key, exact: true });
     await expect(card).toBeVisible();
@@ -127,7 +127,7 @@ test("organo senza decisione in linea: «Apri il pacchetto» al posto dei pulsan
     await expect(page).toHaveURL(new RegExp(`/e/${key}\\?scheda=approvazioni`));
     // Con l'impostazione di nuovo «in linea» i pulsanti tornano.
     await patch(true);
-    await page.goto("/da-fare");
+    await page.goto("/todo");
     await mostraTutteDaFare(page);
     await expect(
       page.getByRole("listitem", { name: key, exact: true }).getByRole("button", { name: "Approva", exact: true }),
@@ -164,7 +164,7 @@ test("impatti del mio team: il referente accetta il perimetro dalla pagina", asy
   await dm.req.dispose();
 
   await login(page, "lead");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   const card = page.getByRole("listitem", { name: impact.key, exact: true });
   await expect(card).toBeVisible();
@@ -194,7 +194,7 @@ test("impatto: la stima si inserisce dalla riga e «Rifiuta» chiede il motivo",
   });
   await dm.req.dispose();
   await login(page, "lead");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   const card = page.getByRole("listitem", { name: impact.key, exact: true });
   await expect(card.getByText("Nessuna stima")).toBeVisible();
@@ -247,16 +247,16 @@ test("campanello: conta solo ciò che chiede un'azione; gli avvisi stanno nelle 
   );
   expect(notes.unread).toBeGreaterThan(c.mentions);
   await me.req.dispose();
-  await page.goto("/richieste");
+  await page.goto("/requests");
   const bell = page.getByRole("link", { name: /^Da fare: \d+ cose aspettano te$/ }).first();
   await expect(bell).toBeVisible();
   // La menzione è nella sezione «Menzioni» di Da fare.
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   const men = page.getByRole("region", { name: /^Menzioni/ });
   await expect(men.getByText("serve il tuo parere", { exact: false })).toBeVisible();
   // Attività: i commenti dello stesso elemento in una sola riga, silenziabile.
-  await page.goto("/notifiche");
+  await page.goto("/notifications");
   await expect(page.getByRole("heading", { name: "Attività", level: 1 })).toBeVisible();
   const group = page
     .getByRole("listitem")
@@ -295,17 +295,17 @@ test("stato vuoto utile e vecchie code che rimandano a Da fare", async ({ page, 
   }
   test.skip(!who, "nessun accesso di prova senza voci in Da fare");
   await login(page, who);
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   await expect(
     page.getByRole("heading", { name: /^(Hai finito|Hai del lavoro aperto|Niente è assegnato a te)\./ }),
   ).toBeVisible();
   await expect(page.getByText(/Prossima seduta di .*:|Nessuna seduta in programma\./)).toBeVisible();
   // Le vecchie code restano raggiungibili e rimandano qui.
-  await page.goto("/approvazioni");
+  await page.goto("/approvals");
   await expect(page.getByRole("heading", { name: "Le mie approvazioni" })).toBeVisible();
   await page.getByRole("link", { name: /Vai a Da fare/ }).click();
-  await expect(page).toHaveURL(/\/da-fare$/);
+  await expect(page).toHaveURL(/\/todo$/);
   // Il menu ha «Da fare» come prima voce.
   const nav = page.getByRole("navigation", { name: "Navigazione principale" });
   await expect(nav.getByRole("link", { name: /^Da fare\d*\+?$/ }).first()).toBeVisible();
@@ -318,7 +318,7 @@ test.describe("telefono (375 px)", () => {
   test("carte con pulsanti da 44 px, senza scorrimento laterale", async ({ page, playwright, baseURL }) => {
     const { key, title } = await requestInApproval(playwright, baseURL!, "Registro delle consegne");
     await login(page, "sponsor");
-    await page.goto("/da-fare");
+    await page.goto("/todo");
     await mostraTutteDaFare(page);
     const card = page.getByRole("listitem", { name: key, exact: true });
     await expect(card).toBeVisible();
@@ -349,7 +349,7 @@ test.describe("in inglese", () => {
     const { key, title } = await requestInApproval(playwright, baseURL!, "Retention policy review");
     await login(page, "sponsor");
     {
-      await page.goto("/da-fare");
+      await page.goto("/todo");
       await mostraTutteDaFare(page);
       await expect(page.getByRole("heading", { name: "To do", level: 1 })).toBeVisible();
       const card = page.getByRole("listitem", { name: key, exact: true });
@@ -386,7 +386,7 @@ test("richieste: «Prendi in carico» dalla riga e «Seguo io» in blocco sulla 
   const meId = dm.me.active_tenant!.member_id;
   await login(page, "dm");
   // L'invito e il pulsante di riga sono della vista elenco; la tabella è la vista predefinita.
-  await page.goto("/richieste?vista=lista");
+  await page.goto("/requests?vista=lista");
   await expect(page.getByRole("heading", { name: "Richieste", level: 1 })).toBeVisible();
   // L'invito alla selezione e la colonna del responsabile.
   await expect(page.getByText("Seleziona più richieste per agire su tutte insieme", { exact: false })).toBeVisible();
@@ -459,7 +459,7 @@ test("portale: unità precompilata dal profilo, la bozza da riprendere e richies
 
   try {
     await login(page, "dev2");
-    await page.goto("/portale/nuova");
+    await page.goto("/portal/new");
     // Con le bozze aperte chiede quale riprendere (o se iniziarne una nuova).
     await page.getByTestId("riprendi-o-nuova").getByRole("link", { name: "Riprendi «Seconda stesura»" }).click();
     const titolo = page.getByRole("textbox", { name: /In una riga, cosa ti serve/ });

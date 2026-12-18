@@ -80,7 +80,7 @@ Il percorso della richiesta restituisce `owners` (nomi dei responsabili del proc
 - **Responsabili** è una scheda di **Persone** (`pages/OwnersConfig.tsx`): per area, l'elenco per oggetto e il modulo «Aggiungi un responsabile» con il selettore unico (`EntitySelect` per gruppi e persone, `OptionSelect` per oggetto e tipo).
 - **Le mie aree** in Impostazioni e la riga **Lo gestisce** (`pages/OwnersUi.tsx`: `MyAreas`, `OwnerLine`, `ownerText`).
 - Il menu (`nav.ts`) e l'indice (`casa/configIndex.ts`, `Def.areas`) mostrano le voci anche a chi ha solo una delega. La regola pura è in `ownersModel.ts` (`managesAny`, `managesAll`, `myAreas`), senza chiamate di rete, così i test dell'indice girano da soli.
-- «Chi approva» ha anche una pagina a sé, `/configurazione/chi-approva`, per chi gestisce un iter e non ha la pagina dei processi.
+- «Chi approva» ha anche una pagina a sé, `/settings/who-approves`, per chi gestisce un iter e non ha la pagina dei processi.
 - Gli elenchi disabilitano ciò che la persona non può cambiare: i processi non gestiti non hanno il link, i tipi e i modelli di altri team non hanno «Modifica», le voci del portale e gli organi usano il loro `can_edit`.
 - Testi in `owners.ts`, `casa-owners.ts` (indice) ed `errors-responsabili.ts`.
 

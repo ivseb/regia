@@ -73,7 +73,7 @@ call conformita POST /api/v1/grc/controls/$BK/assessment '{"effectiveness":"effe
 call conformita POST /api/v1/grc/controls/$MFA/assessment '{"effectiveness":"partial","note":"Manca ancora sui sistemi on-premise dei pagamenti"}' > /dev/null
 
 # Evidenza automatica di un rilascio (aggancio DevSecOps): si collega al controllo iscritto.
-call admin POST /api/v1/grc/evidence/automatic '{"collector":"devsecops.release","external_ref":"api-clienti-3.2.0-prod","title":"Rilascio 3.2.0 di Backend API clienti in produzione","summary":"Controlli della pipeline superati: SCA bloccante senza CVE critiche correggibili.","url":"https://ci.example.test/rilasci/api-clienti-3.2.0","application":"API-CLI"}' > /dev/null
+call admin POST /api/v1/grc/evidence/automatic '{"collector":"devsecops.release","external_ref":"api-clienti-3.2.0-prod","title":"Rilascio 3.2.0 di Backend API clienti in produzione","summary":"Controlli della pipeline superati: SCA bloccante senza CVE critiche correggibili.","url":"https://ci.example.test/releases/api-clienti-3.2.0","application":"API-CLI"}' > /dev/null
 
 # Non applicabile, con motivazione: condivisione delle informazioni sulle minacce (DORA Art. 45).
 ART45=$(call conformita GET /api/v1/grc/frameworks/dora/coverage | py 'next(i["id"] for i in d["items"] if i["ref"]=="Art. 45")')

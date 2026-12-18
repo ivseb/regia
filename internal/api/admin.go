@@ -153,7 +153,7 @@ func (s *Server) linkView(l *admin.Link) map[string]any {
 	if l == nil {
 		return nil
 	}
-	path := "/invito/" + l.Token
+	path := "/invite/" + l.Token
 	if l.Kind == "password" {
 		path = "/password/" + l.Token
 	}

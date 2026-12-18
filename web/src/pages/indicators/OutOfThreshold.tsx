@@ -14,7 +14,7 @@ export function OutOfThreshold() {
       <span className="font-semibold">{t("monitoring.fuoriSoglia")}: </span>
       {n === 0 ? t("monitoring.fuoriSoglia.nessuno") : t("monitoring.fuoriSoglia.n", { count: n })}
       {" · "}
-      <Link to="/monitoraggio">{t("monitoring.nav")}</Link>
+      <Link to="/monitoring">{t("monitoring.nav")}</Link>
     </p>
   );
 }

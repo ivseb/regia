@@ -56,7 +56,7 @@ test.describe("SDLC regolato", () => {
 
   test("organizzazione vuota: il modello si applica dall'anteprima", async ({ page }) => {
     await login(page, "admin", slug);
-    await page.goto("/configurazione/avvio?tab=modelli");
+    await page.goto("/settings/setup?tab=modelli");
     const scheda = page.getByTestId("modello-sdlc_regolato");
     await expect(scheda).toContainText("SDLC regolato");
     await scheda.getByRole("button", { name: "Vedi cosa crea" }).click();
@@ -247,14 +247,14 @@ test.describe("SDLC regolato", () => {
     await call(admin, "POST", `/api/v1/testing/runs/${esecuzione.id}/finish`, {});
 
     await login(page, "admin", slug);
-    await page.goto(`/test/cicli/${ciclo.id}`);
+    await page.goto(`/test/cycles/${ciclo.id}`);
     const box = page.getByTestId("accettazione");
     await expect(box).toContainText("Tutti i criteri sono soddisfatti");
     await box.getByRole("button", { name: "Chiedi l'accettazione" }).click();
     await expect(page.getByTestId("accettazione-esito")).toHaveText(/Chiesta/);
 
     await login(page, "richiedente", slug);
-    await page.goto("/portale");
+    await page.goto("/portal");
     const da = page.getByTestId("portale-da-decidere");
     await expect(da).toContainText(progetto.key);
     await da
@@ -293,7 +293,7 @@ test.describe("SDLC regolato", () => {
     });
     await call(admin, "POST", `/api/v1/security-tests/${pt.key}/transitions`, { to: "Concluso" });
     await login(page, "admin", slug);
-    await page.goto(`/sicurezza/test/${pt.key}`);
+    await page.goto(`/security/test/${pt.key}`);
     await expect(page.getByRole("region", { name: "Il test" })).toContainText("Concluso");
   });
 
@@ -353,7 +353,7 @@ test.describe("SDLC regolato", () => {
       scheduled_at: new Date(Date.now() + 3 * 86_400_000).toISOString(),
     });
     await login(page, "admin", slug);
-    await page.goto(`/governance/sedute/${seduta.id}`);
+    await page.goto(`/governance/meetings/${seduta.id}`);
     await expect(page.getByText("Ordine del giorno", { exact: false }).first()).toBeVisible();
     await expect(page.getByText(chg.title as string)).toBeVisible();
     await expect(page.getByText("attende la decisione dell'organo")).toBeVisible();
@@ -510,7 +510,7 @@ test.describe("SDLC regolato", () => {
     });
     expect(seduta.items.map((i) => i.key)).toContain(modello.key);
     await login(page, "admin", slug);
-    await page.goto(`/governance/sedute/${seduta.id}`);
+    await page.goto(`/governance/meetings/${seduta.id}`);
     await expect(page.getByText(modello.title).first()).toBeVisible();
     await call(admin, "POST", `/api/v1/governance/meetings/${seduta.id}/status`, { status: "convened" });
     await call(admin, "POST", `/api/v1/governance/meetings/${seduta.id}/status`, { status: "held" });
@@ -554,7 +554,7 @@ test.describe("SDLC regolato", () => {
       },
     );
     expect(prossima.items.map((i) => i.key)).not.toContain(chg.key);
-    await page.goto(`/governance/sedute/${prossima.id}`);
+    await page.goto(`/governance/meetings/${prossima.id}`);
     await expect(page.getByText("Ordine del giorno", { exact: false }).first()).toBeVisible();
     await expect(page.getByText(chg.title as string)).toHaveCount(0);
   });
@@ -626,7 +626,7 @@ test.describe("SDLC regolato", () => {
 
     // La vulnerabilità si vede nell'elenco, con la sua scadenza.
     await login(page, "admin", slug);
-    await page.goto(`/devsecops/vulnerabilita?q=${critica.id}`);
+    await page.goto(`/devsecops/vulnerabilities?q=${critica.id}`);
     await expect(page.getByText(critica.id).first()).toBeVisible();
 
     // Il business firma la nuova versione e la pipeline ricostruisce 1.0.1 con la libreria corretta: il gate passa.
@@ -668,7 +668,7 @@ test.describe("SDLC regolato", () => {
       element: chg.key,
       purpose: "revisione_a_posteriori",
     });
-    await page.goto(`/governance/sedute/${seduta.id}`);
+    await page.goto(`/governance/meetings/${seduta.id}`);
     await expect(page.getByTestId("scopo-revisione_a_posteriori")).toContainText("Revisioni a posteriori");
     await expect(page.getByText(chg.title as string)).toBeVisible();
     await expectNoHorizontalScroll(page);
@@ -695,7 +695,7 @@ test.describe("SDLC regolato", () => {
     page,
   }) => {
     await login(page, "admin", slug);
-    await page.goto("/configurazione/gate");
+    await page.goto("/settings/gate");
     await page.getByRole("tab", { name: /^produ/i }).click();
     // Le regole sono righe compatte: si apre quella che si vuole leggere.
     await page.getByTestId("gate-regola-apri-acceptance").click();
@@ -718,7 +718,7 @@ test.describe("SDLC regolato", () => {
       [`/e/${progetto.key}?scheda=piano`, ""],
       [`/e/${correttivo.key}?scheda=documenti`, "piano-documentale"],
       [`/e/${cambioNormale}`, "change-section"],
-      ["/governance/sedute", ""],
+      ["/governance/meetings", ""],
     ];
     for (const [url, atteso] of pagine) {
       await page.goto(url);

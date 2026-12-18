@@ -13,11 +13,11 @@ import { useMe } from "./shell";
 export async function startPath(me: Me | null | undefined): Promise<string | null> {
   if (!me?.active_tenant) return null;
   // Le persone dei fornitori hanno solo il loro portale: nessun'altra API risponde loro.
-  if (me.active_tenant.member_type === "supplier") return "/fornitore";
-  if (isAuditorProfile(me) && moduleOn(me, "grc")) return "/audit-spazio";
-  if (me.active_tenant.member_type === "requester") return "/portale";
+  if (me.active_tenant.member_type === "supplier") return "/supplier";
+  if (isAuditorProfile(me) && moduleOn(me, "grc")) return "/audit-space";
+  if (me.active_tenant.member_type === "requester") return "/portal";
   // Tutti partono da «Da fare», anche chi gestisce le richieste: la stessa pagina iniziale per ogni ruolo.
-  return "/da-fare";
+  return "/todo";
 }
 
 /** «/» dopo l'accesso dal modulo: la sessione è nuova, si va alla pagina iniziale della persona. */

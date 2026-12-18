@@ -131,7 +131,7 @@ export function NomeServizio({
     <span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-2">
       {app ? (
         <Link
-          to="/devsecops/applicazioni/$key"
+          to="/devsecops/applications/$key"
           params={{ key: app }}
           className="touch-44 max-md:inline-flex max-md:items-center nome font-semibold [overflow-wrap:anywhere]"
           title={title ?? undefined}
@@ -251,7 +251,7 @@ export function Azione({
               : "panels.az.avviata",
         )}{" "}
         <Link
-          to="/devsecops/vulnerabilita"
+          to="/devsecops/vulnerabilities"
           search={{ vista: "operazioni", op: m.data.code }}
           className="font-mono font-semibold"
         >

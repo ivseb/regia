@@ -8,17 +8,17 @@ import (
 
 func TestSafeNext(t *testing.T) {
 	cases := map[string]string{
-		"":                       "/",
-		"/richieste?q=aperte":    "/richieste?q=aperte",
-		"/richieste/DEM-1/piano": "/richieste/DEM-1/piano",
-		"https://evil.example":   "/",
-		"//evil.example/x":       "/",
-		"/\\evil.example":        "/",
-		"/%0d%0aSet-Cookie:x":    "/%0d%0aSet-Cookie:x", // resta un percorso interno, codificato
-		"/ok\r\nLocation: x":     "/",
-		"javascript:alert(1)":    "/",
-		"/api/v1/me":             "/",
-		"richieste":              "/",
+		"":                     "/",
+		"/requests?q=aperte":   "/requests?q=aperte",
+		"/requests/DEM-1/plan": "/requests/DEM-1/plan",
+		"https://evil.example": "/",
+		"//evil.example/x":     "/",
+		"/\\evil.example":      "/",
+		"/%0d%0aSet-Cookie:x":  "/%0d%0aSet-Cookie:x", // resta un percorso interno, codificato
+		"/ok\r\nLocation: x":   "/",
+		"javascript:alert(1)":  "/",
+		"/api/v1/me":           "/",
+		"richieste":            "/",
 	}
 	for in, want := range cases {
 		if got := safeNext(in); got != want {

@@ -8,8 +8,8 @@ import { reteFerma } from "../fixtures";
 
 test("titolo della scheda del browser: la pagina, non solo «Regia»", async ({ page }) => {
   await login(page, "pmo");
-  await page.goto("/graduatoria");
-  await expect(page).toHaveURL(/\/cabina$/);
+  await page.goto("/ranking");
+  await expect(page).toHaveURL(/\/control-room$/);
   await expect(page.getByRole("heading", { level: 1, name: /Portafoglio/ })).toBeVisible();
   await expect(page).toHaveTitle("Portafoglio · Regia");
   await page.goto("/delivery/board?spazio=WEB");
@@ -18,10 +18,10 @@ test("titolo della scheda del browser: la pagina, non solo «Regia»", async ({ 
 
 test("percorsi in minuscolo su tutte le pagine e salto al contenuto", async ({ page }) => {
   await login(page, "sponsor");
-  await page.goto("/approvazioni");
+  await page.goto("/approvals");
   await expect(page.getByRole("heading", { name: "Le mie approvazioni" })).toBeVisible();
   await expect(page.getByText("demand / approvazioni", { exact: true })).toBeVisible();
-  await page.goto("/richieste");
+  await page.goto("/requests");
   await expect(page.getByText("demand / richieste", { exact: true })).toBeVisible();
   // Il primo Tab porta al link «Salta al contenuto», che sposta il fuoco sul contenuto.
   await page.keyboard.press("Tab");
@@ -34,7 +34,7 @@ test("percorsi in minuscolo su tutte le pagine e salto al contenuto", async ({ p
 
 test("il revisore (sola lettura) non vede le voci per creare e registrare", async ({ page }) => {
   await login(page, "revisore");
-  await page.goto("/richieste");
+  await page.goto("/requests");
   const nav = page.getByRole("navigation", { name: "Navigazione principale" });
   // Il profilo del revisore (ruolo Auditor) legge tutto, richieste comprese, ma non crea né registra: niente delivery.
   await expect(nav.getByRole("link", { name: "Rischi e conformità", exact: true })).toBeVisible();
@@ -48,7 +48,7 @@ test("il revisore (sola lettura) non vede le voci per creare e registrare", asyn
 
 test("i controlli dei campi del filtro hanno nomi leggibili", async ({ page }) => {
   await login(page, "dm");
-  await page.goto("/richieste");
+  await page.goto("/requests");
   await page
     .getByRole("button", { name: /Aggiungi filtro|Filtro/ })
     .first()
@@ -62,7 +62,7 @@ test("editor dei processi: la fase nuova va prima di quella finale e il primo pa
   page,
 }) => {
   await login(page, "admin");
-  await page.goto("/processi");
+  await page.goto("/processes");
   await page.getByRole("button", { name: "Nuovo processo" }).click();
   const form = page.getByRole("region", { name: "Nuovo processo" });
   await form.getByLabel("Copiando un processo esistente").check();
@@ -72,7 +72,7 @@ test("editor dei processi: la fase nuova va prima di quella finale e il primo pa
   await form.getByLabel("Priorità").fill("901");
   await form.getByRole("button", { name: "Crea e apri l'editor" }).click();
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
-  const key = /\/processi\/([^/?#]+)/.exec(page.url())![1];
+  const key = /\/processes\/([^/?#]+)/.exec(page.url())![1];
 
   // Nessuna fase selezionata: «+ Fase» non la mette dopo la fase finale.
   await page.getByRole("button", { name: "+ Fase" }).click();
@@ -117,7 +117,7 @@ test("gruppi: il sottogruppo mostra i ruoli ereditati dal gruppo padre", async (
   const sec = await call(req, "GET", "/api/v1/admin/security");
   await req.dispose();
   await login(page, "admin");
-  await page.goto(`/configurazione/persone?tab=gruppi&sel=${figlio.id}`);
+  await page.goto(`/settings/people?tab=gruppi&sel=${figlio.id}`);
   await expect(page.getByRole("heading", { name: nome, level: 2 })).toBeVisible();
   if (sec.group_inheritance) {
     await expect(page.getByText(/ereditato da Padre/)).toBeVisible();
@@ -132,7 +132,7 @@ test.describe("a 375 px", () => {
 
   test("le approvazioni stanno in pagina senza scorrimento laterale", async ({ page }) => {
     await login(page, "sponsor");
-    await page.goto("/approvazioni");
+    await page.goto("/approvals");
     await expect(page.getByRole("heading", { name: "Le mie approvazioni" })).toBeVisible();
     await reteFerma(page);
     await expectNoHorizontalScroll(page);
@@ -146,7 +146,7 @@ test.describe("a 375 px", () => {
 
   test("portafoglio: la colonna «Cumulata» si legge intera", async ({ page }) => {
     await login(page, "pmo");
-    await page.goto("/cabina");
+    await page.goto("/control-room");
     await expect(page.getByRole("heading", { level: 1, name: /Portafoglio/ })).toBeVisible();
     await reteFerma(page);
     await expectNoHorizontalScroll(page);
@@ -167,7 +167,7 @@ test.describe("a 375 px", () => {
     await reteFerma(page);
     // Nessun taglio (ellissi o righe limitate): il titolo va a capo quanto serve.
     const cut = await page.evaluate(() => {
-      const a = document.querySelector("main a[href*='/piano']") as HTMLElement | null;
+      const a = document.querySelector("main a[href*='/plan']") as HTMLElement | null;
       if (!a) return "manca il titolo";
       const cs = getComputedStyle(a);
       return cs.textOverflow === "ellipsis" || a.scrollHeight > a.clientHeight + 1

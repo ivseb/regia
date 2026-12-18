@@ -692,7 +692,7 @@ export function AiConfig() {
         path={t("ai.cfg.path")}
         title={t("ai.cfg.title")}
         actions={
-          <Link to="/configurazione/ai/consumo" className="btn">
+          <Link to="/settings/ai/usage" className="btn">
             {t("ai.cfg.usageLink")}
           </Link>
         }

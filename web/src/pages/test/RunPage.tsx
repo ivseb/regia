@@ -1,4 +1,4 @@
-// Esecuzione di un caso (/test/esecuzioni/$id): i passi uno sotto l'altro, ognuno con azione, dati e
+// Esecuzione di un caso (/test/runs/$id): i passi uno sotto l'altro, ognuno con azione, dati e
 // risultato atteso e quattro pulsanti grandi (superato, fallito, bloccato, non applicabile). Il
 // risultato effettivo si scrive sotto il passo; da un passo fallito nasce il bug precompilato.
 // Pensata prima per il telefono: un passo registrato porta al successivo.
@@ -111,7 +111,7 @@ function RunHeader({ d, done }: { d: RunView; done: number }) {
       </span>
       {d.cycle && (
         <span className="text-[12.5px] text-muted">
-          <Link to="/test/cicli/$id" params={{ id: d.cycle.id }}>
+          <Link to="/test/cycles/$id" params={{ id: d.cycle.id }}>
             {d.cycle.name}
           </Link>
           {[
@@ -360,8 +360,8 @@ function Finish({ d, onDone }: { d: RunView; onDone: (r: RunView) => void }) {
     mutationFn: () => testingApi.abortRun(d.id),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["testing"] });
-      if (d.cycle) void nav({ to: "/test/cicli/$id", params: { id: d.cycle.id } });
-      else void nav({ to: "/test/cicli" });
+      if (d.cycle) void nav({ to: "/test/cycles/$id", params: { id: d.cycle.id } });
+      else void nav({ to: "/test/cycles" });
     },
   });
   return (
@@ -444,7 +444,7 @@ function Concluded({ d }: { d: RunView }) {
         <p className="m-0 max-w-prose text-[12.5px] text-muted" data-testid="esecuzione-non-modificabile">
           {t("testing.run.lockedNote")}{" "}
           {d.cycle ? (
-            <Link to="/test/cicli/$id" params={{ id: d.cycle.id }} className="text-accent underline">
+            <Link to="/test/cycles/$id" params={{ id: d.cycle.id }} className="text-accent underline">
               {t("testing.run.lockedFix")}
             </Link>
           ) : (
@@ -484,7 +484,7 @@ function AfterRun({ d, cycleId }: { d: RunView; cycleId: string }) {
         </span>
       )}
       {c.data && !next && <span className="text-[13px] text-muted">{t("testing.run.noNextCase")}</span>}
-      <Link to="/test/cicli/$id" params={{ id: cycleId }} className="btn min-h-[44px] no-underline">
+      <Link to="/test/cycles/$id" params={{ id: cycleId }} className="btn min-h-[44px] no-underline">
         {t("testing.run.backToCycle")}
       </Link>
     </div>

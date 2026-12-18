@@ -63,7 +63,7 @@ export function LatestChanges({
         <h2 className="m-0 text-[13px] font-semibold text-muted">{t("settings.recenti.title")}</h2>
         {q.data?.can_audit && (
           <Link
-            to="/configurazione/audit"
+            to="/settings/audit"
             search={{ area, entity_id: undefined }}
             className="inline-flex min-h-11 items-center text-[13px] md:min-h-0"
           >

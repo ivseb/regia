@@ -41,7 +41,7 @@ export function BudgetChiDecide({
           k="budget.fin.inApproval"
           slots={{
             link: (
-              <Link to="/approvazioni" className="text-accent underline">
+              <Link to="/approvals" className="text-accent underline">
                 {t("budget.fin.leMieApprovazioni")}
               </Link>
             ),

@@ -61,23 +61,23 @@ func TestNormeOrganizzazione(t *testing.T) {
 	}
 
 	// Senza scelta vale lo schema DORA attivo.
-	n := obj(admin.do("GET", "/api/v1/norme", nil, http.StatusOK))
+	n := obj(admin.do("GET", "/api/v1/regulations", nil, http.StatusOK))
 	if n["dora"] != true || n["can_edit"] != true {
 		t.Fatalf("norme iniziali: %v", n)
 	}
-	if v := obj(viewer.do("GET", "/api/v1/norme", nil, http.StatusOK)); v["dora"] != true || v["can_edit"] != false {
+	if v := obj(viewer.do("GET", "/api/v1/regulations", nil, http.StatusOK)); v["dora"] != true || v["can_edit"] != false {
 		t.Fatalf("norme lette da chi non amministra: %v", v)
 	}
-	viewer.do("PUT", "/api/v1/norme", map[string]any{"dora": false}, http.StatusForbidden)
+	viewer.do("PUT", "/api/v1/regulations", map[string]any{"dora": false}, http.StatusForbidden)
 
 	// Spegnere DORA disattiva lo schema; riaccenderla lo riattiva.
-	if n = obj(admin.do("PUT", "/api/v1/norme", map[string]any{"dora": false}, http.StatusOK)); n["dora"] != false {
+	if n = obj(admin.do("PUT", "/api/v1/regulations", map[string]any{"dora": false}, http.StatusOK)); n["dora"] != false {
 		t.Fatalf("dopo lo spegnimento: %v", n)
 	}
 	if schemeActive() {
 		t.Fatal("lo schema DORA è rimasto attivo")
 	}
-	if n = obj(admin.do("PUT", "/api/v1/norme", map[string]any{"dora": true}, http.StatusOK)); n["dora"] != true || !schemeActive() {
+	if n = obj(admin.do("PUT", "/api/v1/regulations", map[string]any{"dora": true}, http.StatusOK)); n["dora"] != true || !schemeActive() {
 		t.Fatalf("dopo la riaccensione: %v", n)
 	}
 }

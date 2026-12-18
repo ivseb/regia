@@ -1,6 +1,6 @@
-// Portale: «Da firmare» (/portale/firma/$step). La persona di business trova qui, con il solo ruolo «Richiedente»,
+// Portale: «Da firmare» (/portal/signature/$step). La persona di business trova qui, con il solo ruolo «Richiedente»,
 // ciò che deve firmare: il riepilogo di un ciclo di accettazione dei test o la versione di un documento controllato.
-// Non apre l'elemento (non ha il ruolo per leggerlo): il server dà il riepilogo dal passo (GET /approvals/steps/{id}/firma).
+// Non apre l'elemento (non ha il ruolo per leggerlo): il server dà il riepilogo dal passo (GET /approvals/steps/{id}/signature).
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -41,7 +41,7 @@ export function PortalSignature({ step }: { step: string }) {
         </h1>
       </header>
       <div className="flex flex-col gap-5 px-4 pb-10 md:px-7">
-        <Link to="/portale" className="self-start text-[13px]">
+        <Link to="/portal" className="self-start text-[13px]">
           {t("test.firma.back")}
         </Link>
         {q.isPending && <Loading />}

@@ -58,11 +58,11 @@ func loadLaunch(ctx context.Context, tx pgx.Tx) (launchDraft, error) {
 }
 
 func (s *Server) launchRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/avvio/incarichi", sessionTenant(internalOnly(s.launchTasks)))
-	mux.HandleFunc("POST /api/v1/avvio/incarichi", sessionTenant(internalOnly(s.launchTasks)))
-	mux.HandleFunc("POST /api/v1/avvio/collaudo", can(rbac.TenantAdmin, s.launchTest))
+	mux.HandleFunc("GET /api/v1/setup/assignments", sessionTenant(internalOnly(s.launchTasks)))
+	mux.HandleFunc("POST /api/v1/setup/assignments", sessionTenant(internalOnly(s.launchTasks)))
+	mux.HandleFunc("POST /api/v1/setup/test-run", can(rbac.TenantAdmin, s.launchTest))
 	for _, method := range []string{"GET", "PUT"} {
-		mux.HandleFunc(method+" /api/v1/avvio/guida", can(rbac.TenantAdmin, s.launchGuide))
+		mux.HandleFunc(method+" /api/v1/setup/guida", can(rbac.TenantAdmin, s.launchGuide))
 	}
 }
 

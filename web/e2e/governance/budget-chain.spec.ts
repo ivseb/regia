@@ -17,7 +17,7 @@ test("l'impostazione «Budget e richiesta si approvano» si vede e si salva", as
   );
 
   await page.setViewportSize({ width: 1400, height: 900 });
-  await page.goto("/finanza?tab=struttura");
+  await page.goto("/finance?tab=struttura");
   const campo = page.getByRole("combobox", { name: "Budget e richiesta si approvano" });
   await expect(campo).toBeVisible();
   await expect(campo).toContainText("Insieme");

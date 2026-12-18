@@ -51,10 +51,10 @@ test("una versione solo pubblicata non risulta in nessun ambiente; una installat
     await page.setViewportSize({ width, height: 900 });
 
     // --- Ambienti: quella che gira ha una casella per ambiente; quella ferma sta tra le non installate.
-    await page.goto(`/devsecops/ambienti?app=${gira.key}`);
+    await page.goto(`/devsecops/environments?app=${gira.key}`);
     for (const env of ["staging", "prod"])
       await expect(page.getByTestId(`cella-${gira.svc}-${env}`)).toContainText("0.1.0");
-    await page.goto("/devsecops/ambienti");
+    await page.goto("/devsecops/environments");
     const ferme = page.getByTestId("non-installate");
     await expect(ferme).toContainText(`${ferma.svc} 0.1.0`);
     await expect(ferme).not.toContainText(gira.svc);
@@ -63,10 +63,10 @@ test("una versione solo pubblicata non risulta in nessun ambiente; una installat
     await page.screenshot({ path: `test-results/pubblicato-matrice-${width}.png`, fullPage: true });
 
     // --- I rilasci: una riga per versione, con dove gira. Quella che gira in prod è «In produzione».
-    await page.goto("/rilasci?stato=published");
+    await page.goto("/releases?stato=published");
     await expect(page.getByRole("row").filter({ hasText: ferma.svc })).toHaveCount(1);
     await expect(page.getByRole("row").filter({ hasText: gira.svc })).toHaveCount(0);
-    await page.goto("/rilasci?elenco=1");
+    await page.goto("/releases?elenco=1");
     await expect(page.getByRole("row").filter({ hasText: ferma.svc })).toContainText("non risulta installata");
     const row = page.getByRole("row").filter({ hasText: gira.svc });
     await expect(row).toHaveCount(1);

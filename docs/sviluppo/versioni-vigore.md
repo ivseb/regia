@@ -17,10 +17,10 @@
 ## Backend
 - `POST /processes/{ref}/publish` accetta `effective_from`, `effective_to` (`AAAA-MM-GG` ora italiana, o RFC 3339) e `transition`. Data vuota o passata = subito: la precedente diventa deprecata e la regola si applica subito. Data futura = `scheduled`; una nuova pubblicazione sostituisce la programmata.
 - `POST /processes/{ref}/publish/preview` (process.admin): quante richieste migrano, restano o vanno a mano, per versione di partenza e fase; propone la regola predefinita se non si passa `transition`.
-- `PATCH /processes/{ref}/versions/{n}/vigore`: data di entrata in vigore (solo programmata) e di fine.
+- `PATCH /processes/{ref}/versions/{n}/effective`: data di entrata in vigore (solo programmata) e di fine.
 - Entrata in vigore: `engine.ActivateDue` (idempotente, `for update skip locked`) è chiamata dal lavoratore `RunVersioni` (ogni minuto, in `cmd/regia/serve.go`; solo i tenant con una versione scaduta) e, in modo pigro, all'inizio di `StartProcess`. Audit `process.activate` e `process.transition`.
 - Guide: `GET /processes/{ref}/guides` (tutti), `POST/PATCH/DELETE` (process.admin). Gli indirizzi devono iniziare con `https://`, `http://` o `/`.
-- `GET /elements/{ref}/percorso` aggiunge `guides` (della fase attuale e di tutto il processo) e `version_notice` (richiesta su una versione deprecata: versione nuova, data, `can_migrate` per chi ha process.admin).
+- `GET /elements/{ref}/path` aggiunge `guides` (della fase attuale e di tutto il processo) e `version_notice` (richiesta su una versione deprecata: versione nuova, data, `can_migrate` per chi ha process.admin).
 
 ## Frontend
 - `web/src/versions.tsx`: `VersionFlow` (passi, date, regola per fase, anteprima, conferma), `VersionLifecycle` (stato con date), `VigoreDates` (cambio date). Non conosce i processi: riceve `loadPreview` e `publish`. L'adattatore dei processi è `ProcessPublishFlow` in `pages/Processes.tsx`.

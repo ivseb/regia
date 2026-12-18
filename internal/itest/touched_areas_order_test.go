@@ -130,7 +130,7 @@ func TestOrdineDelleAreeToccate(t *testing.T) {
 	want("l'ordine cambiato", listed(analysis(membro)), second)
 	// Anche il percorso della richiesta elenca le aree in ordine di priorità (senza quella annullata).
 	inPath := []string{}
-	for _, i := range membro.do("GET", "/api/v1/elements/"+key+"/percorso", nil, http.StatusOK)["impacts"].([]any) {
+	for _, i := range membro.do("GET", "/api/v1/elements/"+key+"/path", nil, http.StatusOK)["impacts"].([]any) {
 		inPath = append(inPath, obj(i)["application"].(string))
 	}
 	want("le aree nel percorso", strings.Join(inPath, ", "), "Intranet, App mobile, CRM clienti, Portale fornitori")

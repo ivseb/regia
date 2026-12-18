@@ -25,7 +25,7 @@ test("prima di sospendere una persona si vede cosa resta e si passa tutto a un'a
   const erede = await memberId(req, "Marta Ferri");
 
   await login(page, "admin");
-  await page.goto(`/configurazione/persone?sel=${added.member_id}`);
+  await page.goto(`/settings/people?sel=${added.member_id}`);
   const box = page.getByTestId("consegne");
   await expect(box).toContainText("Team che guida");
   await expect(box).toContainText(team);
@@ -94,7 +94,7 @@ test("uno spazio documentale si archivia e si ripristina; il modello ha revision
   await call(req, "POST", `/api/v1/kb/spaces/${key}/templates`, { key: "proc_" + Date.now().toString(36), name: tpl });
 
   await login(page, "admin");
-  await page.goto(`/documenti/spazi/${key}/impostazioni`);
+  await page.goto(`/documents/spaces/${key}/settings`);
   // Modello: revisione ogni 12 mesi.
   const riga = page.getByRole("listitem").filter({ hasText: tpl });
   await expect(riga).toContainText("Nessuna revisione periodica");
@@ -108,7 +108,7 @@ test("uno spazio documentale si archivia e si ripristina; il modello ha revision
   await arch.getByRole("button", { name: "Archivia lo spazio" }).click();
   await arch.getByRole("button", { name: "Archivia lo spazio" }).click();
   await expect(arch).toContainText("Questo spazio è archiviato");
-  await page.goto("/documenti");
+  await page.goto("/documents");
   await expect(page.getByRole("link", { name: new RegExp(nome) })).toHaveCount(0);
   await page.getByTestId("spazi-archiviati").locator("summary").click();
   await page
@@ -124,7 +124,7 @@ test("uno spazio documentale si archivia e si ripristina; il modello ha revision
 
 test("chi non è risk manager segnala un rischio, senza titolare né trattamento", async ({ page }) => {
   await login(page, "arch");
-  await page.goto("/rischi?tab=rischi");
+  await page.goto("/risks?tab=rischi");
   await page.getByRole("button", { name: "Segnala un rischio" }).click();
   const titolo = uniq("Fornitore unico del pagamento");
   await page.getByLabel("Rischio", { exact: true }).fill(titolo);
@@ -162,7 +162,7 @@ test("un'applicazione senza storia si elimina dalla scheda; un team si archivia 
   const r = await req.get(`/api/v1/elements/${app.key}`);
   expect(r.status()).toBe(404);
 
-  await page.goto("/tempo/team");
+  await page.goto("/time/team");
   const sez = page.getByRole("region", { name: team });
   await expect(sez).toBeVisible();
   const wrap = page.locator("div").filter({ has: sez }).last();

@@ -139,7 +139,7 @@ test("dal blocco Codice alla pagina del rilascio, con le note e la certificazion
     await apriSezione(page, "Codice");
     await expect(blocco.getByText(`Rilasciato in ${version}`, { exact: false })).toBeVisible();
     await blocco.getByTestId("link-rilascio").click();
-    await expect(page).toHaveURL(/\/rilasci\//);
+    await expect(page).toHaveURL(/\/releases\//);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${c.commits[0].service} ${version}`);
     const elementi = page.getByTestId("elementi-rilascio");
     await expect(elementi.getByRole("heading", { name: "Correzioni" })).toBeVisible();
@@ -155,16 +155,16 @@ test("dal blocco Codice alla pagina del rilascio, con le note e la certificazion
 
     // La certificazione del change, dal link della pagina.
     await page.getByTestId("link-certificazione").click();
-    await expect(page).toHaveURL(new RegExp(`/change/${change}/certificazione`));
+    await expect(page).toHaveURL(new RegExp(`/change/${change}/certification`));
     await expect(page.getByRole("heading", { level: 1 })).toContainText(change);
     await expect(page.getByRole("link", { name: key }).first()).toBeVisible();
 
     // Anche dal pannello dei rilasci la versione porta alla pagina del rilascio.
-    await page.goto("/rilasci");
+    await page.goto("/releases");
     const gruppo = page.getByTestId("rilascio").filter({ hasText: change });
     if ((await gruppo.getAttribute("open")) === null) await gruppo.locator("summary").first().click();
     await gruppo.getByRole("link", { name: version, exact: true }).first().click();
-    await expect(page).toHaveURL(/\/rilasci\//);
+    await expect(page).toHaveURL(/\/releases\//);
     await expect(page.getByTestId("elementi-rilascio").getByRole("link", { name: key })).toBeVisible();
   } finally {
     server.close();

@@ -44,7 +44,7 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
   const key = ["tempo", "ts", week, person ?? ""] as const;
   const ts = useQuery({ queryKey: key, queryFn: () => tempoApi.timesheet(week, person), placeholderData: (p) => p });
   useDropBadSearch(ts.error, !!person, () =>
-    navigate({ to: "/tempo", search: { settimana: search.settimana }, replace: true }),
+    navigate({ to: "/time", search: { settimana: search.settimana }, replace: true }),
   );
   const pending = useQuery({ queryKey: ["tempo", "pending"], queryFn: tempoApi.pending, staleTime: 30_000 });
   const [extra, setExtra] = useState<TSSuggestion[]>([]);
@@ -177,7 +177,7 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
       <div className="flex max-w-[1180px] flex-col gap-4 px-4 pt-4 pb-12 md:px-7">
         {person && (
           <p className="m-0 flex flex-wrap items-center gap-3 text-[13px]">
-            <Link to="/tempo" search={{ settimana: search.settimana }} className="text-accent underline">
+            <Link to="/time" search={{ settimana: search.settimana }} className="text-accent underline">
               {t("work.timesheet.backToMine")}
             </Link>
             <span className="text-muted">{t("work.timesheet.viewingOther", { name: d?.member ?? "…" })}</span>

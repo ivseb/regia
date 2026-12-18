@@ -168,7 +168,7 @@ test("revisione degli accessi: voce di menu e «Indica l'owner» porta al team o
   await expect(page.getByRole("heading", { name: "Revisione degli accessi", level: 1 })).toBeVisible();
 
   // «senza owner» porta alla scheda dell'applicazione, al team owner.
-  await page.goto("/configurazione/revisioni-accessi?tab=applicazioni");
+  await page.goto("/settings/access-reviews?tab=applicazioni");
   const row = page.getByRole("listitem").filter({ hasText: appName });
   await expect(row).toContainText("senza owner");
   await row.getByRole("link", { name: `Indica l'owner di ${app.key}` }).click();
@@ -183,6 +183,6 @@ test("revisione degli accessi: voce di menu e «Indica l'owner» porta al team o
   await owner.getByRole("button", { name: "Assegna" }).click();
   await scegli(owner.getByRole("combobox", { name: "Team owner" }), team.name, { cerca: team.name });
   await expect(owner).toContainText(`responsabile: ${team.lead}`);
-  await page.goto("/configurazione/revisioni-accessi?tab=applicazioni");
+  await page.goto("/settings/access-reviews?tab=applicazioni");
   await expect(page.getByRole("listitem").filter({ hasText: appName })).toContainText(`owner: ${team.lead}`);
 });

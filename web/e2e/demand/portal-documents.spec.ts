@@ -95,14 +95,14 @@ test("la referente di business scrive i requisiti di business dal portale e li m
   await login(page, "richiedente");
   const me = await call<{ active_tenant: { permissions: string[] } }>(page.request, "GET", "/api/v1/me");
   expect(me.active_tenant.permissions).not.toContain("element.read");
-  await page.goto("/portale");
+  await page.goto("/portal");
   await mostraTuttoPortale(page);
   const lista = page.getByTestId("portale-documenti");
   await expect(lista).toContainText(nome);
   await expect(lista).toContainText(p.key);
   await foto(page, "portale-casa");
   await lista.getByRole("link", { name: `Apri il documento ${nome}` }).click();
-  await expect(page).toHaveURL(new RegExp(`/portale/documenti/${docKey}$`));
+  await expect(page).toHaveURL(new RegExp(`/portal/documents/${docKey}$`));
   const doc = page.getByTestId("portale-documento");
   await expect(doc.getByRole("heading", { level: 1 })).toHaveText(nome);
   await expect(doc.getByTestId("stato-documento")).toHaveText("Da scrivere");
@@ -180,8 +180,8 @@ test("la referente di business scrive i requisiti di business dal portale e li m
   expect((await items()).status).toBe("accepted");
 
   // Il link del cancello porta alla Knowledge: per lei apre il documento nel portale.
-  await page.goto(`/documenti/${docKey}`);
-  await expect(page).toHaveURL(new RegExp(`/portale/documenti/${docKey}$`));
+  await page.goto(`/documents/${docKey}`);
+  await expect(page).toHaveURL(new RegExp(`/portal/documents/${docKey}$`));
   await req.dispose();
   await dm.req.dispose();
   await sponsor.req.dispose();

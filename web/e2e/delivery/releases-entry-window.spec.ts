@@ -9,13 +9,13 @@ test("chi non ha il ruolo vede «Rilasci» in Delivery e il pulsante disattivato
   page,
 }) => {
   await login(page, "dev2");
-  await page.goto("/richieste");
+  await page.goto("/requests");
   const voce = page
     .getByRole("navigation", { name: "Navigazione principale" })
     .getByRole("link", { name: "Rilasci", exact: true });
   await expect(voce).toBeVisible();
   await voce.click();
-  await expect(page).toHaveURL(/\/rilasci$/);
+  await expect(page).toHaveURL(/\/releases$/);
   const bottone = page.getByTestId("apri-pianifica-disattivo");
   await expect(bottone).toBeVisible();
   await expect(bottone).toBeDisabled();
@@ -23,7 +23,7 @@ test("chi non ha il ruolo vede «Rilasci» in Delivery e il pulsante disattivato
   await expect(page.getByTestId("pianifica-motivo")).toContainText("lo concede");
   await page.screenshot({ path: "test-results/rilasci-voce-disattivato.png", fullPage: true });
   // Lo stesso nell'elenco di tutti i rilasci.
-  await page.goto("/rilasci?elenco=true");
+  await page.goto("/releases?elenco=true");
   await expect(page.getByTestId("apri-pianifica-disattivo")).toBeDisabled();
 });
 
@@ -68,16 +68,16 @@ test("la finestra del rilascio si legge nella pagina e nel calendario, e dal cal
 
   await login(page, "rilasci");
   // La pagina del rilascio dice a che ora esce.
-  await page.goto(`/rilasci/${creato.plan.id}`);
+  await page.goto(`/releases/${creato.plan.id}`);
   await expect(page.getByTestId("finestra-quando")).toContainText("21:00");
   await expect(page.getByTestId("finestra-quando")).toContainText("23:30");
 
   // L'elenco porta l'orario sotto la data.
-  await page.goto(`/rilasci?elenco=true&app=${code}`);
+  await page.goto(`/releases?elenco=true&app=${code}`);
   await expect(page.getByTestId("elenco-rilasci").getByTestId("finestra-orario")).toContainText("21:00");
 
   // Il calendario: il rilascio sta nella griglia del mese, con la finestra nel suggerimento.
-  await page.goto("/change/calendario");
+  await page.goto("/change/calendar");
   await expect(
     page.getByRole("navigation", { name: "Rilasci" }).getByRole("link", { name: "Calendario dei change" }),
   ).toHaveAttribute("aria-current", "page");
@@ -98,7 +98,7 @@ test("la finestra del rilascio si legge nella pagina e nel calendario, e dal cal
 
   // Chi non ha il ruolo non ha il «+» nelle celle.
   await login(page, "dev2");
-  await page.goto("/change/calendario");
+  await page.goto("/change/calendar");
   await expect(
     page.locator("div.grid-cols-7").getByRole("button", { name: new RegExp(versione.replace(/\./g, "\\.")) }),
   ).toBeVisible();
@@ -109,7 +109,7 @@ test("la finestra del rilascio si legge nella pagina e nel calendario, e dal cal
 test("a 375 px la pagina dei rilasci e il calendario non scorrono di lato", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await login(page, "dev2");
-  for (const url of ["/rilasci", "/change/calendario"]) {
+  for (const url of ["/releases", "/change/calendar"]) {
     await page.goto(url);
     await expect(page.getByTestId("apri-pianifica-disattivo")).toBeVisible();
     const largo = await page.evaluate(
@@ -122,7 +122,7 @@ test("a 375 px la pagina dei rilasci e il calendario non scorrono di lato", asyn
 
 test("ogni rilascio del pannello dice uno stato solo, in testa e nella riga", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/rilasci");
+  await page.goto("/releases");
   await expect(page.getByTestId("pannello-rilasci")).toBeVisible();
   const rilasci = page.getByTestId("rilascio");
   await expect(rilasci.first()).toBeVisible();
@@ -155,7 +155,7 @@ test("le cose da decidere del DevSecOps arrivano in «Da fare» e la vista d'ins
   );
   await admin.req.dispose();
   await login(page, "admin");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   const riga = page.getByTestId("devsecops-da-decidere");
   if (dec.items.length > 0) {

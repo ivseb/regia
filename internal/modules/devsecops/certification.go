@@ -193,7 +193,7 @@ type Certification struct {
 // canCertify: il release manager, chi configura il DevSecOps e (come prima) le pipeline.
 func canCertify(a engine.Actor) bool { return CanManageReleases(a) || a.Has(PermWrite) }
 
-func certPath(number string) string { return "/change/" + url.PathEscape(number) + "/certificazione" }
+func certPath(number string) string { return "/change/" + url.PathEscape(number) + "/certification" }
 
 // findChange trova il change dal numero o da un suo alias.
 func findChange(ctx context.Context, tx pgx.Tx, number string) (*CertChange, error) {

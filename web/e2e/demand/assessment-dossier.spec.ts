@@ -72,7 +72,7 @@ test("dossier: risposta precompilata con la fonte, da rivedere quando il dato ca
 
   // La domanda arriva precompilata dal dato del progetto, con la fonte.
   await login(page, "admin");
-  await page.goto(`/valutazioni/${rk}`);
+  await page.goto(`/assessments/${rk}`);
   const nota = page.getByTestId("dossier-nota");
   await expect(nota).toContainText(`Dato «Usa il cloud ${sfx}» di ${p.key}`);
   await expect(page.getByText("«»")).toHaveCount(0);

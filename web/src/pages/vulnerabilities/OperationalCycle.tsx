@@ -52,7 +52,7 @@ function Caso({ c, now }: { c: CriticalCase; now: number }) {
   return (
     <li className="grid min-w-0 gap-1 border-t border-hair py-2 [overflow-wrap:anywhere] md:grid-cols-3 md:gap-4">
       <div>
-        <Link className="font-semibold" to="/devsecops/vulnerabilita" search={{ vista: "cve", cve: c.cve }}>
+        <Link className="font-semibold" to="/devsecops/vulnerabilities" search={{ vista: "cve", cve: c.cve }}>
           {c.cve}
         </Link>
         <span className="block">

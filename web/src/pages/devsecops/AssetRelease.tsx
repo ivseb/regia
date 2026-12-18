@@ -133,7 +133,7 @@ function Voci({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
   const fatto = (rilascio?: string) => {
     void qc.invalidateQueries({ queryKey: ["releases"] });
     void qc.invalidateQueries({ queryKey: ["pannelli"] });
-    void navigate({ to: "/rilasci", search: { rilascio } });
+    void navigate({ to: "/releases", search: { rilascio } });
   };
   const pronto =
     dentro.length > 0 &&

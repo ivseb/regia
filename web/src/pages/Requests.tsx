@@ -48,7 +48,7 @@ export function Requests() {
   // Portale dei richiedenti: per vedere ciò che vedono loro (stesse regole della voce che stava nel menu).
   const canPortal =
     !!me.data?.active_tenant?.permissions.some((p) => p === "*" || p === "element.write" || p === "portal.submit") &&
-    pathVisible(me.data, "/portale");
+    pathVisible(me.data, "/portal");
   // «Inviata» e «presa in carico» le dichiara il processo (significato della fase), non il nome.
   const submittedPhase = type.data?.states.find((x) => !x.off_path && x.meaning === "inviata")?.name;
   const takenPhase = type.data?.states.find((x) => !x.off_path && x.meaning === "presa_in_carico")?.name;
@@ -81,7 +81,7 @@ export function Requests() {
   const renderTitle = useCallback(
     (el: Element) => (
       <Link
-        to="/richieste"
+        to="/requests"
         search={{ ...search, sel: el.key }}
         className="font-medium text-fg no-underline hover:underline"
       >
@@ -103,12 +103,12 @@ export function Requests() {
           <>
             {canPortal && <GuidedEntry compact />}
             {canPortal && (
-              <Link to="/portale" className="btn no-underline">
+              <Link to="/portal" className="btn no-underline">
                 {t("shell.nav.portal", { type: tn.plural("business_request", t("shell.nav.requests")).toLowerCase() })}
               </Link>
             )}
             {canWrite && (
-              <Link to="/richieste/nuova" className="btn btn-primary no-underline">
+              <Link to="/requests/new" className="btn btn-primary no-underline">
                 {tn.create("business_request", t("work.requests.typeName"))}
               </Link>
             )}
@@ -188,7 +188,7 @@ export function Requests() {
                       </td>
                       <td className="px-3 py-2.5">
                         <Link
-                          to="/richieste"
+                          to="/requests"
                           search={{ ...search, sel: el.key }}
                           className="font-medium text-fg no-underline hover:underline"
                           aria-current={active ? "true" : undefined}
@@ -241,7 +241,7 @@ export function Requests() {
                           })}
                           text={t("work.requests.emptyText")}
                           action={
-                            <Link to="/richieste/nuova" className="btn btn-primary no-underline">
+                            <Link to="/requests/new" className="btn btn-primary no-underline">
                               {tn.create("business_request", t("work.requests.typeName"))}
                             </Link>
                           }

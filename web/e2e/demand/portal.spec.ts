@@ -11,9 +11,9 @@ test("richiedente: nuova richiesta dal portale, invio e conferma", async ({ page
     const r = await page.request.delete(`/api/v1/portal/drafts/${d.id}`);
     expect([200, 204, 404], `DELETE bozza ${d.id}: ${r.status()}`).toContain(r.status());
   }
-  await page.goto("/richieste");
+  await page.goto("/requests");
   // Il richiedente vede solo il portale: le pagine interne lo riportano lì.
-  await expect(page).toHaveURL(/\/portale$/);
+  await expect(page).toHaveURL(/\/portal$/);
   await expect(page.getByRole("heading", { name: /^Ciao / })).toBeVisible();
 
   await page
@@ -59,12 +59,12 @@ test("richiedente: nuova richiesta dal portale, invio e conferma", async ({ page
     .catch(() => undefined);
 
   // Conferma: chiave assegnata, fase "Inviata" e la richiesta è tra "Le mie richieste".
-  await expect(page).toHaveURL(/\/portale\/richieste\/DEM-\d+/);
+  await expect(page).toHaveURL(/\/portal\/requests\/DEM-\d+/);
   const key = /DEM-\d+/.exec(page.url())![0];
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
   await expect(page.getByText("Inviata").first()).toBeVisible();
   await page
-    .getByRole("link", { name: /portale richieste/ })
+    .getByRole("link", { name: /portal richieste/ })
     .first()
     .click();
   await expect(
@@ -83,7 +83,7 @@ test("portale: due «Avanti» rapidi con la rete lenta non riportano indietro e 
     const r = await page.request.delete(`/api/v1/portal/drafts/${d.id}`);
     expect([200, 204, 404], `DELETE bozza ${d.id}: ${r.status()}`).toContain(r.status());
   }
-  await page.goto("/portale");
+  await page.goto("/portal");
   await page
     .getByRole("region", { name: "Di cosa hai bisogno?" })
     .getByRole("listitem")

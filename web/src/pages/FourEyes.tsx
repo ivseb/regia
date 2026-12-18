@@ -1,8 +1,8 @@
 // «Quattro occhi» (docs/quattro-occhi.md, docs/sviluppo/quattro-occhi.md): le modifiche sensibili
 // alla configurazione che aspettano una seconda approvazione.
-//   /configurazione/modifiche        elenco (da approvare, preparate da me, già decise) e, per
+//   /settings/proposals        elenco (da approvare, preparate da me, già decise) e, per
 //                                    l'amministratore, l'elenco di cosa passa dai quattro occhi
-//   /configurazione/modifiche/$id    una proposta con «Cosa cambia», Approva, Rifiuta e Ritira
+//   /settings/proposals/$id    una proposta con «Cosa cambia», Approva, Rifiuta e Ritira
 // <ProposteInAttesa> è la riga «C'è una modifica in attesa di approvazione» delle pagine di configurazione.
 import { useState } from "react";
 import { Link, useParams } from "@tanstack/react-router";
@@ -104,7 +104,7 @@ function ProposalRow({ p }: { p: Proposal }) {
   return (
     <li className="flex flex-col gap-1 border-b border-hair py-3" data-testid="modifica-riga">
       <Link
-        to="/configurazione/modifiche/$id"
+        to="/settings/proposals/$id"
         params={{ id: p.id }}
         className="text-[15px] font-semibold text-accent underline"
       >
@@ -164,7 +164,7 @@ export function ModificaPage() {
         title={p ? proposalTitle(p) : t("settings.quattroOcchi.title")}
       />
       <div className="flex max-w-3xl flex-col gap-5 px-4 pb-12 md:px-7" data-testid="modifica-pagina">
-        <Link to="/configurazione/modifiche" className="text-[12.5px] text-accent underline">
+        <Link to="/settings/proposals" className="text-[12.5px] text-accent underline">
           {t("settings.quattroOcchi.back")}
         </Link>
         <ErrorNote error={q.error} />

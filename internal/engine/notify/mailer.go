@@ -293,7 +293,7 @@ func (m *Mailer) compose(lang string, items []Item) (subject, body string) {
 			b.WriteString("\n  " + ex)
 		}
 		if m.baseURL != "" && it.ElementKey != "" {
-			b.WriteString("\n  " + m.baseURL + "/richieste?sel=" + it.ElementKey)
+			b.WriteString("\n  " + m.baseURL + "/requests?sel=" + it.ElementKey)
 		} else if m.baseURL != "" && it.Kind == KindTimesheet {
 			mem, _ := it.Payload["member_id"].(string)
 			wk, _ := it.Payload["week"].(string)
@@ -312,7 +312,7 @@ func (m *Mailer) compose(lang string, items []Item) (subject, body string) {
 		b.WriteString("\n\n")
 	}
 	if m.baseURL != "" {
-		b.WriteString(i18n.T(lang, "mail.all", i18n.P{"url": m.baseURL + "/notifiche"}) + "\n")
+		b.WriteString(i18n.T(lang, "mail.all", i18n.P{"url": m.baseURL + "/notifications"}) + "\n")
 	}
 	b.WriteString(i18n.T(lang, "mail.prefs") + "\n")
 	return subject, b.String()

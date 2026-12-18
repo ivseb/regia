@@ -138,13 +138,13 @@ test("seduta: contesto del budget, avviso di conflitto con conferma e verbale co
 
   await login(page, "admin");
   // Il pacchetto della seduta (Cabina di regia) porta lo stesso contesto sotto la riga del punto.
-  await page.goto("/cabina");
+  await page.goto("/control-room");
   await apriGruppo(page, "Pacchetto della seduta");
   await scegli(page.getByRole("combobox", { name: "Seduta" }), new RegExp(titolo));
   await expect(page.getByTestId("punto-budget")).toContainText("Budget in decisione: 300.000");
   await expect(page.getByTestId("avviso-conflitto")).toContainText("Marta Ferri è sponsor di questa richiesta");
   await foto(page, "cabina-pacchetto", page.locator("[data-cabina-agenda]"));
-  await page.goto(`/governance/sedute/${meeting.id}`);
+  await page.goto(`/governance/meetings/${meeting.id}`);
   const punto = page.getByRole("listitem").filter({ has: page.getByText(key, { exact: true }) });
   // il budget in decisione, quanto resta nell'area, le decisioni dei passi precedenti.
   const ctx = punto.getByTestId("punto-contesto");
@@ -193,7 +193,7 @@ test("registro di audit: esporta in CSV e mostra i tipi in italiano; nuovo spazi
   page,
 }) => {
   await login(page, "admin");
-  await page.goto("/configurazione/audit");
+  await page.goto("/settings/audit");
   await expect(page.getByRole("heading", { name: "Registro di audit" })).toBeVisible();
   const esporta = page.getByTestId("esporta-audit");
   await expect(esporta).toBeVisible();
@@ -208,7 +208,7 @@ test("registro di audit: esporta in CSV e mostra i tipi in italiano; nuovo spazi
   ).toBeVisible();
   await foto(page, "audit");
 
-  await page.goto("/documenti");
+  await page.goto("/documents");
   await page.getByRole("button", { name: /Nuovo spazio/ }).click();
   await page.getByRole("textbox", { name: "Nome", exact: true }).fill("Progetti 2026");
   await expect(page.getByPlaceholder(/P26/).or(page.locator("input.font-mono").first())).toHaveValue(/.*/);

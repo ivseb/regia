@@ -9,7 +9,7 @@ import { apiAs, call, login, memberId, scegli, uniq } from "../fixtures";
 
 test("admin: i ruoli dicono a cosa servono e quelli per le macchine stanno a parte", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/configurazione/persone?sel=nuovo");
+  await page.goto("/settings/people?sel=nuovo");
   const persone = page.getByTestId("ruoli-persone");
   await expect(persone.getByRole("checkbox", { name: "Tester" })).toBeVisible();
   await expect(
@@ -36,7 +36,7 @@ test("admin: nella scheda di un'altra persona il sostituto decide «al posto di�
   const id = await memberId(req, "Marco Ricci");
   await req.dispose();
   await login(page, "admin");
-  await page.goto(`/configurazione/persone?sel=${id}`);
+  await page.goto(`/settings/people?sel=${id}`);
   const sezione = page.getByTestId("sostituti");
   await expect(sezione.getByTestId("sostituti-ambito")).toContainText(
     "Decide al posto di Marco Ricci i passi di approvazione che aspettano Marco Ricci",
@@ -48,7 +48,7 @@ test("admin: «Tutta l'area» di Chi approva dice che copre tutti gli iter e sug
   page,
 }) => {
   await login(page, "admin");
-  await page.goto("/configurazione/persone?tab=responsabili");
+  await page.goto("/settings/people?tab=responsabili");
   await page.getByTestId("responsabili-area-approvals").click();
   const nota = page.getByTestId("responsabili-tutta-area");
   await expect(nota).toContainText("tutti gli iter di approvazione");
@@ -60,9 +60,9 @@ test("admin: «Tutta l'area» di Chi approva dice che copre tutti gli iter e sug
   await expect(nota).toHaveCount(0);
 });
 
-test("responsabile di area senza delega: /processi spiega cosa serve e a chi chiederlo", async ({ page }) => {
+test("responsabile di area senza delega: /processes spiega cosa serve e a chi chiederlo", async ({ page }) => {
   await login(page, "architetture");
-  await page.goto("/processi");
+  await page.goto("/processes");
   const nota = page.getByTestId("processi-senza-delega");
   await expect(nota).toContainText("Ti serve la delega dei Processi");
   await expect(nota).toContainText("Chiedila a Admin Demo");
@@ -79,7 +79,7 @@ test("senza ruolo Tester: piano e cicli dicono quale ruolo serve e chi lo conced
   await expect(piano).toContainText("«Responsabile dei test»");
   await expect(piano).toContainText("«Tester»");
   await expect(piano).toContainText("I ruoli li concede Admin Demo.");
-  await page.goto("/test/cicli");
+  await page.goto("/test/cycles");
   const cicli = page.getByTestId("test-ruolo-serve");
   await expect(cicli).toContainText("per eseguire i test serve il ruolo «Tester»");
   await expect(cicli).toContainText("Admin Demo");
@@ -89,14 +89,14 @@ test("architetto: Architettura parte dalle applicazioni; le dipendenze del lavor
   page,
 }) => {
   await login(page, "arch");
-  await page.goto("/architettura");
+  await page.goto("/architecture");
   await expect(page.getByRole("tab", { name: "Applicazioni" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("button", { name: "Nuova applicazione" })).toBeVisible();
   // La scheda degli asset si apre ancora dall'indirizzo.
-  await page.goto("/architettura?tab=asset");
+  await page.goto("/architecture?tab=asset");
   await expect(page.getByRole("tab", { name: "Asset logici" })).toHaveAttribute("aria-selected", "true");
 
-  await page.goto("/architettura/dipendenze");
+  await page.goto("/architecture/dipendenze");
   const app = page.getByTestId("dipendenze-architettura");
   const lavoro = page.getByTestId("dipendenze-lavoro");
   await expect(app.getByRole("link", { name: /Backend API clienti/ }).first()).toBeVisible();
@@ -152,19 +152,19 @@ test("documenti: «Nuovo documento» con lo spazio, poi «Rendilo controllato» 
   page,
 }) => {
   await login(page, "dev");
-  await page.goto("/documenti");
+  await page.goto("/documents");
   await page.getByRole("button", { name: "Nuovo documento" }).click();
   const dialog = page.getByRole("dialog");
   await scegli(dialog.getByRole("combobox", { name: "Spazio" }), /\(DOC\)/);
   const titolo = uniq("Procedura di prova");
   await dialog.getByLabel("Titolo").fill(titolo);
   await dialog.getByRole("button", { name: /^Crea/ }).click();
-  await expect(page).toHaveURL(/\/documenti\/bozze\//);
+  await expect(page).toHaveURL(/\/documents\/drafts\//);
   await page.getByRole("button", { name: "Condividi nello spazio" }).click();
-  await expect(page).toHaveURL(/\/documenti\/DOC-\d+/);
-  const key = /\/documenti\/(DOC-\d+)/.exec(page.url())![1];
+  await expect(page).toHaveURL(/\/documents\/DOC-\d+/);
+  const key = /\/documents\/(DOC-\d+)/.exec(page.url())![1];
 
-  await page.goto(`/documenti/${key}`);
+  await page.goto(`/documents/${key}`);
   const bozza = page.getByTestId("non-controllato");
   await expect(bozza).toContainText("Pagina condivisa");
   await bozza.getByRole("button", { name: "Rendilo controllato" }).click();
@@ -191,7 +191,7 @@ test("«+ Crea»: un editor segnala un rischio dal modulo giusto; chi gestisce i
   page,
 }) => {
   await login(page, "dev");
-  await page.goto("/richieste");
+  await page.goto("/requests");
   await expect(page.getByRole("heading", { name: "Richieste", level: 1 })).toBeVisible();
   await page
     .getByRole("button", { name: /^\+ Crea/ })
@@ -201,11 +201,11 @@ test("«+ Crea»: un editor segnala un rischio dal modulo giusto; chi gestisce i
   await scegli(crea.getByRole("combobox", { name: "Che cosa" }), "Segnala un rischio");
   await expect(crea.getByTestId("crea-segnala")).toContainText("si compila nel modulo dei Rischi");
   await crea.getByRole("button", { name: "Apri il modulo della segnalazione" }).click();
-  await expect(page).toHaveURL(/\/rischi\?.*segnala=true/);
+  await expect(page).toHaveURL(/\/risks\?.*segnala=true/);
   await expect(page.getByText("Titolare, rischio residuo e trattamento li decide il risk manager.")).toBeVisible();
 
   await login(page, "arch");
-  await page.goto("/architettura");
+  await page.goto("/architecture");
   await page
     .getByRole("button", { name: /^\+ Crea/ })
     .first()

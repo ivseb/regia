@@ -154,7 +154,7 @@ test("DPO a 375 px: nessuno scorrimento orizzontale e bersagli da 44 px", async 
 
 test("la voce di menu e le API privacy sono solo per chi ha il permesso", async ({ page, playwright, baseURL }) => {
   await login(page, "dm");
-  await page.goto("/rischi");
+  await page.goto("/risks");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: "Privacy (DPO)" })).toHaveCount(0);
   const { req } = await apiAs(playwright, baseURL!, "dm");

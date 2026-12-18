@@ -70,7 +70,7 @@ export function UnmappedServices() {
     <section className="flex flex-col gap-3 border border-hair p-4" data-testid="pipeline-unmapped">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <strong>{t("adoption.queue", { count: pending.length })}</strong>
-        <Link to="/configurazione/collegamenti" className="btn no-underline">
+        <Link to="/settings/links" className="btn no-underline">
           {t("adoption.titleGuide")}
         </Link>
       </div>
@@ -373,7 +373,7 @@ export function PipelineGuide({ items, refresh }: { items: SegnaliServizio[]; re
           ))}
       {example && <p className="m-0 text-muted">{t("adoption.checkError")}</p>}
       <span className="text-muted">{t("adoption.next")}</span>
-      <Link to="/devsecops/vulnerabilita/prepara">{t("adoption.openQueue")}</Link>
+      <Link to="/devsecops/vulnerabilities/prepare">{t("adoption.openQueue")}</Link>
     </section>
   );
 }

@@ -507,7 +507,7 @@ func TestCollaboration(t *testing.T) {
 			pmoMail = m
 		}
 	}
-	if !strings.Contains(pmoMail, "Luca Neri ti ha menzionato in "+key) || !strings.Contains(pmoMail, "https://regia.example/richieste?sel="+key) {
+	if !strings.Contains(pmoMail, "Luca Neri ti ha menzionato in "+key) || !strings.Contains(pmoMail, "https://regia.example/requests?sel="+key) {
 		t.Fatalf("email del PMO: %q", pmoMail)
 	}
 	if msg := string(notify.Message("Regia <noreply@example.com>", "a@b.it", "Oggetto\r\nBcc: x@y.z", "testo")); strings.Contains(msg, "\r\nBcc:") {

@@ -97,7 +97,7 @@ test("chi chiude la catena approva un importo più basso: albero, avviso degli a
 
   // L'avviso «In approvazione da altri»: 70.000 € più i 40.000 € in attesa superano i 100.000 € del nodo.
   await login(page, "admin");
-  await page.goto("/finanza");
+  await page.goto("/finance");
   await scegli(page.getByRole("combobox", { name: "Esercizio", exact: true }), new RegExp(fyName));
   await page.getByRole("button", { name: "Nuovo budget" }).click();
   await scegli(page.getByTestId("budget-elemento"), new RegExp(b.key), { cerca: b.key });
@@ -157,7 +157,7 @@ test("chi chiude la catena approva un importo più basso: albero, avviso degli a
 
   await page.context().clearCookies();
   await login(page, "finanza");
-  await page.goto(`/finanza?tab=budget&richiesta=${a.key}`);
+  await page.goto(`/finance?tab=budget&richiesta=${a.key}`);
   await page.getByRole("button", { name: a.key, exact: true }).click();
   await expect(page.getByTestId("budget-ridotto").first()).toContainText(/Presentato .*40\.?000.*approvato .*25\.?000/);
   await foto(page, "budget-ridotto", page.getByTestId("budget-ridotto").first());

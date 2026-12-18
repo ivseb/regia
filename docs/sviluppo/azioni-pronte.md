@@ -7,7 +7,7 @@ Configurazione delegata: chi gestisce un'area (sicurezza, architetture, PMO, leg
 - **Solo funzioni che esistono già.** Un'azione non scrive mai nelle tabelle di configurazione: compone `SaveDraft` e la pubblicazione del motore, `SaveTemplateDraft` e `PublishTemplate` delle valutazioni, `SaveVulnPolicy`, `SetRequirementApplicability`. Lo stesso codice dell'editor.
 - **Il permesso è quello dell'oggetto**, non `process.admin` fisso. L'attore non viene mai promosso: i controlli (`requireProcess`, `requireTemplate`, `CanConfigure` di DevSecOps, `grc.admin`) stanno dentro le funzioni composte e rispondono 403 per un oggetto che la persona non gestisce.
 - **L'anteprima esegue davvero** le modifiche in una transazione che poi si annulla: non può divergere dalla conferma. Non scrive niente, nemmeno l'audit.
-- **Oggetto sensibile = quattro occhi.** La scrittura finale passa da `s.fe.SubmitOrApply` sulla voce già registrata (`process_publish`, `requirement_applicability`). Chi non amministra l'organizzazione crea una proposta; le frasi lo dicono («Questa modifica richiede l'approvazione di un secondo responsabile…»); la risposta porta `proposal_id` e il link a `/configurazione/modifiche/{id}`. L'amministratore applica subito (audit «senza seconda approvazione», come per le altre voci).
+- **Oggetto sensibile = quattro occhi.** La scrittura finale passa da `s.fe.SubmitOrApply` sulla voce già registrata (`process_publish`, `requirement_applicability`). Chi non amministra l'organizzazione crea una proposta; le frasi lo dicono («Questa modifica richiede l'approvazione di un secondo responsabile…»); la risposta porta `proposal_id` e il link a `/settings/proposals/{id}`. L'amministratore applica subito (audit «senza seconda approvazione», come per le altre voci).
 - Una bozza aperta nel processo o nel questionario blocca l'azione (non si pubblica il lavoro di qualcun altro). Dopo una proposta la bozza resta: è ciò che il secondo responsabile approva.
 
 ## Struttura (`internal/api/azioni_pronte*.go`)
@@ -20,8 +20,8 @@ Configurazione delegata: chi gestisce un'area (sicurezza, architetture, PMO, leg
 
 Rotte (per chiunque abbia un'organizzazione attiva; il permesso lo decide l'oggetto):
 
-- `POST /api/v1/azioni-pronte/{nome}/anteprima`
-- `POST /api/v1/azioni-pronte/{nome}`
+- `POST /api/v1/ready-actions/{nome}/preview`
+- `POST /api/v1/ready-actions/{nome}`
 
 Stessa forma del corpo. Risposta (`azioneResult`): `action`, `sentences` (le frasi), `warnings`, `needs_approval`, `proposal_id` (solo alla conferma), `applied` (è la conferma), `links` (`{kind, key, extra}`: `process`, `template`, `proposal`, `vulns`, `requirement`), `data` (numeri e chiavi, anche nell'audit).
 
@@ -54,7 +54,7 @@ Dettagli:
 
 ## Interfaccia
 
-- `web/src/pages/ReadyActions.tsx`, route `/configurazione/azioni/$nome?oggetto=&fase=`: due passi (domande, conferma) con le scelte che restano al passo indietro; selettori solo `OptionSelect`/`EntitySelect`, e solo gli oggetti che la persona può configurare (`can_edit`). Quando c'è una proposta il pulsante dice «Conferma e proponi» e la pagina finale porta il link alla modifica.
+- `web/src/pages/ReadyActions.tsx`, route `/settings/actions/$name?oggetto=&fase=`: due passi (domande, conferma) con le scelte che restano al passo indietro; selettori solo `OptionSelect`/`EntitySelect`, e solo gli oggetti che la persona può configurare (`can_edit`). Quando c'è una proposta il pulsante dice «Conferma e proponi» e la pagina finale porta il link alla modifica.
 - Impostazioni («Cosa vuoi fare?»: `casa/questions.ts`, con `areas` per i responsabili d'area) e indice (`casa/configIndex.ts`).
 - Pagina dell'oggetto: `AzioniOggetto` nel dettaglio del processo, `AzioneLink` nella configurazione delle valutazioni, delle vulnerabilità e nel pannello di un requisito normativo.
 - Testi: `settings-ready-actions.ts`, `casa-ready-actions.ts`, `errors-azioni-pronte.ts`, `configurazione-registro-azioni-pronte.ts` (it/en).

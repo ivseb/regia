@@ -37,13 +37,13 @@ test("il release manager pianifica un rilascio, aggiunge due elementi e genera l
   await login(page, "rilasci");
 
   // Dalla voce «Rilasci» di Delivery ai rilasci, e da lì a tutti i rilasci: in testa, chi crea un rilascio e da dove.
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   const voce = page
     .getByRole("navigation", { name: "Navigazione principale" })
     .getByRole("link", { name: "Rilasci", exact: true });
   await voce.click();
-  await expect(page).toHaveURL(/\/rilasci$/);
+  await expect(page).toHaveURL(/\/releases$/);
   await expect(voce).toHaveAttribute("aria-current", "page");
   await expect(page.getByTestId("apri-pianifica")).toBeVisible();
   await page.getByTestId("tutti-i-rilasci").click();
@@ -61,7 +61,7 @@ test("il release manager pianifica un rilascio, aggiunge due elementi e genera l
   await form.getByTestId("conferma-pianifica").click();
 
   // La pagina del rilascio pianificato, con il change uguale alla chiave della richiesta.
-  await expect(page).toHaveURL(/\/rilasci\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/releases\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("(pianificato)");
   await expect(page.getByTestId("rilascio-pianificato")).toBeVisible();
 
@@ -83,7 +83,7 @@ test("il release manager pianifica un rilascio, aggiunge due elementi e genera l
 
   // La certificazione del change: il pulsante è attivo per il release manager.
   await page.getByTestId("link-certificazione").click();
-  await expect(page).toHaveURL(new RegExp(`/change/${r.key}/certificazione`));
+  await expect(page).toHaveURL(new RegExp(`/change/${r.key}/certification`));
   const main = page.locator("#contenuto");
   await expect(main.getByRole("link", { name: k1 }).first()).toBeVisible();
   await main.getByRole("button", { name: "Genera la certificazione" }).click();
@@ -92,7 +92,7 @@ test("il release manager pianifica un rilascio, aggiunge due elementi e genera l
   await expect(main.getByText(/Versione 1, generata (il |l').* da Irene Fabbri\./)).toBeVisible();
 
   // Nell'elenco il rilascio si trova filtrando per change.
-  await page.goto(`/rilasci?change=${r.key}`);
+  await page.goto(`/releases?change=${r.key}`);
   await expect(page.getByTestId("elenco-rilasci")).toContainText(version);
   await test.step("La richiesta misura la riduzione dei tempi e conserva la decisione dello sponsor", async () => {
     await login(page, "admin");

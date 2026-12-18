@@ -68,7 +68,7 @@ export function AccessNotifLink({
   if (ev === "expiry_soon" || ev === "expired") {
     return (
       <Link
-        to="/configurazione/persone"
+        to="/settings/people"
         search={{ tab: "membri", sel: str(payload.member_id) || undefined }}
         className={className}
         onClick={onClick}
@@ -79,23 +79,18 @@ export function AccessNotifLink({
   }
   if (ev === "review_assigned" || ev === "review_reminder") {
     return (
-      <Link to="/revisioni-accessi" className={className} onClick={onClick}>
+      <Link to="/access-reviews" className={className} onClick={onClick}>
         {children}
       </Link>
     );
   }
   const n = Number(payload.number);
   return n > 0 ? (
-    <Link
-      to="/configurazione/revisioni-accessi/$number"
-      params={{ number: String(n) }}
-      className={className}
-      onClick={onClick}
-    >
+    <Link to="/settings/access-reviews/$number" params={{ number: String(n) }} className={className} onClick={onClick}>
       {children}
     </Link>
   ) : (
-    <Link to="/configurazione/revisioni-accessi" className={className} onClick={onClick}>
+    <Link to="/settings/access-reviews" className={className} onClick={onClick}>
       {children}
     </Link>
   );

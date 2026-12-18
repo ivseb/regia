@@ -33,7 +33,7 @@ test("le finestre di seduta vuote e lontane non sono voci: una riga sola", async
   await pmo.req.dispose();
 
   await login(page, "pmo");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   const riga = page.getByTestId("finestre-quiete");
   await expect(riga).toContainText(/finestr[ae] di seduta pubblicat[ae], nessuna prenotazione\./);
@@ -71,7 +71,7 @@ test("un progetto annullato non chiede più di accettare i suoi work package", a
   await call(req, "POST", `/api/v1/elements/${wp.id}/transitions`, { to: "Proposto" });
 
   await login(page, "lead");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   const voce = page.getByRole("region", { name: /^Progetti/ }).getByRole("listitem", { name: wp.key, exact: true });
   await expect(voce).toBeVisible();
@@ -85,7 +85,7 @@ test("un progetto annullato non chiede più di accettare i suoi work package", a
 
 test("il riquadro dei ruoli parte chiuso e rimanda solo alle sezioni che ci sono", async ({ page }) => {
   await login(page, "sponsor");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   const chiuso = page.getByTestId("chi-sei");
   await expect(chiuso).toHaveAttribute("aria-expanded", "false");
@@ -106,7 +106,7 @@ test("il riquadro dei ruoli parte chiuso e rimanda solo alle sezioni che ci sono
 
 test("aprire i ruoli non comprime i collegamenti alle sezioni", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await apriChiSei(page);
   const links = page.getByTestId("dafare-salti");
   const first = links.getByRole("link").first();
@@ -121,7 +121,7 @@ test("aprire i ruoli non comprime i collegamenti alle sezioni", async ({ page })
 
 test("il lavoro di oggi sta in cima, con il suo nome, e sul telefono non scorre di lato", async ({ page }) => {
   await login(page, "dev");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   const oggi = page.getByRole("region", { name: "Il tuo lavoro di oggi" });
   if ((await oggi.count()) > 0) {

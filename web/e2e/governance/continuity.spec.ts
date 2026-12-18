@@ -8,13 +8,13 @@ import { reteFerma } from "../fixtures";
 
 test("cosa manca: incoerenze di RTO lungo le dipendenze, con l'azione e il lavoro", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/architettura/continuita");
+  await page.goto("/architecture/continuity");
   await expect(page.getByRole("heading", { name: "Continuità operativa" }).first()).toBeVisible();
   const missing = page.getByRole("region", { name: "Cosa manca" });
   // L'area riservata promette 1 ora ma chiama API dei clienti che ripartono in 4 ore.
   await expect(missing.getByText(/ha RTO 1 h ma dipende da .+ con RTO 4 h/).first()).toBeVisible();
   // Filtro per tipo nella query string.
-  await page.goto("/architettura/continuita?tipo=dependency_slower");
+  await page.goto("/architecture/continuity?tipo=dependency_slower");
   await expect(missing.getByText(/dipende da/).first()).toBeVisible();
   await expect(missing.getByText(/senza piano di continuità approvato/)).toHaveCount(0);
 });
@@ -53,10 +53,10 @@ test("piano dei test e livello «Continuità» sulla mappa", async ({ page }) =>
     type: "tabletop",
     planned_on: today,
   });
-  await page.goto(`/architettura/continuita/test?anno=${today.slice(0, 4)}`);
+  await page.goto(`/architecture/continuity/test?anno=${today.slice(0, 4)}`);
   await expect(page.getByRole("heading", { name: "Piano dei test" }).first()).toBeVisible();
   await expect(page.getByText(tst.key).first()).toBeVisible();
-  await page.goto("/architettura/mappa");
+  await page.goto("/architecture/map");
   await page.getByRole("checkbox", { name: "Continuità" }).check();
   await expect(page.getByTestId("livello-continuita")).toBeAttached();
 });
@@ -65,10 +65,10 @@ test("a 375 px: cosa manca, BIA e piano dei test senza scorrimento orizzontale",
   await page.setViewportSize({ width: 375, height: 800 });
   await login(page, "admin");
   for (const path of [
-    "/architettura/continuita",
-    "/architettura/continuita/bia",
-    "/architettura/continuita/test",
-    "/configurazione/continuita",
+    "/architecture/continuity",
+    "/architecture/continuity/bia",
+    "/architecture/continuity/test",
+    "/settings/continuita",
   ]) {
     await page.goto(path);
     await expect(page.locator("main")).toBeVisible();

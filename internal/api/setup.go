@@ -15,32 +15,32 @@ import (
 
 // Primo avvio guidato (migrazione 0061).
 //
-//	GET    /api/v1/avvio                                      i passi di «Inizia da qui», con lo stato calcolato
-//	POST   /api/v1/avvio/chiudi    DELETE ...                 richiude / riapre la pagina
-//	POST   /api/v1/avvio/passi/{key}/rivisto  DELETE ...      conferma / toglie la conferma di un passo «di partenza»
-//	GET    /api/v1/avvio/modelli                              i modelli per tipo di azienda
-//	GET    /api/v1/avvio/modelli/{key}                        anteprima: cosa crea, senza scrivere
-//	POST   /api/v1/avvio/modelli/{key}                        applica il modello
-//	GET    /api/v1/avvio/applicato                            cosa è applicato e in che stato
-//	GET    /api/v1/avvio/applicato/processi/{key}             anteprima del ripristino di un processo
-//	POST   /api/v1/avvio/applicato/processi/{key}/ripristina  riporta il processo al pacchetto di partenza
-//	POST   /api/v1/avvio/applicato/cataloghi/{key}/verifica   conferma che i testi sono stati verificati
+//	GET    /api/v1/setup                                      i passi di «Inizia da qui», con lo stato calcolato
+//	POST   /api/v1/setup/close    DELETE ...                 richiude / riapre la pagina
+//	POST   /api/v1/setup/steps/{key}/reviewed  DELETE ...      conferma / toglie la conferma di un passo «di partenza»
+//	GET    /api/v1/setup/models                              i modelli per tipo di azienda
+//	GET    /api/v1/setup/models/{key}                        anteprima: cosa crea, senza scrivere
+//	POST   /api/v1/setup/models/{key}                        applica il modello
+//	GET    /api/v1/setup/applied                            cosa è applicato e in che stato
+//	GET    /api/v1/setup/applied/processes/{key}             anteprima del ripristino di un processo
+//	POST   /api/v1/setup/applied/processes/{key}/restore  riporta il processo al pacchetto di partenza
+//	POST   /api/v1/setup/applied/catalogs/{key}/verify   conferma che i testi sono stati verificati
 //
 // Tutto richiede tenant.admin: i passi sono per chi configura l'organizzazione.
 func (s *Server) avvioRoutes(mux *http.ServeMux) {
 	s.launchRoutes(mux)
-	mux.HandleFunc("GET /api/v1/avvio", can(rbac.TenantAdmin, s.avvioSteps))
-	mux.HandleFunc("POST /api/v1/avvio/passi/{key}/rivisto", can(rbac.TenantAdmin, s.avvioReviewed(true)))
-	mux.HandleFunc("DELETE /api/v1/avvio/passi/{key}/rivisto", can(rbac.TenantAdmin, s.avvioReviewed(false)))
-	mux.HandleFunc("POST /api/v1/avvio/chiudi", can(rbac.TenantAdmin, s.avvioClose(true)))
-	mux.HandleFunc("DELETE /api/v1/avvio/chiudi", can(rbac.TenantAdmin, s.avvioClose(false)))
-	mux.HandleFunc("GET /api/v1/avvio/modelli", can(rbac.TenantAdmin, s.avvioModels))
-	mux.HandleFunc("GET /api/v1/avvio/modelli/{key}", can(rbac.TenantAdmin, s.avvioPreview))
-	mux.HandleFunc("POST /api/v1/avvio/modelli/{key}", can(rbac.TenantAdmin, s.avvioApply))
-	mux.HandleFunc("GET /api/v1/avvio/applicato", can(rbac.TenantAdmin, s.avvioApplied))
-	mux.HandleFunc("GET /api/v1/avvio/applicato/processi/{key}", can(rbac.TenantAdmin, s.avvioRestorePreview))
-	mux.HandleFunc("POST /api/v1/avvio/applicato/processi/{key}/ripristina", can(rbac.TenantAdmin, s.avvioRestore))
-	mux.HandleFunc("POST /api/v1/avvio/applicato/cataloghi/{key}/verifica", can(rbac.TenantAdmin, s.avvioVerify))
+	mux.HandleFunc("GET /api/v1/setup", can(rbac.TenantAdmin, s.avvioSteps))
+	mux.HandleFunc("POST /api/v1/setup/steps/{key}/reviewed", can(rbac.TenantAdmin, s.avvioReviewed(true)))
+	mux.HandleFunc("DELETE /api/v1/setup/steps/{key}/reviewed", can(rbac.TenantAdmin, s.avvioReviewed(false)))
+	mux.HandleFunc("POST /api/v1/setup/close", can(rbac.TenantAdmin, s.avvioClose(true)))
+	mux.HandleFunc("DELETE /api/v1/setup/close", can(rbac.TenantAdmin, s.avvioClose(false)))
+	mux.HandleFunc("GET /api/v1/setup/models", can(rbac.TenantAdmin, s.avvioModels))
+	mux.HandleFunc("GET /api/v1/setup/models/{key}", can(rbac.TenantAdmin, s.avvioPreview))
+	mux.HandleFunc("POST /api/v1/setup/models/{key}", can(rbac.TenantAdmin, s.avvioApply))
+	mux.HandleFunc("GET /api/v1/setup/applied", can(rbac.TenantAdmin, s.avvioApplied))
+	mux.HandleFunc("GET /api/v1/setup/applied/processes/{key}", can(rbac.TenantAdmin, s.avvioRestorePreview))
+	mux.HandleFunc("POST /api/v1/setup/applied/processes/{key}/restore", can(rbac.TenantAdmin, s.avvioRestore))
+	mux.HandleFunc("POST /api/v1/setup/applied/catalogs/{key}/verify", can(rbac.TenantAdmin, s.avvioVerify))
 }
 
 // avvioStep è un passo della checklist; lo stato lo calcola il sistema da ciò che c'è nel tenant.

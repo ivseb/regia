@@ -178,7 +178,7 @@ export function ImportDialog({
                 >
                   {it.key ? (
                     <Link
-                      to="/documenti/$key"
+                      to="/documents/$key"
                       params={{ key: it.key }}
                       className="min-w-0 break-words text-accent no-underline hover:underline"
                       onClick={onClose}
@@ -444,7 +444,7 @@ export function PageDownload({ d: initial, kind, onClose }: { d: PageDetail; kin
   });
   const label = t(valid ? "palette.approved" : p.controlled ? "palette.working" : "palette.shared", { n: v.version });
   const stamp = p.key + " · " + label;
-  const source = new URL("/documenti/" + p.key, location.origin);
+  const source = new URL("/documents/" + p.key, location.origin);
   source.searchParams.set("vista", "storia");
   source.searchParams.set("v", String(v.version));
   return (

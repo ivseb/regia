@@ -1,13 +1,13 @@
 # Primo avvio guidato (proposta 7B)
 
-Pagina `/configurazione/avvio` («Inizia da qui»), solo per `tenant.admin`. Quattro schede: **Guida**, **Passi**, **Modelli**, **Cosa è applicato**. Vedi la [procedura per chi installa e amministra](../primo-avvio.md).
+Pagina `/settings/setup` («Inizia da qui»), solo per `tenant.admin`. Quattro schede: **Guida**, **Passi**, **Modelli**, **Cosa è applicato**. Vedi la [procedura per chi installa e amministra](../primo-avvio.md).
 
 ## Inizializzazione e guida
 
 - Su un database senza account e senza organizzazioni, `regia serve` genera un codice casuale di 32 byte in `keys/setup.code` con permessi 0600. Il processo conserva il digest e la scadenza. La configurazione pubblica del login espone soltanto il flag `setup`. `POST /api/v1/auth/setup` consuma il codice dopo il commit. `tenant.Create` serializza il controllo di prima inizializzazione con la creazione da terminale. La prima organizzazione e il suo amministratore di istanza nascono nella stessa transazione. L’accesso passa dal login ordinario.
-- `GET/PUT /api/v1/avvio/guida` legge o salva il piano con la sua revisione. Il salvataggio non concede ruoli e non modifica i moduli. La scheda è disponibile su `/configurazione/avvio?tab=guida`. I collegamenti precedenti mantengono la scheda Passi. Per le nuove aree estendere `web/src/launch.ts`, i relativi testi, gli strumenti in `LaunchProcesses` e i controlli in `setup_trial.go`.
-- `GET/POST /api/v1/avvio/incarichi` richiede la sessione dell’organizzazione. L’incarico dipende dalla delega, con cancellazione a cascata. La verifica della titolarità diretta o tramite gruppo avviene anche alla scrittura. L’amministratore apre, conferma, riapre e ritira. Il delegato invia per conferma. La migrazione 0442 attiva RLS su entrambe le tabelle.
-- `POST /api/v1/avvio/collaudo` richiede amministratore e revisione del piano. Le prove Demand in una sottotransazione usano creazione, transizione e anteprima effettive. Il rollback precede la scrittura del riepilogo di audit. La prova non attiva né disattiva l’organizzazione.
+- `GET/PUT /api/v1/setup/guida` legge o salva il piano con la sua revisione. Il salvataggio non concede ruoli e non modifica i moduli. La scheda è disponibile su `/settings/setup?tab=guida`. I collegamenti precedenti mantengono la scheda Passi. Per le nuove aree estendere `web/src/launch.ts`, i relativi testi, gli strumenti in `LaunchProcesses` e i controlli in `setup_trial.go`.
+- `GET/POST /api/v1/setup/assignments` richiede la sessione dell’organizzazione. L’incarico dipende dalla delega, con cancellazione a cascata. La verifica della titolarità diretta o tramite gruppo avviene anche alla scrittura. L’amministratore apre, conferma, riapre e ritira. Il delegato invia per conferma. La migrazione 0442 attiva RLS su entrambe le tabelle.
+- `POST /api/v1/setup/test-run` richiede amministratore e revisione del piano. Le prove Demand in una sottotransazione usano creazione, transizione e anteprima effettive. Il rollback precede la scrittura del riepilogo di audit. La prova non attiva né disattiva l’organizzazione.
 - Prove in `internal/itest/setup_guide_test.go`, `web/test/launch.test.ts` e `web/e2e/setup/first-setup.spec.ts`. Quest’ultima avvia un processo dedicato con una directory temporanea vuota. Codice: `internal/api/avvio*.go`, `web/src/pages/Setup.tsx`, `web/src/pages/SetupStrip.tsx`, migrazione `0061_primo_avvio.sql`.
 
 ## Passi (checklist calcolata)
@@ -18,7 +18,7 @@ Undici passi. Ai primi otto l'accordatura di dicembre 2026 ha aggiunto «Spazi d
 
 L'**anteprima** esegue il modello in un punto di salvataggio (`tx.Begin`) e lo annulla: l'elenco è quello vero, non una descrizione scritta a parte. Ogni voce è «nuovo» o «già presente»; applicare due volte non crea doppioni.
 
-I testi normativi dei cataloghi di partenza sono segnati **«da verificare»** (badge e nota) finché un amministratore non li conferma (`POST /avvio/applicato/cataloghi/{key}/verifica`, riga `catalogo` con `verified_at`). Vale per ogni framework con `frameworks.starter`, anche se importato a mano.
+I testi normativi dei cataloghi di partenza sono segnati **«da verificare»** (badge e nota) finché un amministratore non li conferma (`POST /setup/applied/catalogs/{key}/verify`, riga `catalogo` con `verified_at`). Vale per ogni framework con `frameworks.starter`, anche se importato a mano.
 
 ### Modello «SDLC regolato» (`sdlc_regolato`)
 Parte del modello snello e aggiunge `regolato.Apply` (`internal/modules/regulated`, contenuti d'esempio generici in `starter/*.json`, nei formati che i moduli già importano). Gira dopo la creazione degli organi (le politiche li citano) e prima della traduzione dei nomi. Ogni passo è «crea se manca»: riapplicato non duplica e non tocca ciò che l'organizzazione ha già scritto (nell'anteprima è «già presente»; una politica «Chi approva» si riscrive solo se è ancora alla versione 1).

@@ -59,11 +59,11 @@ export function createKinds(me: Me | undefined | null, workKinds: CreateKind[] =
   if (!me?.active_tenant || isAuditorProfile(me)) return [];
   const has = (...ps: string[]) => perms.includes("*") || ps.some((p) => perms.includes(p));
   const out: CreateKind[] = [];
-  if (has("element.write") && pathVisible(me, "/richieste/nuova")) out.push("request");
+  if (has("element.write") && pathVisible(me, "/requests/new")) out.push("request");
   if (has("element.write") && moduleOn(me, "work")) out.push(...workKinds);
   if (moduleOn(me, "knowledge")) out.push("document");
   if (moduleOn(me, "grc") && has("risk.admin")) out.push("risk");
-  // Chi non governa il registro ma può segnalare (stesso permesso di «Segnala un rischio» in /rischi):
+  // Chi non governa il registro ma può segnalare (stesso permesso di «Segnala un rischio» in /risks):
   // la segnalazione ha il suo modulo, che «+ Crea» apre.
   else if (moduleOn(me, "grc") && has("element.write", "risk.report")) out.push("risk_report");
   if (moduleOn(me, "grc") && has("element.write", "incident.manage")) out.push("incident");
@@ -92,20 +92,20 @@ export const SHORTCUT =
 
 /** «g» seguito da una lettera: vai alla pagina. Il filtro per permessi e moduli è quello del menu. */
 export const GO_KEYS: { key: string; to: string; label: Key }[] = [
-  { key: "r", to: "/richieste", label: "keyboard.go.requests" },
-  { key: "c", to: "/cruscotto", label: "keyboard.go.dashboard" },
-  { key: "a", to: "/approvazioni", label: "keyboard.go.approvals" },
+  { key: "r", to: "/requests", label: "keyboard.go.requests" },
+  { key: "c", to: "/dashboard", label: "keyboard.go.dashboard" },
+  { key: "a", to: "/approvals", label: "keyboard.go.approvals" },
   { key: "b", to: "/delivery/board", label: "keyboard.go.board" },
   { key: "l", to: "/delivery/backlog", label: "keyboard.go.backlog" },
-  { key: "m", to: "/delivery/mio-lavoro", label: "keyboard.go.mywork" },
-  { key: "t", to: "/tempo", label: "keyboard.go.time" },
-  { key: "d", to: "/documenti", label: "keyboard.go.documents" },
+  { key: "m", to: "/delivery/my-work", label: "keyboard.go.mywork" },
+  { key: "t", to: "/time", label: "keyboard.go.time" },
+  { key: "d", to: "/documents", label: "keyboard.go.documents" },
   { key: "g", to: "/governance", label: "keyboard.go.governance" },
-  { key: "k", to: "/rischi", label: "keyboard.go.risks" },
+  { key: "k", to: "/risks", label: "keyboard.go.risks" },
   { key: "s", to: "/devsecops", label: "keyboard.go.devsecops" },
-  { key: "e", to: "/architettura", label: "keyboard.go.architecture" },
-  { key: "n", to: "/notifiche", label: "keyboard.go.notifications" },
-  { key: "p", to: "/profilo", label: "keyboard.go.profile" },
+  { key: "e", to: "/architecture", label: "keyboard.go.architecture" },
+  { key: "n", to: "/notifications", label: "keyboard.go.notifications" },
+  { key: "p", to: "/profile", label: "keyboard.go.profile" },
 ];
 
 /** Azioni sull'elemento aperto (o sulla riga evidenziata della lista). */
@@ -115,11 +115,11 @@ export type ItemAction = "assign" | "phase" | "comment" | "follow" | "copy";
 export function useCurrentKey(): string | undefined {
   const loc = useRouterState({ select: (s) => s.location });
   const sel = (loc.search as Record<string, unknown>).sel;
-  if (loc.pathname === "/richieste" && typeof sel === "string") return sel;
-  // Pagina di dettaglio completa: /e/DEM-12 e /richieste/DEM-12.
+  if (loc.pathname === "/requests" && typeof sel === "string") return sel;
+  // Pagina di dettaglio completa: /e/DEM-12 e /requests/DEM-12.
   const page = /^\/(?:e|richieste)\/([^/]+)$/.exec(loc.pathname);
   if (page && page[1] !== "nuova") return decodeURIComponent(page[1]);
-  const m = /^\/richieste\/([^/]+)\/piano$/.exec(loc.pathname);
+  const m = /^\/requests\/([^/]+)\/piano$/.exec(loc.pathname);
   return m ? decodeURIComponent(m[1]) : undefined;
 }
 
@@ -207,9 +207,9 @@ export function useKeyboardShortcuts(h: KeyboardHandlers, current: string | unde
       if (g && Date.now() - g < 1500) {
         g = 0;
         const t = GO_KEYS.find((x) => x.key === k.toLowerCase());
-        if (t && (H.allowed.has(t.to) || (t.to === "/tempo" && H.allowed.has("/tempo/report")))) {
+        if (t && (H.allowed.has(t.to) || (t.to === "/time" && H.allowed.has("/time/report")))) {
           e.preventDefault();
-          H.go(t.to === "/tempo" && !H.allowed.has("/tempo") ? "/tempo/report" : t.to);
+          H.go(t.to === "/time" && !H.allowed.has("/time") ? "/time/report" : t.to);
         }
         return;
       }

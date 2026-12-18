@@ -22,7 +22,7 @@ test("aggiungi un passo: condizione e gate nello stesso riquadro, fase già sele
 }) => {
   await login(page, "admin");
   const { key } = await nuovoProcesso(page, 910);
-  await page.goto(`/processi/${key}`);
+  await page.goto(`/processes/${key}`);
   await page.getByRole("button", { name: "Aggiungi un passo" }).click();
   const form = page.getByRole("form", { name: "Aggiungi un passo al processo" });
   await expect(form).toBeVisible();
@@ -84,7 +84,7 @@ test("aggiungi un passo: condizione e gate nello stesso riquadro, fase già sele
 
 test("diagramma: adatta, zoom e centra sulla fase selezionata", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/processi/demand_standard");
+  await page.goto("/processes/demand_standard");
   const diagram = page.getByRole("group", { name: "Diagramma delle fasi e dei passaggi" });
   await expect(diagram).toBeVisible();
   const box = page.locator("#editor-diagram .overflow-x-auto").first();
@@ -118,7 +118,7 @@ test("a parità di priorità l'avviso chiede quale deve vincere", async ({ page 
   await login(page, "admin");
   const a = await nuovoProcesso(page, 920, uniq("Pari A"));
   await nuovoProcesso(page, 920, uniq("Pari B"));
-  await page.goto(`/processi/${a.key}`);
+  await page.goto(`/processes/${a.key}`);
   const avviso = page.getByTestId("parita-priorita");
   await expect(avviso).toContainText("quale deve vincere");
   await expect(avviso).toContainText("Pari B");
@@ -131,7 +131,7 @@ test("a parità di priorità l'avviso chiede quale deve vincere", async ({ page 
 
 test("mappa dei processi: miniatura, versione e stato di migrazione", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/processi");
+  await page.goto("/processes");
   await page.getByRole("button", { name: "Mappa", exact: true }).click();
   const mappa = page.getByTestId("mappa-processi");
   await expect(mappa).toBeVisible();
@@ -147,7 +147,7 @@ test("mappa dei processi: miniatura, versione e stato di migrazione", async ({ p
 
 test("accettazione del rischio e scadenze degli incidenti a righe e menu", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/rischi?tab=configurazione");
+  await page.goto("/risks?tab=configurazione");
   // «Chi approva»: passi e approvatori sono menu, il testo grezzo sta in «Opzioni avanzate» chiuso.
   const politica = page.getByTestId("chi-approva-politica").first();
   const regole = politica.getByTestId("chi-approva-soglia");
@@ -177,10 +177,10 @@ test.describe("telefono", () => {
     page,
   }) => {
     await login(page, "admin");
-    await page.goto("/processi");
+    await page.goto("/processes");
     await expect(page.getByTestId("mappa-processi")).toBeVisible();
     await expectNoHorizontalScroll(page);
-    await page.goto("/processi/demand_standard");
+    await page.goto("/processes/demand_standard");
     await expect(page.getByRole("heading", { level: 1, name: /./ })).toBeVisible();
     await expect(page.getByRole("group", { name: "Diagramma delle fasi e dei passaggi" })).toHaveCount(0);
     await page.getByRole("button", { name: "Aggiungi un passo" }).click();
@@ -191,7 +191,7 @@ test.describe("telefono", () => {
       if (r) expect(r.height, "bersaglio di almeno 44 px").toBeGreaterThanOrEqual(43);
     }
     await expectNoHorizontalScroll(page);
-    await page.goto("/rischi?tab=configurazione");
+    await page.goto("/risks?tab=configurazione");
     await expect(page.getByTestId("chi-approva-soglia").first()).toBeVisible();
     await expectNoHorizontalScroll(page);
   });

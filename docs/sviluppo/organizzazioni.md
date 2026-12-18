@@ -29,7 +29,7 @@ La sospensione non cancella niente: i dati restano, ma nessuno entra finché non
 - **Cambio di organizzazione** (`POST /api/v1/me/tenant`) verso una sospesa: 403 `tenant.suspended`.
 - **Login** (password, OIDC): riesce comunque; il tenant iniziale è l'ultimo usato o il primo **attivo**. Chi ha solo organizzazioni sospese entra senza organizzazione attiva.
 - **Token API**: `api_token_use` già richiedeva `tenants.status = 'active'`: un token di un tenant sospeso dà 401.
-- **Interfaccia**: il selettore dell'organizzazione mostra la sospesa «(sospesa)» e non selezionabile (si preferisce mostrarla, così la persona capisce perché non c'è); senza organizzazioni attive la pagina dice «L'organizzazione X è sospesa. Rivolgiti all'amministratore dell'istanza.» (`OrganizationSuspended`). Le pagine `/piattaforma/...` restano raggiungibili al superamministratore.
+- **Interfaccia**: il selettore dell'organizzazione mostra la sospesa «(sospesa)» e non selezionabile (si preferisce mostrarla, così la persona capisce perché non c'è); senza organizzazioni attive la pagina dice «L'organizzazione X è sospesa. Rivolgiti all'amministratore dell'istanza.» (`OrganizationSuspended`). Le pagine `/platform/...` restano raggiungibili al superamministratore.
 
 ## Interfaccia
 

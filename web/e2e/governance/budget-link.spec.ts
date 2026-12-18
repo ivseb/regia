@@ -42,7 +42,7 @@ async function setup(req: APIRequestContext) {
 }
 
 async function nuovoBudget(page: import("@playwright/test").Page, s: Awaited<ReturnType<typeof setup>>) {
-  await page.goto("/finanza");
+  await page.goto("/finance");
   await scegli(page.getByRole("combobox", { name: "Esercizio", exact: true }), new RegExp(s.fyName));
   await page.getByRole("button", { name: "Nuovo budget" }).click();
   // La richiesta si sceglie per nome, non si digita la chiave.
@@ -231,7 +231,7 @@ test("un solo budget: il nodo si propone dall'unità richiedente, si dichiara e 
   await call(dm, "PATCH", `/api/v1/demand/requests/${r.id}`, { requesting_unit_id: unit.id });
 
   await login(page, "finanza");
-  await page.goto("/finanza");
+  await page.goto("/finance");
   await scegli(page.getByRole("combobox", { name: "Esercizio", exact: true }), new RegExp(fyName));
   await page.getByRole("button", { name: "Nuovo budget" }).click();
   await scegli(page.getByTestId("budget-elemento"), new RegExp(r.key), { cerca: r.key });

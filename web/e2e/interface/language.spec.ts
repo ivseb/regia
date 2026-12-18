@@ -40,7 +40,7 @@ test.describe("prima visita con il browser in inglese", () => {
     baseURL,
   }) => {
     const email = await freshMember(playwright, baseURL!);
-    await page.goto("/profilo");
+    await page.goto("/profile");
     await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await expect(page.getByText("From request to release, with the rules in plain sight.")).toBeVisible();
@@ -74,7 +74,7 @@ test.describe("prima visita con il browser in inglese", () => {
 
 test("il cambio dal Profilo è immediato, senza ricaricare, e resta", async ({ page, playwright, baseURL }) => {
   const email = await freshMember(playwright, baseURL!);
-  await page.goto("/profilo");
+  await page.goto("/profile");
   await signIn(page, email, PASSWORD, "Accedi");
   await expect(page.getByRole("heading", { name: "Lingua", exact: true })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "it");
@@ -121,7 +121,7 @@ test("pagina non trovata e stato dell'accesso: in inglese con la lingua scelta",
   baseURL,
 }) => {
   const email = await freshMember(playwright, baseURL!);
-  await page.goto("/profilo");
+  await page.goto("/profile");
   await signIn(page, email, PASSWORD, "Accedi");
   await expect(page.getByRole("heading", { name: "Prova lingua", level: 1 })).toBeVisible();
   await call(page.request, "PUT", "/api/v1/me/language", { locale: "en" });
@@ -133,7 +133,7 @@ test("pagina non trovata e stato dell'accesso: in inglese con la lingua scelta",
 
 test("l'amministratore vede anche la lingua dell'organizzazione", async ({ page }) => {
   await page.request.post("/api/v1/auth/login", { data: { email: "admin@demo.test", password: PASSWORD } });
-  await page.goto("/profilo");
+  await page.goto("/profile");
   await expect(page.getByRole("heading", { name: "Lingua dell'organizzazione" })).toBeVisible();
   await expect(page.getByLabel("Lingua predefinita")).toBeVisible();
 });

@@ -533,7 +533,7 @@ export const testingApi = {
   cycle: (id: string) => call<CycleView>("GET", `${B}/cycles/${q(id)}`),
   updateCycle: (id: string, c: CycleInput) => call<CycleView>("PUT", `${B}/cycles/${q(id)}`, c),
   requestAcceptance: (id: string) => call<CycleView>("POST", `${B}/cycles/${q(id)}/acceptance`),
-  stepSign: (step: string) => call<StepSign>("GET", `/approvals/steps/${q(step)}/firma`),
+  stepSign: (step: string) => call<StepSign>("GET", `/approvals/steps/${q(step)}/signature`),
   traceability: (project: string, f: { uncovered?: boolean; defects?: boolean } = {}) =>
     call<TraceMatrix>(
       "GET",

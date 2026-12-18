@@ -19,9 +19,9 @@ import (
 
 // Configurazione per oggetto: «Progetto» in sola lettura e indice dei contenuti della Configurazione.
 //
-//	GET /api/v1/configurazione/progetto    come funziona il progetto qui: fasi e cancelli, documenti, valutazioni,
+//	GET /api/v1/settings/project    come funziona il progetto qui: fasi e cancelli, documenti, valutazioni,
 //	                                       organi, status report, e da quale modello d'avvio viene ogni pezzo
-//	GET /api/v1/configurazione/contenuti   indice leggero dei contenuti (regole di «Chi approva», fasi dei modelli
+//	GET /api/v1/settings/contents   indice leggero dei contenuti (regole di «Chi approva», fasi dei modelli
 //	                                       di piano, campi, organi, valutazioni, documenti del piano, gate di
 //	                                       rilascio) con dove si modificano e chi li gestisce
 //
@@ -29,8 +29,8 @@ import (
 // le modifiche restano nelle pagine di oggi.
 
 func (s *Server) configProgettoRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/configurazione/progetto", inTenant(s.configProgetto))
-	mux.HandleFunc("GET /api/v1/configurazione/contenuti", inTenant(s.configContenuti))
+	mux.HandleFunc("GET /api/v1/settings/project", inTenant(s.configProgetto))
+	mux.HandleFunc("GET /api/v1/settings/contents", inTenant(s.configContenuti))
 }
 
 type progettoReview struct {

@@ -73,7 +73,7 @@ test.describe("AI, ondata 3: assistente nella scheda", () => {
     await page.goto(`/e/${el.key}`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByTestId("assistente-scheda")).toHaveCount(0);
-    await page.goto("/richieste/nuova");
+    await page.goto("/requests/new");
     await expect(page.getByLabel("Titolo")).toBeVisible();
     await expect(page.getByTestId("assistente-creazione")).toHaveCount(0);
   });
@@ -136,7 +136,7 @@ test.describe("AI, ondata 3: assistente nella scheda", () => {
       title: `Gestione ${word} documentale`,
       description: "Esistente.",
     });
-    await page.goto("/richieste/nuova");
+    await page.goto("/requests/new");
     await page.getByLabel("Titolo").fill(`Nuova gestione ${word} documentale`);
     await page.getByLabel("Bisogno e obiettivo").fill("Urgenza alta, motivo normativo.");
     const box = page.getByTestId("assistente-creazione");
@@ -183,7 +183,7 @@ test.describe("AI, ondata 3: assistente nella scheda", () => {
     await expectNoHorizontalScroll(page);
     await touchTargets(page, "assistente-scheda");
 
-    await page.goto("/richieste/nuova");
+    await page.goto("/requests/new");
     await page.getByLabel("Titolo").fill(uniq("Mobile scheda"));
     await page.getByLabel("Bisogno e obiettivo").fill("Urgenza alta.");
     const form = page.getByTestId("assistente-creazione");

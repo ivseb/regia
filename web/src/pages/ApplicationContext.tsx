@@ -96,7 +96,7 @@ function devsecopsRows(c: AppContext, app: App): [string, ReactNode][] {
   rows.push([
     tr("context.app.ultimo_rilascio"),
     r ? (
-      <Link to="/rilasci/$id" params={{ id: r.id }} data-testid="contesto-ultimo-rilascio">
+      <Link to="/releases/$id" params={{ id: r.id }} data-testid="contesto-ultimo-rilascio">
         {r.environment
           ? tr("context.app.rilascio_valore", {
               servizio: r.service,
@@ -149,7 +149,7 @@ function devsecopsRows(c: AppContext, app: App): [string, ReactNode][] {
             </span>
           </>
         )}
-        <Link to="/devsecops/vulnerabilita" search={{ vista: "elenco", q: app.name }} className="text-[12.5px]">
+        <Link to="/devsecops/vulnerabilities" search={{ vista: "elenco", q: app.name }} className="text-[12.5px]">
           {tr("context.app.vuln_vedi")}
         </Link>
       </span>,

@@ -29,8 +29,8 @@ Facoltativi, retrocompatibili con gli altri modelli (che li ignorano):
   caratteri (come `EnsureTeamSpace`). Vuota = `HL`.
 - `team_name`: nome del team. Vuoto = «Home lab».
 
-Anteprima: `GET /api/v1/avvio/modelli/persona_sola?board_key=HL&team_name=Home%20lab`. Applicazione:
-`POST /api/v1/avvio/modelli/persona_sola` con corpo JSON `{"board_key": "HL", "team_name": "Home lab"}` (il corpo
+Anteprima: `GET /api/v1/setup/models/persona_sola?board_key=HL&team_name=Home%20lab`. Applicazione:
+`POST /api/v1/setup/models/persona_sola` con corpo JSON `{"board_key": "HL", "team_name": "Home lab"}` (il corpo
 può mancare).
 
 Errori di campo (HTTP 422, `field: "board_key"`): chiave non valida (`validation.invalid_value`) o già usata da un

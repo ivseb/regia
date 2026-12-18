@@ -25,7 +25,7 @@ export function ReviewsNav({ active }: { active: ReviewsTab | "campagna" | "appl
       {tabs.map((x) => (
         <Link
           key={x.k}
-          to="/configurazione/revisioni-accessi"
+          to="/settings/access-reviews"
           search={{ tab: x.k }}
           className={cls(on(x.k))}
           aria-current={on(x.k) ? "page" : undefined}

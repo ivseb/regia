@@ -30,7 +30,7 @@ test("indicatori: pacchetto, valore e stato, soglie dalla configurazione, monito
   await call(req, "POST", "/api/v1/indicators/pentest_scaduti/compute");
 
   await login(page, "admin");
-  await page.goto("/indicatori");
+  await page.goto("/indicators");
   await expect(page.getByRole("heading", { name: "Indicatori", level: 1 })).toBeVisible();
   const scheda = page.getByTestId("scheda-indicatore").filter({ hasText: nome });
   await expect(scheda).toBeVisible();
@@ -45,12 +45,12 @@ test("indicatori: pacchetto, valore e stato, soglie dalla configurazione, monito
   await page.screenshot({ path: test.info().outputPath("indicatori-1440.png"), fullPage: true });
 
   // Il monitoraggio mostra l'indicatore in allarme.
-  await page.goto("/monitoraggio");
+  await page.goto("/monitoring");
   await expect(page.getByTestId("monitoraggio-indicatore").filter({ hasText: nome })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("monitoraggio-1440.png"), fullPage: true });
 
   // Dalla configurazione si alza la soglia d'allarme: al salvataggio l'indicatore torna nella soglia.
-  await page.goto("/configurazione/indicatori");
+  await page.goto("/settings/indicators");
   const riga = page.locator(`[data-testid="riga-indicatore"][data-key="${chiave}"]`);
   await riga.getByRole("button", { name: "Modifica" }).click();
   await riga.getByTestId("soglia-warn").fill("1000");
@@ -60,15 +60,15 @@ test("indicatori: pacchetto, valore e stato, soglie dalla configurazione, monito
   await expect(riga.getByTestId("stato-indicatore").first()).toHaveAttribute("data-status", "ok");
   await page.screenshot({ path: test.info().outputPath("configurazione-1440.png"), fullPage: true });
 
-  await page.goto("/monitoraggio");
+  await page.goto("/monitoring");
   await expect(page.getByTestId("monitoraggio-indicatore").filter({ hasText: nome })).toHaveCount(0);
 
   // A 375 px le pagine non scorrono in orizzontale.
   await page.setViewportSize({ width: 375, height: 812 });
   for (const [url, nomeFile] of [
-    ["/indicatori", "indicatori"],
-    ["/monitoraggio", "monitoraggio"],
-    ["/configurazione/indicatori", "configurazione"],
+    ["/indicators", "indicatori"],
+    ["/monitoring", "monitoraggio"],
+    ["/settings/indicators", "configurazione"],
   ]) {
     await page.goto(url);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

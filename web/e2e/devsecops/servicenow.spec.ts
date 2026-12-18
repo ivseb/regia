@@ -13,7 +13,7 @@ const root = resolve(import.meta.dirname, "..", "..", "..");
 // Una porta per ogni server di prova (E2E_PORT 8140-8149 → 8190-8199), o E2E_SN_PORT.
 const port = Number(process.env.E2E_SN_PORT || 8190 + (Number(process.env.E2E_PORT || 8140) - 8140));
 const instance = `http://127.0.0.1:${port}`;
-const PATH = "/configurazione/integrazioni/servicenow";
+const PATH = "/settings/integrations/servicenow";
 
 function listening(): Promise<boolean> {
   return new Promise((ok) => {
@@ -111,7 +111,7 @@ test("percorso in cinque passi e proposta di incidente", async ({ page }) => {
   await expect(page.getByText("INC0010003")).toHaveCount(0);
 
   // Proposta da ServiceNow in Rischi e incidenti: il modulo già compilato crea l'incidente di Regia.
-  await page.goto("/rischi?tab=incidenti");
+  await page.goto("/risks?tab=incidenti");
   const proposals = page.getByRole("region", { name: "Proposte da ServiceNow" });
   await expect(proposals).toBeVisible();
   await expect(proposals.getByText(/La classificazione DORA e NIS2/)).toBeVisible();
@@ -148,7 +148,7 @@ test("a 375 px non scorre in orizzontale", async ({ page }) => {
   await expect(page.getByRole("list", { name: "Tabelle lette" })).toBeVisible();
   await expect(page.getByRole("table")).toBeHidden();
   await expectNoHorizontalScroll(page);
-  await page.goto("/rischi?tab=incidenti");
+  await page.goto("/risks?tab=incidenti");
   await expect(page.getByRole("region", { name: "Proposte da ServiceNow" })).toBeVisible();
   await expectNoHorizontalScroll(page);
 });

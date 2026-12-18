@@ -99,4 +99,4 @@ func dayIn(lang, iso string) string {
 }
 
 // DelegationLink è il percorso dell'interfaccia che apre la notifica (per le email).
-func DelegationLink() string { return "/profilo#sostituti" }
+func DelegationLink() string { return "/profile#sostituti" }

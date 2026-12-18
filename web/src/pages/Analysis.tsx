@@ -78,7 +78,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
       }),
     onSuccess: (d) => {
       qc.invalidateQueries({ queryKey: ["ea"] });
-      nav({ to: "/architettura/diagrammi/$id", params: { id: d.id } });
+      nav({ to: "/architecture/diagrams/$id", params: { id: d.id } });
     },
   });
   const [citing, setCiting] = useState(false);
@@ -176,7 +176,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
       ) : (
         a.impacts.some((i) => deliveryKind(i.change_kind) && i.state_category !== "cancelled") && (
           <Link
-            to="/richieste/$key/piano"
+            to="/requests/$key/plan"
             params={{ key }}
             className="flex items-center justify-between border border-rule px-3 py-2 text-fg no-underline hover:border-accent hover:text-accent"
           >
@@ -316,7 +316,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
                     <div className="flex flex-wrap gap-3 text-[12px]">
                       {viewEA && (
                         <Link
-                          to="/architettura/mappa"
+                          to="/architecture/map"
                           search={{ nodo: i.application_key }}
                           className="text-accent underline"
                         >

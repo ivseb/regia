@@ -75,10 +75,10 @@ func TestFileName(t *testing.T) {
 func TestRelinkPages(t *testing.T) {
 	a, b := "0b8e3f8e-1111-4222-8333-944444444444", "0b8e3f8e-1111-4222-8333-955555555555"
 	files := map[string]string{a: "comitato-it.md"}
-	md := "Vedi [comitato](/profilo/wiki/" + a + ") e [di nuovo](https://regia.example/profilo/wiki/" + a + "#decisioni).\n" +
-		"Altra: [non esportata](/profilo/wiki/" + b + ") e [sito](https://example.com).\n```\n[codice](/profilo/wiki/" + a + ")\n```"
+	md := "Vedi [comitato](/profile/wiki/" + a + ") e [di nuovo](https://regia.example/profile/wiki/" + a + "#decisioni).\n" +
+		"Altra: [non esportata](/profile/wiki/" + b + ") e [sito](https://example.com).\n```\n[codice](/profile/wiki/" + a + ")\n```"
 	want := "Vedi [comitato](comitato-it.md) e [di nuovo](comitato-it.md#decisioni).\n" +
-		"Altra: [non esportata](/profilo/wiki/" + b + ") e [sito](https://example.com).\n```\n[codice](/profilo/wiki/" + a + ")\n```"
+		"Altra: [non esportata](/profile/wiki/" + b + ") e [sito](https://example.com).\n```\n[codice](/profile/wiki/" + a + ")\n```"
 	if got := RelinkPages(md, files); got != want {
 		t.Fatalf("link riscritti:\n%s", got)
 	}

@@ -45,7 +45,7 @@ export function useScope() {
     queryKey: ["scope", me?.active_tenant?.member_id],
     enabled:
       !!me?.active_tenant &&
-      pathVisible(me, "/rilasci") &&
+      pathVisible(me, "/releases") &&
       me.active_tenant.permissions.some((p) => p === "*" || p === "element.read"),
     queryFn: () => call<{ plans: Plan[]; manage: boolean }>("GET", "/devsecops/scope"),
     staleTime: 20000,
@@ -212,7 +212,7 @@ export function PlanField({ item }: { item: string }) {
       {!current.length && <span className="text-muted">{t("releases.scope.none")}</span>}
       {current.map((p) => (
         <div key={p.id}>
-          <Link to="/rilasci/$id" params={{ id: p.id }} className="font-semibold [overflow-wrap:anywhere]">
+          <Link to="/releases/$id" params={{ id: p.id }} className="font-semibold [overflow-wrap:anywhere]">
             {label(p)}
           </Link>
           {write && (manage || !p.frozen) && (
@@ -337,7 +337,7 @@ export function PlanBar({
 export function PlanOverview({ filter = "", selected }: { filter?: string; selected?: string }) {
   const { plans, error, manage } = useScope();
   const me = useMe();
-  const navigate = useNavigate({ from: "/rilasci" });
+  const navigate = useNavigate({ from: "/releases" });
   const result = plans.filter((p) =>
     [label(p), p.change, ...p.keys].join(" ").toLowerCase().includes(filter.toLowerCase().trim()),
   );
@@ -384,7 +384,7 @@ export function PlanOverview({ filter = "", selected }: { filter?: string; selec
             <div className="mb-1 text-[13px] text-muted">
               {p.date || "—"} · {p.environment} {p.frozen && " · " + t("releases.scope.frozen")}
             </div>
-            <Link to="/rilasci/$id" params={{ id: p.id }} className="text-lg font-bold no-underline hover:underline">
+            <Link to="/releases/$id" params={{ id: p.id }} className="text-lg font-bold no-underline hover:underline">
               {p.name || p.version}
             </Link>
             <div>
@@ -394,7 +394,7 @@ export function PlanOverview({ filter = "", selected }: { filter?: string; selec
             <ReleaseWindow f={p.window} change={p.change} />
             <Link
               className="block text-sm"
-              to="/rilasci"
+              to="/releases"
               search={{
                 vista: "pianificazione",
                 filtro: filter || undefined,
@@ -419,7 +419,7 @@ export function PlanOverview({ filter = "", selected }: { filter?: string; selec
               {p.keys.length ? t("releases.scope.total", { done: p.done, n: p.keys.length }) : t("releases.desk.empty")}
             </div>
           </div>
-          <Link to="/rilasci/$id" params={{ id: p.id }} className="btn no-underline">
+          <Link to="/releases/$id" params={{ id: p.id }} className="btn no-underline">
             {t("releases.scope.manage")} →
           </Link>
           {selected === p.id && (
@@ -493,7 +493,7 @@ export function ScopeContents({ d }: { d: ReleaseDetail }) {
         </p>
       ))}
       {pathOn(me.data, "/change/cab") && d.plan?.change?.element_key && (
-        <Link to="/change/cab/fascicolo/$ref" params={{ ref: d.plan.change.element_key }}>
+        <Link to="/change/cab/dossier/$ref" params={{ ref: d.plan.change.element_key }}>
           {t("releases.desk.file")} · {d.plan.change.number}
         </Link>
       )}

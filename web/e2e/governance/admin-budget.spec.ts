@@ -32,7 +32,7 @@ async function richiesta(req: Api, titolo: string, sponsor?: string | null) {
 }
 
 async function chiediBudget(page: Page, key: string) {
-  await page.goto(`/finanza?richiesta=${key}`);
+  await page.goto(`/finance?richiesta=${key}`);
   await page.getByRole("button", { name: "Crea e invia in approvazione" }).click();
 }
 
@@ -58,7 +58,7 @@ test("l'amministratore chiede il budget e lo approva da Finanza, anche se chi de
   const altra = await page.context().browser()!.newContext({ baseURL: baseURL! });
   const p2 = await altra.newPage();
   await login(p2, "finanza");
-  await p2.goto(`/finanza?richiesta=${key}`);
+  await p2.goto(`/finance?richiesta=${key}`);
   await expect(p2.getByTestId("budget-chi-decide")).toContainText("decide Marta Ferri (Sponsor)");
   await expect(p2.getByTestId("budget-chi-decide").getByRole("button")).toHaveCount(0);
   await altra.close();
@@ -75,7 +75,7 @@ test("l'amministratore chiede il budget e lo approva da Finanza, anche se chi de
 
   // Da Finanza si decide, con il perché. Anche sul telefono.
   await page.setViewportSize({ width: 375, height: 800 });
-  await page.goto(`/finanza?richiesta=${key}`);
+  await page.goto(`/finance?richiesta=${key}`);
   await chi.getByRole("button", { name: "Approva d'ufficio" }).click();
   await expectNoHorizontalScroll(page);
   const motivo = uniq("Lo sponsor è assente fino a fine mese");
@@ -98,7 +98,7 @@ test("l'amministratore è chi chiede e l'unico che approva: il budget è in «Da
   await chiediBudget(page, key);
   await expect(page.getByTestId("passo-d-ufficio")).toContainText("L'approvazione l'hai chiesta tu");
 
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   const voce = page
     .locator("li, article")
@@ -120,7 +120,7 @@ test("manca lo sponsor: «Crea e invia» lo dice e porta ad assegnarlo", async (
     extra: { sponsor_id: undefined },
   });
   await login(page, "admin");
-  await page.goto(`/finanza?richiesta=${key}`);
+  await page.goto(`/finance?richiesta=${key}`);
   await page
     .getByTestId("nuovo-budget")
     .getByLabel(/^Importo/i)

@@ -128,7 +128,7 @@ export function AdminPage({ tab, selected }: { tab: AdminTab; selected?: string 
   const t = useT();
   const navigate = useNavigate();
   const go = (s: { tab?: AdminTab; sel?: string }) =>
-    navigate({ to: "/configurazione/persone", search: { tab: s.tab ?? tab, sel: s.sel } });
+    navigate({ to: "/settings/people", search: { tab: s.tab ?? tab, sel: s.sel } });
   const probe = useQuery({ queryKey: ["admin-security"], queryFn: adminApi.security });
   if (probe.error instanceof ApiError && probe.error.status === 403) {
     return (
@@ -150,7 +150,7 @@ export function AdminPage({ tab, selected }: { tab: AdminTab; selected?: string 
           {ADMIN_TABS.map((k) => (
             <Link
               key={k}
-              to="/configurazione/persone"
+              to="/settings/people"
               search={{ tab: k }}
               role="tab"
               aria-selected={tab === k}
@@ -164,11 +164,7 @@ export function AdminPage({ tab, selected }: { tab: AdminTab; selected?: string 
       {tab === "membri" && !selected && (
         <div className="flex flex-wrap items-baseline gap-x-2 px-4 pt-3 text-[13px] md:px-7">
           <span>{t("whoDoesWhat.question")}</span>
-          <Link
-            to="/configurazione/persone"
-            search={{ tab: "compiti" }}
-            className="text-accent underline max-md:py-2.5"
-          >
+          <Link to="/settings/people" search={{ tab: "compiti" }} className="text-accent underline max-md:py-2.5">
             {t("whoDoesWhat.explore")}
           </Link>
         </div>
@@ -2154,7 +2150,7 @@ export function SecurityTab() {
             k="settings.admin.auditNote"
             slots={{
               link: (
-                <Link to="/configurazione/audit" className="text-accent">
+                <Link to="/settings/audit" className="text-accent">
                   {t("settings.admin.registroDiAudit")}
                 </Link>
               ),

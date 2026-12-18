@@ -92,7 +92,7 @@ test.describe("AI: fondamenta e assistente", () => {
     const title = uniq("Revisione del magazzino");
     const el = await newRequest(page.request, title);
 
-    await page.goto("/configurazione/ai");
+    await page.goto("/settings/ai");
     await expect(page.getByRole("heading", { name: "Intelligenza artificiale" })).toBeVisible();
     await expect(page.getByTestId("apri-assistente")).toHaveCount(0);
     await page.getByRole("button", { name: "Aggiungi fornitore" }).click();
@@ -121,7 +121,7 @@ test.describe("AI: fondamenta e assistente", () => {
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
 
     // Il consumo mostra le due chiamate (cerca, poi la risposta).
-    await page.goto("/configurazione/ai/consumo");
+    await page.goto("/settings/ai/usage");
     await expect(page.getByRole("heading", { name: "Consumo dell'AI" })).toBeVisible();
     await expect(
       page.getByTestId("consumo-chiamate").getByRole("row").filter({ hasText: "finto-approfondito" }).first(),
@@ -158,13 +158,13 @@ test.describe("AI: fondamenta e assistente", () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await login(page, "admin", TENANT);
     await enableFake(page.request);
-    await page.goto("/configurazione/ai");
+    await page.goto("/settings/ai");
     await expect(page.getByRole("heading", { name: "Intelligenza artificiale" })).toBeVisible();
     await expectNoHorizontalScroll(page);
-    await page.goto("/configurazione/ai/consumo");
+    await page.goto("/settings/ai/usage");
     await expect(page.getByRole("heading", { name: "Consumo dell'AI" })).toBeVisible();
     await expectNoHorizontalScroll(page);
-    await page.goto("/da-fare");
+    await page.goto("/todo");
     await mostraTutteDaFare(page);
     await page.getByRole("button", { name: "Menu" }).click();
     await page.getByTestId("apri-assistente").click();
@@ -178,11 +178,11 @@ test.describe("AI: fondamenta e assistente", () => {
   test("accessibilità: configurazione, consumo e pannello", async ({ page }) => {
     await login(page, "admin", TENANT);
     await enableFake(page.request);
-    await page.goto("/configurazione/ai");
+    await page.goto("/settings/ai");
     await expect(page.getByRole("heading", { level: 1, name: "Intelligenza artificiale" })).toBeVisible();
     await reteFerma(page);
     expect(await seriousA11y(page)).toEqual([]);
-    await page.goto("/configurazione/ai/consumo");
+    await page.goto("/settings/ai/usage");
     await expect(page.getByRole("heading", { level: 1, name: "Consumo dell'AI" })).toBeVisible();
     await reteFerma(page);
     expect(await seriousA11y(page)).toEqual([]);

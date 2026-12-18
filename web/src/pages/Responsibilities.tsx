@@ -179,7 +179,7 @@ function Panel({ data: d, cache, groups }: { data: State; cache: (string | undef
                 <div key={g.id} className="flex flex-wrap justify-between gap-1">
                   <Link
                     className="font-semibold text-accent underline"
-                    to="/configurazione/persone"
+                    to="/settings/people"
                     search={{ tab: "gruppi", sel: g.id }}
                   >
                     {g.name}

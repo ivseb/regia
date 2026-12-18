@@ -1,6 +1,6 @@
 // Azioni pronte (docs/sviluppo/azioni-pronte.md): poche domande scritte per chi non è tecnico, poi
 // un'anteprima in frasi (il server esegue le modifiche e le annulla) e la conferma. Una pagina sola
-// per tutte: /configurazione/azioni/<nome>. Come «Coinvolgi un team», in colonna anche a 375 px.
+// per tutte: /settings/actions/<nome>. Come «Coinvolgi un team», in colonna anche a 375 px.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -143,8 +143,8 @@ function Done({ r, nome }: { r: AzioneResult; nome: AzioneNome }) {
           <LinkTo key={i} l={l} />
         ))}
         <Link
-          to="/configurazione/azioni/$nome"
-          params={{ nome }}
+          to="/settings/actions/$name"
+          params={{ name: nome }}
           search={{}}
           className="text-accent underline"
           reloadDocument
@@ -163,31 +163,31 @@ function LinkTo({ l }: { l: AzioneLink }) {
   switch (l.kind) {
     case "process":
       return (
-        <Link to="/processi/$key" params={{ key: l.key ?? "" }} className={cls}>
+        <Link to="/processes/$key" params={{ key: l.key ?? "" }} className={cls}>
           {text}
         </Link>
       );
     case "template":
       return (
-        <Link to="/configurazione/valutazioni" search={{ tab: "modelli", modello: l.key }} className={cls}>
+        <Link to="/settings/assessments" search={{ tab: "modelli", modello: l.key }} className={cls}>
           {text}
         </Link>
       );
     case "proposal":
       return (
-        <Link to="/configurazione/modifiche/$id" params={{ id: l.key ?? "" }} className={cls}>
+        <Link to="/settings/proposals/$id" params={{ id: l.key ?? "" }} className={cls}>
           {text}
         </Link>
       );
     case "vulns":
       return (
-        <Link to="/configurazione/vulnerabilita" className={cls}>
+        <Link to="/settings/vulnerabilities" className={cls}>
           {text}
         </Link>
       );
     case "requirement":
       return (
-        <Link to="/conformita" search={{ tab: "normative", normativa: l.extra, requisito: l.key }} className={cls}>
+        <Link to="/compliance" search={{ tab: "normative", normativa: l.extra, requisito: l.key }} className={cls}>
           {text}
         </Link>
       );

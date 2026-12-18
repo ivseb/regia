@@ -48,7 +48,7 @@ const TAB_LABELS: Record<AlmTab, Key> = {
   sincronizzazioni: "alm.tab.sincronizzazioni",
 };
 const NEW = "nuovo";
-const PATH = "/configurazione/integrazioni/alm";
+const PATH = "/settings/integrations/alm";
 const TITLE = "ALM / Quality Center"; // i18n-ok: nome del prodotto
 
 const SYNC: Record<SyncStatus, { label: Key; tone: "ok" | "flag" | "danger" | "muted" }> = {

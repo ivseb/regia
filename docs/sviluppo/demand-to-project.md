@@ -7,7 +7,7 @@ Il pacchetto non ha tabelle né rotte proprie. È un **modello di avvio**: una f
   - `demandproject.go`: `Apply`, i passi, le trasformazioni dei processi (`RequestDefinition`, `ProjectDefinition`) e il modello di pagina del BR;
   - `tranche.go`: accende il «budget a tranche».
 - Chi lo chiama: `internal/api/setup_models.go` (`runModelAs`, `demandProgettoDeps`), con la chiave del modello `demand_progetto` (`ModelKey`). Il modello accende i moduli `demand`, `work` e `knowledge`.
-- Rotte (`internal/api/setup.go`, tutte per `tenant.admin`): `GET /api/v1/avvio/modelli`, `GET|POST /avvio/modelli/{key}` (anteprima e applicazione), `GET /avvio/applicato`, `GET /avvio/applicato/processi/{key}` (anteprima del ripristino).
+- Rotte (`internal/api/setup.go`, tutte per `tenant.admin`): `GET /api/v1/setup/models`, `GET|POST /setup/models/{key}` (anteprima e applicazione), `GET /setup/applied`, `GET /setup/applied/processes/{key}` (anteprima del ripristino).
 - Il resto del giro vive altrove: la nascita del progetto dalla richiesta in portafoglio e lo sblocco a tranche del budget sono in `internal/modules/projects` (`FactStartedProjects`, `FactOpenProjects`, `EnsureTranches`, `ActionRegisterInPortfolio`); il congelamento della richiesta in `internal/modules/demand` (`EnsureFreeze`, `AskFields`).
 - Web: `web/src/pages/Setup.tsx`; testi `web/src/i18n/{it,en}/settings-first-setup.ts` e correlati.
 

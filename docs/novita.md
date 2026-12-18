@@ -2,6 +2,10 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 18 dicembre 2026 · Indirizzi delle pagine in inglese
+
+Gli indirizzi delle pagine sono in inglese: per esempio «Da fare» è `/todo`, le richieste sono `/requests` e la configurazione è `/settings`. Il menu e la ricerca portano alle pagine nuove; i segnalibri salvati con gli indirizzi vecchi vanno rifatti. Gli indirizzi delle API sono tutti in inglese: chi le chiama da uno script usa i percorsi nuovi (per esempio `/api/v1/setup` al posto di `/api/v1/avvio` e `/api/v1/sandbox` al posto di `/api/v1/prova`). Le chiamate delle pipeline non cambiano.
+
 ## 18 dicembre 2026 · Approvazioni più rigorose
 
 Il sostituto di chi è escluso da un passo non lo decide al suo posto. Sono esclusi chi ha chiesto l'approvazione, chi ha preparato il lavoro da approvare e chi ha deciso un altro passo della stessa richiesta. Il passo lo decidono gli altri del passo o i loro sostituti; se non c'è nessun altro, chi amministra l'organizzazione lo riassegna. Nei passi dove devono firmare tutti, ogni persona firma una volta sola: chi ha già firmato non firma di nuovo come sostituto di un'altra.

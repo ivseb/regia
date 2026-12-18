@@ -12,7 +12,7 @@ export function SettingsPointer({ k }: { k: Key }) {
         k={k}
         slots={{
           link: (
-            <Link to="/architettura/impostazioni" className="text-accent underline">
+            <Link to="/architecture/impostazioni" className="text-accent underline">
               {t("ea.order.impostazioni")}
             </Link>
           ),

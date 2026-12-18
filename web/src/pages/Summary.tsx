@@ -429,7 +429,7 @@ function RequestSummaryBody({
         </dl>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-0 text-[12.5px]">
           {rank?.in_ranking && (
-            <Link to="/cabina" className={link}>
+            <Link to="/control-room" className={link}>
               {t("summary.req.openRanking")}
             </Link>
           )}
@@ -492,7 +492,7 @@ function RequestSummaryBody({
                   ) : null;
                 })()}
                 <span className="flex flex-wrap gap-x-5">
-                  <Link to="/cabina" search={{ unita: area.unit_id, periodo: area.period_id }} className={link}>
+                  <Link to="/control-room" search={{ unita: area.unit_id, periodo: area.period_id }} className={link}>
                     {t("summary.req.openRanking")}
                   </Link>
                   <Link to="/budget" search={{ periodo: area.period_id }} className={link}>
@@ -532,7 +532,7 @@ function RequestSummaryBody({
                 {s.reviews.items.map((r) => (
                   <li key={r.key} className="flex flex-col border-b border-hair py-1.5">
                     <span className="flex flex-wrap items-baseline gap-x-2">
-                      <Link to="/valutazioni/$key" params={{ key: r.key }} className={`${keyCls} no-underline`}>
+                      <Link to="/assessments/$key" params={{ key: r.key }} className={`${keyCls} no-underline`}>
                         {r.key}
                       </Link>
                       <span className="min-w-0 flex-[1_1_10rem] break-words">
@@ -674,13 +674,13 @@ function Application360Body({
       case "vuln_critical":
       case "vuln_kev":
         return (
-          <Link to="/devsecops/vulnerabilita" search={{ vista: "elenco", q: name }} className="btn no-underline">
+          <Link to="/devsecops/vulnerabilities" search={{ vista: "elenco", q: name }} className="btn no-underline">
             {t("summary.open")}
           </Link>
         );
       case "pipeline_gap":
         return (
-          <Link to="/configurazione/devsecops/politica" search={{ tab: "aderenza" }} className="btn no-underline">
+          <Link to="/settings/devsecops/policy" search={{ tab: "aderenza" }} className="btn no-underline">
             {t("summary.open")}
           </Link>
         );
@@ -706,7 +706,7 @@ function Application360Body({
       case "compliance_gap":
         return (
           <Link
-            to="/conformita"
+            to="/compliance"
             search={{ tab: "applicazioni", perimetro: `application:${s.key}` }}
             className="btn no-underline"
           >
@@ -738,7 +738,7 @@ function Application360Body({
         title={t("summary.app.vulns")}
         attention={vulnAttn}
         aside={
-          <Link to="/devsecops/vulnerabilita" search={{ vista: "elenco", q: name }} className="text-[12.5px]">
+          <Link to="/devsecops/vulnerabilities" search={{ vista: "elenco", q: name }} className="text-[12.5px]">
             {t("summary.app.vulnAll")}
           </Link>
         }
@@ -763,7 +763,7 @@ function Application360Body({
             {v.items.map((i) => (
               <li key={i.id} className="flex flex-wrap items-baseline gap-x-2 border-b border-hair py-1.5">
                 <Link
-                  to="/devsecops/vulnerabilita"
+                  to="/devsecops/vulnerabilities"
                   search={{ vista: "elenco", q: i.cve }}
                   className={`${keyCls} no-underline`}
                 >
@@ -889,7 +889,7 @@ function Application360Body({
         title={t("summary.app.pipeline")}
         attention={pipeAttn}
         aside={
-          <Link to="/configurazione/devsecops/politica" search={{ tab: "aderenza" }} className="text-[12.5px]">
+          <Link to="/settings/devsecops/policy" search={{ tab: "aderenza" }} className="text-[12.5px]">
             {t("summary.app.pipelineAll")}
           </Link>
         }
@@ -929,7 +929,7 @@ function Application360Body({
         attention={compAttn}
         aside={
           <Link
-            to="/conformita"
+            to="/compliance"
             search={{ tab: "applicazioni", perimetro: `application:${s.key}` }}
             className="text-[12.5px]"
           >
@@ -1052,7 +1052,7 @@ function Application360Body({
           <ul className="m-0 flex list-none flex-col p-0">
             {s.documents.map((d) => (
               <li key={d.key} className="flex flex-wrap items-baseline gap-x-2 border-b border-hair py-1.5">
-                <Link to="/documenti/$key" params={{ key: d.key }} className={`${keyCls} no-underline`}>
+                <Link to="/documents/$key" params={{ key: d.key }} className={`${keyCls} no-underline`}>
                   {d.key}
                 </Link>
                 <span className="min-w-0 flex-[1_1_10rem] break-words">{d.title}</span>
@@ -1173,7 +1173,7 @@ function DepsBlock({ name, deps }: { name: string; deps: NonNullable<App360["dep
     <Block
       title={t("summary.app.deps")}
       aside={
-        <Link to="/architettura/mappa" className="text-[12.5px]">
+        <Link to="/architecture/map" className="text-[12.5px]">
           {t("summary.app.depsOpen")}
         </Link>
       }

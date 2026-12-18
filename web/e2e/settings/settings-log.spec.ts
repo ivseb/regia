@@ -19,7 +19,7 @@ test("registro con frasi, filtro per area e riquadro «Ultime modifiche qui»", 
 
     // Il registro: frase al posto del codice, poi il filtro per area toglie gli eventi di un'altra area.
     await login(page, "admin");
-    await page.goto("/configurazione/audit");
+    await page.goto("/settings/audit");
     const righe = page.locator("ol > li");
     await expect(righe.filter({ hasText: "Processo modificato" }).first()).toBeVisible();
     await expect(righe.filter({ hasText: "Nuovo gruppo" }).first()).toBeVisible();
@@ -31,7 +31,7 @@ test("registro con frasi, filtro per area e riquadro «Ultime modifiche qui»", 
     await expect(righe.filter({ hasText: /^#\d+.*\bprocess\.[a-z_.]+$/ })).toHaveCount(0);
 
     // Il riquadro nella pagina del processo, per l'amministratore: con il link al registro.
-    await page.goto(`/processi/${key}`);
+    await page.goto(`/processes/${key}`);
     const riquadro = page.getByTestId("ultime-modifiche");
     await expect(riquadro).toContainText("Ultime modifiche qui");
     await expect(riquadro).toContainText("Processo modificato");
@@ -55,7 +55,7 @@ test("registro con frasi, filtro per area e riquadro «Ultime modifiche qui»", 
     });
     owners.push(r.id);
     await login(page, "lead");
-    await page.goto(`/processi/${key}`);
+    await page.goto(`/processes/${key}`);
     await expect(page.getByTestId("ultime-modifiche")).toContainText("Processo modificato");
     await expect(
       page.getByTestId("ultime-modifiche").getByRole("link", { name: "Vedi tutto nel registro" }),

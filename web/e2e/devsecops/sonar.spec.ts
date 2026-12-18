@@ -16,7 +16,7 @@ const root = resolve(import.meta.dirname, "..", "..", "..");
 const port = Number(process.env.E2E_SONAR_PORT || 8220 + (Number(process.env.E2E_PORT || 8140) - 8140));
 const server = `http://127.0.0.1:${port}`;
 const TOKEN = "squ_finto_sviluppo";
-const PATH = "/configurazione/integrazioni/sonar";
+const PATH = "/settings/integrations/sonar";
 const TITLE = "SonarQube";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
@@ -156,7 +156,7 @@ test("a 375 px non scorre in orizzontale e passa axe", async ({ page }) => {
 
 test("gate di rilascio: la regola «Qualità del codice» si aggiunge con i valori predefiniti", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/configurazione/gate");
+  await page.goto("/settings/gate");
   const bozza = page.getByRole("region", { name: "Bozza e pubblicazione" });
   await expect(bozza).toBeVisible();
   const add = page.getByRole("button", { name: "Qualità del codice", exact: true });

@@ -15,7 +15,7 @@ Per esempio, per aggiornare insieme portale e servizio di calcolo del premio pre
 
 Il percorso dipende dalla politica dell'organizzazione. Le regole iniziali indirizzano il rischio alto al CAB, le emergenze al CAB ristretto e le altre valutazioni al responsabile dell'applicazione. Un modello standard approvato vale solo alle condizioni previste. Di norma presidente o segretario registrano l'esito in seduta con quorum. L'amministratore conserva le facoltà d'ufficio e vede separatamente gli incarichi personali.
 
-Il registro comprende anche change privi di versione o finestra. Si possono condividere i collegamenti `/change/calendario?vista=registro` e `/change/calendario?vista=registro&filtro=decisioni`. Chi li apre vede i dati consentiti al proprio profilo.
+Il registro comprende anche change privi di versione o finestra. Si possono condividere i collegamenti `/change/calendar?vista=registro` e `/change/calendar?vista=registro&filtro=decisioni`. Chi li apre vede i dati consentiti al proprio profilo.
 
 ### Come leggere il calendario del CAB
 
@@ -153,7 +153,7 @@ Un software di terze parti installato su più macchine è **un'applicazione con 
 - **Le eccezioni** seguono i servizi. **Le dichiarazioni «non ci riguarda»** delle applicazioni riunite no: valgono per un'applicazione intera, e nessuno le ha valutate per le altre copie. Quelle del prodotto che resta valgono anche per i servizi arrivati. L'anteprima dice quante sono.
 - **Per tornare indietro** riassocia il servizio in Configurazione → DevSecOps: l'applicazione torna in esercizio.
 
-La pagina **Rilasci e certificazioni** (`/rilasci`) mostra i rilasci in corso, uno per change, con che cosa manca: vedi [DevSecOps: i pannelli](devsecops.md#rilasci-e-certificazioni). Da **Tutti i rilasci, con i filtri** si apre l'elenco completo dei rilasci della pipeline e di quelli pianificati, che si filtrano per change o richiesta, per ambiente e per stato: pianificato, pubblicato, rilasciato, in produzione, annullato.
+La pagina **Rilasci e certificazioni** (`/releases`) mostra i rilasci in corso, uno per change, con che cosa manca: vedi [DevSecOps: i pannelli](devsecops.md#rilasci-e-certificazioni). Da **Tutti i rilasci, con i filtri** si apre l'elenco completo dei rilasci della pipeline e di quelli pianificati, che si filtrano per change o richiesta, per ambiente e per stato: pianificato, pubblicato, rilasciato, in produzione, annullato.
 
 ## Il ruolo Release manager
 È un ruolo di sistema con tre permessi: leggere gli elementi, commentare e **Gestire i rilasci** (`release.manage`). Con questi può:

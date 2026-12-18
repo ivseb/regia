@@ -175,7 +175,7 @@ export function DiagramPicker({ previous, controlled, upload, insert, close }: P
               {!choices.length && !list.isPending && <p>{t("knowledge.diag.empty")}</p>}
               <ErrorNote error={list.error} />
             </div>
-            <a target="_blank" rel="noopener" href="/architettura/diagrammi">
+            <a target="_blank" rel="noopener" href="/architecture/diagrams">
               {t("knowledge.diag.new")}
             </a>
           </div>

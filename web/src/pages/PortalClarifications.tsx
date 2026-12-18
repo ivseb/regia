@@ -225,7 +225,7 @@ export function DocsToDo({ asks }: { asks: DocAsk[] }) {
               </span>
               {d.page_key && d.status !== "accepted" && (
                 <Link
-                  to="/portale/documenti/$key"
+                  to="/portal/documents/$key"
                   params={{ key: d.page_key }}
                   className={daScrivere(d) ? "btn btn-primary touch-44 no-underline" : "btn touch-44 no-underline"}
                   aria-label={t("portal.chiarimento.docs.openNamed", { name: d.name })}

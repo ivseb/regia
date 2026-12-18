@@ -14,13 +14,13 @@ const Gate = lazy(() => import("./GateConfig").then((m) => ({ default: m.GateCon
 const Approvers = lazy(() => import("./whoApproves/WhoApproves").then((m) => ({ default: m.WhoApproves })));
 const tools: Partial<Record<ModuleKey, Record<string, string>>> = {
   discovery: { discoverySetup: "/discovery" },
-  demand: { flow: "/processi", reviews: "/configurazione/valutazioni", bodies: "/governance", budget: "/budget" },
-  work: { board: "/tempo/team" },
-  knowledge: { docs: "/documenti", templates: "/documenti/modelli-comuni" },
-  architecture: { applications: "/architettura", map: "/architettura/mappa" },
-  grc: { frameworks: "/conformita?tab=cataloghi", risks: "/rischi" },
-  continuity: { bia: "/architettura/continuita/bia", recovery: "/architettura/continuita/test" },
-  devsecops: { connect: "/configurazione/collegamenti", prepare: "/devsecops/vulnerabilita/prepara" },
+  demand: { flow: "/processes", reviews: "/settings/assessments", bodies: "/governance", budget: "/budget" },
+  work: { board: "/time/team" },
+  knowledge: { docs: "/documents", templates: "/documents/common-templates" },
+  architecture: { applications: "/architecture", map: "/architecture/map" },
+  grc: { frameworks: "/compliance?tab=cataloghi", risks: "/risks" },
+  continuity: { bia: "/architecture/continuity/bia", recovery: "/architecture/continuity/test" },
+  devsecops: { connect: "/settings/links", prepare: "/devsecops/vulnerabilities/prepare" },
 };
 export function LaunchProcesses({ plan }: { plan: Plan }) {
   const t = useT();
@@ -60,7 +60,7 @@ export function LaunchProcesses({ plan }: { plan: Plan }) {
       <GuidedTool title={t("setupGuide.sign")} hint={t("setupGuide.signHint")}>
         <Approvers />
       </GuidedTool>
-      <a className="justify-self-start text-accent underline" href="/configurazione/import">
+      <a className="justify-self-start text-accent underline" href="/settings/import">
         {t("setupGuide.import")}
       </a>
     </div>

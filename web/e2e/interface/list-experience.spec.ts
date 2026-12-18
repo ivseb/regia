@@ -5,7 +5,7 @@ test.use({ viewport: { width: 375, height: 812 } });
 
 test("il comando di creazione resta nella testata senza coprire le righe", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   const create = page.locator("header").getByRole("button", { name: "+ Crea", exact: true });
   await expect(create).toBeInViewport();
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -17,7 +17,7 @@ test("il comando di creazione resta nella testata senza coprire le righe", async
 
 test("in Continuità la scheda è visibile, i filtri si combinano e si azzerano", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/architettura/continuita?tipo=dependency_slower");
+  await page.goto("/architecture/continuity?tipo=dependency_slower");
   const nav = page.getByTestId("area-schede");
   await expect(nav.locator("[aria-selected=true]")).toBeInViewport({ ratio: 1 });
   await page.getByRole("button", { name: "Mostra le schede precedenti" }).click();
@@ -26,13 +26,13 @@ test("in Continuità la scheda è visibile, i filtri si combinano e si azzerano"
   await expect(page).toHaveURL(/tipo=dependency_slower/);
   await page.getByRole("button", { name: "Togli i filtri" }).click();
   await expect(high).not.toBeChecked();
-  await expect(page).toHaveURL(/\/architettura\/continuita$/);
+  await expect(page).toHaveURL(/\/architecture\/continuity$/);
   await expectNoHorizontalScroll(page);
 });
 
 test("il filtro dei cicli evidenzia i problemi senza perdere l'elenco", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/test/cicli");
+  await page.goto("/test/cycles");
   const all = page.getByRole("button", { name: /^Tutti i risultati/ });
   const errors = page.getByRole("button", { name: /^Con esiti falliti o bloccati/ });
   await expect(all).toHaveAttribute("aria-pressed", "true");
@@ -47,13 +47,13 @@ test("il filtro dei cicli evidenzia i problemi senza perdere l'elenco", async ({
 
 test("tra telefono e desktop lo scorrimento resta dentro le tabelle e le schede", async ({ page }) => {
   await login(page, "admin");
-  for (const path of ["/richieste", "/conformita", "/budget", "/finanza"]) {
+  for (const path of ["/requests", "/compliance", "/budget", "/finance"]) {
     await page.setViewportSize({ width: 768, height: 900 });
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
     await reteFerma(page);
     await expectNoHorizontalScroll(page);
-    if (path === "/conformita") {
+    if (path === "/compliance") {
       const rail = page.locator("main .ux-rail").first();
       await rail.getByRole("button", { name: "Mostra le schede successive" }).click();
       await expect(rail.getByRole("button", { name: "Mostra le schede precedenti" })).toBeEnabled();

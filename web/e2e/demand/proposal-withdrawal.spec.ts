@@ -25,7 +25,7 @@ test("richiedente: in Inviata ritira con conferma, e può riprenderla con confer
   const { key } = await newRequest(ric.req, uniq("Badge ospiti"));
   await ric.req.dispose();
   await login(page, "richiedente");
-  await page.goto(`/portale/richieste/${key}`);
+  await page.goto(`/portal/requests/${key}`);
   await page.getByTestId("ritiro-apri").click();
   const form = page.getByRole("form", { name: "Ritirare la richiesta" });
   await expect(form).toContainText("la devi inviare di nuovo a mano");
@@ -52,7 +52,7 @@ test("richiedente: dalla presa in carico chiede di chiuderla, il demand manager 
   await advance(dm.req, id, "Triage");
 
   await login(page, "richiedente");
-  await page.goto(`/portale/richieste/${key}`);
+  await page.goto(`/portal/requests/${key}`);
   await page.getByTestId("ritiro-apri").click();
   const form = page.getByRole("form", { name: "Chiedere di chiudere la richiesta" });
   await expect(form).toContainText("non puoi ritirarla da solo");
@@ -65,7 +65,7 @@ test("richiedente: dalla presa in carico chiede di chiuderla, il demand manager 
   await page.context().clearCookies();
 
   await login(page, "dm");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   const voce = page.getByTestId("dafare-close_asked").filter({ hasText: key }).locator("xpath=ancestor::li");
   await expect(voce).toContainText("Lo ha già fatto un altro reparto.");
@@ -119,7 +119,7 @@ test("comitato: la richiesta si propone, il segretario la aggiunge alla seduta c
 
   // Il segretario (qui l'amministratore) la trova in «Da fare» e la aggiunge.
   await login(page, "admin");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   const voce = page.getByTestId("dafare-meeting_proposal").filter({ hasText: key }).locator("xpath=ancestor::li");
   await expect(voce).toContainText("Approvare il budget di 90.000 euro.");
@@ -127,7 +127,7 @@ test("comitato: la richiesta si propone, il segretario la aggiunge alla seduta c
   await expect(page.getByTestId("dafare-fatto")).toContainText(key);
 
   // Il punto in seduta porta la domanda e la descrizione breve.
-  await page.goto(`/governance/sedute/${meeting.id}`);
+  await page.goto(`/governance/meetings/${meeting.id}`);
   await expect(page.getByTestId("punto-domanda")).toContainText("Approvare il budget di 90.000 euro.");
   await expect(page.getByTestId("punto-sintesi")).toContainText("Richiesta creata dai test end-to-end.");
   await expectNoHorizontalScroll(page);
@@ -144,7 +144,7 @@ test("telefono: la richiesta nel portale con «Non mi serve più» entra in 375 
   await ric.req.dispose();
   await page.setViewportSize({ width: 375, height: 800 });
   await login(page, "richiedente");
-  await page.goto(`/portale/richieste/${key}`);
+  await page.goto(`/portal/requests/${key}`);
   // chi è in più organizzazioni ha il selettore nella testata del portale, su una riga.
   const org = page.getByRole("banner").getByRole("combobox", { name: "Organizzazione" });
   await expect(org).toBeVisible();

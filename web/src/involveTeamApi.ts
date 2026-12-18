@@ -32,6 +32,6 @@ export type CoinvolgiResult = {
 };
 
 export const coinvolgiApi = {
-  preview: (i: CoinvolgiInput) => call<CoinvolgiResult>("POST", "/coinvolgi/anteprima", i),
-  apply: (i: CoinvolgiInput) => call<CoinvolgiResult>("POST", "/coinvolgi", i),
+  preview: (i: CoinvolgiInput) => call<CoinvolgiResult>("POST", "/involve/preview", i),
+  apply: (i: CoinvolgiInput) => call<CoinvolgiResult>("POST", "/involve", i),
 };

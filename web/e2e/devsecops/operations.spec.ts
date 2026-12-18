@@ -107,7 +107,7 @@ test("operazioni: credenziale assente, approvazione del file, avvio, cronologia 
 
   // --- Nel dettaglio della vulnerabilità il pulsante è spento e dice perché.
   await login(page, "admin");
-  await page.goto(`/devsecops/vulnerabilita?q=${cve}`);
+  await page.goto(`/devsecops/vulnerabilities?q=${cve}`);
   const voce = page.locator("li").filter({ has: page.getByRole("button", { name: new RegExp(cve) }) });
   await voce.getByRole("button", { name: new RegExp(cve) }).click();
   const avvia = voce.getByTestId("operazione-prepare_fix");
@@ -115,7 +115,7 @@ test("operazioni: credenziale assente, approvazione del file, avvio, cronologia 
   await expect(avvia).toContainText("Regia qui può solo leggere: manca la credenziale per avviare.");
 
   // --- Configurazione → Vulnerabilità → Azioni consentite: credenziale, verifica, approvazione.
-  await page.goto("/configurazione/vulnerabilita?scheda=azioni");
+  await page.goto("/settings/vulnerabilities?scheda=azioni");
   const sezione = page.getByTestId("azioni-consentite");
   const azione = sezione.getByTestId("azione-consentita").filter({ hasText: fixName });
   await expect(azione).toHaveAttribute("data-stato", "read_only");
@@ -137,7 +137,7 @@ test("operazioni: credenziale assente, approvazione del file, avvio, cronologia 
   await expect(azione).toHaveAttribute("data-stato", "ready");
 
   // --- Il pulsante si accende: la conferma spiega che non tocca la produzione, la richiesta parte.
-  await page.goto(`/devsecops/vulnerabilita?q=${cve}`);
+  await page.goto(`/devsecops/vulnerabilities?q=${cve}`);
   await voce.getByRole("button", { name: new RegExp(cve) }).click();
   await avvia.getByRole("button", { name: "Prepara la correzione" }).click();
   const dialogo = page.getByRole("dialog", { name: "Prepara la correzione" });

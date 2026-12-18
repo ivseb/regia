@@ -86,7 +86,7 @@ export function RisksPage({ tab: asked }: { tab: RiskTab }) {
                 key={t.id}
                 role="tab"
                 aria-selected={tab === t.id}
-                to="/rischi"
+                to="/risks"
                 search={{ tab: t.id === "cruscotto" || (!dashboard && t.id === "rischi") ? undefined : t.id }}
                 className={subTabClass(tab === t.id)}
               >
@@ -170,7 +170,7 @@ function DashboardTab() {
     <>
       {d.can.report_risk && (
         <div>
-          <Link to="/rischi" search={{ tab: "rischi", segnala: true }} className="btn btn-primary no-underline">
+          <Link to="/risks" search={{ tab: "rischi", segnala: true }} className="btn btn-primary no-underline">
             {tr("risks.page.segnala")}
           </Link>
         </div>
@@ -280,7 +280,7 @@ function DashboardTab() {
           <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.risks.rischi_oltre_la_soglia")}>
             <SectionTitle
               aside={
-                <Link to="/rischi" search={{ tab: "rischi", oltre: true }} className="text-[12px] text-accent">
+                <Link to="/risks" search={{ tab: "rischi", oltre: true }} className="text-[12px] text-accent">
                   {tr("governance.risks.registro")}
                 </Link>
               }
@@ -310,7 +310,7 @@ function DashboardTab() {
           <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.risks.incidenti_aperti")}>
             <SectionTitle
               aside={
-                <Link to="/rischi" search={{ tab: "incidenti" }} className="text-[12px] text-accent">
+                <Link to="/risks" search={{ tab: "incidenti" }} className="text-[12px] text-accent">
                   {tr("governance.risks.tutti")}
                 </Link>
               }
@@ -325,7 +325,7 @@ function DashboardTab() {
           <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.risks.fornitori_critici")}>
             <SectionTitle
               aside={
-                <Link to="/rischi" search={{ tab: "fornitori" }} className="text-[12px] text-accent">
+                <Link to="/risks" search={{ tab: "fornitori" }} className="text-[12px] text-accent">
                   {tr("governance.risks.fornitori", { count: d.providers })}
                 </Link>
               }
@@ -515,7 +515,7 @@ function ExpiringContracts({ items, settings }: { items: Contract[]; settings: D
 function useRisksSearch() {
   const s = useSearch({ strict: false }) as RisksSearch;
   const navigate = useNavigate();
-  const set = (p: Partial<RisksSearch>) => void navigate({ to: "/rischi", search: { ...s, ...p }, replace: true });
+  const set = (p: Partial<RisksSearch>) => void navigate({ to: "/risks", search: { ...s, ...p }, replace: true });
   return [s, set] as const;
 }
 

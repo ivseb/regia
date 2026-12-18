@@ -72,7 +72,7 @@ test("due responsabili, due titoli, stesso BR e revisioni concorrenti", async ({
 test("importazione T0 e prova annullata nella pagina di progetto", async ({ page }) => {
   await login(page, "admin");
   const name = uniq("Nuove coperture");
-  await page.goto("/progetti/nuovo");
+  await page.goto("/projects/new");
   const box = page.getByTestId("brief");
   const btn = (name: string) => box.getByRole("button", { name, exact: true });
   await btn("Apri").click();

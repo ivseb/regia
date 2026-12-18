@@ -49,7 +49,7 @@ test("piano documentale: configurazione, documento nato dai dati, completamento,
   });
 
   await login(page, "admin");
-  await page.goto("/configurazione/piano-documentale");
+  await page.goto("/settings/document-plan");
   const cfg = page.getByTestId("pianodoc-config");
   await expect(page.getByRole("heading", { name: "Piano documentale", level: 1 })).toBeVisible();
   // una riga per documento in tabella; si apre per cambiarlo, e «Serve quando» si sceglie da tendine.
@@ -130,8 +130,8 @@ test("piano documentale: configurazione, documento nato dai dati, completamento,
   // Dal documento si torna al progetto dalle briciole.
   await piano.getByRole("link", { name: `Piano di collaudo ${sfx}` }).click();
   await page.getByRole("button", { name: /Test e rilasci/ }).click();
-  await expect(page.getByRole("link", { name: cycle.name })).toHaveAttribute("href", "/test/cicli/" + cycle.id);
-  await page.goto("/documenti/" + view.items[0].page_key + "?vista=modifica");
+  await expect(page.getByRole("link", { name: cycle.name })).toHaveAttribute("href", "/test/cycles/" + cycle.id);
+  await page.goto("/documents/" + view.items[0].page_key + "?vista=modifica");
   await page.getByRole("button", { name: /Inserisci esiti di test/ }).click();
   await page.getByRole("button", { name: "Inserisci riepilogo" }).click();
   await expect(page.getByRole("group", { name: "Editor a blocchi" })).toContainText(cycle.name);
@@ -171,7 +171,7 @@ test("piano documentale: configurazione, documento nato dai dati, completamento,
   await page.emulateMedia({ media: "screen" });
 
   // Modelli di piano: se ne aggiunge uno con il cancello.
-  await page.goto("/configurazione/modelli-di-piano");
+  await page.goto("/settings/plan-templates");
   const mod = page.getByTestId("pianodoc-modelli");
   await mod.getByRole("button", { name: "Aggiungi un modello" }).click();
   const form = mod.getByRole("form", { name: "Modello di piano" });

@@ -55,10 +55,10 @@ referente_it() {
   local key; key=$(key_of "$1"); [ -z "$key" ] && return 0
   call admin PUT /api/v1/elements/$key/stakeholders/it_contact "{\"member_id\":\"$2\",\"replace\":true}" > /dev/null
 }
-set_fields "registro informazioni fornitori" "{\"canale\":[\"Email\",\"Portale\"],\"classificazione\":\"Riservata\",\"link_documento\":\"https://www.eiopa.europa.eu/digital-operational-resilience-act-dora_en\",\"piano_rilascio\":\"https://intranet.example.com/rilasci/dora\"}"
-set_fields "incidenti significativi" "{\"canale\":[\"Incontro\"],\"classificazione\":\"Riservata\",\"piano_rilascio\":\"https://intranet.example.com/rilasci/nis2\"}"
-set_fields "portale clienti" "{\"canale\":[\"Portale\",\"Telefono\"],\"piano_rilascio\":\"https://intranet.example.com/rilasci/b2b\"}"
-set_fields "firma digitale" "{\"canale\":[\"Email\"],\"link_documento\":\"https://www.agid.gov.it/it/piattaforme/firma-elettronica-qualificata\",\"piano_rilascio\":\"https://intranet.example.com/rilasci/firma\"}"
+set_fields "registro informazioni fornitori" "{\"canale\":[\"Email\",\"Portale\"],\"classificazione\":\"Riservata\",\"link_documento\":\"https://www.eiopa.europa.eu/digital-operational-resilience-act-dora_en\",\"piano_rilascio\":\"https://intranet.example.com/releases/dora\"}"
+set_fields "incidenti significativi" "{\"canale\":[\"Incontro\"],\"classificazione\":\"Riservata\",\"piano_rilascio\":\"https://intranet.example.com/releases/nis2\"}"
+set_fields "portale clienti" "{\"canale\":[\"Portale\",\"Telefono\"],\"piano_rilascio\":\"https://intranet.example.com/releases/b2b\"}"
+set_fields "firma digitale" "{\"canale\":[\"Email\"],\"link_documento\":\"https://www.agid.gov.it/it/piattaforme/firma-elettronica-qualificata\",\"piano_rilascio\":\"https://intranet.example.com/releases/firma\"}"
 golive "registro informazioni fornitori" 2027-03-31
 golive "incidenti significativi" 2026-12-20
 golive "portale clienti" 2027-06-30

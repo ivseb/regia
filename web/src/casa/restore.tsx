@@ -67,7 +67,7 @@ export function EsitoRipristino({ esito }: { esito: Esito }) {
       <p role="status" className="m-0 text-[13px]" data-testid="esito-ripristino">
         {esito.testo}{" "}
         {esito.id && (
-          <Link to="/configurazione/modifiche/$id" params={{ id: esito.id }} className="underline">
+          <Link to="/settings/proposals/$id" params={{ id: esito.id }} className="underline">
             {t("settings.ripristino.propostaLink")}
           </Link>
         )}

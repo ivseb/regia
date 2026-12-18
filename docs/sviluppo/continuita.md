@@ -134,20 +134,20 @@ type BiaView = { id, key, title, state, state_category, capability: Ref,
 - **Contratti dei fornitori:** `rto_minutes` e `rpo_minutes` si aggiungono all'input e alla vista dei contratti (`/api/v1/ict/...contracts`).
 
 ## Interfaccia
-- **Architettura → Continuità** (`/architettura/continuita`):
+- **Architettura → Continuità** (`/architecture/continuity`):
   - riepilogo, poi il «cosa manca» con le incoerenze raggruppate per gravità;
   - ogni riga ha la frase, l'azione diretta e `ProblemActions` per creare il lavoro nel team;
   - si può filtrare per capability, team e tipo.
 - **BIA:**
-  - elenco `/architettura/continuita/bia`;
+  - elenco `/architecture/continuity/bia`;
   - la BIA si apre in `/e/<chiave>` con la sezione «Impatto nel tempo»: griglia orizzonti × categorie, proposta, valori, versioni, applicazioni.
 - **Test:**
-  - piano annuale `/architettura/continuita/test?anno=`, da cui «Pianifica» crea un test dalla riga;
+  - piano annuale `/architecture/continuity/test?anno=`, da cui «Pianifica» crea un test dalla riga;
   - il test si apre in `/e/<chiave>` con la sezione «Esito».
 - **Mappa:** con l'interruttore «Continuità» ogni nodo mostra l'RTO dichiarato e il richiesto, e gli archi incoerenti diventano rossi.
 - **Blocco «Continuità»** nella sezione Architettura dell'applicazione e nella pagina della capability.
 - **Campi RTO/RPO** nel contratto del fornitore.
-- **Configurazione → Continuità** (`/configurazione/continuita`): categorie e livelli, orizzonti, soglie, tipi di test, storico delle versioni, controlli GRC iscritti al collettore `continuity.test`.
+- **Configurazione → Continuità** (`/settings/continuita`): categorie e livelli, orizzonti, soglie, tipi di test, storico delle versioni, controlli GRC iscritti al collettore `continuity.test`.
 
 ## Test e dati di esempio
 - `internal/modules/continuity/continuity_test.go`: proposta della BIA, validazione della configurazione, incoerenze sul modello in memoria;

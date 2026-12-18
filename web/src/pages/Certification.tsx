@@ -1,4 +1,4 @@
-// Certificazione del rilascio: /change/$numero/certificazione (router.tsx, certificationRoute).
+// Certificazione del rilascio: /change/$number/certification (router.tsx, certificationRoute).
 // Un documento di una pagina A4 per numero di change: versioni rilasciate, elementi, test,
 // Sonar, CVE al rilascio, decisioni del gate e approvazioni. Si legge dal vivo; «Genera»
 // congela un'istantanea numerata con impronta SHA-256 (?versione=N la mostra).
@@ -103,7 +103,7 @@ export function CertificationPage({ number, version, onVersion }: Props) {
                 <Trans
                   k="releases.certificazione.evidenzaNonMappata"
                   slots={{
-                    gate: <Link to="/configurazione/gate">{t("releases.certificazione.evidenzaNonMappataLink")}</Link>,
+                    gate: <Link to="/settings/gate">{t("releases.certificazione.evidenzaNonMappataLink")}</Link>,
                   }}
                 />
               </p>
@@ -173,7 +173,7 @@ function AmbitoProve({ c }: { c: Certification }) {
       {earlierDecision && <span>{t("testing.qa.pastGate")}</span>}
       <span className="text-muted">
         {t("testing.qa.time")}{" "}
-        <Link to="/devsecops/ambienti" search={{ tipo: "tutti" }}>
+        <Link to="/devsecops/environments" search={{ tipo: "tutti" }}>
           {t("testing.qa.checkEnv")}
         </Link>
       </span>
@@ -592,7 +592,7 @@ function ReleasesSection({ c }: { c: Certification }) {
             </td>
             <td className="py-1 pr-2 break-words">
               <Link
-                to="/rilasci/$id"
+                to="/releases/$id"
                 params={{ id: r.id }}
                 className="font-mono tabular"
                 title={t("releases.certificazione.rilasci.apri")}
@@ -612,7 +612,7 @@ function ReleasesSection({ c }: { c: Certification }) {
             <td className="py-1 pr-2 break-words">{p.service ?? p.application ?? p.space}</td>
             <td className="py-1 pr-2 break-words">
               <Link
-                to="/rilasci/$id"
+                to="/releases/$id"
                 params={{ id: p.id }}
                 className="font-mono tabular"
                 title={t("releases.certificazione.rilasci.apri")}
@@ -770,7 +770,7 @@ function NoTests() {
   return (
     <Empty>
       {t("releases.certificazione.test.vuoto")}{" "}
-      <Link to="/test/cicli" className="text-accent underline print:hidden">
+      <Link to="/test/cycles" className="text-accent underline print:hidden">
         {t("releases.certificazione.test.vaiCicli")}
       </Link>
     </Empty>
@@ -828,7 +828,7 @@ function TestsSection({ c }: { c: Certification }) {
                   </span>
                   {r.detail && <span className="block text-[0.9em] text-muted">{r.detail}</span>}
                   {r.cycle_id && (
-                    <Link to="/test/cicli/$id" params={{ id: r.cycle_id }} className="print:hidden">
+                    <Link to="/test/cycles/$id" params={{ id: r.cycle_id }} className="print:hidden">
                       {r.acceptance_status === "signed" ? t("test.acc.status.signed") + " · " : ""}
                       {r.name}
                     </Link>

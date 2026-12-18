@@ -12,7 +12,7 @@ test("identità aziendale: mappatura, SCIM e gruppo governato", async ({ page })
     parent_id: null,
   });
 
-  await page.goto("/configurazione/persone?tab=identita");
+  await page.goto("/settings/people?tab=identita");
   await expect(page.getByRole("tab", { name: "Identità aziendale" })).toHaveAttribute("aria-selected", "true");
 
   // Gruppo dell'IdP scritto a mano e mappato su quello di Regia.
@@ -50,17 +50,17 @@ test("identità aziendale: mappatura, SCIM e gruppo governato", async ({ page })
   });
   expect(g.status()).toBe(201);
 
-  await page.goto(`/configurazione/persone?tab=membri&sel=${user.id}`);
+  await page.goto(`/settings/people?tab=membri&sel=${user.id}`);
   const member = page.getByRole("row").filter({ hasText: `Persona SCIM ${tag}` });
   await expect(member.getByText("da SCIM")).toBeVisible();
 
   // Il gruppo di Regia è governato dall'IdP: niente aggiunte a mano.
-  await page.goto(`/configurazione/persone?tab=gruppi&sel=${group.id}`);
+  await page.goto(`/settings/people?tab=gruppi&sel=${group.id}`);
   await expect(page.getByText("Gruppo governato dall'IdP: l'appartenenza si cambia nell'IdP, non qui.")).toBeVisible();
   await expect(page.getByText(`Persona SCIM ${tag}`)).toBeVisible();
 
   // Revoca dall'interfaccia: il token non vale più.
-  await page.goto("/configurazione/persone?tab=identita");
+  await page.goto("/settings/people?tab=identita");
   const tok = page.getByRole("listitem").filter({ hasText: `e2e ${tag}` });
   await tok.getByRole("button", { name: "Revoca" }).click();
   await tok.getByRole("button", { name: "Conferma la revoca" }).click();

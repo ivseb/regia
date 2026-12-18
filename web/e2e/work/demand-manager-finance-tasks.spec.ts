@@ -140,7 +140,7 @@ test("finanza: il budget proposto parte dalla stima della richiesta e dopo l'inv
   await admin.req.dispose();
 
   await login(page, "finanza");
-  await page.goto(`/finanza?tab=budget&richiesta=${r.key}`);
+  await page.goto(`/finance?tab=budget&richiesta=${r.key}`);
   const form = page.getByTestId("nuovo-budget");
   await expect(form).toBeVisible();
   await expect(form.getByTestId("budget-stima")).toContainText("Stima della richiesta: 20–30 k€");
@@ -163,9 +163,9 @@ test("finanza: il budget proposto parte dalla stima della richiesta e dopo l'inv
 
 test("PMO: dal portafoglio (anche dal vecchio indirizzo) «Stato dei progetti» porta ai semafori", async ({ page }) => {
   await login(page, "pmo");
-  await page.goto("/graduatoria");
+  await page.goto("/ranking");
   await page.getByTestId("stato-progetti").click();
-  await expect(page).toHaveURL(/\/progetti#semafori$/);
+  await expect(page).toHaveURL(/\/projects#semafori$/);
   await expect(page.getByRole("tab", { name: "Semafori" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("mappa-semafori")).toBeVisible();
 });
@@ -225,7 +225,7 @@ test("richiedente: le notifiche parlano della sua richiesta e propongono solo le
   await dm.req.dispose();
 
   await login(page, "richiedente");
-  await page.goto("/notifiche");
+  await page.goto("/notifications");
   await expect(page.getByRole("heading", { name: "Le tue notifiche", level: 1 })).toBeVisible();
   await expect(page.getByText(`${key} è tornata da te`).first()).toBeVisible();
   // Preferenze: niente vulnerabilità, revisioni degli accessi o audit; «audit» non resta mai senza nome.
@@ -235,7 +235,7 @@ test("richiedente: le notifiche parlano della sua richiesta e propongono solo le
   await expect(prefs.getByText("audit", { exact: true })).toHaveCount(0);
   // «Torna alle tue richieste» porta al portale, non a «Da fare».
   await page.getByRole("link", { name: "Torna alle tue richieste" }).click();
-  await expect(page).toHaveURL(/\/portale$/);
+  await expect(page).toHaveURL(/\/portal$/);
   const ns = await call<{ items: Notif[] }>(page.request, "GET", "/api/v1/notifications");
   const back = ns.items.find((n) => n.kind === "phase" && n.element_key === key);
   expect(back?.payload.to_first).toBe(true);

@@ -1,4 +1,4 @@
-// Calendario dei change (/change/calendario): blocchi dei rilasci condivisi, vista mensile e a elenco su mobile;
+// Calendario dei change (/change/calendar): blocchi dei rilasci condivisi, vista mensile e a elenco su mobile;
 // regola «Finestra di rilascio» con i tre interruttori del change.
 import { expect, test } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, uniq } from "../fixtures";
@@ -36,7 +36,7 @@ test("calendario dei change: un blocco condiviso si aggiunge, si vede e si togli
   });
 
   await login(page, "admin");
-  await page.goto("/change/calendario");
+  await page.goto("/change/calendar");
   await expect(page.getByRole("heading", { name: "Calendario dei change", level: 1 })).toBeVisible();
   // La voce di menu porta qui, e il change sta nella griglia con il suo colore di classe.
   await expect(page.getByRole("link", { name: "Calendario dei change" }).first()).toBeVisible();
@@ -78,7 +78,7 @@ test("calendario dei change: un blocco condiviso si aggiunge, si vede e si togli
 
 test("calendario dei change: chi non configura il gate vede i blocchi ma non il modulo", async ({ page }) => {
   await login(page, "dm");
-  await page.goto("/change/calendario");
+  await page.goto("/change/calendar");
   await expect(page.getByRole("heading", { name: "Calendario dei change", level: 1 })).toBeVisible();
   await expect(page.getByText("Puoi vedere i blocchi ma non cambiarli")).toBeVisible();
   await expect(page.getByRole("button", { name: "Aggiungi il blocco" })).toHaveCount(0);
@@ -101,7 +101,7 @@ test("gate di rilascio: la regola finestra ha gli interruttori del change", asyn
     ],
   });
   await login(page, "admin");
-  await page.goto("/configurazione/gate");
+  await page.goto("/settings/gate");
   await page.getByRole("tab", { name: new RegExp(`^${env}`, "i") }).click();
   // La regola della finestra è una riga compatta: si apre per vederne i parametri.
   await page.getByTestId("gate-regola-apri-window").click();

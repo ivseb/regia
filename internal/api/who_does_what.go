@@ -17,8 +17,8 @@ import (
 // dei moduli accesi: quali ruoli la permettono e quali persone attive li hanno davvero, senza contare
 // l'amministratore (che può tutto d'ufficio, ma da cui il lavoro non deve dipendere).
 //
-//	GET /api/v1/admin/chi-fa-cosa       tutte le azioni, con ruoli, persone e vuoti (tenant.admin)
-//	GET /api/v1/chi-puo?perm=…          a chi chiedere un'azione: chi la fa, con quale ruolo, chi concede il ruolo
+//	GET /api/v1/admin/who-does-what       tutte le azioni, con ruoli, persone e vuoti (tenant.admin)
+//	GET /api/v1/who-can?perm=…          a chi chiedere un'azione: chi la fa, con quale ruolo, chi concede il ruolo
 //
 // Chi conta: membri attivi (non fornitori) con un ruolo dell'organizzazione che dà il permesso, di
 // persona o con un gruppo, e i responsabili di un'area intera (auth.AreaPermission). Un ruolo con
@@ -26,8 +26,8 @@ import (
 func (s *Server) chiFaCosaRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/admin/responsibilities", adminOnly(s.responsibilities))
 	mux.HandleFunc("POST /api/v1/admin/responsibilities", adminOnly(s.responsibilities))
-	mux.HandleFunc("GET /api/v1/admin/chi-fa-cosa", adminOnly(s.chiFaCosa))
-	mux.HandleFunc("GET /api/v1/chi-puo", can(rbac.ElementRead, s.chiPuo))
+	mux.HandleFunc("GET /api/v1/admin/who-does-what", adminOnly(s.chiFaCosa))
+	mux.HandleFunc("GET /api/v1/who-can", can(rbac.ElementRead, s.chiPuo))
 }
 
 // dutyHolder è una persona attiva con i permessi che ha di suo (senza «*»).

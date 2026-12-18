@@ -34,7 +34,7 @@ async function requestInApproval(playwright: Parameters<typeof apiAs>[0], baseUR
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
     version: el.element.version,
-    fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
+    fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
   });
   await budgetApprovato(playwright, baseURL!, key); // in Approvazione con il budget approvato
   await advance(dm.req, id, "Approvazione");
@@ -49,7 +49,7 @@ test("approvazioni: il link apre la scheda giusta, con la decisione in vista", a
 }) => {
   const { key, title } = await requestInApproval(playwright, baseURL!, "Archivio digitale delle delibere");
   await login(page, "sponsor");
-  await page.goto("/approvazioni");
+  await page.goto("/approvals");
   await page.getByRole("link", { name: title }).click();
   await expect(page).toHaveURL(new RegExp(`/e/${key}\\?scheda=approvazioni`));
   // La riga in testata, la scheda «Approvazioni» aperta e il pulsante già in vista.
@@ -71,7 +71,7 @@ test.describe("approvazione dal telefono (375 px)", () => {
   test("la decisione si raggiunge e i bersagli sono da 44 px", async ({ page, playwright, baseURL }) => {
     const { key, title } = await requestInApproval(playwright, baseURL!, "Registro dei trattamenti fornitori");
     await login(page, "sponsor");
-    await page.goto("/approvazioni");
+    await page.goto("/approvals");
     await expectNoHorizontalScroll(page);
     const link = page.getByRole("link", { name: title });
     expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
@@ -202,11 +202,11 @@ test("tempo: una sola navigazione tra Timesheet, Report e Team, con il contatore
   await req.dispose();
 
   await login(page, "admin");
-  await page.goto("/tempo/report");
+  await page.goto("/time/report");
   const nav = page.getByRole("navigation", { name: "Timesheet" });
   await expect(nav.getByRole("link")).toHaveCount(3);
   // Chi approva vede quanti timesheet aspettano, con l'etichetta.
-  await page.goto("/tempo");
+  await page.goto("/time");
   expect(pending.items.length).toBeGreaterThan(0);
   await expect(nav.getByRole("link", { name: /Timesheet/ })).toContainText(/\d+ da approvare/);
 });
@@ -232,7 +232,7 @@ test("documento controllato: il testo segue il titolo, anche sul telefono", asyn
 
   await login(page, "admin");
   await page.setViewportSize({ width: 1024, height: 768 });
-  await page.goto(`/documenti/${doc.page.key}`);
+  await page.goto(`/documents/${doc.page.key}`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   const h1 = await page.getByRole("heading", { level: 1 }).boundingBox();
   const colonna = await page.getByRole("article").boundingBox();
@@ -253,7 +253,7 @@ test("documento controllato: il testo segue il titolo, anche sul telefono", asyn
 
 test("portafoglio: dice da dove viene il budget", async ({ page }) => {
   await login(page, "pmo");
-  await page.goto("/cabina");
+  await page.goto("/control-room");
   await expect(page.getByRole("heading", { level: 1, name: "Portafoglio" })).toBeVisible();
   await apriSimula(page);
   const nota = page.locator("#cabina-origine");

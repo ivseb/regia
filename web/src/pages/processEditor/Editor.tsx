@@ -1555,7 +1555,7 @@ function TransitionPanel({
                   </span>
                   {procKey && (
                     <Link
-                      to="/processi/$key"
+                      to="/processes/$key"
                       params={{ key: procKey }}
                       search={{ vista: "chi-approva", politica: policy.id }}
                       className="touch-44 inline-flex items-center font-semibold text-accent"

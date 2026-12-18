@@ -45,7 +45,7 @@ test("elenco delle installazioni: dal menu, ricerca, esposizione, dismesse, e la
   await page.goto("/devsecops");
   await page.getByRole("navigation", { name: "DevSecOps" }).getByRole("link", { name: "Ambienti" }).click();
   await page.getByTestId("vai-installazioni").click();
-  await expect(page).toHaveURL(/\/devsecops\/ambienti\?vista=installazioni$/);
+  await expect(page).toHaveURL(/\/devsecops\/environments\?vista=installazioni$/);
   const elenco = page.getByTestId("elenco-installazioni");
   const cerca = elenco.getByRole("searchbox");
   const prod = page.getByTestId(`installazione-${svc}-prod`);

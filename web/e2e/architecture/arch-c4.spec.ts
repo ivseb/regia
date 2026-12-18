@@ -55,7 +55,7 @@ test.describe("Diagrammi C4", () => {
     page,
   }) => {
     await login(page, "admin", TENANT);
-    await page.goto("/architettura/diagrammi");
+    await page.goto("/architecture/diagrams");
     await expect(page.getByRole("heading", { name: "Genera da un'applicazione o da un asset" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Disegna a mano" })).toBeVisible();
     await expect(page.getByText("il sistema, i sistemi con cui scambia dati e chi lo usa")).toBeVisible();
@@ -70,17 +70,17 @@ test.describe("Diagrammi C4", () => {
     await expect(page.getByRole("radio", { name: /Container/ })).toBeEnabled();
     await page.getByRole("radio", { name: /Container/ }).check();
     await page.getByRole("button", { name: "Genera il diagramma" }).click();
-    await expect(page).toHaveURL(/\/architettura\/diagrammi\/[0-9a-f-]{36}$/);
+    await expect(page).toHaveURL(/\/architecture\/diagrams\/[0-9a-f-]{36}$/);
     await expect(page.getByRole("img", { name: /Diagramma C4 Container/ })).toBeVisible();
     await page.setViewportSize({ width: 350, height: 800 });
-    await page.goto("/architettura/diagrammi");
-    await expect(page.locator("table a[href*='/architettura/diagrammi/']").first()).toBeVisible();
+    await page.goto("/architecture/diagrams");
+    await expect(page.locator("table a[href*='/architecture/diagrams/']").first()).toBeVisible();
     await expectNoHorizontalScroll(page);
   });
 
   test("senza elemento non si genera; un asset disattiva il container", async ({ page }) => {
     await login(page, "admin", TENANT);
-    await page.goto("/architettura/diagrammi");
+    await page.goto("/architecture/diagrams");
     await page.getByRole("button", { name: "Genera il diagramma" }).click();
     await expect(page.getByText("Scegli un'applicazione o un asset logico dall'elenco.")).toBeVisible();
     await scegli(page.getByRole("combobox", { name: "Applicazione o asset" }), /Piattaforma vendite/, {
@@ -95,7 +95,7 @@ test.describe("Diagrammi C4", () => {
     page,
   }) => {
     await login(page, "admin", TENANT);
-    await page.goto("/architettura/diagrammi");
+    await page.goto("/architecture/diagrams");
     await scegli(page.getByRole("combobox", { name: "Applicazione o asset" }), /Applicazione sola/, { cerca: "sola" });
     await page.getByRole("radio", { name: /Container/ }).check();
     await page.getByRole("button", { name: "Genera il diagramma" }).click();
@@ -150,7 +150,7 @@ test.describe("Diagrammi C4", () => {
 
   test("componenti: i moduli stanno su più righe, mai più di tre per riga", async ({ page }) => {
     await login(page, "admin", TENANT);
-    await page.goto("/architettura/diagrammi");
+    await page.goto("/architecture/diagrams");
     await scegli(page.getByRole("combobox", { name: "Applicazione o asset" }), /Piattaforma vendite/, {
       cerca: "Piattaforma",
     });
@@ -185,7 +185,7 @@ test.describe("Diagrammi C4", () => {
 
   test("disegna a mano: nome e tipo, senza i tipi C4", async ({ page }) => {
     await login(page, "admin", TENANT);
-    await page.goto("/architettura/diagrammi");
+    await page.goto("/architecture/diagrams");
     const mano = page.getByRole("form", { name: "Disegna a mano" });
     await mano.getByRole("combobox", { name: "Tipo" }).click();
     await expect(page.getByRole("option", { name: /C4/ })).toHaveCount(0);
@@ -193,6 +193,6 @@ test.describe("Diagrammi C4", () => {
     await page.keyboard.press("Escape");
     await mano.getByLabel("Nome").fill("Flusso incassi");
     await mano.getByRole("button", { name: "Crea il diagramma" }).click();
-    await expect(page).toHaveURL(/\/architettura\/diagrammi\/[0-9a-f-]{36}$/);
+    await expect(page).toHaveURL(/\/architecture\/diagrams\/[0-9a-f-]{36}$/);
   });
 });

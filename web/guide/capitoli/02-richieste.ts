@@ -118,7 +118,7 @@ film(F, async (s) => {
   let secKey = "";
 
   // ---- Luca, dal portale
-  await s.login("richiedente", "/portale");
+  await s.login("richiedente", "/portal");
   await opening(s, F);
   await s.step(
     {
@@ -136,7 +136,7 @@ film(F, async (s) => {
     },
     async () => {
       await s.click(s.page.getByRole("link", { name: s.t("New request", "Nuova richiesta"), exact: true }).first());
-      await s.click(s.page.locator('a[href="/portale/nuova?tipo=business_request"]').first());
+      await s.click(s.page.locator('a[href="/portal/new?tipo=business_request"]').first());
       const again = s.page.getByRole("button", { name: s.t("Start a new request", "Inizia una richiesta nuova") });
       const cosa = s.page.getByRole("heading", { name: s.t("What you need", "Cosa ti serve"), level: 2 });
       await again.or(cosa).first().waitFor();
@@ -187,7 +187,7 @@ film(F, async (s) => {
         .getByRole("button", { name: s.t("Send anyway", "Invia lo stesso") })
         .click({ timeout: 1500 })
         .catch(() => undefined);
-      await s.page.waitForURL(/\/portale\/richieste\/DEM-\d+/);
+      await s.page.waitForURL(/\/portal\/requests\/DEM-\d+/);
       key = /DEM-\d+/.exec(s.page.url())![0];
     },
   );
@@ -196,7 +196,7 @@ film(F, async (s) => {
   const dm = await api("dm");
   const admin = await api("admin");
   reqId = (await call(dm, "GET", `/api/v1/elements/${key}`)).element.id;
-  await s.login("dm", "/da-fare");
+  await s.login("dm", "/todo");
   const expand = async () => {
     const more = s.page.getByRole("button", { name: /^(Mostra tutte|Show all) \(/ });
     await s.page.waitForLoadState("networkidle");
@@ -347,7 +347,7 @@ film(F, async (s) => {
   secKey = items.find((i) => i.type_name === "Security review" && i.application === "Modulo pagamenti")!.key;
   await sendReview(admin, secKey);
   const sec = await api("sicurezza");
-  await s.login("sicurezza", `/valutazioni/${secKey}`);
+  await s.login("sicurezza", `/assessments/${secKey}`);
   await s.step(
     {
       en: "Now as the security team. The questionnaire for the payments module is filled in and waiting for them.",
@@ -395,7 +395,7 @@ film(F, async (s) => {
         await sendReview(admin, it.key);
         await decideReview(await api(TEAM_USER[it.team]), it.key, "Parere dato nella guida.");
       }
-      const an = await call(dm, "GET", `/api/v1/elements/${key}/percorso`);
+      const an = await call(dm, "GET", `/api/v1/elements/${key}/path`);
       for (const im of an.impacts as { key: string }[]) {
         const d = await call(admin, "GET", `/api/v1/elements/${im.key}`);
         await go(admin, d.impact.id ?? d.element.id, "In analisi");
@@ -417,7 +417,7 @@ film(F, async (s) => {
       const el = await call(dm, "GET", `/api/v1/elements/${reqId}`);
       await call(dm, "PATCH", `/api/v1/elements/${reqId}`, {
         version: el.element.version,
-        fields: { piano_rilascio: "https://intranet.example.com/rilasci/bonifici-istantanei" },
+        fields: { piano_rilascio: "https://intranet.example.com/releases/bonifici-istantanei" },
       });
       // Budget approvato per la richiesta (nel processo di partenza serve prima dell'approvazione).
       const ov = await call(admin, "GET", "/api/v1/finance/overview");
@@ -463,7 +463,7 @@ film(F, async (s) => {
   );
 
   // ---- Marta, lo sponsor
-  await s.login("sponsor", "/da-fare");
+  await s.login("sponsor", "/todo");
   const sc = s.page.getByRole("listitem", { name: key, exact: true });
   await s.step(
     {
@@ -503,7 +503,7 @@ film(F, async (s) => {
       it: "Luca torna nel portale Business e segue il progetto dalla richiesta iniziale.",
     },
     async () => {
-      await s.login("richiedente", `/portale/richieste/${key}`);
+      await s.login("richiedente", `/portal/requests/${key}`);
       const project = s.page.getByTestId("portale-progetto");
       await mid(project);
       await s.spot(project);

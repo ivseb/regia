@@ -10,13 +10,13 @@ type Def = { to?: string; search?: Record<string, string>; perm?: string };
 
 /** I tipi che hanno uno stato vuoto, e dove porta il pulsante. */
 const DEFS: Record<string, Def> = {
-  business_request: { to: "/richieste/nuova", perm: "element.write" },
-  risk: { to: "/rischi", search: { tab: "rischi" }, perm: "element.write" },
-  incident: { to: "/rischi", search: { tab: "incidenti" } },
-  control: { to: "/conformita", search: { tab: "controlli" } },
-  page: { to: "/documenti" },
-  application: { to: "/architettura", search: { tab: "applicazioni" } },
-  logical_asset: { to: "/architettura", search: { tab: "asset" } },
+  business_request: { to: "/requests/new", perm: "element.write" },
+  risk: { to: "/risks", search: { tab: "rischi" }, perm: "element.write" },
+  incident: { to: "/risks", search: { tab: "incidenti" } },
+  control: { to: "/compliance", search: { tab: "controlli" } },
+  page: { to: "/documents" },
+  application: { to: "/architecture", search: { tab: "applicazioni" } },
+  logical_asset: { to: "/architecture", search: { tab: "asset" } },
   impact: {},
 };
 
@@ -44,7 +44,7 @@ export function EmptyList({ typeKey }: { typeKey: string }) {
             )}
             {admin && (
               <Link
-                to="/configurazione/avvio"
+                to="/settings/setup"
                 search={{ tab: "modelli" }}
                 className="touch-44 inline-flex items-center text-accent underline"
               >

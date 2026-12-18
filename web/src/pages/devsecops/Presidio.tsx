@@ -246,8 +246,8 @@ export function PipelineList({ application = "" }: { application?: string }) {
             <div className="min-w-0">
               {state(s.status)}
               <h3 className="m-0 mt-1 text-[17px]">
-                {!application && s.ref && pathVisible(me, "/devsecops/applicazioni/" + s.ref) ? (
-                  <Link to="/devsecops/applicazioni/$key" params={{ key: s.ref }}>
+                {!application && s.ref && pathVisible(me, "/devsecops/applications/" + s.ref) ? (
+                  <Link to="/devsecops/applications/$key" params={{ key: s.ref }}>
                     {s.name}
                   </Link>
                 ) : (
@@ -322,18 +322,16 @@ export function PipelinesPage() {
       title={tr("oversight.pipeline")}
       testid="pannello-pipeline"
       actions={
-        <Link className="btn" to="/devsecops/metriche">
+        <Link className="btn" to="/devsecops/metrics">
           {tr("oversight.metric")}
         </Link>
       }
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <span className="text-muted">{tr("oversight.passedHelp")}</span>
-        {pathVisible(me, "/configurazione/collegamenti") && (
-          <Link to="/configurazione/collegamenti">{tr("oversight.guide")}</Link>
-        )}
+        {pathVisible(me, "/settings/links") && <Link to="/settings/links">{tr("oversight.guide")}</Link>}
         {me?.active_tenant?.permissions.some((x) => x === "*" || x === "tenant.admin" || x === "devsecops.admin") && (
-          <Link to="/configurazione/devsecops/politica" search={{ tab: "aderenza" }}>
+          <Link to="/settings/devsecops/policy" search={{ tab: "aderenza" }}>
             {tr("oversight.policy")}
           </Link>
         )}
@@ -366,7 +364,7 @@ export function Priorita({ mine }: { mine: boolean }) {
         </span>
       </Link>
       {canVuln && (
-        <Link to="/devsecops/vulnerabilita" className={style}>
+        <Link to="/devsecops/vulnerabilities" className={style}>
           <strong>{tr("oversight.open")}</strong>
           <b className="text-[24px] tabular">{v.data?.open ?? "—"}</b>
           <span className="text-muted">
@@ -399,7 +397,7 @@ export function DependencyPath({ application, canVuln }: { application: string; 
           </button>
         )}
         {canVuln && (
-          <Link to="/devsecops/vulnerabilita" search={{ app: application }}>
+          <Link to="/devsecops/vulnerabilities" search={{ app: application }}>
             {tr("oversight.appRisk")} · {risk.data?.installs ? risk.data.open : "—"}
           </Link>
         )}
@@ -408,8 +406,8 @@ export function DependencyPath({ application, canVuln }: { application: string; 
             {tr("oversight.gate")}
           </Link>
         )}
-        {pathVisible(me, "/devsecops/metriche") && (
-          <Link to="/devsecops/metriche" search={{ ambito: "application", soggetto: application }}>
+        {pathVisible(me, "/devsecops/metrics") && (
+          <Link to="/devsecops/metrics" search={{ ambito: "application", soggetto: application }}>
             {tr("oversight.metric")}
           </Link>
         )}

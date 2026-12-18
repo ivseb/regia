@@ -28,7 +28,7 @@ func init() {
 // ConfigChangeLink è il percorso dell'interfaccia che apre la notifica (per le email).
 func ConfigChangeLink(payload map[string]any) string {
 	if id, _ := payload["proposal_id"].(string); id != "" {
-		return "/configurazione/modifiche/" + id
+		return "/settings/proposals/" + id
 	}
-	return "/configurazione/modifiche"
+	return "/settings/proposals"
 }

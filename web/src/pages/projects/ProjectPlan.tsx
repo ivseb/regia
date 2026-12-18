@@ -97,7 +97,7 @@ export function ProjectPlanPage({ projectKey }: { projectKey: string }) {
   );
 }
 
-/** Rotta /progetti/$key/piano: il piano a tutta pagina. */
+/** Rotta /projects/$key/plan: il piano a tutta pagina. */
 export function ProjectPlanRoute() {
   const { key } = useParams({ strict: false }) as { key: string };
   return <ProjectPlanPage key={key} projectKey={key} />;

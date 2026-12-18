@@ -85,7 +85,7 @@ test("Cancello: si chiede, dice chi decide e spegnendolo l'approvazione si annul
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
     version: el.element.version,
-    fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
+    fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
   });
   await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, {
     estimate_low_cents: 1_000_000,
@@ -155,7 +155,7 @@ test("Esc chiude la fase dal Gantt e dal pannello, ripristina il focus e scarta 
     title: uniq("Tastiera"),
     template: "mixed",
   });
-  await page.goto(`/progetti/${p.key}/piano`);
+  await page.goto(`/projects/${p.key}/plan`);
   const panel = page.getByRole("region", { name: "Fasi e cancelli" });
   const first = panel.getByRole("button", { name: /^Modifica la fase / }).first();
   await expect(first).toBeVisible();

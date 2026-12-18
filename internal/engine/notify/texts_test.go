@@ -58,11 +58,11 @@ func TestComposeInRecipientLanguage(t *testing.T) {
 	two := []Item{one, one}
 
 	sub, body := m.compose(i18n.It, []Item{one})
-	if sub != "[Regia] Ada ti ha menzionato in REQ-7" || !strings.Contains(body, "Novità su Regia:") || !strings.Contains(body, "Tutte le notifiche: https://regia.example/notifiche") {
+	if sub != "[Regia] Ada ti ha menzionato in REQ-7" || !strings.Contains(body, "Novità su Regia:") || !strings.Contains(body, "Tutte le notifiche: https://regia.example/notifications") {
 		t.Errorf("italiano: %q\n%s", sub, body)
 	}
 	sub, body = m.compose(i18n.En, []Item{one})
-	if sub != "[Regia] Ada mentioned you in REQ-7" || !strings.Contains(body, "What's new in Regia:") || !strings.Contains(body, "All notifications: https://regia.example/notifiche") ||
+	if sub != "[Regia] Ada mentioned you in REQ-7" || !strings.Contains(body, "What's new in Regia:") || !strings.Contains(body, "All notifications: https://regia.example/notifications") ||
 		!strings.Contains(body, "You can choose which emails you get in your notification preferences.") {
 		t.Errorf("inglese: %q\n%s", sub, body)
 	}

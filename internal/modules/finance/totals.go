@@ -38,7 +38,7 @@ type Totals struct {
 	ByMonth         []MonthTotal `json:"by_month"`
 	Budgets         []BudgetRef  `json:"budgets"`
 	EVEnabled       bool         `json:"ev_enabled"`
-	// CanSeeDetails: l'attore ha finance.read (voci, tariffe, pagina /finanza).
+	// CanSeeDetails: l'attore ha finance.read (voci, tariffe, pagina /finance).
 	CanSeeDetails bool `json:"can_see_details"`
 	CanEdit       bool `json:"can_edit"`
 }

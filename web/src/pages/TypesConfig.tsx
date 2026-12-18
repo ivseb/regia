@@ -453,7 +453,7 @@ function TypeForm({ t, onClose }: { t: TypeConfig; onClose: () => void }) {
       <section className="flex flex-col gap-2">
         <SectionTitle>{tr("settings.types.collegamenti")}</SectionTitle>
         <div className="flex flex-col gap-1.5">
-          <Link to="/configurazione/campi" search={{ tipo: t.key }} className="w-fit">
+          <Link to="/settings/fields" search={{ tipo: t.key }} className="w-fit">
             {tr("settings.types.fieldsOfType", { count: t.fields })}
           </Link>
           {t.process_key ? (
@@ -462,7 +462,7 @@ function TypeForm({ t, onClose }: { t: TypeConfig; onClose: () => void }) {
                 k="settings.types.appliedProcess"
                 slots={{
                   link: (
-                    <Link to="/processi/$key" params={{ key: t.process_key }}>
+                    <Link to="/processes/$key" params={{ key: t.process_key }}>
                       {t.process_name}
                     </Link>
                   ),
@@ -473,7 +473,7 @@ function TypeForm({ t, onClose }: { t: TypeConfig; onClose: () => void }) {
             <span className="text-muted">
               <Trans
                 k="settings.types.noAppliedProcess"
-                slots={{ link: <Link to="/processi">{tr("settings.types.vaiAiProcessi")}</Link> }}
+                slots={{ link: <Link to="/processes">{tr("settings.types.vaiAiProcessi")}</Link> }}
               />
             </span>
           )}

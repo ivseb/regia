@@ -14,13 +14,13 @@ import (
 
 // Mappa d'insieme dei processi: sola lettura, per tutti.
 //
-//	GET /api/v1/mappa-processi   per ogni processo pubblicato: fasi in fila e, agganciati alle fasi,
+//	GET /api/v1/process-map   per ogni processo pubblicato: fasi in fila e, agganciati alle fasi,
 //	                              team coinvolti, valutazioni aperte da regole, approvazioni, gate e azioni.
 //
 // Legge le versioni pubblicate (process_versions.definition), i tipi di valutazione e le politiche di
 // approvazione: non scrive nulla e non porta in giro altro che nomi e condizioni.
 func (s *Server) mappaRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/mappa-processi", authed(internalOnly(s.mappaProcessi)))
+	mux.HandleFunc("GET /api/v1/process-map", authed(internalOnly(s.mappaProcessi)))
 }
 
 // mapItem è qualcosa che si aggancia a una fase della mappa.

@@ -1,6 +1,6 @@
 // Collegamento di un'app con OAuth al server MCP (docs/ai-mcp.md «Collegare con OAuth»): l'app si
 // registra da sola, apre /oauth/authorize, Regia chiede l'accesso (se manca la sessione) e poi il
-// consenso nella pagina /autorizza; con «Consenti» torna all'app con il codice, che vale i token.
+// consenso nella pagina /authorize; con «Consenti» torna all'app con il codice, che vale i token.
 // L'app compare poi in Profilo → «App collegate» e si scollega da lì. Anche a 375 px, con axe.
 // In un'organizzazione creata apposta: niente cambia per gli altri test.
 import { test, expect, type Page } from "@playwright/test";
@@ -93,7 +93,7 @@ test.describe("Collegamento con OAuth del server MCP", () => {
     const { verifier, challenge } = pkce();
     await page.goto(authorizeURL(baseURL!, challenge, "stato-1"));
     // Niente sessione: compare l'accesso normale, sulla pagina del consenso.
-    await expect(page).toHaveURL(/\/autorizza\?richiesta=/);
+    await expect(page).toHaveURL(/\/authorize\?richiesta=/);
     await page.getByLabel("Email").fill("admin@demo.test");
     await page.getByLabel("Password").fill(PASSWORD);
     await page.getByRole("button", { name: "Accedi" }).click();
@@ -158,13 +158,13 @@ test.describe("Collegamento con OAuth del server MCP", () => {
         encodeURIComponent("http://127.0.0.1:9/altro"),
       ),
     );
-    await expect(page).toHaveURL(/\/autorizza\?errore=redirect/);
+    await expect(page).toHaveURL(/\/authorize\?errore=redirect/);
     await expect(page.getByRole("alert")).toContainText("non è tra quelli che ha registrato");
     // Senza PKCE la richiesta non torna all'app: la pagina dice il motivo.
     await page.goto(
       authorizeURL(baseURL!, challenge, "stato-4").replace("code_challenge_method=S256", "code_challenge_method=plain"),
     );
-    await expect(page).toHaveURL(/\/autorizza\?errore=richiesta&motivo=pkce/);
+    await expect(page).toHaveURL(/\/authorize\?errore=richiesta&motivo=pkce/);
     await expect(page.getByRole("alert")).toContainText("PKCE");
   });
 
@@ -172,13 +172,13 @@ test.describe("Collegamento con OAuth del server MCP", () => {
     page,
   }) => {
     await login(page, "admin", TENANT);
-    await page.goto("/configurazione/ai");
+    await page.goto("/settings/ai");
     const org = page.getByTestId("mcp-oauth");
     await expect(org.getByRole("checkbox", { name: /Collegamento con OAuth acceso/ })).toBeChecked();
     await expect(org.getByTestId("app-collegata").filter({ hasText: CLIENT })).toHaveCount(1);
 
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto("/profilo");
+    await page.goto("/profile");
     const box = page.getByTestId("app-collegate");
     const row = box.getByTestId("app-collegata").filter({ hasText: CLIENT });
     await expect(row).toHaveCount(1);

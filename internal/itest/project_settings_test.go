@@ -18,7 +18,7 @@ func TestConfigProgetto(t *testing.T) {
 		"rows":     []map[string]any{{"key": "analisi", "name": "Analisi dei requisiti", "phase": "Analisi", "author_role": "business_owner", "approver_role": "sponsor"}},
 	}, http.StatusOK)
 
-	v := admin.do("GET", "/api/v1/configurazione/progetto", nil, http.StatusOK)
+	v := admin.do("GET", "/api/v1/settings/project", nil, http.StatusOK)
 	if v["default_template"] == "" || len(list(v["templates"])) < 4 {
 		t.Fatalf("modelli di piano: %v", v["templates"])
 	}
@@ -40,14 +40,14 @@ func TestConfigProgetto(t *testing.T) {
 		t.Fatalf("piano documentale: %v", docs)
 	}
 	// Chi legge soltanto vede lo stesso quadro (la pagina è di sola lettura).
-	if got := pm.do("GET", "/api/v1/configurazione/progetto", nil, http.StatusOK); len(list(got["templates"])) != len(list(v["templates"])) {
+	if got := pm.do("GET", "/api/v1/settings/project", nil, http.StatusOK); len(list(got["templates"])) != len(list(v["templates"])) {
 		t.Fatalf("il PM vede un quadro diverso: %v", got["templates"])
 	}
 
 	// Indice dei contenuti: le regole di «Chi approva», le fasi e i documenti, con chi può modificarli.
 	idx := func(who *user) map[string]map[string]any {
 		out := map[string]map[string]any{}
-		for _, it := range list(who.do("GET", "/api/v1/configurazione/contenuti", nil, http.StatusOK)["items"]) {
+		for _, it := range list(who.do("GET", "/api/v1/settings/contents", nil, http.StatusOK)["items"]) {
 			m := it.(map[string]any)
 			out[m["kind"].(string)+":"+m["name"].(string)] = m
 		}

@@ -545,7 +545,7 @@ function NoSpaces() {
           title={t("work.board.noSpace")}
           text={t("work.board.noSpaceText")}
           action={
-            <Link to="/tempo/team" className="btn no-underline">
+            <Link to="/time/team" className="btn no-underline">
               {t("work.board.goTeams")}
             </Link>
           }

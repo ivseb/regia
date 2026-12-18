@@ -8,7 +8,7 @@ test("dal rilascio al collaudo, varianti e copertura esplicita", async ({ page }
   const version = "9.81.0";
   const change = "CHG-4811";
   await page.goto(
-    `/test/cicli?stato=all&app=` + app.id + `&versione=` + version + `&change=` + change + "&tipo=accettazione",
+    `/test/cycles?stato=all&app=` + app.id + `&versione=` + version + `&change=` + change + "&tipo=accettazione",
   );
   await expect(page.getByTestId("release-test-scope")).toContainText(change);
   await page.getByRole("button", { name: "Nuovo ciclo", exact: true }).click();
@@ -18,7 +18,7 @@ test("dal rilascio al collaudo, varianti e copertura esplicita", async ({ page }
   await expect(dialog.getByText(app.name, { exact: true }).first()).toBeVisible();
 
   await page.goto(
-    "/test/cicli?stato=all&app=" + app.key + "&versione=" + version + "&change=" + change + "&tipo=accettazione",
+    "/test/cycles?stato=all&app=" + app.key + "&versione=" + version + "&change=" + change + "&tipo=accettazione",
   );
   await page.getByRole("button", { name: "Nuovo ciclo", exact: true }).click();
   await expect(dialog.getByText(app.name, { exact: true }).first()).toBeVisible();
@@ -45,7 +45,7 @@ test("dal rilascio al collaudo, varianti e copertura esplicita", async ({ page }
     ],
   });
   await page.setViewportSize({ width: 375, height: 824 });
-  await page.goto(`/test/cicli/` + cy.id);
+  await page.goto(`/test/cycles/` + cy.id);
   const items = page.getByRole("region", { name: "Casi pianificati" });
   await expect(items.getByText(/canale=(app|web), ruolo=/)).toHaveCount(4);
   await expect(page.getByText(/Perimetro da definire/).first()).toBeVisible();
@@ -59,7 +59,7 @@ test("dal rilascio al collaudo, varianti e copertura esplicita", async ({ page }
 
 test("la simulazione della soglia mostra le pratiche prima del salvataggio", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/rischi?tab=configurazione");
+  await page.goto("/risks?tab=configurazione");
   const matrix = page.getByRole("region", { name: /^Matrice / }).first();
   await matrix.getByRole("button", { name: "Modifica", exact: true }).click();
   const field = matrix.getByLabel("Soglia di attenzione");
@@ -73,7 +73,7 @@ test("la simulazione della soglia mostra le pratiche prima del salvataggio", asy
 
 test("lavorazione, versioni e decisioni conservano il contesto", async ({ page }) => {
   await login(page, "admin", "esempio");
-  await page.goto("/devsecops/vulnerabilita");
+  await page.goto("/devsecops/vulnerabilities");
   const views = page.getByTestId("viste-interventi");
   for (const name of ["Decisioni registrate", "In attesa di rilascio", "Tutti gli interventi"]) {
     const view = views.getByRole("button", { name, exact: true });

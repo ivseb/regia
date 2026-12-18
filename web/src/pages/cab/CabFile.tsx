@@ -71,14 +71,14 @@ export function CabInbox() {
         <div key={x.meeting + x.key} className="flex flex-wrap gap-2 text-sm [overflow-wrap:anywhere]">
           <Link
             className="touch-44 max-md:inline-flex max-md:items-center"
-            to="/change/cab/fascicolo/$ref"
+            to="/change/cab/dossier/$ref"
             params={{ ref: x.key }}
           >
             {x.key} · {x.title}
           </Link>
           <Link
             className="touch-44 max-md:inline-flex max-md:items-center"
-            to="/change/cab/sedute/$id"
+            to="/change/cab/meetings/$id"
             params={{ id: x.meeting }}
           >
             {x.body} · {fmtDateTime(x.at)}
@@ -90,7 +90,7 @@ export function CabInbox() {
 }
 
 export function CabFile() {
-  const { ref } = useParams({ from: "/change/cab/fascicolo/$ref" });
+  const { ref } = useParams({ from: "/change/cab/dossier/$ref" });
   const t = useT();
   return (
     <>
@@ -135,7 +135,7 @@ export function CabEvidence({
   if (q.isPending) return <Loading rows={2} />;
   if (!x || q.error) return <ErrorNote error={q.error} />;
   const c = x.change;
-  const releases = pathOn(me.data, "/rilasci");
+  const releases = pathOn(me.data, "/releases");
   const pending = c.conditions.filter((cond) => cond.status === "open");
   return (
     <section
@@ -252,7 +252,7 @@ export function CabEvidence({
             {releases && (
               <Link
                 className="touch-44 max-md:inline-flex max-md:items-center"
-                to="/rilasci/$id"
+                to="/releases/$id"
                 params={{ id: r.id }}
                 hash={r.planned ? undefined : "artifact-evidence"}
               >
@@ -266,7 +266,7 @@ export function CabEvidence({
         <div key={m.meeting}>
           <Link
             className="touch-44 max-md:inline-flex max-md:items-center"
-            to="/change/cab/sedute/$id"
+            to="/change/cab/meetings/$id"
             params={{ id: m.meeting }}
           >
             {m.body} · {fmtDateTime(m.at)}
@@ -308,7 +308,7 @@ export function CabEvidence({
         {onVersion && (
           <Link
             className="touch-44 max-md:inline-flex max-md:items-center"
-            to="/change/cab/fascicolo/$ref"
+            to="/change/cab/dossier/$ref"
             params={{ ref: c.key }}
           >
             {t("releases.desk.file")}

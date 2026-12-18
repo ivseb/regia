@@ -32,7 +32,7 @@ test("la pagina del gate si apre sulla produzione, con la vista d'insieme, le ve
     await salva(PROD, "block", 12);
 
     await login(page, "admin");
-    await page.goto("/configurazione/gate");
+    await page.goto("/settings/gate");
     // Si apre sulla produzione che blocca, non sul primo in ordine alfabetico.
     // (Se il tenant ha già una produzione con le regole che bloccano, è quella a aprirsi: in ogni caso non il collaudo che avvisa soltanto.)
     const aperta = page.getByRole("tab", { selected: true });
@@ -95,7 +95,7 @@ test("a 375 px la pagina del gate non scorre in orizzontale", async ({ page, pla
     });
     await login(page, "admin");
     await page.setViewportSize({ width: 375, height: 800 });
-    await page.goto("/configurazione/gate");
+    await page.goto("/settings/gate");
     await expect(page.getByTestId("gate-vista")).toBeVisible();
     const largo = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -135,7 +135,7 @@ test("un rilascio pianificato fermato dal gate dice «Bloccato dal gate di produ
       environment: PROD,
     });
     await login(page, "admin");
-    await page.goto(`/rilasci/${piano.plan?.id ?? piano.release.id}`);
+    await page.goto(`/releases/${piano.plan?.id ?? piano.release.id}`);
     const box = page.getByTestId("gate-bloccato");
     await expect(box).toContainText("Bloccato dal gate di produzione: perché");
     await expect(box).toContainText("Change autorizzato");

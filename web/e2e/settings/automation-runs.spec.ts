@@ -80,7 +80,7 @@ test("esecuzioni con esito e filtri, link all'elemento, impostazioni salvate", a
 }) => {
   const { slug, key } = await orgWithRuns(playwright, baseURL!);
   await login(page, "admin", slug);
-  await page.goto("/configurazione/automazioni");
+  await page.goto("/settings/automations");
   await expect(page.getByRole("heading", { name: "Automazioni", level: 1 })).toBeVisible();
 
   const runs = page.getByTestId("automazioni-esecuzioni");
@@ -109,7 +109,7 @@ test("esecuzioni con esito e filtri, link all'elemento, impostazioni salvate", a
   await expect(page).toHaveURL(new RegExp(`/e/${key}`));
 
   // Impostazioni: sospese e con il giro alle 6.
-  await page.goto("/configurazione/automazioni");
+  await page.goto("/settings/automations");
   const box = page.getByTestId("automazioni-impostazioni");
   const sw = box.getByRole("switch", { name: /Regole a tempo e periodiche accese/ });
   await expect(sw).toBeChecked();
@@ -127,15 +127,15 @@ test("esecuzioni con esito e filtri, link all'elemento, impostazioni salvate", a
 
 test("ingressi dalla configurazione, dai processi e dall'editor delle regole", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/configurazione");
+  await page.goto("/settings");
   await page.getByRole("link", { name: /Apri Automazioni/ }).click();
-  await expect(page).toHaveURL(/\/configurazione\/automazioni$/);
-  await page.goto("/processi");
+  await expect(page).toHaveURL(/\/settings\/automations$/);
+  await page.goto("/processes");
   await page.getByRole("link", { name: "Automazioni", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Automazioni", level: 1 })).toBeVisible();
   // Chi non amministra i processi non la trova nella configurazione.
   await login(page, "dev");
-  await page.goto("/configurazione");
+  await page.goto("/settings");
   await expect(page.getByRole("link", { name: /Apri Automazioni/ })).toHaveCount(0);
 });
 
@@ -147,7 +147,7 @@ test("sul telefono: nessuno scorrimento laterale e nessuna violazione axe grave"
   const { slug } = await orgWithRuns(playwright, baseURL!);
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "admin", slug);
-  await page.goto("/configurazione/automazioni");
+  await page.goto("/settings/automations");
   await expect(page.getByTestId("automazioni-esecuzione").first()).toBeVisible();
   await expectNoHorizontalScroll(page);
   expect(await axeSerious(page), "violazioni axe nella pagina delle automazioni").toEqual([]);

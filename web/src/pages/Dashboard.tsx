@@ -33,10 +33,10 @@ export function Dashboard({ filter }: { filter: DashFilter }) {
   });
   const layout = useQuery({ queryKey: ["dashboard-layout"], queryFn: reportApi.layout });
   useDropBadSearch(dash.error, !!(filter.unit || filter.driver || filter.from || filter.to), () =>
-    navigate({ to: "/cruscotto", search: {}, replace: true }),
+    navigate({ to: "/dashboard", search: {}, replace: true }),
   );
   const [editing, setEditing] = useState(false);
-  const setFilter = (f: DashFilter) => navigate({ to: "/cruscotto", search: { ...filter, ...f } });
+  const setFilter = (f: DashFilter) => navigate({ to: "/dashboard", search: { ...filter, ...f } });
   const d = dash.data;
   const panels = (layout.data?.panels ?? []).filter((p) => p.visible);
   return (
@@ -106,7 +106,7 @@ function Count({
     n.count > 0 && tone === "flag" ? "text-flag" : n.count > 0 && tone === "danger" ? "text-danger" : "text-fg";
   return (
     <Link
-      to="/richieste"
+      to="/requests"
       search={{ q: n.query }}
       title={t("work.dashboard.openList", { query: n.query })}
       aria-label={label ? t("work.dashboard.countAria", { label, count: fmtNumber(n.count) }) : undefined}
@@ -536,7 +536,7 @@ function BudgetPanel({ d }: { d: Dash }) {
   const cur = f.currency;
   const link = (q: string, v: ReactNode, label: string) => (
     <Link
-      to="/richieste"
+      to="/requests"
       search={{ q }}
       title={t("work.dashboard.openList", { query: q })}
       className="font-mono text-[24px] leading-none whitespace-nowrap font-semibold tabular text-fg no-underline hover:text-accent hover:underline"
@@ -552,7 +552,7 @@ function BudgetPanel({ d }: { d: Dash }) {
       title={t("work.dashboard.budgetCosts")}
       aside={
         f.can_see_details ? (
-          <Link to="/finanza" className="text-[12px] text-accent underline">
+          <Link to="/finance" className="text-[12px] text-accent underline">
             {t("work.dashboard.finance")}
           </Link>
         ) : undefined
@@ -724,7 +724,7 @@ function LoadPanel({ d }: { d: Dash }) {
               className="grid grid-cols-[minmax(0,1fr)_auto_52px] items-center gap-3 border-b border-hair py-1.5"
             >
               <Link
-                to="/richieste"
+                to="/requests"
                 search={{ q: t.query }}
                 className="min-w-0 break-words text-fg no-underline hover:text-accent hover:underline"
                 title={tr("work.dashboard.openImpacts", { query: t.query })}

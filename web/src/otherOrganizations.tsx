@@ -19,14 +19,14 @@ export function useDaFareAltrove(me: Me, wanted: boolean): Map<string, number> {
   const several = me.tenants.length > 1 && !!me.active_tenant && wanted;
   const q = useQuery({
     queryKey: ["da-fare-altrove", me.active_tenant?.tenant_id],
-    queryFn: () => call<DaFareAltrove>("GET", "/me/da-fare-altrove"),
+    queryFn: () => call<DaFareAltrove>("GET", "/me/todo-elsewhere"),
     enabled: several,
     staleTime: 60_000,
   });
   return new Map((q.data?.items ?? []).map((x) => [x.tenant_id, x.total]));
 }
 
-/** La chiave di un elemento in un indirizzo («/e/REQ-12», «/progetti/PRJ-3/piano»), se c'è. */
+/** La chiave di un elemento in un indirizzo («/e/REQ-12», «/projects/PRJ-3/plan»), se c'è. */
 export function chiaveNelPercorso(path: string): string | null {
   const m = /(?:^|\/)([A-Za-z][A-Za-z0-9_]*-\d+)(?:\/|$)/.exec(path);
   return m ? m[1].toUpperCase() : null;
@@ -43,7 +43,7 @@ export function AltraOrganizzazione({ me, refKey }: { me: Me; refKey?: string })
   const key = refKey ?? chiaveNelPercorso(path);
   const q = useQuery({
     queryKey: ["dove", me.active_tenant?.tenant_id, key?.toUpperCase()],
-    queryFn: () => call<Dove>("GET", `/me/dove?key=${encodeURIComponent(key!)}`),
+    queryFn: () => call<Dove>("GET", `/me/where?key=${encodeURIComponent(key!)}`),
     enabled: !!key && me.tenants.length > 1,
     staleTime: 60_000,
   });
@@ -93,7 +93,7 @@ export function ElementoOAltrove({ refKey, children }: { refKey: string; childre
   const mancante = detail.error instanceof ApiError && detail.error.status === 404;
   const dove = useQuery({
     queryKey: ["dove", me.data?.active_tenant?.tenant_id, refKey.toUpperCase()],
-    queryFn: () => call<Dove>("GET", `/me/dove?key=${encodeURIComponent(refKey)}`),
+    queryFn: () => call<Dove>("GET", `/me/where?key=${encodeURIComponent(refKey)}`),
     enabled: mancante && (me.data?.tenants.length ?? 0) > 1,
     staleTime: 60_000,
   });

@@ -144,7 +144,7 @@ function Riga({ i, manyServices, canManage }: { i: Installazione; manyServices: 
                 </span>
               )}
               {i.change && (
-                <Link to="/change/$numero/certificazione" params={{ numero: i.change }}>
+                <Link to="/change/$number/certification" params={{ number: i.change }}>
                   {tr("environments.installazioni.change", { number: i.change })}
                 </Link>
               )}
@@ -445,7 +445,7 @@ export function VersioniApplicazione({ application, manyServices }: { applicatio
             key={v.id}
             className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5 text-[13.5px]"
           >
-            <Link to="/rilasci/$id" params={{ id: v.id }} className="min-w-[90px] break-all font-mono tabular">
+            <Link to="/releases/$id" params={{ id: v.id }} className="min-w-[90px] break-all font-mono tabular">
               {v.version}
             </Link>
             {manyServices && <span className="break-all text-muted">{v.service}</span>}
@@ -459,7 +459,7 @@ export function VersioniApplicazione({ application, manyServices }: { applicatio
         ))}
       </ul>
       {list.length > 0 && (
-        <Link to="/rilasci" search={{ app: application }} className="self-start text-[12.5px]">
+        <Link to="/releases" search={{ app: application }} className="self-start text-[12.5px]">
           {tr("environments.versioni.tutte")}
         </Link>
       )}

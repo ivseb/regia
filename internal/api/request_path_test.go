@@ -69,7 +69,7 @@ func TestBuildTodoOrder(t *testing.T) {
 		Reviews:   []pcReview{{Key: "RV-1", Type: "Sicurezza", Team: "Sec", Stage: "compile", Open: true, Mine: true}, {Key: "RV-2", Team: "Arch", Open: true}},
 	}
 	td := buildTodo("DEM-1", "business_request", o)
-	if td[0].Kind != "decide" || !td[0].Mine || td[1].Kind != "compile_review" || td[1].Link != "/valutazioni/RV-1" || td[2].Kind != "wait_review" {
+	if td[0].Kind != "decide" || !td[0].Mine || td[1].Kind != "compile_review" || td[1].Link != "/assessments/RV-1" || td[2].Kind != "wait_review" {
 		t.Fatalf("ordine inatteso: %+v", td)
 	}
 	if td = buildTodo("DEM-1", "business_request", &percorsoOut{}); len(td) != 1 || td[0].Kind != "nothing" {

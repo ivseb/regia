@@ -70,7 +70,7 @@ export function TeamSetup({ embedded = false }: { embedded?: boolean }) {
             path={t("work.teamspage.path")}
             title={t("work.teamspage.title")}
             actions={
-              <Link to="/configurazione/coinvolgi" className="btn no-underline">
+              <Link to="/settings/involve" className="btn no-underline">
                 {t("settings.coinvolgi.button")}
               </Link>
             }
@@ -84,7 +84,7 @@ export function TeamSetup({ embedded = false }: { embedded?: boolean }) {
             k="work.teamspage.intro"
             slots={{
               link: (
-                <Link to="/architettura" search={{ tab: "team" }} className="text-accent underline">
+                <Link to="/architecture" search={{ tab: "team" }} className="text-accent underline">
                   {t("work.teamspage.architecture")}
                 </Link>
               ),

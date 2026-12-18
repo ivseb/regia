@@ -23,10 +23,10 @@ export function NotFound() {
           <Link to="/" className="btn btn-primary no-underline">
             {t("common.notFound.home")}
           </Link>
-          <Link to="/richieste" className="btn no-underline">
+          <Link to="/requests" className="btn no-underline">
             {t("common.notFound.requests")}
           </Link>
-          <Link to="/architettura" className="btn no-underline">
+          <Link to="/architecture" className="btn no-underline">
             {t("common.notFound.architecture")}
           </Link>
         </div>

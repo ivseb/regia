@@ -9,7 +9,7 @@ test("i collegamenti personali si possono salvare, annullare e riportare ai sugg
     const path = new URL(req.url()).pathname;
     if (path.startsWith("/api/v1/todo")) calls.push(path);
   });
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   const box = page.getByTestId("strumenti");
   const links = box.getByRole("link");
   await expect(links.first()).toBeVisible();
@@ -24,7 +24,7 @@ test("i collegamenti personali si possono salvare, annullare e riportare ai sugg
   await box.getByRole("checkbox", { name: "Progetti", exact: true }).check();
   await box.getByRole("button", { name: /Salva scelta/ }).click();
   await expect(links).toHaveCount(1);
-  await expect(links).toHaveAttribute("href", "/progetti");
+  await expect(links).toHaveAttribute("href", "/projects");
   await expectNoHorizontalScroll(page);
   await page.reload();
   await expect(links).toHaveCount(1);
@@ -32,7 +32,7 @@ test("i collegamenti personali si possono salvare, annullare e riportare ai sugg
   await checked.first().uncheck();
   await page.keyboard.press("Escape");
   await expect(edit).toBeFocused();
-  await expect(links).toHaveAttribute("href", "/progetti");
+  await expect(links).toHaveAttribute("href", "/projects");
   await edit.click();
   await box.getByRole("button", { name: "Usa i suggerimenti per ruolo" }).click();
   await expect(links).toHaveCount(original.length);
@@ -44,7 +44,7 @@ test("i collegamenti personali si possono salvare, annullare e riportare ai sugg
 test("nelle impostazioni si può saltare a un gruppo e annullare la ricerca da telefono", async ({ page }) => {
   await login(page, "admin");
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto("/configurazione");
+  await page.goto("/settings");
   await page.getByRole("combobox", { name: "Vai alla sezione" }).click();
   await page.getByRole("option", { name: /Persone e accessi/ }).click();
   const button = page.getByTestId("obiettivo-people").getByRole("heading").getByRole("button");

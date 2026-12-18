@@ -17,7 +17,7 @@ function GuideLink({ g }: { g: PcGuide }) {
     <li className="flex min-w-0 flex-wrap items-baseline gap-x-2">
       <span className="text-[11.5px] text-muted">{kind}</span>
       {g.kind === "knowledge" ? (
-        <Link to="/documenti/$key" params={{ key: g.target }} className={cls}>
+        <Link to="/documents/$key" params={{ key: g.target }} className={cls}>
           {g.title}
         </Link>
       ) : (
@@ -80,7 +80,7 @@ export function VersionNotice({ p }: { p: DependencyPath }) {
       </span>
       {n.can_migrate ? (
         <Link
-          to="/processi/$key"
+          to="/processes/$key"
           params={{ key: n.process_key }}
           hash="migrazione"
           className="w-fit text-accent no-underline hover:underline"

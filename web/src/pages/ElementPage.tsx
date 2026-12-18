@@ -1,6 +1,6 @@
 import { RelatedDiagrams } from "./ea/Proposal";
 import { PlanField } from "./Scope";
-// Pagina di dettaglio completa di un elemento (/e/CHIAVE, alias /richieste/CHIAVE), valida
+// Pagina di dettaglio completa di un elemento (/e/CHIAVE, alias /requests/CHIAVE), valida
 // per tutti i tipi. Desktop: intestazione con titolo modificabile, fase e passaggi; colonna
 // principale con descrizione e schede; colonna laterale stretta con fase, campi, persone,
 // date, collegamenti e osservatori. Telefono: una colonna, i campi in alto e le schede in una
@@ -371,7 +371,7 @@ export function ElementPage({
   refKey: string;
   tab?: TabKey;
   onTab: (t?: TabKey) => void;
-  path?: "/e/$key" | "/richieste/$key";
+  path?: "/e/$key" | "/requests/$key";
 }) {
   const t = useT();
   const tn = useTypeNames();
@@ -413,7 +413,7 @@ export function ElementPage({
       </div>
     );
   if (d.element.type === "page" && d.element.key)
-    return <Navigate to="/documenti/$key" params={{ key: d.element.key }} replace />;
+    return <Navigate to="/documents/$key" params={{ key: d.element.key }} replace />;
   // Una chiave di prima (alias: l'elemento è stato rinumerato con il prefisso del tipo, es. PRJ-7 → WP-3):
   // l'indirizzo passa alla chiave di oggi, senza una voce in più nella cronologia.
   if (d.element.key && ELEMENT_KEY.test(refKey) && refKey.toUpperCase() !== d.element.key) {
@@ -703,7 +703,7 @@ function Header({
         <span className="ux-key inline-flex flex-wrap items-center gap-1.5 text-[12px] font-semibold text-muted">
           <TypeMark type={el.type} />
           {el.type === "business_request" ? (
-            <Link to="/richieste" className="text-muted no-underline hover:text-fg">
+            <Link to="/requests" className="text-muted no-underline hover:text-fg">
               {t("shell.nav.section.demand").toLocaleLowerCase()}
             </Link>
           ) : (
@@ -1095,16 +1095,16 @@ function MoreMenu({
       ))}
       {el.type === "business_request" && (
         <>
-          <Link role="menuitem" to="/richieste" search={{ sel: el.key }}>
+          <Link role="menuitem" to="/requests" search={{ sel: el.key }}>
             {t("work.elementpage.showInList")}
           </Link>
-          <Link role="menuitem" to="/richieste/$key/piano" params={{ key: el.key }}>
+          <Link role="menuitem" to="/requests/$key/plan" params={{ key: el.key }}>
             {t("analysis.plan.tab")}
           </Link>
         </>
       )}
       {el.type === "review" && (
-        <Link role="menuitem" to="/valutazioni/$key" params={{ key: el.key }}>
+        <Link role="menuitem" to="/assessments/$key" params={{ key: el.key }}>
           {t("work.elementpage.openQuestionnaire")}
         </Link>
       )}
@@ -1506,7 +1506,7 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
             </Suspense>
           )}
           {el.type === "review" && (
-            <Link to="/valutazioni/$key" params={{ key: el.key }} className="btn btn-primary self-start no-underline">
+            <Link to="/assessments/$key" params={{ key: el.key }} className="btn btn-primary self-start no-underline">
               {t("work.elementpage.openQuestionnaire")}
             </Link>
           )}
@@ -1751,7 +1751,7 @@ function PlanPreview({ refKey }: { refKey: string }) {
     <section className="flex flex-col gap-3" aria-label={t("analysis.plan.tab")}>
       <SectionTitle
         aside={
-          <Link to="/richieste/$key/piano" params={{ key: rq.key }} className="text-[12px] text-accent underline">
+          <Link to="/requests/$key/plan" params={{ key: rq.key }} className="text-[12px] text-accent underline">
             {t("work.elementpage.openGantt")}
           </Link>
         }

@@ -2,7 +2,7 @@ import { useHistoryPage, useHistorySearch } from "../components/HistoryPages";
 // DevSecOps, fase 1 (passo 21): cosa gira in produzione per
 // un asset o un'applicazione, con quali CVE, approvato da chi e per quale richiesta.
 // - ProductionPanel: scheda «Produzione» dell'asset logico e «Servizi e rilasci» dell'applicazione;
-// - DevsecopsConfigPage: /configurazione/devsecops.
+// - DevsecopsConfigPage: /settings/devsecops.
 // I dati arrivano dalle pipeline (API di push e connettori): Regia non esegue scansioni.
 import { nomeAmbiente, serveEtichettaProduzione } from "../environments";
 import { EntitySelect, Select } from "../select";
@@ -339,7 +339,7 @@ export function ProductionPanel({ refKey }: { refKey: string }) {
       {isAsset ? (
         <div className="flex flex-wrap gap-2">
           <Link
-            to="/devsecops/cruscotto"
+            to="/devsecops/dashboard"
             search={{ asset: refKey }}
             className="btn no-underline"
             data-testid="vai-cruscotto"
@@ -348,7 +348,7 @@ export function ProductionPanel({ refKey }: { refKey: string }) {
           </Link>
           {puoPianificare && (
             <Link
-              to="/rilasci"
+              to="/releases"
               search={{ pianifica: true, asset: refKey }}
               className="btn no-underline"
               data-testid="vai-pianifica"
@@ -359,7 +359,7 @@ export function ProductionPanel({ refKey }: { refKey: string }) {
         </div>
       ) : (
         <Link
-          to="/devsecops/applicazioni/$key"
+          to="/devsecops/applications/$key"
           params={{ key: refKey }}
           className="btn self-start no-underline"
           data-testid="vai-stato"
@@ -395,7 +395,7 @@ export function ProductionPanel({ refKey }: { refKey: string }) {
       {p.can_configure && (
         <div className="flex flex-col gap-2">
           <PlannedService panel={p} />
-          <Link to="/configurazione/devsecops" className="self-start text-[12.5px]">
+          <Link to="/settings/devsecops" className="self-start text-[12.5px]">
             {tr("governance.devsecops.configurazione_devsecops")}
           </Link>
         </div>
@@ -547,7 +547,7 @@ function ServiceTr({ s, multiApp, enterprise }: { s: ServiceRow; multiApp: boole
         <td className="px-3 py-2 font-mono text-[12.5px] tabular">
           {s.prod_version ? (
             r && r.version === s.prod_version ? (
-              <Link to="/rilasci/$id" params={{ id: r.id }} title={tr("releases.apri_rilascio")}>
+              <Link to="/releases/$id" params={{ id: r.id }} title={tr("releases.apri_rilascio")}>
                 {s.prod_version}
               </Link>
             ) : (
@@ -665,7 +665,7 @@ function History({ id }: { id: string }) {
             className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 border-b border-hair py-1.5 last:border-b-0 sm:grid-cols-[110px_90px_minmax(0,1fr)_auto]"
           >
             <Link
-              to="/rilasci/$id"
+              to="/releases/$id"
               params={{ id: r.id }}
               className="font-mono tabular"
               title={tr("releases.apri_rilascio")}
@@ -872,7 +872,7 @@ function GroupReleases({ g, canSet, refKey }: { g: ChangeGroup; canSet: boolean;
           <li key={r.id} className="flex flex-wrap gap-x-2">
             <span className="font-medium">{r.service}</span>
             <Link
-              to="/rilasci/$id"
+              to="/releases/$id"
               params={{ id: r.id }}
               className="font-mono tabular"
               title={tr("releases.apri_rilascio")}
@@ -974,7 +974,7 @@ function PlannedService({ panel }: { panel: Panel }) {
 }
 
 // ---------------------------------------------------------------------
-// /configurazione/devsecops
+// /settings/devsecops
 
 export function DevsecopsConfigPage() {
   const cfg = useQuery({ queryKey: ["dso-config"], queryFn: dsoApi.config });
@@ -986,7 +986,7 @@ export function DevsecopsConfigPage() {
         <p className="m-0 max-w-3xl text-muted">
           <Trans
             k="governance.devsecops.le_pipeline_inviano_servizi_controlli_rilasci"
-            slots={{ profile: <Link to="/profilo">{tr("governance.devsecops.profilo")}</Link> }}
+            slots={{ profile: <Link to="/profile">{tr("governance.devsecops.profilo")}</Link> }}
           />
         </p>
         <ErrorNote error={cfg.error} />

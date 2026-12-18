@@ -284,7 +284,7 @@ func TestRilasciElementi(t *testing.T) {
 	// --- Certificazione del rilascio per numero di change.
 	cert := admin.do("GET", "/api/v1/devsecops/changes/chg0002/certification", nil, http.StatusOK)
 	if obj(cert["change"])["number"] != "CHG0002" || len(list(cert["releases"])) != 1 || cert["version"] != nil || cert["can_generate"] != true ||
-		cert["path"] != "/change/CHG0002/certificazione" {
+		cert["path"] != "/change/CHG0002/certification" {
 		t.Fatalf("certificazione dal vivo: %v", cert)
 	}
 	if got := keys(cert); got != s2+":new,"+b1+":fix" {

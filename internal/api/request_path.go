@@ -17,7 +17,7 @@ import (
 
 // Percorso della richiesta.
 //
-//	GET /api/v1/elements/{ref}/percorso
+//	GET /api/v1/elements/{ref}/path
 //
 // Risponde a tre domande di chi guarda una richiesta (o un impatto): dove siamo nel processo, chi è
 // coinvolto e che lavoro ne nasce, che cosa succede dopo e che cosa tocca a me. È una lettura
@@ -29,7 +29,7 @@ import (
 // qui solo codici (kind) e nomi che sono dati del tenant.
 
 func (s *Server) percorsoRichiestaRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/elements/{ref}/percorso", inTenant(s.percorso))
+	mux.HandleFunc("GET /api/v1/elements/{ref}/path", inTenant(s.percorso))
 	// «Riprendi»: chi amministra i processi abilita, dalla richiesta, il ritorno da una fase di annullamento.
 	mux.HandleFunc("POST /api/v1/elements/{ref}/resume/enable", inTenant(s.enableResume))
 	// «Correggi la fase»: chi amministra il processo o è responsabile dell'elemento lo riporta in una fase già attraversata.
@@ -172,7 +172,7 @@ type pcTodo struct {
 	Who    string `json:"who,omitempty"`
 	Tab    string `json:"tab,omitempty"` // scheda della richiesta dove si agisce
 	Count  int    `json:"count,omitempty"`
-	// Link: pagina dove si agisce, se non è una scheda ("/valutazioni/RV-3").
+	// Link: pagina dove si agisce, se non è una scheda ("/assessments/RV-3").
 	Link string `json:"link,omitempty"`
 }
 
@@ -711,7 +711,7 @@ func buildTodo(key, typ string, o *percorsoOut) []pcTodo {
 		if rv.Stage == "compile" || rv.Stage == "clarification" {
 			kind = "compile_review"
 		}
-		out = append(out, pcTodo{Kind: kind, Mine: true, Key: rv.Key, Detail: rv.Type, Who: rv.Team, Link: "/valutazioni/" + rv.Key})
+		out = append(out, pcTodo{Kind: kind, Mine: true, Key: rv.Key, Detail: rv.Type, Who: rv.Team, Link: "/assessments/" + rv.Key})
 	}
 	for _, n := range o.Next {
 		if !n.Forward || !n.Mine {

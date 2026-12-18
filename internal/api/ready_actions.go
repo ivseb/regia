@@ -24,8 +24,8 @@ import (
 // nessuna scrive in proprio nelle tabelle di configurazione. Il permesso è quello dell'oggetto
 // che si tocca (CanConfigure dentro la funzione chiamata), non un permesso fisso.
 //
-//	POST /api/v1/azioni-pronte/{nome}/anteprima   cosa succederebbe, senza scrivere niente
-//	POST /api/v1/azioni-pronte/{nome}             lo fa
+//	POST /api/v1/ready-actions/{nome}/preview   cosa succederebbe, senza scrivere niente
+//	POST /api/v1/ready-actions/{nome}             lo fa
 //
 // L'anteprima esegue lo stesso codice della conferma in una transazione che poi si annulla: non
 // può divergere da ciò che si scrive. Se l'oggetto è sensibile (quattro occhi) la scrittura finale
@@ -62,7 +62,7 @@ type azioneResult struct {
 	Sentences []string `json:"sentences"`
 	Warnings  []string `json:"warnings"`
 	// NeedsApproval: la modifica è sensibile e chi la fa non amministra: diventa una proposta che un
-	// secondo responsabile approva. Alla conferma ProposalID dà il link a /configurazione/modifiche/{id}.
+	// secondo responsabile approva. Alla conferma ProposalID dà il link a /settings/proposals/{id}.
 	NeedsApproval bool           `json:"needs_approval"`
 	ProposalID    string         `json:"proposal_id,omitempty"`
 	Applied       bool           `json:"applied"` // la conferma è stata eseguita
@@ -95,10 +95,10 @@ func (s *Server) azioniPronte() []azionePronta {
 var errAzioneDry = errors.New("anteprima")
 
 func (s *Server) azioniProntePage(mux *http.ServeMux) {
-	mux.HandleFunc("POST /api/v1/azioni-pronte/{name}/anteprima", inTenant(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	mux.HandleFunc("POST /api/v1/ready-actions/{name}/preview", inTenant(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 		s.azioneDo(w, r, p, true)
 	}))
-	mux.HandleFunc("POST /api/v1/azioni-pronte/{name}", inTenant(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	mux.HandleFunc("POST /api/v1/ready-actions/{name}", inTenant(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 		s.azioneDo(w, r, p, false)
 	}))
 }

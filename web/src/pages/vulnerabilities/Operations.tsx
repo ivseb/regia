@@ -141,7 +141,7 @@ export function SbloccaCon({ reason }: { reason: OpAvailability }) {
     case "prepara":
       return (
         <Link
-          to="/devsecops/vulnerabilita/prepara"
+          to="/devsecops/vulnerabilities/prepare"
           className="text-[12px] text-accent underline"
           data-testid="sblocca-prepara"
         >
@@ -151,7 +151,7 @@ export function SbloccaCon({ reason }: { reason: OpAvailability }) {
     case "azioni":
       return (
         <Link
-          to="/configurazione/vulnerabilita"
+          to="/settings/vulnerabilities"
           search={{ scheda: "azioni" }}
           className="text-[12px] text-accent underline"
           data-testid="sblocca-azioni"
@@ -285,7 +285,7 @@ function Collegamenti({ op }: { op: OpItem }) {
       )}
       {op.fix_code && (
         <Link
-          to="/devsecops/vulnerabilita"
+          to="/devsecops/vulnerabilities"
           search={{ vista: "correzioni", fx: op.fix_code }}
           className="font-mono font-semibold"
         >
@@ -389,7 +389,7 @@ export function AvviaOperazione({ kind, service, finding, compact }: Target & { 
       {!compact && last && (
         <span className="flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
           <Link
-            to="/devsecops/vulnerabilita"
+            to="/devsecops/vulnerabilities"
             search={{ vista: "operazioni", op: last.code }}
             className="font-mono font-semibold"
           >
@@ -464,7 +464,7 @@ function Conferma({ t, onClose, onDone }: { t: Target; onClose: () => void; onDo
           <p className="m-0 text-[12.5px]" data-testid="conferma-in-corso">
             {tr("vulnerabilities.op.conferma.in_corso", { code: a.running.code })}{" "}
             <Link
-              to="/devsecops/vulnerabilita"
+              to="/devsecops/vulnerabilities"
               search={{ vista: "operazioni", op: a.running.code }}
               className="text-accent underline"
             >
@@ -476,7 +476,7 @@ function Conferma({ t, onClose, onDone }: { t: Target; onClose: () => void; onDo
           <p className="m-0 text-[12.5px]" data-testid="conferma-ripetibile">
             {tr("vulnerabilities.op.conferma.ripetibile", { code: a.last.code })}{" "}
             <Link
-              to="/devsecops/vulnerabilita"
+              to="/devsecops/vulnerabilities"
               search={{ vista: "operazioni", op: a.last.code }}
               className="text-accent underline"
             >

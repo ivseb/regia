@@ -503,7 +503,7 @@ export function CorrezioneDellaCVE({ f }: { f: FixItem }) {
     <li className="flex flex-col gap-1.5 border-b border-hair py-2" data-testid="correzione-della-cve">
       <span className="flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
         <Link
-          to="/devsecops/vulnerabilita"
+          to="/devsecops/vulnerabilities"
           search={{ vista: "correzioni", fx: f.code }}
           className="font-mono font-semibold text-accent underline"
         >
@@ -580,7 +580,7 @@ function FixPanel({ id, onDone }: { id: string; onDone: (msg: string) => void })
                 >
                   <span className="min-w-0">
                     <Link
-                      to="/devsecops/vulnerabilita"
+                      to="/devsecops/vulnerabilities"
                       search={{ vista: "cve", cve: it.cve }}
                       className="mr-2 font-mono font-semibold"
                     >
@@ -1009,7 +1009,7 @@ export function CorrezioniDellaVulnerabilita({ fixes }: { fixes: FixItem[] }) {
       {fixes.map((f) => (
         <span key={f.id} className="flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
           <Link
-            to="/devsecops/vulnerabilita"
+            to="/devsecops/vulnerabilities"
             search={{ vista: "correzioni", fx: f.code }}
             className="font-mono font-semibold text-accent underline"
           >

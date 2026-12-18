@@ -55,7 +55,7 @@ export function ReviewConfigPage({ tab, template }: { tab: ReviewConfigTab; temp
                 className="btn no-underline"
               />
             )}
-            <Link to="/configurazione/coinvolgi" className="btn no-underline">
+            <Link to="/settings/involve" className="btn no-underline">
               {t("settings.coinvolgi.button")}
             </Link>
             <a className="btn no-underline" href={reviewsApi.exportUrl()} download="assessments.json">
@@ -73,7 +73,7 @@ export function ReviewConfigPage({ tab, template }: { tab: ReviewConfigTab; temp
           {tabs.map(([k, l]) => (
             <Link
               key={k}
-              to="/configurazione/valutazioni"
+              to="/settings/assessments"
               search={{ tab: k }}
               role="tab"
               aria-selected={tab === k}
@@ -323,7 +323,7 @@ function Types({ cfg }: { cfg: Config }) {
       <p className="m-0 max-w-3xl text-[13px] text-muted">
         <Trans
           k="settings.regole.tipiIntro"
-          slots={{ link: <Link to="/processi">{t("settings.review.processi")}</Link> }}
+          slots={{ link: <Link to="/processes">{t("settings.review.processi")}</Link> }}
         />
       </p>
       {(unlinked.length > 0 || unlinkedOnly) && (
@@ -362,7 +362,7 @@ function Types({ cfg }: { cfg: Config }) {
                     <span>{scopeLabel(t.scope)}</span>
                     <span>
                       {tr("settings.review.templateLabel")}{" "}
-                      <Link to="/configurazione/valutazioni" search={{ tab: "modelli", modello: t.template_key }}>
+                      <Link to="/settings/assessments" search={{ tab: "modelli", modello: t.template_key }}>
                         {t.template ?? t.template_key}
                       </Link>
                       {t.template_version ? ` v${t.template_version}` : tr("settings.review.nonPubblicato")}
@@ -475,7 +475,7 @@ function WhenOpens({ type, cfg }: { type: ReviewType; cfg: Config }) {
                 )}
               </span>
               <Link
-                to="/processi/$key"
+                to="/processes/$key"
                 params={{ key: x.process_key }}
                 search={{ regola: x.rule_key }}
                 className="inline-flex min-h-11 items-center self-start md:min-h-0"
@@ -518,7 +518,11 @@ function WhenOpens({ type, cfg }: { type: ReviewType; cfg: Config }) {
                 <button
                   className="btn btn-primary min-h-11 md:min-h-0"
                   onClick={() =>
-                    nav({ to: "/processi/$key", params: { key: chosen }, search: { nuova: `open_review:${type.key}` } })
+                    nav({
+                      to: "/processes/$key",
+                      params: { key: chosen },
+                      search: { nuova: `open_review:${type.key}` },
+                    })
                   }
                 >
                   {t("settings.regole.imposta")}
@@ -845,7 +849,7 @@ function Templates({ cfg, selected }: { cfg: Config; selected?: string }) {
         {cfg.templates.map((t) => (
           <li key={t.key}>
             <Link
-              to="/configurazione/valutazioni"
+              to="/settings/assessments"
               search={{ tab: "modelli", modello: t.key }}
               className={`no-underline ${t.key === current ? "font-semibold text-accent" : "text-fg hover:text-accent"}`}
             >
@@ -866,11 +870,7 @@ function Templates({ cfg, selected }: { cfg: Config; selected?: string }) {
               onChange={(e) => setNewKey(e.target.value)}
             />
             {newKey && (
-              <Link
-                to="/configurazione/valutazioni"
-                search={{ tab: "modelli", modello: newKey }}
-                className="text-[12.5px]"
-              >
+              <Link to="/settings/assessments" search={{ tab: "modelli", modello: newKey }} className="text-[12.5px]">
                 {t("settings.common.crea")}
               </Link>
             )}

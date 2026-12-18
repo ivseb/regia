@@ -163,7 +163,7 @@ function NewPage({ onDone }: { onDone: () => void }) {
     onSuccess: (v) => {
       invalidate();
       onDone();
-      navigate({ to: "/profilo/wiki/$id", params: { id: v.page.id } });
+      navigate({ to: "/profile/wiki/$id", params: { id: v.page.id } });
     },
   });
   function submit(e: FormEvent) {
@@ -219,7 +219,7 @@ function PageList({ pages }: { pages: WikiSummary[] }) {
           {pages.map((p) => (
             <li key={p.id} className="flex min-w-0 flex-col gap-0.5 border-b border-hair py-2.5">
               <Link
-                to="/profilo/wiki/$id"
+                to="/profile/wiki/$id"
                 params={{ id: p.id }}
                 className="touch-44 inline-flex min-w-0 items-center self-start font-semibold [overflow-wrap:anywhere]"
               >
@@ -267,7 +267,7 @@ function SharedList({ pages }: { pages: WikiSummary[] }) {
         {pages.map((p) => (
           <li key={p.id} className="flex flex-wrap items-baseline gap-x-3 border-b border-hair py-1.5">
             <Link
-              to="/profilo/wiki/$id"
+              to="/profile/wiki/$id"
               params={{ id: p.id }}
               className="touch-44 inline-flex items-center [overflow-wrap:anywhere]"
             >
@@ -323,7 +323,7 @@ function WikiLog({ stamp }: { stamp: string }) {
                     <span className="[overflow-wrap:anywhere]">{r.page_title}</span>
                   ) : (
                     <Link
-                      to="/profilo/wiki/$id"
+                      to="/profile/wiki/$id"
                       params={{ id: r.page_id }}
                       className="touch-44 inline-flex items-center [overflow-wrap:anywhere]"
                     >
@@ -387,7 +387,7 @@ export function WikiPageView({ id }: { id: string }) {
     mutationFn: () => wikiApi.remove(id),
     onSuccess: () => {
       refresh();
-      navigate({ to: "/profilo/wiki" });
+      navigate({ to: "/profile/wiki" });
     },
   });
   const v = view.data;
@@ -398,7 +398,7 @@ export function WikiPageView({ id }: { id: string }) {
     <>
       <PageHeader path={t("ai.wiki.path")} title={p?.title ?? t("ai.wiki.title")} />
       <div className="flex max-w-[880px] min-w-0 flex-col gap-5 px-4 pb-10 md:px-7" data-testid="wiki-pagina">
-        <Link to="/profilo/wiki" className="touch-44 inline-flex items-center self-start text-[13px]">
+        <Link to="/profile/wiki" className="touch-44 inline-flex items-center self-start text-[13px]">
           ← {t("ai.wiki.back")}
         </Link>
         <ErrorNote error={view.error} />
@@ -421,7 +421,7 @@ export function WikiPageView({ id }: { id: string }) {
                 </span>
               )}
               {p.promoted_key && (
-                <Link to="/documenti/$key" params={{ key: p.promoted_key }}>
+                <Link to="/documents/$key" params={{ key: p.promoted_key }}>
                   {t("ai.wiki.promotedBadge", { key: p.promoted_key })}
                 </Link>
               )}
@@ -746,7 +746,7 @@ function Promote({ id }: { id: string }) {
       {go.data && (
         <p className="m-0 text-[13px]" role="status">
           {t("ai.wiki.promoted")}{" "}
-          <Link to="/documenti/$key" params={{ key: go.data.key }} className="font-mono">
+          <Link to="/documents/$key" params={{ key: go.data.key }} className="font-mono">
             {go.data.key}
           </Link>
         </p>

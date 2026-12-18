@@ -74,7 +74,7 @@ export function Finance({ tab, richiesta }: { tab: FinTab; richiesta?: string })
             {TABS.map((k) => (
               <Link
                 key={k}
-                to="/finanza"
+                to="/finance"
                 search={{ tab: k === "budget" ? undefined : k, richiesta }}
                 role="tab"
                 aria-selected={tab === k}
@@ -386,7 +386,7 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
                 {feeds ? t("budget.fin.unlink") : t("budget.financeView.useForPortfolio")}
               </button>
             )}
-            <Link to="/cabina" className="text-accent underline max-md:py-2.5">
+            <Link to="/control-room" className="text-accent underline max-md:py-2.5">
               {t("shell.menu.portfolio")}
             </Link>
           </p>
@@ -399,7 +399,7 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
           <SectionTitle
             aside={
               richiesta ? (
-                <Link to="/finanza" search={{}} className="text-[12px] text-accent underline">
+                <Link to="/finance" search={{}} className="text-[12px] text-accent underline">
                   {t("budget.fin.tutteLeRichieste")}
                 </Link>
               ) : undefined

@@ -42,7 +42,7 @@ const HOLDER = "8156DEMOBANCAIT00139";
 
 test("entità del gruppo: elenco demo, nuova entità dal modulo e nel contratto del fornitore", async ({ page }) => {
   await login(page, "rischi");
-  await page.goto("/rischi?tab=entita");
+  await page.goto("/risks?tab=entita");
   await expect(page.getByRole("tab", { name: "Entità del gruppo" })).toHaveAttribute("aria-selected", "true");
   const elenco = page.getByTestId("entita-elenco");
   await expect(elenco.getByTestId(`entita-${HOLDER}`)).toContainText("Banca Demo S.p.A.");
@@ -139,7 +139,7 @@ test("a 375 px: entità del gruppo e notifiche volontarie senza scorrimento oriz
   });
   await page.setViewportSize({ width: 375, height: 800 });
   await login(page, "rischi");
-  await page.goto("/rischi?tab=entita");
+  await page.goto("/risks?tab=entita");
   await expect(page.getByTestId(`entita-${HOLDER}`)).toBeVisible();
   await page.getByRole("button", { name: "Nuova entità" }).click();
   await expect(page.getByRole("form", { name: "Nuova entità del registro" })).toBeVisible();

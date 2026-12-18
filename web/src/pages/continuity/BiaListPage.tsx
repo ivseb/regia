@@ -1,5 +1,5 @@
 import { useFilteredPages } from "../../components/Pages";
-// Elenco delle BIA (/architettura/continuita/bia): l'albero delle capability con lo stato della
+// Elenco delle BIA (/architecture/continuity/bia): l'albero delle capability con lo stato della
 // BIA, RTO e MTPD in vigore, applicazioni critiche e «Avvia la BIA» dove manca.
 import { useEffect, useRef } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -52,7 +52,7 @@ export function BiaListPage({ capability }: { capability?: string }) {
           {items.length === 0 && criticalOnly && (
             <p role="status" className="m-0 max-w-3xl border-l-2 border-warn pl-3">
               {t("work.minori.bia.senzaCapability")}{" "}
-              <Link to="/architettura/capability">{t("work.minori.bia.creaCapability")}</Link>
+              <Link to="/architecture/capability">{t("work.minori.bia.creaCapability")}</Link>
             </p>
           )}
           <div

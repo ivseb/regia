@@ -34,7 +34,7 @@ function useEnter(to: string, guide = false) {
     onSuccess: (m) => {
       qc.setQueryData(["me"], m);
       qc.resetQueries({ predicate: (q) => !(q.queryKey.length === 1 && q.queryKey[0] === "me") });
-      if (guide) navigate({ to: "/configurazione/avvio", search: { tab: "guida" } });
+      if (guide) navigate({ to: "/settings/setup", search: { tab: "guida" } });
       else navigate({ to: to as never });
     },
   });
@@ -84,7 +84,7 @@ export function OrganizationsPage() {
 function Row({ org, member }: { org: OrgRow; member: boolean }) {
   const t = useT();
   const qc = useQueryClient();
-  const enter = useEnter("/configurazione/avvio");
+  const enter = useEnter("/settings/setup");
   // Dove non è membro il superamministratore entra d'ufficio e va alla pagina iniziale, non all'avvio.
   const enterByAdmin = useEnter("/");
   const me = useMe();
@@ -337,8 +337,8 @@ function CreateForm({ onDone }: { onDone: (r: NewOrgResult) => void }) {
 
 function Done({ res, onAgain }: { res: NewOrgResult; onAgain: () => void }) {
   const t = useT();
-  const enter = useEnter("/configurazione/avvio", true);
-  const enterPeople = useEnter("/configurazione/persone");
+  const enter = useEnter("/settings/setup", true);
+  const enterPeople = useEnter("/settings/people");
   const link = res.invite?.link;
   const href = link ? (link.url ?? `${window.location.origin}${link.path}`) : "";
   return (

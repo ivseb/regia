@@ -43,11 +43,11 @@ export type ProvaHistoryRow = {
 export const PROVA_KINDS: ProvaKind[] = ["field", "type", "process", "gate", "body", "catalog"];
 
 export const provaApi = {
-  state: () => call<ProvaState>("GET", "/prova"),
-  create: (sample: boolean) => call<{ tenant_id: string; slug: string }>("POST", "/prova", { sample }),
-  recreate: () => call<{ objects: number }>("POST", "/prova/ricrea"),
-  diff: () => call<ProvaDiff>("GET", "/prova/differenze"),
+  state: () => call<ProvaState>("GET", "/sandbox"),
+  create: (sample: boolean) => call<{ tenant_id: string; slug: string }>("POST", "/sandbox", { sample }),
+  recreate: () => call<{ objects: number }>("POST", "/sandbox/recreate"),
+  diff: () => call<ProvaDiff>("GET", "/sandbox/diff"),
   promote: (items: { kind: ProvaKind; key: string }[]) =>
-    call<{ promoted: ProvaItem[] }>("POST", "/prova/promuovi", { items }),
-  history: () => call<{ items: ProvaHistoryRow[] }>("GET", "/prova/promozioni"),
+    call<{ promoted: ProvaItem[] }>("POST", "/sandbox/promote", { items }),
+  history: () => call<{ items: ProvaHistoryRow[] }>("GET", "/sandbox/promotions"),
 };

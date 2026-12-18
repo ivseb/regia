@@ -23,12 +23,12 @@ export type Coverage = {
   /** Chi guida progetti aperti (ruolo sull'oggetto); manca col modulo Progetti spento. */ project_managers?: ProjectManager[];
 };
 
-/** Chi può fare un'azione (GET /chi-puo): al massimo cinque nomi, i ruoli che la danno, chi concede il ruolo. */
+/** Chi può fare un'azione (GET /who-can): al massimo cinque nomi, i ruoli che la danno, chi concede il ruolo. */
 export type WhoCan = { perm: string; roles: string[]; holders: string[]; more: number; grantors: string[] };
 
 export const chiFaCosaApi = {
-  coverage: () => call<Coverage>("GET", "/admin/chi-fa-cosa"),
-  whoCan: (perm: string) => call<WhoCan>("GET", `/chi-puo?perm=${encodeURIComponent(perm)}`),
+  coverage: () => call<Coverage>("GET", "/admin/who-does-what"),
+  whoCan: (perm: string) => call<WhoCan>("GET", `/who-can?perm=${encodeURIComponent(perm)}`),
 };
 
 export function useCoverage(enabled = true) {

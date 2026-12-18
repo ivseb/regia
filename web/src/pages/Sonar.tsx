@@ -37,7 +37,7 @@ const TAB_LABELS: Record<SonarTab, Key> = {
   sincronizzazioni: "sonar.tab.sincronizzazioni",
 };
 const NEW = "nuovo";
-const PATH = "/configurazione/integrazioni/sonar";
+const PATH = "/settings/integrations/sonar";
 const TITLE = "SonarQube"; // i18n-ok: nome del prodotto
 
 const SYNC: Record<SyncStatus, { label: Key; tone: "ok" | "flag" | "danger" | "muted" }> = {

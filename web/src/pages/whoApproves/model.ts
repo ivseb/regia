@@ -157,10 +157,9 @@ export function stepWithoutPeopleText(p: Record<string, unknown>, say: Say): str
 /** Dove si rimedia a un passo senza nessuno: il gruppo, l'organo o la persona. */
 export function stepWithoutPeopleLink(p: Record<string, unknown>): { to: string; search?: Record<string, string> } {
   const id = String(p.id ?? "");
-  if (p.kind === "group")
-    return { to: "/configurazione/persone", search: { tab: "gruppi", ...(id ? { sel: id } : {}) } };
+  if (p.kind === "group") return { to: "/settings/people", search: { tab: "gruppi", ...(id ? { sel: id } : {}) } };
   if (p.kind === "body") return { to: "/governance" };
-  return { to: "/configurazione/persone", search: { tab: "membri", ...(id ? { sel: id } : {}) } };
+  return { to: "/settings/people", search: { tab: "membri", ...(id ? { sel: id } : {}) } };
 }
 
 /** La frase di un cambiamento dell'anteprima («Cosa cambia se pubblichi»). */

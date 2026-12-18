@@ -1,4 +1,4 @@
-// Portale del fornitore (/fornitore): l'interfaccia delle persone dei fornitori delegati
+// Portale del fornitore (/supplier): l'interfaccia delle persone dei fornitori delegati
 // (member_type «supplier», internal/api/suppliers.go). Il server lascia loro solo un elenco chiuso
 // di API (accesso, profilo, notifiche, /supplier-portal): questo guscio e le sue pagine non ne
 // chiamano altre. Niente menu interni, ricerca, contatori di «Da fare» né aggiornamenti in tempo
@@ -29,7 +29,7 @@ import { SupplierWork } from "./ExternalWork";
 const MfaSection = lazy(() => import("../Mfa").then((m) => ({ default: m.MfaSection })));
 const LanguageSection = lazy(() => import("../LanguageSettings").then((m) => ({ default: m.LanguageSection })));
 
-const BASE = "/fornitore";
+const BASE = "/supplier";
 const REFRESH = 120_000;
 
 type T = ReturnType<typeof useT>;
@@ -46,7 +46,7 @@ export function SupplierShell({ me, children }: { me: Me; children: ReactNode })
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
   // La pagina disegnata è quella delle corrispondenze caricate, non dell'indirizzo: durante il ritorno
-  // al portale l'indirizzo è già /fornitore ma la pagina interna di prima è ancora lì (e chiamerebbe
+  // al portale l'indirizzo è già /supplier ma la pagina interna di prima è ancora lì (e chiamerebbe
   // le sue API). Si mostra solo una pagina del portale.
   const shown = useRouterState({ select: (s) => s.matches[s.matches.length - 1]?.routeId ?? "" });
   const under = (p: string) => p === BASE || p.startsWith(BASE + "/");
@@ -82,8 +82,8 @@ export function SupplierShell({ me, children }: { me: Me; children: ReactNode })
   const voce = "nav-voce flex min-h-11 items-center gap-2 px-3 py-1.5 text-fg no-underline md:min-h-0 md:pl-[30px]";
   const links: { to: string; label: string; count?: number }[] = [
     { to: BASE, label: t("suppliers.portal.nav.todo") },
-    { to: `${BASE}/avvisi`, label: t("suppliers.portal.nav.notices"), count: n },
-    { to: `${BASE}/profilo`, label: t("suppliers.portal.nav.profile") },
+    { to: `${BASE}/notices`, label: t("suppliers.portal.nav.notices"), count: n },
+    { to: `${BASE}/profile`, label: t("suppliers.portal.nav.profile") },
   ];
   const account = (
     <>
@@ -104,7 +104,7 @@ export function SupplierShell({ me, children }: { me: Me; children: ReactNode })
     </>
   );
   const active = (to: string) =>
-    to === BASE ? path === BASE || path.startsWith(`${BASE}/problemi/`) : path === to || path.startsWith(to + "/");
+    to === BASE ? path === BASE || path.startsWith(`${BASE}/problems/`) : path === to || path.startsWith(to + "/");
   return (
     <div className="m-devsecops flex min-h-screen flex-col md:flex-row">
       <a href="#contenuto" className="skip-link">
@@ -372,7 +372,7 @@ function Problems({ app, appTitle }: { app?: string; appTitle?: string }) {
         {appTitle && (
           <span className="flex flex-wrap items-baseline gap-2 text-[13px]">
             <span>{t("suppliers.problems.onlyApp", { app: appTitle })}</span>
-            <Link to="/fornitore" search={{}} className="text-accent underline">
+            <Link to="/supplier" search={{}} className="text-accent underline">
               {t("suppliers.problems.all")}
             </Link>
           </span>
@@ -408,7 +408,7 @@ function ProblemRow({ v, pending, onAct }: { v: Item; pending: boolean; onAct: (
     <li className="flex flex-wrap items-start gap-x-5 gap-y-2 border-b border-hair py-3.5" data-testid="problema">
       <Due due={v.due_at} className="min-w-[150px] pt-0.5" />
       <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-0.5">
-        <Link id={id} to="/fornitore/problemi/$id" params={{ id: v.id }} className="font-bold text-fg">
+        <Link id={id} to="/supplier/problems/$id" params={{ id: v.id }} className="font-bold text-fg">
           {v.application ?? "—"} · {problemTitle(t, v)}
         </Link>
         <span className="text-[13px] text-muted">
@@ -476,7 +476,7 @@ function Applications({ apps, chosen }: { apps: PortalApp[]; chosen?: string }) 
               <tr key={a.id} className={chosen === a.key ? "bg-sel" : ""}>
                 <th scope="row" className={`${td} pl-0 text-left font-normal`}>
                   <Link
-                    to="/fornitore"
+                    to="/supplier"
                     search={{ app: a.key }}
                     className="font-semibold text-fg"
                     aria-current={chosen === a.key ? "true" : undefined}
@@ -517,7 +517,7 @@ export function FornitoreProblema({ id }: { id: string }) {
   const v = d.data;
   return (
     <div className="flex max-w-[900px] flex-col gap-6 px-4 pt-6 pb-12 md:px-7">
-      <Link to="/fornitore" className="self-start text-[13px] text-accent underline">
+      <Link to="/supplier" className="self-start text-[13px] text-accent underline">
         {t("suppliers.detail.back")}
       </Link>
       <ErrorNote error={d.error} />
@@ -623,7 +623,7 @@ export function FornitoreProblema({ id }: { id: string }) {
               <ul className="m-0 list-none p-0">
                 {v.others.map((o) => (
                   <li key={o.id} className="flex flex-wrap items-baseline gap-x-3 border-b border-hair py-2">
-                    <Link to="/fornitore/problemi/$id" params={{ id: o.id }} className="font-semibold">
+                    <Link to="/supplier/problems/$id" params={{ id: o.id }} className="font-semibold">
                       {o.application ?? "—"}
                     </Link>
                     <Due due={o.due_at} className="text-[12.5px]" />
@@ -689,7 +689,7 @@ export function FornitoreAvvisi() {
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   const open = (n: Notification) => {
     if (!n.read_at) read.mutate(n.id);
-    void navigate({ to: "/fornitore", search: n.element_key ? { app: n.element_key } : {} });
+    void navigate({ to: "/supplier", search: n.element_key ? { app: n.element_key } : {} });
   };
   return (
     <div className="flex max-w-[900px] flex-col gap-4 px-4 pt-6 pb-12 md:px-7">

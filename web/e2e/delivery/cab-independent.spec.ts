@@ -48,7 +48,7 @@ test("CAB senza Demand, stesso fascicolo nelle tre viste e piano condivisibile",
       .locator("..")
       .locator('a[href$="/' + meeting.id + '"]'),
   ).toHaveCount(0);
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await page
     .getByTestId("cab-inbox")
     .getByRole("link", { name: /Calcolo premio/ })
@@ -69,14 +69,14 @@ test("CAB senza Demand, stesso fascicolo nelle tre viste e piano condivisibile",
     change: change.number,
     planned_for: "2026-12-17",
   });
-  await page.goto("/change/cab/sedute/" + meeting.id);
+  await page.goto("/change/cab/meetings/" + meeting.id);
   await expect(page.getByTestId("cab-role")).toContainText("Presiedi la seduta");
   await page.screenshot({ path: test.info().outputPath("cab-presidente.png") });
   await expect(file).toContainText("Aggiornamenti dal riesame");
   await expect(file).toContainText(plan.version);
   await expect(file).not.toHaveAttribute("data-version", original!);
   await page.screenshot({ path: "test-results/cab-indipendente.png", fullPage: true });
-  await page.goto("/rilasci?vista=pianificazione");
+  await page.goto("/releases?vista=pianificazione");
   const search = page.getByRole("searchbox");
   await search.fill(plan.version);
   await page.getByRole("link", { name: "Contenuto e dipendenze" }).click();

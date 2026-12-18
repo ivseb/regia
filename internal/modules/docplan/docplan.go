@@ -135,7 +135,7 @@ func (s *Service) gateItems(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 	for _, d := range docs {
 		it := engine.GateItem{Key: d.PageKey, Title: d.Name, Who: d.WhoLine, Members: d.AuthorMembers}
 		if d.PageKey != "" {
-			it.Link = "/documenti/" + d.PageKey
+			it.Link = "/documents/" + d.PageKey
 		}
 		out = append(out, it)
 	}

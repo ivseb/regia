@@ -1,4 +1,4 @@
-// Pagina /monitoraggio: solo ciò che è fuori tolleranza (indicatori in attenzione o allarme, progetti con un semaforo rosso).
+// Pagina /monitoring: solo ciò che è fuori tolleranza (indicatori in attenzione o allarme, progetti con un semaforo rosso).
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { indicatoriApi, type MonitoredProject } from "../../indicatorsApi";
@@ -92,7 +92,7 @@ function Progetto({ p }: { p: MonitoredProject }) {
   return (
     <li className="flex flex-col gap-2 border border-rule p-3" data-testid="monitoraggio-progetto" data-key={p.key}>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <Link to="/progetti/$key/piano" params={{ key: p.key }} className="font-bold">
+        <Link to="/projects/$key/plan" params={{ key: p.key }} className="font-bold">
           {p.title}
         </Link>
         <span className="font-mono text-[11.5px] text-muted">{p.key}</span>

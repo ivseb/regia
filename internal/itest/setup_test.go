@@ -66,12 +66,12 @@ func TestAvvioModelloERipristino(t *testing.T) {
 	}
 
 	// Solo l'amministratore.
-	ed.do("GET", "/api/v1/avvio", nil, http.StatusForbidden)
-	ed.do("POST", "/api/v1/avvio/modelli/banca_assicurazione", nil, http.StatusForbidden)
+	ed.do("GET", "/api/v1/setup", nil, http.StatusForbidden)
+	ed.do("POST", "/api/v1/setup/models/banca_assicurazione", nil, http.StatusForbidden)
 
 	// Checklist calcolata: un tenant appena creato ha l'organizzazione già sistemata dalla creazione ma non le persone,
 	// le norme, gli organi né la prima richiesta.
-	st := adm.do("GET", "/api/v1/avvio", nil, http.StatusOK)
+	st := adm.do("GET", "/api/v1/setup", nil, http.StatusOK)
 	if st["total"].(float64) != 11 || step(st, "norme")["done"] != false || step(st, "richiesta")["done"] != false || step(st, "moduli")["done"] != false {
 		t.Fatalf("passi iniziali: %v", st)
 	}
@@ -90,19 +90,19 @@ func TestAvvioModelloERipristino(t *testing.T) {
 	}
 
 	// Modelli: il primo è disponibile, gli altri sono in arrivo.
-	ms := list(adm.do("GET", "/api/v1/avvio/modelli", nil, http.StatusOK)["items"])
+	ms := list(adm.do("GET", "/api/v1/setup/models", nil, http.StatusOK)["items"])
 	// Il terzo è «Demand snello, valutazioni nel progetto» (project_assessments_test.go), il quarto «SDLC regolato» (sdlc_regulated_test.go), il quinto «Dal demand al progetto» (model_demand_project_test.go).
 	if len(ms) != 9 || obj(ms[0])["key"] != "banca_assicurazione" || obj(ms[0])["available"] != true || obj(ms[1])["key"] != "persona_sola" ||
 		obj(ms[2])["key"] != "demand_snello" || obj(ms[2])["available"] != true || obj(ms[3])["key"] != "sdlc_regolato" || obj(ms[3])["available"] != true ||
 		obj(ms[4])["key"] != "demand_progetto" || obj(ms[4])["available"] != true || obj(ms[5])["available"] != false {
 		t.Fatalf("modelli: %v", ms)
 	}
-	adm.do("GET", "/api/v1/avvio/modelli/software_house", nil, http.StatusUnprocessableEntity)
-	adm.do("POST", "/api/v1/avvio/modelli/software_house", nil, http.StatusUnprocessableEntity)
-	adm.do("GET", "/api/v1/avvio/modelli/inesistente", nil, http.StatusNotFound)
+	adm.do("GET", "/api/v1/setup/models/software_house", nil, http.StatusUnprocessableEntity)
+	adm.do("POST", "/api/v1/setup/models/software_house", nil, http.StatusUnprocessableEntity)
+	adm.do("GET", "/api/v1/setup/models/inesistente", nil, http.StatusNotFound)
 
 	// L'anteprima dice cosa crea e non scrive niente.
-	pre := adm.do("GET", "/api/v1/avvio/modelli/banca_assicurazione", nil, http.StatusOK)
+	pre := adm.do("GET", "/api/v1/setup/models/banca_assicurazione", nil, http.StatusOK)
 	kinds := map[string]map[string]string{}
 	for _, it := range list(pre["items"]) {
 		o := obj(it)
@@ -122,20 +122,20 @@ func TestAvvioModelloERipristino(t *testing.T) {
 	if pre["applied"] != false {
 		t.Fatal("non ancora applicato")
 	}
-	ap0 := adm.do("GET", "/api/v1/avvio/applicato", nil, http.StatusOK)
+	ap0 := adm.do("GET", "/api/v1/setup/applied", nil, http.StatusOK)
 	if len(list(ap0["catalogs"])) != 0 || len(list(ap0["bodies"])) != 0 || len(list(ap0["models"])) != 0 {
 		t.Fatalf("l'anteprima ha scritto: %v", ap0)
 	}
-	if step(adm.do("GET", "/api/v1/avvio", nil, http.StatusOK), "norme")["done"] != false {
+	if step(adm.do("GET", "/api/v1/setup", nil, http.StatusOK), "norme")["done"] != false {
 		t.Fatal("l'anteprima ha scritto: le norme risultano fatte")
 	}
 
 	// Applicazione.
-	res := adm.do("POST", "/api/v1/avvio/modelli/banca_assicurazione", nil, http.StatusCreated)
+	res := adm.do("POST", "/api/v1/setup/models/banca_assicurazione", nil, http.StatusCreated)
 	if res["applied"] != true || res["new"].(float64) < 6 {
 		t.Fatalf("applicazione: %v", res)
 	}
-	ap1 := adm.do("GET", "/api/v1/avvio/applicato", nil, http.StatusOK)
+	ap1 := adm.do("GET", "/api/v1/setup/applied", nil, http.StatusOK)
 	if len(list(ap1["catalogs"])) != 2 || len(list(ap1["bodies"])) != 4 || len(list(ap1["models"])) != 1 {
 		t.Fatalf("applicato: %v", ap1)
 	}
@@ -144,7 +144,7 @@ func TestAvvioModelloERipristino(t *testing.T) {
 			t.Fatalf("catalogo non segnato da verificare: %v", c)
 		}
 	}
-	st = adm.do("GET", "/api/v1/avvio", nil, http.StatusOK)
+	st = adm.do("GET", "/api/v1/setup", nil, http.StatusOK)
 	for _, k := range []string{"moduli", "norme"} {
 		if step(st, k)["done"] != true {
 			t.Fatalf("passo %s non avanzato: %v", k, st)
@@ -157,43 +157,43 @@ func TestAvvioModelloERipristino(t *testing.T) {
 		}
 	}
 	// «Va bene così» lo rende fatto; si può togliere; un passo senza contenuti di partenza non si conferma.
-	st = adm.do("POST", "/api/v1/avvio/passi/processo/rivisto", nil, http.StatusOK)
+	st = adm.do("POST", "/api/v1/setup/steps/processo/reviewed", nil, http.StatusOK)
 	if step(st, "processo")["done"] != true || step(st, "processo")["starter"] == true {
 		t.Fatalf("passo confermato: %v", step(st, "processo"))
 	}
-	st = adm.do("DELETE", "/api/v1/avvio/passi/processo/rivisto", nil, http.StatusOK)
+	st = adm.do("DELETE", "/api/v1/setup/steps/processo/reviewed", nil, http.StatusOK)
 	if step(st, "processo")["starter"] != true {
 		t.Fatalf("conferma tolta: %v", step(st, "processo"))
 	}
-	adm.do("POST", "/api/v1/avvio/passi/norme/rivisto", nil, http.StatusUnprocessableEntity)
-	ed.do("POST", "/api/v1/avvio/passi/processo/rivisto", nil, http.StatusForbidden)
+	adm.do("POST", "/api/v1/setup/steps/norme/reviewed", nil, http.StatusUnprocessableEntity)
+	ed.do("POST", "/api/v1/setup/steps/processo/reviewed", nil, http.StatusForbidden)
 	if step(st, "richiesta")["done"] != false || st["model"] != "banca_assicurazione" {
 		t.Fatalf("stato dopo il modello: %v", st)
 	}
 	// Riapplicarlo non duplica niente.
-	again := adm.do("POST", "/api/v1/avvio/modelli/banca_assicurazione", nil, http.StatusCreated)
+	again := adm.do("POST", "/api/v1/setup/models/banca_assicurazione", nil, http.StatusCreated)
 	if again["new"].(float64) != 0 {
 		t.Fatalf("la seconda applicazione crea ancora: %v", again)
 	}
-	if n := len(list(adm.do("GET", "/api/v1/avvio/applicato", nil, http.StatusOK)["bodies"])); n != 4 {
+	if n := len(list(adm.do("GET", "/api/v1/setup/applied", nil, http.StatusOK)["bodies"])); n != 4 {
 		t.Fatalf("organi duplicati: %d", n)
 	}
 
 	// Verifica di un catalogo.
-	v := adm.do("POST", "/api/v1/avvio/applicato/cataloghi/dora/verifica", nil, http.StatusOK)
+	v := adm.do("POST", "/api/v1/setup/applied/catalogs/dora/verify", nil, http.StatusOK)
 	for _, c := range list(v["catalogs"]) {
 		o := obj(c)
 		if (o["key"] == "dora") == (o["unverified"] == true) {
 			t.Fatalf("verifica: %v", o)
 		}
 	}
-	adm.do("POST", "/api/v1/avvio/applicato/cataloghi/inesistente/verifica", nil, http.StatusNotFound)
+	adm.do("POST", "/api/v1/setup/applied/catalogs/inesistente/verify", nil, http.StatusNotFound)
 
 	// Chiusura della pagina.
-	if adm.do("POST", "/api/v1/avvio/chiudi", nil, http.StatusOK)["closed"] != true {
+	if adm.do("POST", "/api/v1/setup/close", nil, http.StatusOK)["closed"] != true {
 		t.Fatal("chiusura")
 	}
-	if adm.do("DELETE", "/api/v1/avvio/chiudi", nil, http.StatusOK)["closed"] != false {
+	if adm.do("DELETE", "/api/v1/setup/close", nil, http.StatusOK)["closed"] != false {
 		t.Fatal("riapertura")
 	}
 
@@ -211,12 +211,12 @@ func TestAvvioModelloERipristino(t *testing.T) {
 	if key == "" {
 		t.Fatalf("nessun processo di partenza della richiesta: %v", ap1["processes"])
 	}
-	pre0 := adm.do("GET", "/api/v1/avvio/applicato/processi/"+key, nil, http.StatusOK)
+	pre0 := adm.do("GET", "/api/v1/setup/applied/processes/"+key, nil, http.StatusOK)
 	if pre0["modified"] != false {
 		t.Fatalf("il processo di partenza risulta modificato: %v", pre0["modified"])
 	}
 	v0 := pre0["version"].(float64)
-	adm.do("POST", "/api/v1/avvio/applicato/processi/"+key+"/ripristina", map[string]any{"from_version": v0}, http.StatusUnprocessableEntity) // già originale
+	adm.do("POST", "/api/v1/setup/applied/processes/"+key+"/restore", map[string]any{"from_version": v0}, http.StatusUnprocessableEntity) // già originale
 	proc := adm.do("GET", "/api/v1/processes/"+key, nil, http.StatusOK)
 	def := obj(proc["current"])
 	phases := list(def["phases"])
@@ -224,21 +224,21 @@ func TestAvvioModelloERipristino(t *testing.T) {
 	adm.do("PUT", "/api/v1/processes/"+key+"/draft", map[string]any{"definition": def, "notes": "Modifica di prova"}, http.StatusOK)
 	adm.do("POST", "/api/v1/processes/"+key+"/publish", map[string]any{"notes": "Modifica di prova"}, http.StatusOK)
 
-	prev := adm.do("GET", "/api/v1/avvio/applicato/processi/"+key, nil, http.StatusOK)
+	prev := adm.do("GET", "/api/v1/setup/applied/processes/"+key, nil, http.StatusOK)
 	if prev["modified"] != true || prev["version"].(float64) != v0+1 || prev["current"] == nil || prev["original"] == nil {
 		t.Fatalf("anteprima del ripristino: %v", prev)
 	}
 	if got := obj(list(obj(prev["current"])["phases"])[0])["description"]; got != "Fase modificata dai test" {
 		t.Fatalf("la versione corrente non è quella modificata: %v", got)
 	}
-	for _, p := range list(adm.do("GET", "/api/v1/avvio/applicato", nil, http.StatusOK)["processes"]) {
+	for _, p := range list(adm.do("GET", "/api/v1/setup/applied", nil, http.StatusOK)["processes"]) {
 		if obj(p)["key"] == key && obj(p)["state"] != "modified" {
 			t.Fatalf("lo stato dovrebbe essere «modificato»: %v", p)
 		}
 	}
-	ed.do("POST", "/api/v1/avvio/applicato/processi/"+key+"/ripristina", map[string]any{"from_version": v0 + 1}, http.StatusForbidden)
-	adm.do("POST", "/api/v1/avvio/applicato/processi/"+key+"/ripristina", map[string]any{"from_version": v0}, http.StatusConflict) // anteprima superata
-	done := adm.do("POST", "/api/v1/avvio/applicato/processi/"+key+"/ripristina", map[string]any{"from_version": v0 + 1}, http.StatusOK)
+	ed.do("POST", "/api/v1/setup/applied/processes/"+key+"/restore", map[string]any{"from_version": v0 + 1}, http.StatusForbidden)
+	adm.do("POST", "/api/v1/setup/applied/processes/"+key+"/restore", map[string]any{"from_version": v0}, http.StatusConflict) // anteprima superata
+	done := adm.do("POST", "/api/v1/setup/applied/processes/"+key+"/restore", map[string]any{"from_version": v0 + 1}, http.StatusOK)
 	for _, p := range list(done["processes"]) {
 		o := obj(p)
 		if o["key"] == key && (o["state"] != "original" || o["version"].(float64) <= v0+1 || o["restored_at"] == nil) {
@@ -253,7 +253,7 @@ func TestAvvioModelloERipristino(t *testing.T) {
 		}
 		return 0
 	}
-	adm.do("POST", "/api/v1/avvio/applicato/processi/"+key+"/ripristina", map[string]any{"from_version": nowVersion(done, key)}, http.StatusUnprocessableEntity)
+	adm.do("POST", "/api/v1/setup/applied/processes/"+key+"/restore", map[string]any{"from_version": nowVersion(done, key)}, http.StatusUnprocessableEntity)
 }
 
 // Il modello applicato dalla riga di comando lascia traccia in «Cosa è applicato» come quello applicato dall'interfaccia
@@ -283,7 +283,7 @@ func TestAvvioModelloDaRigaDiComandoRegistrato(t *testing.T) {
 	}).Handler())
 	defer srv.Close()
 	adm := login(t, srv.URL, "admin@"+slug+".test", testPassword)
-	ap1 := adm.do("GET", "/api/v1/avvio/applicato", nil, http.StatusOK)
+	ap1 := adm.do("GET", "/api/v1/setup/applied", nil, http.StatusOK)
 	models, _ := ap1["models"].([]any)
 	bodies, _ := ap1["bodies"].([]any)
 	if len(models) != 1 || len(bodies) != 4 {
@@ -292,7 +292,7 @@ func TestAvvioModelloDaRigaDiComandoRegistrato(t *testing.T) {
 	if b, _ := bodies[0].(map[string]any); b["model"] != "banca_assicurazione" {
 		t.Fatalf("organo senza modello: %v", b)
 	}
-	st := adm.do("GET", "/api/v1/avvio", nil, http.StatusOK)
+	st := adm.do("GET", "/api/v1/setup", nil, http.StatusOK)
 	if st["model"] != "banca_assicurazione" {
 		t.Fatalf("stato: %v", st["model"])
 	}

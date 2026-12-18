@@ -84,7 +84,7 @@ export function DaFare() {
           </p>
         }
         actions={
-          <Link to="/notifiche" className="btn no-underline">
+          <Link to="/notifications" className="btn no-underline">
             {t("todo.activity")}
           </Link>
         }
@@ -162,7 +162,7 @@ function DaSapere({ data }: { data: Todo }) {
               <span className="font-semibold text-danger">{t("todo.unowned.critical", { count: u.critical })}</span>
             </>
           )}{" "}
-          <Link to="/devsecops/vulnerabilita" className="text-accent underline">
+          <Link to="/devsecops/vulnerabilities" className="text-accent underline">
             {t("todo.unowned.link")}
           </Link>
         </p>
@@ -171,7 +171,7 @@ function DaSapere({ data }: { data: Todo }) {
       {avvio && (
         <p className="m-0 flex flex-wrap items-baseline gap-x-3" data-testid="avvio-striscia">
           <span>{t("settings.avvio.striscia.testo", { done: avvio.done, total: avvio.total })}</span>
-          <Link to="/configurazione/avvio" className="text-accent underline max-md:py-2">
+          <Link to="/settings/setup" className="text-accent underline max-md:py-2">
             {t("settings.avvio.striscia.apri")}
           </Link>
           <button type="button" className="touch-44 text-muted underline" onClick={avvio.hide}>
@@ -229,11 +229,7 @@ function ConfigChanges({ items }: { items: Proposal[] }) {
               </div>
             }
             actions={
-              <Link
-                to="/configurazione/modifiche/$id"
-                params={{ id: p.id }}
-                className="btn touch-44 self-start no-underline"
-              >
+              <Link to="/settings/proposals/$id" params={{ id: p.id }} className="btn touch-44 self-start no-underline">
                 {t("settings.quattroOcchi.todo.open")}
               </Link>
             }
@@ -370,7 +366,7 @@ function EmptyDone({ data, work }: { data: Todo; work: number }) {
           : t("todo.empty.noMeeting")}
       </p>
       <p className="m-0 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
-        <Link to="/notifiche" className="text-accent underline">
+        <Link to="/notifications" className="text-accent underline">
           {t("todo.empty.activity")}
         </Link>
         <Link to="/governance" className="text-accent underline">
@@ -848,14 +844,14 @@ function Reviews({ items: all }: { items: TodoReview[] }) {
               <>
                 <span className="flex flex-wrap items-baseline gap-x-2.5">
                   <Link
-                    to="/valutazioni/$key"
+                    to="/assessments/$key"
                     params={{ key: r.key }}
                     className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline max-md:py-2"
                   >
                     {r.key}
                   </Link>
                   <Link
-                    to="/valutazioni/$key"
+                    to="/assessments/$key"
                     params={{ key: r.key }}
                     className="touch-44 inline-flex items-center text-[15px] font-semibold text-fg no-underline hover:underline md:min-h-0"
                   >
@@ -890,7 +886,7 @@ function Reviews({ items: all }: { items: TodoReview[] }) {
               </>
             }
             actions={
-              <Link to="/valutazioni/$key" params={{ key: r.key }} className="btn touch-44 no-underline">
+              <Link to="/assessments/$key" params={{ key: r.key }} className="btn touch-44 no-underline">
                 {r.role === "dispute"
                   ? t("todo.review.openDispute")
                   : r.role === "compile"
@@ -1212,7 +1208,7 @@ function TimeAndReports({ weeks, reports }: { weeks: TodoWeek[]; reports: TodoRe
                   <button className="btn btn-primary" disabled={submit.isPending} onClick={() => submit.mutate(w)}>
                     {t("todo.time.sendButton")}
                   </button>
-                  <Link to="/tempo" search={{ settimana: w.week }} className="btn btn-quiet no-underline">
+                  <Link to="/time" search={{ settimana: w.week }} className="btn btn-quiet no-underline">
                     {t("todo.time.open")}
                   </Link>
                 </div>
@@ -1279,7 +1275,7 @@ function TimeAndReports({ weeks, reports }: { weeks: TodoWeek[]; reports: TodoRe
 }
 
 /**
- * Correzione chiesta su una settimana approvata (come in /tempo): «Riapri la settimana», con un motivo
+ * Correzione chiesta su una settimana approvata (come in /time): «Riapri la settimana», con un motivo
  * facoltativo, oppure «Lascia chiusa» con il motivo. Non è una settimana da approvare.
  */
 function CorrectWeek({ week: w, onDone }: { week: TodoWeek; onDone: (msg: string) => void }) {
@@ -1344,7 +1340,7 @@ function CorrectWeek({ week: w, onDone }: { week: TodoWeek; onDone: (msg: string
           <button className="btn" onClick={() => setMode("keep")}>
             {t("todo.time.keepClosed")}
           </button>
-          <Link to="/tempo" search={{ settimana: w.week, persona: w.member_id }} className="btn btn-quiet no-underline">
+          <Link to="/time" search={{ settimana: w.week, persona: w.member_id }} className="btn btn-quiet no-underline">
             {t("todo.ts.open")}
           </Link>
         </div>
@@ -1439,7 +1435,7 @@ function DecideWeek({ week: w, onDone }: { week: TodoWeek; onDone: (msg: string)
             </button>
             {/* Mentre si scrive il motivo il timesheet resta a portata di mano. */}
             <Link
-              to="/tempo"
+              to="/time"
               search={{ settimana: w.week, persona: w.member_id }}
               className="btn btn-quiet no-underline"
             >
@@ -1455,7 +1451,7 @@ function DecideWeek({ week: w, onDone }: { week: TodoWeek; onDone: (msg: string)
           <button className="btn" onClick={() => setRejecting(true)}>
             {t("todo.ts.reject")}
           </button>
-          <Link to="/tempo" search={{ settimana: w.week, persona: w.member_id }} className="btn btn-quiet no-underline">
+          <Link to="/time" search={{ settimana: w.week, persona: w.member_id }} className="btn btn-quiet no-underline">
             {t("todo.ts.open")}
           </Link>
         </div>
@@ -1714,7 +1710,7 @@ function Today({ items, loading }: { items: MyItem[]; loading: boolean }) {
         })}
       </ul>
       {items.length > shown.length && (
-        <Link to="/delivery/mio-lavoro" className="self-start text-[12.5px] text-accent underline">
+        <Link to="/delivery/my-work" className="self-start text-[12.5px] text-accent underline">
           {t("todo.today.all", { count: items.length })}
         </Link>
       )}

@@ -119,7 +119,7 @@ func TestVersioniInVigore(t *testing.T) {
 
 	// Guide: lettura per tutti, scrittura solo per process.admin, controlli sui dati.
 	conf.do("POST", "/api/v1/processes/demand_standard/guides", map[string]any{"kind": "link", "title": "Linee guida", "target": "https://esempio.test/guida"}, http.StatusCreated)
-	conf.do("POST", "/api/v1/processes/demand_standard/guides", map[string]any{"kind": "link", "title": "Valutare", "target": "/documenti/DOC-1", "phase": "Valutazione"}, http.StatusCreated)
+	conf.do("POST", "/api/v1/processes/demand_standard/guides", map[string]any{"kind": "link", "title": "Valutare", "target": "/documents/DOC-1", "phase": "Valutazione"}, http.StatusCreated)
 	conf.do("POST", "/api/v1/processes/demand_standard/guides", map[string]any{"kind": "link", "title": "Cattiva", "target": "javascript:alert(1)"}, http.StatusUnprocessableEntity)
 	conf.do("POST", "/api/v1/processes/demand_standard/guides", map[string]any{"kind": "link", "title": "X", "target": "https://a.test", "phase": "Inesistente"}, http.StatusUnprocessableEntity)
 	editor.do("POST", "/api/v1/processes/demand_standard/guides", map[string]any{"kind": "link", "title": "X", "target": "https://a.test"}, http.StatusForbidden)
@@ -128,7 +128,7 @@ func TestVersioniInVigore(t *testing.T) {
 	}
 
 	// Percorso: B (fase Valutazione, v1 deprecata) vede l'avviso e le due guide; A (Bozza) solo quella del processo.
-	pb := admin.do("GET", "/api/v1/elements/"+bKey+"/percorso", nil, http.StatusOK)
+	pb := admin.do("GET", "/api/v1/elements/"+bKey+"/path", nil, http.StatusOK)
 	notice, _ := pb["version_notice"].(map[string]any)
 	if notice == nil || notice["current_version"].(float64) != 2 || notice["version"].(float64) != 1 || notice["can_migrate"] != true {
 		t.Fatalf("avviso: %v", pb["version_notice"])
@@ -136,15 +136,15 @@ func TestVersioniInVigore(t *testing.T) {
 	if len(pb["guides"].([]any)) != 2 {
 		t.Fatalf("guide di B: %v", pb["guides"])
 	}
-	pa := admin.do("GET", "/api/v1/elements/"+aKey+"/percorso", nil, http.StatusOK)
+	pa := admin.do("GET", "/api/v1/elements/"+aKey+"/path", nil, http.StatusOK)
 	if pa["version_notice"] != nil || len(pa["guides"].([]any)) != 1 {
 		t.Fatalf("percorso di A: %v %v", pa["version_notice"], pa["guides"])
 	}
 
 	// Data di fine sulla versione in vigore; la data di una versione non programmata non si sposta.
 	end := time.Now().AddDate(0, 6, 0).Format("2006-01-02")
-	conf.do("PATCH", "/api/v1/processes/demand_standard/versions/2/vigore", map[string]any{"effective_to": end}, http.StatusOK)
-	conf.do("PATCH", "/api/v1/processes/demand_standard/versions/2/vigore", map[string]any{"effective_from": tomorrow}, http.StatusUnprocessableEntity)
+	conf.do("PATCH", "/api/v1/processes/demand_standard/versions/2/effective", map[string]any{"effective_to": end}, http.StatusOK)
+	conf.do("PATCH", "/api/v1/processes/demand_standard/versions/2/effective", map[string]any{"effective_from": tomorrow}, http.StatusUnprocessableEntity)
 }
 
 func TestVersioniUnit(t *testing.T) {

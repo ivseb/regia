@@ -714,7 +714,7 @@ export function AuditBox({ refKey }: { refKey: string }) {
         <p className="m-0 text-[12.5px] text-muted">
           {tr("governance.auditor.box_in_engagement", { title: a.engagements[0].title })}{" "}
           <Link
-            to="/audit-spazio"
+            to="/audit-space"
             search={{ incarico: a.engagements[0].id }}
             className="touch-44 inline-flex items-center text-accent underline"
           >

@@ -143,8 +143,8 @@ function PercorsoTodos({ p, onTab }: { p: DependencyPath; onTab: (t: TabKey) => 
           action={
             d.kind === "advance" || d.kind === "unblock" ? (
               <GoToButtons />
-            ) : d.link?.startsWith("/valutazioni/") && d.key ? (
-              <Link to="/valutazioni/$key" params={{ key: d.key }} className="btn touch-44 no-underline">
+            ) : d.link?.startsWith("/assessments/") && d.key ? (
+              <Link to="/assessments/$key" params={{ key: d.key }} className="btn touch-44 no-underline">
                 {lookup(`path.richiesta.act.${d.kind}`) ?? ""}
               </Link>
             ) : d.tab ? (

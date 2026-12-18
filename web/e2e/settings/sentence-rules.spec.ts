@@ -27,7 +27,7 @@ test("regola a frase: Quando entra in Valutazione, solo se criticità alta, allo
 }) => {
   await login(page, "admin");
   const { key, name } = await nuovoProcesso(page, 905);
-  await page.goto(`/processi/${key}`);
+  await page.goto(`/processes/${key}`);
   await page.getByRole("button", { name: "+ Nuova regola" }).click();
   const frase = page.getByTestId("regola-frase");
   await expect(frase).toBeVisible();
@@ -67,7 +67,7 @@ test("regola a frase: Quando entra in Valutazione, solo se criticità alta, allo
 
   // Pubblicata, compare in «Quando si apre» del tipo, con il link alla regola.
   await call(page.request, "POST", `/api/v1/processes/${key}/publish`, { notes: "regola a frase" });
-  await page.goto("/configurazione/valutazioni?tab=tipi");
+  await page.goto("/settings/assessments?tab=tipi");
   const quando = page
     .getByTestId("quando-si-apre-regola")
     .filter({ hasText: /solo se .*alta.*apri la valutazione «Security review»/ })
@@ -75,7 +75,7 @@ test("regola a frase: Quando entra in Valutazione, solo se criticità alta, allo
     .filter({ hasNotText: /solo per gli impatti/ });
   await expect(quando).toHaveCount(1);
   await quando.getByRole("link", { name: /Apri la regola/ }).click();
-  await expect(page).toHaveURL(new RegExp(`/processi/${key}`));
+  await expect(page).toHaveURL(new RegExp(`/processes/${key}`));
   await expect(page.getByTestId("regola-frase")).toBeVisible();
 });
 
@@ -89,7 +89,7 @@ test("«Aggiungi una regola» dal tipo di valutazione, e la regola scatta su un 
   // Il processo di prova ha la priorità più alta: va archiviato anche se il test fallisce, altrimenti
   // al nuovo tentativo vince lui (stessa priorità, chiave prima in ordine alfabetico).
   try {
-    await page.goto("/configurazione/valutazioni?tab=tipi");
+    await page.goto("/settings/assessments?tab=tipi");
     const tipo = page
       .getByRole("listitem")
       .filter({ hasText: "Parere compliance e DORA" })
@@ -100,7 +100,7 @@ test("«Aggiungi una regola» dal tipo di valutazione, e la regola scatta su un 
     await tipo.getByRole("button", { name: "Imposta la regola" }).click();
 
     // L'editor si apre con la regola già impostata su «apri la valutazione di questo tipo».
-    await expect(page).toHaveURL(new RegExp(`/processi/${key}`));
+    await expect(page).toHaveURL(new RegExp(`/processes/${key}`));
     const frase = page.getByTestId("regola-frase");
     await expect(frase).toBeVisible();
     await expect(frase.getByLabel("Tipo di valutazione")).toContainText("Parere compliance e DORA");
@@ -174,7 +174,7 @@ test("375 px: la frase va a capo per parti, bersagli da 44 px, niente scorriment
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "admin");
   const { key } = await nuovoProcesso(page, 907);
-  await page.goto(`/processi/${key}`);
+  await page.goto(`/processes/${key}`);
   await page.getByRole("button", { name: "+ Nuova regola" }).click();
   const frase = page.getByTestId("regola-frase");
   await scegli(frase.getByLabel("Aggiungi un'azione…"), "Assegna un ruolo");
@@ -191,7 +191,7 @@ test("375 px: la frase va a capo per parti, bersagli da 44 px, niente scorriment
     expect(box && box.height, "bersaglio da almeno 44 px").toBeGreaterThanOrEqual(43.5);
     expect(box!.x + box!.width).toBeLessThanOrEqual(375);
   }
-  await page.goto("/configurazione/valutazioni?tab=tipi");
+  await page.goto("/settings/assessments?tab=tipi");
   await expect(page.getByTestId("quando-si-apre").first()).toBeVisible();
   await expectNoHorizontalScroll(page);
   const bottone = page.getByRole("button", { name: "Aggiungi una regola" }).first();

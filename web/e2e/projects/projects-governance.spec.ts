@@ -65,7 +65,7 @@ test("la change request chiede nuova scadenza e nuovo budget; il motivo si legge
   });
   await call(req, "POST", `/api/v1/projects/${p.key}/baselines`, { note: "e2e" });
   await login(page, "admin");
-  await page.goto(`/progetti/${p.key}/piano`);
+  await page.goto(`/projects/${p.key}/plan`);
   await page.getByRole("button", { name: "Apri una change request (variazione)" }).click();
   const form = page.getByRole("form", { name: "Apri una change request (variazione)" });
   await form.getByLabel("Motivo della variazione").fill("Seconda finanziaria e fine lavori al 22 gennaio");
@@ -136,7 +136,7 @@ test("date del work package scritte a mano, anche nel passato; «Pianifica» chi
   await foto(page, "date-voce");
 
   // «Pianifica le voci senza date»: un solo work package è ancora senza date.
-  await page.goto(`/progetti/${p.key}/piano`);
+  await page.goto(`/projects/${p.key}/plan`);
   await page.getByTestId("piano-auto").click();
   await expect(page.getByTestId("piano-auto-conferma")).toContainText("Darò le date a 1 voce");
   // Sul telefono «Pianifica» non c'è (il piano è un elenco di sola lettura): si guarda solo a 1400 px. Lo screenshot è della sola
@@ -162,7 +162,7 @@ test("«Fissa la baseline» chiede conferma e si può annullare", async ({ page,
     end: "2031-11-14",
   });
   await login(page, "admin");
-  await page.goto(`/progetti/${p.key}/piano`);
+  await page.goto(`/projects/${p.key}/plan`);
   const panel = page.getByRole("region", { name: "Baseline e change request" });
   await panel.getByRole("button", { name: "Fissa la baseline" }).click();
   await expect(panel.getByTestId("baseline-fissa-conferma")).toContainText("Il piano di oggi diventa il riferimento");
@@ -193,11 +193,11 @@ test("lo sponsor con la sola lettura non vede il link alle tolleranze", async ({
     member_id: await memberId(req, "Marta Ferri"),
   });
   await login(page, "sponsor");
-  await page.goto(`/progetti/${p.key}/piano`);
+  await page.goto(`/projects/${p.key}/plan`);
   await expect(page.getByTestId("tolleranze-progetto")).toBeVisible();
   await expect(page.getByRole("button", { name: "Cambia le tolleranze del progetto" })).toHaveCount(0);
   await login(page, "admin");
-  await page.goto(`/progetti/${p.key}/piano`);
+  await page.goto(`/projects/${p.key}/plan`);
   await expect(page.getByRole("button", { name: "Cambia le tolleranze del progetto" })).toBeVisible();
   await req.dispose();
 });

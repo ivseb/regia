@@ -379,14 +379,14 @@ func (s *Service) evaluate(ctx context.Context, tx pgx.Tx, actor engine.Actor, g
 	}
 	if g.policy == nil {
 		out.Reasons = append(out.Reasons, GateReason{Kind: "policy", Label: "Regole dell'ambiente", Status: "pass",
-			Message: fmt.Sprintf("Nessuna regola configurata per l'ambiente %s: il gate lascia passare.", g.env), URL: s.link("/configurazione/gate")})
+			Message: fmt.Sprintf("Nessuna regola configurata per l'ambiente %s: il gate lascia passare.", g.env), URL: s.link("/settings/gate")})
 		out.Summary = out.Reasons[0].Message
 		return out, nil
 	}
 	out.Mode = g.policy.Mode
 	if g.policy.Mode == "off" {
 		out.Reasons = append(out.Reasons, GateReason{Kind: "policy", Label: "Regole dell'ambiente", Status: "pass",
-			Message: fmt.Sprintf("Il gate è spento per l'ambiente %s.", g.env), URL: s.link("/configurazione/gate")})
+			Message: fmt.Sprintf("Il gate è spento per l'ambiente %s.", g.env), URL: s.link("/settings/gate")})
 		out.Summary = out.Reasons[0].Message
 		return out, nil
 	}

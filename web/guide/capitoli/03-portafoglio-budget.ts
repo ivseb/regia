@@ -86,14 +86,14 @@ film(F, async (s) => {
   const per = periods.find((p) => p.name === "2027")!;
 
   // Via le richieste di prove precedenti: l'area riparte pulita.
-  const old = (await call(pmoApi, "GET", `/api/v1/portfolio/cabina?unit=${unit.id}&period=${per.id}`)).ranking
+  const old = (await call(pmoApi, "GET", `/api/v1/portfolio/control-room?unit=${unit.id}&period=${per.id}`)).ranking
     .items as { id: string }[];
   for (const o of old)
     await call(admin, "POST", `/api/v1/elements/${o.id}/transitions`, {
       to: "Ritirata",
       comment: "Preparazione della guida.",
     }).catch(() => {});
-  for (const sc of (await call(pmoApi, "GET", "/api/v1/portfolio/cabina")).scenarios as {
+  for (const sc of (await call(pmoApi, "GET", "/api/v1/portfolio/control-room")).scenarios as {
     id: string;
     name: string;
   }[]) {
@@ -170,7 +170,7 @@ film(F, async (s) => {
   await pmoApi.dispose();
 
   // ---- Davide Costa, PMO
-  await s.login("pmo", "/cabina");
+  await s.login("pmo", "/control-room");
   await opening(s, F);
   const h1 = s.page.getByRole("heading", { level: 1, name: s.t("Portfolio", "Portafoglio"), exact: true });
   await h1.waitFor();
@@ -337,7 +337,7 @@ film(F, async (s) => {
   );
 
   // ---- Di nuovo il portafoglio
-  await s.login("pmo", "/cabina");
+  await s.login("pmo", "/control-room");
   await s.page.getByRole("heading", { level: 1, name: s.t("Portfolio", "Portafoglio"), exact: true }).waitFor();
   await s.step(
     {

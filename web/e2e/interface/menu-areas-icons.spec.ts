@@ -7,9 +7,9 @@ const NAV = "Navigazione principale";
 
 test("le aree che non riguardano i ruoli partono chiuse, si aprono con un clic e la scelta resta", async ({ page }) => {
   await login(page, "rischi");
-  const profilo = await page.request.get("/api/v1/me/profilo").then((r) => r.json());
+  const profilo = await page.request.get("/api/v1/me/profile").then((r) => r.json());
   expect(profilo.profiles).not.toContain("demand_manager");
-  await page.goto("/rischi");
+  await page.goto("/risks");
   const nav = page.getByRole("navigation", { name: NAV });
   const demand = nav.getByRole("button", { name: "Demand", exact: true });
   await expect(demand).toHaveAttribute("aria-expanded", "false");
@@ -30,7 +30,7 @@ test("le aree che non riguardano i ruoli partono chiuse, si aprono con un clic e
   await expect(nav.getByRole("button", { name: "Demand", exact: true })).toHaveAttribute("aria-expanded", "true");
 
   // Un'area chiusa a mano tiene in vista i contatori delle sue voci.
-  await page.goto("/cabina");
+  await page.goto("/control-room");
   const personale = nav.getByRole("button", { name: "Personale", exact: true });
   const conti = await nav.locator("#menu-sezione-budget-star .nav-conta").allInnerTexts();
   await personale.click();
@@ -42,7 +42,7 @@ test("il menu a sole icone tiene tutte le aree, con il nome al passaggio e da ta
   page,
 }) => {
   await login(page, "admin");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   const nav = page.getByRole("navigation", { name: NAV });
   const prima = await nav.locator("[id^=menu-sezione-], a.nav-testa").count();
   await nav.getByTestId("menu-solo-icone").click();
@@ -78,7 +78,7 @@ test("il menu a sole icone tiene tutte le aree, con il nome al passaggio e da ta
   // Dal pannello si naviga.
   await nav.getByRole("button", { name: "Demand", exact: true }).hover();
   await nav.getByRole("link", { name: "Portafoglio", exact: true }).click();
-  await expect(page).toHaveURL(/\/cabina/);
+  await expect(page).toHaveURL(/\/control-room/);
 
   // La scelta si ricorda; sul telefono il menu resta quello di sempre.
   await page.reload();

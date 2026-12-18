@@ -38,7 +38,7 @@ export const LISTS: Record<string, ListConfig> = {
     get emptyText() {
       return tr("views.list.richieste.empty");
     },
-    href: "/richieste",
+    href: "/requests",
   },
   impatti: {
     page: "impatti",
@@ -55,7 +55,7 @@ export const LISTS: Record<string, ListConfig> = {
     get emptyText() {
       return tr("views.list.impatti.empty");
     },
-    href: "/elenco/impatti",
+    href: "/lists/impatti",
   },
   applicazioni: {
     page: "applicazioni",
@@ -73,7 +73,7 @@ export const LISTS: Record<string, ListConfig> = {
     get emptyText() {
       return tr("views.list.applicazioni.empty");
     },
-    href: "/elenco/applicazioni",
+    href: "/lists/applicazioni",
   },
   asset: {
     page: "asset",
@@ -90,7 +90,7 @@ export const LISTS: Record<string, ListConfig> = {
     get emptyText() {
       return tr("views.list.asset.empty");
     },
-    href: "/elenco/asset",
+    href: "/lists/asset",
   },
   rischi: {
     page: "rischi",
@@ -107,7 +107,7 @@ export const LISTS: Record<string, ListConfig> = {
     get emptyText() {
       return tr("views.list.rischi.empty");
     },
-    href: "/elenco/rischi",
+    href: "/lists/rischi",
   },
   incidenti: {
     page: "incidenti",
@@ -124,7 +124,7 @@ export const LISTS: Record<string, ListConfig> = {
     get emptyText() {
       return tr("views.list.incidenti.empty");
     },
-    href: "/elenco/incidenti",
+    href: "/lists/incidenti",
   },
   controlli: {
     page: "controlli",
@@ -141,7 +141,7 @@ export const LISTS: Record<string, ListConfig> = {
     get emptyText() {
       return tr("views.list.controlli.empty");
     },
-    href: "/elenco/controlli",
+    href: "/lists/controlli",
   },
   documenti: {
     page: "documenti",
@@ -158,7 +158,7 @@ export const LISTS: Record<string, ListConfig> = {
     get emptyText() {
       return tr("views.list.documenti.empty");
     },
-    href: "/elenco/documenti",
+    href: "/lists/documenti",
   },
   // Domande sul grafo: la query di una domanda, su qualsiasi tipo.
   // Si scrive anche a mano: senza AI la lista funziona uguale.
@@ -177,11 +177,11 @@ export const LISTS: Record<string, ListConfig> = {
     get emptyText() {
       return tr("ai.graph.listEmpty");
     },
-    href: "/elenco/domande",
+    href: "/lists/domande",
   },
 };
 
 /** Dove porta il nome di una pagina di viste (preferiti nel menu, palette). */
 export function listHref(page: string): string {
-  return LISTS[page]?.href ?? "/richieste";
+  return LISTS[page]?.href ?? "/requests";
 }

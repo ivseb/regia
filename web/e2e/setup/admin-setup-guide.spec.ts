@@ -12,13 +12,13 @@ test("guida unica «Inizia da qui»: i passi dell'ex percorso ci sono, il vecchi
 }) => {
   await login(page, "avvio", "avvio");
   // Il vecchio indirizzo del percorso guidato porta alla guida unica.
-  await page.goto("/configurazione/percorso");
-  await expect(page).toHaveURL(/\/configurazione\/avvio/);
+  await page.goto("/settings/path");
+  await expect(page).toHaveURL(/\/settings\/setup/);
   await expect(page.getByRole("heading", { name: "Inizia da qui", level: 1 })).toBeVisible();
   const api = await call<{ steps: { key: string }[]; done: number; total: number }>(
     page.request,
     "GET",
-    "/api/v1/avvio",
+    "/api/v1/setup",
   );
   expect(api.steps.map((t) => t.key)).toEqual([
     "organizzazione",
@@ -40,11 +40,11 @@ test("guida unica «Inizia da qui»: i passi dell'ex percorso ci sono, il vecchi
 
   // La mappa dei processi resta raggiungibile dalla guida.
   await page.getByTestId("avvio-vai-mappa").click();
-  await expect(page).toHaveURL(/\/mappa-processi/);
+  await expect(page).toHaveURL(/\/process-map/);
 
-  await page.goto("/configurazione/avvio");
+  await page.goto("/settings/setup");
   await page.getByTestId("passo-team").getByRole("link").click();
-  await expect(page).toHaveURL(/\/tempo\/team/); // i team si gestiscono in un posto solo: Timesheet → Team
+  await expect(page).toHaveURL(/\/time\/team/); // i team si gestiscono in un posto solo: Timesheet → Team
 });
 
 test("guida unica su organizzazione attiva: le incoerenze stanno in «Ora fai questo», in ordine, con il collegamento per sistemarle", async ({
@@ -54,27 +54,27 @@ test("guida unica su organizzazione attiva: le incoerenze stanno in «Ora fai qu
   const api = await call<{ tappe: { key: string; issues: { code: string; count: number }[] }[] }>(
     page.request,
     "GET",
-    "/api/v1/avvio/percorso",
+    "/api/v1/setup/path",
   );
-  await page.goto("/configurazione/avvio");
+  await page.goto("/settings/setup");
   for (const t of api.tappe) {
     for (const is of t.issues) await expect(page.getByTestId(`percorso-incoerenza-${is.code}`)).toBeVisible();
   }
   // Dalla configurazione si arriva alla guida, non a una seconda.
-  await page.goto("/configurazione");
+  await page.goto("/settings");
   await expect(page.getByTestId("ingresso-percorso")).toHaveCount(0);
   await expect(page.getByTestId("ingresso-mappa")).toBeVisible();
   await page.getByTestId("ingresso-avvio").click();
-  await expect(page).toHaveURL(/\/configurazione\/avvio/);
+  await expect(page).toHaveURL(/\/settings\/setup/);
 });
 
 test("mappa dei processi: fasi in fila con valutazioni e approvazioni agganciate; l'amministratore apre la configurazione", async ({
   page,
 }) => {
   await login(page, "admin");
-  const mappa = await call<Mappa>(page.request, "GET", "/api/v1/mappa-processi");
+  const mappa = await call<Mappa>(page.request, "GET", "/api/v1/process-map");
   expect(mappa.processes.length).toBeGreaterThan(0);
-  await page.goto("/mappa-processi");
+  await page.goto("/process-map");
   await expect(page.getByRole("heading", { name: "Mappa dei processi", level: 1 })).toBeVisible();
   for (const p of mappa.processes) {
     const sez = page.getByTestId(`mappa-processo-${p.key}`);
@@ -86,12 +86,12 @@ test("mappa dei processi: fasi in fila con valutazioni e approvazioni agganciate
   // Clic su un elemento: si apre la pagina di configurazione.
   const voce = page.getByTestId(`mappa-processo-${conItems!.key}`).locator("[data-testid^='mappa-voce-']").first();
   await voce.click();
-  await expect(page).toHaveURL(/\/processi\/|\/configurazione\/valutazioni/);
+  await expect(page).toHaveURL(/\/processes\/|\/settings\/assessments/);
 });
 
 test("mappa dei processi: chi non configura la legge senza collegamenti di modifica", async ({ page }) => {
   await login(page, "dm");
-  await page.goto("/mappa-processi");
+  await page.goto("/process-map");
   await expect(page.getByRole("heading", { name: "Mappa dei processi", level: 1 })).toBeVisible();
   await expect(page.locator("[data-testid^='mappa-processo-']").first()).toBeVisible();
   await expect(page.locator("[data-testid^='mappa-voce-'][href]")).toHaveCount(0);
@@ -101,10 +101,10 @@ test("mappa dei processi: chi non configura la legge senza collegamenti di modif
 test("telefono a 375 px: guida e mappa senza scorrimento orizzontale, fasi in elenco verticale", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "admin");
-  await page.goto("/configurazione/avvio");
+  await page.goto("/settings/setup");
   await expect(page.getByTestId("passo-team")).toBeVisible();
   await expectNoHorizontalScroll(page);
-  await page.goto("/mappa-processi");
+  await page.goto("/process-map");
   const fasi = page.locator("[data-testid^='mappa-fasi-']").first();
   await expect(fasi).toBeVisible();
   await expectNoHorizontalScroll(page);

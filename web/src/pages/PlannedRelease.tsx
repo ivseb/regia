@@ -139,8 +139,8 @@ export function NextStepBox({ d, id }: { d: ReleaseDetail; id: string }) {
         )}
         {n.kind === "certify" && n.change_number && (
           <Link
-            to="/change/$numero/certificazione"
-            params={{ numero: n.change_number }}
+            to="/change/$number/certification"
+            params={{ number: n.change_number }}
             className="btn btn-primary no-underline"
             data-testid="prepara-certificazione"
           >

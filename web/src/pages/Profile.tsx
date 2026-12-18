@@ -105,7 +105,7 @@ export function Profile() {
     <section className="flex flex-col gap-2" data-testid="profilo-wiki">
       <SectionTitle>{t("ai.wiki.title")}</SectionTitle>
       <p className="m-0 max-w-[640px] text-muted">{t("ai.wiki.profileText")}</p>
-      <Link to="/profilo/wiki" className="touch-44 inline-flex items-center self-start font-semibold">
+      <Link to="/profile/wiki" className="touch-44 inline-flex items-center self-start font-semibold">
         {t("ai.wiki.profileLink")}
       </Link>
     </section>

@@ -240,7 +240,7 @@ export function TimeReport() {
                         k="work.timereport.noHours"
                         slots={{
                           link: (
-                            <Link to="/tempo" className="text-accent underline">
+                            <Link to="/time" className="text-accent underline">
                               {t("work.timereport.timesheetLink")}
                             </Link>
                           ),
@@ -402,7 +402,7 @@ function Numbers({
           {g.cost_cents != null && !(g.cost_cents === 0 && g.cost_missing_minutes) ? moneyExact(g.cost_cents) : ""}
           {g.cost_missing_minutes ? (
             <Link
-              to="/finanza"
+              to="/finance"
               search={{ tab: "tariffe" } as never}
               className="block whitespace-nowrap font-sans text-[11.5px] text-muted underline"
               title={t("work.minori.tempo.senzaTariffaAiuto", { hours: hoursText(g.cost_missing_minutes) })}

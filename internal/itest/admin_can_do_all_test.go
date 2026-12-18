@@ -256,7 +256,7 @@ func TestAmministratoreValutazioniECancello(t *testing.T) {
 	skip := func(method, path string) bool {
 		return method == http.MethodDelete || strings.HasPrefix(path, "/api/v1/auth/") || strings.HasPrefix(path, "/api/v1/me") ||
 			strings.HasPrefix(path, "/api/v1/supplier-portal") || strings.HasPrefix(path, "/api/v1/platform") ||
-			strings.HasPrefix(path, "/api/v1/oauth") || strings.Contains(path, "/tenant/mfa") || path == "/api/v1/events" || strings.HasPrefix(path, "/api/v1/prova")
+			strings.HasPrefix(path, "/api/v1/oauth") || strings.Contains(path, "/tenant/mfa") || path == "/api/v1/events" || strings.HasPrefix(path, "/api/v1/sandbox")
 	}
 	ids := []string{prjID, pk, wp["id"].(string), secKey, desKey, appID, webTeam, sec.member}
 	param := regexp.MustCompile(`\{[^}]+\}`)

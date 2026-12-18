@@ -129,7 +129,7 @@ export function PrivateEditor({ id }: { id: string }) {
       key={d.id}
       p={{ id: d.id, key: "", body: d.body, title: d.title, version: 0, space_key: d.space }}
       initial={d}
-      onDone={() => void nav({ to: "/documenti", replace: true })}
+      onDone={() => void nav({ to: "/documents", replace: true })}
     />
   );
 }
@@ -198,7 +198,7 @@ function ReleaseSource({ suggestions, insert }: { suggestions: string[]; insert:
     retry: false,
     staleTime: 0,
   });
-  if (!pathVisible(me, "/rilasci") || !me?.active_tenant?.permissions.some((p) => p === "*" || p === "element.read"))
+  if (!pathVisible(me, "/releases") || !me?.active_tenant?.permissions.some((p) => p === "*" || p === "element.read"))
     return null;
   const selected = version ? saved : live;
   const value = selected.data;
@@ -214,7 +214,7 @@ function ReleaseSource({ suggestions, insert }: { suggestions: string[]; insert:
     const route =
       "/change/" +
       encodeURIComponent(v.change.number) +
-      "/certificazione" +
+      "/certification" +
       (v.version ? "?versione=" + v.version.version : "");
     const records = [
       ...(v.releases ?? []).map((r) => [r.service, r.version, r.environment, t("knowledge.release.reported")]),
@@ -330,7 +330,7 @@ function SourcePicker({ page, insert }: { page: string; insert: (s: string) => v
   const project = plan.data?.project?.key;
   const visible =
     !!project &&
-    pathVisible(me, "/test/cicli") &&
+    pathVisible(me, "/test/cycles") &&
     !!me?.active_tenant?.permissions.some((p) => p === "*" || p === "element.read");
   const list = useQuery({
     queryKey: ["testing", "sources", project],
@@ -356,10 +356,10 @@ function SourcePicker({ page, insert }: { page: string; insert: (s: string) => v
         blocked: counts.blocked,
       }),
       c.acceptance_status !== "none" && t(`test.acc.status.${c.acceptance_status}`),
-      `[${t("knowledge.source.open")}](${location.origin}/test/cicli/${encodeURIComponent(c.id)})`,
+      `[${t("knowledge.source.open")}](${location.origin}/test/cycles/${encodeURIComponent(c.id)})`,
       c.change_number &&
-        pathVisible(me, "/rilasci") &&
-        `[${t("palette.cert")} · ${clean(c.change_number)}](${location.origin}/change/${encodeURIComponent(c.change_number)}/certificazione)`,
+        pathVisible(me, "/releases") &&
+        `[${t("palette.cert")} · ${clean(c.change_number)}](${location.origin}/change/${encodeURIComponent(c.change_number)}/certification)`,
     ];
     if (c.items.length) {
       const row = (values: string[]) => "| " + values.join(" | ") + " |";
@@ -445,7 +445,7 @@ function Editor({
   const narrow = useNarrow();
   const me = useMe().data;
   const member = me?.active_tenant;
-  const diagrams = !!p.key && pathVisible(me, "/architettura");
+  const diagrams = !!p.key && pathVisible(me, "/architecture");
   const [figure, setFigure] = useState(false);
   const [pickDiagram, setPickDiagram] = useState(false);
   const cacheID = [member?.tenant_id, member?.member_id, p.id].join(".");
@@ -591,7 +591,7 @@ function Editor({
         void qc.invalidateQueries({ queryKey: ["search"] });
       }
       void qc.invalidateQueries({ queryKey: ["kb"], refetchType: "none" });
-      if (r && fresh) void nav({ to: "/documenti/$key", params: { key: r.page.key }, replace: true });
+      if (r && fresh) void nav({ to: "/documents/$key", params: { key: r.page.key }, replace: true });
       else onDone();
     },
   });

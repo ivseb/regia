@@ -118,7 +118,7 @@ test("lo stesso componente sugli stessi ambienti resta distinto per change duran
       },
     });
   });
-  await page.goto("/rilasci");
+  await page.goto("/releases");
   const a = page.getByTestId("rilascio").first();
   const b = page.getByTestId("rilascio").nth(1);
   try {
@@ -160,7 +160,7 @@ test("l'ultima di 61 destinazioni è bloccata e la riprova ripete solo il lotto 
       },
     });
   });
-  await page.goto("/rilasci");
+  await page.goto("/releases");
   await expect(page.getByTestId("gate-indisponibile")).toBeVisible();
   await expect(page.getByTestId("gate-copertura")).toContainText("60 su 61");
   await expect(page.getByTestId("gate-copertura")).not.toContainText("Gate superato");
@@ -191,7 +191,7 @@ test("CHG-6 separa l'arrivo storico dalla versione corrente e dalla nuova verifi
     const { items }: { items: ReleaseGateItem[] } = route.request().postDataJSON();
     await route.fulfill({ json: { items: items.map((x) => outcome(x, !x.installed)) } });
   });
-  await page.goto("/rilasci");
+  await page.goto("/releases");
   await expect(page.getByTestId("stato-rilascio")).toContainText("1 su 2");
   const history = page.getByTestId("rilascio-sostituito");
   await expect(history).toContainText("3.10.0");

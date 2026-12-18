@@ -15,9 +15,9 @@ import (
 // seconda guida, ma dà alla guida le incoerenze trovate nei dati veri del tenant (team senza membri,
 // processi non pubblicati, spazi senza responsabile...), mostrate sotto il passo che le riguarda.
 //
-//	GET /api/v1/avvio/percorso   le tappe, con conteggi e incoerenze (tenant.admin)
+//	GET /api/v1/setup/path   le tappe, con conteggi e incoerenze (tenant.admin)
 func (s *Server) percorsoRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/avvio/percorso", can(rbac.TenantAdmin, s.avvioPercorso))
+	mux.HandleFunc("GET /api/v1/setup/path", can(rbac.TenantAdmin, s.avvioPercorso))
 }
 
 // percorsoIssue è un'incoerenza trovata: il codice sceglie la frase, Count dice quante volte.

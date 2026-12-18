@@ -39,7 +39,7 @@ export function ProjectDocuments({ refKey }: { refKey: string }) {
     mutationFn: (key: string) => projectsApi.documentationSheet(refKey, key),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["kb", "documents", refKey] });
-      void navigate({ to: "/documenti/$key", params: { key: r.page.key } });
+      void navigate({ to: "/documents/$key", params: { key: r.page.key } });
     },
   });
   const link = useMutation({
@@ -142,7 +142,7 @@ export function ProjectDocuments({ refKey }: { refKey: string }) {
           {items.map((d) => (
             <li key={d.key} className="border-b border-hair py-2">
               <Link
-                to="/documenti/$key"
+                to="/documents/$key"
                 params={{ key: d.key }}
                 className="flex min-w-0 flex-col gap-0.5 text-fg no-underline hover:text-accent"
               >
@@ -161,7 +161,7 @@ export function ProjectDocuments({ refKey }: { refKey: string }) {
       {writable.length === 0 && (
         <p className="m-0 max-w-2xl text-[12.5px] text-muted" data-testid="progetto-documenti-senza-spazio">
           {(spaces.data?.items.length ?? 0) === 0 ? t("projects.documenti.noSpace") : t("projects.documenti.noWrite")}{" "}
-          <Link to="/documenti" className="text-accent underline">
+          <Link to="/documents" className="text-accent underline">
             {t("projects.documenti.goDocs")}
           </Link>
         </p>

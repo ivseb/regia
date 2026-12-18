@@ -176,7 +176,7 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
             title={t("work.backlog.noSpace")}
             text={t("work.backlog.noSpaceText")}
             action={
-              <Link to="/tempo/team" className="btn no-underline">
+              <Link to="/time/team" className="btn no-underline">
                 {t("work.backlog.goTeams")}
               </Link>
             }

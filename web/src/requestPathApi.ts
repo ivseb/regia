@@ -152,7 +152,7 @@ export type DependencyPath = {
 };
 
 export const percorsoApi = {
-  get: (ref: string) => call<DependencyPath>("GET", `/elements/${q(ref)}/percorso`),
+  get: (ref: string) => call<DependencyPath>("GET", `/elements/${q(ref)}/path`),
   correctPhase: (ref: string, to: string, reason: string) =>
     call<{ key: string; state: string }>("POST", `/elements/${q(ref)}/correct-phase`, { to, reason }),
   enableResume: (ref: string) => call<{ version: number; moved: number }>("POST", `/elements/${q(ref)}/resume/enable`),

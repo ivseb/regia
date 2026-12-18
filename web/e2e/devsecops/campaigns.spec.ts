@@ -86,7 +86,7 @@ test("campagne: aperta dalla CVE, bersagli che avanzano, strada peggiore, Renova
 
   // --- Dalla vista per CVE: «Apri una campagna» con una ricetta nuova.
   await login(page, "admin");
-  await page.goto(`/devsecops/vulnerabilita?vista=cve&cve=${cve}`);
+  await page.goto(`/devsecops/vulnerabilities?vista=cve&cve=${cve}`);
   const box = page.getByTestId("campagne-cve");
   await box.getByRole("button", { name: "Apri una campagna" }).click();
   const dlg = page.getByRole("dialog", { name: `Nuova campagna per ${cve}` });
@@ -218,7 +218,7 @@ test("campagne: aperta dalla CVE, bersagli che avanzano, strada peggiore, Renova
 
   // --- Tutti gli aggiornamenti in un posto: Sviluppo → Aggiornamenti e immagini, una riga per servizio.
   await rnv.getByRole("link", { name: "Gli aggiornamenti di tutte le applicazioni" }).click();
-  await expect(page).toHaveURL(/\/devsecops\/sviluppo\?vista=aggiornamenti/);
+  await expect(page).toHaveURL(/\/devsecops\/development\?vista=aggiornamenti/);
   const aggiornamenti = page.getByTestId("tabella-aggiornamenti").getByRole("row").filter({ hasText: svcB });
   await expect(aggiornamenti).toContainText("Renovate");
   await aggiornamenti.getByText("2 proposte aperte").click();
@@ -233,7 +233,7 @@ test("campagne: aperta dalla CVE, bersagli che avanzano, strada peggiore, Renova
   );
 
   // --- La politica di Renovate in Configurazione → Vulnerabilità.
-  await page.goto("/configurazione/vulnerabilita?scheda=renovate");
+  await page.goto("/settings/vulnerabilities?scheda=renovate");
   const pol = page.getByTestId("politica-renovate");
   await expect(pol.getByRole("heading", { name: "Renovate" })).toBeVisible();
   await expect(pol.getByLabel("Unione da sé, criticità Critica")).toBeDisabled();

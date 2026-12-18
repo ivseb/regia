@@ -663,7 +663,7 @@ function Versions({
       ),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["review-config"] });
-      nav({ to: "/configurazione/valutazioni", search: { tab: "modelli", modello: newKey } });
+      nav({ to: "/settings/assessments", search: { tab: "modelli", modello: newKey } });
     },
   });
   const restore = useMutation({

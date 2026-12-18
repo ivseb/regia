@@ -1173,10 +1173,10 @@ func FileName(title string) string {
 
 var (
 	mdLinkRe   = regexp.MustCompile(`\[([^\]\n]*)\]\(([^)\s]+)\)`)
-	pageLinkRe = regexp.MustCompile(`^(?:https?://[^/\s]+)?/profilo/wiki/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/?(?:\?[^#\s]*)?(#[^\s]*)?$`)
+	pageLinkRe = regexp.MustCompile(`^(?:https?://[^/\s]+)?/profile/wiki/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/?(?:\?[^#\s]*)?(#[^\s]*)?$`)
 )
 
-// RelinkPages riscrive i link Markdown alle pagine della wiki (/profilo/wiki/<id>, anche con
+// RelinkPages riscrive i link Markdown alle pagine della wiki (/profile/wiki/<id>, anche con
 // l'indirizzo completo) in link relativi ai file, per le pagine in files (id → nome del file).
 // I blocchi di codice restano com'erano; i link ad altre pagine pure.
 func RelinkPages(md string, files map[string]string) string {
@@ -1187,7 +1187,7 @@ func RelinkPages(md string, files map[string]string) string {
 			inCode = !inCode
 			continue
 		}
-		if inCode || !strings.Contains(line, "/profilo/wiki/") {
+		if inCode || !strings.Contains(line, "/profile/wiki/") {
 			continue
 		}
 		lines[i] = mdLinkRe.ReplaceAllStringFunc(line, func(link string) string {

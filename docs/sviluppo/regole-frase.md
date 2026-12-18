@@ -20,7 +20,7 @@ Ondata 3, proposta 6 (seconda metà). Le regole dei processi (`engine.Rule`: `on
   - «Aggiungi requisito» non è un'azione a sé: lo coprono `apply_baseline` e `create_linked`.
   - Le altre azioni già presenti in una regola (di sistema: `requirement_stage`, `sync_*`…) restano modificabili a campi, nella stessa riga.
 - Nome e chiave stanno in «Nome e chiave» (chiuso). L'elenco mostra la frase intera di ogni regola (`ruleSentence`).
-- Arrivi da fuori: `/processi/<chiave>?regola=<chiave regola>` apre quella regola; `?nuova=open_review:<tipo>` ne aggiunge una già impostata (evento: la fase «Valutazione» se esiste, altrimenti la creazione).
+- Arrivi da fuori: `/processes/<chiave>?regola=<chiave regola>` apre quella regola; `?nuova=open_review:<tipo>` ne aggiunge una già impostata (evento: la fase «Valutazione» se esiste, altrimenti la creazione).
 
 **Tipo di valutazione** (`ReviewConfig.tsx`, «Quando si apre»): le regole pubblicate che aprono il tipo, come frasi, con il link alla regola nel processo e «Aggiungi una regola» (sceglie il processo e apre l'editor con la regola impostata).
 

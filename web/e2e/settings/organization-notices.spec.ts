@@ -32,7 +32,7 @@ test("il responsabile di un processo scrive, modifica e cancella una regola di a
 
     // La scheda Avvisi del processo.
     await login(page, "lead");
-    await page.goto(`/processi/${key}`);
+    await page.goto(`/processes/${key}`);
     await page.getByRole("tab", { name: "Avvisi", exact: true }).click();
     const scheda = page.getByTestId("avvisi-processo");
     await expect(scheda.getByRole("status")).toContainText("Nessuna regola di avviso");
@@ -70,14 +70,14 @@ test("il responsabile di un processo scrive, modifica e cancella una regola di a
     await expect(scheda.getByTestId("avvisi-regola")).toContainText("Attiva");
 
     // La pagina d'insieme mostra la regola, con la sua frase.
-    await page.goto("/configurazione/avvisi");
+    await page.goto("/settings/notices");
     await expect(page.getByRole("heading", { name: "Avvisi dell'organizzazione", level: 1 })).toBeVisible();
     const insieme = page.getByTestId("avvisi-regola").filter({ hasText: nome });
     await expect(insieme).toHaveCount(1);
     await expect(insieme).toContainText(`avvisa il gruppo ${gruppo}`);
     await expect(page.getByTestId("ultime-modifiche").first()).toBeVisible();
     // Dall'indice delle impostazioni e dalla domanda «Cosa vuoi fare?».
-    await page.goto("/configurazione");
+    await page.goto("/settings");
     // «Altre N domande» c'è solo con più di sei domande: prima si aspetta che la sezione ci sia.
     await expect(page.getByRole("region", { name: "Cosa vuoi fare?" })).toBeVisible();
     if (await page.getByTestId("cosa-fare-altre").isVisible()) await page.getByTestId("cosa-fare-altre").click();
@@ -86,7 +86,7 @@ test("il responsabile di un processo scrive, modifica e cancella una regola di a
 
     // Telefono a 375 px: niente scorrimento orizzontale, nella pagina d'insieme, nel modulo e nella scheda del processo.
     await page.setViewportSize({ width: 375, height: 800 });
-    await page.goto("/configurazione/avvisi");
+    await page.goto("/settings/notices");
     await expect(page.getByTestId("avvisi-regola").filter({ hasText: nome })).toBeVisible();
     await expectNoHorizontalScroll(page);
     await page
@@ -96,20 +96,20 @@ test("il responsabile di un processo scrive, modifica e cancella una regola di a
       .click();
     await expect(page.getByTestId("avvisi-modulo")).toBeVisible();
     await expectNoHorizontalScroll(page);
-    await page.goto(`/processi/${key}`);
+    await page.goto(`/processes/${key}`);
     await page.getByRole("tab", { name: "Avvisi", exact: true }).click();
     await expect(page.getByTestId("avvisi-processo")).toBeVisible();
     await expectNoHorizontalScroll(page);
     await page.setViewportSize({ width: 1400, height: 900 });
 
     // Le preferenze: in app l'avviso dell'organizzazione è sempre, l'email si sceglie.
-    await page.goto("/notifiche");
+    await page.goto("/notifications");
     await expect(page.getByTestId("preferenze-obbligatorio")).toContainText(
       "In app: sempre (lo decide l'organizzazione)",
     );
 
     // Cancellare chiede conferma.
-    await page.goto(`/processi/${key}`);
+    await page.goto(`/processes/${key}`);
     await page.getByRole("tab", { name: "Avvisi", exact: true }).click();
     const riga = page.getByTestId("avvisi-processo").getByTestId("avvisi-regola");
     await riga.getByRole("button", { name: "Cancella", exact: true }).click();

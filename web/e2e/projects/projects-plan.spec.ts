@@ -47,7 +47,7 @@ test("Piano: trascina il predecessore e il dipendente slitta a cascata", async (
   });
 
   await login(page, "admin");
-  await page.goto(`/progetti/${key}/piano`);
+  await page.goto(`/projects/${key}/plan`);
   const barA = page.getByRole("button", { name: /^Primo pezzo: / });
   const barB = page.getByRole("button", { name: /^Secondo pezzo: / });
   await expect(barA).toBeVisible();
@@ -153,7 +153,7 @@ test("Piano: sul telefono è un elenco per fase senza scorrimento orizzontale", 
   await expect(voce).toContainText("dal");
   await expect(page.getByRole("button", { name: /Aggiungi work package/ })).toHaveCount(0);
   await expectNoHorizontalScroll(page);
-  await page.goto(`/progetti/${key}/piano`);
+  await page.goto(`/projects/${key}/plan`);
   await expect(page.getByRole("link", { name: /Pezzo sul telefono/ })).toBeVisible();
   await expectNoHorizontalScroll(page);
   await req.dispose();

@@ -19,7 +19,7 @@ export default function InitialSetup({ picker, ssoOnly }: { picker: ReactNode; s
       delete fields.confirm;
       return call<void>("POST", "/auth/setup", { ...fields, language });
     },
-    onSuccess: () => window.location.replace("/configurazione/avvio?tab=guida"),
+    onSuccess: () => window.location.replace("/settings/setup?tab=guida"),
   });
   return (
     <main className="mx-auto max-w-[660px] px-5 py-8">

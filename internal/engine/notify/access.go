@@ -65,17 +65,17 @@ func AccessLink(payload map[string]any) string {
 	switch payload["event"] {
 	case "expiry_soon", "expired":
 		if m, _ := payload["member_id"].(string); m != "" {
-			return "/configurazione/persone?tab=membri&sel=" + m
+			return "/settings/people?tab=membri&sel=" + m
 		}
-		return "/configurazione/persone"
+		return "/settings/people"
 	case "review_assigned", "review_reminder":
-		return "/revisioni-accessi"
+		return "/access-reviews"
 	}
 	if n, ok := payload["number"].(float64); ok {
-		return fmt.Sprintf("/configurazione/revisioni-accessi/%d", int(n))
+		return fmt.Sprintf("/settings/access-reviews/%d", int(n))
 	}
 	if n, ok := payload["number"].(int); ok {
-		return fmt.Sprintf("/configurazione/revisioni-accessi/%d", n)
+		return fmt.Sprintf("/settings/access-reviews/%d", n)
 	}
-	return "/configurazione/revisioni-accessi"
+	return "/settings/access-reviews"
 }

@@ -27,7 +27,7 @@ test("creo un calendario con patrono e chiusura, lo vedo nell'anteprima e lo ass
   const giorno = Number(patrono.slice(8));
   try {
     await login(page, "admin");
-    await page.goto("/configurazione/calendari");
+    await page.goto("/settings/calendars");
     await expect(page.getByRole("heading", { name: "Calendari", level: 1 })).toBeVisible();
     // Il predefinito c'è sempre: Italia, lunedì-venerdì.
     const elenco = page.getByTestId("calendari-elenco");
@@ -98,7 +98,7 @@ test("creo un calendario con patrono e chiusura, lo vedo nell'anteprima e lo ass
 
 test("chi non può modificare vede i calendari in sola lettura", async ({ page }) => {
   await login(page, "lead");
-  await page.goto("/configurazione/calendari");
+  await page.goto("/settings/calendars");
   await expect(page.getByTestId("calendari-sola-lettura")).toBeVisible();
   await expect(page.getByTestId("calendario-nuovo")).toHaveCount(0);
   await expect(page.getByTestId("calendario-nome")).toBeDisabled();

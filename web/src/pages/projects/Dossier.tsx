@@ -277,7 +277,7 @@ export function DocumentoStampaPage() {
         {d && (
           <>
             <p className="m-0 text-[13px] text-muted">
-              <Link to="/documenti/$key" params={{ key: d.page_key }} className="text-accent underline">
+              <Link to="/documents/$key" params={{ key: d.page_key }} className="text-accent underline">
                 {d.page_key}
               </Link>
             </p>

@@ -148,7 +148,7 @@ function SourceLink({ s }: { s: ReviewAISource }) {
   const link = (text: string, hash?: string) =>
     key ? (
       s.kind === "answer" || s.kind === "similar" ? (
-        <Link to="/valutazioni/$key" params={{ key }} hash={hash}>
+        <Link to="/assessments/$key" params={{ key }} hash={hash}>
           {text}
         </Link>
       ) : (

@@ -13,7 +13,7 @@ import (
 // Versioni in vigore e guide allegate ai processi (migrazione 0069; docs/sviluppo/versioni-vigore.md).
 //
 //	POST   /api/v1/processes/{ref}/publish/preview           anteprima della pubblicazione (process.admin)
-//	PATCH  /api/v1/processes/{ref}/versions/{number}/vigore  data di entrata in vigore (programmata) e di fine
+//	PATCH  /api/v1/processes/{ref}/versions/{number}/effective  data di entrata in vigore (programmata) e di fine
 //	GET    /api/v1/processes/{ref}/guides                    lettura per tutti
 //	POST   /api/v1/processes/{ref}/guides                    solo process.admin
 //	PATCH  /api/v1/processes/{ref}/guides/{id}
@@ -28,7 +28,7 @@ func (s *Server) guideRoutes(mux *http.ServeMux) {
 		return inTenant(h)
 	}
 	mux.HandleFunc("POST /api/v1/processes/{ref}/publish/preview", pa(s.previewPublish))
-	mux.HandleFunc("PATCH /api/v1/processes/{ref}/versions/{number}/vigore", pa(s.setVigore))
+	mux.HandleFunc("PATCH /api/v1/processes/{ref}/versions/{number}/effective", pa(s.setVigore))
 	mux.HandleFunc("GET /api/v1/processes/{ref}/guides", inTenant(s.listGuides))
 	mux.HandleFunc("POST /api/v1/processes/{ref}/guides", pa(s.createGuide))
 	mux.HandleFunc("PATCH /api/v1/processes/{ref}/guides/{id}", pa(s.updateGuide))

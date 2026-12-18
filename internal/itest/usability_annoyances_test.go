@@ -77,7 +77,7 @@ func TestPercorsoSollecitoApprovazione(t *testing.T) {
 	todo := func(u *user) []map[string]any {
 		t.Helper()
 		out := []map[string]any{}
-		for _, x := range u.do("GET", "/api/v1/elements/"+key+"/percorso", nil, http.StatusOK)["todo"].([]any) {
+		for _, x := range u.do("GET", "/api/v1/elements/"+key+"/path", nil, http.StatusOK)["todo"].([]any) {
 			out = append(out, x.(map[string]any))
 		}
 		return out

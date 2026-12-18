@@ -28,7 +28,7 @@ export function AccessTodo() {
           <CardRow
             main={<span className="text-[15px]">{t("access.todo.row", { title: c.title, count: c.n })}</span>}
             actions={
-              <Link to="/revisioni-accessi" className="btn no-underline">
+              <Link to="/access-reviews" className="btn no-underline">
                 {t("access.todo.open")}
               </Link>
             }

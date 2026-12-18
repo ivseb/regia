@@ -18,7 +18,7 @@ export function LaunchChecks({ draft, go }: { draft: LaunchDraft; go: (step: num
     qc = useQueryClient();
   const [values, set] = useState({ requester: "", sponsor: "", unit: "" });
   const test = useMutation({
-    mutationFn: () => call<Result>("POST", "/avvio/collaudo", { ...values, revision: draft.revision }),
+    mutationFn: () => call<Result>("POST", "/setup/test-run", { ...values, revision: draft.revision }),
   });
   const finish = useMutation({
     mutationFn: avvioApi.close,
@@ -116,13 +116,13 @@ export function LaunchChecks({ draft, go }: { draft: LaunchDraft; go: (step: num
         </>
       )}
       <div className="flex flex-wrap gap-3">
-        <a className="btn" href="/configurazione/prova">
+        <a className="btn" href="/settings/sandbox">
           {t("setupGuide.sandbox")}
         </a>
-        <a className="btn" href="/configurazione/persone?tab=membri">
+        <a className="btn" href="/settings/people?tab=membri">
           {t("setupGuide.simulate")}
         </a>
-        <a className="btn" href="/configurazione/audit">
+        <a className="btn" href="/settings/audit">
           {t("setupGuide.history")}
         </a>
       </div>

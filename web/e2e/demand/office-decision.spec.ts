@@ -23,7 +23,7 @@ test("l'amministratore trova la richiesta tra le approvazioni ferme e la approva
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
     version: el.element.version,
-    fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
+    fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
   });
   await budgetApprovato(playwright, baseURL!, key);
   await advance(dm.req, id, "Approvazione");
@@ -36,7 +36,7 @@ test("l'amministratore trova la richiesta tra le approvazioni ferme e la approva
   await expect(page.getByTestId("passo-d-ufficio")).toHaveCount(0);
 
   await login(page, "admin");
-  await page.goto("/approvazioni/ferme");
+  await page.goto("/approvals/stalled");
   await expect(page.getByRole("heading", { name: "Approvazioni ferme" })).toBeVisible();
   const row = page.getByRole("row").filter({ hasText: key });
   await expect(row).toContainText("Sponsor · Marta Ferri");
@@ -63,7 +63,7 @@ test("l'amministratore trova la richiesta tra le approvazioni ferme e la approva
   expect(JSON.stringify(notes)).toContain(motivo);
   await spo.req.dispose();
 
-  await page.goto("/approvazioni/ferme");
+  await page.goto("/approvals/stalled");
   await expect(page.getByRole("row").filter({ hasText: key })).toHaveCount(0);
 });
 

@@ -1,6 +1,6 @@
 // Fornitori delegati e perimetro per applicazione (internal/api/suppliers.go, migrazione 0231).
 // Gestione (Configurazione → Fornitori e affidamenti), riga «Affidata a…» della scheda
-// dell'applicazione e portale del fornitore (/fornitore). Il portale chiama solo le API che il
+// dell'applicazione e portale del fornitore (/supplier). Il portale chiama solo le API che il
 // server lascia passare alle persone dei fornitori: /supplier-portal, notifiche e profilo.
 import { call } from "./api";
 import type { OneTimeLink } from "./adminApi";

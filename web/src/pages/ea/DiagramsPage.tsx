@@ -105,7 +105,7 @@ export function DiagramsPage() {
   const allowed = (l: C4Level) => !rootNode || C4_ROOTS[l].includes(rootNode.type);
   const onDone = (d: { id: string }) => {
     qc.invalidateQueries({ queryKey: ["ea", "diagrams"] });
-    nav({ to: "/architettura/diagrammi/$id", params: { id: d.id } });
+    nav({ to: "/architecture/diagrams/$id", params: { id: d.id } });
   };
   const generate = useInvioUnico({
     mutationFn: () => eaApi.generateC4(root, genLevel, genName.trim() || undefined),
@@ -280,7 +280,7 @@ export function DiagramsPage() {
             <tr key={d.id} className="border-b border-hair hover:bg-sel/50">
               <td className="intera py-2 pr-3">
                 <Link
-                  to="/architettura/diagrammi/$id"
+                  to="/architecture/diagrams/$id"
                   params={{ id: d.id }}
                   className="font-medium text-fg no-underline hover:underline max-md:text-[15px] max-md:font-semibold max-md:text-accent"
                 >
@@ -464,7 +464,7 @@ export function DiagramEditor({
     mutationFn: () => eaApi.deleteDiagram(diagram.id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["ea", "diagrams"] });
-      nav({ to: "/architettura/diagrammi" });
+      nav({ to: "/architecture/diagrams" });
     },
   });
   const conflict = save.error instanceof ApiError && save.error.status === 409;
@@ -676,7 +676,7 @@ export function DiagramEditor({
     <div className="flex min-w-0 flex-col lg:flex-row">
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex flex-wrap items-center gap-2 px-4 py-2 md:px-7">
-          <Link to="/architettura/diagrammi" className="text-[12.5px] text-accent underline">
+          <Link to="/architecture/diagrams" className="text-[12.5px] text-accent underline">
             {t("ea.diagrams.all")}
           </Link>
           <label className="flex items-center gap-1.5 text-[12.5px]">
@@ -988,7 +988,7 @@ export function DiagramEditor({
               {selNode.team ? ` · ${selNode.team}` : ""}
             </p>
             <span className="flex flex-wrap gap-2">
-              <Link to="/architettura/mappa" search={{ nodo: selNode.key }} className="btn no-underline">
+              <Link to="/architecture/map" search={{ nodo: selNode.key }} className="btn no-underline">
                 {t("ea.diagrams.onMap")}
               </Link>
               {canWrite && (

@@ -114,7 +114,7 @@ test("un progetto nato da zero chiede la scadenza; la Panoramica la mostra, la c
   baseURL,
 }) => {
   await login(page, "admin");
-  await page.goto("/progetti/nuovo");
+  await page.goto("/projects/new");
   const title = uniq("Adeguamento normativo");
   await page.getByLabel("Titolo").fill(title);
   await expect(page.getByText("Entro quando deve essere finito")).toBeVisible();

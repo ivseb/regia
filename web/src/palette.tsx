@@ -134,7 +134,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
   const related = useRelatedResults(me, only ? "" : dq);
   const showResults = () => {
     saveRecent(text);
-    go("/cerca", { q: text.trim() });
+    go("/search", { q: text.trim() });
   };
   const found = useQuery({
     queryKey: ["palette", pq],
@@ -146,7 +146,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
   // Persone e unità non sono elementi: si cercano a parte. Aprono la lista delle richieste filtrata,
   // quindi non compaiono se quella pagina non è visibile (modulo spento, profilo del revisore).
   const vq0 = dq.trim();
-  const listTarget = pathVisible(me, "/richieste") ? "/richieste" : null;
+  const listTarget = pathVisible(me, "/requests") ? "/requests" : null;
   const people = useQuery({
     queryKey: ["palette-people", vq0],
     queryFn: () => searchEntities("member", vq0, { limit: 5 }),
@@ -214,16 +214,16 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
   };
   const openElement = (el: Element) => {
     saveRecent(text);
-    navigate({ to: el.type === "page" ? "/documenti/$key" : "/e/$key", params: { key: el.key } });
+    navigate({ to: el.type === "page" ? "/documents/$key" : "/e/$key", params: { key: el.key } });
     onClose();
   };
 
   // Tutte le pagine del menu, anche quelle che nel menu sono una voce sola (navPages): la configurazione
   // e l'indice degli elenchi (c'è se almeno un elenco è raggiungibile).
   const allPages = useMemo(() => (me?.active_tenant ? navPages(me, {}, tn) : []), [me, tn.byKey]);
-  const hasLists = allPages.some((it) => it.to === "/elenco");
+  const hasLists = allPages.some((it) => it.to === "/lists");
   const navConfig = useMemo(
-    () => allPages.filter((it) => it.to && (it.to.startsWith("/configurazione") || it.to === "/processi")),
+    () => allPages.filter((it) => it.to && (it.to.startsWith("/settings") || it.to === "/processes")),
     [allPages],
   );
   // Le voci dell'indice «Configurazione» con i loro sinonimi (casa/configIndex.ts): «renovate» trova le regole delle vulnerabilità.
@@ -291,12 +291,12 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
           group: t("palette.group.actions"),
           label: t("palette.act.openPlan"),
           keyText: key,
-          run: () => go(`/richieste/${encodeURIComponent(key)}/piano`),
+          run: () => go(`/requests/${encodeURIComponent(key)}/plan`),
         });
       }
     }
     if (only === "phase") return out;
-    const canCreate = (perms.includes("*") || perms.includes("element.write")) && pathVisible(me, "/richieste/nuova");
+    const canCreate = (perms.includes("*") || perms.includes("element.write")) && pathVisible(me, "/requests/new");
     const newReq = tn.create("business_request", "Richiesta");
     if (canCreate && match(newReq.toLowerCase(), t("palette.kw.new"))) {
       out.push({
@@ -304,23 +304,23 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
         group: t("palette.group.actions"),
         label: newReq,
         detail: t("palette.act.opensForm"),
-        run: () => go("/richieste/nuova"),
+        run: () => go("/requests/new"),
       });
     }
     // «Nuovo change»: il riquadro si apre nel calendario dei change; lo vede chi può registrarlo (change/create.go).
-    const canNewChange = (canWrite || perms.includes("release.manage")) && pathVisible(me, "/change/calendario");
+    const canNewChange = (canWrite || perms.includes("release.manage")) && pathVisible(me, "/change/calendar");
     if (canNewChange && match(t("palette.act.newChange").toLowerCase(), t("palette.kw.newChange"))) {
       out.push({
         id: "new-change",
         group: t("palette.group.actions"),
         label: t("palette.act.newChange"),
         detail: t("palette.act.opensForm"),
-        run: () => go("/change/calendario", { nuovo: "1" }),
+        run: () => go("/change/calendar", { nuovo: "1" }),
       });
     }
     // «Nuovo progetto»: fuori dal menu, resta qui e nella testata dei progetti.
     const canNewProject =
-      canWrite && perms.some((p) => p === "*" || p === "element.read") && pathVisible(me, "/progetti/nuovo");
+      canWrite && perms.some((p) => p === "*" || p === "element.read") && pathVisible(me, "/projects/new");
     const newProject = tn.create("project", "Progetto");
     if (canNewProject && match(newProject.toLowerCase(), t("palette.kw.new"))) {
       out.push({
@@ -328,7 +328,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
         group: t("palette.group.actions"),
         label: newProject,
         detail: t("shell.menu.newProject"),
-        run: () => go("/progetti/nuovo"),
+        run: () => go("/projects/new"),
       });
     }
     // Comandi: «+ Crea» per ogni tipo permesso e l'elenco delle scorciatoie.
@@ -423,7 +423,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
           label: c.name,
           group: t("palette.group.cycles"),
           detail: [c.version, c.environment, c.change_number].filter(Boolean).join(" · "),
-          run: () => go("/test/cicli/" + c.id),
+          run: () => go("/test/cycles/" + c.id),
         });
       for (const g of related.groups.slice(0, 4))
         out.push({
@@ -431,7 +431,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
           label: g.title || g.change || g.key,
           group: t("palette.group.releases"),
           detail: [g.change, ...g.components.map((c) => c.to)].filter(Boolean).join(" · "),
-          run: () => go("/rilasci", { rilascio: g.key }),
+          run: () => go("/releases", { rilascio: g.key }),
         });
     }
     if (dq === text && q.length >= 3) {
@@ -442,7 +442,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
           label: [v.package, v.service].filter(Boolean).join(" · ") || v.cve,
           keyText: v.cve,
           detail: `${sevName(v.severity)} · ${v.stage_name}`,
-          run: () => go("/devsecops/vulnerabilita", { vista: "elenco", q: v.cve }),
+          run: () => go("/devsecops/vulnerabilities", { vista: "elenco", q: v.cve }),
         });
       }
     }
@@ -480,63 +480,63 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
     // Pagine.
     // Le stesse pagine del menu (shell.tsx), con gli stessi permessi.
     const pages: [string, string, Record<string, string>?][] = [
-      [tr("todo.nav.todo"), "/da-fare"],
-      [tn.plural("business_request", "Richieste"), "/richieste"],
+      [tr("todo.nav.todo"), "/todo"],
+      [tn.plural("business_request", "Richieste"), "/requests"],
       [
         t("palette.page.requestsTable", { type: tn.plural("business_request", "Richieste").toLowerCase() }),
-        "/richieste",
+        "/requests",
         { vista: "tabella" },
       ],
-      [t("palette.page.dashboard"), "/cruscotto"],
+      [t("palette.page.dashboard"), "/dashboard"],
       [t("palette.page.roadmap"), "/roadmap"],
-      [t("shell.menu.portfolio"), "/cabina"],
+      [t("shell.menu.portfolio"), "/control-room"],
       [t("palette.page.governance"), "/governance"],
-      [t("palette.page.approvals"), "/approvazioni"],
-      [t("palette.page.reviews"), "/valutazioni"],
-      [t("palette.page.verify"), "/requisiti"],
+      [t("palette.page.approvals"), "/approvals"],
+      [t("palette.page.reviews"), "/assessments"],
+      [t("palette.page.verify"), "/requirements"],
       [t("palette.page.board"), "/delivery/board"],
       [t("palette.page.backlog"), "/delivery/backlog"],
-      [t("palette.page.mywork"), "/delivery/mio-lavoro"],
-      [t("palette.page.archAssets"), "/architettura", { tab: "asset" }],
-      [t("palette.page.archApps"), "/architettura", { tab: "applicazioni" }],
-      [t("palette.page.archTeams"), "/architettura", { tab: "team" }],
-      [t("palette.page.notifications"), "/notifiche"],
-      [t("palette.page.documents"), "/documenti"],
-      [t("palette.page.archMap"), "/architettura/mappa"],
-      [t("palette.page.capability"), "/architettura/capability"],
-      [t("palette.page.deps"), "/architettura/dipendenze"],
-      [t("palette.page.rationalization"), "/architettura/razionalizzazione"],
-      [t("palette.page.diagrams"), "/architettura/diagrammi"],
+      [t("palette.page.mywork"), "/delivery/my-work"],
+      [t("palette.page.archAssets"), "/architecture", { tab: "asset" }],
+      [t("palette.page.archApps"), "/architecture", { tab: "applicazioni" }],
+      [t("palette.page.archTeams"), "/architecture", { tab: "team" }],
+      [t("palette.page.notifications"), "/notifications"],
+      [t("palette.page.documents"), "/documents"],
+      [t("palette.page.archMap"), "/architecture/map"],
+      [t("palette.page.capability"), "/architecture/capability"],
+      [t("palette.page.deps"), "/architecture/dipendenze"],
+      [t("palette.page.rationalization"), "/architecture/razionalizzazione"],
+      [t("palette.page.diagrams"), "/architecture/diagrams"],
       ...(seesRiskArea(perms) || me?.active_tenant?.own_risks
         ? ([
-            [t("palette.page.risks"), "/rischi"],
-            [t("palette.page.incidents"), "/rischi", { tab: "incidenti" }],
+            [t("palette.page.risks"), "/risks"],
+            [t("palette.page.incidents"), "/risks", { tab: "incidenti" }],
           ] as typeof pages)
         : []),
       ...(reads(perms, "provider.read")
-        ? ([[t("palette.page.providers"), "/rischi", { tab: "fornitori" }]] as typeof pages)
+        ? ([[t("palette.page.providers"), "/risks", { tab: "fornitori" }]] as typeof pages)
         : []),
       [t("palette.page.devsecops"), "/devsecops"],
-      [t("panels.cru.palette"), "/devsecops/cruscotto"],
-      [t("panels.sviluppo"), "/devsecops/sviluppo"],
-      [t("environments.palette"), "/devsecops/ambienti"],
-      [t("environments.elenco.palette"), "/devsecops/ambienti", { vista: "installazioni" }],
-      [t("palette.page.dora"), "/devsecops/metriche"],
+      [t("panels.cru.palette"), "/devsecops/dashboard"],
+      [t("panels.sviluppo"), "/devsecops/development"],
+      [t("environments.palette"), "/devsecops/environments"],
+      [t("environments.elenco.palette"), "/devsecops/environments", { vista: "installazioni" }],
+      [t("palette.page.dora"), "/devsecops/metrics"],
       ...(reads(perms, "vuln.read") || me?.active_tenant?.leads_team
-        ? ([[t("palette.page.vulns"), "/devsecops/vulnerabilita"]] as typeof pages)
+        ? ([[t("palette.page.vulns"), "/devsecops/vulnerabilities"]] as typeof pages)
         : []),
-      [t("palette.page.adherence"), "/configurazione/devsecops/politica", { tab: "aderenza" }],
-      [t("palette.page.profile"), "/profilo"],
-      [t("palette.page.timesheet"), "/tempo"],
-      [t("palette.page.timeReport"), "/tempo/report"],
-      [t("palette.page.timeTeam"), "/tempo/team"],
+      [t("palette.page.adherence"), "/settings/devsecops/policy", { tab: "aderenza" }],
+      [t("palette.page.profile"), "/profile"],
+      [t("palette.page.timesheet"), "/time"],
+      [t("palette.page.timeReport"), "/time/report"],
+      [t("palette.page.timeTeam"), "/time/team"],
     ];
     const has = (...ps: string[]) => perms.includes("*") || ps.some((p) => perms.includes(p));
-    if (has("grc.read", "grc.admin")) pages.push([t("palette.page.compliance"), "/conformita"]);
-    if (has("finance.read")) pages.push([t("palette.page.finance"), "/finanza"]);
+    if (has("grc.read", "grc.admin")) pages.push([t("palette.page.compliance"), "/compliance"]);
+    if (has("finance.read")) pages.push([t("palette.page.finance"), "/finance"]);
     if (has("element.read")) pages.push([tr("budget.nav.treePalette"), "/budget"]);
-    if (has("portal.submit", "element.write")) pages.push([t("palette.page.portal"), "/portale"]);
-    if (hasLists) pages.push([t("shell.menu.lists.title"), "/elenco"]);
+    if (has("portal.submit", "element.write")) pages.push([t("palette.page.portal"), "/portal"]);
+    if (hasLists) pages.push([t("shell.menu.lists.title"), "/lists"]);
     for (const [label, to, search] of pages) {
       if (match(label) && pathVisible(me, to))
         out.push({ id: `p-${label}`, group: t("palette.group.pages"), label, detail: to, run: () => go(to, search) });

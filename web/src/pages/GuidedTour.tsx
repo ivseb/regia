@@ -103,11 +103,11 @@ export function targetOf(step: VisitaStep, ex: VisitaExample): Target | null {
     case "codice":
       return el(ex.story, undefined, '[data-testid="sezione-codice"]');
     case "rilascio":
-      return ex.release ? { path: `/rilasci/${encodeURIComponent(ex.release)}` } : null;
+      return ex.release ? { path: `/releases/${encodeURIComponent(ex.release)}` } : null;
     case "vulnerabilita":
-      return ex.vulns ? { path: "/devsecops/vulnerabilita" } : null;
+      return ex.vulns ? { path: "/devsecops/vulnerabilities" } : null;
     case "certificazione":
-      return ex.change ? { path: `/change/${encodeURIComponent(ex.change)}/certificazione` } : null;
+      return ex.change ? { path: `/change/${encodeURIComponent(ex.change)}/certification` } : null;
     case "fine":
       return null;
   }
@@ -304,7 +304,7 @@ export function GuidedTour({ me, step: rawStep }: { me: Me; step: number }) {
           <ul className="m-0 flex list-none flex-col gap-1 p-0">
             <li>
               <Link
-                to="/da-fare"
+                to="/todo"
                 className="touch-44 inline-flex items-center text-accent underline"
                 onClick={() => stopVisita()}
               >

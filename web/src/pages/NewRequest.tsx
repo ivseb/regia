@@ -301,7 +301,7 @@ export function NewRequest() {
             >
               {create.isPending ? t("work.newrequest.saving") : t("work.newrequest.create")}
             </button>
-            <button type="button" className="btn" onClick={() => navigate({ to: "/richieste" })}>
+            <button type="button" className="btn" onClick={() => navigate({ to: "/requests" })}>
               {t("work.newrequest.cancel")}
             </button>
           </div>

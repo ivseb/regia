@@ -56,19 +56,19 @@ export type RequestsSearch = ListSearch;
 
 export const requestsRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/richieste",
+  path: "/requests",
   validateSearch: validateListSearch,
   component: Requests,
 });
 
 const newRequestRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/richieste/nuova",
+  path: "/requests/new",
   component: NewRequest,
 });
 const inboxRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/approvazioni",
+  path: "/approvals",
   component: () => (
     <>
       <TodoBanner />
@@ -79,16 +79,16 @@ const inboxRoute = createRoute({
 // Approvazioni ferme: le richieste aperte degli iter che chi guarda amministra (engine/approval/stalled.go).
 const stuckApprovalsRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/approvazioni/ferme",
+  path: "/approvals/stalled",
   component: StalledApprovals,
 });
 // «Da fare»: la pagina unica di ciò che aspetta la persona; le vecchie code rimandano qui.
-const todoRoute = createRoute({ getParentRoute: () => rootRoute, path: "/da-fare", component: DaFare });
+const todoRoute = createRoute({ getParentRoute: () => rootRoute, path: "/todo", component: DaFare });
 
 const roadmapRoute = createRoute({ getParentRoute: () => rootRoute, path: "/roadmap", component: Roadmap });
 const planRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/richieste/$key/piano",
+  path: "/requests/$key/plan",
   component: function PlanRoute() {
     const { key } = planRoute.useParams();
     return <PlanPage key={key} requestKey={key} />;
@@ -98,7 +98,7 @@ const planRoute = createRoute({
 type ArchTab = "asset" | "applicazioni" | "team";
 const architectureRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/architettura",
+  path: "/architecture",
   validateSearch: (s: Record<string, unknown>): { tab?: ArchTab } => ({
     tab: s.tab === "applicazioni" || s.tab === "team" || s.tab === "asset" ? s.tab : undefined,
   }),
@@ -108,14 +108,14 @@ const architectureRoute = createRoute({
   },
 });
 
-const processesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/processi", component: Processes });
+const processesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/processes", component: Processes });
 // Automazioni: impostazioni dell'organizzazione e registro delle esecuzioni (process.admin).
 const AutomazioniPage = lazyRouteComponent(() => import("./pages/Automations"), "AutomazioniPage");
 const AUTOMAZIONI_ESITI = ["problems", "applied", "not_applied", "error"] as const;
 type AutomazioniEsito = (typeof AUTOMAZIONI_ESITI)[number];
 const automazioniRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/automazioni",
+  path: "/settings/automations",
   // ?esito=…&processo=…&giorni=… (giorni: 1, 7, 30, 90; 0 = sempre; senza = 30).
   validateSearch: (s: Record<string, unknown>): { esito?: AutomazioniEsito; processo?: string; giorni?: number } => ({
     esito: AUTOMAZIONI_ESITI.includes(s.esito as AutomazioniEsito) ? (s.esito as AutomazioniEsito) : undefined,
@@ -131,7 +131,7 @@ const automazioniRoute = createRoute({
 });
 const processRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/processi/$key",
+  path: "/processes/$key",
   // Dalle valutazioni: ?regola=<chiave> apre una regola, ?nuova=open_review:<tipo> ne prepara una nuova.
   // Dall'editor: ?vista=chi-approva apre la scheda «Chi approva», ?politica=<id> la porta in vista.
   validateSearch: (
@@ -151,12 +151,12 @@ const processRoute = createRoute({
 // Notifiche in-app (piano, passo 3).
 const notificationsRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/notifiche",
+  path: "/notifications",
   component: Notifications,
 });
 
 // Profilo e token API (piano, passo 15).
-const profileRoute = createRoute({ getParentRoute: () => rootRoute, path: "/profilo", component: Profile });
+const profileRoute = createRoute({ getParentRoute: () => rootRoute, path: "/profile", component: Profile });
 // Wiki personale: le pagine della persona e quelle condivise con lei.
 const WikiHomePage = lazy(() => import("./pages/Wiki").then((m) => ({ default: m.WikiHome })));
 const WikiPagePage = lazy(() => import("./pages/Wiki").then((m) => ({ default: m.WikiPageView })));
@@ -177,7 +177,7 @@ const discoveryRoute = createRoute({
 });
 const wikiRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/profilo/wiki",
+  path: "/profile/wiki",
   component: () => (
     <Suspense fallback={wikiLoading}>
       <WikiHomePage />
@@ -186,7 +186,7 @@ const wikiRoute = createRoute({
 });
 const wikiPageRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/profilo/wiki/$id",
+  path: "/profile/wiki/$id",
   component: function WikiPageRoute() {
     const { id } = wikiPageRoute.useParams();
     return (
@@ -201,20 +201,20 @@ const wikiPageRoute = createRoute({
 // La vecchia pagina «Graduatoria» non c'è più: i link e i preferiti arrivano al Portafoglio con gli stessi filtri.
 const rankingRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/graduatoria",
+  path: "/ranking",
   validateSearch: (s: Record<string, unknown>): { vista?: "scorecard"; unita?: string; periodo?: string } => ({
     vista: s.vista === "scorecard" ? "scorecard" : undefined,
     unita: typeof s.unita === "string" && s.unita ? s.unita : undefined,
     periodo: typeof s.periodo === "string" && s.periodo ? s.periodo : undefined,
   }),
   beforeLoad: ({ search }) => {
-    throw redirect({ to: "/cabina", search });
+    throw redirect({ to: "/control-room", search });
   },
 });
 const governanceRoute = createRoute({ getParentRoute: () => rootRoute, path: "/governance", component: Governance });
 const meetingRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/governance/sedute/$id",
+  path: "/governance/meetings/$id",
   component: function MeetingRoute() {
     const { id } = meetingRoute.useParams();
     return <MeetingPage key={id} id={id} />;
@@ -224,7 +224,7 @@ const meetingRoute = createRoute({
 const CabinaPage = lazyRouteComponent(() => import("./pages/ControlRoom"), "CabinaPage");
 const cabinaRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/cabina",
+  path: "/control-room",
   validateSearch: (s: Record<string, unknown>): { vista?: "scorecard"; unita?: string; periodo?: string } => ({
     vista: s.vista === "scorecard" ? "scorecard" : undefined,
     unita: typeof s.unita === "string" && s.unita ? s.unita : undefined,
@@ -238,10 +238,10 @@ const cabinaRoute = createRoute({
 // Campagna di demand per esercizio.
 const CampagnePage = lazyRouteComponent(() => import("./pages/campaigns/CampaignsList"), "CampagnePage");
 const CampagnaPage = lazyRouteComponent(() => import("./pages/campaigns/CampaignPage"), "CampagnaPage");
-const campagneRoute = createRoute({ getParentRoute: () => rootRoute, path: "/campagne", component: CampagnePage });
+const campagneRoute = createRoute({ getParentRoute: () => rootRoute, path: "/campaigns", component: CampagnePage });
 const campagnaRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/campagne/$id",
+  path: "/campaigns/$id",
   component: function CampagnaRoute() {
     const { id } = campagnaRoute.useParams();
     return <CampagnaPage key={id} id={id} />;
@@ -255,7 +255,7 @@ type FinTabKey = "budget" | "costi" | "import" | "tariffe" | "ev" | "struttura";
 const FIN_TABS: FinTabKey[] = ["budget", "costi", "import", "tariffe", "ev", "struttura"];
 export const financeRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/finanza",
+  path: "/finance",
   validateSearch: (s: Record<string, unknown>): { tab?: FinTabKey; richiesta?: string } => ({
     tab: FIN_TABS.includes(s.tab as FinTabKey) ? (s.tab as FinTabKey) : undefined,
     richiesta: typeof s.richiesta === "string" && s.richiesta ? s.richiesta : undefined,
@@ -281,7 +281,7 @@ const budgetRoute = createRoute({
 });
 const orgConfigRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/organizzazione",
+  path: "/settings/organization",
   component: OrgConfig,
 });
 // Valutazioni con questionari (piano, passo 4): si caricano alla prima visita.
@@ -290,7 +290,7 @@ const ReviewPage = lazyRouteComponent(() => import("./pages/Reviews"), "ReviewPa
 const ReviewConfigPage = lazyRouteComponent(() => import("./pages/ReviewConfig"), "ReviewConfigPage");
 const reviewInboxRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/valutazioni",
+  path: "/assessments",
   component: () => (
     <>
       <TodoBanner />
@@ -300,7 +300,7 @@ const reviewInboxRoute = createRoute({
 });
 const reviewRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/valutazioni/$key",
+  path: "/assessments/$key",
   component: function ReviewRoute() {
     const { key } = reviewRoute.useParams();
     return <ReviewPage key={key} reviewKey={key} />;
@@ -309,7 +309,7 @@ const reviewRoute = createRoute({
 type ReviewConfigTab = "team" | "tipi" | "modelli";
 const reviewConfigRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/valutazioni",
+  path: "/settings/assessments",
   validateSearch: (s: Record<string, unknown>): { tab?: ReviewConfigTab; modello?: string } => ({
     tab: s.tab === "team" || s.tab === "tipi" || s.tab === "modelli" ? s.tab : undefined,
     modello: typeof s.modello === "string" ? s.modello : undefined,
@@ -326,7 +326,7 @@ const VerifyInbox = lazyRouteComponent(() => import("./pages/Requirements"), "Ve
 const RequirementsConfigPage = lazyRouteComponent(() => import("./pages/RequirementsConfig"), "RequirementsConfigPage");
 const verifyInboxRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/requisiti",
+  path: "/requirements",
   component: () => (
     <>
       <TodoBanner />
@@ -337,7 +337,7 @@ const verifyInboxRoute = createRoute({
 type RequirementsConfigTab = "cataloghi" | "deroghe";
 const requirementsConfigRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/requisiti",
+  path: "/settings/requirements",
   validateSearch: (s: Record<string, unknown>): { tab?: RequirementsConfigTab; catalogo?: string } => ({
     tab: s.tab === "cataloghi" || s.tab === "deroghe" ? s.tab : undefined,
     catalogo: typeof s.catalogo === "string" && s.catalogo ? s.catalogo : undefined,
@@ -364,7 +364,7 @@ const testo = (v: unknown) => (typeof v === "string" && v ? v : undefined);
 const vero = (v: unknown) => (v === true || v === "1" || v === 1 || v === "true" ? true : undefined);
 const cruscottoRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/devsecops/cruscotto",
+  path: "/devsecops/dashboard",
   validateSearch: (s: Record<string, unknown>): CruscottoSearch => ({
     asset: testo(s.asset),
     area: testo(s.area),
@@ -382,7 +382,7 @@ const cruscottoRoute = createRoute({
 });
 const sviluppoRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/devsecops/sviluppo",
+  path: "/devsecops/development",
   validateSearch: (
     s: Record<string, unknown>,
   ): { vista?: "aggiornamenti"; app?: string; chi?: "persone" | "robot"; attenzione?: boolean } => ({
@@ -399,7 +399,7 @@ const sviluppoRoute = createRoute({
 });
 const ambientiRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/devsecops/ambienti",
+  path: "/devsecops/environments",
   validateSearch: (
     s: Record<string, unknown>,
   ): { tipo?: "produzione" | "altri" | "tutti"; app?: string; vista?: "installazioni" } => ({
@@ -415,7 +415,7 @@ const ambientiRoute = createRoute({
 });
 const percorsoRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/devsecops/applicazioni/$key",
+  path: "/devsecops/applications/$key",
   component: function PercorsoRoute() {
     return <PercorsoApplicazionePage application={percorsoRoute.useParams().key} />;
   },
@@ -425,14 +425,14 @@ const GateConfigPage = lazyRouteComponent(() => import("./pages/GateConfig"), "G
 const CalendariPage = lazyRouteComponent(() => import("./pages/Calendars"), "CalendariPage");
 const calendariRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/calendari",
+  path: "/settings/calendars",
   component: CalendariPage,
 });
 // Configurazione → Applicazioni: i nomi della criticità scelti dall'azienda.
 const CriticalityConfigPage = lazyRouteComponent(() => import("./pages/CriticalityConfig"), "CriticalityConfig");
 const criticalityConfigRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/applicazioni",
+  path: "/settings/applications",
   component: CriticalityConfigPage,
 });
 // Configurazione → Change → Modelli standard: quando un change si autorizza da solo.
@@ -442,22 +442,22 @@ const IndicatoriConfigPage = lazyRouteComponent(() => import("./pages/indicators
 const MonitoraggioPage = lazyRouteComponent(() => import("./pages/monitoring/Monitoring"), "MonitoraggioPage");
 const indicatoriRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/indicatori",
+  path: "/indicators",
   component: IndicatoriPage,
 });
 const indicatoriConfigRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/indicatori",
+  path: "/settings/indicators",
   component: IndicatoriConfigPage,
 });
 const monitoraggioRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/monitoraggio",
+  path: "/monitoring",
   component: MonitoraggioPage,
 });
 const modelliStandardRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/change/modelli",
+  path: "/settings/change/models",
   component: ModelliStandardPage,
 });
 // Metriche di consegna (fase 5a): le quattro chiavi DORA, con periodo, ambito e soggetto nella query.
@@ -466,7 +466,7 @@ const DORA_PERIODS = ["week", "month", "quarter"];
 const DORA_SCOPES = ["tenant", "team", "application", "asset", "service"];
 const doraRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/devsecops/metriche",
+  path: "/devsecops/metrics",
   validateSearch: (
     s: Record<string, unknown>,
   ): {
@@ -493,7 +493,7 @@ const ReleasePage = lazyRouteComponent(() => import("./pages/Release"), "Release
 const CertificationPage = lazyRouteComponent(() => import("./pages/Certification"), "CertificationPage");
 const releaseRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/rilasci/$id",
+  path: "/releases/$id",
   component: function ReleaseRoute() {
     const { id } = releaseRoute.useParams();
     return <ReleasePage id={id} />;
@@ -501,11 +501,11 @@ const releaseRoute = createRoute({
 });
 const certificationRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/change/$numero/certificazione",
+  path: "/change/$number/certification",
   validateSearch: (s: Record<string, unknown>): { versione?: number } =>
     Number.isInteger(Number(s.versione)) && Number(s.versione) > 0 ? { versione: Number(s.versione) } : {},
   component: function CertificationRoute() {
-    const { numero } = certificationRoute.useParams();
+    const { number: numero } = certificationRoute.useParams();
     const { versione } = certificationRoute.useSearch();
     const navigate = certificationRoute.useNavigate();
     return (
@@ -520,7 +520,7 @@ const certificationRoute = createRoute({
 // Calendario dei change: finestre, blocchi dei rilasci, sedute del CAB e conflitti.
 const changeCalendarRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/change/calendario",
+  path: "/change/calendar",
   validateSearch: (
     s: Record<string, unknown>,
   ): { nuovo?: boolean; vista?: "registro"; filtro?: string; q?: string } => ({
@@ -539,7 +539,7 @@ const CabDesk = lazyRouteComponent(() => import("./pages/cab/CabDesk"), "CabDesk
 const cabDeskRoute = createRoute({ getParentRoute: () => rootRoute, path: "/change/cab", component: CabDesk });
 const cabSessionRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/change/cab/sedute/$id",
+  path: "/change/cab/meetings/$id",
   component: function CabMeeting() {
     const { id } = cabSessionRoute.useParams();
     return <MeetingPage key={id} id={id} cab />;
@@ -547,12 +547,12 @@ const cabSessionRoute = createRoute({
 });
 const cabFileRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/change/cab/fascicolo/$ref",
+  path: "/change/cab/dossier/$ref",
   component: lazyRouteComponent(() => import("./pages/cab/CabFile"), "CabFile"),
 });
 const releasesRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/rilasci",
+  path: "/releases",
   validateSearch: (
     s: Record<string, unknown>,
   ): {
@@ -642,7 +642,7 @@ const devsecopsRoutes = [
   releaseRoute,
   certificationRoute,
   changeCalendarRoute,
-  createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/gate", component: GateConfigPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/settings/gate", component: GateConfigPage }),
   createRoute({ getParentRoute: () => rootRoute, path: "/devsecops", component: DeciderePage }),
   cruscottoRoute,
   createRoute({
@@ -653,8 +653,8 @@ const devsecopsRoutes = [
   sviluppoRoute,
   ambientiRoute,
   percorsoRoute,
-  createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/collegamenti", component: CollegamentiPage }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/devsecops", component: DevsecopsConfigPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/settings/links", component: CollegamentiPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/settings/devsecops", component: DevsecopsConfigPage }),
   doraRoute,
 ];
 
@@ -681,7 +681,7 @@ type VulnSearch = {
 const vulnerabilityRoutes = [
   createRoute({
     getParentRoute: () => rootRoute,
-    path: "/devsecops/vulnerabilita",
+    path: "/devsecops/vulnerabilities",
     // Senza vista: che cosa fare, per intervento (Interventions.tsx), con app (chiave) e tutte (anche medie e basse).
     // vista: le viste di dettaglio (Vulnerabilities.tsx). q: filtro iniziale dell'elenco; cve: la CVE aperta;
     // fx: la correzione (FX-n); op: l'azione chiesta (OP-n); cmp: la campagna (CMP-n).
@@ -706,8 +706,9 @@ const vulnerabilityRoutes = [
     beforeLoad: ({ location }) => {
       const prima =
         (location.search as Record<string, unknown>).vista ?? new URLSearchParams(location.searchStr).get("vista");
-      if (prima === "ambienti") throw redirect({ to: "/devsecops/ambienti" });
-      if (prima === "aggiornamenti") throw redirect({ to: "/devsecops/sviluppo", search: { vista: "aggiornamenti" } });
+      if (prima === "ambienti") throw redirect({ to: "/devsecops/environments" });
+      if (prima === "aggiornamenti")
+        throw redirect({ to: "/devsecops/development", search: { vista: "aggiornamenti" } });
     },
     component: function VulnRoute() {
       const search = useSearch({ strict: false }) as VulnSearch;
@@ -718,14 +719,14 @@ const vulnerabilityRoutes = [
       return (
         <InterventiPage
           search={search}
-          onSearch={(next) => navigate({ to: "/devsecops/vulnerabilita", search: next, replace: true })}
+          onSearch={(next) => navigate({ to: "/devsecops/vulnerabilities", search: next, replace: true })}
         />
       );
     },
   }),
   createRoute({
     getParentRoute: () => rootRoute,
-    path: "/configurazione/vulnerabilita",
+    path: "/settings/vulnerabilities",
     // scheda: la parte aperta (scadenze se manca): eccezioni, correzioni, azioni, renovate, storico.
     validateSearch: (s: Record<string, unknown>): { scheda?: SchedaVuln } =>
       SCHEDE_VULN.includes(s.scheda as SchedaVuln) ? { scheda: s.scheda as SchedaVuln } : {},
@@ -736,7 +737,7 @@ const vulnerabilityRoutes = [
   }),
   createRoute({
     getParentRoute: () => rootRoute,
-    path: "/devsecops/vulnerabilita/prepara",
+    path: "/devsecops/vulnerabilities/prepare",
     component: PreparaVulnPage,
   }),
 ];
@@ -747,7 +748,7 @@ type PolicyTabKey = "matrice" | "versioni" | "adozione" | "aderenza";
 const POLICY_TAB_KEYS: PolicyTabKey[] = ["matrice", "versioni", "adozione", "aderenza"];
 export const pipelinePolicyRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/devsecops/politica",
+  path: "/settings/devsecops/policy",
   validateSearch: (s: Record<string, unknown>): { tab?: PolicyTabKey; da?: number } => ({
     tab: POLICY_TAB_KEYS.includes(s.tab as PolicyTabKey) ? (s.tab as PolicyTabKey) : undefined,
     da: Number.isInteger(Number(s.da)) && Number(s.da) > 0 ? Number(s.da) : undefined,
@@ -768,13 +769,13 @@ const rimando = (path: string, to: string, search?: Record<string, string>) =>
   });
 const pipelineRoutes = [
   pipelinePolicyRoute,
-  rimando("/devsecops/aderenza", "/configurazione/devsecops/politica", { tab: "aderenza" }),
-  rimando("/devsecops/applicazioni", "/devsecops/ambienti"),
-  rimando("/devsecops/installazioni", "/devsecops/ambienti", { vista: "installazioni" }),
+  rimando("/devsecops/aderenza", "/settings/devsecops/policy", { tab: "aderenza" }),
+  rimando("/devsecops/applications", "/devsecops/environments"),
+  rimando("/devsecops/installazioni", "/devsecops/environments", { vista: "installazioni" }),
 ];
 
 // Pagina di dettaglio completa di un elemento (sdlc.md §10): /e/CHIAVE per tutti i tipi,
-// /richieste/CHIAVE come alias per le richieste. La scheda aperta sta nella query.
+// /requests/CHIAVE come alias per le richieste. La scheda aperta sta nella query.
 type ElementSearch = { scheda?: TabKey };
 const validateElementSearch = (s: Record<string, unknown>): ElementSearch => ({
   scheda: TAB_KEYS.includes(s.scheda as TabKey) ? (s.scheda as TabKey) : undefined,
@@ -801,7 +802,7 @@ export const elementRoute = createRoute({
 });
 const requestPageRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/richieste/$key",
+  path: "/requests/$key",
   validateSearch: validateElementSearch,
   component: function RequestPageRoute() {
     const { key } = requestPageRoute.useParams();
@@ -813,7 +814,7 @@ const requestPageRoute = createRoute({
           key={key}
           refKey={key}
           tab={scheda}
-          path="/richieste/$key"
+          path="/requests/$key"
           onTab={(t) => navigate({ search: { scheda: t }, replace: true })}
         />
       </ElementoOAltrove>
@@ -826,20 +827,20 @@ const ConfigHome = lazyRouteComponent(() => import("./pages/ConfigHome"), "Confi
 const CoinvolgiPage = lazyRouteComponent(() => import("./pages/InvolveTeam"), "CoinvolgiPage");
 const coinvolgiRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/coinvolgi",
+  path: "/settings/involve",
   component: CoinvolgiPage,
 });
-// Azioni pronte: una pagina per tutte (/configurazione/azioni/<nome>?oggetto=<chiave>&fase=<fase>).
+// Azioni pronte: una pagina per tutte (/settings/actions/<nome>?oggetto=<chiave>&fase=<fase>).
 const AzionePageLazy = lazy(() => import("./pages/ReadyActions").then((m) => ({ default: m.AzionePage })));
 const azioneRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/azioni/$nome",
+  path: "/settings/actions/$name",
   validateSearch: (s: Record<string, unknown>): { oggetto?: string; fase?: string } => ({
     oggetto: typeof s.oggetto === "string" && s.oggetto ? s.oggetto : undefined,
     fase: typeof s.fase === "string" && s.fase ? s.fase : undefined,
   }),
   component: function AzioneRoute() {
-    const { nome } = azioneRoute.useParams();
+    const { name: nome } = azioneRoute.useParams();
     const search = azioneRoute.useSearch();
     if (!isAzione(nome)) return <NotFound />;
     return (
@@ -851,14 +852,14 @@ const azioneRoute = createRoute({
 });
 const configHomeRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione",
+  path: "/settings",
   component: ConfigHome,
 });
 // Configurazione → Campi personalizzati (fields.admin o tenant.admin), caricata alla prima visita.
 const FieldsConfig = lazyRouteComponent(() => import("./pages/FieldsConfig"), "FieldsConfig");
 const fieldsConfigRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/campi",
+  path: "/settings/fields",
   validateSearch: (s: Record<string, unknown>): { campo?: string; tipo?: string } => ({
     campo: typeof s.campo === "string" && s.campo ? s.campo : undefined,
     tipo: typeof s.tipo === "string" && s.tipo ? s.tipo : undefined,
@@ -870,7 +871,7 @@ export { fieldsConfigRoute };
 const TypesConfig = lazyRouteComponent(() => import("./pages/TypesConfig"), "TypesConfig");
 const typesConfigRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/tipi",
+  path: "/settings/types",
   validateSearch: (s: Record<string, unknown>): { tipo?: string } => ({
     tipo: typeof s.tipo === "string" && s.tipo ? s.tipo : undefined,
   }),
@@ -928,7 +929,7 @@ const backlogRoute = createRoute({
 });
 const myWorkRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/delivery/mio-lavoro",
+  path: "/delivery/my-work",
   component: function MyWorkRoute() {
     return (
       <Suspense fallback={workLoading}>
@@ -945,7 +946,7 @@ const TimeReportPage = lazy(() => import("./pages/TimeReport").then((m) => ({ de
 const TeamsPageC = lazy(() => import("./pages/TeamsPage").then((m) => ({ default: m.TeamsPage })));
 const tempoRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/tempo",
+  path: "/time",
   validateSearch: (s: Record<string, unknown>): { settimana?: string; persona?: string } => ({
     settimana: validDay(s.settimana),
     persona: str(s.persona),
@@ -962,7 +963,7 @@ const tempoRoute = createRoute({
 });
 const tempoReportRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/tempo/report",
+  path: "/time/report",
   component: function TempoReportRoute() {
     return (
       <Suspense fallback={workLoading}>
@@ -973,7 +974,7 @@ const tempoReportRoute = createRoute({
 });
 const tempoTeamRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/tempo/team",
+  path: "/time/team",
   component: function TempoTeamRoute() {
     return (
       <Suspense fallback={workLoading}>
@@ -993,7 +994,7 @@ const ProgressConfig = lazyRouteComponent(() => import("./pages/ProgressConfig")
 type DashSearch = { unit?: string; driver?: string; from?: string; to?: string };
 export const dashboardRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/cruscotto",
+  path: "/dashboard",
   validateSearch: (s: Record<string, unknown>): DashSearch => ({
     unit: str(s.unit),
     driver: str(s.driver),
@@ -1005,10 +1006,10 @@ export const dashboardRoute = createRoute({
     return <Dashboard filter={filter} />;
   },
 });
-const portalRoute = createRoute({ getParentRoute: () => rootRoute, path: "/portale", component: PortalHome });
+const portalRoute = createRoute({ getParentRoute: () => rootRoute, path: "/portal", component: PortalHome });
 export const portalNewRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/portale/nuova",
+  path: "/portal/new",
   validateSearch: (s: Record<string, unknown>): { tipo?: string; bozza?: string } => ({
     tipo: str(s.tipo),
     bozza: str(s.bozza),
@@ -1020,7 +1021,7 @@ export const portalNewRoute = createRoute({
 });
 export const portalRequestRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/portale/richieste/$key",
+  path: "/portal/requests/$key",
   validateSearch: (s: Record<string, unknown>): { inviata?: boolean } => ({
     inviata: s.inviata === true || s.inviata === "true" ? true : undefined,
   }),
@@ -1033,7 +1034,7 @@ export const portalRequestRoute = createRoute({
 const PortalSignature = lazyRouteComponent(() => import("./pages/PortalSignature"), "PortalSignature");
 export const portalFirmaRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/portale/firma/$step",
+  path: "/portal/signature/$step",
   component: function PortalFirmaRoute() {
     const { step } = portalFirmaRoute.useParams();
     return <PortalSignature key={step} step={step} />;
@@ -1043,7 +1044,7 @@ export const portalFirmaRoute = createRoute({
 const PortalDocumento = lazyRouteComponent(() => import("./pages/PortalDocuments"), "PortalDocumento");
 export const portalDocumentoRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/portale/documenti/$key",
+  path: "/portal/documents/$key",
   component: function PortalDocumentoRoute() {
     const { key } = portalDocumentoRoute.useParams();
     return <PortalDocumento key={key} docKey={key} />;
@@ -1051,11 +1052,11 @@ export const portalDocumentoRoute = createRoute({
 });
 const progressConfigRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/avanzamento",
+  path: "/settings/progress",
   component: ProgressConfig,
 });
 // Fornitori delegati (internal/api/suppliers.go): gestione in Configurazione (?sel=<id> o «nuovo») e
-// portale delle persone dei fornitori (/fornitore, con il suo guscio: shell.tsx e fornitori/Portal.tsx).
+// portale delle persone dei fornitori (/supplier, con il suo guscio: shell.tsx e fornitori/Portal.tsx).
 const FornitoriPage = lazyRouteComponent(() => import("./pages/suppliers/Management"), "FornitoriPage");
 const FornitoreHome = lazyRouteComponent(() => import("./pages/suppliers/Portal"), "FornitoreHome");
 const FornitoreProblema = lazyRouteComponent(() => import("./pages/suppliers/Portal"), "FornitoreProblema");
@@ -1063,7 +1064,7 @@ const FornitoreAvvisi = lazyRouteComponent(() => import("./pages/suppliers/Porta
 const FornitoreProfilo = lazyRouteComponent(() => import("./pages/suppliers/Portal"), "FornitoreProfilo");
 export const fornitoriRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/fornitori",
+  path: "/settings/suppliers",
   validateSearch: (s: Record<string, unknown>): { sel?: string } => ({ sel: str(s.sel) }),
   component: function FornitoriRoute() {
     const { sel } = fornitoriRoute.useSearch();
@@ -1072,7 +1073,7 @@ export const fornitoriRoute = createRoute({
 });
 export const fornitoreRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/fornitore",
+  path: "/supplier",
   // ?app=<chiave>: solo i problemi di un'applicazione affidata.
   validateSearch: (s: Record<string, unknown>): { app?: string } => ({ app: str(s.app) }),
   component: function FornitoreRoute() {
@@ -1082,7 +1083,7 @@ export const fornitoreRoute = createRoute({
 });
 const fornitoreProblemaRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/fornitore/problemi/$id",
+  path: "/supplier/problems/$id",
   component: function FornitoreProblemaRoute() {
     const { id } = fornitoreProblemaRoute.useParams();
     return <FornitoreProblema key={id} id={id} />;
@@ -1090,12 +1091,12 @@ const fornitoreProblemaRoute = createRoute({
 });
 const fornitoreAvvisiRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/fornitore/avvisi",
+  path: "/supplier/notices",
   component: FornitoreAvvisi,
 });
 const fornitoreProfiloRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/fornitore/profilo",
+  path: "/supplier/profile",
   component: FornitoreProfilo,
 });
 const fornitoriRoutes = [
@@ -1108,41 +1109,41 @@ const fornitoriRoutes = [
 const PortalCatalogConfig = lazyRouteComponent(() => import("./pages/PortalCatalogConfig"), "PortalCatalogConfig");
 const portalCatalogConfigRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/portale",
+  path: "/settings/portal",
   component: PortalCatalogConfig,
 });
 const WhoApprovesPage = lazyRouteComponent(() => import("./pages/whoApproves/WhoApprovesPage"), "WhoApprovesPage");
 const chiApprovaPageRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/chi-approva",
+  path: "/settings/who-approves",
   component: WhoApprovesPage,
 });
 // Deroghe ed eccezioni uniformi: classi (configurazione) e coda delle scadenze.
 const DerogheClassiPage = lazyRouteComponent(() => import("./pages/WaiverClasses"), "DerogheClassiPage");
 const derogheClassiRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/deroghe",
+  path: "/settings/waivers",
   component: DerogheClassiPage,
 });
 const ScadenzePage = lazyRouteComponent(() => import("./pages/Deadlines"), "ScadenzePage");
-const scadenzeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/scadenze", component: ScadenzePage });
+const scadenzeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/deadlines", component: ScadenzePage });
 // Quattro occhi: modifiche sensibili in attesa di una seconda approvazione.
 const ModifichePage = lazyRouteComponent(() => import("./pages/FourEyes"), "ModifichePage");
 const ModificaPage = lazyRouteComponent(() => import("./pages/FourEyes"), "ModificaPage");
 const modificheRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/modifiche",
+  path: "/settings/proposals",
   component: ModifichePage,
 });
 const modificaRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/modifiche/$id",
+  path: "/settings/proposals/$id",
   component: ModificaPage,
 });
 const AvvisiOrganizzazione = lazyRouteComponent(() => import("./pages/OrgNotices"), "AvvisiOrganizzazione");
 const avvisiOrgRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/avvisi",
+  path: "/settings/notices",
   component: AvvisiOrganizzazione,
 });
 const progressRoutes = [
@@ -1181,7 +1182,7 @@ const ADMIN_TAB_KEYS: AdminTabKey[] = [
 ];
 export const adminRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/persone",
+  path: "/settings/people",
   validateSearch: (s: Record<string, unknown>): { tab?: AdminTabKey; sel?: string } => ({
     tab: ADMIN_TAB_KEYS.includes(s.tab as AdminTabKey) ? (s.tab as AdminTabKey) : undefined,
     sel: typeof s.sel === "string" && s.sel ? s.sel : undefined,
@@ -1194,7 +1195,7 @@ export const adminRoute = createRoute({
 // ?area= e ?entity_id= arrivano dal riquadro «Ultime modifiche qui» delle pagine di configurazione.
 const auditRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/audit",
+  path: "/settings/audit",
   validateSearch: (s: Record<string, unknown>): { area?: string; entity_id?: string } => ({
     area: typeof s.area === "string" && s.area ? s.area : undefined,
     entity_id: typeof s.entity_id === "string" && s.entity_id ? s.entity_id : undefined,
@@ -1203,7 +1204,7 @@ const auditRoute = createRoute({
 });
 export const webhooksRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/webhook",
+  path: "/settings/webhooks",
   validateSearch: (s: Record<string, unknown>): { sel?: string } => ({
     sel: typeof s.sel === "string" && s.sel ? s.sel : undefined,
   }),
@@ -1214,17 +1215,17 @@ export const webhooksRoute = createRoute({
 });
 const inviteRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/invito/$token",
+  path: "/invite/$token",
   component: function InviteRoute() {
     const { token } = inviteRoute.useParams();
     return <InvitePage token={token} />;
   },
 });
-// Consenso al collegamento di un'app con OAuth (server MCP): /autorizza?richiesta=<id> o ?errore=<codice>.
+// Consenso al collegamento di un'app con OAuth (server MCP): /authorize?richiesta=<id> o ?errore=<codice>.
 const ConsentPage = lazyRouteComponent(() => import("./pages/ConnectedApps"), "ConsentPage");
 const consentRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/autorizza",
+  path: "/authorize",
   validateSearch: (s: Record<string, unknown>): { richiesta?: string; errore?: string; motivo?: string } => ({
     richiesta: typeof s.richiesta === "string" && s.richiesta ? s.richiesta : undefined,
     errore: typeof s.errore === "string" && s.errore ? s.errore : undefined,
@@ -1246,7 +1247,7 @@ const passwordRoute = createRoute({
 const ModulesConfig = lazyRouteComponent(() => import("./pages/ModulesConfig"), "ModulesConfig");
 const modulesRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/moduli",
+  path: "/settings/modules",
   component: ModulesConfig,
 });
 // Primo avvio guidato: «Inizia da qui», modelli per tipo di azienda e cosa è applicato.
@@ -1254,7 +1255,7 @@ const AvvioPage = lazyRouteComponent(() => import("./pages/Setup"), "AvvioPage")
 const AVVIO_TABS = ["guida", "passi", "modelli", "applicato"] as const;
 const avvioRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/avvio",
+  path: "/settings/setup",
   validateSearch: (s: Record<string, unknown>): { tab?: (typeof AVVIO_TABS)[number] } => ({
     tab: AVVIO_TABS.includes(s.tab as (typeof AVVIO_TABS)[number]) ? (s.tab as (typeof AVVIO_TABS)[number]) : undefined,
   }),
@@ -1267,7 +1268,7 @@ const avvioRoute = createRoute({
 const ProvaPage = lazyRouteComponent(() => import("./pages/Sandbox"), "ProvaPage");
 const provaRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/prova",
+  path: "/settings/sandbox",
   component: ProvaPage,
 });
 // Mappa d'insieme dei processi. La guida di avvio è una sola, «Inizia da qui»:
@@ -1276,18 +1277,18 @@ const ProcessMapPage = lazyRouteComponent(() => import("./pages/ProcessMapPage")
 const guidaAdminRoutes = [
   createRoute({
     getParentRoute: () => rootRoute,
-    path: "/configurazione/percorso",
+    path: "/settings/path",
     beforeLoad: () => {
-      throw redirect({ to: "/configurazione/avvio", search: { tab: "passi" } as never });
+      throw redirect({ to: "/settings/setup", search: { tab: "passi" } as never });
     },
   }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/mappa-processi", component: ProcessMapPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/process-map", component: ProcessMapPage }),
 ];
 // Organizzazioni (tenant) dall'interfaccia, solo per il superamministratore dell'istanza.
 const OrganizationsPage = lazyRouteComponent(() => import("./pages/Organizations"), "OrganizationsPage");
 const organizationsRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/piattaforma/organizzazioni",
+  path: "/platform/organizations",
   component: OrganizationsPage,
 });
 // Revisione degli accessi (docs/sviluppo/revisione-accessi.md): campagne, conti delle applicazioni,
@@ -1300,7 +1301,7 @@ const REVIEW_TABS = ["campagne", "applicazioni", "scadenze"] as const;
 type ReviewTab = (typeof REVIEW_TABS)[number];
 const accessReviewsRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/revisioni-accessi",
+  path: "/settings/access-reviews",
   validateSearch: (s: Record<string, unknown>): { tab?: ReviewTab } => ({
     tab: REVIEW_TABS.includes(s.tab as ReviewTab) ? (s.tab as ReviewTab) : undefined,
   }),
@@ -1311,7 +1312,7 @@ const accessReviewsRoute = createRoute({
 });
 const accessCampaignRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/revisioni-accessi/$number",
+  path: "/settings/access-reviews/$number",
   component: function AccessCampaignRoute() {
     const { number } = accessCampaignRoute.useParams();
     return <CampaignPage key={number} number={number} />;
@@ -1319,7 +1320,7 @@ const accessCampaignRoute = createRoute({
 });
 const accessAppRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/revisioni-accessi/applicazioni/$app",
+  path: "/settings/access-reviews/applications/$app",
   component: function AccessAppRoute() {
     const { app } = accessAppRoute.useParams();
     return <AppAccountsPage key={app} app={app} />;
@@ -1327,7 +1328,7 @@ const accessAppRoute = createRoute({
 });
 const myReviewsRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/revisioni-accessi",
+  path: "/access-reviews",
   component: MyReviewsPage,
 });
 const accessReviewRoutes = [accessReviewsRoute, accessCampaignRoute, accessAppRoute, myReviewsRoute];
@@ -1365,7 +1366,7 @@ export type RisksSearch = {
 const RISK_TAB_KEYS: RiskTabKey[] = ["rischi", "fornitori", "entita", "incidenti", "configurazione"];
 export const risksRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/rischi",
+  path: "/risks",
   // I filtri dei registri stanno nell'indirizzo: tornando «indietro» da un rischio o da un
   // incidente l'elenco è come lo si era lasciato. Rischi: q, fase («tutte» = nessun filtro di fase),
   // livello, trattamento, categoria, oltre; incidenti: cerca, tutti (anche i chiusi), gravi.
@@ -1395,7 +1396,7 @@ const IncidentCrisisPage = lazy(() =>
 );
 const crisisRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/crisi/$key",
+  path: "/crisis/$key",
   component: function CrisisRoute() {
     const { key } = crisisRoute.useParams();
     return (
@@ -1416,7 +1417,7 @@ const PrivateEditor = lazyRouteComponent(() => withTexts("editor", import("./pag
 const GlobalSearch = lazyRouteComponent(() => import("./pages/GlobalSearch"), "GlobalSearch");
 const globalSearchRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/cerca",
+  path: "/search",
   validateSearch: (s: Record<string, unknown>) => ({ q: testo(s.q), tipo: testo(s.tipo) }),
   component: function SearchRoute() {
     return (
@@ -1429,16 +1430,16 @@ const globalSearchRoute = createRoute({
 
 const kbDraftRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/documenti/bozze/$id",
+  path: "/documents/drafts/$id",
   component: function DraftRoute() {
     const { id } = kbDraftRoute.useParams();
     return <PrivateEditor key={id} id={id} />;
   },
 });
-const kbHomeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/documenti", component: KnowledgeHome });
+const kbHomeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/documents", component: KnowledgeHome });
 const kbSpaceRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/documenti/spazi/$space",
+  path: "/documents/spaces/$space",
   validateSearch: (s: Record<string, unknown>): { q?: string } => ({ q: str(s.q) }),
   component: function KnowledgeSpaceRoute() {
     const { space } = kbSpaceRoute.useParams();
@@ -1458,7 +1459,7 @@ const kbSpaceRoute = createRoute({
 });
 const kbSettingsRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/documenti/spazi/$space/impostazioni",
+  path: "/documents/spaces/$space/settings",
   component: function KnowledgeSettingsRoute() {
     const { space } = kbSettingsRoute.useParams();
     return (
@@ -1475,7 +1476,7 @@ const num = (v: unknown) => {
 };
 const kbPageRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/documenti/$key",
+  path: "/documents/$key",
   validateSearch: (s: Record<string, unknown>): KbPageSearch => ({
     vista: s.vista === "storia" || s.vista === "modifica" ? s.vista : undefined,
     v: num(s.v),
@@ -1504,7 +1505,7 @@ const kbPageRoute = createRoute({
 const ModelliComuniPage = lazyRouteComponent(() => import("./pages/CommonModels"), "ModelliComuniPage");
 const kbCommonTemplatesRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/documenti/modelli-comuni",
+  path: "/documents/common-templates",
   component: ModelliComuniPage,
 });
 const knowledgeRoutes = [kbHomeRoute, kbDraftRoute, kbCommonTemplatesRoute, kbSpaceRoute, kbSettingsRoute, kbPageRoute];
@@ -1524,7 +1525,7 @@ const EaDiagramPage = lazy(() => import("./pages/ea/DiagramsPage").then((m) => (
 const eaLoading = <Loading className="px-4 py-6 text-muted md:px-7" />;
 const eaMapRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/architettura/mappa",
+  path: "/architecture/map",
   validateSearch: (s: Record<string, unknown>): { nodo?: string } => ({
     nodo: typeof s.nodo === "string" && s.nodo ? s.nodo : undefined,
   }),
@@ -1550,14 +1551,14 @@ const eaPage = <P extends string>(path: P, Page: React.LazyExoticComponent<() =>
       );
     },
   }); // i18n-ok: codice TypeScript letto come testo
-const eaCapabilityRoute = eaPage("/architettura/capability", EaCapabilityPage);
-const eaDependenciesRoute = eaPage("/architettura/dipendenze", EaDependenciesPage);
-const eaRationalizationRoute = eaPage("/architettura/razionalizzazione", EaRationalizationPage);
-const eaDiagramsRoute = eaPage("/architettura/diagrammi", EaDiagramsPage);
-const eaSettingsRoute = eaPage("/architettura/impostazioni", EaSettingsPage);
+const eaCapabilityRoute = eaPage("/architecture/capability", EaCapabilityPage);
+const eaDependenciesRoute = eaPage("/architecture/dipendenze", EaDependenciesPage);
+const eaRationalizationRoute = eaPage("/architecture/razionalizzazione", EaRationalizationPage);
+const eaDiagramsRoute = eaPage("/architecture/diagrams", EaDiagramsPage);
+const eaSettingsRoute = eaPage("/architecture/impostazioni", EaSettingsPage);
 const eaDiagramRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/architettura/diagrammi/$id",
+  path: "/architecture/diagrams/$id",
   component: function EaDiagramRoute() {
     const { id } = eaDiagramRoute.useParams();
     return (
@@ -1587,7 +1588,7 @@ const ContinuityConfigPage = lazy(() =>
 ); // i18n-ok: codice TypeScript letto come testo
 const continuityRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/architettura/continuita",
+  path: "/architecture/continuity",
   validateSearch: (s: Record<string, unknown>): { capability?: string; team?: string; tipo?: string } => ({
     capability: str(s.capability),
     team: str(s.team),
@@ -1604,7 +1605,7 @@ const continuityRoute = createRoute({
 }); // i18n-ok: codice TypeScript letto come testo
 const continuityBiaRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/architettura/continuita/bia",
+  path: "/architecture/continuity/bia",
   validateSearch: (s: Record<string, unknown>): { capability?: string } => ({ capability: str(s.capability) }),
   component: function ContinuityBiaRoute() {
     const { capability } = continuityBiaRoute.useSearch();
@@ -1617,7 +1618,7 @@ const continuityBiaRoute = createRoute({
 }); // i18n-ok: codice TypeScript letto come testo
 const continuityTestsRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/architettura/continuita/test",
+  path: "/architecture/continuity/test",
   validateSearch: (s: Record<string, unknown>): { anno?: number; riga?: string } => {
     const y = num(s.anno);
     return { anno: y && y >= 2000 && y <= 2100 ? y : undefined, riga: str(s.riga) };
@@ -1631,13 +1632,13 @@ const continuityTestsRoute = createRoute({
     );
   },
 }); // i18n-ok: codice TypeScript letto come testo
-const continuityConfigRoute = eaPage("/configurazione/continuita", ContinuityConfigPage);
-// «/continuita» non è una pagina: chi la scrive a mano (o la trova in una nota) arriva alla scheda vera.
+const continuityConfigRoute = eaPage("/settings/continuita", ContinuityConfigPage);
+// «/continuity» non è una pagina: chi la scrive a mano (o la trova in una nota) arriva alla scheda vera.
 const continuityAliasRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/continuita",
+  path: "/continuity",
   beforeLoad: () => {
-    throw redirect({ to: "/architettura/continuita" });
+    throw redirect({ to: "/architecture/continuity" });
   },
 }); // i18n-ok: codice TypeScript letto come testo
 const continuityRoutes = [
@@ -1672,7 +1673,7 @@ const CyclePageTM = lazy(() => import("./pages/test/CyclePage").then((m) => ({ d
 const RunPageTM = lazy(() => import("./pages/test/RunPage").then((m) => ({ default: m.RunPage }))); // i18n-ok: codice TypeScript letto come testo
 const testCyclesRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/test/cicli",
+  path: "/test/cycles",
   validateSearch: (
     s: Record<string, unknown>,
   ): {
@@ -1703,7 +1704,7 @@ const testCyclesRoute = createRoute({
 }); // i18n-ok: codice TypeScript letto come testo
 const testCycleRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/test/cicli/$id",
+  path: "/test/cycles/$id",
   component: function TestCycleRoute() {
     const { id } = testCycleRoute.useParams();
     return (
@@ -1715,7 +1716,7 @@ const testCycleRoute = createRoute({
 }); // i18n-ok: codice TypeScript letto come testo
 const testRunRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/test/esecuzioni/$id",
+  path: "/test/runs/$id",
   component: function TestRunRoute() {
     const { id } = testRunRoute.useParams();
     return (
@@ -1726,7 +1727,7 @@ const testRunRoute = createRoute({
   },
 }); // i18n-ok: codice TypeScript letto come testo
 const TestConfigPageTM = lazy(() => import("./pages/test/TestConfigPage").then((m) => ({ default: m.TestConfigPage }))); // i18n-ok: codice TypeScript letto come testo
-const testConfigRoute = eaPage("/configurazione/test", TestConfigPageTM);
+const testConfigRoute = eaPage("/settings/test", TestConfigPageTM);
 const MigrationPageTM = lazy(() => import("./pages/test/MigrationPage").then((m) => ({ default: m.MigrationPage }))); // i18n-ok: codice TypeScript letto come testo
 const testMigrationRoute = eaPage("/test/migrazione", MigrationPageTM);
 // Test di sicurezza pianificati (modulo DevSecOps): scadenze ed elenco, scheda del test, configurazione.
@@ -1739,10 +1740,10 @@ const SicurezzaPage = lazy(() =>
 const SicurezzaConfigPage = lazy(() =>
   import("./pages/security/SecurityTestConfig").then((m) => ({ default: m.SecurityTestConfig })),
 ); // i18n-ok: codice TypeScript letto come testo
-const sicurezzaElencoRoute = eaPage("/sicurezza/test", SicurezzaElencoPage);
+const sicurezzaElencoRoute = eaPage("/security/test", SicurezzaElencoPage);
 const sicurezzaTestRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/sicurezza/test/$key",
+  path: "/security/test/$key",
   component: function SicurezzaTestRoute() {
     const { key } = sicurezzaTestRoute.useParams();
     return (
@@ -1752,7 +1753,7 @@ const sicurezzaTestRoute = createRoute({
     );
   },
 }); // i18n-ok: codice TypeScript letto come testo
-const sicurezzaConfigRoute = eaPage("/configurazione/sicurezza-test", SicurezzaConfigPage);
+const sicurezzaConfigRoute = eaPage("/settings/sicurezza-test", SicurezzaConfigPage);
 const sicurezzaRoutes = [sicurezzaElencoRoute, sicurezzaTestRoute, sicurezzaConfigRoute];
 
 const testingRoutes = [
@@ -1770,7 +1771,7 @@ type GitHubTabKey = "integrazioni" | "repository" | "profili" | "sincronizzazion
 const GITHUB_TAB_KEYS: GitHubTabKey[] = ["integrazioni", "repository", "profili", "sincronizzazioni"];
 export const githubRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/integrazioni/github",
+  path: "/settings/integrations/github",
   validateSearch: (
     s: Record<string, unknown>,
   ): { tab?: GitHubTabKey; sel?: string; integrazione?: string; app?: string; motivo?: string; tipo?: string } => ({
@@ -1796,7 +1797,7 @@ type GitLabTabKey = "integrazioni" | "progetti" | "profili" | "sincronizzazioni"
 const GITLAB_TAB_KEYS: GitLabTabKey[] = ["integrazioni", "progetti", "profili", "sincronizzazioni"];
 export const gitlabRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/integrazioni/gitlab",
+  path: "/settings/integrations/gitlab",
   validateSearch: (s: Record<string, unknown>): { tab?: GitLabTabKey; sel?: string; integrazione?: string } => ({
     tab: GITLAB_TAB_KEYS.includes(s.tab as GitLabTabKey) ? (s.tab as GitLabTabKey) : undefined,
     sel: typeof s.sel === "string" && s.sel ? s.sel : undefined,
@@ -1814,7 +1815,7 @@ type GiteaTabKey = "integrazioni" | "repository" | "profili" | "sincronizzazioni
 const GITEA_TAB_KEYS: GiteaTabKey[] = ["integrazioni", "repository", "profili", "sincronizzazioni"];
 export const giteaRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/integrazioni/gitea",
+  path: "/settings/integrations/gitea",
   validateSearch: (s: Record<string, unknown>): { tab?: GiteaTabKey; sel?: string; integrazione?: string } => ({
     tab: GITEA_TAB_KEYS.includes(s.tab as GiteaTabKey) ? (s.tab as GiteaTabKey) : undefined,
     sel: typeof s.sel === "string" && s.sel ? s.sel : undefined,
@@ -1832,7 +1833,7 @@ type ServiceNowTabKey = "integrazioni" | "servizi" | "incidenti" | "sincronizzaz
 const SERVICENOW_TAB_KEYS: ServiceNowTabKey[] = ["integrazioni", "servizi", "incidenti", "sincronizzazioni"];
 export const servicenowRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/integrazioni/servicenow",
+  path: "/settings/integrations/servicenow",
   validateSearch: (s: Record<string, unknown>): { tab?: ServiceNowTabKey; sel?: string; integrazione?: string } => ({
     tab: SERVICENOW_TAB_KEYS.includes(s.tab as ServiceNowTabKey) ? (s.tab as ServiceNowTabKey) : undefined,
     sel: typeof s.sel === "string" && s.sel ? s.sel : undefined,
@@ -1850,7 +1851,7 @@ type AlmTabKey = "integrazioni" | "unita" | "testset" | "sincronizzazioni";
 const ALM_TAB_KEYS: AlmTabKey[] = ["integrazioni", "unita", "testset", "sincronizzazioni"];
 export const almRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/integrazioni/alm",
+  path: "/settings/integrations/alm",
   validateSearch: (s: Record<string, unknown>): { tab?: AlmTabKey; sel?: string; integrazione?: string } => ({
     tab: ALM_TAB_KEYS.includes(s.tab as AlmTabKey) ? (s.tab as AlmTabKey) : undefined,
     sel: typeof s.sel === "string" && s.sel ? s.sel : undefined,
@@ -1868,7 +1869,7 @@ type SonarTabKey = "integrazioni" | "progetti" | "sincronizzazioni";
 const SONAR_TAB_KEYS: SonarTabKey[] = ["integrazioni", "progetti", "sincronizzazioni"];
 export const sonarRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/integrazioni/sonar",
+  path: "/settings/integrations/sonar",
   validateSearch: (s: Record<string, unknown>): { tab?: SonarTabKey; sel?: string; integrazione?: string } => ({
     tab: SONAR_TAB_KEYS.includes(s.tab as SonarTabKey) ? (s.tab as SonarTabKey) : undefined,
     sel: typeof s.sel === "string" && s.sel ? s.sel : undefined,
@@ -1896,7 +1897,7 @@ const COMPLIANCE_TAB_KEYS = [
 type ComplianceTabKey = (typeof COMPLIANCE_TAB_KEYS)[number];
 export const complianceRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/conformita",
+  path: "/compliance",
   validateSearch: (
     s: Record<string, unknown>,
   ): { tab?: ComplianceTabKey; normativa?: string; perimetro?: string; stato?: string; requisito?: string } => ({
@@ -1919,7 +1920,7 @@ export const complianceRoute = createRoute({
 const AuditSpace = lazyRouteComponent(() => import("./pages/AuditSpace"), "AuditSpace");
 export const auditSpaceRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/audit-spazio",
+  path: "/audit-space",
   validateSearch: (s: Record<string, unknown>): { incarico?: string } => ({ incarico: str(s.incarico) }),
   component: function AuditSpaceRoute() {
     const { incarico } = auditSpaceRoute.useSearch();
@@ -1954,7 +1955,7 @@ const ImportHub = lazyRouteComponent(() => withTexts("imports", import("./pages/
 const IMPORT_WHAT = ["lavoro", "applicazioni", "costi", "organizzazione"] as const;
 export const importRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/configurazione/import",
+  path: "/settings/import",
   validateSearch: (s: Record<string, unknown>): { run?: string; cosa?: (typeof IMPORT_WHAT)[number] } => ({
     run: typeof s.run === "string" && s.run ? s.run : undefined,
     cosa: IMPORT_WHAT.find((k) => k === s.cosa),
@@ -1968,10 +1969,10 @@ export const importRoute = createRoute({
 // Liste con filtri visuali, viste salvate e tabella generica: impatti, applicazioni, asset,
 // rischi, incidenti, controlli, documenti (piano, passo 16; pages/Lists.tsx).
 // Indice degli elenchi (menu snello): la voce «Elenchi» del menu porta qui.
-const listsIndexRoute = createRoute({ getParentRoute: () => rootRoute, path: "/elenco", component: ListsIndex }); // i18n-ok: codice TypeScript letto come testo
+const listsIndexRoute = createRoute({ getParentRoute: () => rootRoute, path: "/lists", component: ListsIndex }); // i18n-ok: codice TypeScript letto come testo
 export const listRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/elenco/$lista",
+  path: "/lists/$list",
   validateSearch: validateListSearch,
   component: Lists,
 }); // i18n-ok: codice TypeScript letto come testo
@@ -1989,41 +1990,41 @@ const ModelliPianoPage = lazyRouteComponent(() => import("./pages/projects/PlanM
 const ConfigProgettoPage = lazyRouteComponent(() => import("./pages/ConfigProject"), "ConfigProject");
 const FascicoloPage = lazyRouteComponent(() => import("./pages/projects/Dossier"), "FascicoloPage");
 const DocumentoStampaPage = lazyRouteComponent(() => import("./pages/projects/Dossier"), "DocumentoStampaPage");
-// Rimando: /progetti/PRJ-5 porta alla pagina vera del progetto.
+// Rimando: /projects/PRJ-5 porta alla pagina vera del progetto.
 const progettoRimandoRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/progetti/$key",
+  path: "/projects/$key",
   beforeLoad: ({ params }) => {
     throw redirect({ to: "/e/$key", params: { key: params.key } });
   },
 }); // i18n-ok: codice TypeScript letto come testo
 const projectRoutes = [
-  createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/progetto", component: ConfigProgettoPage }), // i18n-ok: codice TypeScript letto come testo
+  createRoute({ getParentRoute: () => rootRoute, path: "/settings/project", component: ConfigProgettoPage }), // i18n-ok: codice TypeScript letto come testo
   createRoute({
     getParentRoute: () => rootRoute,
-    path: "/configurazione/piano-documentale",
+    path: "/settings/document-plan",
     component: PianoDocConfigPage,
   }), // i18n-ok: codice TypeScript letto come testo
   createRoute({
     getParentRoute: () => rootRoute,
-    path: "/configurazione/modelli-di-piano",
+    path: "/settings/plan-templates",
     component: ModelliPianoPage,
   }), // i18n-ok: codice TypeScript letto come testo
-  createRoute({ getParentRoute: () => rootRoute, path: "/progetti/$key/fascicolo", component: FascicoloPage }), // i18n-ok: codice TypeScript letto come testo
-  createRoute({ getParentRoute: () => rootRoute, path: "/documenti/stampa/$key", component: DocumentoStampaPage }), // i18n-ok: codice TypeScript letto come testo
-  createRoute({ getParentRoute: () => rootRoute, path: "/progetti", component: ProjectsPage }), // i18n-ok: codice TypeScript letto come testo
-  createRoute({ getParentRoute: () => rootRoute, path: "/progetti/nuovo", component: NewProjectPage }), // i18n-ok: codice TypeScript letto come testo
-  createRoute({ getParentRoute: () => rootRoute, path: "/progetti/$key/piano", component: ProjectPlanRoute }), // i18n-ok: codice TypeScript letto come testo
+  createRoute({ getParentRoute: () => rootRoute, path: "/projects/$key/dossier", component: FascicoloPage }), // i18n-ok: codice TypeScript letto come testo
+  createRoute({ getParentRoute: () => rootRoute, path: "/documents/print/$key", component: DocumentoStampaPage }), // i18n-ok: codice TypeScript letto come testo
+  createRoute({ getParentRoute: () => rootRoute, path: "/projects", component: ProjectsPage }), // i18n-ok: codice TypeScript letto come testo
+  createRoute({ getParentRoute: () => rootRoute, path: "/projects/new", component: NewProjectPage }), // i18n-ok: codice TypeScript letto come testo
+  createRoute({ getParentRoute: () => rootRoute, path: "/projects/$key/plan", component: ProjectPlanRoute }), // i18n-ok: codice TypeScript letto come testo
   progettoRimandoRoute,
-  createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/progetti", component: ProjectSettingsPage }), // i18n-ok: codice TypeScript letto come testo
+  createRoute({ getParentRoute: () => rootRoute, path: "/settings/projects", component: ProjectSettingsPage }), // i18n-ok: codice TypeScript letto come testo
 ];
 
 // AI: impostazioni e consumo, per chi amministra l'organizzazione.
 const AiConfigPage = lazyRouteComponent(() => import("./pages/AiConfig"), "AiConfig");
 const AiUsagePage = lazyRouteComponent(() => import("./pages/AiUsage"), "AiUsage");
 const aiRoutes = [
-  createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/ai", component: AiConfigPage }), // i18n-ok: codice TypeScript letto come testo
-  createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/ai/consumo", component: AiUsagePage }), // i18n-ok: codice TypeScript letto come testo
+  createRoute({ getParentRoute: () => rootRoute, path: "/settings/ai", component: AiConfigPage }), // i18n-ok: codice TypeScript letto come testo
+  createRoute({ getParentRoute: () => rootRoute, path: "/settings/ai/usage", component: AiUsagePage }), // i18n-ok: codice TypeScript letto come testo
 ];
 
 export const router = createRouter({

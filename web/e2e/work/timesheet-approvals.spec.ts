@@ -46,7 +46,7 @@ test("la settimana inviata è tra le approvazioni e le notifiche di chi approva,
 
   await login(page, "admin");
   // Notifiche: l'invio compare, senza un elemento a cui legarsi.
-  await page.goto("/notifiche");
+  await page.goto("/notifications");
   const avviso = page
     .getByRole("link")
     .filter({ hasText: /Anna Moretti ha inviato/ })
@@ -55,11 +55,11 @@ test("la settimana inviata è tra le approvazioni e le notifiche di chi approva,
   await expect(avviso).toContainText(/timesheet/i);
 
   // Le mie approvazioni: la riga porta al timesheet della persona.
-  await page.goto("/approvazioni");
+  await page.goto("/approvals");
   const riga = page.locator(`a[href*="settimana=${week}"]`).filter({ hasText: /Timesheet di Anna Moretti/ });
   await expect(riga).toBeVisible();
   await riga.click();
-  await expect(page).toHaveURL(/\/tempo\?/);
+  await expect(page).toHaveURL(/\/time\?/);
   await expect(page.getByRole("button", { name: "Approva" })).toBeVisible();
 
   // Chi ha inviato aspetta: la settimana è bloccata finché non si decide.
@@ -127,10 +127,10 @@ test("a 375 px approvazioni e notifiche non scorrono in orizzontale", async ({ p
   await dev.req.dispose();
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "admin");
-  await page.goto("/approvazioni");
+  await page.goto("/approvals");
   await expect(page.getByRole("link", { name: /Timesheet di Anna Moretti/ }).first()).toBeVisible();
   await expectNoHorizontalScroll(page);
-  await page.goto("/notifiche");
+  await page.goto("/notifications");
   await expect(
     page
       .getByRole("link")

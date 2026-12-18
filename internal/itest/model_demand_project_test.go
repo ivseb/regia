@@ -192,7 +192,7 @@ func TestModelloDemandProgetto(t *testing.T) {
 	imID := im["id"].(string)
 	// Nella messa a punto la richiesta non aspetta i team (le aree stimano nel progetto) e il punteggio di
 	// portafoglio, facoltativo, non è tra le cose che mancano.
-	if pc, _ := json.Marshal(admin.do("GET", "/api/v1/elements/"+key+"/percorso", nil, http.StatusOK)["todo"]); strings.Contains(string(pc), "wait_team") {
+	if pc, _ := json.Marshal(admin.do("GET", "/api/v1/elements/"+key+"/path", nil, http.StatusOK)["todo"]); strings.Contains(string(pc), "wait_team") {
 		t.Fatalf("in messa a punto la richiesta non aspetta i team: %s", pc)
 	}
 	if ms, _ := json.Marshal(admin.do("GET", "/api/v1/elements/"+key+"/summary", nil, http.StatusOK)["missing"]); strings.Contains(string(ms), `"kind":"score"`) {
@@ -255,7 +255,7 @@ func TestModelloDemandProgetto(t *testing.T) {
 	if !strings.Contains(string(det2), `"remedy":{"kind":"project"}`) {
 		t.Fatalf("il cancello deve portare al progetto: %s", det2)
 	}
-	pc, _ := json.Marshal(admin.do("GET", "/api/v1/elements/"+key+"/percorso", nil, http.StatusOK)["todo"])
+	pc, _ := json.Marshal(admin.do("GET", "/api/v1/elements/"+key+"/path", nil, http.StatusOK)["todo"])
 	if !strings.Contains(string(pc), `"kind":"wait_project"`) || !strings.Contains(string(pc), `"key":"`+pk+`"`) || strings.Contains(string(pc), "unblock") {
 		t.Fatalf("la richiesta aspetta il progetto %s: %s", pk, pc)
 	}
@@ -480,7 +480,7 @@ func TestModelloDemandProgetto(t *testing.T) {
 	if r := move(admin, id, "Chiusa", http.StatusUnprocessableEntity); !strings.Contains(r["detail"].(string), "si chiude insieme al suo progetto") {
 		t.Fatalf("la richiesta si chiude solo col progetto: %v", r)
 	}
-	if pc, _ := json.Marshal(admin.do("GET", "/api/v1/elements/"+key+"/percorso", nil, http.StatusOK)["todo"]); !strings.Contains(string(pc), `"kind":"wait_project"`) || strings.Contains(string(pc), `"kind":"advance"`) {
+	if pc, _ := json.Marshal(admin.do("GET", "/api/v1/elements/"+key+"/path", nil, http.StatusOK)["todo"]); !strings.Contains(string(pc), `"kind":"wait_project"`) || strings.Contains(string(pc), `"kind":"advance"`) {
 		t.Fatalf("in esecuzione la richiesta aspetta il progetto, non invita a chiuderla: %s", pc)
 	}
 	if ms, _ := json.Marshal(admin.do("GET", "/api/v1/elements/"+key+"/summary", nil, http.StatusOK)["missing"]); strings.Contains(string(ms), `"kind":"blocked"`) {

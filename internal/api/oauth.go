@@ -24,7 +24,7 @@ import (
 //   - /oauth/register (RFC 7591), /oauth/authorize, /oauth/token, /oauth/revoke (RFC 7009):
 //     senza cookie né sessione, aperti alle origini diverse (CORS senza credenziali);
 //   - /oauth/authorize controlla client, redirect_uri (confronto esatto), PKCE, scope e risorsa e
-//     manda alla pagina del consenso dell'interfaccia (/autorizza), che usa la sessione web di
+//     manda alla pagina del consenso dell'interfaccia (/authorize), che usa la sessione web di
 //     Regia: senza sessione compare l'accesso normale, anche SSO, e poi si torna lì. Prima del
 //     consenso non si torna mai al client, nemmeno per un errore (niente open redirect);
 //   - consenso, «App collegate» della persona e dell'organizzazione, impostazioni dell'istanza.
@@ -37,7 +37,7 @@ const (
 	oauthRegisterPath      = "/oauth/register"
 	oauthRevokePath        = "/oauth/revoke"
 	// oauthConsentPage è la pagina del consenso dell'interfaccia.
-	oauthConsentPage = "/autorizza"
+	oauthConsentPage = "/authorize"
 	maxOAuthForm     = 16 << 10
 )
 

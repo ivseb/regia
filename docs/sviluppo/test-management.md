@@ -157,9 +157,9 @@ Esclusi i casi cancellati, obsoleti (`cancelled`), già nel ciclo o che la perso
 - Pagina del caso: scheda «Passi» (`pages/test/CaseSection.tsx`).
 - Pagina di story, epic, bug e requisiti: scheda «Test» con la copertura (`pages/test/CoverageBlock.tsx`), solo con il modulo acceso; nella story, con la funzione `casi_test` pronta e `testing.write`, i casi proposti dall'AI (`pages/test/AiCaseProposals.tsx`).
 - Criteri di accettazione della story: campo di sistema `criteri_accettazione` del modulo work (testo in Markdown).
-- `/test/cicli` (`CyclesPage.tsx`, con «Da eseguire»), `/test/cicli/$id` (`CyclePage.tsx`, con «Proponi la regressione»), `/test/esecuzioni/$id` (`RunPage.tsx`, il runner).
+- `/test/cycles` (`CyclesPage.tsx`, con «Da eseguire»), `/test/cycles/$id` (`CyclePage.tsx`, con «Proponi la regressione»), `/test/runs/$id` (`RunPage.tsx`, il runner).
 - Nella pagina del caso, «Esecuzioni» con la storia.
-- `/configurazione/test` (`TestConfigPage.tsx`): strumento dei test, eccezioni per applicazione, spazio dei casi automatici, esempio `curl` per JUnit. Voce nell'indice della configurazione (obiettivo DevSecOps).
+- `/settings/test` (`TestConfigPage.tsx`): strumento dei test, eccezioni per applicazione, spazio dei casi automatici, esempio `curl` per JUnit. Voce nell'indice della configurazione (obiettivo DevSecOps).
 - Nella certificazione del rilascio l'origine `import` si legge «storico ALM».
 - `/test/migrazione` (`MigrationPage.tsx`, solo per chi configura): nuova migrazione con anteprima e abbinamento delle persone, elenco con avanzamento (si aggiorna ogni 2 secondi mentre una migrazione gira), «Riesegui», «Annulla la migrazione» con conferma, «Passa l'applicazione a Regia».
 - Allegati rimasti in ALM nella pagina del caso e nell'esecuzione (`AttachmentLinks`).

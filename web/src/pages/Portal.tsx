@@ -245,7 +245,7 @@ function EntryCard({ entry }: { entry: EntryView }) {
       </div>
       {/* Un solo pulsante: se c'è una bozza di questa voce, «Inizia» chiede se riprenderla (e le bozze stanno in «Bozze da completare»). */}
       <Link
-        to="/portale/nuova"
+        to="/portal/new"
         search={{ tipo: entry.key }}
         aria-label={t("work.catalogo.startNamed", { name: entry.label })}
         className="btn btn-primary self-start no-underline"
@@ -285,7 +285,7 @@ function Drafts({ drafts, requests, entries }: { drafts: PortalDraft[]; requests
                 {t("work.portal.saved", { when: ago(d.updated_at) })}
               </span>
             </span>
-            <Link to="/portale/nuova" search={{ tipo: d.entry, bozza: d.id }} className="btn no-underline">
+            <Link to="/portal/new" search={{ tipo: d.entry, bozza: d.id }} className="btn no-underline">
               {t("work.portal.resume")}
             </Link>
             <button
@@ -306,7 +306,7 @@ function Drafts({ drafts, requests, entries }: { drafts: PortalDraft[]; requests
                 {t("work.portal.updated", { when: ago(r.updated_at) })}
               </span>
             </span>
-            <Link to="/portale/richieste/$key" params={{ key: r.key }} className="btn no-underline">
+            <Link to="/portal/requests/$key" params={{ key: r.key }} className="btn no-underline">
               {t("work.portal.resume")}
             </Link>
           </li>
@@ -348,7 +348,7 @@ function Returned({ items }: { items: MyRequest[] }) {
               </span>
             </span>
             <Link
-              to="/portale/richieste/$key"
+              to="/portal/requests/$key"
               params={{ key: r.key }}
               className="btn btn-primary touch-44 no-underline"
               aria-label={
@@ -384,7 +384,7 @@ function MyRequests({ items }: { items: MyRequest[] }) {
   const row = (r: MyRequest) => (
     <li key={r.id}>
       <Link
-        to="/portale/richieste/$key"
+        to="/portal/requests/$key"
         params={{ key: r.key }}
         className="grid grid-cols-1 gap-1 border-b border-hair py-1.5 text-fg no-underline hover:bg-sel/60 sm:grid-cols-[minmax(0,1fr)_200px] sm:gap-4"
       >
@@ -485,7 +485,7 @@ function SimilarBox({ text }: { text: string }) {
     mutationFn: (key: string) => catalogApi.support(key, t("work.catalogo.supportText")),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["portal"] });
-      navigate({ to: "/portale/richieste/$key", params: { key: r.key } });
+      navigate({ to: "/portal/requests/$key", params: { key: r.key } });
     },
   });
   const items = (q.length >= 8 ? (found.data?.items ?? []) : []).filter((r) => !no.includes(r.key));
@@ -504,7 +504,7 @@ function SimilarBox({ text }: { text: string }) {
             </span>
             <span className="flex flex-wrap gap-2">
               {r.mine ? (
-                <Link to="/portale/richieste/$key" params={{ key: r.key }} className="btn no-underline">
+                <Link to="/portal/requests/$key" params={{ key: r.key }} className="btn no-underline">
                   {t("todo.portal.similarOpen", { key: r.key })}
                 </Link>
               ) : (
@@ -605,7 +605,7 @@ function ResumeOrNew({ entry, drafts, onNew }: { entry: EntryView; drafts: Porta
               </span>
               {/* Il titolo è già accanto: sul pulsante basta «Riprendi», che sul telefono non esce dallo schermo. */}
               <Link
-                to="/portale/nuova"
+                to="/portal/new"
                 search={{ tipo: d.entry, bozza: d.id }}
                 aria-label={t("portal.progress.resumeNamed", { title: d.title || t("work.portal.untitled") })}
                 className="btn no-underline"
@@ -618,7 +618,7 @@ function ResumeOrNew({ entry, drafts, onNew }: { entry: EntryView; drafts: Porta
         <button type="button" className="btn btn-primary self-start" onClick={onNew}>
           {t("portal.progress.startNew")}
         </button>
-        <Link to="/portale" className="touch-44 self-start text-[12px] text-muted underline">
+        <Link to="/portal" className="touch-44 self-start text-[12px] text-muted underline">
           {t("work.portal.backToPortal")}
         </Link>
       </section>
@@ -754,7 +754,7 @@ function Wizard({
     },
     onSuccess: (el) => {
       qc.invalidateQueries({ queryKey: ["portal"] });
-      navigate({ to: "/portale/richieste/$key", params: { key: el.key }, search: { inviata: true } });
+      navigate({ to: "/portal/requests/$key", params: { key: el.key }, search: { inviata: true } });
     },
   });
   const go = (s: number) => {
@@ -1071,7 +1071,7 @@ function Wizard({
             </p>
           )}
           {!edit && (
-            <Link to="/portale" className="touch-44 self-start text-[12px] text-muted underline">
+            <Link to="/portal" className="touch-44 self-start text-[12px] text-muted underline">
               {t("work.portal.backToPortal")}
             </Link>
           )}
@@ -1321,7 +1321,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
           {element?.state && <span className="text-muted">{phaseName(element.state)}</span>}
         </header>
         <DaDecidereRichiesta key={refKey} refKey={refKey} project />
-        <Link to="/portale" className="touch-44 inline-flex items-center self-start text-accent underline">
+        <Link to="/portal" className="touch-44 inline-flex items-center self-start text-accent underline">
           {t("work.portal.backToPortal")}
         </Link>
       </div>
@@ -1331,7 +1331,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
     return (
       <div className="flex flex-col gap-4 px-4 py-6 md:px-7">
         <FromRegia refKey={refKey} />
-        <Link to="/portale" className="text-accent underline max-md:py-2">
+        <Link to="/portal" className="text-accent underline max-md:py-2">
           {t("work.portal.backToPortal")}
         </Link>
       </div>
@@ -1341,7 +1341,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
     return (
       <div className="px-4 py-6 md:px-7">
         <ErrorNote error={req.error} />
-        <Link to="/portale" className="text-accent underline max-md:py-2">
+        <Link to="/portal" className="text-accent underline max-md:py-2">
           {t("work.portal.backToPortal")}
         </Link>
       </div>
@@ -1455,7 +1455,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
                 )}
                 {r.continues_in && (
                   <Link
-                    to="/portale/richieste/$key"
+                    to="/portal/requests/$key"
                     params={{ key: r.continues_in.key }}
                     className="self-start text-accent underline"
                     title={t("portal.esito.continuesTitle", { key: r.continues_in.key, title: r.continues_in.title })}
@@ -1765,7 +1765,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
               ))}
             </dl>
           </section>
-          <Link to="/portale" className="text-[12.5px] text-accent underline max-md:py-2">
+          <Link to="/portal" className="text-[12.5px] text-accent underline max-md:py-2">
             {t("work.portal.allMine")}
           </Link>
         </aside>

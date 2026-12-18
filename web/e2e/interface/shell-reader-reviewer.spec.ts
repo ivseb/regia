@@ -37,7 +37,7 @@ test("senza DORA, architettura e scheda dell'incidente non portano l'etichetta �
   await call(req, "POST", "/api/v1/architecture/applications/import", {
     csv: "codice;nome;criticita;funzione_critica;classificazione_dati;team;asset\nPAY;Modulo pagamenti;alta;sì;finanziari;Payments;Pagamenti\n",
   });
-  await call(req, "PUT", "/api/v1/norme", { dora: false });
+  await call(req, "PUT", "/api/v1/regulations", { dora: false });
   const apps = await call<{ items: { key: string }[] }>(req, "GET", "/api/v1/architecture/applications");
   const inc = await call<{ key: string }>(req, "POST", "/api/v1/incidents", {
     title: uniq("Incidente con impatti"),
@@ -47,7 +47,7 @@ test("senza DORA, architettura e scheda dell'incidente non portano l'etichetta �
   await call(req, "POST", `/api/v1/incidents/${inc.key}/links`, { target: apps.items[0].key });
 
   await login(page, "admin", slug);
-  await page.goto("/architettura");
+  await page.goto("/architecture");
   await expect(page.getByText("Modulo pagamenti").first()).toBeVisible();
   await expect(page.getByText("Funzione critica", { exact: true }).first()).toBeVisible();
   expect(await page.locator("body").innerText()).not.toContain("DORA");
@@ -69,7 +69,7 @@ test("senza DORA, architettura e scheda dell'incidente non portano l'etichetta �
   // La scheda di un'applicazione critica e la politica delle vulnerabilità.
   await page.goto(`/e/${apps.items[0].key}`);
   expect(await page.locator("body").innerText()).not.toContain("DORA");
-  await page.goto("/configurazione/vulnerabilita");
+  await page.goto("/settings/vulnerabilities");
   await expect(page.getByText("Funzione essenziale o importante: durata dello SLA")).toBeVisible();
   expect(await page.locator("body").innerText()).not.toContain("DORA");
   await req.dispose();
@@ -77,7 +77,7 @@ test("senza DORA, architettura e scheda dell'incidente non portano l'etichetta �
 
 test("il revisore non vede i moduli di scrittura: nuova richiesta e trasferimento del budget", async ({ page }) => {
   await login(page, "revisore");
-  await page.goto("/richieste/nuova");
+  await page.goto("/requests/new");
   await expect(page.getByText("Non puoi creare richieste con il tuo ruolo")).toBeVisible();
   await expect(page.getByRole("button", { name: "Crea in bozza" })).toHaveCount(0);
   await foto(page, "nuova-richiesta-revisore");
@@ -94,7 +94,7 @@ test("il revisore non vede i moduli di scrittura: nuova richiesta e trasferiment
 
 test("il Lettore apre il portale: una pagina che spiega, non un errore", async ({ page }) => {
   await login(page, "sponsor");
-  await page.goto("/portale");
+  await page.goto("/portal");
   const spiega = page.getByTestId("portale-solo-lettura");
   await expect(spiega).toContainText("Il tuo ruolo non può aprire richieste");
   await expect(spiega).toContainText("amministratore dell'organizzazione");
@@ -137,11 +137,11 @@ test("il Lettore decide dal portale e la nota dei pulsanti disattivati si legge"
   await call(admin.req, "POST", `/api/v1/finance/budgets/${b.id}/submit`);
 
   await login(page, "sponsor");
-  await page.goto("/portale");
+  await page.goto("/portal");
   await expect(page.getByTestId("portale-solo-lettura")).toBeVisible();
   const da = page.getByTestId("portale-da-decidere");
   await expect(da).toContainText(key);
-  await page.goto(`/portale/richieste/${key}`);
+  await page.goto(`/portal/requests/${key}`);
   const box = page.getByTestId("portale-decisione");
   await expect(box).toBeVisible();
   await expect(box.getByTestId("portale-nota-motivo")).toContainText(
@@ -161,7 +161,7 @@ test("un team con il solo referente non è «senza persone»", async ({ page, pl
   const t = await call<{ id: string }>(admin.req, "POST", "/api/v1/teams", { name: nome });
   await call(admin.req, "PATCH", `/api/v1/teams/${t.id}`, { name: nome, lead_id: admin.me.active_tenant!.member_id });
   await login(page, "admin");
-  await page.goto("/tempo/team");
+  await page.goto("/time/team");
   const sez = page.getByRole("region", { name: nome });
   await expect(sez).toBeVisible();
   await expect(sez).toContainText("solo il referente");
@@ -172,7 +172,7 @@ test("un team con il solo referente non è «senza persone»", async ({ page, pl
 test("a 375 px «+ Crea» resta in testata e lascia libero il fondo della pagina", async ({ page }) => {
   await login(page, "admin");
   await page.setViewportSize(MOBILE);
-  for (const path of ["/budget", "/tempo/team"]) {
+  for (const path of ["/budget", "/time/team"]) {
     await page.goto(path);
     await expect(page.getByRole("button", { name: /Crea/ }).first()).toBeVisible();
     await reteFerma(page);
@@ -209,7 +209,7 @@ test("a 375 px Esc chiude prima la ricerca e poi il menu, il piano di continuit�
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "admin");
-  await page.goto("/architettura/continuita/test");
+  await page.goto("/architecture/continuity/test");
   const menu = page.locator('header button[aria-controls="menu-principale"]');
   await menu.click();
   await page.locator("header.ux-mobile .ux-search").click();

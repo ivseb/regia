@@ -23,7 +23,7 @@ test("Bozza guidata · consenso, domande, contesto, ripresa, richiesta unica", a
   const tenant = await setup(page);
   const api = page.request;
   await call(api, "POST", "/api/v1/architecture/applications", { code: "PREMI", name: "Pagamento imposte sui premi" });
-  await page.goto("/configurazione/ai");
+  await page.goto("/settings/ai");
   await page.getByTestId("guided-config").getByRole("button", { name: "Attiva il pilota" }).click();
   await expect(page.getByTestId("guided-config")).toContainText("Bozze guidate attive");
   const provider = await call(api, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Redazione" });
@@ -35,7 +35,7 @@ test("Bozza guidata · consenso, domande, contesto, ripresa, richiesta unica", a
   page.on("request", (r) => {
     if (r.url().includes("/guides/") && r.url().endsWith("/suggest")) sends++;
   });
-  await page.goto("/richieste/nuova");
+  await page.goto("/requests/new");
   await page.getByTestId("guide-open").click();
   const desk = page.getByTestId("guided-desk");
   await desk.getByText("Prova un esempio assicurativo").click();
@@ -118,7 +118,7 @@ test("Bozza guidata · un collega del portale riprende la bozza senza il catalog
   await call(api, "PUT", "/api/v1/tenant/guided-drafts", { tenant, enabled: true });
   await call(api, "POST", "/api/v1/architecture/applications", { code: "PREMI", name: "Pagamento imposte sui premi" });
   await call(api, "POST", "/api/v1/demand/guides", { tenant, text: "Ridurre i tempi di verifica dei premi" });
-  await page.goto("/richieste");
+  await page.goto("/requests");
   await page.getByTestId("guide-open").first().click();
   const desk = page.getByTestId("guided-desk");
   await desk.locator(".gd-resume").first().click();
@@ -129,7 +129,7 @@ test("Bozza guidata · un collega del portale riprende la bozza senza il catalog
   await who.getByRole("button", { name: "Invita Elisa Bianchi" }).click();
   await expect(who).toContainText("Rimuovi Elisa Bianchi");
   await call(api, "POST", "/api/v1/admin/impersonation", { member_id, read_only: true });
-  await page.goto("/portale");
+  await page.goto("/portal");
   await page.getByTestId("guide-open").click();
   await desk.locator(".gd-resume").first().click();
   await expect(desk.getByTestId("guide-question")).toBeVisible();
@@ -159,7 +159,7 @@ test("Bozza guidata · il portale conserva il suo modulo e genera una sola richi
     await call(api, "PATCH", path, { tenant, revision, field, text });
     revision++;
   }
-  await page.goto("/portale");
+  await page.goto("/portal");
   await page.getByTestId("guide-open").click();
   const desk = page.getByTestId("guided-desk");
   await desk.locator(".gd-resume").click();
@@ -195,7 +195,7 @@ test("Bozza guidata · il portale conserva il suo modulo e genera una sola richi
   if (await altri.isVisible()) await next.click();
   await expect(send).toBeVisible();
   await page.getByRole("button", { name: /^Invia/ }).click();
-  await expect(page).toHaveURL(/\/portale\/richieste\/DEM-\d+/);
+  await expect(page).toHaveURL(/\/portal\/requests\/DEM-\d+/);
   const updated = await call(api, "GET", path);
   expect(updated.portal).toBeFalsy();
   expect(updated.published).toBe(/DEM-\d+/.exec(page.url())![0]);
@@ -214,7 +214,7 @@ test("Bozza guidata · se il fornitore sospende la generazione il business può 
     calls++;
     return r.fulfill({ status: 409, json: { code: "ai.provider_billing", status: 409 } });
   });
-  await page.goto("/richieste/nuova");
+  await page.goto("/requests/new");
   await page.getByTestId("guide-open").click();
   const desk = page.getByTestId("guided-desk");
   await desk.getByText("Prova un esempio assicurativo").click();

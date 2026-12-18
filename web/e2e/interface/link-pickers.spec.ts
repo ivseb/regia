@@ -138,7 +138,7 @@ test("change: il demand manager lo collega alla richiesta dalla certificazione",
   await push.dispose();
 
   await login(page, "dm");
-  await page.goto(`/change/${number}/certificazione`);
+  await page.goto(`/change/${number}/certification`);
   // La pagina ha anche la copia per la stampa (#print-root): si guarda il contenuto.
   const main = page.locator("#contenuto");
   await expect(main.getByText("Nessuna richiesta collegata al change.")).toBeVisible();
@@ -158,7 +158,7 @@ test("change: il demand manager lo collega alla richiesta dalla certificazione",
 
 test("ciclo di test: un numero di change sconosciuto si segnala prima di chiudere", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/test/cicli");
+  await page.goto("/test/cycles");
   await page.getByRole("button", { name: "Nuovo ciclo" }).click();
   await page.getByLabel("Nome", { exact: true }).fill(uniq("Ciclo con refuso"));
   const number = `CHG-REFUSO-${Date.now()}`;
@@ -167,5 +167,5 @@ test("ciclo di test: un numero di change sconosciuto si segnala prima di chiuder
   const warn = page.getByTestId("change-sconosciuto");
   await expect(warn).toContainText(number);
   await warn.getByRole("button", { name: "Il numero è giusto" }).click();
-  await expect(page).toHaveURL(/\/test\/cicli\/[0-9a-f-]{36}/);
+  await expect(page).toHaveURL(/\/test\/cycles\/[0-9a-f-]{36}/);
 });

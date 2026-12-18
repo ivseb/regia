@@ -30,7 +30,7 @@ test("portale: tornata da te in evidenza, motivo in vista e «Salva e invia» al
   await dm.req.dispose();
 
   await login(page, "richiedente");
-  await page.goto("/portale");
+  await page.goto("/portal");
   await mostraTuttoPortale(page);
   // In evidenza, non tra le altre richieste.
   const tornate = page.getByTestId("portale-tornate");
@@ -38,7 +38,7 @@ test("portale: tornata da te in evidenza, motivo in vista e «Salva e invia» al
   await expect(tornate).toContainText(title);
   await expect(page.getByRole("region", { name: "Le mie richieste" }).getByText(title)).toHaveCount(0);
   await tornate.getByRole("link", { name: `Completa «${title}»` }).click();
-  await expect(page).toHaveURL(new RegExp(`/portale/richieste/${key}`));
+  await expect(page).toHaveURL(new RegExp(`/portal/requests/${key}`));
 
   // Mentre si modifica, il motivo del rinvio resta in vista.
   await page.getByRole("button", { name: "Modifica la richiesta" }).click();
@@ -73,7 +73,7 @@ test("portale: tornata da te in evidenza, motivo in vista e «Salva e invia» al
   await adm.req.dispose();
 
   // Inviata, esce da «Tornate da te».
-  await page.goto("/portale");
+  await page.goto("/portal");
   await mostraTuttoPortale(page);
   await expect(page.getByRole("region", { name: "Le mie richieste" }).getByText(title)).toBeVisible();
   await expect(page.getByTestId("portale-tornate")).toHaveCount(0);
@@ -101,7 +101,7 @@ test.describe("telefono (375 px)", () => {
     const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
     await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
       version: el.element.version,
-      fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
+      fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
     });
     await budgetApprovato(playwright, baseURL!, key);
     await advance(dm.req, id, "Approvazione");
@@ -120,7 +120,7 @@ test.describe("telefono (375 px)", () => {
     await expectNoHorizontalScroll(page);
 
     // Altrove resta, in basso dove arriva il pollice.
-    await page.goto("/richieste");
+    await page.goto("/requests");
     await expect(page.getByRole("button", { name: "+ Crea" })).toBeVisible();
   });
 });

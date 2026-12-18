@@ -2,7 +2,7 @@ import { useState } from "react";
 import { DeliveryGuide } from "../change/DeliveryGuide";
 import { usePages } from "../../components/Pages";
 import { PlanOverview } from "../Scope";
-// DevSecOps, «Rilasci e certificazioni» (/rilasci): un rilascio raccoglie i componenti che escono con lo
+// DevSecOps, «Rilasci e certificazioni» (/releases): un rilascio raccoglie i componenti che escono con lo
 // stesso change, anche uno solo (internal/modules/devsecops/relboard.go). Approvato e installato sono due
 // momenti. Sotto: il lavoro non ancora rilasciato e le certificazioni firmate. L'elenco di tutti i rilasci,
 // con i filtri, resta in pages/Releases.tsx.
@@ -170,7 +170,7 @@ function CertificaVersione({ c }: { c: Componente }) {
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["pannelli"] });
       const numero = (r as { change?: { number?: string } }).change?.number;
-      if (numero) navigate({ to: "/change/$numero/certificazione", params: { numero } });
+      if (numero) navigate({ to: "/change/$number/certification", params: { number: numero } });
     },
   });
   return (
@@ -221,7 +221,7 @@ function CorpoRilascio({
 }) {
   const me = useMe().data;
   const testing = moduleOn(me, "testing");
-  const changes = pathOn(me, "/change/calendario");
+  const changes = pathOn(me, "/change/calendar");
   const fuori = g.assets.flatMap((a) => a.excluded);
   const daCertificare =
     changes && canCertify && !g.change && !g.certified_at ? g.components.filter((c) => c.release_id) : [];
@@ -231,10 +231,10 @@ function CorpoRilascio({
     <div className="@container/rilascio flex min-w-0 flex-col gap-5 pt-4 pb-7">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <strong>{tr("testing.qa.live")}</strong>
-        {pathOn(me, "/devsecops/ambienti") && (
+        {pathOn(me, "/devsecops/environments") && (
           <Link
             className="touch-44 max-md:inline-flex max-md:items-center"
-            to="/devsecops/ambienti"
+            to="/devsecops/environments"
             search={{ tipo: "tutti" }}
           >
             {tr("testing.qa.compare")}
@@ -269,7 +269,7 @@ function CorpoRilascio({
               {c.release_id && (
                 <Link
                   className="touch-44 max-md:inline-flex max-md:items-center"
-                  to="/rilasci/$id"
+                  to="/releases/$id"
                   params={{ id: c.release_id }}
                 >
                   {tr("releases.desk.original")}
@@ -278,7 +278,7 @@ function CorpoRilascio({
               {x.release_id && (
                 <Link
                   className="touch-44 max-md:inline-flex max-md:items-center"
-                  to="/rilasci/$id"
+                  to="/releases/$id"
                   params={{ id: x.release_id }}
                 >
                   {tr("releases.desk.successor")}
@@ -362,7 +362,7 @@ function CorpoRilascio({
                         {c.release_id ? (
                           <Link
                             className="touch-44 max-md:inline-flex max-md:items-center"
-                            to="/rilasci/$id"
+                            to="/releases/$id"
                             params={{ id: c.release_id }}
                           >
                             <Mono>{c.to}</Mono>
@@ -373,7 +373,7 @@ function CorpoRilascio({
                         {testing && c.application_ref && g.change && (
                           <Link
                             className="touch-44 max-md:inline-flex max-md:items-center mt-1 block text-[13px]"
-                            to="/test/cicli"
+                            to="/test/cycles"
                             search={{
                               app: c.application_ref,
                               change: g.change,
@@ -454,7 +454,7 @@ function CorpoRilascio({
                   <td data-l={tr("panels.ril.col.a")}>
                     <Link
                       className="touch-44 max-md:inline-flex max-md:items-center"
-                      to="/rilasci/$id"
+                      to="/releases/$id"
                       params={{ id: e.plan_id }}
                     >
                       <Mono>{e.version}</Mono>
@@ -503,7 +503,7 @@ function CorpoRilascio({
               g.assets.map((a) => (
                 <Link
                   key={a.id}
-                  to="/rilasci"
+                  to="/releases"
                   search={{ pianifica: true, modifica: a.id }}
                   className="btn py-1.5 no-underline"
                   data-testid="modifica-rilascio"
@@ -513,8 +513,8 @@ function CorpoRilascio({
               ))}
             {changes && g.change && (
               <Link
-                to="/change/$numero/certificazione"
-                params={{ numero: g.change }}
+                to="/change/$number/certification"
+                params={{ number: g.change }}
                 className="btn py-1.5 no-underline"
               >
                 {tr(g.certified_at ? "panels.ril.vedi_prove" : "panels.ril.prepara_certificazione")}
@@ -575,7 +575,7 @@ export function ReleasesPanel({
           change={
             canCreateChange && (
               <Link
-                to="/change/calendario"
+                to="/change/calendar"
                 search={{ nuovo: true }}
                 className="btn touch-44 no-underline"
                 data-testid="nuovo-change"
@@ -590,7 +590,7 @@ export function ReleasesPanel({
         <Link
           className="btn no-underline aria-[current=page]:bg-sel"
           aria-current={planning ? "page" : undefined}
-          to="/rilasci"
+          to="/releases"
           search={{ vista: "pianificazione" }}
         >
           {tr("releases.scope.plan")}
@@ -598,7 +598,7 @@ export function ReleasesPanel({
         <Link
           className="btn no-underline aria-[current=page]:bg-sel"
           aria-current={!planning ? "page" : undefined}
-          to="/rilasci"
+          to="/releases"
         >
           {tr("releases.scope.active")}
         </Link>
@@ -607,10 +607,10 @@ export function ReleasesPanel({
             {tr("releases.desk.cab")}
           </Link>
         )}
-        <Link className="btn no-underline" to="/rilasci" search={{ elenco: true }}>
+        <Link className="btn no-underline" to="/releases" search={{ elenco: true }}>
           {tr("scale.allReleases")}
         </Link>
-        <Link className="btn no-underline" to="/rilasci" search={{ elenco: true, stato: "production" }}>
+        <Link className="btn no-underline" to="/releases" search={{ elenco: true, stato: "production" }}>
           {tr("releases.scope.history")}
         </Link>
       </div>
@@ -625,8 +625,7 @@ export function ReleasesPanel({
               <div className="flex flex-col border-t-2 border-rule">
                 {d.groups.length === 0 && (
                   <p className="mt-4 mb-0 max-w-[70ch] text-muted" data-testid="rilasci-vuoto">
-                    {tr("panels.ril.vuoto")}{" "}
-                    <Link to="/configurazione/collegamenti">{tr("panels.come_si_collega")}</Link>
+                    {tr("panels.ril.vuoto")} <Link to="/settings/links">{tr("panels.come_si_collega")}</Link>
                   </p>
                 )}
                 {(d.truncated || d.groups.length > 15) && (
@@ -640,7 +639,7 @@ export function ReleasesPanel({
                       onChange={(e) => setFilter(e.target.value)}
                     />
                     {page.controls}
-                    <Link to="/rilasci" search={{ elenco: true, q: filterGroups.trim() || undefined }}>
+                    <Link to="/releases" search={{ elenco: true, q: filterGroups.trim() || undefined }}>
                       {tr("scale.findAll")}
                     </Link>
                     {!groups.length && <p role="status">{tr("scale.empty")}</p>}
@@ -686,7 +685,7 @@ export function ReleasesPanel({
                       <li key={p.id} className="flex flex-wrap items-baseline gap-x-4 border-b border-hair py-2.5">
                         <Link
                           className="touch-44 max-md:inline-flex max-md:items-center font-semibold"
-                          to="/rilasci/$id"
+                          to="/releases/$id"
                           params={{ id: p.id }}
                         >
                           {releaseName(p.application ?? p.space ?? "", p.version)}
@@ -747,7 +746,7 @@ export function ReleasesPanel({
                   </table>
                 </Sezione>
               )}
-              {pathOn(me, "/change/calendario") && (
+              {pathOn(me, "/change/calendar") && (
                 <Sezione
                   title={tr("panels.ril.certificazioni")}
                   note={tr("panels.ril.certificazioni.nota")}
@@ -807,8 +806,8 @@ export function ReleasesPanel({
                             </td>
                             <td className="fai">
                               <Link
-                                to="/change/$numero/certificazione"
-                                params={{ numero: c.change }}
+                                to="/change/$number/certification"
+                                params={{ number: c.change }}
                                 search={{ versione: c.version }}
                                 className="btn py-1.5 no-underline"
                               >
@@ -824,14 +823,14 @@ export function ReleasesPanel({
               )}
               <p className="m-0 flex flex-wrap gap-x-5 gap-y-1.5">
                 <Link
-                  to="/rilasci"
+                  to="/releases"
                   search={{ elenco: true }}
                   className="touch-44 max-md:inline-flex max-md:items-center"
                   data-testid="tutti-i-rilasci"
                 >
                   {tr("panels.ril.tutti")}
                 </Link>
-                <Link className="touch-44 max-md:inline-flex max-md:items-center" to="/devsecops/metriche">
+                <Link className="touch-44 max-md:inline-flex max-md:items-center" to="/devsecops/metrics">
                   {tr("shell.nav.metrics")}
                 </Link>
               </p>

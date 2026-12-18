@@ -9,20 +9,20 @@ test("project manager: «Aggiungi persona», «Chi fa cosa» e «Ruoli sugli ogg
   page,
 }) => {
   await login(page, "admin");
-  await page.goto("/configurazione/persone");
+  await page.goto("/settings/people");
   await page.getByRole("button", { name: "Aggiungi persona" }).click();
   await expect(page.getByTestId("ruoli-nota-pm")).toContainText("Il project manager non è un ruolo qui");
   await expect(page.getByTestId("ruoli-nota-pm")).toContainText("«Editor»");
   await expect(page.getByText("Governance → Organi e sedute")).toBeVisible();
 
-  await page.goto("/configurazione/persone?tab=compiti");
+  await page.goto("/settings/people?tab=compiti");
   const guida = page.getByTestId("compito-guidare-progetto");
   await expect(guida).toBeVisible();
   await expect(guida).toContainText("Guidare un progetto");
   await expect(guida).toContainText("si sceglie in ogni progetto");
   await expect(guida.getByRole("link", { name: "Vai ai progetti" })).toBeVisible();
 
-  await page.goto("/configurazione/persone?tab=oggetti");
+  await page.goto("/settings/people?tab=oggetti");
   await expect(page.getByTestId("ruoli-oggetto-come")).toContainText("«Persone»");
 });
 
@@ -43,7 +43,7 @@ test("catalogo del portale: «Crea un campo nuovo» lo crea, lo collega al tipo 
   });
 
   await login(page, "admin");
-  await page.goto("/configurazione/portale");
+  await page.goto("/settings/portal");
   const label = uniq("Voce con campo nuovo");
   await page.getByRole("textbox", { name: "Nome della voce" }).fill(label);
   await scegli(page.getByRole("combobox", { name: "Che cosa crea" }), typeName);
@@ -84,14 +84,14 @@ test("cambio di organizzazione: «Vai» per un indirizzo dell'altra e «da fare�
   const altra = me.tenants.find((t) => t.slug === slug)!;
   await call(admin.req, "POST", "/api/v1/me/tenant", { tenant_id: altra.tenant_id });
   // Nell'altra organizzazione, il server dice che l'elemento sta in «demo» e quanto aspetta lì (solo dove è membro).
-  const dove = await call<{ items: { name: string }[] }>(admin.req, "GET", `/api/v1/me/dove?key=${key}`);
+  const dove = await call<{ items: { name: string }[] }>(admin.req, "GET", `/api/v1/me/where?key=${key}`);
   expect(dove.items.length).toBe(1);
-  const fuori = await call<{ items: unknown[] }>(admin.req, "GET", "/api/v1/me/dove?key=NESSUNA-99999");
+  const fuori = await call<{ items: unknown[] }>(admin.req, "GET", "/api/v1/me/where?key=NESSUNA-99999");
   expect(fuori.items).toHaveLength(0);
   const altrove = await call<{ items: { tenant_id: string; total: number }[] }>(
     admin.req,
     "GET",
-    "/api/v1/me/da-fare-altrove",
+    "/api/v1/me/todo-elsewhere",
   );
   expect(altrove.items.some((x) => x.tenant_id !== altra.tenant_id)).toBeTruthy();
   await admin.req.dispose();
@@ -114,11 +114,11 @@ test.describe("telefono (375 px)", () => {
     baseURL,
   }) => {
     await login(page, "admin");
-    await page.goto("/configurazione/persone");
+    await page.goto("/settings/people");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByRole("button", { name: "+ Crea" })).toHaveCount(0);
     await expectNoHorizontalScroll(page);
-    await page.goto("/richieste");
+    await page.goto("/requests");
     await expect(page.getByRole("button", { name: "+ Crea" })).toBeVisible();
 
     // Una seduta in corso, con un punto da decidere.
@@ -148,7 +148,7 @@ test.describe("telefono (375 px)", () => {
     });
     await admin.req.dispose();
 
-    await page.goto(`/governance/sedute/${meeting.id}`);
+    await page.goto(`/governance/meetings/${meeting.id}`);
     const approva = page.getByRole("button", { name: "Approva", exact: true });
     await expect(approva).toBeVisible();
     await expect(page.getByRole("button", { name: "+ Crea" })).toHaveCount(0);

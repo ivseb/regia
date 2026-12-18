@@ -166,7 +166,7 @@ type todoImpact struct {
 
 type todoWeek struct {
 	// submit | approve | correction (settimana approvata di cui la persona chiede la correzione:
-	// si riapre o si lascia chiusa, come in /tempo; non è una settimana da approvare).
+	// si riapre o si lascia chiusa, come in /time; non è una settimana da approvare).
 	Kind    string `json:"kind"`
 	Reason  string `json:"reason,omitempty"` // solo per correction: il motivo della richiesta
 	Week    string `json:"week"`
@@ -274,7 +274,7 @@ type todoResponse struct {
 func (s *Server) todoRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/todo", inTenant(s.todo))
 	mux.HandleFunc("GET /api/v1/todo/count", inTenant(s.todoCount))
-	mux.HandleFunc("GET /api/v1/me/profilo", inTenant(s.myProfile)) // «Chi sei per Regia» (roles.go)
+	mux.HandleFunc("GET /api/v1/me/profile", inTenant(s.myProfile)) // «Chi sei per Regia» (roles.go)
 	mux.HandleFunc("GET /api/v1/me/silenced", inTenant(s.listSilenced))
 	mux.HandleFunc("PUT /api/v1/me/silenced/{id}", inTenant(s.silenceElement))
 	mux.HandleFunc("DELETE /api/v1/me/silenced/{id}", inTenant(s.unsilenceElement))

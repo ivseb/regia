@@ -6,7 +6,7 @@ import { call, expectNoHorizontalScroll, login, reteFerma } from "../fixtures";
 
 test("richiedo un pentest dalla pagina, preparo la lista e registro un rilievo", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/sicurezza/test");
+  await page.goto("/security/test");
   await expect(page.getByRole("heading", { name: "Test di sicurezza" }).first()).toBeVisible();
   await expect(page.getByRole("region", { name: "Scadenze" })).toBeVisible();
 
@@ -20,10 +20,10 @@ test("richiedo un pentest dalla pagina, preparo la lista e registro un rilievo",
     window_from: "2027-03-01",
     window_to: "2027-03-05",
   });
-  await page.goto("/sicurezza/test");
+  await page.goto("/security/test");
   await expect(page.getByRole("link", { name: created.key })).toBeVisible();
   await page.getByRole("link", { name: created.key }).click();
-  await expect(page).toHaveURL(new RegExp(`/sicurezza/test/${created.key}`));
+  await expect(page).toHaveURL(new RegExp(`/security/test/${created.key}`));
   await expect(page.getByRole("region", { name: "Il test" })).toContainText("Pentest");
 
   // All'ingresso in preparazione nasce la lista; l'avvio resta bloccato finché ci sono voci aperte.
@@ -55,13 +55,13 @@ test("richiedo un pentest dalla pagina, preparo la lista e registro un rilievo",
 test("a 375 px: elenco e scheda del test senza scorrimento orizzontale", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await login(page, "admin");
-  await page.goto("/sicurezza/test");
+  await page.goto("/security/test");
   await expect(page.getByRole("heading", { name: "Test di sicurezza" }).first()).toBeVisible();
   await reteFerma(page);
   await expectNoHorizontalScroll(page);
   const list = await call(page.request, "GET", "/api/v1/security-tests");
   if (list.items.length > 0) {
-    await page.goto(`/sicurezza/test/${list.items[0].key}`);
+    await page.goto(`/security/test/${list.items[0].key}`);
     await expect(page.getByRole("region", { name: "Il test" })).toBeVisible();
     await reteFerma(page);
     await expectNoHorizontalScroll(page);

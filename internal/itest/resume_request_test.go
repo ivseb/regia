@@ -89,7 +89,7 @@ func TestRiprendiRichiestaRitirata(t *testing.T) {
 		return id
 	}
 	offer := func(u *user, key string) map[string]any {
-		return obj(u.do("GET", "/api/v1/elements/"+key+"/percorso", nil, http.StatusOK)["resume_offer"])
+		return obj(u.do("GET", "/api/v1/elements/"+key+"/path", nil, http.StatusOK)["resume_offer"])
 	}
 	canGo := func(u *user, key, to string) bool {
 		for _, tr := range list(u.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)["transitions"]) {

@@ -110,7 +110,7 @@ export function Compliance({ search }: { search: ComplianceSearch }) {
           <p role="status" className="m-0 text-muted">
             {tr("governance.compliance.request")}
           </p>
-          <Link className="btn mt-2 no-underline" to="/da-fare">
+          <Link className="btn mt-2 no-underline" to="/todo">
             {tr("governance.compliance.back")}
           </Link>
         </section>
@@ -156,7 +156,7 @@ function ComplianceView({ search, admin }: { search: ComplianceSearch; admin: bo
             {COMPLIANCE_TABS.map((k) => (
               <Link
                 key={k}
-                to="/conformita"
+                to="/compliance"
                 search={{ tab: k === "panoramica" ? undefined : k }}
                 role="tab"
                 aria-selected={tab === k}
@@ -248,10 +248,10 @@ function Overview({ d }: { d: Dashboard }) {
       >
         <span className="text-[14px]">{tr("testing.qa.meaning")}</span>
         <div className="flex flex-wrap gap-x-5 gap-y-2">
-          <Link to="/conformita" search={{ tab: "controlli" }}>
+          <Link to="/compliance" search={{ tab: "controlli" }}>
             {tr("testing.qa.eff", { ok: d.effective_controls, n: d.controls, pending: d.unassessed_controls })}
           </Link>
-          <Link to="/scadenze">{tr("testing.qa.deadline")}</Link>
+          <Link to="/deadlines">{tr("testing.qa.deadline")}</Link>
         </div>
       </section>
       <section className="flex flex-col gap-2">
@@ -285,7 +285,7 @@ function Overview({ d }: { d: Dashboard }) {
                 <tr key={f.key} className="border-b border-hair">
                   <td data-l={tr("governance.compliance.normativa")} className="py-2 pr-3">
                     <Link
-                      to="/conformita"
+                      to="/compliance"
                       search={{ tab: "normative", normativa: f.key }}
                       className="flex flex-col no-underline"
                     >
@@ -353,7 +353,7 @@ function Overview({ d }: { d: Dashboard }) {
             aside={
               <span className="flex items-baseline gap-3">
                 <Link
-                  to="/conformita"
+                  to="/compliance"
                   search={{ tab: "mappatura" }}
                   className="touch-44 inline-flex items-center text-[12.5px] text-accent"
                 >
@@ -375,7 +375,7 @@ function Overview({ d }: { d: Dashboard }) {
             {gaps.slice(0, expanded ? gaps.length : 12).map((r) => (
               <li key={r.id} className="border-b border-hair py-1.5">
                 <Link
-                  to="/conformita"
+                  to="/compliance"
                   search={{ tab: "normative", normativa: r.framework, requisito: r.id }}
                   className="flex items-baseline gap-2 no-underline max-md:py-2"
                 >
@@ -484,11 +484,11 @@ function Empty({ canEdit }: { canEdit: boolean }) {
       <p className="m-0 text-muted">{tr("governance.compliance.le_normative_sono_cataloghi_di")}</p>
       {canEdit && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <Link to="/conformita" search={{ tab: "cataloghi" }} className="btn btn-primary self-start no-underline">
+          <Link to="/compliance" search={{ tab: "cataloghi" }} className="btn btn-primary self-start no-underline">
             {tr("governance.compliance.vai_ai_cataloghi")}
           </Link>
           <Link
-            to="/configurazione/avvio"
+            to="/settings/setup"
             search={{ tab: "modelli" }}
             className="touch-44 inline-flex items-center text-accent underline"
           >
@@ -520,7 +520,7 @@ function ScopeTable({ d }: { d: Dashboard }) {
               <tr key={`${s.kind}:${s.id}`} className="border-b border-hair">
                 <td data-l={tr("governance.compliance.perimetro")} className="py-2 pr-3">
                   <Link
-                    to="/conformita"
+                    to="/compliance"
                     search={{ tab: "applicazioni", perimetro: `${s.kind}:${s.key || s.id}` }}
                     className="flex flex-col no-underline"
                   >
@@ -566,7 +566,7 @@ function Frameworks({ d, selected, open }: { d: Dashboard; selected?: string; op
         <Select
           className="field"
           value={key}
-          onChange={(e) => navigate({ to: "/conformita", search: { tab: "normative", normativa: e.target.value } })}
+          onChange={(e) => navigate({ to: "/compliance", search: { tab: "normative", normativa: e.target.value } })}
         >
           {d.frameworks.map((f) => (
             <option key={f.key} value={f.key}>
@@ -975,7 +975,7 @@ function ScopeDetail({ kind, target }: { kind: string; target: string }) {
               <li key={it.id} className="flex flex-col gap-1 border-b border-hair py-2">
                 <span className="flex flex-wrap items-baseline gap-x-3">
                   <Link
-                    to="/conformita"
+                    to="/compliance"
                     search={{ tab: "normative", normativa: f.key, requisito: it.id }}
                     className="w-24 font-mono text-[12px]"
                   >
@@ -1220,7 +1220,7 @@ function EvidenceTab({ status, admin }: { status?: string; admin: boolean }) {
           className="field"
           value={status ?? ""}
           onChange={(e) =>
-            navigate({ to: "/conformita", search: { tab: "evidenze", stato: e.target.value || undefined } })
+            navigate({ to: "/compliance", search: { tab: "evidenze", stato: e.target.value || undefined } })
           }
         >
           <option value="">{tr("governance.compliance.tutte")}</option>

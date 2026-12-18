@@ -34,13 +34,13 @@ test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async
   await dm.dispose();
 
   // Una sola chiamata aggrega tutto: graduatoria, plafond, capacità, finestre e scenari.
-  const cab = await call(admin, "GET", "/api/v1/portfolio/cabina");
+  const cab = await call(admin, "GET", "/api/v1/portfolio/control-room");
   expect(cab.ranking.items.length).toBeGreaterThan(1);
   expect(cab.teams.some((t: { name: string }) => t.name === teamName)).toBeTruthy();
   expect(cab.rows[cab.ranking.items[0].id]).toHaveProperty("efforts");
 
   await login(page, "admin");
-  await page.goto("/cabina");
+  await page.goto("/control-room");
   await expect(page.getByRole("heading", { level: 1, name: "Portafoglio" })).toBeVisible();
   const budgetBox = page.getByRole("textbox", { name: "Budget disponibile" });
   await expect(budgetBox).toBeVisible();
@@ -110,7 +110,7 @@ test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async
   await expect(inside.getByRole("cell").nth(0)).toHaveText(`${total} di ${total}`);
   await expect(inside.getByRole("cell").nth(1)).toHaveText(`0 di ${total}`);
   // Gli scenari sono dei dati del tenant: li legge anche l'API.
-  const again = await call(admin, "GET", "/api/v1/portfolio/cabina");
+  const again = await call(admin, "GET", "/api/v1/portfolio/control-room");
   expect(again.scenarios.map((s: { name: string }) => s.name)).toEqual(expect.arrayContaining([nameA, nameB]));
   for (const s of again.scenarios.filter((x: { name: string }) => [nameA, nameB].includes(x.name)))
     await call(admin, "DELETE", `/api/v1/portfolio/scenarios/${s.id}`);
@@ -134,7 +134,7 @@ test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async
     decision: "informational",
     note: "Presa d'atto in cabina.",
   });
-  const pack = await call(admin, "GET", `/api/v1/portfolio/sedute/${meeting.id}/pacchetto`);
+  const pack = await call(admin, "GET", `/api/v1/portfolio/meetings/${meeting.id}/pack`);
   expect(pack.items).toHaveLength(1);
   expect(pack.items[0]).toMatchObject({ key: a.key, outcome: "informational" });
   expect(pack.items[0].position).toBeGreaterThan(0);

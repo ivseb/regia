@@ -4,7 +4,7 @@ Il calendario dei change dice **quando** si fanno i change e **cosa si mette di 
 
 ## Dove si trova
 
-Dalla pagina **/change/calendario** (DevSecOps → Calendario dei change). Chiunque può leggerlo. I blocchi dei rilasci li cambia solo chi configura il gate di rilascio; gli altri vedono l'elenco e un avviso.
+Dalla pagina **/change/calendar** (DevSecOps → Calendario dei change). Chiunque può leggerlo. I blocchi dei rilasci li cambia solo chi configura il gate di rilascio; gli altri vedono l'elenco e un avviso.
 
 ## Cosa mostra
 

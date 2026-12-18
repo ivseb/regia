@@ -387,11 +387,11 @@ export function PipelineSection({ refKey }: { refKey: string }) {
       <SectionTitle
         aside={
           <span className="flex gap-3 text-[12.5px]">
-            <Link to="/configurazione/devsecops/politica" search={{ tab: "aderenza" }}>
+            <Link to="/settings/devsecops/policy" search={{ tab: "aderenza" }}>
               {tr("governance.pipelineadherence.aderenza")}
             </Link>
             {v.can_configure && (
-              <Link to="/configurazione/devsecops/politica" search={{ tab: "matrice" }}>
+              <Link to="/settings/devsecops/policy" search={{ tab: "matrice" }}>
                 {tr("governance.pipelineadherence.politica")}
               </Link>
             )}
@@ -438,13 +438,13 @@ function ItemAction({
       ) : null;
     case "policy":
       return canConfigure ? (
-        <Link to="/configurazione/devsecops/politica" search={{ tab: "matrice" }} className="text-[12.5px]">
+        <Link to="/settings/devsecops/policy" search={{ tab: "matrice" }} className="text-[12.5px]">
           {tr("governance.pipelineadherence.definisci_la_politica")}
         </Link>
       ) : null;
     case "template":
       return canConfigure ? (
-        <Link to="/configurazione/devsecops/politica" search={{ tab: "adozione" }} className="text-[12.5px]">
+        <Link to="/settings/devsecops/policy" search={{ tab: "adozione" }} className="text-[12.5px]">
           {tr("governance.pipelineadherence.configura_i_template")}
         </Link>
       ) : null;
@@ -452,7 +452,7 @@ function ItemAction({
     case "github":
       return canConfigure ? (
         <Link
-          to="/configurazione/integrazioni/github"
+          to="/settings/integrations/github"
           search={{ tab: item.action === "github" ? "integrazioni" : "repository" }}
           className="text-[12.5px]"
         >
@@ -760,7 +760,7 @@ export function AdoptionWizard({
                 k="governance.pipelineadherence.nessun_profilo_di_pipeline_ha_template"
                 slots={{
                   link: (
-                    <Link to="/configurazione/devsecops/politica" search={{ tab: "adozione" }} onClick={onClose}>
+                    <Link to="/settings/devsecops/policy" search={{ tab: "adozione" }} onClick={onClose}>
                       {tr("governance.pipelineadherence.politica_della_pipeline_adozione")}
                     </Link>
                   ),

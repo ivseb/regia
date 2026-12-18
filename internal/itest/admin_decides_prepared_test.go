@@ -223,7 +223,7 @@ func TestAmministratoreAccettaITest(t *testing.T) {
 		if step == "" {
 			t.Fatalf("%s: manca «Apri e firma»: %v", nome, a)
 		}
-		if f := e.admin.do("GET", "/api/v1/approvals/steps/"+step+"/firma", nil, http.StatusOK); f["kind"] != "test_acceptance" || f["decided"] != nil {
+		if f := e.admin.do("GET", "/api/v1/approvals/steps/"+step+"/signature", nil, http.StatusOK); f["kind"] != "test_acceptance" || f["decided"] != nil {
 			t.Fatalf("%s: la pagina da firmare: %v", nome, f)
 		}
 		dUfficio(e.admin, "POST", "/api/v1/approvals/steps/"+step+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)

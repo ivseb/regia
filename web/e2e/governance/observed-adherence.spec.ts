@@ -141,7 +141,7 @@ async function apri(page: Page) {
     }),
   );
   await login(page, "admin");
-  await page.goto("/configurazione/devsecops/politica?tab=aderenza");
+  await page.goto("/settings/devsecops/policy?tab=aderenza");
   await expect(page.getByTestId("aderenza-guida")).toBeVisible();
 }
 

@@ -1,4 +1,4 @@
-// Cicli di test (/test/cicli?stato=&q=): i casi da eseguire assegnati a me, i cicli aperti e quelli
+// Cicli di test (/test/cycles?stato=&q=): i casi da eseguire assegnati a me, i cicli aperti e quelli
 // chiusi o importati da ALM, con i numeri. «Nuovo ciclo» chiede applicazione, versione, ambiente e
 // numero di change, gli stessi dati con cui certificazione e gate trovano i test.
 import { useState } from "react";
@@ -51,7 +51,7 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
   const mine = useQuery({ queryKey: ["testing", "mine"], queryFn: testingApi.mine });
   const [creating, setCreating] = useState(false);
   const go = (patch: Partial<CyclesSearch>) =>
-    nav({ to: "/test/cicli", search: { ...search, ...patch }, replace: true });
+    nav({ to: "/test/cycles", search: { ...search, ...patch }, replace: true });
   const my = mine.data?.items ?? [];
   const [issuesOnly, setIssuesOnly] = useState(false);
   const [review, setReview] = useState(false);
@@ -132,11 +132,11 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
             <span>{t("testing.qa.scope")}</span>
             <div className="flex flex-wrap gap-4">
               {search.change && (
-                <Link to="/change/$numero/certificazione" params={{ numero: search.change }}>
+                <Link to="/change/$number/certification" params={{ number: search.change }}>
                   {t("testing.qa.cert")}
                 </Link>
               )}
-              <Link to="/test/cicli" search={{}}>
+              <Link to="/test/cycles" search={{}}>
                 {t("testing.qa.clear")}
               </Link>
             </div>
@@ -158,7 +158,7 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
                 <li key={it.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair py-2">
                   <span className="font-mono text-[12px] text-accent">{it.case_key}</span>
                   <span className="min-w-0 flex-[1_1_12rem] break-words">{it.case_title}</span>
-                  <Link to="/test/cicli/$id" params={{ id: it.cycle.id }} className="text-[12px] text-muted">
+                  <Link to="/test/cycles/$id" params={{ id: it.cycle.id }} className="text-[12px] text-muted">
                     {it.cycle.name}
                   </Link>
                   <OutcomeTag outcome={it.status} />
@@ -312,7 +312,7 @@ function CycleRow({ c, badge }: { c: CycleBrief; badge: string }) {
       <span className="flex min-w-0 flex-col">
         <span className="flex flex-wrap items-baseline gap-2">
           <Link
-            to="/test/cicli/$id"
+            to="/test/cycles/$id"
             params={{ id: c.id }}
             className="inline-flex min-h-8 items-center font-semibold text-accent no-underline hover:underline"
           >
@@ -358,7 +358,7 @@ export function StartButton({ itemId, resume, small = true }: { itemId: string; 
   const nav = useNavigate();
   const m = useInvioUnico({
     mutationFn: () => testingApi.startRun(itemId),
-    onSuccess: (r) => void nav({ to: "/test/esecuzioni/$id", params: { id: r.id } }),
+    onSuccess: (r) => void nav({ to: "/test/runs/$id", params: { id: r.id } }),
   });
   return (
     <>
@@ -414,7 +414,7 @@ export function CycleDialog({
   );
   const done = (id: string) => {
     onClose();
-    if (!cycle) void nav({ to: "/test/cicli/$id", params: { id } });
+    if (!cycle) void nav({ to: "/test/cycles/$id", params: { id } });
   };
   const m = useInvioUnico({
     mutationFn: () => {

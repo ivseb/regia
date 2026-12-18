@@ -38,7 +38,11 @@ export function TestNav({ active }: { active: TestTab }) {
       <Link to="/test" className={cls(active === "piano")} aria-current={active === "piano" ? "page" : undefined}>
         {t("testing.nav.plan")}
       </Link>
-      <Link to="/test/cicli" className={cls(active === "cicli")} aria-current={active === "cicli" ? "page" : undefined}>
+      <Link
+        to="/test/cycles"
+        className={cls(active === "cicli")}
+        aria-current={active === "cicli" ? "page" : undefined}
+      >
         {t("testing.nav.cycles")}
       </Link>
       {admin && (

@@ -294,14 +294,14 @@ test("azioni dirette: dove porta ogni tipo", () => {
   });
   assert.deepEqual(actionLink({ kind: "open_test", target: "ARC-9" }), { to: "/e/$key", params: { key: "ARC-9" } });
   assert.deepEqual(actionLink({ kind: "plan_test", target: "APP-1" }, 2026), {
-    to: "/architettura/continuita/test",
+    to: "/architecture/continuity/test",
     search: { anno: 2026, riga: "APP-1" },
   });
   assert.deepEqual(actionLink({ kind: "start_bia", target: "CAP-2" }), {
-    to: "/architettura/continuita/bia",
+    to: "/architecture/continuity/bia",
     search: { capability: "CAP-2" },
   });
-  assert.deepEqual(actionLink({ kind: "write_plan", target: "APP-1" }), { to: "/documenti" });
+  assert.deepEqual(actionLink({ kind: "write_plan", target: "APP-1" }), { to: "/documents" });
 });
 
 test("confronti e mesi del piano", () => {

@@ -30,7 +30,7 @@ test("processo: «Riporta la vN in bozza» con Cosa cambia, conferma se c'è una
   await call(adm.req, "POST", `/api/v1/processes/${key}/publish`, { notes: "seconda" });
 
   await login(page, "admin");
-  await page.goto(`/processi/${key}`);
+  await page.goto(`/processes/${key}`);
   await page.getByTestId("riporta-v1").click();
   const pannello = page.getByTestId("riporta-versione");
   // «Cosa cambia» rispetto alla pubblicata, prima di toccare la bozza.
@@ -82,7 +82,7 @@ test("«Chi approva»: «Torna a questa versione» porta le regole nella modific
   const d1 = await call<Det>(adm.req, "PUT", url, { version: d0.version, rules: nuove });
   try {
     await login(page, "admin");
-    await page.goto("/finanza?tab=struttura");
+    await page.goto("/finance?tab=struttura");
     const budget = page.getByRole("region", { name: "Budget", exact: true });
     await budget.getByTestId("chi-approva-dettagli").locator("summary").first().click();
     await budget.getByTestId("chi-approva-storico").locator("summary").click();
@@ -131,7 +131,7 @@ test("SLA delle vulnerabilità: «Ripristina questi valori» dal riquadro e dal 
     await expect(async () => {
       await scrivi(31);
       await scrivi(32);
-      await page.goto("/configurazione/vulnerabilita?scheda=storico");
+      await page.goto("/settings/vulnerabilities?scheda=storico");
       await expect(riga.getByTestId("ripristina-valori")).toBeVisible({ timeout: 4_000 });
     }).toPass({ timeout: 30_000 });
     await riga.getByTestId("ripristina-valori").click();
@@ -151,7 +151,7 @@ test("SLA delle vulnerabilità: «Ripristina questi valori» dal riquadro e dal 
     expect((await leggi()).matrix.critical.high).toBe(31);
 
     // Dal registro: la modifica di prima ha il pulsante, con l'avviso delle modifiche venute dopo.
-    await page.goto("/configurazione/audit?area=devsecops");
+    await page.goto("/settings/audit?area=devsecops");
     const righe = page.locator("ol > li").filter({ hasText: "Ripristino della modifica n." });
     await expect(righe.first()).toBeVisible();
     // Il terzo evento (il più vecchio dei nostri) ha dopo di sé la modifica successiva e il ripristino.

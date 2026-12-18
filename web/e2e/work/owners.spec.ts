@@ -18,7 +18,7 @@ test("assegno un responsabile a un processo, lo usa, lo tolgo", async ({ page, p
 
     // L'amministratore assegna dalla pagina Persone → Responsabili.
     await login(page, "admin");
-    await page.goto("/configurazione/persone?tab=responsabili");
+    await page.goto("/settings/people?tab=responsabili");
     await expect(page.getByRole("heading", { name: "Responsabili della configurazione" })).toBeVisible();
     await page.getByTestId("responsabili-area-processes").click();
     const form = page.getByTestId("responsabili-aggiungi");
@@ -33,13 +33,13 @@ test("assegno un responsabile a un processo, lo usa, lo tolgo", async ({ page, p
 
     // La persona: il suo processo si apre, gli altri compaiono ma restano chiusi.
     await login(page, "lead");
-    await page.goto("/configurazione");
+    await page.goto("/settings");
     const mie = page.getByTestId("mie-aree");
     await expect(mie).toContainText("Le mie aree");
     await expect(mie.getByTestId("mia-area-processes")).toContainText(nome);
     // L'indice delle impostazioni mostra la voce dei processi anche a chi non ha process.admin.
     await expect(page.getByRole("link", { name: /^Apri Processi, fasi e controlli/ })).toBeVisible();
-    await page.goto("/processi");
+    await page.goto("/processes");
     await expect(page.getByRole("link", { name: nome, exact: true }).first()).toBeVisible();
     await expect(page.getByTestId("processo-chiuso-demand_standard")).toBeVisible();
     await expect(page.getByRole("link", { name: "Richieste", exact: true }).first()).toBeVisible();
@@ -48,21 +48,21 @@ test("assegno un responsabile a un processo, lo usa, lo tolgo", async ({ page, p
     expect((await lead.req.get("/api/v1/processes/demand_standard")).status()).toBe(403);
     expect((await lead.req.get(`/api/v1/processes/${key}`)).status()).toBe(200);
     await page.getByRole("link", { name: nome, exact: true }).first().click();
-    await expect(page).toHaveURL(new RegExp(`/processi/${key}`));
+    await expect(page).toHaveURL(new RegExp(`/processes/${key}`));
     await expect(page.getByRole("heading", { name: nome }).first()).toBeVisible();
 
     // Il telefono non scorre in orizzontale.
     await page.setViewportSize({ width: 375, height: 800 });
-    await page.goto("/configurazione");
+    await page.goto("/settings");
     await expect(page.getByTestId("mie-aree")).toBeVisible();
     await expectNoHorizontalScroll(page);
-    await page.goto("/processi");
+    await page.goto("/processes");
     await expectNoHorizontalScroll(page);
     await page.setViewportSize({ width: 1400, height: 900 });
 
     // L'amministratore toglie il responsabile: l'accesso sparisce.
     await login(page, "admin");
-    await page.goto("/configurazione/persone?tab=responsabili");
+    await page.goto("/settings/people?tab=responsabili");
     await page.getByTestId("responsabili-area-processes").click();
     const r2 = page.getByTestId("responsabili-oggetto").filter({ hasText: nome });
     await r2.getByRole("button", { name: "Togli", exact: true }).click();
@@ -95,6 +95,6 @@ test("il responsabile di un team valutatore vede i suoi questionari modificabili
   test.skip(!conResp, "nessun team valutatore con un responsabile nei dati demo");
   // Una persona che non guida nessun team non vede la configurazione delle valutazioni nel menu.
   await login(page, "sponsor");
-  await page.goto("/configurazione");
+  await page.goto("/settings");
   await expect(page.getByTestId("mie-aree")).toHaveCount(0);
 });

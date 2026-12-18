@@ -43,7 +43,7 @@ const TAB_LABELS: Record<GiteaTab, Key> = {
   sincronizzazioni: "gitea.tab.sincronizzazioni",
 };
 const NEW = "nuovo";
-const PATH = "/configurazione/integrazioni/gitea";
+const PATH = "/settings/integrations/gitea";
 
 const SYNC: Record<SyncStatus, { label: Key; tone: "ok" | "flag" | "danger" | "muted" }> = {
   running: { label: "gitea.sync.running", tone: "muted" },

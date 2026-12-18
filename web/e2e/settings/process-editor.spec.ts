@@ -5,7 +5,7 @@ import { call, login, uniq, scegli } from "../fixtures";
 
 test("editor dei processi: aggiungi una fase e pubblica", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/processi");
+  await page.goto("/processes");
   await page.getByRole("button", { name: "Nuovo processo" }).click();
   const form = page.getByRole("region", { name: "Nuovo processo" });
   await form.getByLabel("Copiando un processo esistente").check();
@@ -15,7 +15,7 @@ test("editor dei processi: aggiungi una fase e pubblica", async ({ page }) => {
   await form.getByLabel("Priorità").fill("900");
   await form.getByRole("button", { name: "Crea e apri l'editor" }).click();
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
-  const key = /\/processi\/([^/?#]+)/.exec(page.url())![1];
+  const key = /\/processes\/([^/?#]+)/.exec(page.url())![1];
 
   // Nuova fase: "+ Fase", poi il nome nel pannello delle proprietà.
   await page.getByRole("button", { name: "+ Fase" }).click();

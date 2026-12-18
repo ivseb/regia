@@ -11,7 +11,7 @@ test("palette ⌘K: elementi, pagine e azioni", async ({ page, playwright, baseU
   await req.dispose();
 
   await login(page, "dm");
-  await page.goto("/richieste");
+  await page.goto("/requests");
   await expect(page.getByRole("heading", { name: "Richieste", level: 1 })).toBeVisible();
   const dialog = page.getByRole("dialog", { name: "Palette dei comandi" });
   const input = dialog.getByRole("combobox", { name: "Cerca elementi, pagine e azioni" });
@@ -41,7 +41,7 @@ test("palette ⌘K: elementi, pagine e azioni", async ({ page, playwright, baseU
     .first();
   await expect(opt).toBeVisible();
   await opt.click();
-  await expect(page).toHaveURL(/\/cruscotto/);
+  await expect(page).toHaveURL(/\/dashboard/);
 
   // Regressione: le pagine aggiunte dopo la palette (board, valutazioni, requisiti…) mancavano.
   await page.keyboard.press("ControlOrMeta+k");
@@ -60,7 +60,7 @@ test("palette ⌘K: elementi, pagine e azioni", async ({ page, playwright, baseU
     .getByRole("option", { name: /Nuova richiesta/ })
     .first()
     .click();
-  await expect(page).toHaveURL(/\/richieste\/nuova|\/portale\/nuova/);
+  await expect(page).toHaveURL(/\/requests\/new|\/portal\/new/);
 });
 
 test("palette ⌘K: azioni sull'elemento aperto", async ({ page, playwright, baseURL }) => {

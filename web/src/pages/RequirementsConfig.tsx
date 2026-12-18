@@ -59,7 +59,7 @@ export function RequirementsConfigPage({ tab, catalog }: { tab: RequirementsConf
           {tabs.map(([k, l]) => (
             <Link
               key={k}
-              to="/configurazione/requisiti"
+              to="/settings/requirements"
               search={{ tab: k }}
               role="tab"
               aria-selected={tab === k}
@@ -128,7 +128,7 @@ function Catalogs({ cfg, selected }: { cfg: RequirementConfig; selected?: string
         {cfg.catalogs.map((c) => (
           <Link
             key={c.key}
-            to="/configurazione/requisiti"
+            to="/settings/requirements"
             search={{ tab: "cataloghi", catalogo: c.key }}
             className={`flex flex-col border px-3 py-2 no-underline ${c.key === key ? "border-accent bg-sel text-fg" : "border-hair text-fg hover:border-rule"}`}
           >
@@ -148,7 +148,7 @@ function Catalogs({ cfg, selected }: { cfg: RequirementConfig; selected?: string
             className="flex items-end gap-2"
             onSubmit={(e) => {
               e.preventDefault();
-              window.location.assign(`/configurazione/requisiti?tab=cataloghi&catalogo=${encodeURIComponent(newKey)}`);
+              window.location.assign(`/settings/requirements?tab=cataloghi&catalogo=${encodeURIComponent(newKey)}`);
             }}
           >
             <label className="flex flex-col gap-1">

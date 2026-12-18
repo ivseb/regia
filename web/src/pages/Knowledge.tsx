@@ -155,7 +155,7 @@ function DocumentDesk() {
             <Link
               className="block truncate py-1 text-sm no-underline hover:underline"
               key={p.key}
-              to="/documenti/$key"
+              to="/documents/$key"
               params={{ key: p.key }}
             >
               <span className="font-mono text-xs text-muted">{p.key}</span> {p.title}
@@ -171,7 +171,7 @@ function DocumentDesk() {
         className="flex items-end gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          nav({ to: "/cerca", search: { q: query.trim(), tipo: "page" } });
+          nav({ to: "/search", search: { q: query.trim(), tipo: "page" } });
         }}
       >
         <label className="flex min-w-0 flex-1 flex-col gap-1">
@@ -204,11 +204,11 @@ function DocumentDesk() {
                   </div>
                 </div>
                 {d.page ? (
-                  <Link className="btn" to="/documenti/$key" params={{ key: d.page }} search={{ vista: "modifica" }}>
+                  <Link className="btn" to="/documents/$key" params={{ key: d.page }} search={{ vista: "modifica" }}>
                     {t("knowledge.private.resume")}
                   </Link>
                 ) : (
-                  <Link className="btn" to="/documenti/bozze/$id" params={{ id: d.id }}>
+                  <Link className="btn" to="/documents/drafts/$id" params={{ id: d.id }}>
                     {t("knowledge.private.resume")}
                   </Link>
                 )}
@@ -313,7 +313,7 @@ export function KnowledgeHome() {
             {spaces.map((s) => (
               <li key={s.id} className="mb-2 list-none">
                 <Link
-                  to="/documenti/spazi/$space"
+                  to="/documents/spaces/$space"
                   params={{ space: s.key }}
                   className="ux-space m-knowledge flex min-w-0 items-start gap-3 border border-hair bg-bg px-3 py-2.5 text-fg no-underline hover:text-accent"
                 >
@@ -460,7 +460,7 @@ function MyReadings({ items }: { items: Home["my_readings"] }) {
         {items.map((r) => (
           <li key={r.key + r.name}>
             <Link
-              to="/documenti/$key"
+              to="/documents/$key"
               params={{ key: r.key }}
               hash="letture"
               className="flex min-w-0 flex-col py-1.5 text-fg no-underline hover:text-accent"
@@ -496,7 +496,7 @@ function OpenThreads({ items }: { items: Home["open_threads"] }) {
         {items.map((th) => (
           <li key={th.thread_id}>
             <Link
-              to="/documenti/$key"
+              to="/documents/$key"
               params={{ key: th.key }}
               className="flex min-w-0 flex-col gap-0.5 py-1.5 text-fg no-underline hover:text-accent"
             >
@@ -525,7 +525,7 @@ function Campaigns({ items }: { items: Home["campaigns"] }) {
         {items.map((c) => (
           <li key={c.key + c.name}>
             <Link
-              to="/documenti/$key"
+              to="/documents/$key"
               params={{ key: c.key }}
               hash="letture"
               className="flex min-w-0 flex-col gap-1 py-1.5 text-fg no-underline hover:text-accent"
@@ -567,7 +567,7 @@ function RecentList({ title, items, empty }: { title: string; items: Recent[]; e
         {items.map((r) => (
           <li key={r.key}>
             <Link
-              to="/documenti/$key"
+              to="/documents/$key"
               params={{ key: r.key }}
               className="flex min-w-0 flex-col py-1.5 text-fg no-underline hover:text-accent"
             >
@@ -601,7 +601,7 @@ function NewSpaceDialog({ onClose }: { onClose: () => void }) {
     mutationFn: () => kb.createSpace({ key: touched ? key : auto, name, description, access }),
     onSuccess: (s) => {
       qc.invalidateQueries({ queryKey: ["kb"] });
-      navigate({ to: "/documenti/spazi/$space", params: { space: s.key } });
+      navigate({ to: "/documents/spaces/$space", params: { space: s.key } });
     },
   });
   return (
@@ -902,7 +902,7 @@ function SpaceTree({ view, current, onPick }: { view: SpaceView; current?: strin
             </span>
           </button>
           <Link
-            to="/documenti/$key"
+            to="/documents/$key"
             params={{ key: p.key }}
             onClick={onPick}
             className={`flex min-w-0 flex-1 items-baseline gap-1.5 py-1 pr-2 no-underline max-md:min-h-11 max-md:items-center ${active ? "font-semibold text-accent" : "text-fg hover:text-accent"}`}
@@ -938,7 +938,7 @@ function SpaceTree({ view, current, onPick }: { view: SpaceView; current?: strin
           {found.items.map((p) => (
             <li key={p.id}>
               <Link
-                to="/documenti/$key"
+                to="/documents/$key"
                 params={{ key: p.key }}
                 onClick={onPick}
                 className="flex min-w-0 flex-col py-1 text-fg no-underline hover:text-accent max-md:min-h-11 max-md:justify-center"
@@ -1057,7 +1057,7 @@ function BranchTree({ view, current, onPick }: { view: SpaceView; current?: stri
         </div>
       )}
       {current && !parent && !title && (
-        <Link className="touch-44" to="/documenti/$key" params={{ key: current }} aria-current="page">
+        <Link className="touch-44" to="/documents/$key" params={{ key: current }} aria-current="page">
           {current}
         </Link>
       )}
@@ -1069,7 +1069,7 @@ function BranchTree({ view, current, onPick }: { view: SpaceView; current?: stri
         <div key={p.key} className="flex min-w-0 items-center gap-1">
           <Link
             onClick={onPick}
-            to="/documenti/$key"
+            to="/documents/$key"
             params={{ key: p.key }}
             className="touch-44 min-w-0 flex-1 text-fg no-underline hover:underline max-md:flex max-md:items-center"
             aria-current={p.key === current ? "page" : undefined}
@@ -1128,7 +1128,7 @@ function SpaceShell({
     <div className="flex min-w-0 flex-col gap-3">
       <div className="flex items-center gap-2">
         <Link
-          to="/documenti/spazi/$space"
+          to="/documents/spaces/$space"
           params={{ space: v.space.key }}
           className="min-w-0 flex-1 break-words font-bold text-fg no-underline hover:text-accent"
         >
@@ -1260,7 +1260,7 @@ function NewPageDialog({
       kb.writeDraft({ space: space.key, title, template: template || undefined, parent: asChild ? parent : undefined }),
     onSuccess: (p) => {
       qc.invalidateQueries({ queryKey: ["kb"] });
-      navigate({ to: "/documenti/bozze/$id", params: { id: p.id } });
+      navigate({ to: "/documents/drafts/$id", params: { id: p.id } });
     },
   });
   const list = (templates.data?.items ?? []).filter((tp) => !tp.archived);
@@ -1312,7 +1312,7 @@ function NewPageDialog({
           <div className="text-sm text-muted">
             {t("knowledge.desk.similar")}
             {similar.data.items.slice(0, 3).map((p) => (
-              <Link className="block truncate" target="_blank" key={p.key} to="/documenti/$key" params={{ key: p.key }}>
+              <Link className="block truncate" target="_blank" key={p.key} to="/documents/$key" params={{ key: p.key }}>
                 {p.key} · {p.title}
               </Link>
             ))}
@@ -1449,7 +1449,7 @@ export function SpacePage({ spaceKey, q, onSearch }: { spaceKey: string; q?: str
         <header className="flex flex-wrap items-end gap-3">
           <div className="flex min-w-0 flex-col gap-1">
             <span className="font-mono text-[11.5px] text-muted">
-              <Link to="/documenti" className="text-muted no-underline hover:text-accent">
+              <Link to="/documents" className="text-muted no-underline hover:text-accent">
                 {t("knowledge.main.space.crumb")}
               </Link>{" "}
               / {spaceKey}
@@ -1471,7 +1471,7 @@ export function SpacePage({ spaceKey, q, onSearch }: { spaceKey: string; q?: str
               </button>
             )}
             {v?.space.rights.manage && (
-              <Link to="/documenti/spazi/$space/impostazioni" params={{ space: spaceKey }} className="btn no-underline">
+              <Link to="/documents/spaces/$space/settings" params={{ space: spaceKey }} className="btn no-underline">
                 {t("knowledge.main.space.settings")}
               </Link>
             )}
@@ -1528,7 +1528,7 @@ export function SpacePage({ spaceKey, q, onSearch }: { spaceKey: string; q?: str
                 {(v.paged ? (branch.data?.pages ?? []) : sections.items).map((p) => (
                   <li key={p.id}>
                     <Link
-                      to="/documenti/$key"
+                      to="/documents/$key"
                       params={{ key: p.key }}
                       className="flex items-baseline gap-2 py-1 text-fg no-underline hover:text-accent"
                     >
@@ -1545,7 +1545,7 @@ export function SpacePage({ spaceKey, q, onSearch }: { spaceKey: string; q?: str
                 {recent.map((p) => (
                   <li key={p.id}>
                     <Link
-                      to="/documenti/$key"
+                      to="/documents/$key"
                       params={{ key: p.key }}
                       className="flex items-baseline justify-between gap-2 py-1 text-fg no-underline hover:text-accent"
                     >
@@ -1591,7 +1591,7 @@ function SearchResults({ hits, text }: { hits: SearchHit[]; text: string }) {
       {hits.map((h) => (
         <li key={h.key} className="border-b border-hair">
           <Link
-            to="/documenti/$key"
+            to="/documents/$key"
             params={{ key: h.key }}
             className="flex flex-col gap-0.5 py-2 text-fg no-underline hover:text-accent"
           >
@@ -1670,7 +1670,7 @@ export function SpaceSettings({ spaceKey }: { spaceKey: string }) {
         path={t("knowledge.main.settings.path", { space: spaceKey })}
         title={t("knowledge.main.settings.title", { name: sp.name })}
         actions={
-          <Link to="/documenti/spazi/$space" params={{ space: spaceKey }} className="btn no-underline">
+          <Link to="/documents/spaces/$space" params={{ space: spaceKey }} className="btn no-underline">
             {t("knowledge.main.settings.back")}
           </Link>
         }
@@ -1925,7 +1925,7 @@ function ArchivedSpaces() {
             <span className="w-14 shrink-0 font-mono text-[12.5px] text-muted">{s.key}</span>
             <span className="min-w-0 flex-1">{s.name}</span>
             <Link
-              to="/documenti/spazi/$space/impostazioni"
+              to="/documents/spaces/$space/settings"
               params={{ space: s.key }}
               className="text-[12.5px] text-accent"
             >
@@ -2225,7 +2225,7 @@ function PageNotReadable({ pageKey, error }: { pageKey: string; error: unknown }
     retry: false,
   });
   if (author.isPending) return <Loading className="px-4 py-6 text-muted md:px-7" />;
-  if (author.data) return <Navigate to="/portale/documenti/$key" params={{ key: author.data.doc.key }} replace />;
+  if (author.data) return <Navigate to="/portal/documents/$key" params={{ key: author.data.doc.key }} replace />;
   return (
     <div className="px-4 py-6 md:px-7">
       <ErrorNote error={error} />
@@ -2238,7 +2238,7 @@ function ProjectSources({ project }: { project: string }) {
   const me = useMe().data;
   const [open, setOpen] = useState(false);
   const tests =
-    pathVisible(me, "/test/cicli") && !!me?.active_tenant?.permissions.some((p) => p === "*" || p === "element.read");
+    pathVisible(me, "/test/cycles") && !!me?.active_tenant?.permissions.some((p) => p === "*" || p === "element.read");
   const sources = useQuery({
     queryKey: ["testing", "sources", project],
     queryFn: () => testingApi.cycles({ project }),
@@ -2251,7 +2251,7 @@ function ProjectSources({ project }: { project: string }) {
         <Link to="/e/$key" params={{ key: project }} search={{ scheda: "documenti" }}>
           {t("knowledge.source.project", { key: project })}
         </Link>
-        <Link to="/progetti/$key/fascicolo" params={{ key: project }}>
+        <Link to="/projects/$key/dossier" params={{ key: project }}>
           {t("docplan.dossier.title")}
         </Link>
         {tests && (
@@ -2268,7 +2268,7 @@ function ProjectSources({ project }: { project: string }) {
           {sources.data?.items.length === 0 && <p>{t("knowledge.source.empty")}</p>}
           {sources.data?.items.map((c) => (
             <div key={c.id} className="flex flex-wrap gap-2 border-t border-hair py-2">
-              <Link to="/test/cicli/$id" params={{ id: c.id }}>
+              <Link to="/test/cycles/$id" params={{ id: c.id }}>
                 {c.name}
               </Link>
               <span>{[c.version, c.environment].filter(Boolean).join(" · ")}</span>
@@ -2276,14 +2276,14 @@ function ProjectSources({ project }: { project: string }) {
               {c.acceptance_status && c.acceptance_status !== "none" && (
                 <strong>{t(`test.acc.status.${c.acceptance_status}`)}</strong>
               )}
-              {c.change_number && pathVisible(me, "/rilasci") && (
-                <Link to="/change/$numero/certificazione" params={{ numero: c.change_number }}>
+              {c.change_number && pathVisible(me, "/releases") && (
+                <Link to="/change/$number/certification" params={{ number: c.change_number }}>
                   {t("palette.cert")} · {c.change_number}
                 </Link>
               )}
             </div>
           ))}
-          <Link to="/test/cicli" search={{ progetto: project, stato: "all" }}>
+          <Link to="/test/cycles" search={{ progetto: project, stato: "all" }}>
             {t("knowledge.source.all")}
           </Link>
         </>
@@ -2295,7 +2295,7 @@ function ProjectSources({ project }: { project: string }) {
 function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch; onSearch: (s: PageSearch) => void }) {
   const t = useT();
   const p = d.page;
-  const archVisible = pathVisible(useMe().data, "/architettura");
+  const archVisible = pathVisible(useMe().data, "/architecture");
   const personal = usePersonalPages();
   useEffect(() => {
     personal.update(p.key, false);
@@ -2394,7 +2394,7 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
               </>
             )}
             <Link
-              to="/documenti/spazi/$space"
+              to="/documents/spaces/$space"
               params={{ space: p.space_key }}
               className="text-muted no-underline hover:text-accent"
             >
@@ -2404,7 +2404,7 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
               <span key={c.key} className="flex items-center gap-1">
                 <span aria-hidden="true">/</span>
                 <Link
-                  to="/documenti/$key"
+                  to="/documents/$key"
                   params={{ key: c.key }}
                   className="min-w-0 break-words text-muted no-underline hover:text-accent"
                 >
@@ -2547,7 +2547,7 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
                   {d.children.map((c) => (
                     <li key={c.key}>
                       <Link
-                        to="/documenti/$key"
+                        to="/documents/$key"
                         params={{ key: c.key }}
                         className="block py-1 text-fg no-underline hover:text-accent"
                       >
@@ -2970,7 +2970,7 @@ function ControlledPanel({
       )}
       {move.error instanceof ApiError && move.error.code === "validation.approval.role_unassignable" && (
         <Link
-          to="/configurazione/chi-approva"
+          to="/settings/who-approves"
           className="touch-44 inline-flex items-center self-start text-[13px] text-accent underline"
         >
           {t("knowledge.passo.vaiChiApprova")}
@@ -2998,7 +2998,7 @@ function ChiFirmaDaDove({ pageKey }: { pageKey: string }) {
   return (
     <p className="m-0 pt-1 text-[12.5px] text-muted" data-testid="chi-firma-da-dove">
       {t("knowledge.chiFirma.fromPlan", { project: doc.data.project.key, row: doc.data.name })}{" "}
-      <Link to="/configurazione/piano-documentale" className="text-accent underline">
+      <Link to="/settings/document-plan" className="text-accent underline">
         {t("knowledge.chiFirma.rule")}
       </Link>
     </p>
@@ -3541,7 +3541,7 @@ function ComeSiFirma() {
       <span className="text-muted">{t("knowledge.control.firma.regola")}</span>{" "}
       {r.canEdit && (
         <Link
-          to="/configurazione/chi-approva"
+          to="/settings/who-approves"
           hash={`chi-approva-${r.id}`}
           className="touch-44 inline-flex items-center text-accent underline md:min-h-0"
           data-testid="controllo-cambia-chi-approva"
@@ -3561,7 +3561,7 @@ function DeleteDialog({ d, onClose }: { d: PageDetail; onClose: () => void }) {
     mutationFn: () => kb.remove(d.page.key),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["kb"] });
-      navigate({ to: "/documenti/spazi/$space", params: { space: d.page.space_key } });
+      navigate({ to: "/documents/spaces/$space", params: { space: d.page.space_key } });
     },
   });
   return (

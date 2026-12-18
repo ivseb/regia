@@ -74,7 +74,7 @@ export function DaDecidereHome() {
               </span>
               {i.approval_subject === "test_acceptance" || i.element_type === "page" ? (
                 <Link
-                  to="/portale/firma/$step"
+                  to="/portal/signature/$step"
                   params={{ step: i.step_id }}
                   className="btn btn-primary touch-44 no-underline"
                   aria-label={t("portal.decisioni.home.openNamed", { title: i.title })}
@@ -83,7 +83,7 @@ export function DaDecidereHome() {
                 </Link>
               ) : (
                 <Link
-                  to="/portale/richieste/$key"
+                  to="/portal/requests/$key"
                   params={{ key: i.element_key }}
                   className="btn btn-primary touch-44 no-underline"
                   aria-label={t("portal.decisioni.home.openNamed", { title: i.title })}
@@ -125,7 +125,7 @@ export function DaDecidereRichiesta({ refKey, project = false }: { refKey: strin
         project && i.approval_subject === "test_acceptance" ? (
           <Link
             key={i.step_id}
-            to="/portale/firma/$step"
+            to="/portal/signature/$step"
             params={{ step: i.step_id }}
             className="btn btn-primary touch-44 self-start no-underline"
           >
@@ -223,7 +223,7 @@ function Riquadro({ item, onDone }: { item: InboxItem; onDone: (d: Decision) => 
       ) : (
         <p className="m-0 text-[14px]">
           {t("portal.decisioni.inSeduta")}{" "}
-          <Link to="/da-fare" className="text-accent underline">
+          <Link to="/todo" className="text-accent underline">
             {t("portal.decisioni.todo")}
           </Link>
         </p>

@@ -110,13 +110,13 @@ export function C4Fonti({
   const goto = (r: Row) => {
     if (r.to === "deps")
       return (
-        <Link to="/architettura/dipendenze" className="text-accent underline">
+        <Link to="/architecture/dipendenze" className="text-accent underline">
           {t("c4Guide.src.goDeps")}
         </Link>
       );
     if (r.to === "services")
       return (
-        <Link to="/devsecops/ambienti" className="text-accent underline">
+        <Link to="/devsecops/environments" className="text-accent underline">
           {t("c4Guide.src.goServices")}
         </Link>
       );
@@ -452,7 +452,7 @@ function AddTech({
             {t("c4Guide.tech.submit")}
           </button>
         )}
-        <Link to="/architettura/razionalizzazione" className="text-[12.5px] text-accent underline">
+        <Link to="/architecture/razionalizzazione" className="text-[12.5px] text-accent underline">
           {t("c4Guide.tech.goCatalog")}
         </Link>
         <button type="button" className="btn" onClick={onClose}>

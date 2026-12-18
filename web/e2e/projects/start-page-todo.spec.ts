@@ -32,13 +32,13 @@ test("il risk manager entra, parte da «Da fare» e trova il rischio appena segn
   await dev.req.dispose();
 
   await entra(page, "rischi");
-  await expect(page).toHaveURL(/\/da-fare$/);
+  await expect(page).toHaveURL(/\/todo$/);
   const chi = await apriChiSei(page);
   await expect(chi.locator('[data-profile="risk"]')).toContainText("Risk manager.");
   await expect(chi.locator('[data-profile="assurance"]')).toHaveCount(0);
   await expect(
     chi.locator('[data-profile="risk"]').getByRole("link", { name: "Apri il registro dei rischi" }),
-  ).toHaveAttribute("href", "/rischi");
+  ).toHaveAttribute("href", "/risks");
 
   const sec = page.getByRole("region", { name: /^Rischi da valutare o da trattare/ });
   const card = sec.getByRole("listitem", { name: risk.key, exact: true });
@@ -50,10 +50,10 @@ test("il risk manager entra, parte da «Da fare» e trova il rischio appena segn
 
 test("la pagina iniziale è «Da fare» per tutti: anche il demand manager parte da lì", async ({ page }) => {
   await entra(page, "dm");
-  await expect(page).toHaveURL(/\/da-fare$/);
+  await expect(page).toHaveURL(/\/todo$/);
   await page.context().clearCookies();
   await entra(page, "dev");
-  await expect(page).toHaveURL(/\/da-fare$/);
+  await expect(page).toHaveURL(/\/todo$/);
   // Il timer di «Oggi» non si confonde con il passaggio di fase.
   const oggi = page.getByRole("region", { name: "Il tuo lavoro di oggi" });
   if ((await oggi.getByRole("button", { name: /^Avvia il timer su/ }).count()) > 0)
@@ -62,14 +62,14 @@ test("la pagina iniziale è «Da fare» per tutti: anche il demand manager parte
 
 test("ogni ruolo specialistico ha il suo primo passo, e «Rischi e conformità» apre la sua scheda", async ({ page }) => {
   const casi: [string, string, string, string][] = [
-    ["conformita", "compliance", "Apri la conformità", "/conformita"],
+    ["conformita", "compliance", "Apri la conformità", "/compliance"],
     ["dpo", "dpo", "Apri la privacy", "/privacy"],
-    ["arch", "architect", "Apri l'architettura", "/architettura"],
+    ["arch", "architect", "Apri l'architettura", "/architecture"],
   ];
   for (const [who, profile, link, href] of casi) {
     await page.context().clearCookies();
     await login(page, who);
-    await page.goto("/da-fare");
+    await page.goto("/todo");
     await mostraTutteDaFare(page);
     await apriChiSei(page);
     const row = page.getByTestId("chi-sei").locator(`[data-profile="${profile}"]`);
@@ -79,12 +79,12 @@ test("ogni ruolo specialistico ha il suo primo passo, e «Rischi e conformità»
   }
   // Il compliance officer e il DPO aprono «Rischi e conformità» sulla loro scheda, non sui rischi.
   for (const [who, href] of [
-    ["conformita", "/conformita"],
+    ["conformita", "/compliance"],
     ["dpo", "/privacy"],
   ]) {
     await page.context().clearCookies();
     await login(page, who);
-    await page.goto("/da-fare");
+    await page.goto("/todo");
     await mostraTutteDaFare(page);
     await expect(
       page.getByRole("navigation", { name: NAV }).getByRole("link", { name: "Rischi e conformità", exact: true }),
@@ -126,7 +126,7 @@ test("sedute: il segretario scrive il verbale, il presidente lo approva, e il me
 
   // Il segretario (Davide Costa): il ruolo, la voce di menu, l'ordine del giorno e il verbale da scrivere.
   await login(page, "pmo");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   await apriChiSei(page);
   await expect(page.getByTestId("chi-sei").locator('[data-profile="committee"]')).toContainText(
@@ -139,22 +139,22 @@ test("sedute: il segretario scrive il verbale, il presidente lo approva, e il me
     sedute
       .getByRole("listitem", { name: futura, exact: true })
       .getByRole("link", { name: "Prepara l'ordine del giorno" }),
-  ).toHaveAttribute("href", `/governance/sedute/${f.id}`);
+  ).toHaveAttribute("href", `/governance/meetings/${f.id}`);
   const card = sedute.getByRole("listitem", { name: svolta, exact: true });
   await expect(card.getByText("Verbale da scrivere")).toBeVisible();
   await card.getByRole("link", { name: "Scrivi il verbale" }).click();
-  await expect(page).toHaveURL(new RegExp(`/governance/sedute/${m.id}$`));
+  await expect(page).toHaveURL(new RegExp(`/governance/meetings/${m.id}$`));
   await expect(nav.getByRole("link", { name: "Organi e sedute", exact: true })).toHaveAttribute("aria-current", "page");
 
   // Il presidente (l'amministratore) ha il verbale da approvare.
   await page.context().clearCookies();
   await login(page, "admin");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   const voce = page.getByRole("region", { name: /^Sedute/ }).getByRole("listitem", { name: svolta, exact: true });
   await expect(voce.getByRole("link", { name: "Approva il verbale" })).toHaveAttribute(
     "href",
-    `/governance/sedute/${m.id}`,
+    `/governance/meetings/${m.id}`,
   );
 });
 
@@ -189,7 +189,7 @@ test("il team lead accetta il work package: la conferma porta all'epic nato, che
   await req.dispose();
 
   await login(page, "lead");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   const card = page.getByRole("region", { name: /^Progetti/ }).getByRole("listitem", { name: wp.key, exact: true });
   await card.getByRole("button", { name: "Accetta il work package", exact: true }).click();
@@ -212,7 +212,7 @@ test("la conferma di «Prendi in carico» porta alla richiesta", async ({ page, 
   const { key } = await newRequest(rq.req, uniq("Rubrica dei fornitori"));
   await rq.req.dispose();
   await login(page, "dm");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   const card = page.getByRole("listitem", { name: key, exact: true });
   await card.getByRole("button", { name: "Prendi in carico", exact: true }).click();

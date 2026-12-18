@@ -44,15 +44,15 @@ test.describe("Norme dell'organizzazione", () => {
     const { req } = await apiAs(playwright, baseURL!, "admin", TENANT);
     await login(page, "admin", TENANT);
     // Un'organizzazione nuova parte con lo schema DORA attivo: la norma vale.
-    expect((await call<{ dora: boolean }>(req, "GET", "/api/v1/norme")).dora).toBe(true);
-    await page.goto("/rischi?tab=configurazione");
+    expect((await call<{ dora: boolean }>(req, "GET", "/api/v1/regulations")).dora).toBe(true);
+    await page.goto("/risks?tab=configurazione");
     const sez = page.getByRole("region", { name: "A quali norme è soggetta l'organizzazione" });
     await expect(sez).toBeVisible();
     const dora = sez.getByRole("checkbox");
     await expect(dora).toBeChecked();
     await shots(page, "norme-config");
 
-    await page.goto("/rischi?tab=incidenti");
+    await page.goto("/risks?tab=incidenti");
     await page
       .getByRole("button", { name: /Segnala|Nuovo|Apri/ })
       .first()
@@ -60,16 +60,16 @@ test.describe("Norme dell'organizzazione", () => {
     await expect(page.getByText("DORA", { exact: true }).first()).toBeVisible();
 
     // Si spegne: resta «Funzione critica», senza il nome della norma, e lo schema DORA si disattiva.
-    await page.goto("/rischi?tab=configurazione");
+    await page.goto("/risks?tab=configurazione");
     await sez.getByRole("checkbox").uncheck();
     await sez.getByRole("button", { name: "Salva la scelta" }).click();
     await expect(sez.getByText("Scelta salvata.")).toBeVisible();
-    expect((await call<{ dora: boolean }>(req, "GET", "/api/v1/norme")).dora).toBe(false);
+    expect((await call<{ dora: boolean }>(req, "GET", "/api/v1/regulations")).dora).toBe(false);
     const schemes = await call<{ schemes: { key: string; active: boolean }[] }>(req, "GET", "/api/v1/risk-config");
     expect(schemes.schemes.find((s) => s.key === "dora")?.active).toBe(false);
     await shots(page, "norme-config-spenta");
 
-    await page.goto("/rischi?tab=incidenti");
+    await page.goto("/risks?tab=incidenti");
     await page
       .getByRole("button", { name: /Segnala|Nuovo|Apri/ })
       .first()
@@ -81,7 +81,7 @@ test.describe("Norme dell'organizzazione", () => {
     await shots(page, "norme-incidente-spenta");
 
     // La mappa dell'architettura usa la stessa scelta.
-    await page.goto("/architettura/mappa");
+    await page.goto("/architecture/map");
     await expect(page.getByText("solo funzioni critiche", { exact: true })).toBeVisible();
     await expect(page.getByText("(DORA)")).toHaveCount(0);
     await shots(page, "norme-mappa-spenta");
@@ -210,7 +210,7 @@ test("incidente: dalla rilevazione alla chiusura, ogni fase dice cosa manca", as
   await expect(
     page
       .locator("main")
-      .getByText(/notifiche normative non ancora inviate/)
+      .getByText(/notifications normative non ancora inviate/)
       .first(),
   ).toBeVisible();
   // Il rimedio porta dove si rimedia (postmortem e notifiche), non a «Compila il campo».
@@ -232,7 +232,7 @@ test("incidente: dalla rilevazione alla chiusura, ogni fase dice cosa manca", as
   await expect(
     page
       .locator("main")
-      .getByText(/notifiche normative non ancora inviate/)
+      .getByText(/notifications normative non ancora inviate/)
       .first(),
   ).toBeVisible();
 

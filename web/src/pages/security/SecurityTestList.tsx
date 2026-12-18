@@ -1,4 +1,4 @@
-// Test di sicurezza (/sicurezza/test): le scadenze secondo la criticità delle applicazioni, con la prenotazione di un
+// Test di sicurezza (/security/test): le scadenze secondo la criticità delle applicazioni, con la prenotazione di un
 // test, e l'elenco dei test con la richiesta di uno nuovo.
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -56,7 +56,7 @@ export function SecurityTestList() {
           <ul className="m-0 flex list-none flex-col p-0">
             {(list.data?.items ?? []).map((x) => (
               <li key={x.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair py-2">
-                <Link to="/sicurezza/test/$key" params={{ key: x.key }} className="font-mono text-[12.5px]">
+                <Link to="/security/test/$key" params={{ key: x.key }} className="font-mono text-[12.5px]">
                   {x.key}
                 </Link>
                 <span className="min-w-0 flex-[1_1_12rem] break-words">
@@ -88,7 +88,7 @@ function Due() {
     mutationFn: (p: { app: string; kind: TestKind }) => sectestApi.book(p.app, p.kind),
     onSuccess: (v) => {
       void qc.invalidateQueries({ queryKey: ["sectest"] });
-      void nav({ to: "/sicurezza/test/$key", params: { key: v.key } });
+      void nav({ to: "/security/test/$key", params: { key: v.key } });
     },
   });
   const items = (due.data?.items ?? []).filter((x) => x.status !== "in_regola");
@@ -112,7 +112,7 @@ function Due() {
               {t(`security.due.${x.status}`, { date: x.due_on ?? "", days: x.days_left ?? 0 })}
             </span>
             {x.booked ? (
-              <Link to="/sicurezza/test/$key" params={{ key: x.booked.key }} className="text-[12.5px]">
+              <Link to="/security/test/$key" params={{ key: x.booked.key }} className="text-[12.5px]">
                 {t("security.due.booked", { key: x.booked.key })}
               </Link>
             ) : (
@@ -152,7 +152,7 @@ function NewTest() {
       }),
     onSuccess: (v) => {
       void qc.invalidateQueries({ queryKey: ["sectest"] });
-      void nav({ to: "/sicurezza/test/$key", params: { key: v.key } });
+      void nav({ to: "/security/test/$key", params: { key: v.key } });
     },
   });
   return (

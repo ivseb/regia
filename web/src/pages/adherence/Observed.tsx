@@ -40,7 +40,7 @@ function useCreateFromObserved(obs: ObservedPipelines) {
   const navigate = useNavigate();
   return () => {
     sessionStorage.setItem(PREFILL_KEY, JSON.stringify(obs.draft));
-    void navigate({ to: "/configurazione/devsecops/politica", search: { tab: "matrice" } });
+    void navigate({ to: "/settings/devsecops/policy", search: { tab: "matrice" } });
   };
 }
 

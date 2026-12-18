@@ -7,7 +7,7 @@ import { login, uniq, scegli } from "../fixtures";
 
 test("menu dati del costruttore: nomi senza chiavi, le chiavi stanno in «Mostra i nomi tecnici»", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/processi/demand_standard");
+  await page.goto("/processes/demand_standard");
   await expect(page.getByRole("heading", { name: "Applicabilità" })).toBeVisible();
   const builder = page.getByRole("group", { name: "Si applica quando" });
   await builder.getByRole("button", { name: "+ Aggiungi una riga" }).click();
@@ -33,7 +33,7 @@ test("menu dati del costruttore: nomi senza chiavi, le chiavi stanno in «Mostra
 
 test("ruoli: l'elenco riassume i permessi per nome", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/configurazione/persone?tab=ruoli");
+  await page.goto("/settings/people?tab=ruoli");
   const riepiloghi = page.getByTestId("riepilogo-permessi");
   await expect(riepiloghi.first()).toBeVisible();
   const testi = await riepiloghi.allTextContents();
@@ -44,7 +44,7 @@ test("ruoli: l'elenco riassume i permessi per nome", async ({ page }) => {
 
 test("nuovo campo: nessun tipo predefinito, esempio per tipo e avviso «non si cambia dopo»", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/configurazione/campi");
+  await page.goto("/settings/fields");
   await page.getByRole("button", { name: "Nuovo campo" }).click();
   const editor = page.getByRole("complementary", { name: "Modifica del campo" });
   await editor.getByLabel("Nome", { exact: true }).fill(uniq("Campo di prova"));
@@ -61,12 +61,12 @@ test("nuovo campo: nessun tipo predefinito, esempio per tipo e avviso «non si c
 
 test("valutazioni: lo stato vuoto spiega e porta al passo successivo", async ({ page }) => {
   await login(page, "sponsor");
-  await page.goto("/valutazioni");
+  await page.goto("/assessments");
   const vuoto = page.getByTestId("stato-vuoto").first();
   await expect(vuoto).toBeVisible();
   await expect(vuoto).toContainText("Nessun questionario da compilare");
   await vuoto.getByRole("link", { name: "Vai alle richieste" }).click();
-  await expect(page).toHaveURL(/\/richieste/);
+  await expect(page).toHaveURL(/\/requests/);
 });
 
 test("elenco dei processi: avviso e link alla migrazione delle richieste rimaste su una versione precedente", async ({
@@ -88,19 +88,19 @@ test("elenco dei processi: avviso e link alla migrazione delle richieste rimaste
     });
     await route.fulfill({ response: r, json: body });
   });
-  await page.goto("/processi");
+  await page.goto("/processes");
   const riga = page.getByRole("row").filter({ hasText: "demand_standard" });
   const avviso = riga.getByRole("link", { name: /12 richieste sono ancora su v\d+/ });
   await expect(avviso).toBeVisible();
   await expect(avviso).toContainText("Sposta le richieste alla versione nuova");
   await avviso.click();
-  await expect(page).toHaveURL(/\/processi\/demand_standard#migrazione/);
+  await expect(page).toHaveURL(/\/processes\/demand_standard#migrazione/);
   await expect(page.getByRole("heading", { name: "Sposta le richieste alla versione nuova" })).toBeVisible();
 });
 
 test("processi: priorità obbligatoria nell'applicabilità", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/processi/demand_standard");
+  await page.goto("/processes/demand_standard");
   const priorita = page.getByLabel("Priorità", { exact: true });
   const valore = await priorita.inputValue();
   await priorita.fill("");
@@ -114,7 +114,7 @@ test("editor dei processi: pannello fisso con sezioni comprimibili, senza barra 
   page,
 }) => {
   await login(page, "admin");
-  await page.goto("/processi");
+  await page.goto("/processes");
   await page.getByRole("button", { name: "Nuovo processo" }).click();
   const form = page.getByRole("region", { name: "Nuovo processo" });
   await form.getByLabel("Copiando un processo esistente").check();
@@ -152,7 +152,7 @@ test("editor dei processi: pannello fisso con sezioni comprimibili, senza barra 
 
 test("ambienti di produzione: un solo posto, la tabella con i nomi attesi", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/configurazione/devsecops");
+  await page.goto("/settings/devsecops");
   await expect(page.getByRole("heading", { name: "Ambienti di produzione" })).toBeVisible();
   // Il vecchio campo di testo non c'è più.
   await expect(page.getByLabel("Nomi di produzione per gli ambienti nuovi")).toHaveCount(0);
@@ -167,7 +167,7 @@ test("ambienti di produzione: un solo posto, la tabella con i nomi attesi", asyn
 
 test("processi: la condizione dei gate si legge in parole, non nella sintassi della query", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/processi/demand_standard");
+  await page.goto("/processes/demand_standard");
   await page.getByRole("tab", { name: "Definizione" }).click();
   const gate = page.getByRole("heading", { name: "Controlli", level: 4 });
   await expect(gate).toBeVisible();

@@ -47,7 +47,7 @@ test("scheda di una richiesta: cambiare scheda non riporta in cima, anche se la 
 
 test("finanza: cambiare scheda non riporta in cima", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/finanza");
+  await page.goto("/finance");
   await reteFerma(page);
   // La pagina di Finanza è corta: la si allunga perché ci sia da scorrere.
   await page.evaluate(() => {

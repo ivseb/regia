@@ -71,7 +71,7 @@ test.describe("wiki personale: condivisione scelta ed esportazione", () => {
     TITLE = uniq("Piano condiviso");
     const p = await call<{ page: { id: string } }>(req, "POST", "/api/v1/wiki/pages", {
       title: TITLE,
-      body: `## Piano\n\nVedi [le decisioni](/profilo/wiki/${q.page.id}).`,
+      body: `## Piano\n\nVedi [le decisioni](/profile/wiki/${q.page.id}).`,
     });
     created.push(q.page.id, p.page.id);
     PAGE = p.page.id;
@@ -90,12 +90,12 @@ test.describe("wiki personale: condivisione scelta ed esportazione", () => {
     baseURL,
   }) => {
     await login(page, "dev");
-    await page.goto(`/profilo/wiki/${PAGE}`);
+    await page.goto(`/profile/wiki/${PAGE}`);
     const box = page.getByTestId("wiki-pagina");
     // Il link a un'altra pagina della wiki resta nell'app.
     await expect(box.locator(".kb-page").getByRole("link", { name: "le decisioni" })).toHaveAttribute(
       "href",
-      `/profilo/wiki/${created[0]}`,
+      `/profile/wiki/${created[0]}`,
     );
     await box.getByRole("button", { name: "Condivisione" }).click();
     const panel = page.getByTestId("wiki-condivisione");
@@ -135,7 +135,7 @@ test.describe("wiki personale: condivisione scelta ed esportazione", () => {
 
   test("chi la riceve la legge e la esporta, non la modifica", async ({ page }) => {
     await login(page, "arch");
-    await page.goto("/profilo/wiki");
+    await page.goto("/profile/wiki");
     const shared = page.getByRole("list", { name: "Condivise con te" });
     const item = shared.getByRole("listitem").filter({ hasText: TITLE });
     await expect(item).toContainText("di Anna Moretti · con te");
@@ -156,7 +156,7 @@ test.describe("wiki personale: condivisione scelta ed esportazione", () => {
 
   test("esporta tutta la wiki e togli l'accesso", async ({ page, playwright, baseURL }) => {
     await login(page, "dev");
-    await page.goto("/profilo/wiki");
+    await page.goto("/profile/wiki");
     const [dl] = await Promise.all([
       page.waitForEvent("download"),
       page.getByRole("link", { name: "Esporta tutta la wiki" }).click(),
@@ -166,7 +166,7 @@ test.describe("wiki personale: condivisione scelta ed esportazione", () => {
     expect(zip.subarray(0, 2).toString()).toBe("PK");
     expect(zip.includes(Buffer.from(`/${TITLE.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.md`))).toBeTruthy();
 
-    await page.goto(`/profilo/wiki/${PAGE}`);
+    await page.goto(`/profile/wiki/${PAGE}`);
     const box = page.getByTestId("wiki-pagina");
     await box.getByRole("button", { name: "Condivisione" }).click();
     const panel = page.getByTestId("wiki-condivisione");
@@ -182,14 +182,14 @@ test.describe("wiki personale: condivisione scelta ed esportazione", () => {
   test("a 375 px: pannello di condivisione senza scorrimento orizzontale, axe e target tattili", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await login(page, "dev");
-    await page.goto(`/profilo/wiki/${PAGE}`);
+    await page.goto(`/profile/wiki/${PAGE}`);
     await page.getByTestId("wiki-pagina").getByRole("button", { name: "Condivisione" }).click();
     await expect(page.getByTestId("wiki-condivisione")).toBeVisible();
     await expectNoHorizontalScroll(page);
     expect(await seriousA11y(page)).toEqual([]);
     await touchTargets(page, "wiki-azioni");
     await touchTargets(page, "wiki-condivisione");
-    await page.goto("/profilo/wiki");
+    await page.goto("/profile/wiki");
     await expect(page.getByRole("link", { name: "Esporta tutta la wiki" })).toBeVisible();
     await expectNoHorizontalScroll(page);
   });

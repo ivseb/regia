@@ -33,7 +33,7 @@ test("richiesta ferma per il budget: il demand manager lo chiede alla finanza, c
   const { key, dm } = await inPrioritizzazione(playwright, baseURL!, "Portale dei fornitori");
   await dm.dispose();
   await login(page, "dm");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   const card = page.getByRole("listitem", { name: key, exact: true });
   await expect(card.getByText("Ferma: Chiedi l'approvazione")).toBeVisible();
@@ -45,7 +45,7 @@ test("richiesta ferma per il budget: il demand manager lo chiede alla finanza, c
 
   await page.context().clearCookies();
   await login(page, "finanza");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   const voce = page.getByRole("listitem", { name: key, exact: true });
   await expect(voce.getByText("Budget da preparare")).toBeVisible();
@@ -59,7 +59,7 @@ test("«Avvia l'esecuzione» da «Da fare» chiede la conferma della scheda", as
   const el = await call<Detail>(dm, "GET", `/api/v1/elements/${id}`);
   await call(dm, "PATCH", `/api/v1/elements/${id}`, {
     version: el.element.version,
-    fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
+    fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
   });
   await advance(dm, id, "Approvazione");
   // Approvano tutti i passi, ognuno da una persona diversa (separazione dei passi).
@@ -80,7 +80,7 @@ test("«Avvia l'esecuzione» da «Da fare» chiede la conferma della scheda", as
   const admin = deciders[2];
   const { project } = await call<{ project: { key: string } }>(admin, "GET", `/api/v1/demand/requests/${key}/project`);
   await login(page, "pmo");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   const card = page.getByRole("listitem", { name: key, exact: true });
   await expect(card.getByRole("link", { name: `Imposta il progetto ${project.key}` })).toHaveAttribute(
@@ -121,7 +121,7 @@ test("«Avvia l'esecuzione» da «Da fare» chiede la conferma della scheda", as
   await expect
     .poll(async () => (await call<Detail>(dm, "GET", `/api/v1/elements/${id}`)).element.state)
     .toBe("In esecuzione");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   await expect(card).toHaveCount(0, { timeout: 30_000 });
   for (const u of deciders) await u.dispose();

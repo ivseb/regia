@@ -234,7 +234,7 @@ function Prima({ h, withServices }: { h: TPHighlight; withServices: boolean }) {
   return (
     <li className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1">
       <Link
-        to="/devsecops/vulnerabilita"
+        to="/devsecops/vulnerabilities"
         search={{ vista: "cve", cve: h.cve }}
         className="font-mono font-semibold [overflow-wrap:anywhere]"
       >
@@ -374,7 +374,7 @@ function Resta({ d, title }: { d: ThirdPartySheet; title: string }) {
             ))}
           </div>
           <p className="m-0 text-[12.5px] text-muted">{tr("application.terzeparti.resta.come_si_correggono")}</p>
-          <Link to="/devsecops/vulnerabilita" search={{ q: title }} className="self-start text-[12.5px]">
+          <Link to="/devsecops/vulnerabilities" search={{ q: title }} className="self-start text-[12.5px]">
             {tr("application.terzeparti.resta.tutte")}
           </Link>
         </>

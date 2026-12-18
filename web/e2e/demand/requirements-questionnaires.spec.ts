@@ -55,7 +55,7 @@ test("regola «requisito»: proposto nella valutazione, vero alla chiusura", asy
   // Compilazione: la risposta fa comparire il requisito proposto, separato dalle prescrizioni.
   await login(page, "dm");
   await page.setViewportSize({ width: 375, height: 800 });
-  await page.goto(`/valutazioni/${rk}`);
+  await page.goto(`/assessments/${rk}`);
   await page
     .getByRole("radiogroup", { name: /MFA attiva/ })
     .getByRole("radio", { name: "No" })
@@ -76,7 +76,7 @@ test("regola «requisito»: proposto nella valutazione, vero alla chiusura", asy
   // Il team prende in carico e chiude con esito favorevole.
   await page.context().clearCookies();
   await login(page, "compliance");
-  await page.goto(`/valutazioni/${rk}`);
+  await page.goto(`/assessments/${rk}`);
   await page.getByRole("button", { name: "Prendi in carico" }).click();
   await expect(page.getByText(/Fase: In esame/).first()).toBeVisible();
   const outcomes = page.getByRole("radiogroup", { name: "Esito" });

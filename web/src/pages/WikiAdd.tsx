@@ -93,7 +93,7 @@ export function WikiAdd({ element, text, compact = false }: { element?: string; 
             <p className="m-0 flex flex-wrap gap-x-2 text-[13px]" role="status">
               {t("ai.wiki.added", { title: add.data.page.title })}
               <Link
-                to="/profilo/wiki/$id"
+                to="/profile/wiki/$id"
                 params={{ id: add.data.page.id }}
                 className="touch-44 inline-flex items-center"
               >

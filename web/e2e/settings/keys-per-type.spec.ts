@@ -83,7 +83,7 @@ test("un indirizzo con la chiave di prima porta alla chiave nuova e la sostituis
   await req.dispose();
 
   await login(page, "admin");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   await page.goto(`/e/${old}?scheda=attivita`);
   await expect(page).toHaveURL(new RegExp(`/e/${now}\\?scheda=attivita$`));
@@ -91,5 +91,5 @@ test("un indirizzo con la chiave di prima porta alla chiave nuova e la sostituis
   await expect(page.getByTestId("chiavi-precedenti")).toContainText(`prima ${old}`);
   // Sostituito, non aggiunto: indietro si torna alla pagina di prima.
   await page.goBack();
-  await expect(page).toHaveURL(/\/da-fare/);
+  await expect(page).toHaveURL(/\/todo/);
 });

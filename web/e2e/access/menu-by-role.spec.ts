@@ -11,7 +11,7 @@ test("lo sponsor, che solo approva, non vede il lavoro dei team; «Mostra tutto 
   page,
 }) => {
   await login(page, "sponsor");
-  await page.goto("/richieste");
+  await page.goto("/requests");
   const nav = page.getByRole("navigation", { name: NAV });
   await expect(nav.getByRole("link", { name: /^Da fare/ }).first()).toBeVisible();
   await expect(nav.getByRole("link", { name: "Richieste", exact: true })).toBeVisible();
@@ -47,7 +47,7 @@ test("lo sviluppatore vede la consegna; vede «Budget», la finanza «Finanza»;
   page,
 }) => {
   await login(page, "dev");
-  await page.goto("/richieste");
+  await page.goto("/requests");
   const nav = page.getByRole("navigation", { name: NAV });
   await expect(nav.getByRole("link", { name: "Board dei team", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: /^Timesheet/ })).toBeVisible();
@@ -58,12 +58,12 @@ test("lo sviluppatore vede la consegna; vede «Budget», la finanza «Finanza»;
   await expect(nav.getByRole("link", { name: "Finanza", exact: true })).toHaveCount(0);
 
   await login(page, "finanza");
-  await page.goto("/richieste");
-  await expect(nav.getByRole("link", { name: "Finanza", exact: true })).toHaveAttribute("href", "/finanza");
+  await page.goto("/requests");
+  await expect(nav.getByRole("link", { name: "Finanza", exact: true })).toHaveAttribute("href", "/finance");
   await expect(nav.getByRole("link", { name: "Budget", exact: true })).toHaveCount(0);
 
   await login(page, "admin");
-  await page.goto("/richieste");
+  await page.goto("/requests");
   for (const name of [/^Board dei team$/, /^Backlog e sprint$/, /^Timesheet/, /^Rilasci$/, /^DevSecOps$/, /^Finanza$/])
     await expect(nav.getByRole("link", { name }), String(name)).toBeVisible();
   await expect(nav.getByTestId("menu-mostra-tutto")).toHaveCount(0);
@@ -71,7 +71,7 @@ test("lo sviluppatore vede la consegna; vede «Budget», la finanza «Finanza»;
 
 test("chi vede solo il budget trova «Budget», che porta all'albero dei budget", async ({ page }) => {
   await login(page, "lead");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   const nav = page.getByRole("navigation", { name: NAV });
   await expect(nav.getByRole("link", { name: "Budget", exact: true })).toHaveAttribute("href", "/budget");
   await expect(nav.getByRole("link", { name: "Finanza", exact: true })).toHaveCount(0);
@@ -80,5 +80,5 @@ test("chi vede solo il budget trova «Budget», che porta all'albero dei budget"
 test("tutti partono da «Da fare», anche l'amministratore che segue le richieste", async ({ page }) => {
   await login(page, "admin");
   await page.goto("/");
-  await expect(page).toHaveURL(/\/da-fare$/);
+  await expect(page).toHaveURL(/\/todo$/);
 });

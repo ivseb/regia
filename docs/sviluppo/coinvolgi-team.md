@@ -2,7 +2,7 @@
 
 Ondata «semplicità» (specifica: `replica/prossimi-passi.md`). Nessuna area aziendale è cablata: ogni azienda dice quale team coinvolgere, quando e cosa fa. La procedura scrive da sola ciò che altrimenti richiederebbe cinque pagine di configurazione.
 
-**Ingressi.** Pulsante «Coinvolgi un team» nella pagina Team (`TeamsPage.tsx`) e nella configurazione delle valutazioni (`ReviewConfig.tsx`); pagina `/configurazione/coinvolgi` (`web/src/pages/InvolveTeam.tsx`, chiamate in `involveTeamApi.ts`).
+**Ingressi.** Pulsante «Coinvolgi un team» nella pagina Team (`TeamsPage.tsx`) e nella configurazione delle valutazioni (`ReviewConfig.tsx`); pagina `/settings/involve` (`web/src/pages/InvolveTeam.tsx`, chiamate in `involveTeamApi.ts`).
 
 **Quattro schermate** (in colonna anche a 375 px)
 1. Quale team: uno esistente (selettore) o uno nuovo, che si crea con il suo spazio di delivery come dalla pagina dei team.
@@ -11,7 +11,7 @@ Ondata «semplicità» (specifica: `replica/prossimi-passi.md`). Nessuna area az
 4. Conferma: anteprima in frasi semplici; alla conferma si scrive e compaiono i link «Vedi la regola» e «Modifica il questionario».
 
 **API** (`internal/api/involve_team.go`, per chi ha `process.admin` o `tenant.admin`; creare un team nuovo richiede anche `architecture.write` o `tenant.admin`, altrimenti `validation.coinvolgi.new_team_forbidden` e nell'interfaccia resta solo la scelta di un team esistente)
-- `POST /api/v1/coinvolgi/anteprima` e `POST /api/v1/coinvolgi`, stesso corpo: `team_id` oppure `new_team`, `process`, `phase` (vuoto = alla creazione), `when`, `review`, `work`, `mandatory`.
+- `POST /api/v1/involve/preview` e `POST /api/v1/involve`, stesso corpo: `team_id` oppure `new_team`, `process`, `phase` (vuoto = alla creazione), `when`, `review`, `work`, `mandatory`.
 - L'anteprima esegue **lo stesso codice** della conferma dentro una transazione che poi annulla: non può divergere da ciò che si scrive. Risponde con `team`, `review` (chiave e nome del tipo, modello, team valutatore nuovo o no), `work`, `rule`, `version`, `warnings` (`group_empty`: il gruppo del team valutatore è nuovo e vuoto) e `applied`.
 - Alla conferma, in una sola transazione: eventuale team nuovo; per il parere il team valutatore (si riusa quello con lo stesso nome, altrimenti si crea con un gruppo omonimo, vuoto), un modello di questionario minimo (due domande: «accettabile?» e note) pubblicato, il tipo di valutazione (ambito richiesta); poi la regola `coinvolgi_<team>` aggiunta alla definizione pubblicata, salvata come bozza e pubblicata come nuova versione; infine l'audit `coinvolgi.apply`. Si usano le funzioni di sempre (`SaveDraft`/`Publish` del motore, `CreateTeam`/`CreateType`/`SaveTemplateDraft`/`PublishTemplate` delle valutazioni).
 - Rifiuti: niente da fare (né parere né lavoro), processo che non è di una richiesta, fase inesistente, condizione non valida, **bozza aperta nel processo** (non si pubblica il lavoro di qualcun altro). Le richieste già avviate restano sulla loro versione.

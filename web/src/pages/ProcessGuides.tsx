@@ -8,7 +8,7 @@ import { ErrorNote, SectionTitle } from "../ui";
 import { useT } from "../i18n/react";
 
 export function guideHref(g: { kind: string; target: string }): string {
-  return g.kind === "knowledge" ? `/documenti/${encodeURIComponent(g.target)}` : g.target;
+  return g.kind === "knowledge" ? `/documents/${encodeURIComponent(g.target)}` : g.target;
 }
 
 export function ProcessGuides({ proc }: { proc: ProcessInfo }) {

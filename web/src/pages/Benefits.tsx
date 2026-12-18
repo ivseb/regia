@@ -144,7 +144,7 @@ export function Benefits({ detail }: { detail: ElementDetail }) {
                       ) : (
                         <p className="my-1 text-muted">
                           {c.approval_id ? (
-                            <Link to="/approvazioni" className="text-accent underline">
+                            <Link to="/approvals" className="text-accent underline">
                               {t("projects.governance.approval")}
                             </Link>
                           ) : c.mine && !x?.office ? (

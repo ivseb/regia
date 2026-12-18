@@ -15,13 +15,13 @@ import (
 // elemento che sta in un'altra delle sue organizzazioni vede «Questo è nell'organizzazione X: vai»,
 // invece di «non trovato».
 //
-//	GET /api/v1/me/dove?key=REQ-12   le altre organizzazioni attive di cui la persona è membro in cui
+//	GET /api/v1/me/where?key=REQ-12   le altre organizzazioni attive di cui la persona è membro in cui
 //	                                  esiste (e può vedere) l'elemento con quella chiave
 //
 // Non rivela nulla delle organizzazioni di cui la persona non è membro: si guardano solo quelle di
 // p.Tenants, con la persona come membro (riservatezza compresa).
 func (s *Server) orgDoveRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/me/dove", session(s.doveEsiste))
+	mux.HandleFunc("GET /api/v1/me/where", session(s.doveEsiste))
 }
 
 var chiaveElementoRe = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{0,30}-\d{1,9}$`)

@@ -29,7 +29,7 @@ test("condizioni aperte: Sintesi e Panoramica le mostrano, «Avvia l'esecuzione�
   const el = await call<Detail>(dm.req, "GET", `/api/v1/elements/${id}`);
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
     version: el.element.version,
-    fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
+    fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
   }); // «Data go-live richiesta» è confluita nella data desiderata
   await advance(dm.req, id, "Approvazione");
 
@@ -131,12 +131,12 @@ test("seduta spostata: i partecipanti ricevono l'avviso e lo aprono", async ({ p
   await admin.req.dispose();
 
   await login(page, "sponsor");
-  await page.goto("/notifiche");
+  await page.goto("/notifications");
   const avviso = page.getByRole("link").filter({ hasText: titolo });
   await expect(avviso).toContainText(`Admin Demo ha spostato la seduta ${titolo}`);
   await expect(avviso).toContainText("alle 10:30");
   await avviso.click();
-  await expect(page).toHaveURL(new RegExp(`/governance/sedute/${meeting.id}`));
+  await expect(page).toHaveURL(new RegExp(`/governance/meetings/${meeting.id}`));
   await expect(page.getByRole("heading", { name: titolo })).toBeVisible();
 });
 
@@ -166,7 +166,7 @@ test("change recenti: la richiesta si sceglie per nome, non per chiave", async (
   await push.dispose();
 
   await login(page, "admin");
-  await page.goto("/configurazione/devsecops");
+  await page.goto("/settings/devsecops");
   await expect(page.getByRole("heading", { name: "Change recenti" })).toBeVisible();
   const row = page.locator("li").filter({ has: page.locator(`input[value="${number}"]`) });
   await expect(row).toHaveCount(1);

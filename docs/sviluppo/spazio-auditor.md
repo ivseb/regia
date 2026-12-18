@@ -1,6 +1,6 @@
 # Spazio dell'auditor (ondata 3, C6)
 
-Home dedicata di chi ha il profilo auditor (`menu_profile = "auditor"`): `/audit-spazio`. La radice `/` rimanda lì il revisore (se il modulo GRC è acceso); la voce di menu compare a chi ha `grc.audit`.
+Home dedicata di chi ha il profilo auditor (`menu_profile = "auditor"`): `/audit-space`. La radice `/` rimanda lì il revisore (se il modulo GRC è acceso); la voce di menu compare a chi ha `grc.audit`.
 
 ## Permessi
 `grc.audit` (nuovo, `internal/platform/rbac/grc.go`) è dato al ruolo `auditor` (ruoli nuovi dal codice, tenant esistenti dalla migrazione `0063`). L'auditor continua a non avere `element.write` né `grc.admin`: scrive solo le tabelle `grc_audit_*`. Rispondono a richieste, scrivono commenti e propongono piani il responsabile del controllo (`ext_control.owner_id`), il destinatario della richiesta e chi ha `grc.admin`. Lettura: `grc.read`.

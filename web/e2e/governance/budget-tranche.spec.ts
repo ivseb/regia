@@ -103,7 +103,7 @@ test("budget a tranche: la scelta in configurazione, chi governa il budget sbloc
   await expect(page.getByTestId("budget-sbloccato")).toHaveCount(0);
 
   // --- La scelta dell'organizzazione, con la frase che dice cosa cambia -------------------------------------
-  await page.goto("/configurazione/progetti");
+  await page.goto("/settings/projects");
   const scelta = page.getByRole("switch", { name: /Budget a tranche/ });
   await expect(scelta).not.toBeChecked();
   await expect(

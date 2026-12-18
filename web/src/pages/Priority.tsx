@@ -44,7 +44,7 @@ export function Focus({ data, work }: { data: Todo; work: MyItem[] }) {
       due: v.due_on,
       late: v.late_days > 0,
       go: (
-        <Link to="/valutazioni/$key" params={{ key: v.key }} className={button}>
+        <Link to="/assessments/$key" params={{ key: v.key }} className={button}>
           {open}
         </Link>
       ),

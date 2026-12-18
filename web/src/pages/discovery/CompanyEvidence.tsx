@@ -39,7 +39,7 @@ export function AIUnavailable({ view }: { view: View }) {
     <div className="ds-stack" role="status">
       <strong>{t(messages[view.ai_reason] ?? "noAI")}</strong>
       {view.configure ? (
-        <a href="/configurazione/ai" className="ds-link">
+        <a href="/settings/ai" className="ds-link">
           {t("configureAI")}
         </a>
       ) : (
@@ -180,7 +180,7 @@ export function CompanyEvidence({ d, evidence, busy, change }: Props) {
             ))}
             {docs.map((doc) => (
               <div key={doc.key}>
-                <a className="ds-link" href={"/documenti/" + doc.key} target="_blank" rel="noreferrer">
+                <a className="ds-link" href={"/documents/" + doc.key} target="_blank" rel="noreferrer">
                   {doc.key} · {doc.title}
                 </a>
                 <small>{doc.excerpt.map((s) => s.t).join("")}</small>

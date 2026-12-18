@@ -55,6 +55,6 @@ export type Contenuto = {
 };
 
 export const configProgettoApi = {
-  progetto: () => call<ProgettoView>("GET", "/configurazione/progetto"),
-  contenuti: () => call<{ items: Contenuto[] }>("GET", "/configurazione/contenuti"),
+  progetto: () => call<ProgettoView>("GET", "/settings/project"),
+  contenuti: () => call<{ items: Contenuto[] }>("GET", "/settings/contents"),
 };

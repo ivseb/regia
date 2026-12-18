@@ -9,7 +9,7 @@ type Def = { criteria: { key: string; weight: number; suggest?: { when: string; 
 
 test("scorecard: peso e regola di proposta dal modulo, poi pubblica", async ({ page }) => {
   await login(page, "admin", "altro");
-  await page.goto("/graduatoria?vista=scorecard");
+  await page.goto("/ranking?vista=scorecard");
   const editor = page.getByRole("region", { name: "Editor della scorecard" });
   await expect(editor).toBeVisible();
   // Nessuna casella di JSON in vista: sta nel riquadro «Avanzato», chiuso.
@@ -63,7 +63,7 @@ test("scorecard: peso e regola di proposta dal modulo, poi pubblica", async ({ p
 
 test("scorecard: i problemi del server stanno accanto al criterio", async ({ page }) => {
   await login(page, "admin", "altro");
-  await page.goto("/graduatoria?vista=scorecard");
+  await page.goto("/ranking?vista=scorecard");
   const editor = page.getByRole("region", { name: "Editor della scorecard" });
   const crit = editor.getByTestId("criterio").first();
   await crit.getByRole("spinbutton", { name: /\(numero\)$/ }).fill("0");
@@ -74,7 +74,7 @@ test("scorecard: i problemi del server stanno accanto al criterio", async ({ pag
 test("catalogo: voce, baseline, importazione CSV e pubblicazione senza JSON", async ({ page }) => {
   const key = `prova_${Date.now().toString(36)}`;
   await login(page, "admin");
-  await page.goto(`/configurazione/requisiti?tab=cataloghi&catalogo=${key}`);
+  await page.goto(`/settings/requirements?tab=cataloghi&catalogo=${key}`);
   const editor = page.getByRole("region", { name: /^(Bozza|Nuova versione)/ });
   await expect(editor).toBeVisible();
   await expect(page.getByTestId("avanzato-json")).not.toHaveAttribute("open", "");
@@ -142,12 +142,12 @@ test.describe("telefono", () => {
   test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
   test("375 px senza scorrimento orizzontale: scorecard e catalogo", async ({ page }) => {
     await login(page, "admin", "altro");
-    await page.goto("/graduatoria?vista=scorecard");
+    await page.goto("/ranking?vista=scorecard");
     await expect(page.getByRole("region", { name: "Editor della scorecard" })).toBeVisible();
     await reteFerma(page);
     await expectNoHorizontalScroll(page);
     await login(page, "admin");
-    await page.goto(`/configurazione/requisiti?tab=cataloghi&catalogo=telefono_${Date.now().toString(36)}`);
+    await page.goto(`/settings/requirements?tab=cataloghi&catalogo=telefono_${Date.now().toString(36)}`);
     await expect(page.getByTestId("voce").first()).toBeVisible();
     await reteFerma(page);
     await expectNoHorizontalScroll(page);

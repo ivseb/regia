@@ -31,7 +31,7 @@ test("campagna su Regia: revoca, conferma dalle mie revisioni, chiusura con l'ev
     scope: { parts: ["groups"], groups: [g.id] },
   });
 
-  await page.goto(`/configurazione/revisioni-accessi/${c.number}`);
+  await page.goto(`/settings/access-reviews/${c.number}`);
   await expect(page.getByRole("heading", { name: `Gruppo consulenti ${tag}`, level: 1 })).toBeVisible();
   await expect(page.getByText("Bozza", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Lancia la campagna" }).click();
@@ -58,14 +58,14 @@ test("campagna su Regia: revoca, conferma dalle mie revisioni, chiusura con l'ev
   expect(groups.items.find((x) => x.id === g.id)?.members.map((m) => m.id)).toEqual([b]);
 
   // Il revisore conferma l'altra voce da «Le mie revisioni».
-  await page.goto("/revisioni-accessi");
+  await page.goto("/access-reviews");
   await expect(page.getByRole("heading", { name: "Le mie revisioni", level: 1 })).toBeVisible();
   const secondo = page.getByRole("listitem").filter({ hasText: `Secondo ${tag}` });
   await secondo.getByRole("button", { name: "Conferma" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: `Secondo ${tag}` })).toHaveCount(0);
 
   // Chiusura: l'evidenza va alla conformità; l'esportazione è lo storico per l'auditor.
-  await page.goto(`/configurazione/revisioni-accessi/${c.number}`);
+  await page.goto(`/settings/access-reviews/${c.number}`);
   await page.getByRole("button", { name: "Chiudi la campagna" }).click();
   await page.getByRole("button", { name: "Chiudi e registra l'evidenza" }).click();
   await expect(page.getByText("Chiusa", { exact: true }).first()).toBeVisible();
@@ -94,7 +94,7 @@ test("accessi a un'applicazione: import da CSV e campagna dell'owner", async ({ 
   );
   const app = apps.items.find((x) => x.code === code)!;
 
-  await page.goto(`/configurazione/revisioni-accessi/applicazioni/${app.key}`);
+  await page.goto(`/settings/access-reviews/applications/${app.key}`);
   await expect(page.getByRole("heading", { name: `Portale fornitori ${tag}`, level: 1 })).toBeVisible();
   const csv =
     "utente;email;nome;ruoli;privilegiato\n" +
@@ -113,7 +113,7 @@ test("accessi a un'applicazione: import da CSV e campagna dell'owner", async ({ 
   ).toBeVisible();
 
   // Nuova campagna dall'interfaccia, sull'applicazione appena importata.
-  await page.goto("/configurazione/revisioni-accessi");
+  await page.goto("/settings/access-reviews");
   await page.getByRole("button", { name: "Nuova campagna" }).click();
   await page.getByLabel(/Accessi alle applicazioni/).check();
   await page.getByLabel("Titolo").fill(`Conti portale ${tag}`);
@@ -133,7 +133,7 @@ test("accessi a un'applicazione: import da CSV e campagna dell'owner", async ({ 
   await expect(page.getByText("Richiesto all'applicazione").first()).toBeVisible();
 
   // Storico per l'auditor: le revoche richieste.
-  await page.goto(`/configurazione/revisioni-accessi/applicazioni/${app.key}`);
+  await page.goto(`/settings/access-reviews/applications/${app.key}`);
   await page.getByRole("button", { name: "Storico" }).click();
   await expect(page.getByText("revoca richiesta").first()).toBeVisible();
 });
@@ -142,13 +142,13 @@ test("scadenza dell'accesso dalla scheda del membro", async ({ page }) => {
   await login(page, "admin");
   const tag = Date.now().toString(36);
   const id = await newMember(page, tag, "Consulente");
-  await page.goto(`/configurazione/persone?tab=membri&sel=${id}`);
+  await page.goto(`/settings/people?tab=membri&sel=${id}`);
   await expect(page.getByText("Nessuna scadenza.")).toBeVisible();
   const d = new Date(Date.now() + 10 * 86_400_000);
   const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   await page.getByLabel("Data di scadenza").fill(day);
   await page.getByRole("button", { name: "Imposta", exact: true }).click();
   await expect(page.getByText(/Accesso fino al/)).toBeVisible();
-  await page.goto("/configurazione/revisioni-accessi?tab=scadenze");
+  await page.goto("/settings/access-reviews?tab=scadenze");
   await expect(page.getByRole("link", { name: `Consulente ${tag}` })).toBeVisible();
 });

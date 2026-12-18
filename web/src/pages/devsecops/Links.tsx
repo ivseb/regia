@@ -1,5 +1,5 @@
 import { useFilteredPages } from "../../components/Pages";
-// Configurazione → Collegamenti (/configurazione/collegamenti): che cosa la pipeline racconta a Regia, con un
+// Configurazione → Collegamenti (/settings/links): che cosa la pipeline racconta a Regia, con un
 // esempio per ogni evento, come si collega, che cosa arriva oggi da ogni applicazione (GET /devsecops/signals)
 // e quali azioni Regia può chiedere ai repository. Ciò che non arriva si vede come mancante, mai come a posto.
 import { useState } from "react";
@@ -313,10 +313,10 @@ export function CollegamentiPage() {
                 </div>
               </div>
               <p className="mt-5 mb-0 flex flex-wrap gap-x-5 gap-y-1.5">
-                <Link to="/devsecops/vulnerabilita/prepara">{tr("panels.col.vai.prepara")}</Link>
-                <Link to="/profilo">{tr("panels.col.vai.token")}</Link>
-                <Link to="/configurazione/devsecops">{tr("panels.col.vai.ambienti")}</Link>
-                <Link to="/configurazione/devsecops/politica">{tr("panels.col.vai.politica")}</Link>
+                <Link to="/devsecops/vulnerabilities/prepare">{tr("panels.col.vai.prepara")}</Link>
+                <Link to="/profile">{tr("panels.col.vai.token")}</Link>
+                <Link to="/settings/devsecops">{tr("panels.col.vai.ambienti")}</Link>
+                <Link to="/settings/devsecops/policy">{tr("panels.col.vai.politica")}</Link>
               </p>
             </Sezione>
             <Sezione title={tr("panels.col.azioni")} note={tr("panels.col.azioni.nota")}>
@@ -346,7 +346,7 @@ export function CollegamentiPage() {
               </table>
               <p className="mt-3 mb-0 max-w-[90ch] text-[13.5px] text-muted">
                 {tr("panels.col.azioni.fuori")}{" "}
-                <Link to="/configurazione/vulnerabilita" search={{ scheda: "azioni" }}>
+                <Link to="/settings/vulnerabilities" search={{ scheda: "azioni" }}>
                   {tr("panels.col.vai.azioni")}
                 </Link>
               </p>

@@ -58,7 +58,7 @@ export function Inbox() {
                     </td>
                     <td className="px-3 py-2.5">
                       <Link
-                        to="/tempo"
+                        to="/time"
                         search={{
                           settimana: it.timesheet_week ?? undefined,
                           persona: it.timesheet_member ?? undefined,

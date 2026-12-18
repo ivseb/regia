@@ -113,5 +113,5 @@ func describeMeeting(lang string, it Item, p i18n.P) string {
 // MeetingLink è il percorso dell'interfaccia che apre la seduta (per le email).
 func MeetingLink(payload map[string]any) string {
 	id, _ := payload["meeting_id"].(string)
-	return "/governance/sedute/" + id
+	return "/governance/meetings/" + id
 }

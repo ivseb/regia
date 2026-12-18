@@ -24,7 +24,7 @@ async function fillLogin(page: import("@playwright/test").Page, email: string, p
 }
 
 test("accesso con password e cambio di organizzazione", async ({ page }) => {
-  await page.goto("/richieste");
+  await page.goto("/requests");
   await expect(page.getByRole("heading", { name: "Accedi" })).toBeVisible();
 
   // Password sbagliata: messaggio visibile, si resta sulla pagina di accesso.
@@ -60,7 +60,7 @@ test("accesso con password e cambio di organizzazione", async ({ page }) => {
       return m.tenants.find((t: { tenant_id: string }) => t.tenant_id === m.active_tenant.tenant_id).slug;
     })
     .toBe("altro");
-  await page.goto("/richieste");
+  await page.goto("/requests");
   await expect(page.getByRole("link", { name: "DEM-1", exact: true })).toHaveCount(0);
   const me = await call(page.request, "GET", "/api/v1/me");
   expect(me.tenants.find((t: { tenant_id: string }) => t.tenant_id === me.active_tenant.tenant_id).slug).toBe("altro");
@@ -93,7 +93,7 @@ test("secondo fattore: attivazione dal profilo e accesso con il codice", async (
   });
   await req.dispose();
 
-  await page.goto("/profilo");
+  await page.goto("/profile");
   await fillLogin(page, email, PASSWORD);
   const mfa = page.getByRole("heading", { name: "Autenticazione a due fattori" });
   await expect(mfa).toBeVisible();
@@ -121,7 +121,7 @@ test("secondo fattore: attivazione dal profilo e accesso con il codice", async (
   // Nuovo accesso: dopo la password serve il codice (quello dell'intervallo successivo,
   // perché un codice già usato non vale di nuovo).
   await page.context().clearCookies();
-  await page.goto("/richieste");
+  await page.goto("/requests");
   await fillLogin(page, email, PASSWORD);
   await expect(page.getByRole("heading", { name: "Verifica in due passaggi" })).toBeVisible();
   await page.getByLabel("Codice a 6 cifre").fill("123456" === totp(secret, step + 1) ? "654321" : "123456");
@@ -147,5 +147,5 @@ test("accesso aperto direttamente da /login: si va alla pagina iniziale o a quel
   await page.context().clearCookies();
   await page.goto("/login?next=%2Fprofilo");
   await fillLogin(page, "dev2@demo.test", PASSWORD);
-  await expect(page).toHaveURL(/\/profilo$/);
+  await expect(page).toHaveURL(/\/profile$/);
 });

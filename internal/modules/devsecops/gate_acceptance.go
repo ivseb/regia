@@ -79,7 +79,7 @@ func (s *Service) ruleAcceptance(ctx context.Context, tx pgx.Tx, g *gateCtx, r G
 	if change != "" {
 		q.Set("change", change)
 	}
-	link := s.link("/test/cicli?" + q.Encode())
+	link := s.link("/test/cycles?" + q.Encode())
 	if strings.TrimSpace(g.in.Version) == "" {
 		return []GateReason{g.reason(r, "fail", "Indica la versione per verificare la firma UAT di "+what+".", link)}, nil
 	}
@@ -99,7 +99,7 @@ func (s *Service) ruleAcceptance(ctx context.Context, tx pgx.Tx, g *gateCtx, r G
 	if err != nil {
 		return nil, err
 	}
-	link = s.link("/test/cicli/" + url.PathEscape(id))
+	link = s.link("/test/cycles/" + url.PathEscape(id))
 	if status == "signed" {
 		who := "Business"
 		if signedBy != nil {

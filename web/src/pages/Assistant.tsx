@@ -209,7 +209,7 @@ function GraphAnswer({ r }: { r: GraphResult }) {
             {t("ai.graph.run")}
           </button>
           {run && (
-            <Link to="/elenco/$lista" params={{ lista: "domande" }} search={{ q: run }} className="text-[12.5px]">
+            <Link to="/lists/$list" params={{ list: "domande" }} search={{ q: run }} className="text-[12.5px]">
               {t("ai.graph.openList")}
             </Link>
           )}
@@ -257,7 +257,7 @@ function GraphAnswer({ r }: { r: GraphResult }) {
               {save.isSuccess && (
                 <span className="text-[12.5px] text-ok" role="status">
                   {t("ai.graph.saved")}{" "}
-                  <Link to="/elenco/$lista" params={{ lista: "domande" }} search={{ v: save.data.id }}>
+                  <Link to="/lists/$list" params={{ list: "domande" }} search={{ v: save.data.id }}>
                     {t("ai.graph.openView")}
                   </Link>
                 </span>
@@ -505,11 +505,11 @@ function GeneralPanel({ onClose, me }: PanelProps) {
             {status.data?.features?.riassunti && <li>{t("ai.live.cards")}</li>}
             {(
               [
-                ["/richieste", "ai.live.demand", status.data?.features?.impatti],
-                ["/progetti", "ai.live.projects", status.data?.features?.piano],
+                ["/requests", "ai.live.demand", status.data?.features?.impatti],
+                ["/projects", "ai.live.projects", status.data?.features?.piano],
                 ["/delivery/board", "ai.live.work", status.data?.features?.story],
-                ["/conformita", "ai.live.grc", status.data?.features?.grc],
-                ["/profilo/wiki", "ai.live.wiki", status.data?.features?.wiki],
+                ["/compliance", "ai.live.grc", status.data?.features?.grc],
+                ["/profile/wiki", "ai.live.wiki", status.data?.features?.wiki],
               ] as const
             ).map(
               ([to, label, on]) =>

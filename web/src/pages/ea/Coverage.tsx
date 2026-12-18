@@ -45,13 +45,13 @@ export function Quality() {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2 text-[13px]">
-        <Link to="/architettura/capability" className="btn no-underline">
+        <Link to="/architecture/capability" className="btn no-underline">
           {t("ea.coverage.which")}
         </Link>
-        <Link to="/architettura/mappa" className="btn no-underline">
+        <Link to="/architecture/map" className="btn no-underline">
           {t("ea.coverage.scope")}
         </Link>
-        <Link to="/architettura/diagrammi" className="btn no-underline">
+        <Link to="/architecture/diagrams" className="btn no-underline">
           {t("ea.coverage.design")}
         </Link>
         <button className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -105,7 +105,7 @@ export function Quality() {
                           </span>
                         ),
                     )}
-                    <Link className="ml-auto text-accent underline" to="/architettura/mappa" search={{ nodo: n.key }}>
+                    <Link className="ml-auto text-accent underline" to="/architecture/map" search={{ nodo: n.key }}>
                       {t("analysis.seeMap")}
                     </Link>
                   </div>

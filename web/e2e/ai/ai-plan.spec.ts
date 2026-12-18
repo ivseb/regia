@@ -27,7 +27,7 @@ test("Piano · proposta, conferma atomica, ritardo e disattivazione per organizz
   const guide = page.getByTestId("ai-guide");
   await page.getByTestId("apri-assistente").first().click();
   await guide.locator("summary").click();
-  await expect(guide.getByRole("link", { name: /Importa un BR/ })).toHaveAttribute("href", "/progetti");
+  await expect(guide.getByRole("link", { name: /Importa un BR/ })).toHaveAttribute("href", "/projects");
   await page.keyboard.press("Escape");
   const noConsent = await api.post(path + "/suggest", { data: { scenario: {}, consent: false } });
   expect(noConsent.ok()).toBeFalsy();

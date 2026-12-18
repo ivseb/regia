@@ -16,7 +16,7 @@ test("tipi: rinomina con anteprima, il nome nuovo compare in ⌘K", async ({ pag
   const newName = uniq("Competenza");
   try {
     await login(page, "admin");
-    await page.goto("/configurazione/tipi");
+    await page.goto("/settings/types");
     await expect(page.getByRole("heading", { name: "Tipi di elemento", level: 1 })).toBeVisible();
     // Elenco raggruppato per modulo, con etichette di sistema.
     await expect(page.getByRole("region", { name: "Architettura" })).toContainText("di sistema");
@@ -43,7 +43,7 @@ test("tipi: rinomina con anteprima, il nome nuovo compare in ⌘K", async ({ pag
     ).toContainText("capability");
 
     // ⌘K: il nome nuovo è quello del tipo, e il gruppo dei risultati è il plurale.
-    await page.goto("/richieste");
+    await page.goto("/requests");
     await expect(page.getByRole("heading", { name: "Richieste", level: 1 })).toBeVisible();
     await page.getByRole("button", { name: /Cerca o vai a/ }).click();
     const dialog = page.getByRole("dialog", { name: "Palette dei comandi" });
@@ -64,7 +64,7 @@ test("tipi: rinomina con anteprima, il nome nuovo compare in ⌘K", async ({ pag
 test("tipi: nuovo tipo da un modello, in due passi, poi archiviazione", async ({ page }) => {
   const name = uniq("Pratica interna");
   await login(page, "admin");
-  await page.goto("/configurazione/tipi");
+  await page.goto("/settings/types");
   await page.getByRole("button", { name: "Nuovo tipo" }).click();
   const scheda = page.getByRole("complementary", { name: "Scheda del tipo" });
   await expect(scheda.getByRole("heading", { name: "Da dove parti?" })).toBeVisible();
@@ -100,7 +100,7 @@ test.describe("375 px", () => {
   test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
   test("tipi: elenco e scheda senza scorrimento orizzontale", async ({ page }) => {
     await login(page, "admin");
-    await page.goto("/configurazione/tipi");
+    await page.goto("/settings/types");
     await expect(page.getByRole("heading", { name: "Tipi di elemento", level: 1 })).toBeVisible();
     await reteFerma(page);
     await expectNoHorizontalScroll(page);

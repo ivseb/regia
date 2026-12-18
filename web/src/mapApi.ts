@@ -32,5 +32,5 @@ export type MapProcess = {
 export type ProcessMap = { processes: MapProcess[]; unpublished: { key: string; name: string; type_name: string }[] };
 
 export const mappaApi = {
-  get: () => call<ProcessMap>("GET", "/mappa-processi"),
+  get: () => call<ProcessMap>("GET", "/process-map"),
 };

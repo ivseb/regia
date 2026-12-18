@@ -16,7 +16,7 @@ const bgLuma = (page: Page) =>
 test("modo chiaro, scuro e come il sistema", async ({ page }) => {
   await login(page, "pmo");
   await page.emulateMedia({ colorScheme: "light" });
-  await page.goto("/richieste");
+  await page.goto("/requests");
   const modes = page.getByRole("radiogroup", { name: "Tema" });
   await modes.getByRole("radio", { name: "Scuro" }).click();
   await expect(html(page)).toHaveAttribute("data-theme", "dark");
@@ -38,7 +38,7 @@ test("modo chiaro, scuro e come il sistema", async ({ page }) => {
 
 test("tema dell'account dal profilo", async ({ page, browser }) => {
   await login(page, "pmo");
-  await page.goto("/profilo");
+  await page.goto("/profile");
   const group = page.getByRole("group", { name: "Tema" });
   const save = page.getByRole("button", { name: "Salva l'aspetto" });
   await group.getByRole("radio", { name: /^Petrolio/ }).check();
@@ -49,7 +49,7 @@ test("tema dell'account dal profilo", async ({ page, browser }) => {
   const other = await browser.newContext();
   const page2 = await other.newPage();
   await login(page2, "pmo");
-  await page2.goto("/richieste");
+  await page2.goto("/requests");
   await expect(html(page2)).toHaveAttribute("data-skin", "petrolio");
   await other.close();
   await group.getByRole("radio", { name: /^Contrasto/ }).check();

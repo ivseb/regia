@@ -89,9 +89,9 @@ test("prepara le vulnerabilità: si apre dalla pagina Vulnerabilità, mostra i p
 
   // --- Dalla pagina Vulnerabilità alla lista di controllo.
   await login(page, "admin");
-  await page.goto("/devsecops/vulnerabilita");
+  await page.goto("/devsecops/vulnerabilities");
   await page.getByTestId("vai-prepara").click();
-  await expect(page).toHaveURL(/\/devsecops\/vulnerabilita\/prepara$/);
+  await expect(page).toHaveURL(/\/devsecops\/vulnerabilities\/prepare$/);
   await expect(page.getByRole("heading", { level: 1, name: "Prepara le vulnerabilità" })).toBeVisible();
   await expect(page.getByTestId("prepara-riepilogo")).toContainText("applicazion");
 
@@ -122,7 +122,7 @@ test("prepara le vulnerabilità: si apre dalla pagina Vulnerabilità, mostra i p
 
   // --- Il pulsante del passo porta alla pagina dei token personali.
   await settimanale.getByRole("link", { name: "Crea il token per il CI" }).click();
-  await expect(page).toHaveURL(/\/profilo$/);
+  await expect(page).toHaveURL(/\/profile$/);
 });
 
 test("prepara le vulnerabilità: il pezzo per la pipeline cambia con il sistema e non mostra il token", async ({
@@ -159,7 +159,7 @@ test("prepara le vulnerabilità: il pezzo per la pipeline cambia con il sistema 
 
   // --- I dettagli tecnici del passo settimanale, il sistema GitLab CI.
   await login(page, "admin");
-  await page.goto("/devsecops/vulnerabilita/prepara");
+  await page.goto("/devsecops/vulnerabilities/prepare");
   const app = page.getByTestId("prepara-app").filter({ hasText: name });
   if (!(await app.locator('[data-passo="weekly_scan"]').isVisible())) await app.getByTestId("prepara-apri").click();
   const passo = app.locator('[data-passo="weekly_scan"]');

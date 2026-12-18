@@ -143,7 +143,7 @@ export function TabellaInstallazioni({
               <span className="min-w-0">
                 {x.release_id ? (
                   <Link
-                    to="/rilasci/$id"
+                    to="/releases/$id"
                     params={{ id: x.release_id }}
                     className="nome"
                     title={tr("releases.apri_rilascio")}

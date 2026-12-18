@@ -31,7 +31,7 @@ test("la richiesta confluita nel progetto mostra l'ultimo status report del prog
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
     version: el.element.version,
-    fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
+    fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
   });
   await budgetApprovato(playwright, baseURL!, key); // in Approvazione con il budget approvato
   await advance(dm.req, id, "Approvazione");
@@ -176,7 +176,7 @@ test("dipendenza da una milestone di un altro progetto: il piano la mostra, lo s
   });
 
   await login(page, "admin");
-  await page.goto(`/progetti/${b.key}/piano`);
+  await page.goto(`/projects/${b.key}/plan`);
   const panel = page.getByTestId("dipendenze-progetti");
   await panel.getByRole("button", { name: "Aggiungi una dipendenza" }).click();
   const form = panel.getByRole("form", { name: "Aggiungi una dipendenza" });
@@ -200,7 +200,7 @@ test("dipendenza da una milestone di un altro progetto: il piano la mostra, lo s
   );
   await expect(page.getByTestId("panoramica-dipendenze")).toContainText(ms.title);
   // Il piano del progetto A vede chi aspetta la sua milestone.
-  await page.goto(`/progetti/${a.key}/piano`);
+  await page.goto(`/projects/${a.key}/plan`);
   await expect(page.getByTestId("dipendenti")).toContainText(b.key);
   // La roadmap del programma mostra la dipendenza in ritardo.
   await page.goto(`/e/${pg.key}?scheda=panoramica`);
@@ -244,7 +244,7 @@ test("mappa dei semafori del portafoglio con i filtri e roadmap di portafoglio c
   await req.dispose();
 
   await login(page, "admin");
-  await page.goto("/progetti");
+  await page.goto("/projects");
   await page.getByRole("tab", { name: "Semafori" }).click();
   const map = page.getByTestId("mappa-semafori");
   await map.getByRole("searchbox", { name: "Cerca" }).fill(label);

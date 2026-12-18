@@ -46,7 +46,7 @@ test("dalla richiesta al budget in approvazione: richiesta ed esercizio già sce
   await go.click();
 
   // In Finanza: l'esercizio del periodo della richiesta, il modulo aperto con la richiesta scelta.
-  await expect(page).toHaveURL(new RegExp(`/finanza\\?richiesta=${s.key}`));
+  await expect(page).toHaveURL(new RegExp(`/finance\\?richiesta=${s.key}`));
   await expect(page.getByRole("combobox", { name: "Esercizio", exact: true })).toContainText(s.fyName);
   const form = page.getByTestId("nuovo-budget");
   await expect(form).toBeVisible();

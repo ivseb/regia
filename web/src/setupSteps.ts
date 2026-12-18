@@ -4,17 +4,17 @@ import { pathOn } from "./modules";
 
 /** Dove porta ogni passo. */
 export const STEP_LINK: Record<StepKey, { to: string; search?: Record<string, string> }> = {
-  organizzazione: { to: "/profilo" },
-  moduli: { to: "/configurazione/moduli" },
-  persone: { to: "/configurazione/persone" },
-  team: { to: "/tempo/team" },
-  spazi: { to: "/documenti" },
-  processo: { to: "/processi" },
-  valutazioni: { to: "/configurazione/valutazioni" },
+  organizzazione: { to: "/profile" },
+  moduli: { to: "/settings/modules" },
+  persone: { to: "/settings/people" },
+  team: { to: "/time/team" },
+  spazi: { to: "/documents" },
+  processo: { to: "/processes" },
+  valutazioni: { to: "/settings/assessments" },
   organi: { to: "/governance" },
-  norme: { to: "/conformita", search: { tab: "cataloghi" } },
-  codice: { to: "/devsecops/vulnerabilita/prepara" },
-  richiesta: { to: "/richieste/nuova" },
+  norme: { to: "/compliance", search: { tab: "cataloghi" } },
+  codice: { to: "/devsecops/vulnerabilities/prepare" },
+  richiesta: { to: "/requests/new" },
 };
 
 export function currentSteps(me: Me | undefined, state: AvvioState) {

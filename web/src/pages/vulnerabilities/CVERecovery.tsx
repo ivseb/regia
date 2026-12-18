@@ -84,7 +84,7 @@ function Reconciliation({ gap }: { gap: Gap }) {
       <span>{t("proof.scope")}</span>
       {!locked && (
         <div className="flex flex-wrap items-center gap-3">
-          <Link to="/configurazione/collegamenti">{t("adoption.receipts")}</Link>
+          <Link to="/settings/links">{t("adoption.receipts")}</Link>
           <button type="button" className="btn" disabled={q.isFetching} onClick={() => void q.refetch()}>
             {t("proof.refresh")}
           </button>

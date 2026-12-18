@@ -1,4 +1,4 @@
-// /devsecops/metriche: cambiare l'ambito non rompe la pagina. Prima, scelto «Applicazione» (o team,
+// /devsecops/metrics: cambiare l'ambito non rompe la pagina. Prima, scelto «Applicazione» (o team,
 // asset, servizio) senza un soggetto, il server rispondeva «elemento non trovato» e spariva tutto.
 import { test, expect } from "@playwright/test";
 import { login, scegli } from "../fixtures";
@@ -7,7 +7,7 @@ test("cambiando l'ambito la pagina resta in piedi: apre il primo soggetto o dice
   page,
 }) => {
   await login(page, "admin");
-  await page.goto("/devsecops/metriche");
+  await page.goto("/devsecops/metrics");
   await expect(page.getByRole("heading", { name: "Metriche di consegna" })).toBeVisible();
   const ambito = page.getByRole("combobox", { name: "Ambito", exact: true });
   for (const voce of ["Applicazione", "Team", "Asset", "Servizio"]) {

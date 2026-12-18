@@ -68,7 +68,7 @@ test("chi pianifica apre la vista completa; la fila delle fasi della richiesta c
 
 test("richiesta appena inviata: Requisiti, Piano e Gate di rilascio non ci sono ancora", async ({ page }) => {
   await login(page, "dm");
-  await page.goto("/richieste?q=" + encodeURIComponent('tipo: business_request fase: "Inviata"'));
+  await page.goto("/requests?q=" + encodeURIComponent('tipo: business_request fase: "Inviata"'));
   const first = page.getByRole("table").getByRole("rowgroup").nth(1).getByRole("link").first();
   const key = (await first.textContent())!.trim();
   await page.goto(`/e/${key}`);
@@ -85,7 +85,7 @@ test("richiesta appena inviata: Requisiti, Piano e Gate di rilascio non ci sono 
 
 test("Richieste: niente barra della query per chi non la usa; il tipo nei filtri ha il suo nome", async ({ page }) => {
   await login(page, "dm");
-  await page.goto("/richieste");
+  await page.goto("/requests");
   await expect(page.getByRole("heading", { name: "Richieste", level: 1 })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "QUERY" })).toHaveCount(0);
   await expect(page.getByText("business_request")).toHaveCount(0);
@@ -100,7 +100,7 @@ test("Richieste: niente barra della query per chi non la usa; il tipo nei filtri
 
 test("Progetti: il titolo apre il progetto", async ({ page }) => {
   await login(page, "pmo");
-  await page.goto("/progetti");
+  await page.goto("/projects");
   const table = page.getByRole("table", { name: "Progetti" });
   const row = table.getByRole("row").filter({ has: page.getByRole("link", { name: "PRJ-1", exact: true }) });
   const title = (await row.getByRole("link").nth(1).textContent())!.trim();

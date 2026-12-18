@@ -25,7 +25,7 @@ func TestSPAPrecompressed(t *testing.T) {
 		{"/assets/app.js", "", "", "original"},
 		{"/assets/theme.css", "*", "gzip", "compressed"},
 		{"/assets/other.js", "gzip", "", "other"},
-		{"/profilo", "gzip", "", "index"},
+		{"/profile", "gzip", "", "index"},
 	} {
 		for _, method := range []string{"GET", "HEAD"} {
 			req := httptest.NewRequest(method, tc.path, nil)

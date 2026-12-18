@@ -81,7 +81,7 @@ export function DocumentiDaScrivere() {
                 </span>
               </span>
               <Link
-                to="/portale/documenti/$key"
+                to="/portal/documents/$key"
                 params={{ key: d.key }}
                 className={`btn touch-44 no-underline ${d.status === "pending" && d.state_category !== "in_progress" ? "btn-primary" : ""}`}
                 aria-label={t("portal.documenti.home.openNamed", { name: d.name })}
@@ -156,7 +156,7 @@ export function PortalDocumento({ docKey }: { docKey: string }) {
       </header>
       <div className="flex flex-col gap-5 px-4 pb-12 md:px-7">
         {!editing && (
-          <Link to="/portale" className="self-start text-[13px]">
+          <Link to="/portal" className="self-start text-[13px]">
             {t("portal.documenti.back")}
           </Link>
         )}

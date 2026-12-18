@@ -231,7 +231,7 @@ function AskError({ error }: { error: unknown }) {
         {names.map((n, i) => (
           <li key={n + i}>
             {pages[i] ? (
-              <Link to="/documenti/$key" params={{ key: pages[i] }}>
+              <Link to="/documents/$key" params={{ key: pages[i] }}>
                 {n}
               </Link>
             ) : (

@@ -115,7 +115,7 @@ test("dalla continuità «Dichiara l'RTO» apre il modulo sul campo; i fornitori
 
 test("elenco delle applicazioni: codice, team owner e criticità al posto dell'assegnatario", async ({ page }) => {
   await login(page, "arch");
-  await page.goto("/elenco/applicazioni");
+  await page.goto("/lists/applicazioni");
   const head = page.getByRole("columnheader");
   await expect(head.filter({ hasText: "Team owner" })).toBeVisible();
   await expect(head.filter({ hasText: "Criticità" })).toBeVisible();

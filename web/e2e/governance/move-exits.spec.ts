@@ -37,7 +37,7 @@ test("uscite cambiate: avviso nell'editor e proposta nell'anteprima", async ({ p
   await call(page.request, "POST", `/api/v1/elements/${r.id}/transitions`, { to: "Ritirata" });
 
   // Nell'editor: senza modifiche nessun avviso; con un passaggio nuovo da Ritirata, l'avviso.
-  await page.goto(`/processi/${key}`);
+  await page.goto(`/processes/${key}`);
   const nodo = page
     .getByRole("group", { name: "Diagramma delle fasi e dei passaggi" })
     .getByRole("button", { name: /^Ritirata/ });

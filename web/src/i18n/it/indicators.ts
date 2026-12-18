@@ -1,4 +1,4 @@
-// Indicatori configurabili: pagina /indicatori e Configurazione → Indicatori.
+// Indicatori configurabili: pagina /indicators e Configurazione → Indicatori.
 import type { Source } from "../types";
 
 export default {

@@ -1,4 +1,4 @@
-// Un ciclo di test (/test/cicli/$id): dati del ciclo, numeri, casi pianificati con chi li esegue e
+// Un ciclo di test (/test/cycles/$id): dati del ciclo, numeri, casi pianificati con chi li esegue e
 // l'ultimo esito, difetti trovati. Da qui si pianificano i casi (una cartella intera o uno per
 // uno), si assegnano, si eseguono e si chiude il ciclo.
 import { useMemo, useState } from "react";
@@ -159,11 +159,7 @@ export function CyclePage({ id }: { id: string }) {
                       )}
                       {d.can.execute && it.case_id && <StartButton itemId={it.id} resume={!!it.open_run_id} />}
                       {it.last_run_id && !it.open_run_id && (
-                        <Link
-                          to="/test/esecuzioni/$id"
-                          params={{ id: it.last_run_id }}
-                          className="text-[12px] text-accent"
-                        >
+                        <Link to="/test/runs/$id" params={{ id: it.last_run_id }} className="text-[12px] text-accent">
                           {t("testing.cycle.lastRun")}
                         </Link>
                       )}
@@ -247,7 +243,7 @@ function CycleFacts({ d }: { d: CycleView }) {
     [
       t("testing.cycle.change"),
       d.change_number ? (
-        <Link to="/change/$numero/certificazione" params={{ numero: d.change_number }}>
+        <Link to="/change/$number/certification" params={{ number: d.change_number }}>
           {d.change_number}
         </Link>
       ) : (

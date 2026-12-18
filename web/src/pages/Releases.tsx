@@ -1,6 +1,6 @@
 import { DeliveryGuide } from "./change/DeliveryGuide";
 import { Pages } from "../components/Pages";
-// Elenco dei rilasci (/rilasci): quelli dichiarati dalla pipeline e quelli pianificati dal release
+// Elenco dei rilasci (/releases): quelli dichiarati dalla pipeline e quelli pianificati dal release
 // manager, con i filtri per change, ambiente e stato, e «Pianifica un rilascio» (verifica per
 // compiti, tema «Rilasci»; server: devsecops/plans.go, docs/rilasci.md). In testa si dice chi crea
 // un rilascio e da dove: la pipeline, oppure il release manager da qui.
@@ -45,7 +45,7 @@ export type ReleasesSearch = {
   /** Con pianifica: l'asset da rilasciare, o il rilascio di un asset da modificare (devsecops/AssetRelease.tsx). */
   asset?: string;
   modifica?: string;
-  /** L'elenco di tutti i rilasci; senza, /rilasci è il pannello (devsecops/ReleasesPanel.tsx). */
+  /** L'elenco di tutti i rilasci; senza, /releases è il pannello (devsecops/ReleasesPanel.tsx). */
   elenco?: boolean;
   /** Filtro dell'elenco per applicazione (chiave). */
   app?: string;
@@ -98,7 +98,7 @@ export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onS
       <RilasciTabs />
       <div className="flex max-w-6xl min-w-0 flex-col gap-7 px-4 pt-5 pb-10 md:px-7">
         <Link
-          to="/rilasci"
+          to="/releases"
           className="touch-44 max-md:inline-flex max-md:items-center self-start text-accent underline"
           data-testid="torna-pannello-rilasci"
         >
@@ -316,7 +316,7 @@ function Table({ rows }: { rows: ReleaseRow[] }) {
             <tr key={r.kind + r.id} className="border-b border-hair align-top">
               <td className="py-2 pr-3">
                 <Link
-                  to="/rilasci/$id"
+                  to="/releases/$id"
                   params={{ id: r.id }}
                   className="touch-44 max-md:inline-flex max-md:items-center font-mono tabular"
                 >
@@ -443,7 +443,7 @@ function PlanForm({ d, search, onClose }: { d: ReleaseList; search: ReleasesSear
     onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: ["scope"] });
       void qc.invalidateQueries({ queryKey: ["releases"] });
-      void navigate({ to: "/rilasci/$id", params: { id: res.plan?.id ?? res.release.id } });
+      void navigate({ to: "/releases/$id", params: { id: res.plan?.id ?? res.release.id } });
     },
   });
   return (

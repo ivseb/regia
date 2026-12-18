@@ -200,10 +200,10 @@ func TestAdminInviteAndAccept(t *testing.T) {
 		t.Fatalf("invito: %v", res)
 	}
 	path := res["link"].(map[string]any)["path"].(string)
-	if !strings.HasPrefix(path, "/invito/") {
+	if !strings.HasPrefix(path, "/invite/") {
 		t.Fatalf("link dell'invito: %q", path)
 	}
-	token := strings.TrimPrefix(path, "/invito/")
+	token := strings.TrimPrefix(path, "/invite/")
 	memberID := res["member_id"].(string)
 
 	// Nel database c'è solo l'impronta del token.
@@ -253,7 +253,7 @@ func TestAdminInviteAndAccept(t *testing.T) {
 	if res["new_account"] != false {
 		t.Fatalf("account esistente: %v", res)
 	}
-	tok2 := strings.TrimPrefix(res["link"].(map[string]any)["path"].(string), "/invito/")
+	tok2 := strings.TrimPrefix(res["link"].(map[string]any)["path"].(string), "/invite/")
 	if info := anon.do("GET", "/api/v1/auth/invitations/"+tok2, nil, http.StatusOK); info["needs_password"] != false {
 		t.Fatalf("account esistente: non deve scegliere la password: %v", info)
 	}
@@ -267,9 +267,9 @@ func TestAdminInviteAndAccept(t *testing.T) {
 	// Rinnovo: il link precedente non vale più. Scadenza: un link scaduto non si apre.
 	res = e.admin.do("POST", "/api/v1/admin/members", map[string]any{"email": e.email("ritardo"), "mode": "invite"}, http.StatusCreated)
 	late := res["member_id"].(string)
-	old := strings.TrimPrefix(res["link"].(map[string]any)["path"].(string), "/invito/")
+	old := strings.TrimPrefix(res["link"].(map[string]any)["path"].(string), "/invite/")
 	renewed := e.admin.do("POST", "/api/v1/admin/members/"+late+"/invitation", nil, http.StatusOK)
-	fresh := strings.TrimPrefix(renewed["link"].(map[string]any)["path"].(string), "/invito/")
+	fresh := strings.TrimPrefix(renewed["link"].(map[string]any)["path"].(string), "/invite/")
 	anon.do("GET", "/api/v1/auth/invitations/"+old, nil, http.StatusNotFound)
 	anon.do("GET", "/api/v1/auth/invitations/"+fresh, nil, http.StatusOK)
 	if _, err := d.Owner.Exec(ctx, "update invitations set expires_at = now() - interval '1 minute' where member_id = $1", late); err != nil {

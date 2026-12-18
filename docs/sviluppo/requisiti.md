@@ -38,7 +38,7 @@
 - **Regole di processo:** azioni `apply_baseline` (`ref` = catalogo), `sync_requirements` (sull'impatto), `requirement_stage` e `exception_stage`; controllo dei gate `requisiti_rilascio`.
 - **Approvazioni:** soglie `risk_lte` e `risk_gt` nelle politiche; `approval.OpenSubjectWith` sceglie la regola sui fatti indicati; `approval.SeparateRequester(soggetto)` impedisce a chi chiede di decidere.
 - **Job:** `regia serve` controlla ogni ora le scadenze delle deroghe (`requirements.RunExpiry`).
-- **Pagine:** scheda `?scheda=requisiti` della richiesta e dell'impatto, `/requisiti` (da verificare), `/configurazione/requisiti`.
+- **Pagine:** scheda `?scheda=requisiti` della richiesta e dell'impatto, `/requirements` (da verificare), `/settings/requirements`.
 - **Dopo l'aggiornamento:** `regia tenant provision --slug <tenant>` crea tipi, ruoli, processi e, la prima volta, il pacchetto di partenza. Le richieste e gli impatti già avviati restano sulla loro versione di processo: senza migrazione non hanno la regola delle baseline né il gate di rilascio (le baseline si applicano anche a mano).
 - **Dati di esempio:** `scripts/dev-demo-requirements.sh [url]`, richiamato da `dev-demo-data.sh`.
 

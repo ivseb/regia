@@ -80,7 +80,7 @@ export function MappingWorkbench() {
           <p className="m-0 text-muted">
             {tr(d.frameworks.length === 0 ? "governance.controlli.map_start" : "governance.controlli.map_noreqs")}
           </p>
-          <Link to="/conformita" search={{ tab: "cataloghi" }} className="btn no-underline">
+          <Link to="/compliance" search={{ tab: "cataloghi" }} className="btn no-underline">
             {tr("governance.controlli.map_catalogs")}
           </Link>
         </div>

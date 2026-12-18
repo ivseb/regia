@@ -681,11 +681,11 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
   return (
     <li className="border-b border-hair">
       {n.kind === "ai" && n.payload.event === "wiki_failed" ? (
-        <Link to="/profilo/wiki" className={cls} onClick={() => onOpen(n)}>
+        <Link to="/profile/wiki" className={cls} onClick={() => onOpen(n)}>
           {body}
         </Link>
       ) : n.kind === "ai" ? (
-        <Link to="/configurazione/ai/consumo" className={cls} onClick={() => onOpen(n)}>
+        <Link to="/settings/ai/usage" className={cls} onClick={() => onOpen(n)}>
           {body}
         </Link>
       ) : n.kind === "access" ? (
@@ -694,7 +694,7 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
         </AccessNotifLink>
       ) : n.kind === "config_change" ? (
         <Link
-          to="/configurazione/modifiche/$id"
+          to="/settings/proposals/$id"
           params={{ id: str(n.payload.proposal_id) }}
           className={cls}
           onClick={() => onOpen(n)}
@@ -702,12 +702,12 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
           {body}
         </Link>
       ) : n.kind === "delegation" ? (
-        <Link to="/profilo" hash="sostituti" className={cls} onClick={() => onOpen(n)}>
+        <Link to="/profile" hash="sostituti" className={cls} onClick={() => onOpen(n)}>
           {body}
         </Link>
       ) : n.kind === "meeting" && str(n.payload.meeting_id) ? (
         <Link
-          to="/governance/sedute/$id"
+          to="/governance/meetings/$id"
           params={{ id: str(n.payload.meeting_id) }}
           className={cls}
           onClick={() => onOpen(n)}
@@ -717,7 +717,7 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
       ) : n.kind === "project" && str(n.payload.event).startsWith("campaign_") ? (
         // L'invito alla campagna porta dove si apre la richiesta; il sollecito, alle richieste.
         <Link
-          to={str(n.payload.event) === "campaign_reminder" ? "/portale" : "/portale/nuova"}
+          to={str(n.payload.event) === "campaign_reminder" ? "/portal" : "/portal/new"}
           className={cls}
           onClick={() => onOpen(n)}
         >
@@ -725,7 +725,7 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
         </Link>
       ) : n.kind === "timesheet" ? (
         <Link
-          to="/tempo"
+          to="/time"
           search={{
             settimana: str(n.payload.week) || undefined,
             persona:
@@ -739,13 +739,13 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
           {body}
         </Link>
       ) : n.element_key && n.type === "review" ? (
-        <Link to="/valutazioni/$key" params={{ key: n.element_key }} className={cls} onClick={() => onOpen(n)}>
+        <Link to="/assessments/$key" params={{ key: n.element_key }} className={cls} onClick={() => onOpen(n)}>
           {body}
         </Link>
       ) : n.element_key && n.type === "page" ? (
         // Le pagine si aprono nei documenti (/e/KEY ci rimanda comunque); chi entra solo dal portale
-        // ci arriva da autore: il portale porta /documenti/KEY al suo documento da scrivere.
-        <Link to="/documenti/$key" params={{ key: n.element_key }} className={cls} onClick={() => onOpen(n)}>
+        // ci arriva da autore: il portale porta /documents/KEY al suo documento da scrivere.
+        <Link to="/documents/$key" params={{ key: n.element_key }} className={cls} onClick={() => onOpen(n)}>
           {body}
         </Link>
       ) : !n.element_key && n.kind === "approval" ? (
@@ -791,7 +791,7 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
       {where && (
         <p className="m-0 px-4 pb-2 text-[12.5px] md:pl-[3.25rem] md:pr-7">
           <Link
-            to="/da-fare"
+            to="/todo"
             hash={where}
             className="touch-44 inline-flex items-center font-semibold text-accent underline md:min-h-0"
           >
@@ -935,7 +935,7 @@ function GroupRow({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 md:px-7">
           <span className={`size-2 shrink-0 ${unread ? "bg-accent" : ""}`} aria-hidden="true" />
           <Link
-            to={g.type === "page" ? "/documenti/$key" : "/e/$key"}
+            to={g.type === "page" ? "/documents/$key" : "/e/$key"}
             params={{ key: g.key }}
             className="shrink-0 font-mono text-[12.5px] font-medium text-accent no-underline hover:underline"
           >
@@ -1046,11 +1046,11 @@ export function Notifications() {
           <>
             {/* Chi ha solo il portale non ha «Da fare»: torna alle sue richieste. */}
             {portal ? (
-              <Link to="/portale" className="btn no-underline">
+              <Link to="/portal" className="btn no-underline">
                 {t("notifications.messages.portalBack")}
               </Link>
             ) : (
-              <Link to="/da-fare" className="btn no-underline">
+              <Link to="/todo" className="btn no-underline">
                 {t("todo.act.todo")}
               </Link>
             )}

@@ -49,7 +49,7 @@ test("seduta: si sposta tenendo l'ordine del giorno, si inizia con conferma e si
   const titolo = uniq("Seduta da spostare");
   const s = await seduta(playwright, baseURL!, titolo);
   await login(page, "admin");
-  await page.goto(`/governance/sedute/${s.meetingId}`);
+  await page.goto(`/governance/meetings/${s.meetingId}`);
   await expect(page.getByRole("heading", { name: titolo })).toBeVisible();
   // Modifica: data e luogo cambiano, l'ordine del giorno resta.
   await page.getByRole("button", { name: "Modifica", exact: true }).click();
@@ -92,7 +92,7 @@ test("decisione: si corregge prima del verbale, si rettifica dopo, con la motiva
     note: "Presa d'atto.",
   });
   await login(page, "admin");
-  await page.goto(`/governance/sedute/${s.meetingId}`);
+  await page.goto(`/governance/meetings/${s.meetingId}`);
   const punto = page.getByRole("listitem").filter({ has: page.getByText(s.key, { exact: true }) });
   // Correzione a seduta svolta: approvata con condizioni, una voce con la scadenza.
   await punto.getByRole("button", { name: "Correggi la decisione…" }).click();
@@ -149,7 +149,7 @@ test("condizioni: lo sponsor approva con condizioni, chi ha chiesto le trova in 
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
     version: el.element.version,
-    fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
+    fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
   });
   await advance(dm.req, id, "Approvazione");
   await dm.req.dispose();
@@ -172,7 +172,7 @@ test("condizioni: lo sponsor approva con condizioni, chi ha chiesto le trova in 
   // Chi ha chiesto l'approvazione le trova in «Da fare».
   await page.context().clearCookies();
   await login(page, "dm");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   const sezione = page.getByRole("region", { name: /^Condizioni da soddisfare/ });
   const voce = sezione
@@ -188,7 +188,7 @@ test("condizioni: lo sponsor approva con condizioni, chi ha chiesto le trova in 
   await prima.getByRole("button", { name: "Segna come soddisfatta" }).click();
   await expect(page.getByTestId("condizioni-richiesta")).toContainText("1 di 2 soddisfatte");
   await expect(prima).toContainText("soddisfatta da Sara Villa");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   await expect(
     page.getByRole("listitem").filter({ hasText: "Contratto di manutenzione firmato" }).filter({ hasText: key }),
@@ -211,7 +211,7 @@ test("chi approva: gli organi si scelgono uno per uno e un tipo ambiguo è segna
     }
     await route.fulfill({ response: res, json: body });
   });
-  await page.goto("/processi/demand_standard?vista=chi-approva");
+  await page.goto("/processes/demand_standard?vista=chi-approva");
   const politica = page.getByTestId("chi-approva-politica").filter({ hasText: "Fase «Approvazione»" });
   await apriRegolaChiApprova(politica);
   await expect(politica.getByTestId("chi-approva-ambiguo")).toContainText(

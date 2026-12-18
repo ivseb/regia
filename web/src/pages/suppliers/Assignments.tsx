@@ -210,7 +210,7 @@ function InternalRecord({ row, atTest }: { row: WorkRecord; atTest?: boolean }) 
             {row.change}
           </Link>
         ) : (
-          <Link to="/sicurezza/test/$key" params={{ key: row.test }}>
+          <Link to="/security/test/$key" params={{ key: row.test }}>
             {row.test}
           </Link>
         )}

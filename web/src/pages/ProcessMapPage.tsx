@@ -40,12 +40,12 @@ export function ProcessMapPage() {
         actions={
           <>
             {admin && (
-              <Link to="/configurazione/avvio" search={{ tab: "passi" }} className="btn no-underline">
+              <Link to="/settings/setup" search={{ tab: "passi" }} className="btn no-underline">
                 {t("path.inizia")}
               </Link>
             )}
             {canConfig && (
-              <Link to="/processi" className="btn no-underline">
+              <Link to="/processes" className="btn no-underline">
                 {t("map.configura")}
               </Link>
             )}
@@ -76,7 +76,7 @@ export function ProcessMapPage() {
                 <li key={u.key} className="border-b border-hair py-2 text-[13.5px]">
                   {canConfig ? (
                     <Link
-                      to="/processi/$key"
+                      to="/processes/$key"
                       params={{ key: u.key }}
                       className="touch-44 inline-flex items-center text-accent underline"
                     >
@@ -119,7 +119,7 @@ function ProcessMapView({ p, canConfig }: { p: MapProcess; canConfig: boolean })
         </h2>
         {canConfig ? (
           <Link
-            to="/processi/$key"
+            to="/processes/$key"
             params={{ key: p.key }}
             className="touch-44 inline-flex items-center text-[14px] text-accent underline"
             aria-label={t("map.apri", { name: p.name })}
@@ -270,7 +270,7 @@ function ItemView({ it, p, canConfig }: { it: MapItem; p: MapProcess; canConfig:
   if (it.kind === "review") {
     return (
       <Link
-        to="/configurazione/valutazioni"
+        to="/settings/assessments"
         search={{ tab: "tipi" } as never}
         className={`${cls} hover:border-accent`}
         data-testid={id}
@@ -282,7 +282,7 @@ function ItemView({ it, p, canConfig }: { it: MapItem; p: MapProcess; canConfig:
   }
   return (
     <Link
-      to="/processi/$key"
+      to="/processes/$key"
       params={{ key: p.key }}
       search={(it.rule ? { regola: it.rule } : {}) as never}
       className={`${cls} hover:border-accent`}

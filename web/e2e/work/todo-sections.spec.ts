@@ -38,7 +38,7 @@ test("richiesta inviata: il demand manager la prende in carico da Da fare", asyn
   const { id, key } = await newRequest(req, uniq("Archivio delle delibere"));
   await req.dispose();
   await login(page, "dm");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   const sec = page.getByRole("region", { name: /^Richieste da far avanzare/ });
   const card = sec.getByRole("listitem", { name: key, exact: true });
@@ -67,7 +67,7 @@ test("richiesta rimandata: tocca al richiedente, con il motivo, e la rinvia da D
   });
   await dm.req.dispose();
   await login(page, "arch");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   const card = page.getByRole("listitem", { name: key, exact: true });
   await expect(card.getByText("Rimandata a te")).toBeVisible();
@@ -104,7 +104,7 @@ test("SAL da accettare: anche da Da fare, con il collegamento al work package", 
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const { wp, claim } = await supplierClaim(req);
   await login(page, "admin");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await mostraTutteDaFare(page);
   const sec = page.getByRole("region", { name: /^Progetti/ });
   const card = sec.getByRole("listitem", { name: claim, exact: true });
@@ -132,7 +132,7 @@ test.describe("telefono (375 px)", () => {
     const { key } = await newRequest(req, uniq("Registro dei fornitori"));
     await req.dispose();
     await login(page, "dm");
-    await page.goto("/da-fare");
+    await page.goto("/todo");
     await mostraTutteDaFare(page);
     const card = page.getByRole("listitem", { name: key, exact: true });
     await expect(card).toBeVisible();

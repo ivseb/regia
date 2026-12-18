@@ -896,7 +896,7 @@ function RequestDataPanel({ report }: { report: StatusReport }) {
           {d.reviews_late.map((r) => (
             <li key={"r" + r.key} className="border-b border-hair py-1.5">
               <Link
-                to="/valutazioni/$key"
+                to="/assessments/$key"
                 params={{ key: r.key }}
                 className="font-mono text-accent no-underline hover:underline"
               >

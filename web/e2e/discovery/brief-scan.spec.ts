@@ -32,7 +32,7 @@ test("PDF misto, consenso separato, correzione e pulizia", async ({ page }) => {
       },
     });
   });
-  await page.goto("/progetti/nuovo");
+  await page.goto("/projects/new");
   const box = page.getByTestId("brief");
   const btn = (name: string) => box.getByRole("button", { name, exact: true });
   await btn("Apri").click();
@@ -86,7 +86,7 @@ test("Word resta nel browser e solo la figura selezionata passa al lettore", asy
       "word/media/old.emf": Buffer.from("unreadable"),
     }),
   );
-  await page.goto("/progetti/nuovo");
+  await page.goto("/projects/new");
   const box = page.getByTestId("brief");
   const btn = (name: string) => box.getByRole("button", { name, exact: true });
   await btn("Apri").click();

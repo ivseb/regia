@@ -24,7 +24,7 @@ test("profilo: nomina un sostituto, il sostituto è avvisato, la sovrapposizione
     await call(marco.req, "DELETE", `/api/v1/me/delegations/${d.id}`);
 
   await login(page, "dev2");
-  await page.goto("/profilo");
+  await page.goto("/profile");
   const box = page.getByTestId("sostituti");
   await expect(box.getByRole("heading", { name: "Quando sei assente" })).toBeVisible();
   await expect(box).toContainText("Nessun sostituto nominato.");
@@ -79,7 +79,7 @@ test("profilo: nomina un sostituto, il sostituto è avvisato, la sovrapposizione
 test("profilo da telefono: la sezione dei sostituti non scorre di lato", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "dev2");
-  await page.goto("/profilo");
+  await page.goto("/profile");
   await expect(page.getByTestId("sostituti").getByRole("button", { name: "Nomina il sostituto" })).toBeVisible();
   await expectNoHorizontalScroll(page);
 });

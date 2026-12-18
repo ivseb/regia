@@ -180,25 +180,25 @@ export type LaunchTask = {
   state: "open" | "review" | "done";
 };
 export const avvioApi = {
-  tasks: () => call<{ items: LaunchTask[] }>("GET", "/avvio/incarichi"),
-  percorso: () => call<DependencyPath>("GET", "/avvio/percorso"),
-  state: () => call<AvvioState>("GET", "/avvio"),
-  review: (step: StepKey) => call<AvvioState>("POST", `/avvio/passi/${step}/rivisto`),
-  unreview: (step: StepKey) => call<AvvioState>("DELETE", `/avvio/passi/${step}/rivisto`),
-  close: () => call<AvvioState>("POST", "/avvio/chiudi"),
-  reopen: () => call<AvvioState>("DELETE", "/avvio/chiudi"),
-  models: () => call<{ items: ModelRow[] }>("GET", "/avvio/modelli"),
+  tasks: () => call<{ items: LaunchTask[] }>("GET", "/setup/assignments"),
+  percorso: () => call<DependencyPath>("GET", "/setup/path"),
+  state: () => call<AvvioState>("GET", "/setup"),
+  review: (step: StepKey) => call<AvvioState>("POST", `/setup/steps/${step}/reviewed`),
+  unreview: (step: StepKey) => call<AvvioState>("DELETE", `/setup/steps/${step}/reviewed`),
+  close: () => call<AvvioState>("POST", "/setup/close"),
+  reopen: () => call<AvvioState>("DELETE", "/setup/close"),
+  models: () => call<{ items: ModelRow[] }>("GET", "/setup/models"),
   preview: (key: string, params?: ModelParams) =>
-    call<AvvioPreview>("GET", `/avvio/modelli/${encodeURIComponent(key)}${paramsQuery(params)}`),
+    call<AvvioPreview>("GET", `/setup/models/${encodeURIComponent(key)}${paramsQuery(params)}`),
   apply: (key: string, params?: ModelParams) =>
-    call<AvvioPreview>("POST", `/avvio/modelli/${encodeURIComponent(key)}`, params),
-  applied: () => call<Applied>("GET", "/avvio/applicato"),
-  restorePreview: (key: string) => call<RestorePreview>("GET", `/avvio/applicato/processi/${encodeURIComponent(key)}`),
+    call<AvvioPreview>("POST", `/setup/models/${encodeURIComponent(key)}`, params),
+  applied: () => call<Applied>("GET", "/setup/applied"),
+  restorePreview: (key: string) => call<RestorePreview>("GET", `/setup/applied/processes/${encodeURIComponent(key)}`),
   restore: (key: string, fromVersion: number) =>
-    call<Applied>("POST", `/avvio/applicato/processi/${encodeURIComponent(key)}/ripristina`, {
+    call<Applied>("POST", `/setup/applied/processes/${encodeURIComponent(key)}/restore`, {
       from_version: fromVersion,
     }),
-  verify: (key: string) => call<Applied>("POST", `/avvio/applicato/cataloghi/${encodeURIComponent(key)}/verifica`),
+  verify: (key: string) => call<Applied>("POST", `/setup/applied/catalogs/${encodeURIComponent(key)}/verify`),
 };
 
 export const MODEL_KEYS: ModelKey[] = [

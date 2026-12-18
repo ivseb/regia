@@ -63,7 +63,7 @@ export function CampagnePage() {
                 className="flex flex-col gap-2 border border-hair p-3 md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.2fr)] md:items-center md:gap-5"
               >
                 <div className="flex min-w-0 flex-col gap-1">
-                  <Link to="/campagne/$id" params={{ id: c.id }} className="text-[16px] font-semibold break-words">
+                  <Link to="/campaigns/$id" params={{ id: c.id }} className="text-[16px] font-semibold break-words">
                     {c.title}
                   </Link>
                   <span className="text-[12.5px] text-muted">
@@ -121,7 +121,7 @@ function NuovaCampagna({ onDone }: { onDone: () => void }) {
     onSuccess: async (c) => {
       await qc.invalidateQueries({ queryKey: ["campagne"] });
       onDone();
-      navigate({ to: "/campagne/$id", params: { id: c.id } });
+      navigate({ to: "/campaigns/$id", params: { id: c.id } });
     },
   });
   const campi = (fields.data?.items ?? []).map((f) => ({ value: f.key, label: f.name }));

@@ -367,7 +367,7 @@ function MappedRequirements({ c, refKey }: { c: ControlView; refKey: string }) {
             >
               <FrameworkTag k={r.framework} title={r.framework_name} />
               <Link
-                to="/conformita"
+                to="/compliance"
                 search={{ tab: "normative", normativa: r.framework, requisito: r.id }}
                 className="font-mono text-[12px]"
               >
@@ -834,7 +834,7 @@ export function ApplicationCompliance({ appKey }: { appKey: string }) {
       <SectionTitle
         aside={
           <Link
-            to="/conformita"
+            to="/compliance"
             search={{ tab: "applicazioni", perimetro: `application:${appKey}` }}
             className="text-[12.5px]"
           >

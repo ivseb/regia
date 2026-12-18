@@ -41,9 +41,9 @@ test("SSO obbligatorio, ritorno, cambio lingua e accesso di emergenza", async ({
   await page.route("**/auth/oidc/config", (route) =>
     route.fulfill({ json: { name: "SSO Demo", enabled: true, password_login: false } }),
   );
-  await page.goto("/richieste?q=prova&sso_error=denied");
+  await page.goto("/requests?q=prova&sso_error=denied");
   await expect(page.getByRole("alert")).toHaveText("Accesso annullato.");
-  await expect(page).toHaveURL(/\/richieste\?q=prova$/);
+  await expect(page).toHaveURL(/\/requests\?q=prova$/);
   await expect(page.getByRole("link", { name: /SSO Demo/ })).toHaveAttribute(
     "href",
     "/api/v1/auth/oidc/start?next=%2Frichieste%3Fq%3Dprova",
@@ -64,7 +64,7 @@ test("accesso da /login mantiene la destinazione interna e la query", async ({ p
   await page.getByLabel("Email").fill("dm@demo.test");
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Accedi", exact: true }).click();
-  await expect(page).toHaveURL(/\/richieste\?vista=tabella$/);
+  await expect(page).toHaveURL(/\/requests\?vista=tabella$/);
   await expect(page.getByRole("heading", { name: "Richieste", level: 1 })).toBeVisible();
   expect(preferences.length).toBeLessThanOrEqual(1);
 });
@@ -73,9 +73,9 @@ test("sessione esistente senza login, seconda verifica o preferenze ridondanti",
   await login(page, "dm");
   const calls: string[] = [];
   page.on("request", (req) => calls.push(new URL(req.url()).pathname));
-  const profile = page.waitForResponse((response) => response.url().endsWith("/api/v1/me/profilo"));
+  const profile = page.waitForResponse((response) => response.url().endsWith("/api/v1/me/profile"));
   await page.goto("/");
-  await expect(page).toHaveURL(/\/da-fare$/);
+  await expect(page).toHaveURL(/\/todo$/);
   await profile;
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
   expect(calls.filter((path) => path === "/api/v1/me")).toHaveLength(1);

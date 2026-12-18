@@ -4,13 +4,13 @@ import { test, expect } from "@playwright/test";
 import { login } from "../fixtures";
 
 const CASI: [string, RegExp][] = [
-  ["/cabina?periodo=xxx", /\/cabina$/],
-  ["/cabina?unita=xxx", /\/cabina$/],
-  ["/cruscotto?unit=xxx", /\/cruscotto$/],
-  ["/cruscotto?driver=xxx", /\/cruscotto$/],
-  ["/cruscotto?from=xxx", /\/cruscotto$/],
-  ["/tempo?settimana=xxx", /\/tempo$/],
-  ["/tempo?persona=xxx", /\/tempo$/],
+  ["/control-room?periodo=xxx", /\/control-room$/],
+  ["/control-room?unita=xxx", /\/control-room$/],
+  ["/dashboard?unit=xxx", /\/dashboard$/],
+  ["/dashboard?driver=xxx", /\/dashboard$/],
+  ["/dashboard?from=xxx", /\/dashboard$/],
+  ["/time?settimana=xxx", /\/time$/],
+  ["/time?persona=xxx", /\/time$/],
 ];
 
 test("i filtri non validi nell'indirizzo si tolgono e la pagina resta in piedi", async ({ page }) => {

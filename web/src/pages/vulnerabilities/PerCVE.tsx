@@ -182,7 +182,7 @@ function ComeSiChiude({ it, fixes, ops }: { it: Item; fixes: CVEDetail["fixes"];
     if (fx) {
       return (
         <Link
-          to="/devsecops/vulnerabilita"
+          to="/devsecops/vulnerabilities"
           search={{ vista: "correzioni", fx: fx.code }}
           className="block text-[12.5px] text-accent underline"
           data-testid="vai-correzione"
@@ -194,7 +194,7 @@ function ComeSiChiude({ it, fixes, ops }: { it: Item; fixes: CVEDetail["fixes"];
     if (op) {
       return (
         <Link
-          to="/devsecops/vulnerabilita"
+          to="/devsecops/vulnerabilities"
           search={{ vista: "operazioni", op: op.code }}
           className="block text-[12.5px] text-accent underline"
           data-testid="vai-richiesta"
@@ -260,7 +260,7 @@ function ComeSiChiudeLaCVE({ d }: { d: CVEDetail }) {
               data-testid="richiesta-della-cve"
             >
               <Link
-                to="/devsecops/vulnerabilita"
+                to="/devsecops/vulnerabilities"
                 search={{ vista: "operazioni", op: o.code }}
                 className="font-mono font-semibold text-accent underline"
               >
@@ -271,7 +271,7 @@ function ComeSiChiudeLaCVE({ d }: { d: CVEDetail }) {
               <span className="text-muted">{ago(o.updated_at)}</span>
               {o.fix_code && (
                 <Link
-                  to="/devsecops/vulnerabilita"
+                  to="/devsecops/vulnerabilities"
                   search={{ vista: "correzioni", fx: o.fix_code }}
                   className="font-mono font-semibold text-accent underline"
                 >

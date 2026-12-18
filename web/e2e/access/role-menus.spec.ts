@@ -12,7 +12,7 @@ test("il revisore trova Richieste, Portafoglio, Progetti e Finanza, in sola lett
   expect(me.active_tenant.menu_profile).toBe("auditor");
   expect(me.active_tenant.permissions).toContain("finance.read");
   expect(me.active_tenant.permissions).not.toContain("finance.write");
-  await page.goto("/conformita");
+  await page.goto("/compliance");
   const nav = page.getByRole("navigation", { name: NAV });
   for (const name of ["Richieste", "Portafoglio", "Progetti", "Finanza", "Rischi e conformità", "Registro di audit"]) {
     await expect(nav.getByRole("link", { name, exact: true }), name).toBeVisible();
@@ -23,7 +23,7 @@ test("il revisore trova Richieste, Portafoglio, Progetti e Finanza, in sola lett
 
   // «Finanza» si apre: prima rispondeva «riservata a chi ha il ruolo Finanza».
   await nav.getByRole("link", { name: "Finanza", exact: true }).click();
-  await expect(page).toHaveURL(/\/finanza/);
+  await expect(page).toHaveURL(/\/finance/);
   await expect(page.getByText(/riservata a chi ha il ruolo Finanza/)).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
   mkdirSync(SHOTS, { recursive: true });
@@ -31,11 +31,11 @@ test("il revisore trova Richieste, Portafoglio, Progetti e Finanza, in sola lett
 
   // Richieste e Progetti si leggono, senza pulsanti per scrivere.
   await nav.getByRole("link", { name: "Richieste", exact: true }).click();
-  await expect(page).toHaveURL(/\/richieste/);
+  await expect(page).toHaveURL(/\/requests/);
   await expect(page.getByRole("link", { name: /Nuova richiesta/ })).toHaveCount(0);
   await page.screenshot({ path: `${SHOTS}/revisore-richieste-1400.png`, fullPage: true });
   await nav.getByRole("link", { name: "Progetti", exact: true }).click();
-  await expect(page).toHaveURL(/\/progetti/);
+  await expect(page).toHaveURL(/\/projects/);
   await expect(page.getByRole("link", { name: /Nuovo progetto/ })).toHaveCount(0);
   await page.screenshot({ path: `${SHOTS}/revisore-progetti-1400.png`, fullPage: true });
 
@@ -46,7 +46,7 @@ test("il revisore trova Richieste, Portafoglio, Progetti e Finanza, in sola lett
 
   // Telefono: il menu non esce dallo schermo.
   await page.setViewportSize({ width: 375, height: 800 });
-  await page.goto("/finanza");
+  await page.goto("/finance");
   await expect(page.getByRole("heading", { level: 1, name: "Finanza" })).toBeVisible();
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: `${SHOTS}/revisore-finanza-375.png`, fullPage: true });
@@ -54,7 +54,7 @@ test("il revisore trova Richieste, Portafoglio, Progetti e Finanza, in sola lett
 
 test("l'amministratore vede sempre «Organi e sedute», anche senza sedere in un organo", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/cabina");
+  await page.goto("/control-room");
   const nav = page.getByRole("navigation", { name: NAV });
   await expect(nav.getByRole("link", { name: "Organi e sedute", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Portafoglio", exact: true })).toBeVisible();

@@ -13,8 +13,8 @@ func TestAvvioGuida(t *testing.T) {
 	a := newAdminEnv(t)
 	ownerUser := a.createMember("responsabile", "editor")
 	other := a.createMember("collega", "editor")
-	const guide = "/api/v1/avvio/guida"
-	const tasks = "/api/v1/avvio/incarichi"
+	const guide = "/api/v1/setup/guida"
+	const tasks = "/api/v1/setup/assignments"
 	ownerUser.do("GET", guide, nil, 403)
 	draft := a.admin.do("GET", guide, nil, 200)
 	if draft["revision"] != float64(0) {
@@ -88,8 +88,8 @@ func TestAvvioIstanzaGiaConfigurata(t *testing.T) {
 
 func TestAvvioCollaudo(t *testing.T) {
 	a := newAdminEnv(t)
-	const guide = "/api/v1/avvio/guida"
-	const run = "/api/v1/avvio/collaudo"
+	const guide = "/api/v1/setup/guida"
+	const run = "/api/v1/setup/test-run"
 	a.admin.do("PUT", guide, map[string]any{"revision": 0, "plan": a.admin.do("GET", guide, nil, 200)["plan"]}, 200)
 	req := map[string]any{"revision": 1}
 	if a.admin.do("POST", run, req, 200)["ready"] != false {
@@ -140,13 +140,13 @@ func TestAvvioCollaudo(t *testing.T) {
 
 func TestAvvioTuttiIModuli(t *testing.T) {
 	a := newAdminEnv(t)
-	const guide = "/api/v1/avvio/guida"
+	const guide = "/api/v1/setup/guida"
 	plan := a.admin.do("GET", guide, nil, 200)["plan"].(map[string]any)
 	a.admin.do("PUT", "/api/v1/tenant/modules", map[string]any{"modules": map[string]bool{"discovery": true}}, 200)
 	plan["modules"] = []string{"discovery", "demand", "projects", "work", "knowledge", "architecture", "grc", "devsecops", "testing", "continuity"}
 	plan["access"] = "scim"
 	a.admin.do("PUT", guide, map[string]any{"revision": 0, "plan": plan}, 200)
-	out := a.admin.do("POST", "/api/v1/avvio/collaudo", map[string]any{"revision": 1}, 200)
+	out := a.admin.do("POST", "/api/v1/setup/test-run", map[string]any{"revision": 1}, 200)
 	if out["ready"] != false {
 		t.Fatal("mancano le responsabilità")
 	}
@@ -165,7 +165,7 @@ func TestAvvioIncaricoGruppo(t *testing.T) {
 	a := newAdminEnv(t)
 	colleague := a.createMember("gruppo", "editor")
 	group := a.groupID("PMO")
-	const tasks = "/api/v1/avvio/incarichi"
+	const tasks = "/api/v1/setup/assignments"
 	owner := a.admin.do("POST", "/api/v1/config-owners", map[string]any{"group_id": group, "area": "approvals"}, 201)["id"].(string)
 	a.admin.do("POST", tasks, map[string]any{"owner": owner, "state": "open"}, 200)
 	base := "/api/v1/admin/groups/" + group + "/members"

@@ -112,7 +112,7 @@ test.describe("Regressione per rischio", () => {
 
   test("senza AI Regia propone i casi con i motivi e si aggiungono al ciclo", async ({ page }) => {
     await login(page, "admin", TENANT);
-    await page.goto(`/test/cicli/${CYCLE}`);
+    await page.goto(`/test/cycles/${CYCLE}`);
     const box = page.getByTestId("regressione");
     await expect(box.getByText(/Regia cerca i casi legati/)).toBeVisible();
     await box.getByRole("button", { name: "Proponi la regressione" }).click();
@@ -145,7 +145,7 @@ test.describe("Regressione per rischio", () => {
     await setAI(req, true);
     await req.dispose();
     await login(page, "admin", TENANT);
-    await page.goto(`/test/cicli/${CYCLE}`);
+    await page.goto(`/test/cycles/${CYCLE}`);
     const box = page.getByTestId("regressione");
     await box.getByRole("button", { name: "Ricalcola" }).click();
     const items = box.getByTestId("proposta-regressione");
@@ -156,7 +156,7 @@ test.describe("Regressione per rischio", () => {
     await box.getByRole("button", { name: "Scarta", exact: true }).click();
     await expect(box.getByText("1 proposte scartate.")).toBeVisible();
 
-    await page.goto("/configurazione/ai/consumo");
+    await page.goto("/settings/ai/usage");
     const row = page.getByTestId("resa-proposte").locator('tr[data-feature="regressione"]');
     await expect(row).toContainText("Regressione per rischio");
     await expect(row.locator("td").nth(1)).toHaveText("1"); // create
@@ -166,7 +166,7 @@ test.describe("Regressione per rischio", () => {
   test("a 375 px la proposta non scorre in orizzontale e passa axe", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await login(page, "admin", TENANT);
-    await page.goto(`/test/cicli/${CYCLE}`);
+    await page.goto(`/test/cycles/${CYCLE}`);
     const box = page.getByTestId("regressione");
     await box.getByRole("button", { name: /Proponi la regressione|Ricalcola/ }).click();
     await expect(box.getByText(/casi proposti|Nessun caso da proporre/).first()).toBeVisible();

@@ -1,7 +1,7 @@
 // Ricerca della Configurazione nei contenuti (usabilità A11): oltre a titolo, descrizione e sinonimi delle
 // pagine (configIndex.ts), si cercano le cose che stanno dentro: regole di «Chi approva», fasi dei modelli di
 // piano, campi, organi, valutazioni, documenti del piano, gate di rilascio. L'elenco arriva dal server già
-// ristretto a ciò che la persona può leggere (GET /configurazione/contenuti); il filtro per parole sta qui
+// ristretto a ciò che la persona può leggere (GET /settings/contents); il filtro per parole sta qui
 // perché conosce anche i nomi tradotti («cancello» trova «Cancelli di fase dei progetti»).
 import type { Contenuto, ContenutoKind } from "../configProjectApi";
 import { lookup, tr, type Key } from "../i18n/core";

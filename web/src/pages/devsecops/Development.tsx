@@ -1,5 +1,5 @@
 import { useFilteredPages, usePages } from "../../components/Pages";
-// DevSecOps, «Sviluppo» (/devsecops/sviluppo): una riga per ogni ramo o pull request attiva, con la
+// DevSecOps, «Sviluppo» (/devsecops/development): una riga per ogni ramo o pull request attiva, con la
 // pipeline e il confronto delle vulnerabilità con la destinazione (internal/modules/devsecops/development.go).
 // L'altra vista sono gli aggiornamenti proposti dai robot e le immagini da ricostruire. Si seguono i rami,
 // non le persone: l'autore non c'è.
@@ -562,7 +562,7 @@ export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onS
                 tr("panels.svi.vuoto_filtri")
               ) : (
                 <>
-                  {tr("panels.svi.vuoto")} <Link to="/configurazione/collegamenti">{tr("panels.come_si_collega")}</Link>
+                  {tr("panels.svi.vuoto")} <Link to="/settings/links">{tr("panels.come_si_collega")}</Link>
                 </>
               )}
             </p>
@@ -604,7 +604,7 @@ export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onS
                     .map((a) => a.title || a.ref)
                     .join(", ")}
                   {d.silent.length > 12 && ` ${tr("panels.e_altri", { count: d.silent.length - 12 })}`}.{" "}
-                  <Link to="/configurazione/collegamenti">{tr("panels.come_si_collega")}</Link>
+                  <Link to="/settings/links">{tr("panels.come_si_collega")}</Link>
                 </p>
               )}
             </div>
@@ -619,7 +619,7 @@ export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onS
             <li>{tr("panels.svi.regole.3", { days: d.days })}</li>
           </ul>
           <p className="m-0 text-[14px]">
-            <Link to="/configurazione/devsecops">{tr("panels.svi.regole.dove")}</Link>
+            <Link to="/settings/devsecops">{tr("panels.svi.regole.dove")}</Link>
           </p>
         </Dialog>
       )}

@@ -177,7 +177,7 @@ export function GateDelRilascio({
                 </Link>
                 {canConfigure && (
                   <Link
-                    to="/configurazione/gate"
+                    to="/settings/gate"
                     className="touch-44 max-md:inline-flex max-md:items-center"
                     data-testid="gate-apri-regola"
                   >

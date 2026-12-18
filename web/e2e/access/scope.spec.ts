@@ -23,7 +23,7 @@ test("dal lavoro alla versione e al consolidamento", async ({ page, playwright, 
   await page.getByRole("button", { name: "Modifica perimetro", exact: true }).click();
   await page.getByRole("button", { name: "Consolida perimetro", exact: true }).click();
   await expect(page.getByText(/Consolidato/).first()).toBeVisible();
-  await page.goto("/rilasci");
+  await page.goto("/releases");
   await page.getByRole("link", { name: "Pianificazione", exact: true }).click();
   await expect(page).toHaveURL(/vista=pianificazione/);
   await page.getByRole("searchbox", { name: "Cerca versione, nome o applicazione" }).fill(version);

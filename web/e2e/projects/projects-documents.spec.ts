@@ -57,8 +57,8 @@ test("scheda Documenti: stato vuoto, scheda di progetto dal modello, la pagina c
     await scegli(form.getByRole("combobox", { name: "Spazio di documentazione" }), spazio.name);
     await form.getByRole("button", { name: "Crea la scheda" }).click();
   }
-  await expect(page).toHaveURL(/\/documenti\//);
-  const key = page.url().split("/documenti/")[1].split("?")[0];
+  await expect(page).toHaveURL(/\/documents\//);
+  const key = page.url().split("/documents/")[1].split("?")[0];
   const doc = await call<{ page: { title: string; body: string; template_key: string }; links: { key: string }[] }>(
     req,
     "GET",

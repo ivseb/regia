@@ -64,7 +64,7 @@ Può revocare chi si assenta o chi amministra. Con la rotta `/members/{id}/…` 
 - `named_by`: chi amministra ti ha nominato sostituto di qualcuno (payload `actor`);
 - `revoked`.
 
-Nel payload le date sono AAAA-MM-GG: le scrivono `describeDelegation` (email) e `Notifications.tsx` (`dayText`). La notifica apre `/profilo#sostituti`. Il tipo si può silenziare nelle preferenze («Sostituzioni»).
+Nel payload le date sono AAAA-MM-GG: le scrivono `describeDelegation` (email) e `Notifications.tsx` (`dayText`). La notifica apre `/profile#sostituti`. Il tipo si può silenziare nelle preferenze («Sostituzioni»).
 
 ## API
 

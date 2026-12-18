@@ -72,7 +72,7 @@ export function AiUsage() {
         path={t("ai.usage.path")}
         title={t("ai.usage.title")}
         actions={
-          <Link to="/configurazione/ai" className="btn">
+          <Link to="/settings/ai" className="btn">
             {t("ai.usage.settingsLink")}
           </Link>
         }

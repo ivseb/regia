@@ -14,9 +14,8 @@ export function SetupStrip({ me }: { me: Me }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   // Il riquadro sta solo dove si configura (Configurazione, tranne «Inizia da qui» stessa): in «Da fare» è tra le
   // cose «Da sapere», nelle altre pagine il lavoro viene prima e la guida si apre da Configurazione.
-  const dove =
-    path === "/configurazione" || (path.startsWith("/configurazione/") && !path.startsWith("/configurazione/avvio"));
-  if (!admin && (path === "/" || path === "/da-fare") && me.active_tenant?.config?.length) return <TaskHint me={me} />;
+  const dove = path === "/settings" || (path.startsWith("/settings/") && !path.startsWith("/settings/setup"));
+  if (!admin && (path === "/" || path === "/todo") && me.active_tenant?.config?.length) return <TaskHint me={me} />;
   if (!admin || !dove) return null;
   return <Strip me={me} />;
 }
@@ -69,7 +68,7 @@ function TaskHint({ me }: { me: Me }) {
   if (!count) return null;
   return (
     <Link
-      to="/configurazione"
+      to="/settings"
       className="inline-flex min-h-11 items-center gap-2 px-4 font-semibold text-accent underline md:px-7"
     >
       {t("setupGuide.myTasks")} ({count})
@@ -90,13 +89,13 @@ function Strip({ me }: { me: Me }) {
     >
       <span className="text-[13px]">{t("settings.avvio.striscia.testo", { done: s.done, total: s.total })}</span>
       <Link
-        to="/configurazione/avvio"
+        to="/settings/setup"
         className="touch-44 inline-flex items-center text-[13px] font-semibold text-accent underline"
       >
         {t("settings.avvio.striscia.apri")}
       </Link>
       <Link
-        to="/configurazione/avvio"
+        to="/settings/setup"
         search={{ tab: "guida" }}
         className="touch-44 inline-flex items-center text-[13px] text-accent underline"
       >

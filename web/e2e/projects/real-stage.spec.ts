@@ -123,7 +123,7 @@ test("cancello in approvazione: da quando, chi decide, e l'elenco dei progetti l
   await expect(riga.getByTestId("cancello-attesa")).toContainText("In attesa da oggi");
   await expect(page.getByTestId("fase-progetto")).toContainText("cancello in approvazione");
 
-  await page.goto("/progetti");
+  await page.goto("/projects");
   const elenco = page.getByRole("row").filter({ hasText: p.key });
   await expect(elenco.getByTestId("cancelli-in-attesa")).toContainText("1 cancello in attesa da oggi");
   await req.dispose();

@@ -23,21 +23,21 @@ import (
 
 // Ambiente di prova e promuovi (migrazione 0065, docs/sviluppo/ambiente-prova.md).
 //
-//	GET  /api/v1/prova               stato: nessuna prova, principale con la sua prova, oppure «sono nella prova»
-//	POST /api/v1/prova               crea la prova collegata (dal principale), con o senza campione di elementi
-//	POST /api/v1/prova/ricrea        riallinea la prova dal principale (dall'uno o dall'altra)
-//	GET  /api/v1/prova/differenze    cosa cambia per oggetto: aggiunto, modificato, tolto
-//	POST /api/v1/prova/promuovi      applica nel principale gli oggetti scelti, in una transazione
-//	GET  /api/v1/prova/promozioni    storico delle promozioni
+//	GET  /api/v1/sandbox               stato: nessuna prova, principale con la sua prova, oppure «sono nella prova»
+//	POST /api/v1/sandbox               crea la prova collegata (dal principale), con o senza campione di elementi
+//	POST /api/v1/sandbox/recreate        riallinea la prova dal principale (dall'uno o dall'altra)
+//	GET  /api/v1/sandbox/diff    cosa cambia per oggetto: aggiunto, modificato, tolto
+//	POST /api/v1/sandbox/promote      applica nel principale gli oggetti scelti, in una transazione
+//	GET  /api/v1/sandbox/promotions    storico delle promozioni
 //
 // Creare, ricreare, confrontare e promuovere richiedono tenant.admin su entrambi i tenant.
 func (s *Server) provaRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/prova", inTenant(s.provaState))
-	mux.HandleFunc("POST /api/v1/prova", can(rbac.TenantAdmin, s.provaCreate))
-	mux.HandleFunc("POST /api/v1/prova/ricrea", can(rbac.TenantAdmin, s.provaRecreate))
-	mux.HandleFunc("GET /api/v1/prova/differenze", can(rbac.TenantAdmin, s.provaDiff))
-	mux.HandleFunc("POST /api/v1/prova/promuovi", can(rbac.TenantAdmin, s.provaPromote))
-	mux.HandleFunc("GET /api/v1/prova/promozioni", can(rbac.TenantAdmin, s.provaHistory))
+	mux.HandleFunc("GET /api/v1/sandbox", inTenant(s.provaState))
+	mux.HandleFunc("POST /api/v1/sandbox", can(rbac.TenantAdmin, s.provaCreate))
+	mux.HandleFunc("POST /api/v1/sandbox/recreate", can(rbac.TenantAdmin, s.provaRecreate))
+	mux.HandleFunc("GET /api/v1/sandbox/diff", can(rbac.TenantAdmin, s.provaDiff))
+	mux.HandleFunc("POST /api/v1/sandbox/promote", can(rbac.TenantAdmin, s.provaPromote))
+	mux.HandleFunc("GET /api/v1/sandbox/promotions", can(rbac.TenantAdmin, s.provaHistory))
 }
 
 var (

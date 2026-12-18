@@ -177,7 +177,7 @@ func (s *Service) gateItems(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 		if err != nil {
 			return nil, err
 		}
-		it := engine.GateItem{Key: r.Key, Title: r.TypeName, Link: "/valutazioni/" + r.Key}
+		it := engine.GateItem{Key: r.Key, Title: r.TypeName, Link: "/assessments/" + r.Key}
 		if d, err := s.disputeOf(ctx, tx, r); err != nil {
 			return nil, err
 		} else if r.Stage == StageConcluded && d != nil && d.Open && !(negative && deref(r.OutcomePolarity) == "negative") {

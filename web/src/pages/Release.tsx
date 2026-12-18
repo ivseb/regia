@@ -1,6 +1,6 @@
 import { ArtifactEvidence } from "./devsecops/ArtifactEvidence";
 import { ItemProof, ScopeSummary } from "./Scope";
-// Pagina di un rilascio (/rilasci/$id): gli elementi che contiene, cioè i commit dello stesso
+// Pagina di un rilascio (/releases/$id): gli elementi che contiene, cioè i commit dello stesso
 // servizio fra il rilascio precedente nello stesso ambiente e questo, e le note di rilascio
 // generate, raggruppate in novità, correzioni e altro. Le note si copiano o si scaricano in
 // Markdown; con l'AI accesa (funzione Bozze) «Riscrivi per il business» propone un testo da
@@ -88,7 +88,7 @@ export function ReleasePage({ id }: { id: string }) {
         title={planned ? t("releases.manage.titolo_pianificato", { nome: title }) : title}
       />
       <div className="flex max-w-4xl flex-col gap-8 px-4 pb-10 md:px-7">
-        <Link to="/rilasci" className="self-start text-[12.5px]" data-testid="tutti-i-rilasci">
+        <Link to="/releases" className="self-start text-[12.5px]" data-testid="tutti-i-rilasci">
           {t("releases.manage.tutti")}
         </Link>
         {q.isPending && <Loading className="m-0 text-muted" />}
@@ -106,7 +106,7 @@ function ChangeLine({ d }: { d: ReleaseDetail }) {
   const t = useT();
   const r = d.release;
   const me = useMe();
-  if (!r.change || !pathOn(me.data, "/change/calendario")) return null;
+  if (!r.change || !pathOn(me.data, "/change/calendar")) return null;
   return (
     <>
       <p className="m-0 text-[13px]">
@@ -132,11 +132,7 @@ function ChangeLine({ d }: { d: ReleaseDetail }) {
           </>
         )}
         {" · "}
-        <Link
-          to="/change/$numero/certificazione"
-          params={{ numero: r.change.number }}
-          data-testid="link-certificazione"
-        >
+        <Link to="/change/$number/certification" params={{ number: r.change.number }} data-testid="link-certificazione">
           {t("releases.certificazione")}
         </Link>
       </p>
@@ -225,7 +221,7 @@ function PlanBody({ d, id }: { d: ReleaseDetail; id: string }) {
       </p>
       {p.asset && (
         <p className="m-0 text-[13.5px]">
-          <Link to="/rilasci" search={{ rilascio: p.change?.id }}>
+          <Link to="/releases" search={{ rilascio: p.change?.id }}>
             {t("panels.ril.parte_di", { asset: p.asset.title })}
           </Link>
         </p>
@@ -519,7 +515,7 @@ function VersionSecurity({ d }: { d: ReleaseDetail }) {
       <SectionTitle
         aside={
           <Link
-            to="/devsecops/vulnerabilita"
+            to="/devsecops/vulnerabilities"
             search={{ vista: "elenco", q: s.service }}
             className="text-[12.5px]"
             data-testid="sicurezza-versione-link"
@@ -636,7 +632,7 @@ function Arrived({ d }: { d: ReleaseDetail }) {
               </span>
             )}
             {a.release_id && a.release_id !== d.release.id && (
-              <Link to="/rilasci/$id" params={{ id: a.release_id }} className="text-[12.5px]">
+              <Link to="/releases/$id" params={{ id: a.release_id }} className="text-[12.5px]">
                 {tr("release.sicurezza.arrivata.rilascio")}
               </Link>
             )}

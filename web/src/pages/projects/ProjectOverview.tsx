@@ -495,7 +495,7 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
             {b?.pending_cents ? t("budgetCheck.warningState.inviato") : t("budgetCheck.project")}
           </span>
           <Link
-            to="/finanza"
+            to="/finance"
             search={{ tab: "budget", richiesta: refKey }}
             className="text-[12.5px] font-semibold text-accent underline"
           >
@@ -787,7 +787,7 @@ function BudgetBlock({ data, refKey }: { data: Overview; refKey: string }) {
         aside={
           finance ? (
             <Link
-              to="/finanza"
+              to="/finance"
               search={{ richiesta: sources[0] ?? refKey }}
               className="text-[12px] text-accent underline"
             >

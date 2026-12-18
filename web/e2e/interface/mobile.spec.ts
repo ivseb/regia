@@ -7,13 +7,13 @@ import { reteFerma } from "../fixtures";
 test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
 
 const pages: { who: string; path: string; ready: RegExp }[] = [
-  { who: "dm", path: "/richieste", ready: /^Richieste$/ },
+  { who: "dm", path: "/requests", ready: /^Richieste$/ },
   { who: "dm", path: "/e/DEM-3", ready: /Portale clienti B2B/ },
-  { who: "pmo", path: "/cruscotto", ready: /Cruscotto di portafoglio/ },
-  { who: "pmo", path: "/cabina", ready: /Portafoglio/ },
+  { who: "pmo", path: "/dashboard", ready: /Cruscotto di portafoglio/ },
+  { who: "pmo", path: "/control-room", ready: /Portafoglio/ },
   { who: "lead", path: "/delivery/board?spazio=WEB", ready: /Board · Web/ },
-  { who: "dm", path: "/richieste/DEM-3/piano", ready: /Portale clienti B2B|Piano/ },
-  { who: "richiedente", path: "/portale", ready: /^Ciao / },
+  { who: "dm", path: "/requests/DEM-3/plan", ready: /Portale clienti B2B|Piano/ },
+  { who: "richiedente", path: "/portal", ready: /^Ciao / },
 ];
 
 for (const p of pages) {

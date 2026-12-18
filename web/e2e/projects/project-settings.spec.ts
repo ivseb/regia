@@ -7,7 +7,7 @@ import { expectNoHorizontalScroll, login, scegli } from "../fixtures";
 
 test("Progetto: un quadro in sola lettura con «Modifica» verso le pagine di oggi", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/configurazione/progetto");
+  await page.goto("/settings/project");
   await expect(page.getByRole("heading", { level: 1, name: "Progetto" })).toBeVisible();
   await expect(page.getByTestId("config-progetto-intro")).toContainText("Qui si legge soltanto");
 
@@ -15,7 +15,7 @@ test("Progetto: un quadro in sola lettura con «Modifica» verso le pagine di og
   const fasi = page.getByTestId("progetto-fasi");
   await expect(fasi.getByTestId("progetto-modello-predefinito")).toContainText("Un progetto nuovo parte dal modello");
   await expect(fasi.getByText("con cancello").first()).toBeAttached();
-  await expect(fasi.getByTestId("progetto-fasi-modifica")).toHaveAttribute("href", "/configurazione/modelli-di-piano");
+  await expect(fasi.getByTestId("progetto-fasi-modifica")).toHaveAttribute("href", "/settings/plan-templates");
 
   // Chi approva: il cancello di fase con i suoi passi e il collegamento alla regola.
   const approva = page.getByTestId("progetto-approva");
@@ -23,25 +23,19 @@ test("Progetto: un quadro in sola lettura con «Modifica» verso le pagine di og
   await expect(approva.getByTestId("progetto-iter-project_gate")).toContainText("Passo 1");
   await expect(approva.getByTestId("progetto-approva-modifica")).toHaveAttribute(
     "href",
-    /\/configurazione\/chi-approva#chi-approva-/,
+    /\/settings\/who-approves#chi-approva-/,
   );
 
   // Gli altri blocchi ci sono, ognuno con la sua pagina.
-  await expect(page.getByTestId("progetto-documenti-modifica")).toHaveAttribute(
-    "href",
-    "/configurazione/piano-documentale",
-  );
-  await expect(page.getByTestId("progetto-valutazioni-modifica")).toHaveAttribute(
-    "href",
-    "/configurazione/valutazioni",
-  );
+  await expect(page.getByTestId("progetto-documenti-modifica")).toHaveAttribute("href", "/settings/document-plan");
+  await expect(page.getByTestId("progetto-valutazioni-modifica")).toHaveAttribute("href", "/settings/assessments");
   await expect(page.getByTestId("progetto-organi-modifica")).toHaveAttribute("href", "/governance");
-  await expect(page.getByTestId("progetto-report-modifica")).toHaveAttribute("href", "/configurazione/avanzamento");
+  await expect(page.getByTestId("progetto-report-modifica")).toHaveAttribute("href", "/settings/progress");
   await expect(page.getByTestId("progetto-report-dati")).toContainText("Periodicità");
 
   // «Modifica» porta davvero alla regola, nel punto giusto.
   await approva.getByTestId("progetto-approva-modifica").click();
-  await expect(page).toHaveURL(/\/configurazione\/chi-approva#chi-approva-/);
+  await expect(page).toHaveURL(/\/settings\/who-approves#chi-approva-/);
   await expect(page.getByTestId("chi-approva-politica").first()).toBeVisible();
   // La regola dell'ancora si apre da sola; le altre restano righe chiuse.
   const regola = page.locator(new URL(page.url()).hash);
@@ -50,7 +44,7 @@ test("Progetto: un quadro in sola lettura con «Modifica» verso le pagine di og
 
   // Sul telefono la pagina non scorre di lato.
   await page.setViewportSize({ width: 375, height: 800 });
-  await page.goto("/configurazione/progetto");
+  await page.goto("/settings/project");
   await expect(page.getByTestId("progetto-fasi")).toBeVisible();
   await expectNoHorizontalScroll(page);
 });
@@ -59,20 +53,20 @@ test("Configurazione: «Capire come funziona un progetto qui» e la voce dell'in
   page,
 }) => {
   await login(page, "admin");
-  await page.goto("/configurazione");
+  await page.goto("/settings");
   // «Altre N domande» c'è solo con più di sei domande: prima si aspetta che la sezione ci sia.
   await expect(page.getByRole("region", { name: "Cosa vuoi fare?" })).toBeVisible();
   if (await page.getByTestId("cosa-fare-altre").isVisible()) await page.getByTestId("cosa-fare-altre").click();
   await page.getByTestId("domanda-progetto").getByRole("link").click();
-  await expect(page).toHaveURL(/\/configurazione\/progetto$/);
-  await page.goto("/configurazione");
+  await expect(page).toHaveURL(/\/settings\/project$/);
+  await page.goto("/settings");
   await page.getByRole("searchbox", { name: /Cerca/ }).fill("come funziona un progetto");
   await expect(page.getByRole("link", { name: /^Apri Progetto/ })).toBeVisible();
 });
 
 test("Ricerca nei contenuti: «cancello» trova la regola dei cancelli di fase", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/configurazione");
+  await page.goto("/settings");
   await page.getByRole("searchbox", { name: /Cerca/ }).fill("cancello");
   const hit = page
     .getByTestId("config-contenuti")
@@ -81,13 +75,13 @@ test("Ricerca nei contenuti: «cancello» trova la regola dei cancelli di fase",
     .first();
   await expect(hit).toContainText("Cancelli di fase dei progetti");
   await hit.getByRole("link").click();
-  await expect(page).toHaveURL(/\/configurazione\/chi-approva#chi-approva-/);
+  await expect(page).toHaveURL(/\/settings\/who-approves#chi-approva-/);
   await expect(page.getByTestId("chi-approva-politica").first()).toBeVisible();
 });
 
 test("Ricerca nei contenuti: chi non può modificare legge a chi chiedere", async ({ page }) => {
   await login(page, "dev");
-  await page.goto("/configurazione");
+  await page.goto("/settings");
   await page.getByRole("searchbox", { name: /Cerca/ }).fill("cancello");
   const hit = page
     .getByTestId("config-contenuti")
@@ -101,9 +95,9 @@ test("Ricerca nei contenuti: chi non può modificare legge a chi chiedere", asyn
 
 test("Chi approva distingue e riordina le fasi senza cambiare la regola generale", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/configurazione/progetto");
+  await page.goto("/settings/project");
   await page.getByTestId("progetto-approva-modifica").click();
-  await expect(page).toHaveURL(/chi-approva#chi-approva-/);
+  await expect(page).toHaveURL(/who-approves#chi-approva-/);
   const policy = page.locator(new URL(page.url()).hash);
   await policy.getByRole("button", { name: "Modifica", exact: true }).click();
   const phases = policy.getByTestId("gate-policy").getByRole("combobox");

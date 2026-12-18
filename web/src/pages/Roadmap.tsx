@@ -71,10 +71,15 @@ export function Roadmap() {
         aria-label={t("work.roadmap.view")}
         className="flex gap-6 border-b border-hair px-4 md:px-7 pt-1"
       >
-        <Link to="/richieste" role="tab" aria-selected="false" className="pb-2.5 text-muted no-underline hover:text-fg">
+        <Link to="/requests" role="tab" aria-selected="false" className="pb-2.5 text-muted no-underline hover:text-fg">
           {t("work.roadmap.tabList")}
         </Link>
-        <Link to="/cabina" role="tab" aria-selected="false" className="pb-2.5 text-muted no-underline hover:text-fg">
+        <Link
+          to="/control-room"
+          role="tab"
+          aria-selected="false"
+          className="pb-2.5 text-muted no-underline hover:text-fg"
+        >
           {t("shell.menu.portfolio")}
         </Link>
         <span role="tab" aria-selected="true" className="border-b-2 border-fg pb-2.5 font-semibold">
@@ -196,7 +201,7 @@ export function RoadmapChart({
     if (!d) return;
     if (!d.moved || delta === 0) {
       setDrag(null);
-      if (!d.moved) nav({ to: "/richieste/$key/piano", params: { key: r.key } });
+      if (!d.moved) nav({ to: "/requests/$key/plan", params: { key: r.key } });
       return;
     }
     const sp = span(r)!;
@@ -224,7 +229,7 @@ export function RoadmapChart({
                     </span>
                   )}
                   <Link
-                    to="/richieste/$key/piano"
+                    to="/requests/$key/plan"
                     params={{ key: r.key }}
                     title={r.title}
                     className={`font-medium text-fg no-underline hover:underline ${narrow ? "line-clamp-2 text-[11.5px] leading-[1.15]" : "truncate text-[12.5px]"}`}
@@ -299,7 +304,7 @@ export function RoadmapChart({
                           setDrag(null);
                         }}
                         onKeyDown={(e) => {
-                          if (e.key === "Enter") nav({ to: "/richieste/$key/piano", params: { key: r.key } });
+                          if (e.key === "Enter") nav({ to: "/requests/$key/plan", params: { key: r.key } });
                         }}
                         className={`absolute top-[11px] z-[15] flex h-[22px] cursor-grab overflow-hidden select-none ${drag?.key === r.key ? "shadow-[0_0_0_2px_var(--accent)]" : ""} ${late ? "outline-2 outline-danger" : ""} ${cutAfter != null && i >= cutAfter ? "opacity-45" : ""}`}
                         style={{
@@ -371,7 +376,7 @@ function RoadmapMonths({
                 className={`flex min-h-[44px] items-center gap-3 border-b border-hair/60 py-1.5 ${out ? "text-muted" : ""}`}
               >
                 <Link
-                  to="/richieste/$key/piano"
+                  to="/requests/$key/plan"
                   params={{ key: r.key }}
                   className="min-w-0 flex-1 py-1 text-[13px] break-words font-medium text-fg no-underline hover:underline"
                 >

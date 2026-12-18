@@ -6,18 +6,18 @@ import { apriChiSei, expectNoHorizontalScroll, login } from "../fixtures";
 
 test("il demand manager si riconosce dal gruppo e parte dalle richieste", async ({ page }) => {
   await login(page, "dm");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   const box = await apriChiSei(page);
   await expect(box.getByRole("heading", { level: 2 })).toHaveText(/^Per Regia sei: Demand manager/);
   const row = box.locator('[data-profile="demand_manager"]');
   await expect(row).toContainText("prepara la decisione");
   await row.getByRole("link", { name: "Apri le richieste" }).click();
-  await expect(page).toHaveURL(/\/richieste$/);
+  await expect(page).toHaveURL(/\/requests$/);
 });
 
 test("ogni persona vede i propri profili", async ({ page }) => {
   await login(page, "lead");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await apriChiSei(page);
   await expect(page.getByTestId("chi-sei").getByRole("heading", { level: 2 })).toHaveText(
     "Per Regia sei: Project manager e Team Web",
@@ -29,13 +29,13 @@ test("ogni persona vede i propri profili", async ({ page }) => {
 
   await page.context().clearCookies();
   await login(page, "sponsor");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await apriChiSei(page);
   await expect(page.getByTestId("chi-sei").locator('[data-profile="decider"]')).toContainText("Sponsor.");
 
   await page.context().clearCookies();
   await login(page, "sicurezza");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   await apriChiSei(page);
   await expect(
     page
@@ -48,7 +48,7 @@ test("ogni persona vede i propri profili", async ({ page }) => {
 test("sul telefono resta in colonna e avvia la visita guidata", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "finanza");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   const box = page.getByTestId("chi-sei");
   // Il riquadro parte chiuso, in una riga: «Sei: … · mostra» (sul telefono come sul computer).
   await expect(box).toHaveAttribute("aria-expanded", "false");
@@ -63,13 +63,13 @@ test("sul telefono resta in colonna e avvia la visita guidata", async ({ page })
 test("un Lettore richiedente di una richiesta altrui non è invitato ad aprirne una", async ({ page }) => {
   // Lo sponsor della demo è solo Lettore: il server gli dà anche il profilo «richiedente» quando è
   // richiedente di un elemento; «Nuova richiesta» non gli va proposta, perché non può aprirne.
-  await page.route("**/api/v1/me/profilo", async (route) => {
+  await page.route("**/api/v1/me/profile", async (route) => {
     const res = await route.fetch();
     const body = await res.json();
     await route.fulfill({ response: res, json: { ...body, profiles: [...new Set([...body.profiles, "requester"])] } });
   });
   await login(page, "sponsor");
-  await page.goto("/da-fare");
+  await page.goto("/todo");
   const box = await apriChiSei(page);
   await expect(box.locator('[data-profile="decider"]')).toBeVisible();
   await expect(box.locator('[data-profile="requester"]')).toHaveCount(0);
