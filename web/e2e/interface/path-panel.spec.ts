@@ -140,7 +140,7 @@ test("telefono a 375 px: il percorso si legge senza scorrere di lato", async ({ 
   const panel = page.getByRole("region", { name: "Percorso", exact: true });
   await expect(panel).toBeVisible();
   // Chiuso: una riga con la fase e cosa tocca a te; la scheda sotto resta in vista.
-  await expect(panel.locator("summary").first()).toContainText(/DependencyPath/);
+  await expect(panel.locator("summary").first()).toContainText(/Percorso/);
   await expectNoHorizontalScroll(page);
   await panel.locator("summary").first().click();
   await expect(panel.getByRole("region", { name: "Cosa faccio adesso" })).toBeVisible();
