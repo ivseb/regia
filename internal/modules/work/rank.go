@@ -209,7 +209,6 @@ func placeBetween(ctx context.Context, tx pgx.Tx, spaceID, elementID, after, bef
 		if err != nil {
 			return "", err
 		}
-		a, b = "", ""
 		if _, err := tx.Exec(ctx, "update elements set rank = $2 where id::text = $1", elementID, r); err != nil {
 			return "", err
 		}

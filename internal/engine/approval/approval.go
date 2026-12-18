@@ -145,7 +145,7 @@ func (s *Service) OnClose(subject string, fn CloseFunc) { s.closers[subject] = f
 
 // SeparateRequester impone la separazione dei compiti per un soggetto: chi ha chiesto
 // l'approvazione non può decidere nessun passo, nemmeno per delega o tramite il gruppo. Con la
-// separazione dei passi (mayDecide) la regola vale ormai per ogni soggetto; resta per la
+// separazione dei passi (mayDecideWhy) la regola vale ormai per ogni soggetto; resta per la
 // riassegnazione e per le decisioni registrate in seduta.
 func (s *Service) SeparateRequester(subject string) { s.separate[subject] = true }
 
@@ -667,13 +667,8 @@ func excludedWhy(ctx context.Context, tx pgx.Tx, stepID, memberID string) (strin
 	return why, err
 }
 
-// mayDecide: l'attore può decidere il passo (direttamente o da sostituto) e non ne è escluso.
-func mayDecide(ctx context.Context, tx pgx.Tx, stepID, memberID string) (bool, *string, error) {
-	ok, from, _, err := mayDecideWhy(ctx, tx, stepID, memberID)
-	return ok, from, err
-}
-
-// mayDecideWhy è mayDecide con il motivo dell'esclusione, quando l'attore sarebbe tra chi decide.
+// mayDecideWhy: l'attore può decidere il passo (direttamente o da sostituto) e non ne è escluso;
+// restituisce anche il motivo dell'esclusione, quando l'attore sarebbe tra chi decide.
 func mayDecideWhy(ctx context.Context, tx pgx.Tx, stepID, memberID string) (bool, *string, string, error) {
 	ok, from, err := mayDecideRaw(ctx, tx, stepID, memberID)
 	if err != nil || !ok {
@@ -687,7 +682,7 @@ func mayDecideWhy(ctx context.Context, tx pgx.Tx, stepID, memberID string) (bool
 }
 
 // mayDecideRaw: l'attore è tra i candidati, oppure ha una delega valida da uno di loro. Non guarda la
-// separazione dei passi (mayDecide): serve anche a dire chi vede la richiesta.
+// separazione dei passi (mayDecideWhy): serve anche a dire chi vede la richiesta.
 func mayDecideRaw(ctx context.Context, tx pgx.Tx, stepID, memberID string) (bool, *string, error) {
 	var direct bool
 	if err := tx.QueryRow(ctx, `select exists (select 1 from (`+candidatesSQL+`) c(member_id) where c.member_id = $2)`, stepID, memberID).Scan(&direct); err != nil {

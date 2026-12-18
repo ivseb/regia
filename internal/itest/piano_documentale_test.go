@@ -152,7 +152,7 @@ func TestPianoDocumentale(t *testing.T) {
 	admin.do("PUT", "/api/v1/projects/document-plan", plan, http.StatusOK)
 
 	// --- Il deliverable segue la pagina: in revisione → consegnato; approvata → accettato ------------
-	var pageID string = pg["id"].(string)
+	pageID := pg["id"].(string)
 	req.do("PUT", "/api/v1/kb/pages/"+pageKey, map[string]any{"body": pg["body"].(string) + "\n\n## Requisiti\nElenco dei requisiti.", "note": "Prima stesura", "base_version": pg["version"]}, http.StatusOK)
 	req.do("POST", "/api/v1/elements/"+pageID+"/transitions", map[string]any{"to": "In revisione"}, http.StatusOK)
 	if s := items()["analisi"]["status"]; s != "delivered" {

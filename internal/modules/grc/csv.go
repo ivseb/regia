@@ -1,7 +1,6 @@
 package grc
 
 import (
-	"bytes"
 	"encoding/csv"
 	"io"
 	"strings"
@@ -141,10 +140,4 @@ func MappingsFromCSV(raw string) ([]MappingInput, error) {
 		out = append(out, MappingInput{From: col(row, "da", "from"), To: col(row, "a", "to"), Relation: rel, Source: col(row, "fonte", "source")})
 	}
 	return out, nil
-}
-
-func csvBytes(fn func(w io.Writer) error) ([]byte, error) {
-	var b bytes.Buffer
-	err := fn(&b)
-	return b.Bytes(), err
 }

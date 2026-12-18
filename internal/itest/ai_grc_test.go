@@ -181,7 +181,7 @@ func TestAIGRC(t *testing.T) {
 	}
 
 	// --- Dal controllo: le evidenze candidate (non quelle già collegate) e cosa manca.
-	m = owner.do("POST", "/api/v1/ai/grc/map", map[string]any{"control": bk}, http.StatusForbidden) // il responsabile senza grc.read non vede l'elenco delle evidenze
+	owner.do("POST", "/api/v1/ai/grc/map", map[string]any{"control": bk}, http.StatusForbidden) // il responsabile senza grc.read non vede l'elenco delle evidenze
 	m = co.do("POST", "/api/v1/ai/grc/map", map[string]any{"control": bk}, http.StatusOK)
 	props = list(m["proposals"])
 	var missingModel, missingRegia bool

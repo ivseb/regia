@@ -60,6 +60,50 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+  lint:
+    name: Formattazione e linter
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GOLANGCI_VERSION: v2.16.0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Lunghezza e complessità delle funzioni si misurano sul codice cambiato: serve la storia.
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Dipendenze del web
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+      - name: Cache di golangci-lint
+        uses: actions/cache@v4
+        with:
+          path: ~/go/bin/golangci-lint
+          # Compilato con il Go del progetto: la chiave segue go.mod.
+          key: golangci-${{ env.GOLANGCI_VERSION }}-${{ runner.os }}-${{ hashFiles('go.mod') }}
+      - name: Installa golangci-lint
+        run: test -x ~/go/bin/golangci-lint || go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${GOLANGCI_VERSION}
+      - name: Base del confronto
+        run: |
+          base="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then base=$(git rev-parse HEAD~1); fi
+          echo "LINT_BASE=$base" >> "$GITHUB_ENV"
+      - name: Formattazione
+        run: make fmt-check
+      - name: Linter
+        run: make lint GOLANGCI=$HOME/go/bin/golangci-lint LINT_BASE=$LINT_BASE
+
   go:
     name: Backend
     needs: web
@@ -92,10 +136,6 @@ jobs:
           /usr/lib/postgresql/18/bin/postgres --version
           /usr/lib/postgresql/18/bin/pg_dump --version
 
-      - name: Formattazione
-        run: |
-          unformatted=$(gofmt -l ./cmd ./internal ./migrations)
-          if [ -n "$unformatted" ]; then echo "File da formattare con gofmt:"; echo "$unformatted"; exit 1; fi
       - name: Vet
         run: go vet ./...
       - name: Test (con race detector)

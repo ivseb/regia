@@ -757,7 +757,9 @@ func verifySignature(t *testing.T, r received, secret string) map[string]any {
 		k, v, _ := strings.Cut(part, "=")
 		switch k {
 		case "t":
-			fmt.Sscan(v, &ts)
+			if _, err := fmt.Sscan(v, &ts); err != nil {
+				t.Fatalf("firma del webhook, timestamp non valido %q: %v", v, err)
+			}
 		case "v1":
 			v1 = v
 		}
@@ -1144,8 +1146,12 @@ func TestMembriConcorrenti(t *testing.T) {
 				codes[i] = -1
 				return
 			}
-			io.Copy(io.Discard, resp.Body)
+			_, err = io.Copy(io.Discard, resp.Body)
 			resp.Body.Close()
+			if err != nil {
+				codes[i] = -1
+				return
+			}
 			codes[i] = resp.StatusCode
 		}(i)
 	}
@@ -1175,8 +1181,12 @@ func TestMembroStessaEmailConcorrente(t *testing.T) {
 				codes[i] = -1
 				return
 			}
-			io.Copy(io.Discard, resp.Body)
+			_, err = io.Copy(io.Discard, resp.Body)
 			resp.Body.Close()
+			if err != nil {
+				codes[i] = -1
+				return
+			}
 			codes[i] = resp.StatusCode
 		}(i)
 	}

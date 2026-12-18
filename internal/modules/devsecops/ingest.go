@@ -1101,5 +1101,3 @@ func (s *Service) refreshStatus(ctx context.Context, tx pgx.Tx, serviceID string
 		  and (f.status = 'open') is distinct from exists (select 1 from cur where cur.finding_id = f.id)`, serviceID, v)
 	return err
 }
-
-func isoDay(t time.Time) string { return t.UTC().Format(time.DateOnly) }

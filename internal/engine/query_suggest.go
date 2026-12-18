@@ -154,12 +154,11 @@ func (s *Service) Suggest(ctx context.Context, tx pgx.Tx, actor Actor, src strin
 	bpos := fromU16(src, pos)
 	toks, _ := lexQuery(src, true)
 	// Dentro una sottoquery «( … )» si propone come in una query a sé (stesse posizioni).
-	from, to := 0, len(src)
 	for found := true; found; {
 		found = false
 		for _, t := range toks {
 			if t.kind == qSub && t.in0 <= bpos && bpos <= t.in1 {
-				from, to = t.in0, t.in1
+				from, to := t.in0, t.in1
 				toks, _ = lexRange(src, from, to, true)
 				found = true
 				break

@@ -786,7 +786,7 @@ func (s *Service) Move(ctx context.Context, tx pgx.Tx, actor engine.Actor, space
 
 // SetRank mette l'elemento tra after e before (backlog e liste).
 func (s *Service) SetRank(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, after, before string) (string, error) {
-	el, actor, err := s.workItem(ctx, tx, actor, ref)
+	el, _, err := s.workItem(ctx, tx, actor, ref)
 	if err != nil {
 		return "", err
 	}

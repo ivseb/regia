@@ -258,7 +258,7 @@ func TestGRCRischi(t *testing.T) {
 	if r3["acceptance"] != "rejected" || obj(r3["element"])["state"] != "Valutato" {
 		t.Fatalf("accettazione respinta: %v %v", r3["acceptance"], obj(r3["element"])["state"])
 	}
-	r3 = rm1.do("PATCH", "/api/v1/risks/"+r3Key, map[string]any{"treatment": "mitigare", "treatment_plan": "Seconda persona formata e procedura scritta",
+	rm1.do("PATCH", "/api/v1/risks/"+r3Key, map[string]any{"treatment": "mitigare", "treatment_plan": "Seconda persona formata e procedura scritta",
 		"treatment_due": day(20)}, http.StatusOK)
 	rm1.do("POST", "/api/v1/elements/"+eid(r3Key)+"/transitions", map[string]any{"to": "In trattamento"}, http.StatusOK)
 

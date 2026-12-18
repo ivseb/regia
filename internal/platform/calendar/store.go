@@ -34,12 +34,10 @@ type Set struct {
 	byTeam   map[string]*Calendar
 	byMember map[string]*Calendar
 	// Albero e appartenenze: letti solo se almeno un calendario ha un destinatario.
-	parent    map[string]string   // unità -> unità superiore
-	unitsOf   map[string][]string // persona -> unità
-	teamUnit  map[string]string   // team -> unità
-	resolved  map[string]*Calendar
-	hasLinks  bool
-	populated bool
+	parent   map[string]string   // unità -> unità superiore
+	unitsOf  map[string][]string // persona -> unità
+	teamUnit map[string]string   // team -> unità
+	hasLinks bool
 }
 
 // DefaultSet: nessun calendario configurato (tutto sul predefinito).

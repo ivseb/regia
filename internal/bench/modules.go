@@ -512,7 +512,7 @@ func seedModules(ctx context.Context, d *db.DB, x *ids, r *refs, rnd *rand.Rand,
 			id := db.NewID()
 			name, stage := "Conclusa", "concluded"
 			if req.state == "Valutazione" {
-				name, stage = pick(rnd, []string{"In compilazione", "Inviata al team", "In esame"}), ""
+				name = pick(rnd, []string{"In compilazione", "Inviata al team", "In esame"})
 				stage = map[string]string{"In compilazione": "compile", "Inviata al team": "submitted", "In esame": "exam"}[name]
 			}
 			created := between(rnd, req.created, req.created.Add(20*24*time.Hour))

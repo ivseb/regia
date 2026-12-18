@@ -308,7 +308,7 @@ func (s *Service) entryView(ctx context.Context, tx pgx.Tx, e Entry, f EntryForm
 				hidden++
 				continue
 			}
-			sf := StepField{Key: ff.Key, Std: ff.Std, Label: ff.Label, Help: ff.Help, Required: ff.Required, VisibleWhen: ff.VisibleWhen}
+			sf := StepField(ff)
 			if ff.Std && ff.Key == "requesting_unit_id" && need["unita"] {
 				sf.Required = true // il processo in vigore chiede l'unità richiedente per inviare
 			}

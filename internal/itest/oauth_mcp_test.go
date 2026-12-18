@@ -182,7 +182,7 @@ func TestOAuthMCP(t *testing.T) {
 			t.Fatalf("redirect %q: %d %v", bad, st, out)
 		}
 	}
-	st, reg := registerClient(t, base, map[string]any{"client_name": "Claude Code‮ prova", "redirect_uris": []string{oauthRedirect},
+	st, reg := registerClient(t, base, map[string]any{"client_name": "Claude Code\u202e prova", "redirect_uris": []string{oauthRedirect},
 		"grant_types": []string{"authorization_code", "refresh_token"}, "token_endpoint_auth_method": "none"})
 	if st != http.StatusCreated || reg["token_endpoint_auth_method"] != "none" || reg["client_name"] != "Claude Code prova" {
 		t.Fatalf("registrazione: %d %v", st, reg)

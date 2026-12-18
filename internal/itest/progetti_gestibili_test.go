@@ -143,7 +143,7 @@ func TestProgettiGestibili(t *testing.T) {
 	if got := riskKeys(pm, "/api/v1/elements?q=tipo:%20risk"); !slices.Equal(got, both) {
 		t.Errorf("S2: la ricerca del project manager trova i rischi dei suoi progetti e solo quelli, trovato %v", got)
 	}
-	if denied := pm.doRaw("GET", "/api/v1/risks/"+lonely, nil); denied.status != http.StatusForbidden || !strings.Contains(string(denied.body), "Vedere i rischi") {
+	if denied := pm.doRaw("GET", "/api/v1/risks/"+lonely, nil); denied.status != http.StatusForbidden || !strings.Contains(denied.body, "Vedere i rischi") {
 		t.Errorf("S2: un rischio di nessun suo progetto non si apre e dice quale permesso serve, trovato %d %s", denied.status, denied.body)
 	}
 	pm.raw("/api/v1/risks.csv", http.StatusForbidden)

@@ -39,18 +39,17 @@ type BulkVerifyInput struct {
 var sectestMethods = []string{"manual", "evidence", "pentest", "audit"}
 
 type sectestInfo struct {
-	el              *engine.Element
-	kind, stage     string
-	outcome         string
-	project         string
-	apps            []string
-	external        string
-	label           string // «pentest PT-2026-14»
-	owner           bool
-	ownerMembers    []string
-	findingsByReq   map[string][]findingRef // requisito → rilievi aperti
-	projectEl       *engine.Element
-	projectKeyShown string
+	el            *engine.Element
+	kind, stage   string
+	outcome       string
+	project       string
+	apps          []string
+	external      string
+	label         string // «pentest PT-2026-14»
+	owner         bool
+	ownerMembers  []string
+	findingsByReq map[string][]findingRef // requisito → rilievi aperti
+	projectEl     *engine.Element
 }
 
 type findingRef struct{ ref, app string }

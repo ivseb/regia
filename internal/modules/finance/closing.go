@@ -91,7 +91,7 @@ func splitProportional(total int64, w []float64) []int64 {
 		i int
 		f float64
 	}
-	var left int64 = total
+	left := total
 	rems := make([]rem, len(w))
 	for i, x := range w {
 		v := float64(total) * x / sum

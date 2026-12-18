@@ -337,7 +337,7 @@ func TestGitHubConnectorSync(t *testing.T) {
 	}
 
 	// Idempotenza: niente di nuovo, niente oggetti.
-	run = e.sync(id, false)
+	e.sync(id, false)
 	if calls := e.ing.take(); len(calls) != 0 {
 		t.Fatalf("seconda sincronizzazione senza novità: %d oggetti (%+v)", len(calls), calls)
 	}

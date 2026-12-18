@@ -385,8 +385,6 @@ var driverWord = map[string]string{"strategic": "strategico", "regulatory": "nor
 
 var driverLabel = map[string]string{"strategic": "Strategico", "regulatory": "Normativo", "operational": "Operativo", "efficiency": "Efficienza", "risk": "Riduzione del rischio"}
 
-var ragWord = map[string]string{"green": "verde", "amber": "giallo", "red": "rosso"}
-
 // quote mette un valore tra virgolette per la query (le virgolette interne si tolgono).
 func quote(v string) string {
 	return `"` + strings.ReplaceAll(v, `"`, "") + `"`

@@ -365,11 +365,6 @@ func MergeCosts(r *TimeReport, costs map[string]GroupCost) {
 func (s *Service) fillCapacity(ctx context.Context, tx pgx.Tx, r *TimeReport, f TimeFilter, dim string, all bool, scope []string) error {
 	from, _ := time.Parse(time.DateOnly, f.From)
 	to, _ := time.Parse(time.DateOnly, f.To)
-	type person struct {
-		hours float64 // ore a settimana nel gruppo
-		abs   []Absence
-		share float64
-	}
 	cap := map[string]int64{}
 	// Ogni persona conta i giorni lavorativi del suo calendario (sede o predefinito): le liste dei
 	// giorni si calcolano una volta per calendario.

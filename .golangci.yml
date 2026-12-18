@@ -1,0 +1,25 @@
+version: "2"
+run:
+  timeout: 10m
+linters:
+  default: standard # errcheck, govet, ineffassign, staticcheck, unused
+  enable:
+    - funlen
+    - gocyclo
+    - unconvert
+  settings:
+    staticcheck:
+      # Le correzioni suggerite (QF) e le regole di stile sui messaggi d'errore in inglese non si applicano:
+      # i messaggi sono in italiano e spesso finiscono con un punto.
+      checks: ["all", "-QF*", "-ST1000", "-ST1003", "-ST1005", "-ST1016", "-ST1020", "-ST1021", "-ST1022"]
+    funlen:
+      lines: 80
+      statements: -1
+      ignore-comments: true
+    gocyclo:
+      min-complexity: 20
+  exclusions:
+    presets: [std-error-handling]
+    rules:
+      - path: _test\.go
+        linters: [funlen, gocyclo]

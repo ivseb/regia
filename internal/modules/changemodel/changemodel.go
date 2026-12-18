@@ -14,7 +14,6 @@ import (
 	"embed"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -213,10 +212,6 @@ func ResolveModel(ctx context.Context, tx pgx.Tx, ref string) (string, error) {
 
 // KnownCategory: i modelli approvati stanno nella categoria «done» del loro processo.
 const approvedCategory = "done"
-
-func containsFold(list []string, s string) bool {
-	return slices.ContainsFunc(list, func(x string) bool { return strings.EqualFold(x, s) })
-}
 
 // noModel dice se l'errore è «il modello non esiste» (ResolveModel o un elemento che non si trova).
 func noModel(err error) bool {

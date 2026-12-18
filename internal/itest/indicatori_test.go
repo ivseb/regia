@@ -414,8 +414,8 @@ func TestMonitoraggioPerEccezione(t *testing.T) {
 		return time.Now().Add(time.Duration(days) * 24 * time.Hour).UTC().Format(time.RFC3339)
 	}
 	m1 := e.admin.do("POST", "/api/v1/governance/meetings", map[string]any{"body_id": body["id"], "scheduled_at": at(7)}, http.StatusCreated)["id"].(string)
+	e.admin.do("POST", "/api/v1/governance/meetings/"+m1+"/compose", nil, http.StatusOK)
 	mt := e.admin.do("POST", "/api/v1/governance/meetings/"+m1+"/compose", nil, http.StatusOK)
-	mt = e.admin.do("POST", "/api/v1/governance/meetings/"+m1+"/compose", nil, http.StatusOK)
 	its := items(mt)
 	if len(its) != 1 || its[pa["key"].(string)]["purpose"] != "informazione" {
 		t.Fatalf("ordine del giorno del monitoraggio: %v", its)

@@ -404,7 +404,7 @@ func (s *Service) UpdateMember(ctx context.Context, a Actor, id string, name *st
 				if _, err := tx.Exec(ctx, "delete from role_assignments where member_id = $1 and space_id is null", id); err != nil {
 					return err
 				}
-				from, to = "", "requester"
+				to = "requester"
 			} else if _, err := tx.Exec(ctx, `delete from role_assignments ra using roles r
 				where ra.member_id = $1 and ra.space_id is null and r.tenant_id = ra.tenant_id and r.id = ra.role_id and r.key = $2`, id, from); err != nil {
 				return err

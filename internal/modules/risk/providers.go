@@ -45,7 +45,6 @@ func normSubst(s string) (string, bool) {
 }
 
 var critNames = map[string]string{"low": "bassa", "medium": "media", "high": "alta", "critical": "critica"}
-var critRank = map[string]int{"low": 1, "medium": 2, "high": 3, "critical": 4}
 
 func normCriticality(s string) (string, bool) {
 	s = strings.ToLower(strings.TrimSpace(s))

@@ -31,7 +31,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"net/netip"
 	"regexp"
 	"slices"
 	"strings"
@@ -616,12 +615,11 @@ func (s *Service) Test(ctx context.Context, a Actor, id string) (*TestResult, er
 		return fail(err)
 	}
 	res.Server = "Gitea " + ver.Version
-	who := "con un token"
 	me, err := cl.Self(ctx)
 	if err != nil {
 		return fail(err) // 401: token scaduto, revocato o sbagliato
 	}
-	who = fmt.Sprintf("come «%s»", me.Login)
+	who := fmt.Sprintf("come «%s»", me.Login)
 	// Gitea non mostra gli scope di un token: si ricorda quali servono.
 	res.Details = append(res.Details, "Gitea non permette di leggere i permessi del token: servono solo «repository: lettura» e «organization: lettura». Un token con permessi di scrittura è un rischio inutile.")
 	var reached []string
@@ -686,7 +684,7 @@ func validID(s string) bool {
 }
 
 func systemActor(a Actor) engine.Actor {
-	return engine.Actor{AccountID: a.AccountID, MemberID: a.MemberID, IP: netip.Addr(a.IP), Permissions: []string{"*"}}
+	return engine.Actor{AccountID: a.AccountID, MemberID: a.MemberID, IP: a.IP, Permissions: []string{"*"}}
 }
 
 // definitionFor legge la definizione corrente del profilo di un'integrazione (nil se

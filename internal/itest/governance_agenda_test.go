@@ -19,7 +19,6 @@ import (
 // agendaEnv: il comitato del banco di prova reso prenotabile.
 type agendaEnv struct {
 	*comitatiEnv
-	windows []string // le finestre pubblicate (id delle sedute)
 }
 
 func newAgendaEnv(t *testing.T, prefix string) *agendaEnv {

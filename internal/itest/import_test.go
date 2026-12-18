@@ -560,9 +560,7 @@ func TestImportGenericCSV(t *testing.T) {
 		}
 	}
 	m = res["run"].(map[string]any)["mapping"].(map[string]any)
-	if _, ok := m["fields"].(map[string]any)["Note interne"]; ok {
-		delete(m["fields"].(map[string]any), "Note interne")
-	}
+	delete(m["fields"].(map[string]any), "Note interne")
 	admin.do("PUT", "/api/v1/imports/"+id+"/mapping", m, http.StatusOK)
 	admin.do("POST", "/api/v1/imports/"+id+"/preview", nil, http.StatusOK)
 	admin.do("POST", "/api/v1/imports/"+id+"/start", nil, http.StatusAccepted)

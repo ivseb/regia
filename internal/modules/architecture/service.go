@@ -54,7 +54,6 @@ func Register(eng *engine.Service) *Service {
 }
 
 var critNames = map[string]string{"low": "bassa", "medium": "media", "high": "alta", "critical": "critica"}
-var critRank = map[string]int{"low": 1, "medium": 2, "high": 3, "critical": 4}
 
 // normCriticality accetta i valori in italiano o in inglese.
 func normCriticality(s string) (string, bool) {

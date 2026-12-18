@@ -25,7 +25,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
@@ -452,9 +451,4 @@ func nullable(s string) any {
 		return nil
 	}
 	return s
-}
-
-func isFK(err error) bool {
-	var pg *pgconn.PgError
-	return errors.As(err, &pg) && pg.Code == "23503"
 }

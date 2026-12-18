@@ -38,7 +38,7 @@ type vuln struct {
 	Aliases                                                            []string
 	KEV                                                                bool
 	EPSS                                                               *float64
-	fp, componentID                                                    string
+	fp                                                                 string
 }
 
 func normVuln(v contract.Vulnerability) (vuln, bool) {

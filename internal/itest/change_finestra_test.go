@@ -29,7 +29,6 @@ type chgEnv struct {
 	ctx       context.Context
 	d         *db.DB
 	ten       tenant.Created
-	srv       interface{ Close() }
 	req       *user
 	rome      *time.Location
 	el        map[string]string // CHG-W-n -> id dell'elemento

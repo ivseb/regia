@@ -188,8 +188,8 @@ func Disk(r *Report, area, dir string) {
 		r.add(area, Warn, "spazio su disco non misurabile: %v", err)
 		return
 	}
-	free := uint64(st.Bavail) * uint64(st.Bsize)
-	total := uint64(st.Blocks) * uint64(st.Bsize)
+	free := st.Bavail * uint64(st.Bsize)
+	total := st.Blocks * uint64(st.Bsize)
 	pct := 0.0
 	if total > 0 {
 		pct = float64(free) / float64(total) * 100

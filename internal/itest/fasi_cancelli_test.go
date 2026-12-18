@@ -229,8 +229,7 @@ func TestFasiCancelli(t *testing.T) {
 
 	// --- P4: un cancello voluto dal modello non si spegne senza motivazione --------------------
 	wf := admin.do("POST", "/api/v1/projects", map[string]any{"title": "A cascata", "template": "waterfall"}, http.StatusCreated)
-	var wphases []any
-	wphases = admin.do("GET", "/api/v1/projects/"+wf["key"].(string)+"/plan", nil, http.StatusOK)["phases"].([]any)
+	wphases := admin.do("GET", "/api/v1/projects/"+wf["key"].(string)+"/plan", nil, http.StatusOK)["phases"].([]any)
 	first0 := wphases[0].(map[string]any)
 	if first0["gate_from_model"] != true {
 		t.Fatalf("il cancello della prima fase viene dal modello: %v", first0)

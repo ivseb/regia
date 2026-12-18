@@ -4,8 +4,13 @@ COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo sconosciuto)
 LDFLAGS := -s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT)
 DATA    ?= ./data
 GO_LICENSES ?= github.com/google/go-licenses/v2@v2.0.1
+# Linter Go: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_VERSION)
+GOLANGCI_VERSION ?= v2.16.0
+GOLANGCI ?= golangci-lint
+# Lunghezza e complessità delle funzioni si controllano solo sul codice cambiato da questo riferimento.
+LINT_BASE ?= origin/main
 
-.PHONY: all web build e2e test test-race vet run seed licenses licenses-report docker doctor backup ci clean
+.PHONY: all web build e2e test test-race vet lint fmt-check check run seed licenses licenses-report docker doctor backup ci clean
 
 all: web build
 
@@ -25,6 +30,22 @@ vet:
 	go vet ./...
 	cd web && pnpm typecheck
 	node scripts/check-contrast.mjs --quiet
+
+# Formattazione: gofmt per Go, Prettier per web/ e scripts/.
+fmt-check:
+	@out=$$(gofmt -l ./cmd ./internal ./migrations); if [ -n "$$out" ]; then echo "Da formattare con gofmt:"; echo "$$out"; exit 1; fi
+	cd web && pnpm -s format:check
+
+# Linter: tutto il codice Go per i difetti (golangci-lint), il codice cambiato per lunghezza e complessità
+# delle funzioni, il web con oxlint (gli avvisi hanno una soglia che può solo scendere).
+lint:
+	$(GOLANGCI) run --disable funlen,gocyclo ./...
+	$(GOLANGCI) run --enable-only funlen,gocyclo --new-from-rev=$(LINT_BASE) ./...
+	cd web && pnpm -s lint
+
+# Prima di ogni commit (AGENTS.md): formattazione, linter, tipi, contrasti, prove unitarie del web e cataloghi.
+check: fmt-check lint vet
+	cd web && pnpm test
 
 # In locale le prove d'integrazione (internal/itest) girano senza -race: con il controllo delle
 # corse sono circa 7 volte più lente. Il controllo completo lo fa la CI (make test-race).
@@ -61,7 +82,7 @@ backup: build
 	./bin/regia backup --data $(DATA)
 
 # Gli stessi passi della CI (.github/workflows/ci.yml), tranne l'immagine Docker.
-ci: web vet test-race build licenses
+ci: web fmt-check lint vet test-race build licenses
 
 docker:
 	docker build -f deploy/Dockerfile --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) -t regia:$(VERSION) .

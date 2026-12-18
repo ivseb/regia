@@ -156,9 +156,7 @@ func (s *Service) resolveAssets(ctx context.Context, cl *glapi.Client, project i
 				out.FromJobs = append(out.FromJobs, j.Name+": "+name)
 			}
 		}
-		for _, n := range zipNames(zb) {
-			out.Present = append(out.Present, n)
-		}
+		out.Present = append(out.Present, zipNames(zb)...)
 	}
 	return out, nil
 }

@@ -17,11 +17,8 @@ import (
 	"time"
 )
 
-// version e commit si fissano alla compilazione con -ldflags -X.
-var (
-	version = "dev"
-	commit  = ""
-)
+// version si fissa alla compilazione con -ldflags -X.
+var version = "dev"
 
 // globali sono le impostazioni comuni a tutti i comandi: partono dalle variabili d'ambiente e i
 // flag, quando ci sono, vincono.

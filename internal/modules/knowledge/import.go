@@ -352,8 +352,7 @@ func (s *Service) ImportZip(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		n.title, n.body = title, body
 	}
 	// Genitori: la cartella che contiene la pagina; se manca ne nasce una vuota.
-	var ensure func(logical string) *importNode
-	ensure = func(logical string) *importNode {
+	ensure := func(logical string) *importNode {
 		if n := nodes[logical]; n != nil {
 			return n
 		}

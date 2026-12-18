@@ -14,7 +14,6 @@ package architecture
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"regexp"
 	"sort"
@@ -174,13 +173,6 @@ func techText(l []string) string {
 		l = append(l[:3:3], fmt.Sprintf("+%d", len(l)-3))
 	}
 	return strings.Join(l, ", ")
-}
-
-func relLabel(r c4Rel, outward bool) string {
-	if outward {
-		return r.typeName
-	}
-	return r.inName
 }
 
 // c4Model calcola il diagramma dalla specifica.
@@ -623,6 +615,3 @@ func seedActors(ctx context.Context, tx pgx.Tx, id string) ([]C4Actor, error) {
 	}
 	return out, nil
 }
-
-// c4JSON serve ai test.
-func c4JSON(m *C4Model) string { b, _ := json.Marshal(m); return string(b) }

@@ -28,7 +28,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"net/netip"
 	"regexp"
 	"slices"
 	"strings"
@@ -733,7 +732,7 @@ func validID(s string) bool {
 }
 
 func systemActor(a Actor) engine.Actor {
-	return engine.Actor{AccountID: a.AccountID, MemberID: a.MemberID, IP: netip.Addr(a.IP), Permissions: []string{"*"}}
+	return engine.Actor{AccountID: a.AccountID, MemberID: a.MemberID, IP: a.IP, Permissions: []string{"*"}}
 }
 
 // definitionFor legge la definizione corrente del profilo di un'integrazione (nil se

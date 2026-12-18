@@ -21,7 +21,6 @@ package change
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -209,5 +208,3 @@ func observeDays(el *engine.Element) int {
 	}
 	return defaultObserveDays
 }
-
-func errf(format string, a ...any) error { return fmt.Errorf("change: "+format, a...) }

@@ -23,11 +23,10 @@ import (
 // partenza in starter/indicatori.json; il calcolo a tempo (ogni ora) in indicator_compute.go.
 
 var (
-	indicatorKeyRe    = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
-	indicatorAggs     = []string{"ratio", "count", "avg", "max"}
-	indicatorUnits    = []string{"percent", "count", "days"}
-	indicatorDirs     = []string{"higher_better", "lower_better"}
-	indicatorStatuses = []string{"ok", "warn", "alert", "nodata"}
+	indicatorKeyRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
+	indicatorAggs  = []string{"ratio", "count", "avg", "max"}
+	indicatorUnits = []string{"percent", "count", "days"}
+	indicatorDirs  = []string{"higher_better", "lower_better"}
 )
 
 //go:embed starter/indicatori.json

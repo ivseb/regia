@@ -506,10 +506,6 @@ type projectObjects struct {
 	environments int
 	pipelines    int
 	archives     int
-	// per l'anteprima
-	assets   []string
-	fromJobs []string
-	fromLink []string
 }
 
 const maxReleasesPerSync = 50

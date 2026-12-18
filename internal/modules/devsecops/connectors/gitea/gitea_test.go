@@ -72,7 +72,6 @@ type fakeGitea struct {
 	requests atomic.Int32
 	releases []giteaapi.Release
 	status   giteaapi.Combined
-	badToken bool
 }
 
 func (f *fakeGitea) handler() http.Handler {

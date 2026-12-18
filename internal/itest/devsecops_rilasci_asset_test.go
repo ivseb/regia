@@ -212,7 +212,7 @@ func TestRilascioAsset(t *testing.T) {
 	in2 := in(item("MAG", "", "3.0.0"), item("LIS", "", "2.0.0"))
 	in2["change"] = "CHG-78"
 	f = admin.do("POST", base, in2, http.StatusCreated)
-	id, change = f["id"].(string), f["change_id"].(string)
+	change = f["change_id"].(string)
 	g = group()
 	if len(list(g["components"])) != 0 || len(list(g["expected"])) != 2 || obj(list(g["phases"])[0])["done"] != float64(0) || obj(list(g["expected"])[0])["from"] == "" {
 		t.Fatalf("rilascio solo pianificato: %s", jsonString(g))

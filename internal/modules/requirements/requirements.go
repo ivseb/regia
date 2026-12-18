@@ -248,15 +248,6 @@ func holdersOf(ctx context.Context, tx pgx.Tx, roles []string, elements ...strin
 	return nil, nil
 }
 
-func inGroup(ctx context.Context, tx pgx.Tx, groupID, memberID string) (bool, error) {
-	if memberID == "" || groupID == "" {
-		return false, nil
-	}
-	var ok bool
-	err := tx.QueryRow(ctx, "select member_in_group($2, $1)", groupID, memberID).Scan(&ok)
-	return ok, err
-}
-
 // ---------------------------------------------------------------------------
 // Azione requirement_stage: le fasi restano configurabili, il modulo sa solo cosa fare
 // entrando in ciascuno stadio.

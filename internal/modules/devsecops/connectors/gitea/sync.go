@@ -534,9 +534,6 @@ type repoObjects struct {
 	pullChecks  []contract.CheckRun
 	warnings    []string
 	attachments int
-	// per l'anteprima
-	present  []string
-	fromFile []string
 }
 
 const maxReleasesPerSync = 50

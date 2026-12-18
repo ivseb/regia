@@ -108,12 +108,6 @@ var defaultPhaseTexts = map[string]string{
 
 func canPortal(a engine.Actor) bool { return a.Has(rbac.PortalSubmit) || a.Has(rbac.ElementWrite) }
 
-// canConfigurePortal: impostazioni e catalogo del portale per intero (portfolio.admin o
-// responsabile di tutta l'area del portale).
-func canConfigurePortal(ctx context.Context, tx pgx.Tx, a engine.Actor) (bool, error) {
-	return engine.CanConfigure(ctx, tx, a, engine.AreaPortal, "", "")
-}
-
 // requirePortal e requirePortalEntry: errore di accesso se non può.
 func requirePortal(ctx context.Context, tx pgx.Tx, a engine.Actor) error {
 	return engine.RequireConfigure(ctx, tx, a, engine.AreaPortal, "", "")

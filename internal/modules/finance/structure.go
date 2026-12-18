@@ -347,16 +347,6 @@ func (s *Service) SaveFiscalYear(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	return nil, engine.ErrNotFound
 }
 
-// fiscalYearOf trova l'esercizio che contiene la data (per le righe senza esercizio esplicito).
-func fiscalYearOf(ctx context.Context, tx pgx.Tx, on time.Time) (string, error) {
-	var id string
-	err := tx.QueryRow(ctx, "select id from fiscal_years where start_date <= $1 and end_date >= $1", on).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", nil
-	}
-	return id, err
-}
-
 // ---------------------------------------------------------------------
 // Categorie e fonti di finanziamento
 // ---------------------------------------------------------------------

@@ -306,7 +306,7 @@ func (s *Service) CreateProcess(ctx context.Context, tx pgx.Tx, actor Actor, in 
 	if in.AppliesWhen != nil {
 		when = strings.TrimSpace(*in.AppliesWhen)
 	}
-	priority := 100
+	var priority int
 	if in.Priority != nil {
 		priority = *in.Priority
 	} else if priority, err = defaultPriority(ctx, tx, t.ID, when); err != nil {
