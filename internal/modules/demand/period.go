@@ -21,7 +21,7 @@ import (
 const (
 	FactPeriodStart = "planned_start"
 	FactPeriodEnd   = "planned_end"
-	lockPeriod      = "periodo"
+	lockPeriod      = "period"
 )
 
 // quarter è un trimestre: anno e numero (1-4).

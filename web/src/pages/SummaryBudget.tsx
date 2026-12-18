@@ -24,7 +24,7 @@ export function DecisionNumbers({ d }: { d: SumDecision }) {
           {t("budgetCheck.num.approved", { amount: euro(d.approved_cents) })}
         </span>
       )}
-      <span className={d.budget_state && d.budget_state !== "approvato" ? "font-semibold text-flag" : ""}>
+      <span className={d.budget_state && d.budget_state !== "approved" ? "font-semibold text-flag" : ""}>
         {d.budget_cents != null
           ? t("budgetCheck.num.budget", { amount: euro(d.budget_cents), state: budgetStateName(d.budget_state) })
           : t("budgetCheck.num.noBudget")}

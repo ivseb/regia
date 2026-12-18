@@ -158,9 +158,9 @@ func TestCensusCampaignAndDeadlines(t *testing.T) {
 
 	// Scadenze per gruppo: Alfa tra 7 giorni (Cinque è senza stima), Beta ieri (Sei è senza stima: in ritardo).
 	in7 := time.Now().UTC().AddDate(0, 0, 7).Format("2006-01-02")
-	c.admin.do("POST", "/api/v1/demand/campaigns/"+c.camp+"/deadlines", map[string]any{"phase_key": "stime", "group_value": c.alfa, "due_on": in7}, http.StatusOK)
+	c.admin.do("POST", "/api/v1/demand/campaigns/"+c.camp+"/deadlines", map[string]any{"phase_key": "estimate", "group_value": c.alfa, "due_on": in7}, http.StatusOK)
 	// Il gruppo si può dare anche col nome dell'opzione: diventa l'id, come nelle richieste (la stessa scadenza di Beta).
-	late := c.admin.do("POST", "/api/v1/demand/campaigns/"+c.camp+"/deadlines", map[string]any{"phase_key": "stime", "group_value": "beta", "due_on": c.yesterday}, http.StatusOK)
+	late := c.admin.do("POST", "/api/v1/demand/campaigns/"+c.camp+"/deadlines", map[string]any{"phase_key": "estimate", "group_value": "beta", "due_on": c.yesterday}, http.StatusOK)
 	if late["group_value"] != c.beta {
 		t.Fatalf("gruppo dal nome dell'opzione: %v", late["group_value"])
 	}
@@ -222,7 +222,7 @@ func TestCensusCampaignAndDeadlines(t *testing.T) {
 	// La fascia del portale: fase corrente e scadenza del gruppo della persona.
 	strip := c.req.do("GET", "/api/v1/demand/campaigns/current", nil, http.StatusOK)["campaign"].(map[string]any)
 	if strip["title"] != "Campagna 2027" || strip["group_label"] != "Alfa" || strip["deadline"].(map[string]any)["due_on"] != in7 ||
-		strip["phase"].(map[string]any)["key"] != "raccolta" {
+		strip["phase"].(map[string]any)["key"] != "collect" {
 		t.Fatalf("fascia del portale: %v", strip)
 	}
 	// Il richiedente non legge la campagna né il censimento.
@@ -277,13 +277,13 @@ func TestCampaignClosureAndBaseline(t *testing.T) {
 	}
 	// Le fasi si spostano: il consolidamento è cominciato.
 	phases := []map[string]any{
-		{"key": "raccolta", "label": "Raccolta idee", "starts_on": "2026-01-01", "ends_on": "2026-01-31"},
-		{"key": "messa_a_punto", "label": "Messa a punto", "starts_on": "2026-02-01", "ends_on": "2026-02-28"},
-		{"key": "stime", "label": "Stime e pianificazione", "starts_on": "2026-03-01", "ends_on": "2026-03-31"},
-		{"key": "consolidamento", "label": "Consolidamento", "starts_on": c.yesterday, "ends_on": time.Now().UTC().AddDate(0, 0, 20).Format("2006-01-02")},
+		{"key": "collect", "label": "Raccolta idee", "starts_on": "2026-01-01", "ends_on": "2026-01-31"},
+		{"key": "refine", "label": "Messa a punto", "starts_on": "2026-02-01", "ends_on": "2026-02-28"},
+		{"key": "estimate", "label": "Stime e pianificazione", "starts_on": "2026-03-01", "ends_on": "2026-03-31"},
+		{"key": "consolidate", "label": "Consolidamento", "starts_on": c.yesterday, "ends_on": time.Now().UTC().AddDate(0, 0, 20).Format("2006-01-02")},
 	}
 	up := pm.do("PATCH", base, map[string]any{"phases": phases}, http.StatusOK)
-	if cur := up["current_phase"].(map[string]any); cur["key"] != "consolidamento" || cur["label"] != "Consolidamento" {
+	if cur := up["current_phase"].(map[string]any); cur["key"] != "consolidate" || cur["label"] != "Consolidamento" {
 		t.Fatalf("fase corrente: %v", up["current_phase"])
 	}
 

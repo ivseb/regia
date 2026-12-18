@@ -6,9 +6,9 @@ export default {
   // Budget da preparare (internal/api/todo_budget.go)
   "todo.s.kind.budget": "Budget da preparare",
   "todo.s.askedBy": "Chiesto da {name}",
-  "todo.s.budgetState.nessuno": "Nessun budget",
-  "todo.s.budgetState.bozza": "Budget in bozza",
-  "todo.s.budgetState.rinviato": "Rinviato: da ripresentare",
+  "todo.s.budgetState.none": "Nessun budget",
+  "todo.s.budgetState.draft": "Budget in bozza",
+  "todo.s.budgetState.deferred": "Rinviato: da ripresentare",
   "todo.s.prepareBudget": "Prepara il budget",
   "todo.s.waitingNow": "In attesa da poco",
   "todo.s.waitingSince": "In attesa dal {date}",

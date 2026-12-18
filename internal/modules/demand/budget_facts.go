@@ -10,24 +10,24 @@ import (
 )
 
 // Il budget nelle condizioni dei processi. Regola: «la
-// richiesta deve essere approvata dopo che il budget è stato approvato». Il budget ha un suo ciclo
+// richiesta deve essere approvata dopo che il budget è statoState         string `json:"state"` // none | draft | submitted | approved». Il budget ha un suo ciclo
 // (bozza → inviato → approvato, finance/budget.go), slegato da quello della richiesta: perché un
 // processo possa aspettarlo, il suo stato diventa un fatto delle condizioni.
 //
 //   - approved_budget: l'importo approvato in euro (lo stesso che calcola il modulo finanza per le
 //     richieste, finance.go); per un progetto somma il budget approvato del progetto e delle richieste
 //     da cui nasce. «approved_budget: >0» vuol dire «c'è un budget approvato».
-//   - budget_status: lo stato della versione più recente della proposta: bozza, inviato, approvato;
+//   - budget_status: lo stato della versione più recente della proposta: draft, submitted, approved;
 //     senza budget il fatto manca («budget_status: assente»).
 //
 // I fatti valgono per le richieste e per i progetti.
 
 // Stati della proposta di budget, come si scrivono nelle condizioni.
 const (
-	BudgetNone      = "nessuno"
-	BudgetDraft     = "bozza"
-	BudgetSubmitted = "inviato"
-	BudgetApproved  = "approvato"
+	BudgetNone      = "none"
+	BudgetDraft     = "draft"
+	BudgetSubmitted = "submitted"
+	BudgetApproved  = "approved"
 )
 
 var budgetStates = map[string]string{"draft": BudgetDraft, "submitted": BudgetSubmitted, "approved": BudgetApproved}
@@ -88,7 +88,7 @@ func budgetFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Fa
 	}
 	// Per le richieste lo calcola anche il modulo finanza (stesso valore): qui c'è anche senza di lui.
 	f.Set("approved_budget", float64(st.ApprovedCents)/100)
-	// Senza budget il fatto manca: «budget_status: assente» (nelle condizioni «nessuno» vuol dire assente).
+	// Senza budget il fatto manca: «budget_status: assente» (nelle condizioni «none» vuol dire assente).
 	if st.State != BudgetNone {
 		f.Set("budget_status", st.State)
 	}

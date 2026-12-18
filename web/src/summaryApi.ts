@@ -44,7 +44,7 @@ export type SumBudget = {
   total_cents: number | null;
   warning: boolean;
   /** Accanto al budget approvato, la proposta in preparazione: «in preparazione per il 2027: X». */
-  pending?: { total_cents: number; year: string; state: "bozza" | "inviato" } | null;
+  pending?: { total_cents: number; year: string; state: "draft" | "submitted" } | null;
 };
 
 /** Il controllo «serve il budget approvato» nel processo, per chi lo amministra (engine/budget_check.go). */

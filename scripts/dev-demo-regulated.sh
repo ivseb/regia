@@ -458,7 +458,7 @@ for title, desc, lo, hi in (("Mappa in tempo reale delle squadre sul territorio"
 camp = admin.call("POST", "/api/v1/demand/campaigns", {"fiscal_year_id": fy["id"], "title": "Campagna di demand 2027",
                                                        "note": "Raccolta annuale delle richieste di nuovi servizi digitali: stime entro la fine di febbraio, workshop a marzo."})
 admin.call("POST", f"/api/v1/demand/campaigns/{camp['id']}/candidates", {"all": True})
-for phase, days in (("raccolta", 14), ("stime", 45), ("consolidamento", 75)):
+for phase, days in (("collect", 14), ("estimate", 45), ("consolidate", 75)):
     admin.call("POST", f"/api/v1/demand/campaigns/{camp['id']}/deadlines", {"phase_key": phase, "due_on": (today + dt.timedelta(days=days)).isoformat()}, tol=True)
 admin.call("POST", f"/api/v1/demand/campaigns/{camp['id']}/open")
 cen = admin.call("GET", f"/api/v1/demand/campaigns/{camp['id']}/census")

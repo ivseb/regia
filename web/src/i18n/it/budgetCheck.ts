@@ -3,17 +3,17 @@ import type { Source } from "../types";
 
 export default {
   "budgetCheck.warning": "Budget non approvato.",
-  "budgetCheck.warningState.nessuno":
+  "budgetCheck.warningState.none":
     "La richiesta non ha ancora un budget: preparalo in Finanza e mandalo in approvazione.",
-  "budgetCheck.warningState.bozza": "La proposta di budget è ancora in bozza: completala e mandala in approvazione.",
-  "budgetCheck.warningState.inviato":
+  "budgetCheck.warningState.draft": "La proposta di budget è ancora in bozza: completala e mandala in approvazione.",
+  "budgetCheck.warningState.submitted":
     "La proposta di budget aspetta la decisione: la richiesta si approva dopo il budget.",
   "budgetCheck.project":
     "Il progetto e le richieste da cui nasce non hanno un budget approvato: l'avvio dell'esecuzione chiede conferma.",
-  "budgetCheck.state.nessuno": "nessuno",
-  "budgetCheck.state.bozza": "in bozza",
-  "budgetCheck.state.inviato": "in approvazione",
-  "budgetCheck.state.approvato": "approvato",
+  "budgetCheck.state.none": "nessuno",
+  "budgetCheck.state.draft": "in bozza",
+  "budgetCheck.state.submitted": "in approvazione",
+  "budgetCheck.state.approved": "approvato",
   "budgetCheck.num.estimate": "Stima {amount}",
   "budgetCheck.num.approved": "approvato {amount}",
   "budgetCheck.num.budget": "budget {amount} ({state})",
