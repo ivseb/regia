@@ -308,8 +308,18 @@ func TestExternalBackupRestore(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	before := fingerprint(t, d.Owner)
+	// Una cartella dati propria con keys/ e files/: quella condivisa le ha solo se altre prove le hanno già create.
+	src := t.TempDir()
+	for _, f := range []string{filepath.Join("keys", "secrets.key"), filepath.Join("files", "allegato.txt")} {
+		if err := os.MkdirAll(filepath.Join(src, filepath.Dir(f)), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(src, f), bytes.Repeat([]byte{1}, 32), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	out := filepath.Join(t.TempDir(), "backup.tar")
-	res, err := backup.Create(ctx, backup.Options{DataDir: testDataDir, OwnerURL: testPG.OwnerURL(), BinDir: testPG.BinDir(), Out: out, Version: "test"})
+	res, err := backup.Create(ctx, backup.Options{DataDir: src, OwnerURL: testPG.OwnerURL(), BinDir: testPG.BinDir(), Out: out, Version: "test"})
 	if err != nil {
 		t.Fatal(err)
 	}
