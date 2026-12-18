@@ -1,6 +1,6 @@
 package rbac
 
-// Permessi e ruoli di sistema della gestione dei test (docs/sviluppo/test-management.md). In un
+// Permessi e ruoli di sistema della gestione dei test (docs/development/test-management.md). In un
 // file a parte, come quelli della continuità: si aggiungono a Known, ai ruoli e al catalogo.
 const (
 	// TestingWrite: casi di test, passi, cartelle, cicli.

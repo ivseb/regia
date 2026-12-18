@@ -1,4 +1,4 @@
-// «Quattro occhi» (internal/api/four_eyes.go, docs/sviluppo/quattro-occhi.md): chiamate e query.
+// «Quattro occhi» (internal/api/four_eyes.go, docs/development/four-eyes.md): chiamate e query.
 // Tipi e funzioni pure sono in fourEyesModel.ts (rilette qui sotto).
 import { useQuery } from "@tanstack/react-query";
 import { call, q } from "./api";

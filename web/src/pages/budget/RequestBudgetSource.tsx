@@ -1,6 +1,6 @@
 // «Attinge da» nella scheda della richiesta: per ogni budget in vigore dell'elemento (non sostituito) il nodo
 // dell'albero da cui attinge, con il residuo, come nel dettaglio del budget in /finance
-// (docs/sviluppo/budget-collegamento.md). Solo con finance.read; collega e scollega solo chi ha finance.write.
+// (docs/development/budget-link.md). Solo con finance.read; collega e scollega solo chi ha finance.write.
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { financeApi, type Budget } from "../../api";

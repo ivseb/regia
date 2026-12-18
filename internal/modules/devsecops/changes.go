@@ -9,7 +9,7 @@ import (
 )
 
 // Cosa cambia in un'applicazione per una versione, per la regressione per rischio
-// (docs/sviluppo/test-management.md «Regressione per rischio»). Per ogni servizio
+// (docs/development/test-management.md «Regressione per rischio»). Per ogni servizio
 // dell'applicazione:
 //   - se c'è un rilascio con quella versione, la finestra è quella del rilascio (releaseWindow);
 //   - altrimenti il lavoro non ancora in produzione: i commit dopo l'ultimo deploy (o rilascio)

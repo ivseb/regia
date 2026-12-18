@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Simulare un utente (docs/simula-utente.md). Chi amministra l'organizzazione entra nei panni di
+// Simulare un utente (docs/impersonate-user.md). Chi amministra l'organizzazione entra nei panni di
 // un'altra persona, per mostrare che cosa vede e che cosa può fare, e torna se stesso con un clic.
 //
 // Come funziona:

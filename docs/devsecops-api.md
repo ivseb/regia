@@ -2,7 +2,7 @@
 
 Come una pipeline qualunque (Jenkins, GitLab CI, Azure DevOps, GitHub Actions, script fatti in casa) invia a Regia i suoi risultati. Regia **non** esegue build né scansioni: riceve ciò che la pipeline produce già e lo collega ad applicazioni, richieste e requisiti.
 
-Qui ci sono solo le rotte pensate per la pipeline e per gli strumenti del CI. L'indice di tutte le API per le integrazioni, con i token, i ruoli macchina e gli errori comuni, è in [API per le integrazioni](api.md). Una pipeline pronta da copiare, anche con il workflow riusabile, è in [Pipeline di CI](integrazione-pipeline.md).
+Qui ci sono solo le rotte pensate per la pipeline e per gli strumenti del CI. L'indice di tutte le API per le integrazioni, con i token, i ruoli macchina e gli errori comuni, è in [API per le integrazioni](api.md). Una pipeline pronta da copiare, anche con il workflow riusabile, è in [Pipeline di CI](pipeline-integration.md).
 
 ## 1. Il token
 
@@ -33,7 +33,7 @@ Il token vale solo nel tenant in cui è stato creato. Ogni invio finisce nel reg
 
 ### Prova di collegamento
 
-`POST /api/v1/devsecops/pipeline-checks` richiede `devsecops.write`. Con una sessione amministrativa puoi convalidare gli stessi dati, ottenendo `validated=true` e `recorded=false`. Soltanto l’invio con il token del runner registra una ricevuta. In **Configurazione → Collegamenti delle pipeline** si generano uno script curl e un workflow GitHub a esecuzione manuale. Vedi la [guida al pilota CVE](adozione-cve.md).
+`POST /api/v1/devsecops/pipeline-checks` richiede `devsecops.write`. Con una sessione amministrativa puoi convalidare gli stessi dati, ottenendo `validated=true` e `recorded=false`. Soltanto l’invio con il token del runner registra una ricevuta. In **Configurazione → Collegamenti delle pipeline** si generano uno script curl e un workflow GitHub a esecuzione manuale. Vedi la [guida al pilota CVE](cve-adoption.md).
 
 ```json
 {"format":"regia.devsecops/v1","service":{"name":"ordini-api","repository":"shop/ordini"},"environment":"pre","version":"2.3.0"}
@@ -199,7 +199,7 @@ jq -n --slurpfile r grype.json --arg v "$VERSION" --arg d "$DIGEST" \
 
 Il registro del rilascio in un ambiente (di solito la produzione). Uno per servizio, ambiente e versione: lo stesso rilascio inviato di nuovo aggiorna la riga. Crea anche il deploy nell'ambiente.
 
-Per dichiarare il contenuto della versione usa il campo facoltativo `"included_keys": ["WEB-23", "WEB-41"]` nel messaggio di rilascio. La distinta deve essere completa e può contenere fino a 500 chiavi. Con `[]` dichiari una distinta vuota. Se il contenuto è ignoto ometti il campo. Le chiavi nei commit restano indicazioni da verificare. Per interpretare la consegna vedi [Rilasci](rilasci.md).
+Per dichiarare il contenuto della versione usa il campo facoltativo `"included_keys": ["WEB-23", "WEB-41"]` nel messaggio di rilascio. La distinta deve essere completa e può contenere fino a 500 chiavi. Con `[]` dichiari una distinta vuota. Se il contenuto è ignoto ometti il campo. Le chiavi nei commit restano indicazioni da verificare. Per interpretare la consegna vedi [Rilasci](releases.md).
 
 `environment` è facoltativo. Senza, la versione è solo **pubblicata**: Regia la registra e non crea né l'ambiente né il deploy. Quando poi arriva un deploy di quella versione, o lo stesso rilascio con l'ambiente, risulta installata lì. Fino a questa versione un rilascio senza ambiente finiva in produzione: se la tua pipeline ci contava, ora deve scrivere `"environment": "prod"`.
 
@@ -251,7 +251,7 @@ Gli ambienti si creano al primo utilizzo, con i nomi che arrivano; `prod` e `pro
 
 ### Commit — `POST /api/v1/devsecops/commits`
 
-Per le pipeline senza connettore (Jenkins, Azure DevOps, Bitbucket…): i commit che citano la chiave di un elemento (`HL-12` nel messaggio o nel branch) si legano a quell'elemento, come fanno i connettori GitHub e Gitea. Da qui vengono il blocco «Codice» della scheda, gli elementi della pagina del rilascio, «In produzione dal…» e il lead time DORA dal primo commit. Vale anche la chiusura con le parole chiave (`fixes HL-12`), se è accesa ([Rilasci](rilasci.md)).
+Per le pipeline senza connettore (Jenkins, Azure DevOps, Bitbucket…): i commit che citano la chiave di un elemento (`HL-12` nel messaggio o nel branch) si legano a quell'elemento, come fanno i connettori GitHub e Gitea. Da qui vengono il blocco «Codice» della scheda, gli elementi della pagina del rilascio, «In produzione dal…» e il lead time DORA dal primo commit. Vale anche la chiusura con le parole chiave (`fixes HL-12`), se è accesa ([Rilasci](releases.md)).
 
 - `service`: il servizio, già registrato (con un rilascio, un controllo o `POST /services`); se è sconosciuto la risposta è 422.
 - `commits`: al massimo 1000 per invio. Per ognuno `sha` e `at` sono obbligatori; poi `message` (messaggio intero), `branch`, `author` (nome, mai l'email), `url`, e per una pull request unita `source: "pull_request"` con `pr_number`.
@@ -314,7 +314,7 @@ curl -fsS "$REGIA_URL/api/v1/devsecops/renovate-config?repository=pagamenti/gate
 diff -q renovate.json renovate.json.regia || echo "renovate.json diverso da quello di Regia"
 ```
 
-Regia non scrive mai sul ramo principale: dove il repository è collegato a un connettore GitHub o Gitea, «Proponi la configurazione» nel dettaglio dell'applicazione apre un ramo `regia/renovate-…` e una pull request; altrove si copia il file. Guida completa: [Renovate](integrazione-renovate.md).
+Regia non scrive mai sul ramo principale: dove il repository è collegato a un connettore GitHub o Gitea, «Proponi la configurazione» nel dettaglio dell'applicazione apre un ramo `regia/renovate-…` e una pull request; altrove si copia il file. Guida completa: [Renovate](renovate-integration.md).
 
 ### Aggiornamenti delle dipendenze — `POST /api/v1/devsecops/dependency-updates`
 
@@ -429,7 +429,7 @@ Le regole del gate, gli approvatori degli override e la mappatura delle evidenze
 
 ### Consultare il gate dal pannello Rilasci
 
-Il [pannello Rilasci](rilasci.md#verificare-le-destinazioni-del-rilascio) consulta `POST /api/v1/devsecops/gate/release` con il permesso `element.read`. Questa chiamata esegue un’anteprima o consulta lo storico. La decisione che autorizza il deploy continua a passare da `POST /api/v1/devsecops/gate`.
+Il [pannello Rilasci](releases.md#verificare-le-destinazioni-del-rilascio) consulta `POST /api/v1/devsecops/gate/release` con il permesso `element.read`. Questa chiamata esegue un’anteprima o consulta lo storico. La decisione che autorizza il deploy continua a passare da `POST /api/v1/devsecops/gate`.
 
 Invia al massimo 60 verifiche per richiesta, ognuna con un `check_id` univoco nel lotto, fino a 128 byte e senza spazi alle estremità. Per esempio, la stessa versione di un servizio è già installata in un ambiente e attesa in un altro.
 
@@ -517,4 +517,4 @@ curl -fsS -X POST "$REGIA_URL/api/v1/devsecops/ops/requests/$REGIA_OPERATION/sta
   --data "{\"status\":\"succeeded\",\"url\":\"$RUN_URL\"}"
 ```
 
-Le richieste partono dai pulsanti dei [pannelli DevSecOps](devsecops.md) e, per «Rilancia l'analisi» e «Prepara la correzione», anche dal portale del fornitore; il catalogo delle azioni consentite lo gestisce la sicurezza in **Configurazione → Regole delle vulnerabilità**. Guida: [Pipeline di CI](integrazione-pipeline.md#5-rilancia-lanalisi-e-prepara-la-correzione).
+Le richieste partono dai pulsanti dei [pannelli DevSecOps](devsecops.md) e, per «Rilancia l'analisi» e «Prepara la correzione», anche dal portale del fornitore; il catalogo delle azioni consentite lo gestisce la sicurezza in **Configurazione → Regole delle vulnerabilità**. Guida: [Pipeline di CI](pipeline-integration.md#5-rilancia-lanalisi-e-prepara-la-correzione).

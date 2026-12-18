@@ -1,7 +1,7 @@
 // «Da fare» e le quasi vittorie dell'area lavoro: la pagina unica
 // con le decisioni in linea, le Attività raggruppate per elemento, il «Prendi in carico» delle richieste,
 // il portale con unità e bozza, il backlog con creazione rapida. Le chiavi iniziano con «todo.»: vedi
-// web/src/i18n/GLOSSARIO.md e docs/sviluppo/testi-e-lingue.md.
+// web/src/i18n/GLOSSARIO.md e docs/development/texts-and-languages.md.
 import type { Source } from "../types";
 
 export default {

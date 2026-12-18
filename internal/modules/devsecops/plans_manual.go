@@ -15,7 +15,7 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
-// Portare avanti un rilascio pianificato (docs/rilasci.md, «Portare avanti un rilascio pianificato»):
+// Portare avanti un rilascio pianificato (docs/releases.md, «Portare avanti un rilascio pianificato»):
 //   - il prossimo passo, in una frase: che cosa manca, chi lo fa e con quale pulsante (NextStep);
 //   - la modifica sul posto finché il rilascio è pianificato: change o richiesta, data, versione (UpdatePlan);
 //   - la registrazione a mano, dove non c'è una pipeline (DeclarePlan). Passa dalla stessa strada della

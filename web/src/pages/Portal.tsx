@@ -1,6 +1,6 @@
 import { GuidedEntry } from "./GuidedEntry";
 import { BriefEntry, appendBrief, appendBriefText } from "./BriefEntry";
-// Portale del richiedente (docs/sviluppo/demand.md §14).
+// Portale del richiedente (docs/development/demand.md §14).
 // Semplice e accogliente ma sobrio: un catalogo di voci (carte con ricerca), ognuna con il suo modulo a passi e la
 // bozza salvata sul server; le mie richieste con la fase spiegata in parole semplici, il prossimo passo, chi la
 // segue, i commenti e gli allegati per i chiarimenti. Il modulo di ogni voce si disegna in Configurazione → Portale.

@@ -1,6 +1,6 @@
 package rbac
 
-// Permessi e ruolo di sistema della continuità operativa (docs/sviluppo/continuita.md). In un
+// Permessi e ruolo di sistema della continuità operativa (docs/development/continuity.md). In un
 // file a parte, come quelli dei rischi: si aggiungono a Known, ai ruoli e al catalogo.
 const (
 	// ContinuityWrite: BIA in bozza, test di resilienza, collegamento dei piani.

@@ -1,5 +1,5 @@
 // Regressione per rischio nella pagina del ciclo di test (funzione «regression», facoltativa).
-// Le chiavi iniziano con «ai.»: vedi docs/sviluppo/testi-e-lingue.md.
+// Le chiavi iniziano con «ai.»: vedi docs/development/texts-and-languages.md.
 import type { Source } from "../types";
 
 export default {

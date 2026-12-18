@@ -1,4 +1,4 @@
-// Calendari (docs/calendario-aziendale.md): l'amministratore crea un calendario con il santo patrono e
+// Calendari (docs/company-calendar.md): l'amministratore crea un calendario con il santo patrono e
 // una chiusura, vede l'anteprima del mese con i giorni non lavorativi, lo assegna a una persona e lo
 // salva; chi non può modificare lo vede in sola lettura; il telefono non scorre in orizzontale.
 import { test, expect } from "@playwright/test";

@@ -1,5 +1,5 @@
 // Schermata per chi ha solo organizzazioni sospese: dice chiaramente cosa succede e a chi rivolgersi,
-// invece di un errore generico. Vedi docs/sviluppo/organizzazioni.md.
+// invece di un errore generico. Vedi docs/development/organizations.md.
 import { useT } from "../i18n/react";
 
 export function OrganizationSuspended({ names }: { names: string[] }) {

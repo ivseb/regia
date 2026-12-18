@@ -160,7 +160,7 @@ func TestWhoApproves(t *testing.T) {
 	if r := u["viewer"].doRaw("POST", gateURL+"/preview", map[string]any{"rules": rules}); r.status != http.StatusForbidden {
 		t.Fatalf("lettore: %d %s", r.status, r.body)
 	}
-	// Dai «quattro occhi» (docs/sviluppo/quattro-occhi.md): chi non amministra non pubblica una politica
+	// Dai «quattro occhi» (docs/development/four-eyes.md): chi non amministra non pubblica una politica
 	// da solo, la propone (202); il budget cambia quando un amministratore approva.
 	prop := u["fin"].do("PUT", budgetURL, map[string]any{"version": 1, "rules": budgetRules}, http.StatusAccepted)
 	u["fin"].do("POST", "/api/v1/config-proposals/"+prop["proposal_id"].(string)+"/approve", nil, http.StatusForbidden)

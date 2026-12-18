@@ -197,7 +197,7 @@ var namesEn = map[string]string{
 	"Catalogo (chiave)":                   "Catalog (key)",
 	"Tipo di valutazione (chiave)":        "Review type (key)",
 	"Solo per gli impatti con":            "Only for impacts with",
-	// Valutazioni sul progetto (docs/sviluppo/valutazioni-progetto.md).
+	// Valutazioni sul progetto (docs/development/project-assessments.md).
 	"Stima di massima":                                   "Rough estimate",
 	"Security review dell'applicazione":                  "Application security review (work package)",
 	"Design review dell'applicazione":                    "Application design review",

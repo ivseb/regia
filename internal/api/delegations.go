@@ -9,7 +9,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Sostituti per assenza: deleghe a tempo delle approvazioni (configurazione delegata; docs/sviluppo/sostituti.md). Le regole stanno nel motore (approval/substitutes.go):
+// Sostituti per assenza: deleghe a tempo delle approvazioni (configurazione delegata; docs/development/substitutes.md). Le regole stanno nel motore (approval/substitutes.go):
 // ognuno nomina il proprio sostituto, chi amministra le persone (tenant.admin) anche quello degli
 // altri, e per gli altri serve una sessione con cookie, non un token API.
 //

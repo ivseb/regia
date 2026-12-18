@@ -10,7 +10,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Versioni in vigore e guide allegate ai processi (migrazione 0069; docs/sviluppo/versioni-vigore.md).
+// Versioni in vigore e guide allegate ai processi (migrazione 0069; docs/development/versions-in-force.md).
 //
 //	POST   /api/v1/processes/{ref}/publish/preview           anteprima della pubblicazione (process.admin)
 //	PATCH  /api/v1/processes/{ref}/versions/{number}/effective  data di entrata in vigore (programmata) e di fine

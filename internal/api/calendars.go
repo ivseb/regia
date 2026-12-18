@@ -9,7 +9,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Calendari aziendali (docs/sviluppo/calendario-aziendale.md).
+// Calendari aziendali (docs/development/company-calendar.md).
 //
 //	GET    /api/v1/calendars                elenco dei calendari, il predefinito per primo (chiunque sia nell'organizzazione)
 //	POST   /api/v1/calendars                nuovo calendario (tenant.admin, finance.write, responsabile «organization»)

@@ -1,6 +1,6 @@
 # DevSecOps: i pannelli
 
-Per iniziare da un solo gruppo consulta [Adozione progressiva delle vulnerabilità](adozione-cve.md).
+Per iniziare da un solo gruppo consulta [Adozione progressiva delle vulnerabilità](cve-adoption.md).
 
 Il DevSecOps di Regia risponde a sei domande, una per pagina. Vale per applicazioni molto diverse: un repository solo o tanti componenti, pipeline di qualunque sistema, installazioni GitOps, app negli store, software di terze parti.
 
@@ -55,9 +55,9 @@ Parte dalla produzione. I filtri (asset, area, ambiente, origine, periodo) valgo
 
 Un rilascio raccoglie i componenti che escono con lo stesso change, anche uno solo. **Preparato**, **approvato** e **installato** sono tre momenti diversi. Per ogni componente si vedono la versione di partenza e quella di arrivo, le vulnerabilità gravi prima e dopo, e le prove: analisi, prove automatiche, qualità, revisione. Accanto c'è che cosa manca.
 
-Il rilascio di un asset tiene insieme più applicazioni con un solo change: compare da quando lo pianifichi, con ciò che è pronto, ciò che è atteso dalla pipeline e ciò che resta fuori di proposito. Si veda [Più applicazioni con un solo change](rilasci.md#più-applicazioni-con-un-solo-change).
+Il rilascio di un asset tiene insieme più applicazioni con un solo change: compare da quando lo pianifichi, con ciò che è pronto, ciò che è atteso dalla pipeline e ciò che resta fuori di proposito. Si veda [Più applicazioni con un solo change](releases.md#più-applicazioni-con-un-solo-change).
 
-Una versione senza change si può certificare da sola. Le certificazioni firmate restano in fondo alla pagina e non cambiano più. **Tutti i rilasci, con i filtri** apre l'elenco completo: vedi [Rilasci](rilasci.md).
+Una versione senza change si può certificare da sola. Le certificazioni firmate restano in fondo alla pagina e non cambiano più. **Tutti i rilasci, con i filtri** apre l'elenco completo: vedi [Rilasci](releases.md).
 
 ## Ambienti
 
@@ -76,7 +76,7 @@ Apri **Installazioni con analisi recente** per verificare versioni e fonti. **Ri
 - **senza correzione**: nessuno ha ancora pubblicato una versione corretta;
 - **decisa**: qualcuno ha scritto che non ci riguarda o che si accetta per un periodo.
 
-Si parte da critiche e alte, correzioni disponibili, vulnerabilità sfruttate e rilievi del codice. **Anche medie e basse** mostra il resto. Le singole CVE, le correzioni, le eccezioni, le campagne e le azioni chieste si aprono sopra i gruppi di lavoro: vedi [Vulnerabilità](vulnerabilita.md).
+Si parte da critiche e alte, correzioni disponibili, vulnerabilità sfruttate e rilievi del codice. **Anche medie e basse** mostra il resto. Le singole CVE, le correzioni, le eccezioni, le campagne e le azioni chieste si aprono sopra i gruppi di lavoro: vedi [Vulnerabilità](vulnerabilities.md).
 
 ## I pulsanti: Regia coordina, il repository esegue
 

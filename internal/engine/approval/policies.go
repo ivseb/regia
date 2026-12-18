@@ -1,6 +1,6 @@
 package approval
 
-// «Chi approva» (configurazione delegata; docs/sviluppo/chi-approva.md): le
+// «Chi approva» (configurazione delegata; docs/development/who-approves.md): le
 // politiche di approvazione come le vede chi le amministra. Elenco con il «dove» (processo e
 // fase, oppure l'area: budget, trasferimenti, rischi…), lettura con i nomi leggibili degli
 // approvatori, anteprima di «cosa cambia», salvataggio con versione e storico. La validazione

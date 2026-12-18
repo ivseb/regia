@@ -69,7 +69,7 @@ type Service struct {
 func Register(eng *engine.Service) *Service {
 	registerDeadlines()
 	s := &Service{eng: eng, Now: time.Now}
-	// Date per le automazioni a tempo (at:<data>:<giorni>, docs/sviluppo/automazioni.md).
+	// Date per le automazioni a tempo (at:<data>:<giorni>, docs/development/automations.md).
 	eng.DescribeDate(EvidenceType, "evidenza.scadenza", "Scadenza dell'evidenza",
 		`select element_id, valid_until as at from ext_evidence where valid_until is not null`)
 	eng.DescribeDate(ControlType, "evidenze.prossima_scadenza", "Prossima scadenza delle evidenze valide",

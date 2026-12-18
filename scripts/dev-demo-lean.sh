@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pochi dati di esempio in un'organizzazione portata al modello «Demand snello, valutazioni nel progetto»
-# (docs/sviluppo/valutazioni-progetto.md; solo sviluppo e prova): due richieste con la stima di massima, un
+# (docs/development/project-assessments.md; solo sviluppo e prova): due richieste con la stima di massima, un
 # progetto con due work package su applicazioni diverse e le valutazioni aperte dalla regola del work package.
 # Uso: scripts/dev-demo-lean.sh <url> <slug>  — dopo «regia tenant apply-model --slug <slug> --model demand_snello».
 # Accede come admin@demo.test, che deve essere amministratore dell'organizzazione.

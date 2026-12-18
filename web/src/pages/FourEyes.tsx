@@ -1,4 +1,4 @@
-// «Quattro occhi» (docs/quattro-occhi.md, docs/sviluppo/quattro-occhi.md): le modifiche sensibili
+// «Quattro occhi» (docs/four-eyes.md, docs/development/four-eyes.md): le modifiche sensibili
 // alla configurazione che aspettano una seconda approvazione.
 //   /settings/proposals        elenco (da approvare, preparate da me, già decise) e, per
 //                                    l'amministratore, l'elenco di cosa passa dai quattro occhi

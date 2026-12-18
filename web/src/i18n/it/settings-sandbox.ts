@@ -1,5 +1,5 @@
 // Ambiente di prova e promuovi (area «configurazione»): tenant di prova collegato, confronto e promozione.
-// Le chiavi iniziano con «settings.»: vedi docs/sviluppo/testi-e-lingue.md.
+// Le chiavi iniziano con «settings.»: vedi docs/development/texts-and-languages.md.
 import type { Source } from "../types";
 
 export default {

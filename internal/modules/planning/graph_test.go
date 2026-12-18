@@ -8,7 +8,7 @@ import (
 
 func ptr(s string) *string { return &s }
 
-// Dipendenze tipizzate (progetti.md §3): fine→inizio, inizio→inizio e fine→fine con ritardo in
+// Dipendenze tipizzate (projects.md §3): fine→inizio, inizio→inizio e fine→fine con ritardo in
 // giorni lavorativi; la milestone (durata zero) come successore fine→inizio cade il giorno stesso.
 func TestSchedulerDependencies(t *testing.T) {
 	tasks := []Task{

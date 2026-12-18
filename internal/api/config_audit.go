@@ -14,7 +14,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Ultime modifiche di configurazione (docs/sviluppo/registro-config.md).
+// Ultime modifiche di configurazione (docs/development/config-log.md).
 //
 //	GET /api/v1/config-audit?area=&kind=&key=&limit=5
 //

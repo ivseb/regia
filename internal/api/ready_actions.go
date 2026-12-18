@@ -18,7 +18,7 @@ import (
 	"regia/internal/platform/i18n"
 )
 
-// Azioni pronte (docs/sviluppo/azioni-pronte.md): poche domande, poi un'anteprima in frasi e la
+// Azioni pronte (docs/development/ready-actions.md): poche domande, poi un'anteprima in frasi e la
 // conferma. Ogni azione compone SOLO funzioni che esistono già (SaveDraft e Publish del motore,
 // il salvataggio del questionario, la politica delle vulnerabilità, l'applicabilità dei requisiti):
 // nessuna scrive in proprio nelle tabelle di configurazione. Il permesso è quello dell'oggetto

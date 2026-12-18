@@ -11,7 +11,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Automazioni (docs/sviluppo/automazioni.md): anteprima di una regola, ultime esecuzioni delle
+// Automazioni (docs/development/automations.md): anteprima di una regola, ultime esecuzioni delle
 // regole a tempo e periodiche, impostazioni del tenant. Tutto con process.admin.
 
 func (s *Server) previewRule(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

@@ -1,7 +1,7 @@
 // Configurazione → Persone e accessi → Identità aziendale: chi entra e in quali gruppi lo
 // decide l'IdP. Creazione al primo accesso OIDC, claim dei gruppi, mappatura esplicita dei
 // gruppi dell'IdP sui gruppi di Regia e token SCIM. Le regole stanno in
-// internal/platform/admin/idp.go; guida in docs/identita-aziendale.md.
+// internal/platform/admin/idp.go; guida in docs/corporate-identity.md.
 import { AdminGroupPreview } from "./AdminGroupPreview";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";

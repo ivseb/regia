@@ -24,7 +24,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Sostituti per assenza (docs/sviluppo/sostituti.md): il sostituto decide i passi di chi si assenta
+// Sostituti per assenza (docs/development/substitutes.md): il sostituto decide i passi di chi si assenta
 // solo nel periodo. Prima dell'inizio e dopo la fine il passo non è nella sua casella e la decisione
 // è negata; nel periodo la casella dice chi sostituisce e l'audit ha on_behalf_of. Più le regole di
 // nomina (niente deleghe a se stessi, sovrapposizioni, catene e cicli), i permessi, l'avviso al

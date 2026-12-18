@@ -9,7 +9,7 @@ import (
 	"unicode/utf8"
 )
 
-// Calendario aziendale (docs/sviluppo/calendario-aziendale.md).
+// Calendario aziendale (docs/development/company-calendar.md).
 //
 // Un Calendar dice quali giorni sono lavorativi: i giorni della settimana, le festività del
 // paese (oggi solo l'Italia), e i giorni speciali aggiunti da chi configura: festività, santo

@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
-// Settings sono le impostazioni del tenant per i progetti (progetti.md §8).
+// Settings sono le impostazioni del tenant per i progetti (projects.md §8).
 type Settings struct {
 	DefaultTemplate string `json:"default_template"`
 	AutoFromRequest bool   `json:"auto_from_request"`

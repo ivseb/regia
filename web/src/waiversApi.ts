@@ -1,4 +1,4 @@
-// Deroghe ed eccezioni uniformi (internal/api/waivers.go, docs/deroghe.md): classi, coda delle scadenze,
+// Deroghe ed eccezioni uniformi (internal/api/waivers.go, docs/waivers.md): classi, coda delle scadenze,
 // rinnovi, tappe dei piani di rimedio e decisioni da ratificare.
 import { call } from "./api";
 

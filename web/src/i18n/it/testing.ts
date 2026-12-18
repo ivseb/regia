@@ -1,4 +1,4 @@
-// Gestione dei test (docs/sviluppo/test-management.md): piano dei test, casi con passi, cartelle,
+// Gestione dei test (docs/development/test-management.md): piano dei test, casi con passi, cartelle,
 // copertura, cicli ed esecuzione. Chiavi «testing.».
 import type { Source } from "../types";
 

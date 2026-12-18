@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// «Quattro occhi» sulle modifiche sensibili (docs/sviluppo/quattro-occhi.md).
+// «Quattro occhi» sulle modifiche sensibili (docs/development/four-eyes.md).
 //
 //	GET  /api/v1/config-proposals[?status=pending|all|…&kind=<voce>&key=<oggetto>&mine=1&todo=1] → {items}
 //	GET  /api/v1/config-proposals/{id}          → proposta con «Cosa cambia», prima e dopo

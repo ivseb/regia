@@ -1,5 +1,5 @@
 // Organizzazioni (tenant) dall'interfaccia, per il superamministratore (area «organizzazioni»).
-// Le chiavi iniziano con «organizations.»: vedi docs/sviluppo/testi-e-lingue.md.
+// Le chiavi iniziano con «organizations.»: vedi docs/development/texts-and-languages.md.
 import type { Source } from "../types";
 
 export default {

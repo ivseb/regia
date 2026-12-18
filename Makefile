@@ -82,11 +82,11 @@ licenses:
 	go run $(GO_LICENSES) check ./... --ignore regia --disallowed_types=forbidden,restricted,unknown
 	cd web && node ../scripts/check-npm-licenses.mjs
 
-# Elenco delle dipendenze con le licenze (docs/licenza.md).
+# Elenco delle dipendenze con le licenze (docs/license.md).
 licenses-report:
-	GO_LICENSES=$(GO_LICENSES) node scripts/licenses-report.mjs > docs/licenze-dipendenze.md
+	GO_LICENSES=$(GO_LICENSES) node scripts/licenses-report.mjs > docs/dependency-licenses.md
 
-# Controlli e backup dell'istanza locale (docs/operativo.md).
+# Controlli e backup dell'istanza locale (docs/operations.md).
 doctor: build
 	./bin/regia doctor --data $(DATA)
 

@@ -1,4 +1,4 @@
-// Piano documentale dei progetti e modelli di piano (docs/guide/10-documenti.md): client delle API
+// Piano documentale dei progetti e modelli di piano (docs/guide/10-documents.md): client delle API
 // /projects/document-plan, /projects/{ref}/document-plan, /deliverables/{id}/complete e /plan-templates.
 // La configurazione dice quali documenti servono a un progetto secondo i suoi dati; la scheda del progetto
 // mostra quelli richiesti, con stato, autore e approvatori; il fascicolo li raccoglie per la stampa.

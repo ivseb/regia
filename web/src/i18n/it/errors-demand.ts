@@ -156,7 +156,7 @@ export default {
     "La richiesta o il progetto è chiuso: l'esito non si discute più.",
   "errors.validation.reviews.dispute_none": "Non c'è un disaccordo da decidere su questa valutazione.",
 
-  // Errori del dossier e dei requisiti sul progetto (docs/sviluppo/dossier-requisiti-progetto.md).
+  // Errori del dossier e dei requisiti sul progetto (docs/development/project-requirements-dossier.md).
   "errors.validation.requirements.wp_not_of_project": "Il work package non è di questo progetto.",
   "errors.validation.reviews.output_answer_type": "Il campo «{field}» non è compatibile con la domanda «{question}».",
   "errors.validation.reviews.output_answer_unknown": "La domanda «{question}» non esiste nel modello pubblicato.",

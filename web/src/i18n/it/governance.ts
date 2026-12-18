@@ -1,5 +1,5 @@
 // Governance: GRC, rischi, incidenti, DevSecOps, architettura.
-// Le chiavi iniziano con «governance.»: vedi web/src/i18n/GLOSSARIO.md e docs/sviluppo/testi-e-lingue.md.
+// Le chiavi iniziano con «governance.»: vedi web/src/i18n/GLOSSARIO.md e docs/development/texts-and-languages.md.
 import type { Source } from "../types";
 
 export default {

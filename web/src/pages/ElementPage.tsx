@@ -167,7 +167,7 @@ import {
   useBringToCommittee,
 } from "./agenda/ItemAgenda";
 
-// Gestione dei test (docs/sviluppo/test-management.md): passi del caso e copertura di story, epic, bug e requisiti.
+// Gestione dei test (docs/development/test-management.md): passi del caso e copertura di story, epic, bug e requisiti.
 const ChangeGuide = lazy(() => import("./change/DeliveryGuide").then((m) => ({ default: m.ChangeGuide })));
 const ChangeSection = lazy(() => import("./change/ChangeSection").then((m) => ({ default: m.ChangeSection })));
 const CaseFactsSide = lazy(() => import("./test/CaseSection").then((m) => ({ default: m.CaseFactsSide })));
@@ -175,7 +175,7 @@ const CaseSection = lazy(() => import("./test/CaseSection").then((m) => ({ defau
 const CoverageBlock = lazy(() => import("./test/CoverageBlock").then((m) => ({ default: m.CoverageBlock })));
 const TraceabilityTab = lazy(() => import("./test/Acceptance").then((m) => ({ default: m.TraceabilityTab })));
 const COVERED_TYPES = ["story", "epic", "bug", "requirement"];
-// Story proposte dall'AI nella scheda di un epic, sotto la descrizione (funzione «stories», docs/sviluppo/ai.md).
+// Story proposte dall'AI nella scheda di un epic, sotto la descrizione (funzione «stories», docs/development/ai.md).
 const AiStoryProposals = lazy(() => import("./AiStoryProposals").then((m) => ({ default: m.AiStoryProposals })));
 
 // Progetti: Panoramica del PM, Piano, Work package e Milestone del
@@ -292,7 +292,7 @@ function tabsFor(
   const reviewsHere = !(req && noReviews && only !== "assessments");
   if ((ty === "business_request" && reviewsHere) || ty === "impact")
     tabs.push({ key: "assessments", label: t("work.elementpage.tabReviews") });
-  // Valutazioni sul progetto e sul work package (docs/sviluppo/valutazioni-progetto.md).
+  // Valutazioni sul progetto e sul work package (docs/development/project-assessments.md).
   if (ty === "project" || ty === "work_package")
     tabs.push({ key: "assessments", label: t("work.elementpage.tabReviews") });
   if ((ty === "business_request" && reviewsHere && show("requirements", "valutazione", true)) || ty === "impact")
@@ -306,7 +306,7 @@ function tabsFor(
       { key: "wp", label: tn.plural("work_package", t("projects.tab.workPackages")) },
       { key: "milestone", label: t("projects.tab.milestones") },
     );
-  // Lo status report passa sul progetto (progetti.md, passo 5): la scheda «Stato» c'è anche lì.
+  // Lo status report passa sul progetto (projects.md, passo 5): la scheda «Stato» c'è anche lì.
   if (ty === "business_request" || ty === "project")
     tabs.push({ key: "status", label: t("work.elementpage.tabStatus") });
   if (ty === "logical_asset") tabs.push({ key: "production", label: t("work.elementpage.tabProduction") });

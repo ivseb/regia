@@ -1,4 +1,4 @@
-// Requisiti veri dalle regole dei questionari (kind «requirement»). Vedi docs/sviluppo/requisiti.md.
+// Requisiti veri dalle regole dei questionari (kind «requirement»). Vedi docs/development/requirements.md.
 import type { Source } from "../types";
 
 export default {

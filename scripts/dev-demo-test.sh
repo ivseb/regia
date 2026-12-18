@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Gestione dei test di esempio nel tenant "demo" (docs/sviluppo/test-management.md; solo sviluppo
+# Gestione dei test di esempio nel tenant "demo" (docs/development/test-management.md; solo sviluppo
 # e prova): accende e prepara il modulo, crea le cartelle del piano dei test nello spazio WEB e
 # alcuni casi con i passi, collegati alle story dell'area riservata (che ricevono i criteri di
 # accettazione), e un ciclo di regressione.

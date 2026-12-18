@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pochi dati di esempio in un'organizzazione portata al modello «SDLC regolato» (solo sviluppo e prova;
-# docs/sviluppo/primo-avvio.md): un'azienda di servizi inventata («Servizi Delta», interventi tecnici presso i
+# docs/development/first-setup.md): un'azienda di servizi inventata («Servizi Delta», interventi tecnici presso i
 # clienti) con il processo regolato acceso e sei cose che lo fanno vedere vivo:
 #   1. un progetto grande a metà, con i documenti del piano e un cancello bloccato;
 #   2. un correttivo rilasciato con un change standard (autorizzato da un modello approvato dal CAB);

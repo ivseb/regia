@@ -31,7 +31,7 @@ export function Roadmap() {
   const [onlyRegulatory, setOnlyRegulatory] = useState(false);
   const [closed, setClosed] = useState(false);
   const rm = useQuery({ queryKey: ["roadmap", closed], queryFn: () => api.roadmap(closed) });
-  // Progetti, passo 6 (progetti.md §4): la roadmap mostra i progetti e le richieste non ancora diventate progetto.
+  // Progetti, passo 6 (projects.md §4): la roadmap mostra i progetti e le richieste non ancora diventate progetto.
   const projectsOn = moduleOn(useMe().data, "projects");
   const pf = useQuery({
     queryKey: projectKeys.portfolio(closed),

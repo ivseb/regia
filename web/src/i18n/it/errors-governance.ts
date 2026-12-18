@@ -31,7 +31,7 @@ export default {
   "errors.validation.governance.correct_undecided": "{key} non è ancora stato deciso: registra la decisione.",
   "errors.validation.governance.correct_same": "La decisione è la stessa: cambia l'esito, la nota o le condizioni.",
 
-  // Errori della continuità operativa (docs/sviluppo/continuita.md).
+  // Errori della continuità operativa (docs/development/continuity.md).
   "errors.validation.continuity.not_ready": "La continuità non è ancora preparata in questa organizzazione.",
   "errors.validation.continuity.bia_exists": "Questa capability ha già la BIA {key}.",
   "errors.validation.continuity.bia_locked":

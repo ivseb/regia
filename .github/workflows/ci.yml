@@ -1,6 +1,6 @@
 name: ci
 
-# Gli stessi controlli che si usano in locale (Makefile, docs/sviluppo/test.md). Nessun segreto:
+# Gli stessi controlli che si usano in locale (Makefile, docs/development/test.md). Nessun segreto:
 # l'immagine Docker si costruisce e si prova, ma non si pubblica.
 
 on:

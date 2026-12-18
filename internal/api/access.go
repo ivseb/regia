@@ -20,7 +20,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Revisione degli accessi (docs/sviluppo/revisione-accessi.md): scadenze, campagne su Regia e
+// Revisione degli accessi (docs/development/access-review.md): scadenze, campagne su Regia e
 // sulle applicazioni del catalogo, conti delle applicazioni. Le regole stanno in
 // internal/modules/access e, per scadenze e revoche, in internal/platform/admin.
 //

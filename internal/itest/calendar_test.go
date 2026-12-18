@@ -16,7 +16,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Calendario aziendale (docs/sviluppo/calendario-aziendale.md): con il calendario predefinito i
+// Calendario aziendale (docs/development/company-calendar.md): con il calendario predefinito i
 // conti sono quelli di sempre; una chiusura e il santo patrono di una sede tolgono giorni alla
 // capacità dei team e alle ore attese dei fogli ore di quella sede e non alle altre; una
 // settimana con il sabato lavorativo; le scadenze in giorni lavorativi saltano la chiusura;

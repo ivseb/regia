@@ -136,7 +136,7 @@ export default {
 
   "errors.validation.work.timesheet_no_defer": "Il timesheet si approva o si respinge: non si rimanda.",
 
-  // Errori delle valutazioni sul progetto e sul work package (docs/sviluppo/valutazioni-progetto.md).
+  // Errori delle valutazioni sul progetto e sul work package (docs/development/project-assessments.md).
   "errors.validation.reviews.scope_mismatch":
     "Il tipo «{name}» non si apre qui: guarda il suo ambito (richiesta e impatto, oppure progetto e work package).",
   "errors.validation.reviews.wp_not_of_project": "Il work package non è di questo progetto.",

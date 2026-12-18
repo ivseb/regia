@@ -1,9 +1,9 @@
 // Video delle guide pratiche (docs/guide/): ogni capitolo è uno script che guida l'interfaccia
-// sui dati di esempio e lo «studio» (studio.ts) lo riprende, una volta per lingua. Si usa lo
+// sui dati di esempio e lo «studio» (study.ts) lo riprende, una volta per lingua. Si usa lo
 // stesso server delle prove e2e (seed + dati demo); niente di ciò che è qui entra nel binario.
 //
 //   pnpm guide                 registra tutti i capitoli, in inglese e in italiano
-//   pnpm guide -g richieste    solo i capitoli che contengono «richieste» nel titolo
+//   pnpm guide -g requests     solo i capitoli che contengono «requests» nel titolo
 //   pnpm guide --project=en    una sola lingua
 import { defineConfig } from "@playwright/test";
 
@@ -21,7 +21,7 @@ const use = {
 };
 
 export default defineConfig({
-  testDir: "capitoli",
+  testDir: "chapters",
   testMatch: "*.ts",
   globalSetup: "../e2e/global-setup.ts",
   timeout: 600_000,

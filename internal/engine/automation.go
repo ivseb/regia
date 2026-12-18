@@ -13,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Automazioni (docs/sviluppo/automazioni.md): le regole dei processi reagiscono, oltre che alla
+// Automazioni (docs/development/automations.md): le regole dei processi reagiscono, oltre che alla
 // creazione e alle fasi, al cambio di un campo, a una data dell'elemento e al calendario.
 //
 //	create                 l'elemento nasce

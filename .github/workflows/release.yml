@@ -3,7 +3,7 @@ name: release
 # Rilascio: al push di un tag vX.Y.Z si compilano i binari (Linux e macOS, amd64 e arm64), si
 # pubblica la release su GitHub con le somme SHA-256 e si pubblica l'immagine Docker (amd64 e
 # arm64) su GitHub Container Registry: ghcr.io/ivseb/regia:X.Y.Z e :latest.
-# I binari non contengono Postgres: lo cercano nel PATH o in REGIA_PG_BIN (docs/operativo.md);
+# I binari non contengono Postgres: lo cercano nel PATH o in REGIA_PG_BIN (docs/operations.md);
 # l'immagine Docker invece ha già Postgres 18.
 #
 # Prova a vuoto: «Run workflow» (workflow_dispatch) compila tutto senza pubblicare niente.

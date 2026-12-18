@@ -119,7 +119,7 @@ type todoResponse struct {
 	Time          []todoWeek     `json:"time"`
 	Reports       []todoReport   `json:"reports"`
 	Mentions      []notify.Item  `json:"mentions"`
-	// ConfigProposals: le proposte di modifica sensibile che puoi approvare (docs/sviluppo/quattro-occhi.md).
+	// ConfigProposals: le proposte di modifica sensibile che puoi approvare (docs/development/four-eyes.md).
 	ConfigProposals []engine.Proposal `json:"config_proposals"`
 	// Altre sezioni (todo_sections.go).
 	Requests    []todoItem   `json:"requests"`

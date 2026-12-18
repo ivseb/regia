@@ -1,4 +1,4 @@
-// Package continuity è la continuità operativa (docs/sviluppo/continuita.md): BIA per capability
+// Package continuity è la continuità operativa (docs/development/continuity.md): BIA per capability
 // con versioni approvate, RTO/RPO richiesti contro dichiarati lungo il grafo dell'architettura,
 // piani di continuità (documenti controllati della Knowledge) e test di resilienza con esito che
 // diventa evidenza GRC. Le incoerenze si calcolano a ogni lettura e vanno al «dal problema

@@ -1,4 +1,4 @@
-// Deroghe ed eccezioni uniformi (docs/deroghe.md): dalla pagina delle vulnerabilità si chiede un piano di rimedio a
+// Deroghe ed eccezioni uniformi (docs/waivers.md): dalla pagina delle vulnerabilità si chiede un piano di rimedio a
 // tappe invece di un'eccezione; il registro lo mostra con il tipo e le tappe; la coda unica «Scadenze» si apre anche
 // a 375 px. Classi, rinnovi con massimo, coda e ratifica li prova internal/itest/waivers_uniform_test.go.
 import { test, expect } from "@playwright/test";

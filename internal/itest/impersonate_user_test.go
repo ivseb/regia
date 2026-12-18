@@ -24,7 +24,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Simulare un utente (docs/simula-utente.md): chi amministra entra nei panni di un'altra persona.
+// Simulare un utente (docs/impersonate-user.md): chi amministra entra nei panni di un'altra persona.
 //
 //   - sceglie da un elenco che dice chi è ogni persona (ruoli, profili) e non contiene lui;
 //   - da quel momento è la persona: i suoi permessi, solo questa organizzazione, niente amministrazione;

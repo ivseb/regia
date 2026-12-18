@@ -21,7 +21,7 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
-// Gate di rilascio (docs/sviluppo/devsecops.md): le regole si configurano per
+// Gate di rilascio (docs/development/devsecops.md): le regole si configurano per
 // ambiente, da Configurazione → Gate di rilascio. Ogni regola ha un tipo, un livello (block:
 // se non è soddisfatta il gate fallisce; warn: avvisa soltanto) e i suoi parametri.
 

@@ -17,7 +17,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Budget e costi (docs/sviluppo/demand.md).
+// Budget e costi (docs/development/demand.md).
 //
 // Le rotte /api/v1/finance/* sono la pagina /finance: servono finance.read e aprono la
 // transazione con app.finance = 'on' (solo dopo il controllo del permesso), così la RLS

@@ -1,4 +1,4 @@
-// Package docplan è il piano documentale dei progetti (docs/guide/10-documenti.md, docs/sviluppo/progetti.md):
+// Package docplan è il piano documentale dei progetti (docs/guide/10-documents.md, docs/development/projects.md):
 // l'organizzazione dice, con righe di configurazione, quali documenti servono a un progetto secondo i suoi dati
 // (dimensione, metodologia...), entro quale fase, chi li scrive e chi li approva. Quando la condizione di una riga
 // diventa vera nasce un deliverable interno con la sua pagina controllata; quando torna falsa e il documento non

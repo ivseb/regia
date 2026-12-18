@@ -8,11 +8,11 @@ Include the version (`regia version` or the image tag), the affected area, steps
 
 ## Supported versions
 
-Security fixes are released for the latest version. Upgrades are described in [docs/operativo.md](docs/operativo.md).
+Security fixes are released for the latest version. Upgrades are described in [docs/operations.md](docs/operations.md).
 
 ## Scope
 
-Regia is self-hosted: the security of each installation also depends on how it is deployed (network exposure, TLS, backups, secrets). Hardening notes are in [docs/operativo.md](docs/operativo.md).
+Regia is self-hosted: the security of each installation also depends on how it is deployed (network exposure, TLS, backups, secrets). Hardening notes are in [docs/operations.md](docs/operations.md).
 
 ---
 

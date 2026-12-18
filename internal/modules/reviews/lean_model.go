@@ -13,7 +13,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Modello «Demand snello, valutazioni nel progetto» (docs/sviluppo/valutazioni-progetto.md).
+// Modello «Demand snello, valutazioni nel progetto» (docs/development/project-assessments.md).
 //
 // Nella richiesta si decide solo cosa fare e se c'è budget, con una stima di massima; sicurezza,
 // architettura, privacy e compliance si valutano dopo, sul progetto e sui work package. Il modello

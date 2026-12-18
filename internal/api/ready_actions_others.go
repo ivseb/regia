@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/i18n"
 )
 
-// Le altre quattro azioni pronte (docs/sviluppo/azioni-pronte.md). Il percorso comune dei processi
+// Le altre quattro azioni pronte (docs/development/ready-actions.md). Il percorso comune dei processi
 // (modificaProcesso) e il registro sono in ready_actions.go.
 
 // ---------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-// Frasi delle regole «Quando… allora…» (docs/sviluppo/regole-frase.md): funzioni pure, senza
+// Frasi delle regole «Quando… allora…» (docs/development/sentence-rules.md): funzioni pure, senza
 // React, provate con `pnpm test`. L'editor (RuleSentence.tsx) le usa per l'elenco e per i menu.
 // Gli eventi sono quelli del motore (internal/engine/automation.go): create, enter:<fase>,
 // exit:<fase>, change:<campo>, review:<tipo di valutazione>, at:<data>:<±giorni>, every:day, every:week:<1-7>,

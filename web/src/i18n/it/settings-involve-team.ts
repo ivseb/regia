@@ -1,4 +1,4 @@
-// Procedura guidata «Coinvolgi un team» (area «configurazione»): vedi docs/sviluppo/coinvolgi-team.md.
+// Procedura guidata «Coinvolgi un team» (area «configurazione»): vedi docs/development/involve-team.md.
 import type { Source } from "../types";
 
 export default {

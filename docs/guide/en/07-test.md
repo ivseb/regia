@@ -44,7 +44,7 @@ One person acts in the video, with administrator access, which counts as both Te
 
 ### Plan the cycle
 
-7. **Open the [release](06-rilasci-sicurezza.md) and choose “Review UAT · 3.2.0”.** The link filters acceptance cycles for that component. When starting from **Test → Cycles**, check the same filters.
+7. **Open the [release](06-releases-security.md) and choose “Review UAT · 3.2.0”.** The link filters acceptance cycles for that component. When starting from **Test → Cycles**, check the same filters.
 8. **Open the cycle.** Verify the application, version, environment and change number. A signature for 3.1.0 does not cover 3.2.0 under the same change. For another version, create a cycle and reuse the plan.
 9. **Press "Plan cases".** Choose the "App mobile" space, **All the cases of a folder**, the release folder and **Add to the cycle**. Regia includes subfolders and skips obsolete cases and cases already in the cycle: the colleague's case stays as it is, with its result. The **Planned cases** are now three.
 
@@ -93,7 +93,7 @@ The acceptance test shown is **the example's own**. In Regia the roles, the case
 - **The module.** **Configuration → Modules → Test management** switches it on and off. Switching it on prepares the "Test case" type, its process and the two roles.
 - **The test tool.** In **Configuration → Test management** you choose which results count for the certification, the gate and the evidence: **Regia**, **ALM/Quality Center** or **Both** (the default). An application can use a different tool from the organization, to move from ALM to Regia one application at a time. The same page sets the space where the automated cases sent by the pipeline (JUnit) are born.
 - **Who writes and who runs.** **Test manager** writes cases, folders and cycles, runs and configures. **Tester** runs. Roles are given to people or groups in **Configuration → People and access → Roles**, where you can also create **custom roles** with the permissions "Write test cases", "Run tests" and "Configure test management".
-- **The case process.** A case is an element with a starting process (Draft, In review, Ready, plus Obsolete). Under **Processes** you change phases, transitions, who advances them and the automations ([Automations](../../automazioni.md), in Italian). Who looks after processes without being an administrator is set in **People and access → Owners** ([Configuration owners](../../responsabili-configurazione.md), in Italian).
+- **The case process.** A case is an element with a starting process (Draft, In review, Ready, plus Obsolete). Under **Processes** you change phases, transitions, who advances them and the automations ([Automations](../../automations.md), in Italian). Who looks after processes without being an administrator is set in **People and access → Owners** ([Configuration owners](../../config-owners.md), in Italian).
 - **The fields.** Under **Configuration → Fields** you add custom fields to cases, as to any element. Action, expected result and data of the steps, and the preconditions, are fixed. Manual or automated is chosen case by case.
 - **The gate rules.** Under **Configuration → Release gates** the rule **Change tests** reads the results of the cycles. You set:
   - **failed tests allowed** and **blocked tests allowed**;
@@ -102,7 +102,7 @@ The acceptance test shown is **the example's own**. In Regia the roles, the case
   - **results required**: with no results the gate does not pass.
 - **The starting values** are: no failed tests, 100% executed, no open defect of high or critical severity, results required. With these, the failed case in the video would fail the gate.
 - **Warn, Block, Off.** For each environment the gate policy is one of these three, and each rule has its own level. Who approves gate overrides (waivers) is chosen in **Configuration → Who approves**.
-- **Approving changes.** Someone who changes gate rules without being an organization administrator sees the change take effect only after another person approves it ([Four eyes](../../quattro-occhi.md), in Italian). You go back to an earlier version as described in [Going back to an earlier version](../../torna-versione.md) (in Italian).
+- **Approving changes.** Someone who changes gate rules without being an organization administrator sees the change take effect only after another person approves it ([Four eyes](../../four-eyes.md), in Italian). You go back to an earlier version as described in [Going back to an earlier version](../../restore-version.md) (in Italian).
 - **AI.** If it is on and the function "Test cases from the story" has a model in **Configuration → Artificial intelligence**, stories show **Propose test cases**.
 
 Not configurable: how a case result is worked out (one failed step fails the case) and the list of results a step can have.
@@ -136,9 +136,9 @@ Not configurable: how a case result is worked out (one failed step fails the cas
 - [Test management](../../test-management.md) (in Italian): plan, cases, cycles, risk-based regression, AI-proposed cases, the test tool and permissions.
 - [Automated test API](../../api-test.md) (in Italian): how the pipeline sends JUnit results.
 - [ALM/Quality Center](../../devsecops-alm.md) (in Italian): when tests stay in ALM.
-- [Releases and certification](../../rilasci.md) (in Italian): where the cycle result reaches the change.
-- [Approvals](../../approvazioni.md) and [Four eyes](../../quattro-occhi.md) (in Italian): who decides and who approves changes.
+- [Releases and certification](../../releases.md) (in Italian): where the cycle result reaches the change.
+- [Approvals](../../approvals.md) and [Four eyes](../../four-eyes.md) (in Italian): who decides and who approves changes.
 
 ## Next chapter
 
-[Chapter 8: Risks, incidents and compliance](08-rischi-conformita.md)
+[Chapter 8: Risks, incidents and compliance](08-risks-compliance.md)

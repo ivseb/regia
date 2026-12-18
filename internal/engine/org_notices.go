@@ -15,7 +15,7 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
-// Avvisi dell'organizzazione (docs/sviluppo/avvisi-organizzazione.md): regole del tipo «quando una
+// Avvisi dell'organizzazione (docs/development/org-notices.md): regole del tipo «quando una
 // richiesta di <processo> entra in <fase>, avvisa il gruppo <X>». Le configura il responsabile del
 // processo (CanConfigure su processes/process/<chiave>) o l'amministratore.
 //

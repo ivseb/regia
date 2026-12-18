@@ -1,5 +1,5 @@
 // Versioni con data di entrata in vigore, regola di transizione e guide allegate (area «configurazione»).
-// Le chiavi iniziano con «settings.»: vedi docs/sviluppo/versioni-vigore.md.
+// Le chiavi iniziano con «settings.»: vedi docs/development/versions-in-force.md.
 import type { Source } from "../types";
 
 export default {

@@ -1,4 +1,4 @@
-// Configurazione → Calendari (docs/calendario-aziendale.md): giorni lavorativi della settimana,
+// Configurazione → Calendari (docs/company-calendar.md): giorni lavorativi della settimana,
 // giorni speciali (santo patrono, chiusure, festività, giorni lavorati), calendari per sede, team
 // o persona, e l'anteprima del mese. Modifica → anteprima → salva con il componente comune
 // «Bozza»; ogni salvataggio finisce nel registro di audit con la versione prima e dopo.

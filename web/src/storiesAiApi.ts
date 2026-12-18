@@ -1,4 +1,4 @@
-// Story proposte dall'AI per un epic (funzione «stories», docs/sviluppo/ai.md).
+// Story proposte dall'AI per un epic (funzione «stories», docs/development/ai.md).
 import { call, q } from "./api";
 
 export type AIStoryProposal = {

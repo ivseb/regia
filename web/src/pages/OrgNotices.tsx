@@ -1,4 +1,4 @@
-// Avvisi dell'organizzazione (docs/avvisi-organizzazione.md, docs/sviluppo/avvisi-organizzazione.md): regole
+// Avvisi dell'organizzazione (docs/org-notices.md, docs/development/org-notices.md): regole
 // «quando una richiesta entra in una fase, avvisa un gruppo». Le configura il responsabile del processo
 // (o chi amministra). Due viste sulle stesse regole: la scheda «Avvisi» del processo e la pagina
 // Configurazione → Avvisi dell'organizzazione, con tutte le regole che la persona vede.

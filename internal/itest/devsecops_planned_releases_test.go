@@ -27,7 +27,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Rilasci pianificati (docs/rilasci.md): il ruolo di
+// Rilasci pianificati (docs/releases.md): il ruolo di
 // sistema «Release manager» (senza i permessi della pipeline), l'elenco dei rilasci con i
 // filtri, la pianificazione con la richiesta collegata, gli elementi collegati e tolti a mano
 // con il motivo e l'audit, la certificazione del change pianificato, l'aggancio quando la

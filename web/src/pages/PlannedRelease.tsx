@@ -1,4 +1,4 @@
-// Portare avanti un rilascio pianificato (docs/rilasci.md; server: devsecops/plans_manual.go):
+// Portare avanti un rilascio pianificato (docs/releases.md; server: devsecops/plans_manual.go):
 //   - «Prossimo passo»: una frase su che cosa manca, chi lo fa e con quale pulsante;
 //   - la modifica sul posto (versione, change o richiesta, data) finché il rilascio è pianificato;
 //   - la registrazione a mano, dove non c'è una pipeline: data e ora, motivo obbligatorio, gate dell'ambiente;

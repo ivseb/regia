@@ -1,5 +1,5 @@
 // Knowledge: editor a blocchi e pannello «Questo documento è evidenza di…».
-// Le chiavi iniziano con «knowledge.»: vedi web/src/i18n/GLOSSARIO.md e docs/sviluppo/knowledge-blocchi.md.
+// Le chiavi iniziano con «knowledge.»: vedi web/src/i18n/GLOSSARIO.md e docs/development/knowledge-blocks.md.
 import type { Source } from "../types";
 
 export default {

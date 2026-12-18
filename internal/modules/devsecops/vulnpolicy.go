@@ -253,7 +253,7 @@ func (s *Service) SaveVulnPolicy(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	return pol, n, auditEvent(ctx, tx, actor, "devsecops.vuln_policy", "vuln_policy", "", map[string]any{"recomputed": n,
 		"dora_percent": pol.DoraPercent, "exposed_percent": pol.ExposedPercent, "steps": len(pol.Escalation),
-		// Il «prima» completo: «Ripristina questi valori» (docs/sviluppo/torna-versione.md).
+		// Il «prima» completo: «Ripristina questi valori» (docs/development/restore-version.md).
 		"before": prev})
 }
 

@@ -1,4 +1,4 @@
-// Registro delle modifiche di configurazione (docs/registro-modifiche.md): il registro dice «Processo
+// Registro delle modifiche di configurazione (docs/changelog.md): il registro dice «Processo
 // modificato» e non il codice, si filtra per area, e la pagina di un processo mostra il riquadro «Ultime
 // modifiche qui» a chi può modificarlo (il link al registro solo a chi può leggerlo).
 import { test, expect } from "@playwright/test";

@@ -1,5 +1,5 @@
 // Creazione del team in Architettura → Team (pilota home lab, difetto 7): chiave e modello della board.
-// Le chiavi iniziano con «governance.»: vedi docs/sviluppo/testi-e-lingue.md.
+// Le chiavi iniziano con «governance.»: vedi docs/development/texts-and-languages.md.
 import type { Source } from "../types";
 
 export default {

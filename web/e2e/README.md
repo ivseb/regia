@@ -1,6 +1,6 @@
 # Collaudi dell’interfaccia
 
-Le prove funzionali sono raggruppate per area. Cerca il percorso con `pnpm exec playwright test --list` dalla cartella `web`. Per eseguire un solo percorso, ad esempio Discovery, usa `pnpm e2e e2e/discovery/discovery.spec.ts` con il binario del progetto aggiornato. Vedi la [guida ai test](../../docs/sviluppo/test.md).
+Le prove funzionali sono raggruppate per area. Cerca il percorso con `pnpm exec playwright test --list` dalla cartella `web`. Per eseguire un solo percorso, ad esempio Discovery, usa `pnpm e2e e2e/discovery/discovery.spec.ts` con il binario del progetto aggiornato. Vedi la [guida ai test](../../docs/development/test.md).
 
 | Dove cercare                         | Percorsi coperti                                                  |
 | ------------------------------------ | ----------------------------------------------------------------- |

@@ -1,4 +1,4 @@
-// Client della revisione degli accessi (docs/sviluppo/revisione-accessi.md): scadenze, campagne su
+// Client della revisione degli accessi (docs/development/access-review.md): scadenze, campagne su
 // Regia e sulle applicazioni del catalogo, conti delle applicazioni. Rispecchia internal/api/access.go.
 import { ApiError, call, q, queryString } from "./api";
 

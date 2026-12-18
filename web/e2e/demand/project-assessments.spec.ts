@@ -1,4 +1,4 @@
-// Valutazioni sul progetto e sul work package (docs/sviluppo/valutazioni-progetto.md): il modello
+// Valutazioni sul progetto e sul work package (docs/development/project-assessments.md): il modello
 // «Demand snello, valutazioni nel progetto» dal primo avvio guidato, la regola del work package che apre
 // le valutazioni per applicazione e il cancello del progetto che aspetta che siano chiuse.
 // Non si applica al tenant demo condiviso (lì le valutazioni restano sulla richiesta): il test crea

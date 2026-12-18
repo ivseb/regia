@@ -1,4 +1,4 @@
-// Deroghe ed eccezioni uniformi: classi, scadenze, rinnovi, piani di rimedio e ratifica (docs/deroghe.md).
+// Deroghe ed eccezioni uniformi: classi, scadenze, rinnovi, piani di rimedio e ratifica (docs/waivers.md).
 import type { Source } from "../types";
 
 export default {

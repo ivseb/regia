@@ -21,7 +21,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Formato del payload, versione 1 (documentato in docs/sviluppo/accessi.md, "Webhook"). L'ordine
+// Formato del payload, versione 1 (documentato in docs/development/access.md, "Webhook"). L'ordine
 // dei campi è fisso: il corpo salvato è esattamente quello firmato e inviato.
 type envelope struct {
 	Version    int            `json:"version"`

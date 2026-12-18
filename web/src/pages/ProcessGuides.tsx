@@ -1,5 +1,5 @@
 // Guide allegate a un processo o a una sua fase: un documento, un link o una pagina Knowledge,
-// che chi lavora sulla richiesta trova nel percorso (migrazione 0069, docs/sviluppo/versioni-vigore.md).
+// che chi lavora sulla richiesta trova nel percorso (migrazione 0069, docs/development/versions-in-force.md).
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Guide, type ProcessInfo } from "../api";

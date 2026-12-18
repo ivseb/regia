@@ -9,7 +9,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Catalogo del portale: le voci con il loro modulo e l'instradamento (docs/sviluppo/catalogo-portale.md).
+// Catalogo del portale: le voci con il loro modulo e l'instradamento (docs/development/portal-catalog.md).
 func (s *Server) portalCatalogRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/portal/catalog", inTenant(s.catalogConfig))
 	mux.HandleFunc("POST /api/v1/portal/catalog", inTenant(s.createCatalogEntry))

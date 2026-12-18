@@ -1,5 +1,5 @@
 // AI: ragionamento configurabile per livello e per funzione (internal/ai/model.go, effortFor).
-// Le chiavi iniziano con «ai.»: vedi docs/sviluppo/testi-e-lingue.md.
+// Le chiavi iniziano con «ai.»: vedi docs/development/texts-and-languages.md.
 import type { Source } from "../types";
 
 export default {

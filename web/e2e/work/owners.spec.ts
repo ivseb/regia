@@ -1,4 +1,4 @@
-// Responsabili della configurazione (docs/responsabili-configurazione.md): l'amministratore assegna una
+// Responsabili della configurazione (docs/config-owners.md): l'amministratore assegna una
 // persona a un solo processo dalla pagina Persone; la persona (che ha solo il permesso di lettura) trova
 // il processo tra le sue aree, lo apre e vede gli altri senza poterli aprire; togliendola, l'accesso sparisce.
 import { test, expect } from "@playwright/test";

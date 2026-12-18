@@ -236,7 +236,7 @@ func (s *Service) SaveMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			return nil, err
 		}
 	}
-	// Il «prima» completo va nell'audit: «Ripristina questi valori» (docs/sviluppo/torna-versione.md).
+	// Il «prima» completo va nell'audit: «Ripristina questi valori» (docs/development/restore-version.md).
 	var before *Matrix
 	if id != "" {
 		if before, err = matrixByID(ctx, tx, id); err != nil {

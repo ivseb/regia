@@ -89,11 +89,11 @@ var setupCatalogItem = []setupModel{
 		},
 	},
 	{Key: personaKey, Available: true, Persona: true, ModulesOn: personaOn},
-	// Valutazioni nel progetto (docs/sviluppo/valutazioni-progetto.md): la richiesta decide cosa fare e il
+	// Valutazioni nel progetto (docs/development/project-assessments.md): la richiesta decide cosa fare e il
 	// budget con una stima di massima; sicurezza, architettura e compliance si valutano sul progetto.
 	{Key: LeanModelKey, Available: true, Lean: true,
 		ModulesOn: []string{"demand", "work", "knowledge", "devsecops", "grc", "architecture", "continuity", "testing"}},
-	// SDLC regolato (docs/sviluppo/primo-avvio.md): il processo regolato acceso con contenuti d'esempio generici.
+	// SDLC regolato (docs/development/first-setup.md): il processo regolato acceso con contenuti d'esempio generici.
 	{Key: regulated.ModelKey, Available: true, Lean: true, Regulated: true,
 		ModulesOn: []string{"demand", "work", "knowledge", "devsecops", "grc", "architecture", "continuity", "testing"},
 		Bodies: []setupBody{
@@ -104,7 +104,7 @@ var setupCatalogItem = []setupModel{
 			{"comitato_rischi", "risk_committee", "Comitato rischi", "Risk committee"},
 		},
 		BookableBodies: []string{"design_authority"}},
-	// Dal demand al progetto (docs/guide/04-progetti.md): la richiesta entra in portafoglio dopo la verifica del
+	// Dal demand al progetto (docs/guide/04-projects.md): la richiesta entra in portafoglio dopo la verifica del
 	// budget, da lì nasce il progetto, che parte dal disegno e si avvia solo dentro il budget approvato.
 	{Key: demandproject.ModelKey, Available: true, Lean: true, DemandProject: true, ModulesOn: []string{"demand", "work", "knowledge"}},
 	{Key: "software_house"},

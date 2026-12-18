@@ -18,7 +18,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Regressione per rischio di un ciclo di test (docs/sviluppo/test-management.md). Le rotte stanno
+// Regressione per rischio di un ciclo di test (docs/development/test-management.md). Le rotte stanno
 // sotto /api/v1/testing: con il modulo spento rispondono «module.disabled». Il calcolo mette
 // insieme tre moduli con i permessi della persona: cosa è cambiato (DevSecOps: commit e file
 // nella finestra della versione), chi dipende dall'applicazione (architettura) e i casi

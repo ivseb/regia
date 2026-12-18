@@ -25,7 +25,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Automazioni (docs/sviluppo/automazioni.md): regole su cambio di campo, a tempo e periodiche,
+// Automazioni (docs/development/automations.md): regole su cambio di campo, a tempo e periodiche,
 // con le azioni nuove, l'idempotenza, il tetto per giro e niente cicli.
 func TestAutomations(t *testing.T) {
 	d := needDB(t)

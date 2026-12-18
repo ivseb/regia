@@ -1,5 +1,5 @@
 // Configurazione → Portale: catalogo delle voci, editor visivo del modulo, anteprima e instradamento.
-// Le chiavi iniziano con «settings.»: vedi docs/sviluppo/testi-e-lingue.md.
+// Le chiavi iniziano con «settings.»: vedi docs/development/texts-and-languages.md.
 import type { Source } from "../types";
 
 export default {

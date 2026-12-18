@@ -1,4 +1,4 @@
-// Client dei sostituti per assenza (internal/api/delegations.go, docs/sviluppo/sostituti.md): le mie
+// Client dei sostituti per assenza (internal/api/delegations.go, docs/development/substitutes.md): le mie
 // assenze e chi sostituisco, nomina e revoca; per chi amministra le persone, le stesse cose di un'altra
 // persona.
 import { call, q } from "./api";

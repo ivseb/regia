@@ -4,7 +4,7 @@
 # agli avvii successivi trova i dati già pronti.
 # Gira in modalità sviluppo (--dev): fornitore AI finto e connettori finti, che l'immagine normale
 # non contiene (internal/devtools): per questo il binario si ricompila qui. SOLO PER PROVARE:
-# le password sono quelle di sviluppo, pubbliche (docs/operativo.md). Non usarla con dati veri.
+# le password sono quelle di sviluppo, pubbliche (docs/operations.md). Non usarla con dati veri.
 #
 #   docker build -f deploy/Dockerfile.demo --build-arg BASE=regia -t regia-demo .
 #   docker run -d --name regia-demo -p 8080:8080 regia-demo

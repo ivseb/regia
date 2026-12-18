@@ -1,7 +1,7 @@
 package rbac
 
 // Permesso e ruolo di sistema di chi governa i rilasci (
-// docs/rilasci.md). Il release manager pianifica i rilasci dall'interfaccia, collega a mano gli
+// docs/releases.md). Il release manager pianifica i rilasci dall'interfaccia, collega a mano gli
 // elementi e genera la certificazione del change, ma non ha i permessi delle macchine: l'invio
 // dei dati della pipeline (devsecops.write) e la domanda del gate (devsecops.gate) restano ai
 // token del ruolo «Pipeline». Migrazione 0190 per i tenant esistenti.

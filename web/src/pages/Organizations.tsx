@@ -1,6 +1,6 @@
 // Organizzazioni (tenant) dall'interfaccia: il superamministratore dell'istanza vede l'elenco, ne crea
 // una nuova (nome, identificativo, lingua, valuta) e capisce subito come entrarci e come metterci
-// persone. Vedi internal/api/platform.go e docs/sviluppo/organizzazioni.md.
+// persone. Vedi internal/api/platform.go e docs/development/organizations.md.
 import { useId, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

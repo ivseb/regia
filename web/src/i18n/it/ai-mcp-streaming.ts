@@ -1,5 +1,5 @@
 // AI: server MCP, domande sul grafo, streaming, avviso del budget.
-// Le chiavi iniziano con «ai.»: vedi docs/sviluppo/testi-e-lingue.md.
+// Le chiavi iniziano con «ai.»: vedi docs/development/texts-and-languages.md.
 import type { Source } from "../types";
 
 export default {

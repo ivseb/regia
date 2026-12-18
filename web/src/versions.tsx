@@ -1,5 +1,5 @@
 // «Tutto ciò che si configura evolve nel tempo»: componente unico del ciclo
-// modifica → anteprima → pubblica con data → transizione (docs/sviluppo/versioni-vigore.md).
+// modifica → anteprima → pubblica con data → transizione (docs/development/versions-in-force.md).
 //
 // È generico: non conosce i processi. Un modulo che versiona qualcosa (questionari, scorecard,
 // politiche di approvazione, matrici SLA, politiche della pipeline, regole, cataloghi di requisiti,

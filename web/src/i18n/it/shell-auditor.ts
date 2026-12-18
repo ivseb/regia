@@ -1,5 +1,5 @@
 // Guscio: voce di menu dello spazio dell'auditor (nav.ts).
-// Le chiavi iniziano con «shell.»: vedi web/src/i18n/GLOSSARIO.md e docs/sviluppo/testi-e-lingue.md.
+// Le chiavi iniziano con «shell.»: vedi web/src/i18n/GLOSSARIO.md e docs/development/texts-and-languages.md.
 import type { Source } from "../types";
 
 export default {

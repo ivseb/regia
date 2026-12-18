@@ -1276,7 +1276,7 @@ const organizationsRoute = createRoute({
   path: "/platform/organizations",
   component: OrganizationsPage,
 });
-// Revisione degli accessi (docs/sviluppo/revisione-accessi.md): campagne, conti delle applicazioni,
+// Revisione degli accessi (docs/development/access-review.md): campagne, conti delle applicazioni,
 // scadenze e «Le mie revisioni» per i revisori.
 const ReviewsPage = lazyRouteComponent(() => import("./pages/access/ReviewsPage"), "ReviewsPage");
 const CampaignPage = lazyRouteComponent(() => import("./pages/access/CampaignPage"), "CampaignPage");
@@ -1562,7 +1562,7 @@ const eaRoutes = [
   eaDiagramRoute,
   eaSettingsRoute,
 ];
-// Continuità operativa (docs/sviluppo/continuita.md): scheda di Architettura, BIA, piano dei test e configurazione.
+// Continuità operativa (docs/development/continuity.md): scheda di Architettura, BIA, piano dei test e configurazione.
 const ContinuityPage = lazy(() =>
   import("./pages/continuity/ContinuityPage").then((m) => ({ default: m.ContinuityPage })),
 ); // i18n-ok: codice TypeScript letto come testo
@@ -1634,7 +1634,7 @@ const continuityRoutes = [
   continuityAliasRoute,
 ];
 
-// Gestione dei test (docs/sviluppo/test-management.md): piano dei test, cicli, esecuzione e configurazione.
+// Gestione dei test (docs/development/test-management.md): piano dei test, cicli, esecuzione e configurazione.
 const TestPlanPageTM = lazy(() => import("./pages/test/TestPlanPage").then((m) => ({ default: m.TestPlanPage }))); // i18n-ok: codice TypeScript letto come testo
 const testPlanRoute = createRoute({
   getParentRoute: () => rootRoute,

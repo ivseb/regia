@@ -1,4 +1,4 @@
-// Client della gestione dei test (docs/sviluppo/test-management.md): piano dei test con casi,
+// Client della gestione dei test (docs/development/test-management.md): piano dei test con casi,
 // passi versionati, cartelle e copertura di story, epic, bug e requisiti.
 import { call, q, queryString } from "./api";
 

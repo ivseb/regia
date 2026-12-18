@@ -470,7 +470,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log(`Soglia salvata: ${total}`);
   } else if (total > saved.total) {
     console.error(
-      `Troppi testi fuori dal catalogo: ${total} contro una soglia di ${saved.total}. Usa t() (web/src/i18n, docs/sviluppo/testi-e-lingue.md).`,
+      `Troppi testi fuori dal catalogo: ${total} contro una soglia di ${saved.total}. Usa t() (web/src/i18n, docs/development/texts-and-languages.md).`,
     );
     process.exit(1);
   } else if (total < saved.total) {

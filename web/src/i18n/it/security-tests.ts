@@ -1,4 +1,4 @@
-// Test di sicurezza pianificati (docs/test-sicurezza.md): richiesta, preparazione, rilievi in blocco, verifica in blocco dei
+// Test di sicurezza pianificati (docs/security-testing.md): richiesta, preparazione, rilievi in blocco, verifica in blocco dei
 // requisiti, scadenze e azioni in blocco sui requisiti. Chiavi «security.».
 import type { Source } from "../types";
 

@@ -1,4 +1,4 @@
-// «Chi approva» (configurazione delegata, docs/sviluppo/chi-approva.md): una vista
+// «Chi approva» (configurazione delegata, docs/development/who-approves.md): una vista
 // unica per gli iter di approvazione di richieste, progetti, budget, trasferimenti, documenti,
 // rischi, deroghe, vulnerabilità e gate. Sopra chi lo gestisce; una tabella di soglie con i passi
 // in sequenza (persone, ruoli e organi per nome, mai chiavi); gli esiti in frase per i processi;

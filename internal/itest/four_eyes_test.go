@@ -10,7 +10,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// «Quattro occhi» (docs/sviluppo/quattro-occhi.md): un responsabile prepara una modifica sensibile,
+// «Quattro occhi» (docs/development/four-eyes.md): un responsabile prepara una modifica sensibile,
 // un secondo responsabile (o l'amministratore) la approva; chi l'ha preparata non può.
 func TestFourEyes(t *testing.T) {
 	e := newRespEnv(t, map[string]tenant.MemberInput{

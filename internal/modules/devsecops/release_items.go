@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
-// Rilascio → elementi e «in produzione dal…» (docs/sviluppo/commit-elementi.md).
+// Rilascio → elementi e «in produzione dal…» (docs/development/element-commits.md).
 //
 // Un rilascio contiene i commit dello stesso servizio fra il rilascio precedente nello stesso
 // ambiente (esclusi i gemelli con la stessa versione) e questo. Un elemento è in produzione

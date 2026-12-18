@@ -203,7 +203,7 @@ func cmdServe(ctx context.Context, args []string) error {
 	go riskSvc.RunDeadlines(ctx, rt.db, 15*time.Minute, log)
 	// Esiti promessi dagli organi (agenda prenotabile): sollecito il giorno prima e il giorno dopo.
 	go apiSrv.Governance().RunBookingReminders(ctx, rt.db, 15*time.Minute, log)
-	// Automazioni: regole dei processi a tempo e periodiche (docs/sviluppo/automazioni.md).
+	// Automazioni: regole dei processi a tempo e periodiche (docs/development/automations.md).
 	go eng.RunAutomations(ctx, rt.db, 15*time.Minute, log)
 	// Vulnerabilità governate: scadenze, eccezioni scadute ed escalation.
 	go dsoSvc.RunVulnerabilities(ctx, rt.db, 15*time.Minute, log)

@@ -1,4 +1,4 @@
-// Revisione degli accessi (docs/sviluppo/revisione-accessi.md): campagne su Regia e sulle
+// Revisione degli accessi (docs/development/access-review.md): campagne su Regia e sulle
 // applicazioni, conti delle applicazioni, scadenze, «Le mie revisioni», notifiche. Chiavi «access.».
 import type { Source } from "../types";
 

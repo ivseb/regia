@@ -1,4 +1,4 @@
-// «Quattro occhi» sulle modifiche sensibili (docs/quattro-occhi.md, pagine in pages/FourEyes.tsx).
+// «Quattro occhi» sulle modifiche sensibili (docs/four-eyes.md, pagine in pages/FourEyes.tsx).
 // Le etichette del registro di audit (AuditLog.tsx) stanno in fondo.
 import type { Source } from "../types";
 

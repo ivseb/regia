@@ -1,7 +1,7 @@
 import type { Source } from "../types";
 
 export default {
-  // Registro di audit: etichette delle azioni pronte (docs/sviluppo/azioni-pronte.md).
+  // Registro di audit: etichette delle azioni pronte (docs/development/ready-actions.md).
   "settings.audit.action.action_ready.domanda": "Domanda aggiunta o tolta in un questionario",
   "settings.audit.action.action_ready.campo": "Campo reso obbligatorio per una fase",
   "settings.audit.action.action_ready.sla": "Giorni di scadenza di una gravità cambiati",

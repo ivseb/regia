@@ -1,5 +1,5 @@
 // Primo avvio guidato: «Inizia da qui», modelli per tipo di azienda e cosa è applicato (area «configurazione»).
-// Le chiavi iniziano con «settings.»: vedi docs/sviluppo/testi-e-lingue.md.
+// Le chiavi iniziano con «settings.»: vedi docs/development/texts-and-languages.md.
 import type { Source } from "../types";
 
 export default {
@@ -125,7 +125,7 @@ export default {
   "settings.avvio.kind.process": "Processi",
   "settings.avvio.kind.body": "Organi di governo",
   "settings.avvio.kind.catalog": "Cataloghi normativi",
-  // Modello «Demand snello, valutazioni nel progetto» (docs/sviluppo/valutazioni-progetto.md).
+  // Modello «Demand snello, valutazioni nel progetto» (docs/development/project-assessments.md).
   "settings.avvio.kind.review_type": "Tipi di valutazione",
   "settings.avvio.kind.version": "Nuove versioni dei processi",
   "settings.avvio.modello.demand_snello.nome": "Demand snello, valutazioni nel progetto",

@@ -1,4 +1,4 @@
-// Configurazione → Deroghe ed eccezioni (docs/deroghe.md): le classi che dicono quanto dura una deroga, quante
+// Configurazione → Deroghe ed eccezioni (docs/waivers.md): le classi che dicono quanto dura una deroga, quante
 // volte si rinnova, con quanto preavviso, chi la decide e se si ratifica in seduta. La condizione si scrive
 // con il costruttore comune.
 import { useMemo, useState } from "react";

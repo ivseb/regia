@@ -1,5 +1,5 @@
 // Regole tra richiesta e progetto e confronto tra due dati: eventi «un elemento collegato entra in…», azioni sul
-// collegato, «un altro dato» nelle condizioni. Le chiavi iniziano con «rules.»: vedi docs/sviluppo/testi-e-lingue.md.
+// collegato, «un altro dato» nelle condizioni. Le chiavi iniziano con «rules.»: vedi docs/development/texts-and-languages.md.
 import type { Source } from "../types";
 
 export default {

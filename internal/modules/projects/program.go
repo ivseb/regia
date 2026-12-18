@@ -20,7 +20,7 @@ import (
 //
 // Si vedono solo i progetti che l'attore legge, con i limiti del singolo elemento come il piano.
 
-// RoleProgramManager: chi governa il programma (progetti.md §5): mette i progetti nel programma.
+// RoleProgramManager: chi governa il programma (projects.md §5): mette i progetti nel programma.
 const RoleProgramManager = "program_manager"
 
 // RoleAreaPM è il PM d'area: non unico, assegnabile sul work package, nominato dal referente del team. Sul suo

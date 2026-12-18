@@ -10,7 +10,7 @@ import (
 	"regia/internal/engine/notify"
 )
 
-// Avvisi dell'organizzazione (docs/sviluppo/avvisi-organizzazione.md): il responsabile di un processo
+// Avvisi dell'organizzazione (docs/development/org-notices.md): il responsabile di un processo
 // crea una regola «entra in fase X → gruppo G»; i membri del gruppo ricevono l'avviso, tranne l'autore
 // e chi non può leggere la richiesta riservata; le preferenze personali tolgono solo l'email; il
 // responsabile di un altro processo non tocca la regola; l'audit ha il prima e il dopo.

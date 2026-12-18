@@ -1,6 +1,6 @@
 // Nomi per lingua di fasi e opzioni dei campi (Configurazione → Campi e editor dei processi). Il nome
 // resta canonico: condizioni, processi e codice lo citano; la traduzione è solo l'etichetta mostrata.
-// Vedi docs/sviluppo/etichette-lingua.md.
+// Vedi docs/development/language-labels.md.
 import type { Source } from "../types";
 
 export default {

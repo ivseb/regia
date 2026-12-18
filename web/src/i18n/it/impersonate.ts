@@ -1,4 +1,4 @@
-// Simulare un utente (docs/simula-utente.md): la finestra di scelta con i dati della persona e la
+// Simulare un utente (docs/impersonate-user.md): la finestra di scelta con i dati della persona e la
 // barra che resta in basso durante la simulazione. Chiavi «impersonate.».
 import type { Source } from "../types";
 

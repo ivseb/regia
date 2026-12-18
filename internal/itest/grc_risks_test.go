@@ -138,7 +138,7 @@ func TestGRCRisks(t *testing.T) {
 	rm1.do("PUT", "/api/v1/risk-config/matrices/tre", bad, http.StatusUnprocessableEntity)
 	im.do("PUT", "/api/v1/risk-config/matrices/tre", matrix3, http.StatusForbidden)
 	editor.do("PUT", "/api/v1/risk-config/matrices/tre", matrix3, http.StatusForbidden)
-	// Quattro occhi (docs/sviluppo/quattro-occhi.md): la matrice è una modifica sensibile, chi ha solo
+	// Quattro occhi (docs/development/four-eyes.md): la matrice è una modifica sensibile, chi ha solo
 	// risk.admin la propone (202) e la seconda matrice nasce quando un altro responsabile la approva.
 	prop := rm1.do("PUT", "/api/v1/risk-config/matrices/tre", matrix3, http.StatusAccepted)
 	rm1.do("POST", "/api/v1/config-proposals/"+prop["proposal_id"].(string)+"/approve", nil, http.StatusForbidden)

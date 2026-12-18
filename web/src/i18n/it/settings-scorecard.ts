@@ -1,5 +1,5 @@
 // Configurazione: editor visuali di scorecard e catalogo dei requisiti (area «configurazione»).
-// Le chiavi iniziano con «settings.»: vedi docs/sviluppo/testi-e-lingue.md.
+// Le chiavi iniziano con «settings.»: vedi docs/development/texts-and-languages.md.
 import type { Source } from "../types";
 
 export default {

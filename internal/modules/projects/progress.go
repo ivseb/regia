@@ -14,7 +14,7 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
-// Avanzamento e numeri del progetto (progetti.md §3, «Avanzamento e numeri del progetto»).
+// Avanzamento e numeri del progetto (projects.md §3, «Avanzamento e numeri del progetto»).
 //
 // Avanzamento di una voce:
 //   - work package agile: story chiuse degli epic del team (create_epic); senza epic, la

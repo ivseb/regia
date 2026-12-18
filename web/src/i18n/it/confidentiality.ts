@@ -1,4 +1,4 @@
-// Riservatezza della singola richiesta (pages/Confidentiality.tsx, docs/riservatezza.md): etichetta
+// Riservatezza della singola richiesta (pages/Confidentiality.tsx, docs/confidentiality.md): etichetta
 // «Riservata», sezione «Chi la vede» nella scheda, segno negli elenchi, storia.
 import type { Source } from "../types";
 

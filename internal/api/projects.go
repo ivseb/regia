@@ -18,7 +18,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Progetti (docs/sviluppo/progetti.md): progetto da
+// Progetti (docs/development/projects.md): progetto da
 // richiesta o da zero, piano con fasi, work package, attività, milestone e dipendenze,
 // modi di consegna, avanzamento, Panoramica del PM, baseline e change request, fornitori
 // con SAL e deliverable, conflitti sui componenti condivisi, programmi.

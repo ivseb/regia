@@ -10,7 +10,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Piano documentale dei progetti (migrazioni 0311 e 0312, docs/sviluppo/progetti.md) e modelli di piano.
+// Piano documentale dei progetti (migrazioni 0311 e 0312, docs/development/projects.md) e modelli di piano.
 //
 //	GET  /api/v1/projects/document-plan                       righe e impostazioni (element.read)
 //	GET  /api/v1/projects/document-plan/export                lo stesso, come pacchetto JSON regia.document-plan/v1

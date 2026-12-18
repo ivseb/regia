@@ -1,4 +1,4 @@
-// Modello della continuità operativa (docs/sviluppo/continuita.md): i tipi del contratto delle
+// Modello della continuità operativa (docs/development/continuity.md): i tipi del contratto delle
 // API e le funzioni pure (minuti, frasi delle incoerenze, raggruppamenti)
 // usate dalle pagine e provate da web/test/continuity.test.ts. Nessuna chiamata al server qui.
 import { lookup, tr } from "./i18n/core.ts";

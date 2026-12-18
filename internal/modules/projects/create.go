@@ -28,7 +28,7 @@ type phaseTpl struct {
 	when string
 }
 
-// templatePhases: fasi di partenza per modello (progetti.md §8: cancelli spenti nel modello
+// templatePhases: fasi di partenza per modello (projects.md §8: cancelli spenti nel modello
 // agile e misto, accesi nel modello a cascata). Il modello crea solo le fasi: i testi che lo
 // descrivono (progetti.new.hint.* in web/src/i18n/{it,en}/projects-pm.ts) le elencano tutte,
 // quindi cambiando le fasi qui vanno aggiornati anche loro.

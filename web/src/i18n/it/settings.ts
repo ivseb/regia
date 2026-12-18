@@ -1,5 +1,5 @@
 // Configurazione e amministrazione: editor dei processi, amministrazione (persone, ruoli, gruppi), configurazioni.
-// Le chiavi iniziano con «settings.»: vedi web/src/i18n/GLOSSARIO.md e docs/sviluppo/testi-e-lingue.md.
+// Le chiavi iniziano con «settings.»: vedi web/src/i18n/GLOSSARIO.md e docs/development/texts-and-languages.md.
 import type { Source } from "../types";
 
 export default {

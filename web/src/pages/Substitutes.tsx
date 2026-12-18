@@ -1,4 +1,4 @@
-// Sostituti per assenza (docs/sviluppo/sostituti.md): «Quando sei assente» nel Profilo e, per chi
+// Sostituti per assenza (docs/development/substitutes.md): «Quando sei assente» nel Profilo e, per chi
 // amministra le persone, nella scheda della persona. Si nomina un sostituto per un periodo, si
 // vedono le proprie assenze e chi si sostituisce, e si revoca. Le regole (sovrapposizioni, catene,
 // cicli) le controlla il server: qui si mostrano i suoi messaggi e i suoi avvisi.

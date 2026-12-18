@@ -13,7 +13,7 @@ import (
 // di audit (web/src/pages/AuditLog.tsx) e il riquadro «Ultime modifiche qui» la mostrano al posto
 // del codice. Chi aggiunge un'azione nuova aggiunge la chiave
 // `settings.audit.action.<azione>` in un web/src/i18n/{it,en}/settings-*.ts
-// (vedi docs/sviluppo/registro-config.md).
+// (vedi docs/development/config-log.md).
 
 var reKeyLabel = regexp.MustCompile(`"settings\.audit\.action\.([a-z_.0-9]+)"\s*:\s*"([^"]*)"`)
 

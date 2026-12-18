@@ -1,4 +1,4 @@
-// Avvisi dell'organizzazione (pages/OrgNotices.tsx, docs/avvisi-organizzazione.md): regole «quando una richiesta
+// Avvisi dell'organizzazione (pages/OrgNotices.tsx, docs/org-notices.md): regole «quando una richiesta
 // entra in una fase, avvisa un gruppo», la scheda «Avvisi» del processo e la pagina d'insieme.
 import type { Source } from "../types";
 

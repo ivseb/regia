@@ -31,7 +31,7 @@ export const TERMS = [
 ] as const;
 export type TermKey = (typeof TERMS)[number];
 
-/** La pagina della documentazione con lo schema degli oggetti e il glossario (docs/come-funziona.md). */
+/** La pagina della documentazione con lo schema degli oggetti e il glossario (docs/how-it-works.md). */
 export const DOCS_COME_FUNZIONA = "https://ivseb.github.io/regia/documentazione/come-funziona/";
 
 /** Posizione `fixed` sotto (o sopra) l'ancora, dentro i margini dello schermo. */

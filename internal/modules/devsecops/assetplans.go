@@ -15,7 +15,7 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
-// Il rilascio di un asset (docs/rilasci.md, migrazione 0304): le applicazioni che lo compongono escono insieme,
+// Il rilascio di un asset (docs/releases.md, migrazione 0304): le applicazioni che lo compongono escono insieme,
 // con un solo change, un solo ambiente e una sola data. Chi pianifica indica la versione di quelle che escono; le
 // altre restano scritte come lasciate fuori. Ogni cosa che esce è un rilascio pianificato come gli altri
 // (plans.go): la pipeline lo aggancia da sola e fuori da Regia non cambia niente.

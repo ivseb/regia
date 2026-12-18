@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Chiavi degli elementi (migrazione 0230, docs/come-funziona.md «Chiave»).
+// Chiavi degli elementi (migrazione 0230, docs/how-it-works.md «Chiave»).
 //
 // La chiave è un dato salvato (elements.ref), assegnato dal database quando l'elemento riceve il
 // numero (trigger elements_assign_ref). Il tipo principale di ogni spazio, il lavoro dei team e i

@@ -1,6 +1,6 @@
 package rbac
 
-// Permessi e ruolo di sistema della revisione degli accessi (docs/sviluppo/revisione-accessi.md).
+// Permessi e ruolo di sistema della revisione degli accessi (docs/development/access-review.md).
 // In un file a parte, come quelli della conformità: si aggiungono a Known, ai ruoli e al catalogo.
 const (
 	// AccessReview: campagne di revisione degli accessi (Regia e applicazioni) e conti delle

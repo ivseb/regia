@@ -1,4 +1,4 @@
-// Modelli di change standard e CAB: pagina di configurazione e punti per scopo (docs/change-modelli.md).
+// Modelli di change standard e CAB: pagina di configurazione e punti per scopo (docs/change-models.md).
 import type { Source } from "../types";
 
 export default {

@@ -6,9 +6,9 @@
 
 Demand and portfolio management, stage-gate SDLC, projects, work management, knowledge, DevSecOps, compliance (DORA, NIS2, ISO 27001, GDPR) and enterprise architecture — as a single Go binary that runs its own Postgres. Your data stays on your servers.
 
-[Website and documentation](https://ivseb.github.io/regia/) · [Italiano](README.it.md) · [What's new](docs/novita.md) · License: [AGPL-3.0-only](LICENSE)
+[Website and documentation](https://ivseb.github.io/regia/) · [Italiano](README.it.md) · [What's new](docs/whats-new.md) · License: [AGPL-3.0-only](LICENSE)
 
-![The assistant answering with links to the items it found](docs/img/assistente.webp)
+![The assistant answering with links to the items it found](docs/img/assistant.webp)
 
 ## Why Regia
 
@@ -33,12 +33,12 @@ Large organisations usually spread one change across many tools: requests in one
 
 <table>
 <tr>
-<td><img src="docs/img/rilascio.webp" alt="A release page with new features, fixes and release notes"></td>
-<td><img src="docs/img/certificazione.webp" alt="A release certification with the ServiceNow approval and the ALM tests"></td>
+<td><img src="docs/img/release.webp" alt="A release page with new features, fixes and release notes"></td>
+<td><img src="docs/img/certification.webp" alt="A release certification with the ServiceNow approval and the ALM tests"></td>
 </tr>
 <tr>
-<td><img src="docs/img/test-ciclo.webp" alt="A test cycle with progress, outcomes and an open bug"></td>
-<td><img src="docs/img/continuita.webp" alt="Business continuity: inconsistencies, missing BIAs, tests and plans"></td>
+<td><img src="docs/img/test-cycle.webp" alt="A test cycle with progress, outcomes and an open bug"></td>
+<td><img src="docs/img/continuity.webp" alt="Business continuity: inconsistencies, missing BIAs, tests and plans"></td>
 </tr>
 </table>
 
@@ -84,14 +84,14 @@ make seed        # sample organisations "demo" and "altro" (builds the developme
 make run         # runs bin/regia-dev, http://127.0.0.1:8080; production builds use bin/regia
 ```
 
-Operations, backups, upgrades and keys: [docs/operativo.md](docs/operativo.md).
+Operations, backups, upgrades and keys: [docs/operations.md](docs/operations.md).
 
 ## Documentation
 
 - The hands-on guides in [English](docs/guide/en/README.md) and [Italian](docs/guide/README.md) follow a request from idea to production. Each language includes 13 chapters and 13 captioned videos. Chapter 12 covers the illustrated Voltaria case study. [Chapter 13](docs/guide/en/13-discovery.md) follows two requests from the same interviews through separate decisions.
-- **How things connect**: the objects, who uses them and a glossary, in [docs/come-funziona.md](docs/come-funziona.md).
+- **How things connect**: the objects, who uses them and a glossary, in [docs/how-it-works.md](docs/how-it-works.md).
 - **Administration, connectors and APIs**: installing, running and connecting Regia, in [`docs/`](docs/).
-- **For developers**: how the code is built, module by module, from [docs/sviluppo.md](docs/sviluppo.md).
+- **For developers**: how the code is built, module by module, from [docs/development.md](docs/development.md).
 
 Everything is published at <https://ivseb.github.io/regia/documentazione/>. Apart from the hands-on guides the documentation is written in Italian; the interface is available in Italian and English.
 
@@ -101,4 +101,4 @@ Bug reports and ideas are welcome in the [issues](https://github.com/ivseb/regia
 
 ## License
 
-[AGPL-3.0-only](LICENSE), © 2026 Ivan Sebben. Third-party components: [NOTICE](NOTICE) and [docs/licenza.md](docs/licenza.md).
+[AGPL-3.0-only](LICENSE), © 2026 Ivan Sebben. Third-party components: [NOTICE](NOTICE) and [docs/license.md](docs/license.md).

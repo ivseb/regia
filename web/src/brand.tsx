@@ -1,5 +1,5 @@
 // Marchio di Regia: il logo (quadrato con la R; la gamba blu è il passo che avanza) e il link al
-// codice sorgente della versione in esecuzione (AGPL-3.0 §13, docs/licenza.md), letto da
+// codice sorgente della versione in esecuzione (AGPL-3.0 §13, docs/license.md), letto da
 // GET /api/v1/health, che risponde anche senza sessione.
 import { useQuery } from "@tanstack/react-query";
 import { call } from "./http";

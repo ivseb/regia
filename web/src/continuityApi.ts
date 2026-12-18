@@ -1,4 +1,4 @@
-// Client della continuità operativa (docs/sviluppo/continuita.md): BIA per capability, RTO/RPO
+// Client della continuità operativa (docs/development/continuity.md): BIA per capability, RTO/RPO
 // richiesti contro dichiarati, incoerenze sul grafo, piani e test di resilienza. Tipi e funzioni
 // pure stanno in continuityModel.ts e si riesportano da qui.
 import { call, q, queryString } from "./api";

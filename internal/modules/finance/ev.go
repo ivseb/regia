@@ -16,7 +16,7 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
-// Earned value (docs/sviluppo/demand.md): opzionale per progetto (ext_project).
+// Earned value (docs/development/demand.md): opzionale per progetto (ext_project).
 //   - BAC: il budget di baseline indicato, altrimenti il budget approvato corrente.
 //   - PV: BAC × la quota di lavoro pianificata alla data, dalle date degli impatti e dalle
 //     loro stime in giorni (in mancanza, la durata); senza impatti datati, la finestra

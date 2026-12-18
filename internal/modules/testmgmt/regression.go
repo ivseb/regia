@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/clip"
 )
 
-// Regressione per rischio (docs/sviluppo/test-management.md «Regressione per rischio»): per un
+// Regressione per rischio (docs/development/test-management.md «Regressione per rischio»): per un
 // ciclo di test Regia propone i casi da aggiungere, con un punteggio e i motivi, senza AI. I
 // segnali, uno per tipo e per caso:
 //   - changed: il caso verifica un elemento cambiato nella versione del ciclo (o il suo genitore);

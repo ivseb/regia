@@ -23,7 +23,7 @@ import (
 	"regia/migrations"
 )
 
-// Backup, ripristino e backup automatico prima delle migrazioni (docs/operativo.md).
+// Backup, ripristino e backup automatico prima delle migrazioni (docs/operations.md).
 
 func cmdBackup(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("backup", flag.ContinueOnError)

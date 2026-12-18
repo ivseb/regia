@@ -3,7 +3,7 @@ package notify
 import "regia/internal/platform/i18n"
 
 // KindConfigChange: modifiche sensibili alla configurazione che aspettano una seconda firma
-// («quattro occhi», docs/sviluppo/quattro-occhi.md). Eventi nel payload:
+// («quattro occhi», docs/development/four-eyes.md). Eventi nel payload:
 //   - proposed: {by} ha preparato la modifica «{title}» e aspetta la tua approvazione;
 //   - approved: la tua modifica «{title}» è stata approvata ed è in vigore;
 //   - rejected: la tua modifica «{title}» è stata rifiutata ({note});

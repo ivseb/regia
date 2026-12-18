@@ -35,7 +35,7 @@ import { fmtDateTime, fmtTime } from "../i18n/format";
 //    (affiancata su schermi larghi, a schede sul telefono).
 // In entrambi: menzioni con @, chiavi degli elementi, immagini e allegati per trascinamento,
 // incolla o scelta del file, bozza locale automatica, blocco di modifica rinnovato ogni minuto,
-// salvataggio con nota di versione. Nessuna dipendenza esterna (vedi docs/sviluppo/knowledge-blocchi.md).
+// salvataggio con nota di versione. Nessuna dipendenza esterna (vedi docs/development/knowledge-blocks.md).
 
 type Draft = { title: string; body: string; note?: string; base: number; at: string };
 const CALLOUT_LABEL = {

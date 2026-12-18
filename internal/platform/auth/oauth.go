@@ -24,7 +24,7 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
-// Autorizzazione OAuth 2.1 del server MCP (migrazione 0161, docs/sviluppo/ai.md «OAuth del
+// Autorizzazione OAuth 2.1 del server MCP (migrazione 0161, docs/development/ai.md «OAuth del
 // server MCP»). Regia è l'authorization server della propria risorsa protetta, il server MCP:
 //   - client pubblici registrati in modo dinamico (RFC 7591), con redirect_uri https o di
 //     loopback (http://127.0.0.1|localhost|[::1]:<porta>), confrontato in modo esatto;

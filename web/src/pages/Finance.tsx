@@ -54,7 +54,7 @@ import { OpenApproval, BudgetChiDecide } from "./BudgetChiDecide";
 import { COST_TYPES, ElementPick } from "./budget/ElementPick";
 import { Markdown } from "../markdown";
 
-// Pagina Finanza (docs/sviluppo/demand.md §9-10): esercizi, budget e trasferimenti;
+// Pagina Finanza (docs/development/demand.md §9-10): esercizi, budget e trasferimenti;
 // voci di costo con filtri; import CSV in due tempi; tariffe e ore; earned value; struttura.
 // Solo per chi ha finance.read; le modifiche chiedono finance.write (il server verifica).
 

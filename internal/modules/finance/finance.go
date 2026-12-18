@@ -1,4 +1,4 @@
-// Package finance è il modulo budget e costi del demand (docs/sviluppo/demand.md):
+// Package finance è il modulo budget e costi del demand (docs/development/demand.md):
 // esercizi, categorie e fonti di finanziamento, versioni del budget con
 // approvazione, trasferimenti motivati, voci di costo manuali e importate da CSV, ore per
 // tariffe, valute con cambi storici, totali per richiesta ed earned value opzionale.

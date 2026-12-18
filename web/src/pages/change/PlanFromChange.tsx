@@ -1,5 +1,5 @@
 import { Pages } from "../../components/Pages";
-// Pianificare dal change (docs/rilasci.md, «Pianificare dal change»): sulla scheda del change (CHG-n) chi ha il
+// Pianificare dal change (docs/releases.md, «Pianificare dal change»): sulla scheda del change (CHG-n) chi ha il
 // ruolo Release manager pianifica il rilascio con il change già scritto e le applicazioni del change proposte.
 // Sotto, i rilasci già pianificati o arrivati per quel change (server: devsecops/plans.go, change/create.go).
 import { environmentName } from "../../environments";

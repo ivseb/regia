@@ -1,5 +1,5 @@
 // Responsabili della configurazione (internal/api/config_owners.go,
-// docs/sviluppo/responsabili-configurazione.md): chiamate e query. Tipi e regole pure sono in
+// docs/development/config-owners.md): chiamate e query. Tipi e regole pure sono in
 // ownersModel.ts (rilette qui sotto).
 import { useQuery } from "@tanstack/react-query";
 import { call, q } from "./api";

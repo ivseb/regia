@@ -11,7 +11,7 @@ import { ModuleChip } from "../moduleIcon";
 import { BookNext } from "./agenda/ItemAgenda";
 
 // Sezione «Valutazioni» nel dettaglio della richiesta e dell'impatto (piano, passo 4), del progetto e
-// del work package (docs/sviluppo/valutazioni-progetto.md): valutazioni aperte dalle regole o a mano,
+// del work package (docs/development/project-assessments.md): valutazioni aperte dalle regole o a mano,
 // con team, ambito, fase, scadenza ed esito.
 
 /** Elemento su cui sta la sezione: richiesta o impatto, progetto o work package. */

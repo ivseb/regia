@@ -46,7 +46,7 @@ import {
 } from "../workApi";
 import { crumbs } from "../crumbs";
 
-// «In arrivo dai progetti» (progetti.md, passo 5): caricato solo se il modulo dei progetti è acceso.
+// «In arrivo dai progetti» (projects.md, passo 5): caricato solo se il modulo dei progetti è acceso.
 const IncomingWork = lazy(() => import("./projects/IncomingWork").then((m) => ({ default: m.IncomingWork })));
 
 export type BacklogSearch = { space?: string; q?: string };

@@ -1,4 +1,4 @@
-// Azioni pronte (docs/sviluppo/azioni-pronte.md): poche domande scritte per chi non è tecnico, poi
+// Azioni pronte (docs/development/ready-actions.md): poche domande scritte per chi non è tecnico, poi
 // un'anteprima in frasi (il server esegue le modifiche e le annulla) e la conferma. Una pagina sola
 // per tutte: /settings/actions/<nome>. Come «Coinvolgi un team», in colonna anche a 375 px.
 import { useEffect, useMemo, useState, type ReactNode } from "react";

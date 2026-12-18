@@ -1,5 +1,5 @@
 // Client della riservatezza della singola richiesta (internal/api/elements.go setConfidential,
-// docs/sviluppo/riservatezza.md).
+// docs/development/confidentiality.md).
 import { call } from "./api";
 
 /** Una persona o un gruppo dell'elenco «chi la vede». */

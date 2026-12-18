@@ -51,7 +51,7 @@ import type { Key } from "../i18n/core";
 // Editor a blocchi delle pagine. Il formato salvato resta Markdown (src/kbBlocks.ts):
 // qui ci sono solo la modifica e l'interfaccia. Modello d'uso: blocchi con «/» per inserire,
 // maniglia per spostare, barra sulla selezione, Invio e Backspace; scritto da zero, senza
-// librerie (vedi docs/sviluppo/knowledge-blocchi.md).
+// librerie (vedi docs/development/knowledge-blocks.md).
 
 export type Uploaded = { image: boolean; name: string; url: string };
 export type Member = { id: string; name: string };

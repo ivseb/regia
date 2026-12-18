@@ -1,4 +1,4 @@
-// Continuità operativa (docs/sviluppo/continuita.md): scheda di Architettura, BIA, piano dei
+// Continuità operativa (docs/development/continuity.md): scheda di Architettura, BIA, piano dei
 // test, sezioni del dettaglio, mappa, contratti dei fornitori e configurazione. Chiavi «continuity.».
 import type { Source } from "../types";
 

@@ -1,5 +1,5 @@
 // Analisi all'invio della richiesta: categoria di rischio e applicazioni impattate proposte dopo
-// l'invio (internal/ai/submit.go). Le chiavi iniziano con «ai.»: vedi docs/sviluppo/testi-e-lingue.md.
+// l'invio (internal/ai/submit.go). Le chiavi iniziano con «ai.»: vedi docs/development/texts-and-languages.md.
 import type { Source } from "../types";
 
 export default {

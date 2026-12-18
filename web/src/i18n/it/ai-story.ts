@@ -1,5 +1,5 @@
 // Story proposte dall'AI per un epic (funzione «stories»).
-// Le chiavi iniziano con «ai.»: vedi docs/sviluppo/testi-e-lingue.md.
+// Le chiavi iniziano con «ai.»: vedi docs/development/texts-and-languages.md.
 import type { Source } from "../types";
 
 export default {

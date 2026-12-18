@@ -496,7 +496,7 @@ func TestGRCCompliance(t *testing.T) {
 		}
 	}
 	co.do("PUT", "/api/v1/grc/requirements/"+art45+"/applicability", map[string]any{"items": []any{map[string]any{"scope": "tenant", "status": "not_applicable"}}}, http.StatusUnprocessableEntity)
-	// Quattro occhi (docs/sviluppo/quattro-occhi.md): l'applicabilità è sensibile; chi ha solo grc.admin
+	// Quattro occhi (docs/development/four-eyes.md): l'applicabilità è sensibile; chi ha solo grc.admin
 	// la propone (202) e la decisione vale quando un altro responsabile la approva.
 	prop := co.do("PUT", "/api/v1/grc/requirements/"+art45+"/applicability", map[string]any{"items": []any{map[string]any{"scope": "tenant", "status": "not_applicable",
 		"justification": "Nessuna adesione a comunità di condivisione"}}}, http.StatusAccepted)

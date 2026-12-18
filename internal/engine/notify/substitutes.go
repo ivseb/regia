@@ -9,7 +9,7 @@ import (
 	"regia/internal/platform/i18n"
 )
 
-// KindDelegation: sostituti per assenza (docs/sviluppo/sostituti.md). Eventi nel payload:
+// KindDelegation: sostituti per assenza (docs/development/substitutes.md). Eventi nel payload:
 //   - named: chi si assenta ({member}) ti ha nominato sostituto dal {from} al {to};
 //   - named_by: chi amministra ({actor}) ti ha nominato sostituto di {member};
 //   - revoked: la sostituzione è stata revocata.

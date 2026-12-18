@@ -1,4 +1,4 @@
-// Configurazione → Persone → Responsabili (docs/sviluppo/responsabili-configurazione.md): per area e per
+// Configurazione → Persone → Responsabili (docs/development/config-owners.md): per area e per
 // oggetto, chi (un gruppo o una persona) può configurare senza essere amministratore. Solo tenant.admin:
 // la pagina Persone si apre già solo a chi amministra. Gruppi e persone si scelgono con il selettore unico.
 import { useMemo, useState } from "react";

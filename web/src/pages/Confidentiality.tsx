@@ -1,4 +1,4 @@
-// Riservatezza della singola richiesta (docs/riservatezza.md): la sezione «Chi la vede» della scheda.
+// Riservatezza della singola richiesta (docs/confidentiality.md): la sezione «Chi la vede» della scheda.
 // L'etichetta e il segno negli elenchi stanno in ../confidentiality.tsx.
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";

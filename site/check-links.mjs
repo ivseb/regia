@@ -102,7 +102,7 @@ for (const [lang, dir] of Object.entries(guideDirs)) {
     if (!html.includes(`<html lang="${lang}"`) || !html.includes(`href="${twin}" lang="${other}"`)) {
       errors.push(`${dir}${slug} lingua o rimando alla traduzione errati`);
     }
-    const ids = slug.startsWith("12-") ? [] : slug.startsWith("06-") ? [slug, "06b-rilasci"] : [slug];
+    const ids = slug.startsWith("12-") ? [] : slug.startsWith("06-") ? [slug, "06b-releases"] : [slug];
     const players = [...html.matchAll(/<video\b[\s\S]*?<\/video>/g)].map((m) => m[0]);
     if (players.length !== ids.length) errors.push(`${dir}${slug} numero di filmati errato`);
     for (const [i, id] of ids.entries()) {
@@ -113,7 +113,7 @@ for (const [lang, dir] of Object.entries(guideDirs)) {
           !player.includes(`srclang="${lang}"`) || !player.includes(`src="${video}.vtt"`)) {
         errors.push(`${stem} verifica filmato, copertina e sottotitoli`);
       }
-      const extra = { "02-richieste": "-perimetro", "09-architettura": "-variante" }[id];
+      const extra = { "02-requests": "-perimetro", "09-architecture": "-variante" }[id];
       for (const suffix of extra ? ["", extra] : [""]) {
         const image = `${id}${suffix}.${lang}.jpg`;
         if (!html.includes(`src="${BASE}${guideDirs.it}img/${image}"`)) errors.push(`${image} schermata mancante`);

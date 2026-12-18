@@ -2,7 +2,7 @@ package notify
 
 import "regia/internal/platform/i18n"
 
-// KindOrg: avviso nato da una regola di notifica dell'organizzazione (docs/sviluppo/avvisi-organizzazione.md),
+// KindOrg: avviso nato da una regola di notifica dell'organizzazione (docs/development/org-notices.md),
 // per esempio «quando una richiesta entra in Approvazione, avvisa il gruppo PMO».
 //
 // È obbligatorio: Emit non lo filtra con muted_kinds, quindi chi ha silenziato tutto lo riceve

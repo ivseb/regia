@@ -12,7 +12,7 @@ import (
 )
 
 // restoreProcessVersion: POST /api/v1/processes/{ref}/versions/{number}/restore {replace}
-// «Riporta la vN in bozza» (docs/sviluppo/torna-versione.md): copia la definizione della
+// «Riporta la vN in bozza» (docs/development/restore-version.md): copia la definizione della
 // versione nella bozza con SaveDraft; non pubblica. Con una bozza già aperta serve replace=true.
 func (s *Server) restoreProcessVersion(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	n, err := strconv.Atoi(r.PathValue("number"))

@@ -1,4 +1,4 @@
-// Package access è la revisione periodica degli accessi (docs/sviluppo/revisione-accessi.md):
+// Package access è la revisione periodica degli accessi (docs/development/access-review.md):
 // campagne in cui chi è responsabile conferma o revoca ruoli, gruppi ed esterni di Regia, oppure i
 // conti delle applicazioni del catalogo importati da CSV o dall'API; scadenze degli accessi;
 // promemoria; evidenza automatica per la conformità (collettore iam.access_review) e storico per

@@ -1,4 +1,4 @@
-// «Torna a questa versione» (docs/torna-versione.md): un processo si riporta in bozza da una versione
+// «Torna a questa versione» (docs/restore-version.md): un processo si riporta in bozza da una versione
 // precedente (con «Cosa cambia» e la conferma se c'è già una bozza), una politica «Chi approva» torna a
 // una versione precedente, le impostazioni senza versioni si ripristinano dal riquadro «Ultime modifiche
 // qui» e dal registro.

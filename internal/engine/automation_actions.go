@@ -16,7 +16,7 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
-// Azioni delle automazioni (docs/sviluppo/automazioni.md). Sono del motore, come assign_role:
+// Azioni delle automazioni (docs/development/automations.md). Sono del motore, come assign_role:
 // non dipendono da un modulo. Agiscono con l'autorità della versione pubblicata del processo
 // (chi pubblica ha process.admin), non con i permessi di chi causa l'evento; nelle esecuzioni
 // a tempo l'attore è «Automazione» (nessun membro).

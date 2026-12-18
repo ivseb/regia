@@ -1,4 +1,4 @@
-// Simulare un utente (docs/simula-utente.md): chi amministra sceglie una persona leggendo chi è per Regia,
+// Simulare un utente (docs/impersonate-user.md): chi amministra sceglie una persona leggendo chi è per Regia,
 // entra nei suoi panni (menu e permessi sono i suoi), passa a un'altra, anche del portale, e torna se
 // stesso con tutti i suoi poteri. Chi non amministra non ha il comando. Le schermate vanno in
 // test-results/schermate/simula/ (relativo a web/).

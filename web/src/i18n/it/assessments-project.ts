@@ -1,4 +1,4 @@
-// Valutazioni sul progetto e sul work package (docs/sviluppo/valutazioni-progetto.md).
+// Valutazioni sul progetto e sul work package (docs/development/project-assessments.md).
 import type { Source } from "../types";
 
 export default {

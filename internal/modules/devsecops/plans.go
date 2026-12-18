@@ -15,7 +15,7 @@ import (
 )
 
 // Rilasci pianificati ed elementi collegati a mano (
-// docs/rilasci.md, migrazione 0190).
+// docs/releases.md, migrazione 0190).
 //
 // Un rilascio nasce dalla pipeline (POST /api/v1/devsecops/releases) oppure lo pianifica il
 // release manager dall'interfaccia, con la stessa forma: versione, servizio o applicazione (o

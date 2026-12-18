@@ -26,7 +26,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Valutazioni sul progetto e sul work package (docs/sviluppo/valutazioni-progetto.md): il modello
+// Valutazioni sul progetto e sul work package (docs/development/project-assessments.md): il modello
 // «Demand snello, valutazioni nel progetto» applicato a un'organizzazione esistente (come «regia tenant
 // apply-model») pubblica nuove versioni dei processi senza cancellare niente; la regola del work
 // package apre le valutazioni per applicazione, il cancello del work package e quello del progetto

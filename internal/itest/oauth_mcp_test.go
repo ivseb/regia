@@ -20,7 +20,7 @@ import (
 	"regia/internal/api"
 )
 
-// Autorizzazione OAuth 2.1 del server MCP (migrazione 0161, docs/sviluppo/ai.md «OAuth del
+// Autorizzazione OAuth 2.1 del server MCP (migrazione 0161, docs/development/ai.md «OAuth del
 // server MCP»): metadati, registrazione dinamica, authorize con PKCE e consenso, token, chiamata
 // MCP con lo stesso Caller dei token personali, rinnovo con rotazione e riuso rilevato, revoca,
 // casi negativi e interruttori dell'organizzazione e dell'istanza.

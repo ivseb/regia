@@ -14,7 +14,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Responsabili della configurazione (docs/sviluppo/responsabili-configurazione.md).
+// Responsabili della configurazione (docs/development/config-owners.md).
 //
 // Chi non è amministratore può configurare una parte di Regia se è responsabile dell'area o
 // dell'oggetto: la tabella config_owners dice chi (una persona o un gruppo). CanConfigure è

@@ -405,7 +405,7 @@ func (s *Service) BudgetVisibleTo(ctx context.Context, tx pgx.Tx, actor engine.A
 	return s.budgetVisible(ctx, tx, actor, &engine.Element{ID: projectID})
 }
 
-// budgetRoles vedono il budget del progetto oltre a chi lo pianifica (progetti.md §5): sponsor,
+// budgetRoles vedono il budget del progetto oltre a chi lo pianifica (projects.md §5): sponsor,
 // business owner, PMO, program manager e responsabile operations. Il team e il contatto del
 // fornitore no.
 var budgetRoles = []string{"sponsor", "business_owner", "pmo", "program_manager", "operations_manager"}

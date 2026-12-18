@@ -21,7 +21,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Ambiente di prova e promuovi (migrazione 0065, docs/sviluppo/ambiente-prova.md).
+// Ambiente di prova e promuovi (migrazione 0065, docs/development/sandbox.md).
 //
 //	GET  /api/v1/sandbox               stato: nessuna prova, principale con la sua prova, oppure «sono nella prova»
 //	POST /api/v1/sandbox               crea la prova collegata (dal principale), con o senza campione di elementi

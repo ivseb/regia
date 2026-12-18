@@ -2333,7 +2333,7 @@ export type RuleRunItem = {
 export type AutomationSettings = { enabled: boolean; run_hour: number; max_per_run: number };
 /** Esito di un'esecuzione nel registro delle automazioni. */
 export type AutomationOutcome = "applied" | "not_applied" | "error";
-/** Una riga del registro delle esecuzioni delle automazioni (docs/sviluppo/automazioni.md). */
+/** Una riga del registro delle esecuzioni delle automazioni (docs/development/automations.md). */
 export type AutomationRun = {
   id: number;
   at: string;

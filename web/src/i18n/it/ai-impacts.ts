@@ -1,5 +1,5 @@
 // Impatti proposti dall'AI per una richiesta (funzione «impacts»).
-// Le chiavi iniziano con «ai.»: vedi docs/sviluppo/testi-e-lingue.md.
+// Le chiavi iniziano con «ai.»: vedi docs/development/texts-and-languages.md.
 import type { Source } from "../types";
 
 export default {

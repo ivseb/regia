@@ -32,7 +32,7 @@ type Config struct {
 	// LogFormat: "text" o "json".
 	LogFormat string
 	// SourceURL è il repository del codice sorgente mostrato agli utenti (AGPL-3.0 §13,
-	// docs/licenza.md). Chi distribuisce una versione modificata lo punta al proprio.
+	// docs/license.md). Chi distribuisce una versione modificata lo punta al proprio.
 	SourceURL string
 	// Dev abilita cookie non Secure e log più verbosi.
 	Dev bool

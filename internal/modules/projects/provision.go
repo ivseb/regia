@@ -44,7 +44,7 @@ var roles = []struct{ key, name string }{
 }
 
 // defaultProjectRoles: business owner, PM e sponsor obbligatori ed ereditati dalla richiesta;
-// PMO facoltativo ed ereditato; responsabile operations facoltativo (progetti.md §8).
+// PMO facoltativo ed ereditato; responsabile operations facoltativo (projects.md §8).
 var defaultProjectRoles = []struct {
 	key               string
 	required, inherit bool

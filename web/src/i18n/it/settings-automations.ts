@@ -1,5 +1,5 @@
 // Configurazione → Automazioni: impostazioni dell'organizzazione e registro delle esecuzioni
-// delle regole dei processi (pages/Automations.tsx). Vedi docs/automazioni.md.
+// delle regole dei processi (pages/Automations.tsx). Vedi docs/automations.md.
 import type { Source } from "../types";
 
 export default {

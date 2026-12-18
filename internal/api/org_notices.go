@@ -9,7 +9,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Avvisi dell'organizzazione (docs/sviluppo/avvisi-organizzazione.md): regole «quando una richiesta
+// Avvisi dell'organizzazione (docs/development/org-notices.md): regole «quando una richiesta
 // entra in una fase, avvisa un gruppo». Le configura il responsabile del processo o l'amministratore;
 // i permessi li decide il motore (CanConfigure su processes/process/<chiave>).
 //

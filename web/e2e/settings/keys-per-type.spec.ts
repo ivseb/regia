@@ -1,4 +1,4 @@
-// Chiavi con prefisso per tipo (migrazione 0230, docs/come-funziona.md «Chiave»): un work package
+// Chiavi con prefisso per tipo (migrazione 0230, docs/how-it-works.md «Chiave»): un work package
 // nasce WP-n e un impatto IMP-n, mentre progetto e richiesta tengono la chiave dello spazio; un
 // indirizzo con la chiave di prima porta alla chiave nuova e la sostituisce nell'indirizzo, senza
 // una voce in più nella cronologia. Le chiavi di prima: i work package della demo, fatti sembrare

@@ -1,4 +1,4 @@
-// Scadenze (docs/deroghe.md): la coda unica di deroghe, eccezioni, piani di rimedio, tappe e deroghe dei gate,
+// Scadenze (docs/waivers.md): la coda unica di deroghe, eccezioni, piani di rimedio, tappe e deroghe dei gate,
 // con i filtri per tipo, stato, organo e finestra di giorni; raggruppata per mese. Rinnova, revoca e segna
 // la tappa da qui; su telefono le righe sono schede.
 import { useMemo, useState } from "react";

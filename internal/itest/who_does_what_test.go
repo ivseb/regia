@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// «Chi fa cosa» (docs/sviluppo/chi-fa-cosa.md): copertura dei ruoli per l'amministratore, voce in «Da
+// «Chi fa cosa» (docs/development/who-does-what.md): copertura dei ruoli per l'amministratore, voce in «Da
 // fare» e passo «Persone» di «Inizia da qui», «chi può farlo» per gli altri, code che senza nessuno con
 // il permesso vanno all'amministratore, e la conformità che vede le campagne di revisione degli accessi.
 func TestWhoDoesWhat(t *testing.T) {

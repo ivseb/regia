@@ -1,4 +1,4 @@
-// Frasi delle regole con gli eventi e le azioni delle automazioni (docs/sviluppo/automazioni.md):
+// Frasi delle regole con gli eventi e le azioni delle automazioni (docs/development/automations.md):
 // eventPhrase, actionPhrase, ruleSentence in italiano e in inglese.
 import { test } from "node:test";
 import assert from "node:assert/strict";

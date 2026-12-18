@@ -1,4 +1,4 @@
-// «Quattro occhi» (docs/quattro-occhi.md): chi ha la delega prepara una modifica sensibile, un secondo
+// «Quattro occhi» (docs/four-eyes.md): chi ha la delega prepara una modifica sensibile, un secondo
 // responsabile la trova nel «Da fare», guarda cosa cambia e la approva. Chi l'ha preparata non può approvarla.
 // Si usano due responsabili dei rischi (rischi@ e rischi2@) e la politica di accettazione dei rischi,
 // salvata con le stesse regole di prima: la modifica è sensibile ma non cambia i dati degli altri test.

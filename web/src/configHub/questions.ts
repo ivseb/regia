@@ -113,7 +113,7 @@ const DEFS: Def[] = [
     to: "/devsecops/vulnerabilities/prepare",
     perms: ["devsecops.admin", "tenant.admin"],
   },
-  // Azioni pronte (docs/sviluppo/azioni-pronte.md): poche domande, anteprima in frasi, conferma.
+  // Azioni pronte (docs/development/ready-actions.md): poche domande, anteprima in frasi, conferma.
   {
     id: "azDomanda",
     text: "configHub.whatToDo.q.azDomanda",

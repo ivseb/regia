@@ -8,7 +8,7 @@ import (
 )
 
 // Commit con messaggio e file cambiati del finto GitHub, per la lettura dei commit legati agli
-// elementi (docs/sviluppo/commit-elementi.md): l'elenco del branch predefinito
+// elementi (docs/development/element-commits.md): l'elenco del branch predefinito
 // (GET /repos/{r}/commits senza path) e il singolo commit con i file
 // (GET /repos/{r}/commits/{sha}), come su GitHub. Mai il contenuto: niente patch.
 

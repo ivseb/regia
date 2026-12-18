@@ -1,4 +1,4 @@
-// «Torna a questa versione» (docs/torna-versione.md; sviluppo: docs/sviluppo/torna-versione.md).
+// «Torna a questa versione» (docs/restore-version.md; sviluppo: docs/development/restore-version.md).
 //
 // Tre strade, un solo punto in cui si legge la risposta del salvataggio (`esitoRipristino`):
 //   - processi: «Riporta la vN in bozza» (pages/RestoreVersion.tsx);

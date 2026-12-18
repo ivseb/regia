@@ -14,7 +14,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Nomi della criticità delle applicazioni scelti dall'azienda (migrazione 0308, docs/campi.md).
+// Nomi della criticità delle applicazioni scelti dall'azienda (migrazione 0308, docs/fields.md).
 // I valori di sistema (low, medium, high, critical) non cambiano: li usano gli SLA e le regole delle
 // vulnerabilità. Cambia solo il nome mostrato.
 //

@@ -1,4 +1,4 @@
-// Pagina «Automazioni» della configurazione (docs/automazioni.md): le esecuzioni delle regole con
+// Pagina «Automazioni» della configurazione (docs/automations.md): le esecuzioni delle regole con
 // l'esito e i filtri, il link all'elemento, le impostazioni dell'organizzazione salvate
 // dall'interfaccia, gli ingressi dalla configurazione e dai processi, il telefono a 375 px con axe.
 // Ogni test lavora in un'organizzazione propria: le regole e le impostazioni non toccano la demo.

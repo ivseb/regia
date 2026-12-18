@@ -13,7 +13,7 @@ Le altre rotte sotto `/api/v1/` servono all'interfaccia di Regia. Non sono un co
 | Correzioni, Renovate e aggiornamenti delle dipendenze | il correttore del CI, Renovate, uno step del CI | [Correzione](devsecops-api.md#correzione--post-apiv1devsecopsfix-attempts) e seguenti |
 | Operazioni avviate da Regia: lo stato dell'esecuzione | il workflow avviato da Regia | [Operazioni](devsecops-api.md#4-ter-le-operazioni-avviate-da-regia) |
 | Test automatici (JUnit) | la pipeline, dopo i test | [API dei test automatici](api-test.md) |
-| Persone e gruppi dall'IdP (SCIM 2.0), conti delle applicazioni | l'IdP, un connettore o uno script | [API di identità e accessi](api-accessi.md) |
+| Persone e gruppi dall'IdP (SCIM 2.0), conti delle applicazioni | l'IdP, un connettore o uno script | [API di identità e accessi](api-access.md) |
 | Eventi verso un altro sistema (webhook in uscita), webhook in arrivo dai connettori | un servizio che ascolta; GitHub, GitLab, Gitea, ServiceNow | [Webhook](api-webhook.md) |
 | Assistente AI collegato a Regia (MCP) | Claude Desktop, Claude Code, un IDE | [Server MCP](ai-mcp.md) |
 | Stato del servizio | il monitoraggio, il bilanciatore | [qui sotto](#stato-del-servizio) |
@@ -70,7 +70,7 @@ I permessi che contano per le integrazioni:
 
 `access.import` non è in nessun ruolo di partenza: per un connettore dei conti crea un ruolo personalizzato con quel solo permesso (**Configurazione → Persone e accessi → Ruoli**).
 
-I token SCIM (`scim_…`) sono un'altra cosa: valgono solo per `/scim/v2` e si creano nella scheda dell'identità aziendale. Vedi [API di identità e accessi](api-accessi.md).
+I token SCIM (`scim_…`) sono un'altra cosa: valgono solo per `/scim/v2` e si creano nella scheda dell'identità aziendale. Vedi [API di identità e accessi](api-access.md).
 
 ### Cosa un token non può fare
 
@@ -101,7 +101,7 @@ Così un token rubato non crea amministratori né collegamenti nuovi.
 | `403` | `auth.forbidden` | manca il permesso (`params.perm` dice quale) |
 | `403` | `auth.token_read_only` | token di sola lettura su una richiesta che modifica |
 | `403` | `auth.session_required` | operazione che si fa solo dall'interfaccia |
-| `403` | `auth.impersonating` | operazione sull'identità chiesta mentre chi amministra [simula un utente](simula-utente.md) |
+| `403` | `auth.impersonating` | operazione sull'identità chiesta mentre chi amministra [simula un utente](impersonate-user.md) |
 | `409` | | conflitto; per il gate di rilascio vuol dire «bloccato» |
 | `413` | `request.too_large` | invio troppo grande (32 MB, 64 MB decompressi) |
 | `422` | `validation…` | dati non validi: `field` dice quale |
@@ -140,9 +140,9 @@ Senza autenticazione:
 | SonarQube | [Connettore SonarQube](devsecops-sonar.md) |
 | ServiceNow | [Connettore ServiceNow](devsecops-servicenow.md) |
 | ALM / Quality Center | [Connettore ALM](devsecops-alm.md) |
-| Kanidm e altri IdP OIDC | [Accesso con Kanidm](integrazione-kanidm.md) e [Identità aziendale](identita-aziendale.md) |
-| Renovate (app Mend e self-hosted) | [Renovate](integrazione-renovate.md) |
-| Pipeline di CI e workflow riusabile | [Pipeline di CI](integrazione-pipeline.md) |
+| Kanidm e altri IdP OIDC | [Accesso con Kanidm](kanidm-integration.md) e [Identità aziendale](corporate-identity.md) |
+| Renovate (app Mend e self-hosted) | [Renovate](renovate-integration.md) |
+| Pipeline di CI e workflow riusabile | [Pipeline di CI](pipeline-integration.md) |
 | Assistenti AI (MCP) | [Server MCP](ai-mcp.md) |
 
 La [API del budget](budget-api.md) descrive le rotte che usa l'interfaccia della finanza: serve a chi sviluppa Regia, non è un contratto per le integrazioni.

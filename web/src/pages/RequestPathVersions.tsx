@@ -1,5 +1,5 @@
 // Nel percorso della richiesta: la guida della fase attuale e del processo, e l'avviso sobrio quando la
-// richiesta è ancora su una versione del processo sostituita da una più nuova (docs/sviluppo/versioni-vigore.md).
+// richiesta è ancora su una versione del processo sostituita da una più nuova (docs/development/versions-in-force.md).
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";

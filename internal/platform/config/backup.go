@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// Backup sono le impostazioni dei backup (docs/operativo.md).
+// Backup sono le impostazioni dei backup (docs/operations.md).
 type Backup struct {
 	// Dir è la cartella dei backup automatici e di quelli con --dir (REGIA_BACKUP_DIR,
 	// default <data>/backups). Meglio su un disco diverso da quello dei dati.

@@ -1,5 +1,5 @@
 // «Chi approva»: politiche di approvazione modificabili (internal/api/approval_policies.go,
-// docs/sviluppo/chi-approva.md).
+// docs/development/who-approves.md).
 import { call } from "./api";
 
 /** Condizione di una regola. Importi in centesimi; il rischio è un punteggio; `if` è la condizione libera sui dati dell'elemento. */

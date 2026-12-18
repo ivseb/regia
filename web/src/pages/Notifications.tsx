@@ -43,17 +43,17 @@ export const KIND_LABELS: Record<NotificationKind, { label: Key; hint: Key }> = 
   timesheet: { label: "work.notifications.kind.timesheet.label", hint: "work.notifications.kind.timesheet.hint" },
   project: { label: "work.notifications.kind.project.label", hint: "work.notifications.kind.project.hint" },
   ai: { label: "ai.notif.label", hint: "ai.notif.hint" },
-  // Automazioni: notifiche delle regole dei processi (docs/sviluppo/automazioni.md).
+  // Automazioni: notifiche delle regole dei processi (docs/development/automations.md).
   automation: { label: "settings.regole.notif.label", hint: "settings.regole.notif.hint" },
-  // Revisione degli accessi (docs/sviluppo/revisione-accessi.md).
+  // Revisione degli accessi (docs/development/access-review.md).
   access: { label: "access.notif.label", hint: "access.notif.hint" },
-  // Sostituti per assenza (docs/sviluppo/sostituti.md).
+  // Sostituti per assenza (docs/development/substitutes.md).
   delegation: { label: "substitutes.notif.label", hint: "substitutes.notif.hint" },
   // Sedute degli organi spostate o annullate (notify/meetings.go).
   meeting: { label: "notifications.meeting.notif.label", hint: "notifications.meeting.notif.hint" },
-  // Modifiche alla configurazione da approvare (docs/sviluppo/quattro-occhi.md).
+  // Modifiche alla configurazione da approvare (docs/development/four-eyes.md).
   config_change: { label: "settings.quattroOcchi.notif.label", hint: "settings.quattroOcchi.notif.hint" },
-  // Avvisi dell'organizzazione (docs/avvisi-organizzazione.md): in app sono obbligatori.
+  // Avvisi dell'organizzazione (docs/org-notices.md): in app sono obbligatori.
   org: { label: "settings.avvisi.notif.label", hint: "settings.avvisi.notif.hint" },
   // Azioni d'ufficio di chi amministra (engine/by_admin.go).
   by_admin: { label: "byAdmin.notif.label", hint: "byAdmin.notif.hint" },

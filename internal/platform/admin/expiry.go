@@ -9,7 +9,7 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
-// Scadenze degli accessi (migrazione 0140, docs/sviluppo/revisione-accessi.md).
+// Scadenze degli accessi (migrazione 0140, docs/development/access-review.md).
 //   - Il membro: access_until, già applicata al login e a ogni richiesta (account_memberships).
 //   - Un ruolo dato (a una persona o a un gruppo): role_assignments.expires_at.
 //   - Un'appartenenza manuale a un gruppo: group_members.expires_at. Nei gruppi governati

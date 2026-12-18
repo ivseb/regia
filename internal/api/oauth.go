@@ -17,7 +17,7 @@ import (
 )
 
 // Autorizzazione OAuth 2.1 del server MCP (specifica MCP «Authorization», revisioni 2025-06-18
-// e 2025-11-25; docs/sviluppo/ai.md «OAuth del server MCP»). Le regole stanno in
+// e 2025-11-25; docs/development/ai.md «OAuth del server MCP»). Le regole stanno in
 // internal/platform/auth (oauth.go, oauth_tokens.go); qui ci sono gli endpoint:
 //   - metadati della risorsa protetta (RFC 9728) e dell'authorization server (RFC 8414) sotto
 //     /.well-known, con l'indirizzo pubblico dell'istanza (REGIA_BASE_URL) come issuer;

@@ -9,7 +9,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Responsabili della configurazione (docs/sviluppo/responsabili-configurazione.md).
+// Responsabili della configurazione (docs/development/config-owners.md).
 //
 //	GET    /api/v1/config-owners?area=&kind=&key=   chi è responsabile (nomi: lo può leggere chiunque sia nell'organizzazione)
 //	GET    /api/v1/config-owners/objects?area=       oggetti a cui assegnare un responsabile (tenant.admin)

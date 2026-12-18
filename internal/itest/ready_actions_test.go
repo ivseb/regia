@@ -24,7 +24,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Azioni pronte (docs/sviluppo/azioni-pronte.md): cinque azioni che compongono funzioni esistenti.
+// Azioni pronte (docs/development/ready-actions.md): cinque azioni che compongono funzioni esistenti.
 // Per ognuna: l'anteprima non scrive niente, la conferma applica, chi è responsabile dell'oggetto può e chi
 // lo è di un altro riceve 403; sugli oggetti sensibili un delegato crea una proposta e il valore cambia
 // solo quando un secondo responsabile approva.

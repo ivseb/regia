@@ -1,6 +1,6 @@
 // Elenco delle dipendenze distribuite con Regia e delle loro licenze, in Markdown.
 // Usa gli stessi strumenti del controllo licenze (go-licenses e pnpm licenses).
-// Uso: make licenses-report  (scrive docs/licenze-dipendenze.md)
+// Uso: make licenses-report  (scrive docs/dependency-licenses.md)
 import { execSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -46,7 +46,7 @@ const out = [];
 out.push("# Dipendenze e licenze");
 out.push("");
 out.push("Generato da `make licenses-report` (go-licenses e `pnpm licenses list --prod`): non modificare a mano.");
-out.push("Il controllo `make licenses` blocca le licenze non permissive; vedi `docs/licenza.md`.");
+out.push("Il controllo `make licenses` blocca le licenze non permissive; vedi `docs/license.md`.");
 out.push("");
 out.push(`## Go (incluse nel binario): ${goMods.size} moduli`);
 out.push("");

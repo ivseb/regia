@@ -63,7 +63,7 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return st, err
 	}
-	prev := st // il «prima» completo va nell'audit (docs/sviluppo/torna-versione.md)
+	prev := st // il «prima» completo va nell'audit (docs/development/restore-version.md)
 	if in.LaborCategoryID != nil {
 		if err := exists(ctx, tx, "cost_categories", *in.LaborCategoryID, "labor_category_id"); err != nil {
 			return st, err

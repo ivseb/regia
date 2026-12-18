@@ -1,4 +1,4 @@
-// «Riporta la vN in bozza» (docs/torna-versione.md): nello storico di un processo, una versione
+// «Riporta la vN in bozza» (docs/restore-version.md): nello storico di un processo, una versione
 // precedente si copia nella bozza. Prima si vede «Cosa cambia» rispetto alla versione pubblicata;
 // con una bozza già aperta serve una conferma esplicita, perché la sostituisce. Non pubblica: la
 // bozza si rivede e si pubblica come sempre.

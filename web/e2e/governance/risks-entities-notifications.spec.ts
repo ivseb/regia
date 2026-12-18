@@ -1,4 +1,4 @@
-// Registro DORA delle entità e modelli delle notifiche NIS2 e volontarie (docs/sviluppo/grc.md):
+// Registro DORA delle entità e modelli delle notifiche NIS2 e volontarie (docs/development/grc.md):
 // la scheda «Entità del gruppo» con le entità demo e una nuova creata dal modulo, l'entità nel
 // contratto del fornitore; la bozza NIS2 del preallarme precompilata dal modello e la notifica
 // volontaria DORA di una minaccia, con i dati dell'entità che tiene il registro. Anche a 375 px con axe.

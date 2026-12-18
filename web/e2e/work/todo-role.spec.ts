@@ -1,4 +1,4 @@
-// «Chi sei per Regia» in testa a «Da fare» (docs/sviluppo/lavoro.md): i profili vengono dai ruoli veri
+// «Chi sei per Regia» in testa a «Da fare» (docs/development/work.md): i profili vengono dai ruoli veri
 // della persona (ruoli del tenant, ruoli sugli oggetti anche tramite i gruppi, team) e per ognuno c'è
 // il prossimo passo; da lì parte anche la visita guidata.
 import { test, expect } from "@playwright/test";

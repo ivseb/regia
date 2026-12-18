@@ -1,4 +1,4 @@
-// Impatti proposti dall'AI per una richiesta (funzione «impacts», docs/sviluppo/ai.md).
+// Impatti proposti dall'AI per una richiesta (funzione «impacts», docs/development/ai.md).
 import { call, q } from "./api";
 
 export type ImpactSourceKind = "text" | "asset" | "catalog" | "similar" | "dependencies";

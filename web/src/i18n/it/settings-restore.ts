@@ -1,4 +1,4 @@
-// «Torna a questa versione» (docs/torna-versione.md): riportare un processo in bozza, tornare a una
+// «Torna a questa versione» (docs/restore-version.md): riportare un processo in bozza, tornare a una
 // versione di «Chi approva», ripristinare i valori di prima di un'impostazione. Frasi brevi.
 import type { Source } from "../types";
 

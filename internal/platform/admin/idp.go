@@ -1,7 +1,7 @@
 package admin
 
 // Identità aziendale (Configurazione → Persone e accessi → Identità aziendale): gli ingressi
-// e i gruppi li governa l'IdP. Migrazioni 0102 e 0103, guida in docs/identita-aziendale.md.
+// e i gruppi li governa l'IdP. Migrazioni 0102 e 0103, guida in docs/corporate-identity.md.
 //
 //   - Creazione al primo accesso OIDC, se l'organizzazione la accende: serve un'email
 //     verificata con un dominio ammesso, oppure almeno un gruppo dell'IdP mappato qui.

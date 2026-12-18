@@ -17,7 +17,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Gestione dei test (docs/sviluppo/test-management.md): piano dei test con casi, passi,
+// Gestione dei test (docs/development/test-management.md): piano dei test con casi, passi,
 // cartelle e copertura. Modulo «testing».
 //
 //	POST   /api/v1/testing/setup                     prepara il modulo in un tenant esistente

@@ -7,7 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Letture senza permessi per i «quattro occhi» (docs/sviluppo/quattro-occhi.md): lo stato
+// Letture senza permessi per i «quattro occhi» (docs/development/four-eyes.md): lo stato
 // attuale della configurazione dei gate, per confrontarlo con una proposta. Non scrivono.
 
 // GatePolicyOf è la politica di un ambiente (o di "*"); nil se non c'è.

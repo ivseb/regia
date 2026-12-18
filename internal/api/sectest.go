@@ -14,7 +14,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Test di sicurezza pianificati (docs/test-sicurezza.md): pentest, DAST, revisione del codice, audit; lista di
+// Test di sicurezza pianificati (docs/security-testing.md): pentest, DAST, revisione del codice, audit; lista di
 // controllo della preparazione, rilievi in blocco, verifica in blocco dei requisiti coperti, scadenze secondo la
 // criticità. Fa parte del modulo «devsecops».
 //

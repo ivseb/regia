@@ -1,5 +1,5 @@
 // Catalogo del portale visto dal richiedente: carte con ricerca, bozza per voce, «È questa» sulle richieste simili.
-// Le chiavi iniziano con «work.»: vedi docs/sviluppo/testi-e-lingue.md.
+// Le chiavi iniziano con «work.»: vedi docs/development/texts-and-languages.md.
 import type { Source } from "../types";
 
 export default {

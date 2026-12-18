@@ -18,7 +18,7 @@ import (
 	"regia/migrations"
 )
 
-// cmdDoctor controlla l'istanza senza modificarla (docs/operativo.md).
+// cmdDoctor controlla l'istanza senza modificarla (docs/operations.md).
 // Con il Postgres incluso fermo lo avvia per il tempo dei controlli, senza initdb e
 // senza applicare migrazioni.
 func cmdDoctor(ctx context.Context, args []string) error {

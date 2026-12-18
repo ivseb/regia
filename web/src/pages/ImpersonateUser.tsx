@@ -1,4 +1,4 @@
-// Simulare un utente (docs/simula-utente.md, web/src/impersonate.ts): la finestra in cui chi amministra sceglie
+// Simulare un utente (docs/impersonate-user.md, web/src/impersonate.ts): la finestra in cui chi amministra sceglie
 // la persona leggendo chi è per Regia (profili, ruoli, gruppi, team, organi), e la barra che resta in
 // basso per tutta la simulazione: dice nei panni di chi si è, fa cambiare persona e fa tornare se stessi.
 import { useEffect, useMemo, useState } from "react";

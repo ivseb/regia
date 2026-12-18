@@ -2,7 +2,7 @@ import { DeliveryGuide } from "./change/DeliveryGuide";
 import { Pages } from "../components/Pages";
 // Elenco dei rilasci (/releases): quelli dichiarati dalla pipeline e quelli pianificati dal release
 // manager, con i filtri per change, ambiente e stato, e «Pianifica un rilascio» (verifica per
-// compiti, tema «Rilasci»; server: devsecops/plans.go, docs/rilasci.md). In testa si dice chi crea
+// compiti, tema «Rilasci»; server: devsecops/plans.go, docs/releases.md). In testa si dice chi crea
 // un rilascio e da dove: la pipeline, oppure il release manager da qui.
 import { environmentName } from "../environments";
 import { useState, type FormEvent } from "react";

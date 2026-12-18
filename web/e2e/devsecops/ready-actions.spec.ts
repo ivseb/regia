@@ -1,4 +1,4 @@
-// Azioni pronte (docs/azioni-pronte.md): poche domande, anteprima in frasi, conferma. Si arriva dalle
+// Azioni pronte (docs/ready-actions.md): poche domande, anteprima in frasi, conferma. Si arriva dalle
 // Impostazioni («Cosa vuoi fare?») e dalla pagina dell'oggetto, con l'oggetto già scelto, anche a 375 px.
 import { test, expect } from "@playwright/test";
 import { call, expectNoHorizontalScroll, login, scegli, uniq, chosenValue } from "../fixtures";

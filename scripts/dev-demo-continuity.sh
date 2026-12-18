@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Continuità operativa di esempio nel tenant "demo" (docs/sviluppo/continuita.md; solo sviluppo e
+# Continuità operativa di esempio nel tenant "demo" (docs/development/continuity.md; solo sviluppo e
 # prova): prepara il modulo, dichiara RTO e RPO sulle applicazioni, approva la BIA dei bonifici con
 # una catena incoerente (l'home banking dipende da API più lente) e pianifica un test di ripristino.
 # Uso: scripts/dev-demo-continuity.sh [url]  — dopo dev-demo-ea.sh (lo richiama dev-demo-data.sh).

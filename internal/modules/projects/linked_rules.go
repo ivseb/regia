@@ -10,7 +10,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Regole tra richiesta e progetto (docs/sviluppo/automazioni.md, «Elementi collegati»).
+// Regole tra richiesta e progetto (docs/development/automations.md, «Elementi collegati»).
 //
 // Il legame tra una richiesta e il suo progetto (project_requests) è un dato, e le regole del
 // processo possono usarlo senza codice:

@@ -1,4 +1,4 @@
-// Automazioni (docs/sviluppo/automazioni.md): nell'editor «Quando… allora…» le regole a tempo,
+// Automazioni (docs/development/automations.md): nell'editor «Quando… allora…» le regole a tempo,
 // periodiche e su cambio di campo si compongono come frasi, con le azioni nuove, l'anteprima dei
 // prossimi 30 giorni e il formato salvato di sempre. Gli effetti (lavoratore, idempotenza, cicli)
 // li prova il test di integrazione internal/itest/automations_test.go.

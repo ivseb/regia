@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Rilasci (docs/sviluppo/commit-elementi.md): gli elementi di un rilascio, lo stato di
+// Rilasci (docs/development/element-commits.md): gli elementi di un rilascio, lo stato di
 // produzione di un elemento e dei suoi discendenti, le impostazioni dei rilasci (chiusura
 // con le parole chiave, sezioni della certificazione) e la certificazione del rilascio.
 

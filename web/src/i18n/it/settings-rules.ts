@@ -1,5 +1,5 @@
 // Regole «Quando… allora…» dei processi: frase, editor e «Quando si apre» dei tipi di valutazione.
-// Le chiavi iniziano con «settings.»: vedi docs/sviluppo/testi-e-lingue.md.
+// Le chiavi iniziano con «settings.»: vedi docs/development/texts-and-languages.md.
 import type { Source } from "../types";
 
 export default {

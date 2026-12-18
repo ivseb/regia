@@ -11,7 +11,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Calendario dei change e blocchi dei rilasci condivisi (docs/change-calendario.md).
+// Calendario dei change e blocchi dei rilasci condivisi (docs/change-calendar.md).
 //
 //	GET    /api/v1/changes/calendar?from&to   blocchi, sedute del CAB, change con finestra e conflitti (date AAAA-MM-GG; mese corrente se mancano)
 //	GET    /api/v1/change-blackouts          i blocchi condivisi dell'organizzazione

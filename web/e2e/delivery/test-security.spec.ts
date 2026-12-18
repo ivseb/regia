@@ -1,4 +1,4 @@
-// Test di sicurezza pianificati (docs/test-sicurezza.md): richiesta dalla pagina, lista di preparazione che nasce
+// Test di sicurezza pianificati (docs/security-testing.md): richiesta dalla pagina, lista di preparazione che nasce
 // all'ingresso in preparazione, rilievi in blocco, anche a 375 px. Le regole (separazione dei compiti, verifica in
 // blocco, gate, cadenza) le prova internal/itest/test_security_test.go.
 import { test, expect } from "@playwright/test";

@@ -1,4 +1,4 @@
-// Catalogo del portale: le voci con il loro modulo a passi e l'instradamento (docs/sviluppo/catalogo-portale.md).
+// Catalogo del portale: le voci con il loro modulo a passi e l'instradamento (docs/development/portal-catalog.md).
 import { call, q } from "./api";
 import type { FieldView } from "./fieldsApi";
 

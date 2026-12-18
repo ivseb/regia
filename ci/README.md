@@ -7,7 +7,7 @@ La logica sta nel comando `regia-ci` (immagine `ghcr.io/ivseb/regia-ci:latest`, 
 3. **dichiarazione** del deploy riuscito;
 4. **azioni avviate da Regia** («Rilancia l'analisi»).
 
-La guida completa è [Pipeline di CI](../docs/integrazione-pipeline.md).
+La guida completa è [Pipeline di CI](../docs/pipeline-integration.md).
 
 ## Quale file usare
 
@@ -20,9 +20,9 @@ La guida completa è [Pipeline di CI](../docs/integrazione-pipeline.md).
 | Azure DevOps | [`azure-devops/regia.yml`](azure-devops/regia.yml), esempio [`azure-devops/example.azure-pipelines.yml`](azure-devops/example.azure-pipelines.yml) | scritto seguendo la documentazione, non ancora provato su un'istanza vera |
 | Bitbucket Pipelines | [`bitbucket/example.bitbucket-pipelines.yml`](bitbucket/example.bitbucket-pipelines.yml) | scritto seguendo la documentazione, non ancora provato su un'istanza vera |
 | CircleCI | [`circleci/example.config.yml`](circleci/example.config.yml) | scritto seguendo la documentazione, non ancora provato su un'istanza vera |
-| Qualunque altro con Docker | [`altri/regia.sh`](altri/regia.sh) | scritto seguendo la documentazione, non ancora provato su un'istanza vera |
+| Qualunque altro con Docker | [`others/regia.sh`](others/regia.sh) | scritto seguendo la documentazione, non ancora provato su un'istanza vera |
 
-Jenkins, Azure DevOps e `altri/regia.sh` lanciano regia-ci con `docker run -v` sulla cartella del progetto: funziona quando l'agente gira sulla macchina che ha Docker. Se l'agente è a sua volta un contenitore la cartella montata arriva vuota: in quel caso copia i programmi fuori dall'immagine come fa [`gitea/example.yml`](gitea/example.yml). `scan` rifiuta comunque una SBOM senza componenti (serve `--allow-empty` per inviarla), così un montaggio sbagliato non azzera l'analisi.
+Jenkins, Azure DevOps e `others/regia.sh` lanciano regia-ci con `docker run -v` sulla cartella del progetto: funziona quando l'agente gira sulla macchina che ha Docker. Se l'agente è a sua volta un contenitore la cartella montata arriva vuota: in quel caso copia i programmi fuori dall'immagine come fa [`gitea/example.yml`](gitea/example.yml). `scan` rifiuta comunque una SBOM senza componenti (serve `--allow-empty` per inviarla), così un montaggio sbagliato non azzera l'analisi.
 
 Regia sa avviare da sola le azioni solo su GitHub Actions, Gitea Actions e GitLab CI. Sugli altri sistemi la parte «azioni di Regia» degli esempi serve se la pipeline la lanci tu a mano o da API, passando `REGIA_OPERATION`.
 
@@ -36,7 +36,7 @@ Variabili facoltative: `REGIA_SERVICE` (predefinito il nome del repository), `RE
 
 ## Come provare
 
-Per verificare solo identità e connettività, senza registrare servizi o lanciare scansioni, genera la prova in **Configurazione → Collegamenti delle pipeline**. Il [percorso per il gruppo pilota](../docs/adozione-cve.md) distingue la ricevuta di prova dalla prima consegna reale.
+Per verificare solo identità e connettività, senza registrare servizi o lanciare scansioni, genera la prova in **Configurazione → Collegamenti delle pipeline**. Il [percorso per il gruppo pilota](../docs/cve-adoption.md) distingue la ricevuta di prova dalla prima consegna reale.
 
 - `regia-ci info` stampa che cosa ha riconosciuto (sistema, repository, commit, ramo, tag, versione, indirizzo dell'esecuzione). Non usa la rete: lancialo come primo passo della pipeline.
 - `--dry-run` davanti a qualunque comando (`regia-ci --dry-run scan --dir .`) mostra che cosa invierebbe, senza inviare.

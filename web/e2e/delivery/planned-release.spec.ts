@@ -1,4 +1,4 @@
-// Portare avanti un rilascio pianificato (docs/rilasci.md): il release manager (rilasci@demo.test) apre un change,
+// Portare avanti un rilascio pianificato (docs/releases.md): il release manager (rilasci@demo.test) apre un change,
 // pianifica il rilascio dalla scheda con il change già scritto e l'applicazione proposta, ne sposta la data sul
 // posto e, senza una pipeline, lo registra a mano con il motivo. Il rilascio resta «dichiarato a mano» nella
 // pagina, nell'elenco e nella certificazione. In staging il gate della demo è in avviso: lascia passare.

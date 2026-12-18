@@ -2,7 +2,7 @@
 // configurazione, con chi e quando. Si monta in fondo (o a lato) di ogni pagina di configurazione.
 // Lo vede solo chi può configurare quell'area o quell'oggetto: per gli altri la risposta è 403 e
 // il riquadro non compare. Il link al registro serve solo a chi ha audit.read (can_audit).
-// Vedi docs/sviluppo/registro-config.md.
+// Vedi docs/development/config-log.md.
 import { useEffect, useRef, useState } from "react";
 import { useIsMutating, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";

@@ -10,7 +10,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Continuità operativa (docs/sviluppo/continuita.md): BIA, RTO/RPO richiesti contro dichiarati,
+// Continuità operativa (docs/development/continuity.md): BIA, RTO/RPO richiesti contro dichiarati,
 // incoerenze sul grafo, piani di continuità e test di resilienza. Modulo «continuity».
 //
 //	GET  /api/v1/continuity/settings              configurazione (scale, orizzonti, tipi di test)

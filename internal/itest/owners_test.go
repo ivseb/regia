@@ -25,7 +25,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Responsabili della configurazione (docs/sviluppo/responsabili-configurazione.md): chi ha solo
+// Responsabili della configurazione (docs/development/config-owners.md): chi ha solo
 // element.read ma è responsabile di un processo, di un team valutatore, di un catalogo dei
 // requisiti, di un iter di approvazione o di un'area configura quello che gli spetta e niente
 // altro; la revoca toglie l'accesso; chi amministra continua a poter fare tutto.

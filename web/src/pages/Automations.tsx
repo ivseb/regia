@@ -1,4 +1,4 @@
-// Configurazione → Automazioni (docs/automazioni.md): le impostazioni delle automazioni
+// Configurazione → Automazioni (docs/automations.md): le impostazioni delle automazioni
 // dell'organizzazione e il registro delle esecuzioni delle regole dei processi, con i filtri per
 // esito, processo e periodo. Solo per chi amministra i processi (process.admin).
 import { useState } from "react";

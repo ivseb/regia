@@ -1,4 +1,4 @@
-// Client dei test di sicurezza pianificati (docs/test-sicurezza.md): richiesta, lista di preparazione, rilievi in blocco,
+// Client dei test di sicurezza pianificati (docs/security-testing.md): richiesta, lista di preparazione, rilievi in blocco,
 // verifica in blocco dei requisiti coperti, scadenze secondo la criticità e azioni in blocco sui requisiti.
 import { call, q } from "./api";
 

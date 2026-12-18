@@ -1,4 +1,4 @@
-// Editor della formula di un campo calcolato (Configurazione → Campi, docs/campi.md): una tabella a due
+// Editor della formula di un campo calcolato (Configurazione → Campi, docs/fields.md): una tabella a due
 // entrate (righe = opzioni del primo campo elenco, colonne = opzioni del secondo, in ogni cella il valore scelto
 // tra le opzioni del risultato) oppure una percentuale di un campo numerico. Le celle sono indicate per id
 // dell'opzione, così rinominare un'opzione non rompe la tabella. La griglia scorre in orizzontale nel suo riquadro.

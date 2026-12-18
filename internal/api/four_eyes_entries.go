@@ -16,7 +16,7 @@ import (
 	"regia/internal/modules/risk"
 )
 
-// Le voci sensibili predefinite dei «quattro occhi» (docs/sviluppo/quattro-occhi.md). Ogni voce
+// Le voci sensibili predefinite dei «quattro occhi» (docs/development/four-eyes.md). Ogni voce
 // dice come applicare l'input conservato chiamando la funzione di salvataggio di sempre del suo
 // modulo: nessuna scrittura della configurazione è duplicata qui.
 //

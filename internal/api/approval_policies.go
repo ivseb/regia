@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// «Chi approva»: politiche di approvazione modificabili (configurazione delegata; docs/sviluppo/chi-approva.md). Leggere serve element.read; modificare il permesso d'area della
+// «Chi approva»: politiche di approvazione modificabili (configurazione delegata; docs/development/who-approves.md). Leggere serve element.read; modificare il permesso d'area della
 // politica (approval.CanAdminister) oppure tenant.admin.
 //
 //	GET  /api/v1/approval-policies[?process=<chiave>|stage=<stage>|area=<area>]  → {items: [riassunto]}
@@ -96,7 +96,7 @@ func (s *Server) saveApprovalPolicy(w http.ResponseWriter, r *http.Request, p *a
 	var in struct {
 		Version int             `json:"version"`
 		Rules   approval.Policy `json:"rules"`
-		// RestoredFromVersion: «Torna a questa versione» (docs/sviluppo/torna-versione.md); finisce
+		// RestoredFromVersion: «Torna a questa versione» (docs/development/restore-version.md); finisce
 		// nell'audit di questo salvataggio, che è quello di sempre.
 		RestoredFromVersion int `json:"restored_from_version"`
 	}

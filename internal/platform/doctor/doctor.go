@@ -328,7 +328,7 @@ func Backups(r *Report, dir string, now time.Time) {
 	}
 	switch age := now.Sub(at); {
 	case newest == "":
-		r.add(area, Warn, "nessun backup in %s: pianifica `regia backup` (docs/operativo.md)", dir)
+		r.add(area, Warn, "nessun backup in %s: pianifica `regia backup` (docs/operations.md)", dir)
 	case age > 48*time.Hour:
 		r.add(area, Warn, "ultimo backup %s di %s fa: il backup periodico gira?", newest, age.Round(time.Hour))
 	default:

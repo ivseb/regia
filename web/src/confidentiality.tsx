@@ -1,4 +1,4 @@
-// Etichetta «Riservata» per l'intestazione della scheda e segno negli elenchi (docs/riservatezza.md).
+// Etichetta «Riservata» per l'intestazione della scheda e segno negli elenchi (docs/confidentiality.md).
 // File a sé, senza dipendenze dalle pagine, perché lo usa anche ui.tsx.
 import { useT } from "./i18n/react";
 

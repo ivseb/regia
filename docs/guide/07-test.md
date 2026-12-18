@@ -44,7 +44,7 @@ Nel video agisce una sola persona, con l'accesso di amministrazione, che vale si
 
 ### Pianificare il ciclo
 
-7. **Apri il [rilascio](06-rilasci-sicurezza.md) e scegli «Verifica UAT · 3.2.0».** Il collegamento apre i cicli di accettazione filtrati per il componente. Se parti da **Test → Cicli**, controlla gli stessi filtri.
+7. **Apri il [rilascio](06-releases-security.md) e scegli «Verifica UAT · 3.2.0».** Il collegamento apre i cicli di accettazione filtrati per il componente. Se parti da **Test → Cicli**, controlla gli stessi filtri.
 8. **Apri il ciclo.** Verifica applicazione, versione, ambiente e numero di change. Una firma sulla 3.1.0 non copre la 3.2.0 dello stesso change. Per una versione diversa crea un ciclo e riusa il piano.
 9. **Premi «Pianifica casi».** Scegli lo spazio «App mobile», **Tutti i casi di una cartella**, la cartella del rilascio e **Aggiungi al ciclo**. Regia aggiunge anche le sottocartelle e salta i casi obsoleti e quelli già presenti: il caso del collega resta com'è, con il suo esito. Ora i **Casi pianificati** sono tre.
 
@@ -93,7 +93,7 @@ Il collaudo mostrato è **quello dell'esempio**. In Regia ruoli, processo del ca
 - **Il modulo.** **Configurazione → Moduli → Gestione dei test** lo accende e lo spegne. Accenderlo prepara il tipo «Caso di test», il suo processo e i due ruoli.
 - **Lo strumento dei test.** In **Configurazione → Gestione dei test** si sceglie quali risultati contano per certificazione, gate ed evidenze: **Regia**, **ALM/Quality Center** o **Entrambi** (il predefinito). Un'applicazione può avere uno strumento diverso dall'organizzazione, per passare da ALM a Regia un'applicazione alla volta. Nella stessa pagina si sceglie lo spazio in cui nascono i casi automatici mandati dalla pipeline (JUnit).
 - **Chi scrive e chi esegue.** **Responsabile dei test** scrive casi, cartelle e cicli, esegue e configura. **Tester** esegue. I ruoli si danno a persone o gruppi in **Configurazione → Persone e accessi → Ruoli**, dove si possono creare anche **ruoli personalizzati** con i permessi «Scrivere i casi di test», «Eseguire i test» e «Configurare la gestione dei test».
-- **Il processo del caso.** Il caso è un elemento con un processo di partenza (Bozza, In revisione, Pronto, più Obsoleto). In **Processi** si cambiano fasi, passaggi, chi li fa avanzare e le automazioni ([Automazioni](../automazioni.md)). Chi cura i processi senza essere amministratore lo decide **Persone e accessi → Responsabili** ([Responsabili della configurazione](../responsabili-configurazione.md)).
+- **Il processo del caso.** Il caso è un elemento con un processo di partenza (Bozza, In revisione, Pronto, più Obsoleto). In **Processi** si cambiano fasi, passaggi, chi li fa avanzare e le automazioni ([Automazioni](../automations.md)). Chi cura i processi senza essere amministratore lo decide **Persone e accessi → Responsabili** ([Responsabili della configurazione](../config-owners.md)).
 - **I campi.** In **Configurazione → Campi** si aggiungono campi personalizzati ai casi, come a ogni elemento. Azione, risultato atteso e dati dei passi, e le precondizioni, sono fissi. Manuale o automatico si sceglie caso per caso.
 - **Le regole del gate.** In **Configurazione → Gate di rilascio** la regola **Test del change** legge gli esiti dei cicli. Si regolano:
   - **test falliti ammessi** e **test bloccati ammessi**;
@@ -102,7 +102,7 @@ Il collaudo mostrato è **quello dell'esempio**. In Regia ruoli, processo del ca
   - **servono gli esiti**: senza risultati il gate non passa.
 - **I valori di partenza** sono: nessun fallito, 100% eseguiti, nessun difetto aperto di gravità alta o critica, esiti obbligatori. Con questi il caso fallito del video farebbe fallire il gate.
 - **Avviso, Blocco, Spento.** Per ogni ambiente la politica del gate è una di queste tre, e ogni regola ha il suo livello. Chi approva gli override (le deroghe) del gate si sceglie in **Configurazione → Chi approva**.
-- **Approvare le modifiche.** Chi cambia le regole del gate senza amministrare l'organizzazione le vede entrare in vigore solo dopo l'approvazione di un'altra persona ([Quattro occhi](../quattro-occhi.md)). Si torna a una versione precedente come spiegato in [Tornare a una versione precedente](../torna-versione.md).
+- **Approvare le modifiche.** Chi cambia le regole del gate senza amministrare l'organizzazione le vede entrare in vigore solo dopo l'approvazione di un'altra persona ([Quattro occhi](../four-eyes.md)). Si torna a una versione precedente come spiegato in [Tornare a una versione precedente](../restore-version.md).
 - **L'AI.** Se è accesa e la funzione «Casi di test dalla story» ha un modello in **Configurazione → Intelligenza artificiale**, nella story compare **Proponi casi di test**.
 
 Non si configura il calcolo dell'esito del caso (un passo fallito fa fallire il caso) né l'elenco degli esiti di un passo.
@@ -136,9 +136,9 @@ Non si configura il calcolo dell'esito del caso (un passo fallito fa fallire il 
 - [Gestione dei test](../test-management.md): piano, casi, cicli, regressione per rischio, casi proposti dall'AI, strumento dei test e permessi.
 - [API dei test automatici](../api-test.md): come la pipeline manda i risultati JUnit.
 - [ALM/Quality Center](../devsecops-alm.md): se i test restano in ALM.
-- [Rilasci e certificazione](../rilasci.md): dove l'esito del ciclo arriva alla change.
-- [Approvazioni](../approvazioni.md) e [Quattro occhi](../quattro-occhi.md): chi decide e chi approva le modifiche.
+- [Rilasci e certificazione](../releases.md): dove l'esito del ciclo arriva alla change.
+- [Approvazioni](../approvals.md) e [Quattro occhi](../four-eyes.md): chi decide e chi approva le modifiche.
 
 ## Capitolo successivo
 
-[Capitolo 8: Rischi, incidenti e conformità](08-rischi-conformita.md)
+[Capitolo 8: Rischi, incidenti e conformità](08-risks-compliance.md)

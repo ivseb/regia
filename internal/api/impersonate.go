@@ -14,7 +14,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Simulare un utente (docs/simula-utente.md, auth/impersonate.go): chi amministra l'organizzazione sceglie
+// Simulare un utente (docs/impersonate-user.md, auth/impersonate.go): chi amministra l'organizzazione sceglie
 // una persona, legge chi è per Regia (ruoli, gruppi, team, organi) ed entra nei suoi panni. Da quel
 // momento ogni richiesta è della persona simulata, con i suoi permessi e la sua visibilità, finché
 // chi amministra non torna se stesso. L'audit dice sempre chi c'era davvero.

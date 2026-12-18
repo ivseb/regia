@@ -1,4 +1,4 @@
-// Visita guidata «La storia di una richiesta» (docs/sviluppo/visita-guidata.md). Undici passi che
+// Visita guidata «La storia di una richiesta» (docs/development/guided-tour.md). Undici passi che
 // portano di pagina in pagina seguendo una richiesta vera: nella demo DEM-3 «Portale clienti B2B,
 // seconda fase». Senza quella richiesta si usa la prima disponibile; senza richieste (o senza il
 // dato di un passo) il fumetto spiega a parole e non cambia pagina.
@@ -286,7 +286,7 @@ export function GuidedTour({ me, step: rawStep }: { me: Me; step: number }) {
         <p id={bodyId} className="m-0 leading-snug">
           {t(keys.body)}
         </p>
-        {/* Dove stanno le valutazioni dipende dal modello scelto (docs/sviluppo/valutazioni-progetto.md). */}
+        {/* Dove stanno le valutazioni dipende dal modello scelto (docs/development/project-assessments.md). */}
         {(step === "valutazioni" || step === "progetto") && (
           <p className="m-0 text-[13px] leading-snug" data-testid="visita-dove-valutazioni">
             {t(step === "valutazioni" ? "tour.step.valutazioni.dove" : "tour.step.progetto.valutazioni")}

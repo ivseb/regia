@@ -1,4 +1,4 @@
-// Client degli avvisi dell'organizzazione (internal/api/org_notices.go, docs/sviluppo/avvisi-organizzazione.md):
+// Client degli avvisi dell'organizzazione (internal/api/org_notices.go, docs/development/org-notices.md):
 // regole «quando una richiesta entra in una fase, avvisa un gruppo», per processo.
 import { call } from "./api";
 

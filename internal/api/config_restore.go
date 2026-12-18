@@ -23,7 +23,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// «Ripristina questi valori» (docs/sviluppo/torna-versione.md).
+// «Ripristina questi valori» (docs/development/restore-version.md).
 //
 //	POST /api/v1/config-audit/{seq}/restore?dry=1   → anteprima: {changes, newer, ...}
 //	POST /api/v1/config-audit/{seq}/restore         → riscrive i valori di PRIMA di quell'evento

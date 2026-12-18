@@ -28,7 +28,7 @@ const (
 	SpaceKey    = "DEM" // le valutazioni stanno nello spazio delle richieste, come gli impatti
 	RequestType = "business_request"
 	ImpactType  = "impact"
-	// Valutazioni sul progetto (docs/sviluppo/valutazioni-progetto.md).
+	// Valutazioni sul progetto (docs/development/project-assessments.md).
 	ProjectType     = "project"
 	WorkPackageType = "work_package"
 

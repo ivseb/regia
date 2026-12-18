@@ -1,4 +1,4 @@
-// Visita guidata «La storia di una richiesta» (docs/sviluppo/visita-guidata.md): si avvia dal menu e
+// Visita guidata «La storia di una richiesta» (docs/development/guided-tour.md): si avvia dal menu e
 // dal pannello «?», segue DEM-3 della demo di pagina in pagina, si usa da tastiera, resta dopo un
 // ricaricamento, sul telefono non fa scorrere la pagina di lato e non ha violazioni axe gravi; in
 // un'organizzazione senza richieste spiega a parole senza cambiare pagina. Più il «?» dei termini.

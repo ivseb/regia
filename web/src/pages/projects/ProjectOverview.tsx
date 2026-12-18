@@ -28,7 +28,7 @@ import { CRProposal } from "./ProjectBaseline";
 import { TermHint, type TermKey } from "../../help";
 import { daysSince } from "../../lib/dates";
 
-// «Attinge da» (docs/sviluppo/budget-collegamento.md) per chi vede la finanza: lo stesso componente della richiesta.
+// «Attinge da» (docs/development/budget-link.md) per chi vede la finanza: lo stesso componente della richiesta.
 const BudgetSourceList = lazy(() =>
   import("../budget/RequestBudgetSource").then((m) => ({ default: m.RequestBudgetSource })),
 );

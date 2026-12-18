@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// «Torna a questa versione» (docs/sviluppo/torna-versione.md): un processo si riporta in bozza da
+// «Torna a questa versione» (docs/development/restore-version.md): un processo si riporta in bozza da
 // una versione precedente e si pubblica come sempre; una politica «Chi approva» torna a una
 // versione precedente con una versione nuova (lo storico resta intero); le impostazioni senza
 // versioni si ripristinano dal registro con i valori di prima.

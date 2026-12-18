@@ -1,4 +1,4 @@
-// Package testmgmt è la gestione dei test di Regia (docs/sviluppo/test-management.md): il piano
+// Package testmgmt è la gestione dei test di Regia (docs/development/test-management.md): il piano
 // dei test (casi con passi, cartelle, copertura), i cicli su versione e ambiente, l'esecuzione
 // passo per passo, i bug dai passi, i test automatici da JUnit e la migrazione da ALM.
 //

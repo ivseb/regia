@@ -1,4 +1,4 @@
-// Avvisi dell'organizzazione (docs/avvisi-organizzazione.md): il responsabile di un solo processo scrive
+// Avvisi dell'organizzazione (docs/org-notices.md): il responsabile di un solo processo scrive
 // una regola «quando una richiesta entra in una fase, avvisa un gruppo» dalla scheda Avvisi del processo,
 // la ritrova nella pagina d'insieme, la modifica e la cancella; le preferenze personali mostrano che in app
 // l'avviso è sempre; chi non è responsabile non può scriverla.

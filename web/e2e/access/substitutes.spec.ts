@@ -1,4 +1,4 @@
-// Sostituti per assenza (docs/sviluppo/sostituti.md): dal Profilo si nomina un sostituto, lo si vede
+// Sostituti per assenza (docs/development/substitutes.md): dal Profilo si nomina un sostituto, lo si vede
 // nell'elenco, il sostituto è avvisato e vede chi sostituisce; una seconda nomina negli stessi giorni
 // si rifiuta con un messaggio chiaro; la revoca di una sostituzione futura la cancella.
 import { test, expect } from "@playwright/test";

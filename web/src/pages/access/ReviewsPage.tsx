@@ -1,6 +1,6 @@
 // Configurazione → Persone e accessi → Revisione degli accessi: campagne, accessi alle applicazioni
 // del catalogo e accessi in scadenza. Regole in internal/modules/access; guida in
-// docs/revisione-accessi.md.
+// docs/access-review.md.
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";

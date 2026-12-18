@@ -25,7 +25,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Continuità operativa (docs/sviluppo/continuita.md): preparazione del modulo, BIA con proposta e
+// Continuità operativa (docs/development/continuity.md): preparazione del modulo, BIA con proposta e
 // versione congelata, RTO richiesto ereditato dalle capability, incoerenze lungo le dipendenze e
 // i fornitori, piani, test con evidenza GRC e rilievi che diventano lavoro, fatti, configurazione
 // versionata, permessi.

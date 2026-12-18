@@ -727,7 +727,7 @@ function SentenceActionRow({
   const reviewType = refs.reviewTypes.find((x) => x.key === action.ref);
   const impactScope = reviewType?.scope === "impact";
   const wpScope = reviewType?.scope === "work_package";
-  // Solo i tipi che si aprono dagli elementi di questo processo (valutazioni-progetto.md).
+  // Solo i tipi che si aprono dagli elementi di questo processo (project-assessments.md).
   const reviewTypes = refs.reviewTypes.filter((x) => reviewScopeFits(meta.type?.key, x.scope));
   const unknownRef = (list: { key: string }[]) => !!action.ref && !list.some((x) => x.key === action.ref);
   const unknownIn = (list: { key: string }[] | undefined, v: string | undefined) =>

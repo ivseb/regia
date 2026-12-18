@@ -1,6 +1,6 @@
 # Architettura del codice
 
-Questa pagina serve a chi apre il repository per la prima volta: dove sta cosa, come passa una richiesta, dove si aggiunge una funzione. Le regole di scrittura sono in [AGENTS.md](../AGENTS.md); i dettagli di ogni funzione in [sviluppo.md](sviluppo.md).
+Questa pagina serve a chi apre il repository per la prima volta: dove sta cosa, come passa una richiesta, dove si aggiunge una funzione. Le regole di scrittura sono in [AGENTS.md](../AGENTS.md); i dettagli di ogni funzione in [development.md](development.md).
 
 ## In una frase
 
@@ -66,7 +66,7 @@ Le dipendenze vanno solo in questo verso. Un modulo non importa `internal/api`; 
 
 **Una tabella o una colonna.** Nuova migrazione `migrations/NNNN_<what>.sql` (numero successivo all'ultimo, nome in inglese) con `tenant_id`, chiave primaria `(tenant_id, id)`, `enable_tenant_rls` e gli indici sulle chiavi esterne.
 
-**Un modulo.** Pacchetto `internal/modules/<area>` con `Register` e, se serve, `Provision`; voce in `internal/api/modules.go` (nome, descrizione, se parte spento); permessi in `internal/platform/rbac`; pagina in `web/src/pages/<area>`; documento in `docs/sviluppo/`.
+**Un modulo.** Pacchetto `internal/modules/<area>` con `Register` e, se serve, `Provision`; voce in `internal/api/modules.go` (nome, descrizione, se parte spento); permessi in `internal/platform/rbac`; pagina in `web/src/pages/<area>`; documento in `docs/development/`.
 
 **Una pagina.** Componente in `web/src/pages/<area>/`, rotta in `web/src/router.tsx`, testi in `web/src/i18n/{it,en}/<area>.ts`, prova in `web/e2e/<area>/`.
 

@@ -18,7 +18,7 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
-// Spazio dell'auditor (docs/sviluppo/spazio-auditor.md): incarichi con perimetro e
+// Spazio dell'auditor (docs/development/auditor-space.md): incarichi con perimetro e
 // periodo, esame dei controlli, campioni ripetibili, richieste di evidenza, commenti e rilievi
 // (audit_work.go). L'auditor (grc.audit) scrive solo queste tabelle: il resto è in sola lettura.
 

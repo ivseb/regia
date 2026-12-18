@@ -16,7 +16,7 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
-// Sostituti per assenza (docs/sviluppo/sostituti.md): chi si assenta nomina un sostituto per un
+// Sostituti per assenza (docs/development/substitutes.md): chi si assenta nomina un sostituto per un
 // periodo, e nel periodo il sostituto decide i passi di approvazione al suo posto (mayDecide e
 // Inbox leggono delegations; la decisione finisce nell'audit con on_behalf_of).
 //

@@ -5,7 +5,7 @@
 # Base Alpine minimale: di Postgres si copiano solo i programmi che il binario usa
 # (postgres, initdb, pg_dump, pg_restore), i moduli e i file di share, e si installano solo
 # le librerie a cui sono collegati. Circa 100 MB su disco invece dei 695 MB dell'immagine
-# pgvector/pgvector:pg18 usata prima (misure in docs/operativo.md).
+# pgvector/pgvector:pg18 usata prima (misure in docs/operations.md).
 #
 #   docker build -f deploy/Dockerfile -t regia .                       # con pgvector
 #   docker build -f deploy/Dockerfile --build-arg PGVECTOR=false -t regia:slim .

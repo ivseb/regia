@@ -191,7 +191,7 @@ const DEFS: Def[] = [
     areas: ["reviews"],
     keywords: "configHub.indice.e.reviews.k",
   },
-  // Azioni pronte (docs/sviluppo/azioni-pronte.md): le stesse cose, in poche domande e con anteprima.
+  // Azioni pronte (docs/development/ready-actions.md): le stesse cose, in poche domande e con anteprima.
   {
     id: "azDomanda",
     goal: "processes",

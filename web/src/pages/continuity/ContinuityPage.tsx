@@ -1,4 +1,4 @@
-// Architettura → Continuità (docs/sviluppo/continuita.md, «Interfaccia»): riepilogo e il «cosa
+// Architettura → Continuità (docs/development/continuity.md, «Interfaccia»): riepilogo e il «cosa
 // manca» con le incoerenze raggruppate per gravità, ognuna con la frase, l'azione diretta e il
 // lavoro da creare nel team. Filtri per capability, team e tipo nella query string.
 import { useState } from "react";

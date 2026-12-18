@@ -6,7 +6,7 @@ import { test, expect } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, scegli, openRuleWhoApproves } from "../fixtures";
 
 /**
- * Quattro occhi (docs/quattro-occhi.md): chi gestisce la finanza non pubblica da solo una politica, la propone;
+ * Quattro occhi (docs/four-eyes.md): chi gestisce la finanza non pubblica da solo una politica, la propone;
  * qui l'amministratore (un secondo responsabile) approva tutte le proposte in attesa dell'iter «Budget».
  */
 async function approveProposals(playwright: Parameters<typeof apiAs>[0], baseURL: string) {

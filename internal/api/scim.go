@@ -164,7 +164,7 @@ func scimList(w http.ResponseWriter, total, start int, items []any) {
 func (s *Server) scimConfig(w http.ResponseWriter, r *http.Request, a admin.SCIMActor) {
 	scimWrite(w, http.StatusOK, map[string]any{
 		"schemas":          []string{"urn:ietf:params:scim:schemas:core:2.0:ServiceProviderConfig"},
-		"documentationUri": "https://github.com/ivseb/regia/blob/main/docs/identita-aziendale.md",
+		"documentationUri": "https://github.com/ivseb/regia/blob/main/docs/corporate-identity.md",
 		"patch":            map[string]any{"supported": true},
 		"bulk":             map[string]any{"supported": false, "maxOperations": 0, "maxPayloadSize": 0},
 		"filter":           map[string]any{"supported": true, "maxResults": scimMaxCount},

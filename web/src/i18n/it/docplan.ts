@@ -1,4 +1,4 @@
-// Piano documentale dei progetti, fascicolo, stampa e modelli di piano (docs/guide/10-documenti.md).
+// Piano documentale dei progetti, fascicolo, stampa e modelli di piano (docs/guide/10-documents.md).
 import type { Source } from "../types";
 
 export default {

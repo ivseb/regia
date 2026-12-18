@@ -25,7 +25,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Portare avanti un rilascio pianificato (docs/rilasci.md; devsecops/plans_manual.go): la modifica sul posto,
+// Portare avanti un rilascio pianificato (docs/releases.md; devsecops/plans_manual.go): la modifica sul posto,
 // la pianificazione dal change e la registrazione a mano, senza pipeline, con il gate dell'ambiente.
 
 type avantiEnv struct {

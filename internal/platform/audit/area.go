@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// Aree del registro di audit (docs/sviluppo/registro-config.md).
+// Aree del registro di audit (docs/development/config-log.md).
 //
 // Ogni evento appartiene a un'area: le sette di config_owners (engine.Area*) più quelle del
 // resto della configurazione. L'area serve al filtro del registro (`/api/v1/audit?area=`) e al

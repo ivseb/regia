@@ -528,7 +528,7 @@ func RuleCodeError(ps []Problem) error {
 	return nil
 }
 
-// --- Valutazioni sul progetto (docs/sviluppo/valutazioni-progetto.md) ---
+// --- Valutazioni sul progetto (docs/development/project-assessments.md) ---
 
 type ruleTypeKey struct{}
 

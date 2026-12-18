@@ -16,7 +16,7 @@ export default {
     "«{field}» non si può svuotare: {key} lo chiede fin da «{since}» (controllo «{gate}»). Puoi cambiarlo, non toglierlo.",
   "errors.validation.field_lock_no_proposal": "Non c'è una proposta di blocchi da decidere per questo tipo.",
 
-  // Errori dei modelli di change standard e del CAB (docs/change-modelli.md).
+  // Errori dei modelli di change standard e del CAB (docs/change-models.md).
   "errors.validation.cab.condition_invalid": "La condizione non è scritta bene: usa «campo: valore», uno per riga.",
   "errors.validation.cab.condition_unknown_fact": "La condizione usa un dato che il change non ha.",
   "errors.validation.cab.window_invalid":
@@ -158,7 +158,7 @@ export default {
   "errors.validation.testing.acceptance_no_approvers":
     "Nel progetto non c'è nessun referente di business che possa firmare: indicalo tra i ruoli del progetto.",
 
-  // Errori della gestione dei test (docs/sviluppo/test-management.md).
+  // Errori della gestione dei test (docs/development/test-management.md).
   "errors.validation.testing.ai_nothing": "Scegli almeno una proposta da creare o da scartare.",
   "errors.validation.testing.regression_application":
     "Indica l'applicazione del ciclo: serve per sapere cosa è cambiato.",

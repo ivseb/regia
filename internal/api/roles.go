@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// «Chi sei per Regia» (docs/sviluppo/lavoro.md, «Da fare per ruolo»): in testa a «Da fare» la persona
+// «Chi sei per Regia» (docs/development/work.md, «Da fare per ruolo»): in testa a «Da fare» la persona
 // legge in che veste usa Regia e il prossimo passo. I profili si ricavano dai ruoli che ha davvero:
 // ruoli del tenant (RBAC, anche tramite i gruppi), ruoli sugli oggetti (stakeholders, anche tramite i
 // gruppi), appartenenza ai team e agli organi. Sola lettura, con i permessi e la RLS di chi chiede.

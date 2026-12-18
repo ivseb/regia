@@ -13,7 +13,7 @@ Il modulo si accende da **Configurazione → Moduli → Gestione dei test**; il 
 
 Dove: **Lavoro → Test**.
 
-![Il piano dei test: le cartelle a sinistra, i casi con chiave, tipo, numero di passi ed esito a destra](img/test-piano.webp)
+![Il piano dei test: le cartelle a sinistra, i casi con chiave, tipo, numero di passi ed esito a destra](img/test-plan.webp)
 
 I casi di test stanno negli spazi di lavoro, accanto alle story che verificano. Ogni spazio ha il suo piano, diviso in **cartelle** ad albero.
 - A sinistra le cartelle, con il numero di casi (una cartella conta anche le sue sottocartelle).
@@ -66,7 +66,7 @@ Niente si crea finché non scegli. Le proposte restano finché non decidi, così
 
 Dove: **Lavoro → Test → Cicli**.
 
-![Un ciclo di regressione: applicazione, versione e ambiente, avanzamento come lo conta il gate, esito di ogni caso e il bug creato dal passo fallito](img/test-ciclo.webp)
+![Un ciclo di regressione: applicazione, versione e ambiente, avanzamento come lo conta il gate, esito di ogni caso e il bug creato dal passo fallito](img/test-cycle.webp)
 
 Un **ciclo** raccoglie i casi da eseguire su una versione di un'applicazione, in un ambiente. **Nuovo ciclo** chiede:
 - nome, applicazione, versione e ambiente (per esempio «collaudo»);
@@ -86,7 +86,7 @@ In cima alla pagina dei cicli, **Da eseguire** elenca i casi assegnati a te nei 
 
 ### Aprire i test di un rilascio
 
-Da [Rilasci](rilasci.md) segui **Verifica UAT** sul componente. Il collegamento a `/test/cycles` imposta `app`, `versione`, `change`, `tipo=accettazione` e `stato=all`. Include quindi anche i cicli conclusi. Se non trovi un ciclo verifica i filtri prima di crearne un altro.
+Da [Rilasci](releases.md) segui **Verifica UAT** sul componente. Il collegamento a `/test/cycles` imposta `app`, `versione`, `change`, `tipo=accettazione` e `stato=all`. Include quindi anche i cicli conclusi. Se non trovi un ciclo verifica i filtri prima di crearne un altro.
 
 Nel ciclo di accettazione con casi pianificati espandi **Stato attuale dei casi**. Leggi lo stato e confronta la revisione eseguita con quella attuale. Se sono diverse, verifica cosa è cambiato e quali prove ripetere. La richiesta di firma conserva la revisione eseguita e lo stato rilevato. Vedi il [tutorial con esecuzione e apertura del difetto](guide/07-test.md).
 

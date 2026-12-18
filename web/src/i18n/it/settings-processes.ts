@@ -1,5 +1,5 @@
 // Processi guidati: «Aggiungi un passo», diagramma adattivo, mappa dei processi e, in Rischi,
-// accettazione e scadenze a righe e menu. Vedi docs/sviluppo/processi-guidati.md.
+// accettazione e scadenze a righe e menu. Vedi docs/development/guided-processes.md.
 import type { Source } from "../types";
 
 export default {

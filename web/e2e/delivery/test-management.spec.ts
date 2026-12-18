@@ -1,4 +1,4 @@
-// Gestione dei test (docs/sviluppo/test-management.md): piano dei test con cartelle, nuovo caso
+// Gestione dei test (docs/development/test-management.md): piano dei test con cartelle, nuovo caso
 // dalla pagina, passi scritti e salvati in una versione nuova, copertura sulla story, anche a
 // 375 px. I dati di partenza li crea scripts/dev-demo-test.sh; le regole (versioni, conflitti,
 // cartelle, permessi) le prova internal/itest/test_management_test.go.

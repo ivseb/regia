@@ -12,7 +12,7 @@ Issues can be written in English or Italian.
 
 ## Code contributions
 
-For now the repository **does not accept external code contributions** (pull requests). The code has a single copyright holder, which keeps the licensing options open (the reason is explained in [docs/licenza.md](docs/licenza.md)). If you have a fix, describe it in an issue: it will be implemented and credited there.
+For now the repository **does not accept external code contributions** (pull requests). The code has a single copyright holder, which keeps the licensing options open (the reason is explained in [docs/license.md](docs/license.md)). If you have a fix, describe it in an issue: it will be implemented and credited there.
 
 ## Large files (Git LFS)
 
@@ -29,4 +29,4 @@ Do not open public issues for vulnerabilities: see [SECURITY.md](SECURITY.md).
 
 ---
 
-**Italiano.** Segnalazioni e idee sono benvenute nelle issue, in italiano o in inglese. Per ora il repository non accetta contributi di codice esterni (pull request): il motivo è in [docs/licenza.md](docs/licenza.md). Le vulnerabilità non vanno nelle issue pubbliche: vedi [SECURITY.md](SECURITY.md). Video e immagini delle guide (`docs/guide`) stanno in Git LFS (`.gitattributes`): installa `git lfs install` prima di clonare o committare; i file nuovi o rigenerati vanno su LFS da soli, quelli già nel repository restano com'erano e la storia non si riscrive (vedi la sezione «Large files (Git LFS)» sopra).
+**Italiano.** Segnalazioni e idee sono benvenute nelle issue, in italiano o in inglese. Per ora il repository non accetta contributi di codice esterni (pull request): il motivo è in [docs/license.md](docs/license.md). Le vulnerabilità non vanno nelle issue pubbliche: vedi [SECURITY.md](SECURITY.md). Video e immagini delle guide (`docs/guide`) stanno in Git LFS (`.gitattributes`): installa `git lfs install` prima di clonare o committare; i file nuovi o rigenerati vanno su LFS da soli, quelli già nel repository restano com'erano e la storia non si riscrive (vedi la sezione «Large files (Git LFS)» sopra).

@@ -56,7 +56,7 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
   const perms = me?.active_tenant?.permissions ?? [];
   const canWrite = canWriteEA(perms);
   const nav = useNavigate();
-  // Livello «Continuità» (docs/sviluppo/continuita.md): RTO sui nodi e archi incoerenti.
+  // Livello «Continuità» (docs/development/continuity.md): RTO sui nodi e archi incoerenti.
   const continuityOn = moduleOn(me, "continuity");
   const [showContinuity, setShowContinuity] = useState(false);
   const cont = useQuery({

@@ -21,7 +21,7 @@ import (
 // Organizzazioni (tenant) dall'interfaccia: elenco e creazione, riservati al superamministratore
 // dell'istanza (accounts.is_platform_admin, che si dà con «regia platform-admin grant»).
 // Le stesse regole di «regia tenant create»: stesse funzioni, stessi moduli di partenza.
-// Vedi docs/sviluppo/organizzazioni.md.
+// Vedi docs/development/organizations.md.
 
 var currencyRe = regexp.MustCompile(`^[A-Z]{3}$`)
 

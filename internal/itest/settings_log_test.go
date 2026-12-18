@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// Registro delle modifiche di configurazione (docs/sviluppo/registro-config.md): le ultime
+// Registro delle modifiche di configurazione (docs/development/config-log.md): le ultime
 // modifiche di un oggetto le legge chi può configurarlo (e solo quelle del suo oggetto), il
 // filtro per area del registro intero, ordine e limite.
 

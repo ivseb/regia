@@ -10,7 +10,7 @@ import (
 	"regia/internal/platform/i18n"
 )
 
-// Riservatezza della singola richiesta (migrazione 0167, docs/sviluppo/riservatezza.md).
+// Riservatezza della singola richiesta (migrazione 0167, docs/development/confidentiality.md).
 //
 // Una richiesta si marca «riservata» con un elenco di persone e gruppi (element_visibility).
 // Ogni elemento riservato, e ogni suo discendente, porta in elements.confidential_root_id la

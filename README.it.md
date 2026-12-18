@@ -7,7 +7,7 @@ Piattaforma enterprise per governare il lavoro di un'azienda, dalla richiesta al
 **Un solo binario Go, che avvia e gestisce da sé il suo Postgres** (nell'immagine Docker c'è già Postgres 18). Multi-tenant con Row Level Security, interfaccia in italiano e inglese, AI facoltativa.
 
 - **Sito e documentazione:** <https://ivseb.github.io/regia/>
-- **Licenza:** [AGPL-3.0-only](LICENSE), © 2026 Ivan Sebben. Dettagli e componenti di terze parti: [docs/licenza.md](docs/licenza.md) e [NOTICE](NOTICE).
+- **Licenza:** [AGPL-3.0-only](LICENSE), © 2026 Ivan Sebben. Dettagli e componenti di terze parti: [docs/license.md](docs/license.md) e [NOTICE](NOTICE).
 
 ## Moduli
 
@@ -35,7 +35,7 @@ docker run -d --name regia -p 8080:8080 -v regia-data:/data --stop-timeout 60 gh
 docker exec -it regia cat /data/keys/setup.code
 ```
 
-Quando Regia è pronto, apri la pagina di accesso sulla macchina locale o tramite HTTPS. Inserisci il codice monouso, valido un’ora, e crea la prima organizzazione. Il primo account amministra anche l’istanza. Dopo l’accesso si apre la [guida al primo avvio](docs/primo-avvio.md).
+Quando Regia è pronto, apri la pagina di accesso sulla macchina locale o tramite HTTPS. Inserisci il codice monouso, valido un’ora, e crea la prima organizzazione. Il primo account amministra anche l’istanza. Dopo l’accesso si apre la [guida al primo avvio](docs/first-setup.md).
 
 In alternativa, crea l’organizzazione dal terminale con il comando seguente.
 
@@ -53,20 +53,20 @@ make seed        # organizzazioni di prova "demo" e "altro" (compila il binario 
 make run         # avvia bin/regia-dev su http://127.0.0.1:8080; in produzione si usa bin/regia
 ```
 
-Esercizio, backup, aggiornamenti e Docker: [docs/operativo.md](docs/operativo.md). Sviluppo e test: [docs/sviluppo.md](docs/sviluppo.md).
+Esercizio, backup, aggiornamenti e Docker: [docs/operations.md](docs/operations.md). Sviluppo e test: [docs/development.md](docs/development.md).
 
 ## Documentazione
 
 - Le guide pratiche in [italiano](docs/guide/README.md) e [inglese](docs/guide/en/README.md) seguono una richiesta dall’idea alla produzione. Per ogni lingua trovi 13 capitoli e 13 video sottotitolati. Il capitolo 12 presenta il caso illustrato di Voltaria. Il [capitolo 13](docs/guide/13-discovery.md) parte dalle interviste e segue due Demand con esiti diversi.
-- **Come si collegano le cose**: gli oggetti, chi li usa e un glossario, in [docs/come-funziona.md](docs/come-funziona.md).
+- **Come si collegano le cose**: gli oggetti, chi li usa e un glossario, in [docs/how-it-works.md](docs/how-it-works.md).
 - **Amministrazione, connettori e API**: installare, gestire e collegare Regia, in [`docs/`](docs/).
-- **Per chi sviluppa**: come è fatto il codice, modulo per modulo, da [docs/sviluppo.md](docs/sviluppo.md).
+- **Per chi sviluppa**: come è fatto il codice, modulo per modulo, da [docs/development.md](docs/development.md).
 
 Tutto è pubblicato su <https://ivseb.github.io/regia/documentazione/>.
 
 ## Contributi
 
-Per ora il repository **non accetta contributi di codice esterni**: tutto il codice resta di un solo titolare (motivo in [docs/licenza.md](docs/licenza.md)). Segnalazioni e idee sono benvenute nelle issue ([CONTRIBUTING.md](CONTRIBUTING.md)); vulnerabilità: [SECURITY.md](SECURITY.md).
+Per ora il repository **non accetta contributi di codice esterni**: tutto il codice resta di un solo titolare (motivo in [docs/license.md](docs/license.md)). Segnalazioni e idee sono benvenute nelle issue ([CONTRIBUTING.md](CONTRIBUTING.md)); vulnerabilità: [SECURITY.md](SECURITY.md).
 
 ---
 

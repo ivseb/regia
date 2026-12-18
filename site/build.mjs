@@ -171,7 +171,7 @@ function ordered() {
   }
   const gi = (k) => { const i = GUIDE_ORDER.indexOf(k); return i < 0 ? 999 : i; };
   guides.sort((a, b) => gi(a.key) - gi(b.key) || a.title.localeCompare(b.title, "it"));
-  // «Per sviluppatori»: prima l'indice (sviluppo.md), poi gli argomenti nell'ordine in cui lo stesso indice li elenca.
+  // «Per sviluppatori»: prima l'indice (development.md), poi gli argomenti nell'ordine in cui lo stesso indice li elenca.
   const index = docs.get("sviluppo");
   const seen = new Map();
   if (index) {

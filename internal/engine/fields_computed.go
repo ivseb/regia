@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Campi calcolati (docs/campi.md). Il valore non si scrive: si ricava da altri campi dello stesso elemento.
+// Campi calcolati (docs/fields.md). Il valore non si scrive: si ricava da altri campi dello stesso elemento.
 //
 //	matrix   tabella a due entrate: due campi elenco (righe e colonne) danno, per ogni coppia di opzioni, un valore
 //	         scelto tra le opzioni del campo calcolato (es. tipo di intervento x criticità = classe di sicurezza).

@@ -1,6 +1,6 @@
 // Test end-to-end dell'interfaccia (pnpm e2e). Playwright è solo una dipendenza di
 // sviluppo: non entra nel binario. Il server Regia lo avvia global-setup.ts su una
-// cartella dati temporanea, con il seed e i dati demo (vedi docs/sviluppo/test.md).
+// cartella dati temporanea, con il seed e i dati demo (vedi docs/development/test.md).
 //
 // Variabili:
 //   E2E_URL      usa un server già avviato (con seed e dati demo) invece di avviarne uno

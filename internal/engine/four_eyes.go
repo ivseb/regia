@@ -20,7 +20,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// «Quattro occhi» sulle modifiche sensibili alla configurazione (docs/sviluppo/quattro-occhi.md).
+// «Quattro occhi» sulle modifiche sensibili alla configurazione (docs/development/four-eyes.md).
 //
 // Chi ha la delega d'area o d'oggetto prepara la modifica come proposta; per metterla in vigore
 // serve la firma di un secondo responsabile dello stesso oggetto o dell'amministratore (mai di

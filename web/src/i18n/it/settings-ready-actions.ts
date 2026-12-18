@@ -1,4 +1,4 @@
-// Azioni pronte (docs/sviluppo/azioni-pronte.md): poche domande, anteprima in frasi, conferma.
+// Azioni pronte (docs/development/ready-actions.md): poche domande, anteprima in frasi, conferma.
 import type { Source } from "../types";
 
 export default {

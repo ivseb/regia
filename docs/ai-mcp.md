@@ -4,7 +4,7 @@ Con il server MCP un assistente esterno (Claude Desktop, Claude Code, VS Code, C
 
 Ci si collega in due modi: **con il consenso (OAuth)**, dando all'app solo l'indirizzo del server (l'app apre Regia, accedi e dai il consenso), oppure **con un token API personale** nell'intestazione.
 
-Guida generale dell'AI: [ai.md](ai.md). Dettagli tecnici: [sviluppo/ai.md](sviluppo/ai.md).
+Guida generale dell'AI: [ai.md](ai.md). Dettagli tecnici: [development/ai.md](development/ai.md).
 
 > Gli esempi usano `https://regia.example.org` e il segnaposto `<token>`. Non mettere mai un token vero in un file che finisce in un repository: usa una variabile d'ambiente, come negli esempi.
 

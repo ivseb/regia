@@ -61,7 +61,7 @@ $M member add --data "$DATA" --tenant demo --email conformita@demo.test   --name
 $M member add --data "$DATA" --tenant demo --email revisore@demo.test     --name "Franco Bassi"   --type auditor --roles auditor || true
 # Rilasci: release manager (pianifica i rilasci, collega gli elementi a mano, genera la certificazione).
 $M member add --data "$DATA" --tenant demo --email rilasci@demo.test      --name "Irene Fabbri"   --roles release_manager || true
-# Un nome per ogni ruolo operativo («Chi fa cosa», docs/sviluppo/chi-fa-cosa.md): nessuna azione dei moduli
+# Un nome per ogni ruolo operativo («Chi fa cosa», docs/development/who-does-what.md): nessuna azione dei moduli
 # resta al solo amministratore. Test: chi scrive i casi e chi li esegue; continuità, revisione degli accessi
 # e regole DevSecOps hanno il loro responsabile.
 $M member add --data "$DATA" --tenant demo --email test@demo.test         --name "Silvia Marchetti" --roles test_manager || true

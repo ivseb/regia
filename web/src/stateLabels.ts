@@ -1,5 +1,5 @@
 // Nomi per lingua delle fasi, per nome: lo stato di un elemento nelle liste arriva come nome, qui si
-// trova l'etichetta della lingua corrente (con ripiego sul nome). Vedi docs/sviluppo/etichette-lingua.md.
+// trova l'etichetta della lingua corrente (con ripiego sul nome). Vedi docs/development/language-labels.md.
 import { useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { call } from "./api";

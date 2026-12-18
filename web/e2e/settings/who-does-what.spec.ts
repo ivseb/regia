@@ -1,4 +1,4 @@
-// «Chi fa cosa» (docs/chi-fa-cosa.md): l'amministratore vede, per i moduli accesi, chi fa ogni azione;
+// «Chi fa cosa» (docs/who-does-what.md): l'amministratore vede, per i moduli accesi, chi fa ogni azione;
 // chi non può fare un'azione legge chi la fa e a chi chiedere il ruolo; la conformità vede le campagne di
 // revisione degli accessi; «/continuity» porta alla scheda vera. Sola lettura: non cambia dati.
 import { test, expect } from "@playwright/test";
