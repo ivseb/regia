@@ -250,8 +250,18 @@ test.describe("Area Architettura", () => {
   test("Mappa del demo: nomi sempre scritti con pochi nodi, leggibili a 1400 px", async ({ page }) => {
     await login(page, "arch");
     await page.goto("/architecture/map");
-    await expect(page.getByLabel("Etichette sempre")).toBeChecked();
-    const t = page.locator("svg[role=img] text").first();
+    // Le altre prove aggiungono applicazioni allo stesso demo mentre questa gira: i nomi sono sempre
+    // scritti fino a 40 nodi (LABELS_AUTO_MAX), oltre si accendono a mano.
+    const graph = page.locator("svg[role=img]");
+    await expect(graph).toHaveAttribute("aria-label", /\d+ elementi/);
+    const nodes = Number((await graph.getAttribute("aria-label"))?.match(/(\d+) elementi/)?.[1]);
+    const always = page.getByLabel("Etichette sempre");
+    if (nodes <= 40) await expect(always).toBeChecked();
+    else {
+      await expect(always).not.toBeChecked();
+      await always.check();
+    }
+    const t = graph.locator("text").first();
     await expect(t).toBeVisible();
     await photo(page, "mappa-demo");
   });
