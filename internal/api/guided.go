@@ -13,23 +13,15 @@ import (
 	"regia/internal/ai"
 	"regia/internal/engine"
 	"regia/internal/modules/demand"
+	"regia/internal/modules/guided"
 	"regia/internal/modules/report"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 )
 
-type guidedEdit struct {
-	Revision int       `json:"revision"`
-	Author   string    `json:"author"`
-	Field    string    `json:"field"`
-	Text     string    `json:"text"`
-	At       time.Time `json:"at"`
-}
-type guidedPerson struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-}
+type guidedEdit = guided.Edit
+type guidedPerson = guided.Person
 type guidedDraft struct {
 	ID        string            `json:"id"`
 	Owner     string            `json:"owner"`
@@ -89,7 +81,7 @@ func (s *Server) guidedConfigure(w http.ResponseWriter, r *http.Request, p *auth
 	}
 	ctx := r.Context()
 	tenantJSON(s, w, r, p, false, 200, func(tx pgx.Tx) (guidedSetting, error) {
-		if _, err := tx.Exec(ctx, `insert into guided_settings(enabled) values($1) on conflict (tenant_id) do update set enabled=excluded.enabled`, in.Enabled); err != nil {
+		if err := guided.SetEnabled(ctx, tx, in.Enabled); err != nil {
 			return in, err
 		}
 		op := "off"
@@ -103,23 +95,13 @@ func guidedEnabled(ctx context.Context, tx pgx.Tx, p *auth.Principal) (bool, err
 	if p.MemberID == "" || p.TokenID != "" || !(p.Can("element.write") || p.Can("portal.submit")) {
 		return false, engine.ErrForbidden
 	}
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists(select from guided_settings where enabled)`).Scan(&ok)
-	return ok, err
+	return guided.IsEnabled(ctx, tx)
 }
 
 func (s *Server) guidedIndex(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	ctx := r.Context()
 	a := actorOf(r, p)
-	type summary struct {
-		ID        string    `json:"id"`
-		Title     string    `json:"title"`
-		Stage     string    `json:"stage"`
-		Owner     string    `json:"owner"`
-		At        time.Time `json:"at"`
-		Published bool      `json:"published"`
-		Source    string    `json:"source,omitempty"`
-	}
+	type summary = guided.Summary
 	type result struct {
 		Enabled bool      `json:"enabled"`
 		Items   []summary `json:"items"`
@@ -130,15 +112,7 @@ func (s *Server) guidedIndex(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		if err != nil || !enabled {
 			return out, err
 		}
-		rows, err := tx.Query(ctx, `select d.id::text, left(coalesce(nullif(d.answers->>'title',''),d.answers->>'idea',''),110), d.stage,m.display_name,d.updated_at,d.published_id is not null,coalesce(d.request_id::text,'')
-  from guided_drafts d join members m on m.id=d.owner_id
-  where (d.owner_id=$1 or d.collaborators @> array[$1::uuid]) and
-   (d.stage='idea' or not exists(select from tenant_modules where module='projects' and not enabled))
-  order by d.updated_at desc limit 100`, a.MemberID)
-		if err != nil {
-			return out, err
-		}
-		all, err := pgx.CollectRows(rows, pgx.RowToStructByPos[summary])
+		all, err := guided.Summaries(ctx, tx, a.MemberID)
 		if err != nil {
 			return out, err
 		}
@@ -162,21 +136,15 @@ func (s *Server) guideRead(ctx context.Context, tx pgx.Tx, a engine.Actor, id st
 		return nil, engine.ErrNotFound
 	}
 	d := &guidedDraft{}
-	q := `select d.id::text,d.owner_id::text,d.stage,coalesce(d.request_id::text,''),coalesce(e.ref,''),d.revision,d.answers,
-  coalesce(pd.id::text,''),coalesce(pd.entry_key,'')
- from guided_drafts d left join elements e on e.id=d.published_id
- left join portal_drafts pd on pd.id=d.portal_id and pd.tenant_id=d.tenant_id
- where d.id=$1 and (d.stage='idea' or not exists(select from tenant_modules where module='projects' and not enabled)) and (d.owner_id=$2 or $2=any(d.collaborators) or $3)`
-	if lock {
-		q += " for update of d"
-	}
-	err := tx.QueryRow(ctx, q, id, a.MemberID, a.Has("*")).Scan(&d.ID, &d.Owner, &d.Stage, &d.RequestID, &d.Published, &d.Revision, &d.Answers, &d.PortalID, &d.Entry)
+	row, err := guided.ReadDraft(ctx, tx, id, a.MemberID, a.Has("*"), lock)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
+	d.ID, d.Owner, d.Stage, d.RequestID, d.Published, d.Revision, d.Answers, d.PortalID, d.Entry =
+		row.ID, row.Owner, row.Stage, row.RequestID, row.Published, row.Revision, row.Answers, row.PortalID, row.Entry
 	if d.PortalID != "" && d.Owner != a.MemberID {
 		d.PortalID = "-"
 		d.Entry = ""
@@ -201,7 +169,6 @@ func (s *Server) guideRead(ctx context.Context, tx pgx.Tx, a engine.Actor, id st
 }
 
 func (s *Server) guideStart(ctx context.Context, tx pgx.Tx, a engine.Actor, in guidedInput, projects bool) (string, error) {
-	var id string
 	stage := "idea"
 	source := ""
 	values := map[string]string{"idea": strings.TrimSpace(in.Text)}
@@ -229,8 +196,7 @@ func (s *Server) guideStart(ctx context.Context, tx pgx.Tx, a engine.Actor, in g
 		values["idea"] = el.BodyText
 		// Una richiesta approvata può essere letta da persone che non hanno mai
 		// partecipato alla stesura. Trasferiamo solo risposte effettivamente pubblicate.
-		var previous map[string]string
-		prior := tx.QueryRow(ctx, `select answers from guided_drafts where published_id=$1 limit 1`, el.ID).Scan(&previous)
+		previous, prior := guided.PreviousAnswers(ctx, tx, el.ID)
 		if prior != nil && !errors.Is(prior, pgx.ErrNoRows) {
 			return "", prior
 		}
@@ -254,9 +220,9 @@ func (s *Server) guideStart(ctx context.Context, tx pgx.Tx, a engine.Actor, in g
 	if values["idea"] == "" || utf8.RuneCountInString(values["idea"]) > 8000 {
 		return "", engine.InvalidValue("idea", "Inserisci un testo di massimo 8000 caratteri.")
 	}
-	err := tx.QueryRow(ctx, `insert into guided_drafts(owner_id,stage,request_id,answers) values($1,$2,nullif($3,'')::uuid,$4) on conflict do nothing returning id::text`, a.MemberID, stage, source, values).Scan(&id)
+	id, err := guided.InsertDraft(ctx, tx, a.MemberID, stage, source, values)
 	if errors.Is(err, pgx.ErrNoRows) {
-		err = tx.QueryRow(ctx, `select id::text from guided_drafts where request_id=$1 and (owner_id=$2 or $2=any(collaborators) or $3)`, source, a.MemberID, a.Has("*")).Scan(&id)
+		id, err = guided.DraftOfRequest(ctx, tx, source, a.MemberID, a.Has("*"))
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", engine.ErrConflict
 		}
@@ -265,7 +231,7 @@ func (s *Server) guideStart(ctx context.Context, tx pgx.Tx, a engine.Actor, in g
 	if err != nil {
 		return "", err
 	}
-	_, err = tx.Exec(ctx, `insert into guided_edits(draft_id,revision,author_id,field,content) values($1,1,$2,'idea',$3)`, id, a.MemberID, values["idea"])
+	err = guided.InsertFirstEdit(ctx, tx, id, a.MemberID, values["idea"])
 	if err != nil {
 		return "", err
 	}
@@ -287,7 +253,7 @@ func (s *Server) guideEdit(ctx context.Context, tx pgx.Tx, a engine.Actor, d *gu
 	}
 	switch field {
 	case "delete":
-		_, err := tx.Exec(ctx, `delete from guided_drafts where id=$1`, d.ID)
+		err := guided.DeleteDraft(ctx, tx, d.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -296,15 +262,11 @@ func (s *Server) guideEdit(ctx context.Context, tx pgx.Tx, a engine.Actor, d *gu
 		if !engine.IsUUID(text) || text == d.Owner {
 			return nil, engine.ErrNotFound
 		}
-		cmd := `update guided_drafts set collaborators=array_remove(collaborators,$2) where id=$1 and $2=any(collaborators)`
-		if field == "invite" {
-			cmd = `update guided_drafts set collaborators=array_append(collaborators,$2) where id=$1 and not ($2=any(collaborators)) and cardinality(collaborators)<12 and exists(select from members where id=$2 and status='active' and member_type in ('requester','standard'))`
-		}
-		tag, err := tx.Exec(ctx, cmd, d.ID, text)
+		n, err := guided.ChangeCollaborator(ctx, tx, d.ID, text, field == "invite")
 		if err != nil {
 			return nil, err
 		}
-		if tag.RowsAffected() != 1 {
+		if n != 1 {
 			return nil, engine.ErrConflict
 		}
 		text = ""
@@ -328,7 +290,7 @@ func (s *Server) guideEdit(ctx context.Context, tx pgx.Tx, a engine.Actor, d *gu
 			if err != nil {
 				return nil, err
 			}
-			if _, err = tx.Exec(ctx, `update guided_drafts set portal_id=$2 where id=$1`, d.ID, draft.ID); err != nil {
+			if err = guided.SetPortalDraft(ctx, tx, d.ID, draft.ID); err != nil {
 				return nil, err
 			}
 			d.Answers["title"] = title
@@ -343,7 +305,7 @@ func (s *Server) guideEdit(ctx context.Context, tx pgx.Tx, a engine.Actor, d *gu
 		if err != nil {
 			return nil, err
 		}
-		_, err = tx.Exec(ctx, `update guided_drafts set published_id=$2 where id=$1`, d.ID, created.ID)
+		err = guided.SetPublished(ctx, tx, d.ID, created.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -367,10 +329,10 @@ func (s *Server) guideEdit(ctx context.Context, tx pgx.Tx, a engine.Actor, d *gu
 		d.Answers[field] = text
 	}
 	d.Revision++
-	if _, err := tx.Exec(ctx, `update guided_drafts set revision=$2,answers=$3,updated_at=now() where id=$1`, d.ID, d.Revision, d.Answers); err != nil {
+	if err := guided.SaveRevision(ctx, tx, d.ID, d.Revision, d.Answers); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `insert into guided_edits(draft_id,revision,author_id,field,content) values($1,$2,$3,$4,$5)`, d.ID, d.Revision, a.MemberID, field, text); err != nil {
+	if err := guided.InsertEdit(ctx, tx, d.ID, d.Revision, a.MemberID, field, text); err != nil {
 		return nil, err
 	}
 	return created, guidedAudit(ctx, tx, a, d.ID, field, d.Revision)
@@ -435,19 +397,11 @@ func (s *Server) guidedWrite(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		if err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `select m.id::text,m.display_name from guided_drafts d join members m on m.id=any(d.collaborators) or m.id=d.owner_id where d.id=$1 order by m.id=d.owner_id desc,m.display_name`, id)
+		out.People, err = guided.People(ctx, tx, id)
 		if err != nil {
 			return err
 		}
-		out.People, err = pgx.CollectRows(rows, pgx.RowToStructByPos[guidedPerson])
-		if err != nil {
-			return err
-		}
-		rows, err = tx.Query(ctx, `select e.revision,m.display_name,e.field,e.content,e.at from guided_edits e join members m on m.id=e.author_id where e.draft_id=$1 order by revision desc limit 25`, id)
-		if err != nil {
-			return err
-		}
-		out.Recent, err = pgx.CollectRows(rows, pgx.RowToStructByPos[guidedEdit])
+		out.Recent, err = guided.RecentEdits(ctx, tx, id)
 		if err != nil {
 			return err
 		}
