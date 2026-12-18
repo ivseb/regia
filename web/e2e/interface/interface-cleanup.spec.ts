@@ -45,7 +45,7 @@ test("board: il filtro propone al clic senza impegnare, e «Solo i miei» sta ne
   const options = elenco.getByRole("option");
   await expect(options.first()).toBeVisible();
   const misure = await options.evaluateAll((rows) =>
-    rows.map((r) => ({ width: r.clientWidth, height: r.offsetHeight })),
+    rows.map((r) => ({ width: r.clientWidth, height: (r as HTMLElement).offsetHeight })),
   );
   expect(misure.every((r) => r.width > 280 && r.height >= 44 && r.height < 130)).toBe(true);
   await expectNoHorizontalScroll(page);

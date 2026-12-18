@@ -28,7 +28,7 @@ async function seriousA11y(page: Page): Promise<unknown[]> {
   });
 }
 
-async function touchTargets(page: Page, scope: ReturnType<Page["getByRole"]>) {
+async function touchTargets(scope: ReturnType<Page["getByRole"]>) {
   const boxes = await scope.locator("button:visible, a:visible, input[type=radio]:visible").evaluateAll((els) =>
     els.map((e) => {
       const target = e instanceof HTMLInputElement ? (e.closest("label") ?? e) : e;
@@ -197,7 +197,7 @@ test.describe("AI: fornitori nativi", () => {
     await form.getByLabel("Chiavi d'accesso IAM").check();
     await expect(form.getByLabel("Token di sessione (facoltativo)")).toBeVisible();
     await expectNoHorizontalScroll(page);
-    await touchTargets(page, form);
+    await touchTargets(form);
     expect(await seriousA11y(page)).toEqual([]);
     await scegli(form.getByLabel("Tipo"), "Anthropic via Google Vertex AI");
     await expect(form.getByLabel("Chiave JSON del service account")).toBeVisible();
