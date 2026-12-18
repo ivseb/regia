@@ -57,9 +57,10 @@ func TestAvvioGuida(t *testing.T) {
 	change(a.admin, "done", 1, 422)
 	change(a.admin, "done", 2, 200)
 	change(a.admin, "open", 3, 200)
-	change(ownerUser, "cancel", 4, 403)
-	change(a.admin, "cancel", 3, 422)
-	change(a.admin, "cancel", 4, 200)
+	change(a.admin, "review", 4, 200) // chi amministra può tutto, anche per un incarico non suo
+	change(ownerUser, "cancel", 5, 403)
+	change(a.admin, "cancel", 4, 422)
+	change(a.admin, "cancel", 5, 200)
 	if got := ownerUser.do("GET", tasks, nil, 200)["items"].([]any); len(got) != 0 {
 		t.Fatal(got)
 	}

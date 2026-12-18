@@ -66,7 +66,16 @@ func PrepareInitialSetup(ctx context.Context, d *db.DB, dir string) (*InitialSet
 	if err = os.Rename(f.Name(), path); err != nil {
 		return nil, err
 	}
-	return &InitialSetup{path: path, hash: sha256.Sum256([]byte(code)), expires: time.Now().Add(time.Hour)}, nil
+	i := &InitialSetup{path: path, hash: sha256.Sum256([]byte(code)), expires: time.Now().Add(time.Hour)}
+	// Scaduto, il codice sparisce anche dal disco, pure se nessuno prova più a usarlo.
+	time.AfterFunc(time.Hour, func() {
+		i.mu.Lock()
+		defer i.mu.Unlock()
+		if !i.expires.IsZero() && !time.Now().Before(i.expires) {
+			i.invalidate()
+		}
+	})
+	return i, nil
 }
 
 func (i *InitialSetup) invalidate() {
@@ -109,7 +118,14 @@ func (s *Server) initialSetup(w http.ResponseWriter, r *http.Request) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	hash := sha256.Sum256([]byte(strings.TrimSpace(in.Code)))
-	if !time.Now().Before(i.expires) || subtle.ConstantTimeCompare(i.hash[:], hash[:]) != 1 {
+	if !time.Now().Before(i.expires) {
+		i.invalidate()
+		deny()
+		return
+	}
+	if subtle.ConstantTimeCompare(i.hash[:], hash[:]) != 1 {
+		// Non c'è ancora un'organizzazione in cui registrare l'evento: resta nel log del server.
+		s.log.Warn("primo avvio: codice errato", "ip", clientIP(r), "request_id", requestID(r.Context()))
 		deny()
 		return
 	}

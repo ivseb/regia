@@ -54,8 +54,10 @@ func (s *Server) launchTasks(w http.ResponseWriter, r *http.Request, p *auth.Pri
 				sql = `update avvio_incarichi set changed_by=$1,state=$4,revision=revision+1,changed_at=now()
  where owner_id=$2 and revision=$3 and state<>$4`
 			case in.State == "review":
+				// Il titolare manda l'incarico in revisione; chi amministra può farlo per chiunque.
+				args = append(args, admin)
 				sql = `update avvio_incarichi i set changed_by=$1,state=$4,revision=i.revision+1,changed_at=now()
- from config_owners o where i.owner_id=o.id and i.owner_id=$2 and i.revision=$3 and i.state='open' and ` + myTasks
+ from config_owners o where i.owner_id=o.id and i.owner_id=$2 and i.revision=$3 and i.state='open' and ($5::bool or ` + myTasks + `)`
 			default:
 				return nil, engine.ErrForbidden
 			}

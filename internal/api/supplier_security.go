@@ -121,7 +121,7 @@ func (s *Server) workRecords(ctx context.Context, tx pgx.Tx, a engine.Actor, id 
  join members m on m.tenant_id=w.tenant_id and m.id=w.recipient_id
  join suppliers s on s.tenant_id=w.tenant_id and s.id=w.supplier_id
  left join members am on am.tenant_id=w.tenant_id and am.id=w.approved_by
- where `+filter+` order by w.created_at desc`, id)
+ where `+filter+` order by w.created_at desc limit 200`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -133,11 +133,15 @@ func (s *Server) workRecords(ctx context.Context, tx pgx.Tx, a engine.Actor, id 
 	if err != nil {
 		return nil, err
 	}
-	out := []internalWork{}
+	// Più incarichi puntano spesso allo stesso collaudo o cambiamento: la lettura si controlla una volta sola.
+	out, readable := []internalWork{}, map[string]bool{}
 	for _, rec := range records {
-		ok, err := s.eng.CanRead(ctx, tx, a, rec.OtherID)
-		if err != nil {
-			return nil, err
+		ok, seen := readable[rec.OtherID]
+		if !seen {
+			if ok, err = s.eng.CanRead(ctx, tx, a, rec.OtherID); err != nil {
+				return nil, err
+			}
+			readable[rec.OtherID] = ok
 		}
 		if ok {
 			out = append(out, rec)
