@@ -197,6 +197,8 @@ def run_demand(ctx):
         add_requirements(ctx, r, rkey)
         target = r["target"]
         if target in TARGET_PATH:
+            if ctx.state_of(rid) == target:
+                continue
             ctx.advance(rid, ORDER, TARGET_PATH[target])
             state = ctx.state_of(rid)
             if state != target:

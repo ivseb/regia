@@ -5,6 +5,8 @@ from core import day
 from ctx import eid, ekey, say, section
 from people import app_id, team_id
 
+PROJECT_PATH = ["Disegno", "In pianificazione", "In attesa del business", "In esecuzione"]
+
 # richiesta -> progetto della storia
 PROJECTS = {
     "claims_portal": dict(
@@ -65,8 +67,8 @@ def run_projects(ctx):
                  {"member_id": ctx.person(spec["manager"]), "replace": True, "reason": "Assegnazione del project manager"}, soft=True)
         api.call("PUT", f"/projects/{pkey}/deadline", {"deadline": spec["deadline"]}, soft=True)
         build_plan(ctx, local, spec, pkey)
-        if spec["state"] == "In esecuzione":
-            ctx.advance(pid, ["In pianificazione", "In esecuzione"], "In esecuzione", "Avvio del progetto")
+        # Le fasi che il processo dei progetti dell'organizzazione non ha si saltano (ctx.advance).
+        ctx.advance(pid, PROJECT_PATH, spec["state"], "Avvio del progetto")
         if spec["report"]:
             status_report(ctx, pkey, spec["report"])
 

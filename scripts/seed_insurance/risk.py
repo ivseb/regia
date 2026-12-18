@@ -167,11 +167,10 @@ def run_incidents(ctx):
     api = ctx.api
     regulations = ctx.get("/regulations")
     dora_on = bool(regulations.get("dora"))
+    if not dora_on and getattr(ctx.args, "enable_dora", False):
+        dora_on = api.call("PUT", "/regulations", {"dora": True}, soft=True) is not None
     if not dora_on:
         api.note("la normativa DORA non è attiva: non classifico gli incidenti gravi. Attivala in Rischi e riesegui, oppure usa --enable-dora")
-        if getattr(ctx.args, "enable_dora", False):
-            api.call("PUT", "/regulations", {"dora": True}, soft=True)
-            dora_on = True
     for inc in INCIDENTS:
         found = ctx.lookup("incident", inc["title"])
         if found:
@@ -192,8 +191,9 @@ def run_incidents(ctx):
                 api.call("POST", f"/incidents/{ikey}/links", {"target": ctx.risks[inc["risk"]]["key"]}, soft=True)
             api.call("POST", f"/incidents/{ikey}/events", {"kind": "communication", "at": stamp(-inc["days"], 9),
                                                            "text": "Avviso ai clienti e alle agenzie sui canali ufficiali."}, soft=True)
-            if inc["classify"] and dora_on:
-                api.call("POST", f"/incidents/{ikey}/classify", None, soft=True)
+        # Anche un incidente creato in un giro precedente, quando DORA non era ancora attiva.
+        if inc["classify"] and dora_on and not ctx.get(f"/incidents/{ikey}").get("classified_at"):
+            api.call("POST", f"/incidents/{ikey}/classify", None, soft=True)
         state = ctx.state_of(iid) or PATH[0]
         path = PATH if inc["postmortem"] or inc["classify"] else PATH_SHORT
         if state in path:
