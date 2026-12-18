@@ -27,6 +27,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Video e immagini delle guide nuovi o rigenerati stanno in Git LFS (.gitattributes).
+          lfs: true
 
       - uses: actions/setup-node@v4
         with:
