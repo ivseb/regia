@@ -41,7 +41,7 @@ Non si marca un elemento già riservato da un genitore (errore `validation.confi
 3. **SQL scritto a mano dai moduli**: la persona viaggia nella transazione. `db.InTenant` imposta `app.viewer` dal contesto della richiesta (`db.WithViewer`, messo dal middleware per sessione, token API e OAuth/MCP) o, per il lavoro in background fatto per conto di una persona, da `TenantOpts.Member`. Le query dei moduli aggiungono `(x.confidential_root_id is null or conf_viewer_ok(x.confidential_root_id))` (in Go: `engine.ConfOK("x")`). Senza persona (job di sistema, scadenze, importazioni) non filtra nulla.
 4. **Notifiche**: `notify.Emit` esclude i destinatari che non la vedono (`canReadSQL`), `notify.List`/`Count` e l'invio delle email escludono le notifiche su richieste che la persona non vede (anche quelle già scritte prima della marcatura).
 5. **Cache in memoria** (`swr.go`: cruscotto di portafoglio): la chiave contiene la «classe di visibilità» della persona (`confClass`, un hash delle radici nascoste); il rinnovo in background porta il visualizzatore.
-6. **Assistente AI e MCP**: gli strumenti (`cerca`, `query`, `leggi`) passano da `Search` e `Get`; le fonti della wiki, il contesto della scheda e le richieste simili passano dalle query dei moduli, filtrate come al punto 3.
+6. **Assistente AI e MCP**: gli strumenti (`search`, `query`, `read`) passano da `Search` e `Get`; le fonti della wiki, il contesto della scheda e le richieste simili passano dalle query dei moduli, filtrate come al punto 3.
 
 Il filtro costa una riga di condizione (indice parziale sulla colonna, funzione valutata solo per le righe riservate): nessuna ricorsione a ogni lettura.
 
