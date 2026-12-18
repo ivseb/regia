@@ -141,8 +141,8 @@ func (s *Server) rankingScopedIn(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 	f := portfolio.RankFilter{UnitID: r.URL.Query().Get("unit"), PeriodID: r.URL.Query().Get("period"), ResidualFiscalYearID: residualFY}
 	var sc *portfolio.Scope
 	if f.UnitID != "" {
-		var name string
-		if err := tx.QueryRow(ctx, `select name from org_units where id::text = $1`, f.UnitID).Scan(&name); err != nil {
+		name, err := portfolio.UnitName(ctx, tx, f.UnitID)
+		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil, engine.NotFound("unit", "unit", "unità inesistente")
 			}
@@ -159,9 +159,7 @@ func (s *Server) rankingScopedIn(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 					sc.Period = pr.Name
 				}
 			}
-			var id string
-			err = tx.QueryRow(ctx, `select id::text from budget_allocations where period_id::text = $1 and org_unit_id::text = $2 and not archived limit 1`,
-				f.PeriodID, f.UnitID).Scan(&id)
+			id, err := portfolio.AllocationOf(ctx, tx, f.PeriodID, f.UnitID)
 			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return nil, err
 			}

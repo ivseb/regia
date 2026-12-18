@@ -194,3 +194,18 @@ func PageRefByTitle(ctx context.Context, tx pgx.Tx, spaceKey, title, pageType st
 		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and sp.key = $1 and e.title = $2 limit 1`, spaceKey, title, pageType).Scan(&ref)
 	return ref, err
 }
+
+// UnitName è il nome dell'unità organizzativa con quell'identificativo; pgx.ErrNoRows se non esiste.
+func UnitName(ctx context.Context, tx pgx.Tx, id string) (string, error) {
+	var name string
+	err := tx.QueryRow(ctx, `select name from org_units where id::text = $1`, id).Scan(&name)
+	return name, err
+}
+
+// AllocationOf dà l'identificativo dello stanziamento non archiviato dell'unità nel periodo; pgx.ErrNoRows se non c'è.
+func AllocationOf(ctx context.Context, tx pgx.Tx, periodID, unitID string) (string, error) {
+	var id string
+	err := tx.QueryRow(ctx, `select id::text from budget_allocations where period_id::text = $1 and org_unit_id::text = $2 and not archived limit 1`,
+		periodID, unitID).Scan(&id)
+	return id, err
+}

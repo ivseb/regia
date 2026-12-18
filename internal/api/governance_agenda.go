@@ -41,8 +41,7 @@ func (s *Server) esitoMilestone(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return "", nil
 	}
 	if existingID != "" {
-		_, err := tx.Exec(ctx, `update elements set start_at = $2, due_at = $2 where id = $1 and deleted_at is null`, existingID, date)
-		return existingID, err
+		return existingID, governance.MoveElementDates(ctx, tx, existingID, date)
 	}
 	sys := engine.Actor{AccountID: actor.AccountID, MemberID: actor.MemberID, IP: actor.IP, Permissions: []string{"*"}}
 	v, err := s.proj.CreateItem(ctx, tx, sys, projectID, projects.ItemInput{Kind: projects.TypeMilestone, Title: title, Date: date.Format(time.DateOnly)})

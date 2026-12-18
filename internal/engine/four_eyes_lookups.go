@@ -55,3 +55,10 @@ func PublishedProcessNumber(ctx context.Context, tx pgx.Tx, keyOrID string) (int
 		where (p.key = $1 or p.id::text = $1) and v.status = 'published'`, keyOrID).Scan(&n)
 	return n, err
 }
+
+// ProcessVersionDefinition legge la definizione (JSON) di una versione di processo.
+func ProcessVersionDefinition(ctx context.Context, tx pgx.Tx, versionID string) ([]byte, error) {
+	var raw []byte
+	err := tx.QueryRow(ctx, `select definition from process_versions where id = $1`, versionID).Scan(&raw)
+	return raw, err
+}
