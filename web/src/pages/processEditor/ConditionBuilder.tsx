@@ -5,8 +5,8 @@ import { api, type FactInfo } from "../../api";
 import { ErrorNote } from "../../ui";
 import { OPS, conditionError, defaultOp, humanFact, refOf, refText, type CondRow, type Op } from "./model";
 import { Explain } from "./Explain";
-import { completeRows, fromGroups, phrase, toGroups, type CondGroups } from "../../casa/groups";
-import { homeApi, useTypeFacts, type CondCount } from "../../casaApi";
+import { completeRows, fromGroups, phrase, toGroups, type CondGroups } from "../../configHub/groups";
+import { homeApi, useTypeFacts, type CondCount } from "../../configHubApi";
 import { useT } from "../../i18n/react";
 import { Trans } from "../../i18n/Trans";
 import { tr } from "../../i18n/core";
@@ -207,11 +207,11 @@ export function ConditionBuilder({
           <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
             {groups.map((g, gi) => (
               <li key={gi} className="flex flex-col gap-1.5">
-                {gi > 0 && <span className="label text-muted">{t("casa.cond.or")}</span>}
+                {gi > 0 && <span className="label text-muted">{t("configHub.cond.or")}</span>}
                 <div
                   className={many ? "flex flex-col border border-hair px-2.5" : "flex flex-col"}
                   role={many ? "group" : undefined}
-                  aria-label={many ? t("casa.cond.groupN", { n: gi + 1 }) : undefined}
+                  aria-label={many ? t("configHub.cond.groupN", { n: gi + 1 }) : undefined}
                 >
                   {g.length > 0 && (
                     <ul className="m-0 flex list-none flex-col gap-0 p-0">
@@ -253,7 +253,7 @@ export function ConditionBuilder({
                         className="text-[12px] text-muted underline hover:text-danger"
                         onClick={() => emit(groups.filter((_, a) => a !== gi))}
                       >
-                        {t("casa.cond.removeGroup")}
+                        {t("configHub.cond.removeGroup")}
                       </button>
                     )}
                   </div>
@@ -274,7 +274,7 @@ export function ConditionBuilder({
                 className="text-[12.5px] font-semibold text-accent hover:underline"
                 onClick={() => emit([...groups, [newRow()]])}
               >
-                {t("casa.cond.addGroup")}
+                {t("configHub.cond.addGroup")}
               </button>
             )}
           </div>
@@ -294,7 +294,7 @@ export function ConditionBuilder({
       {value.trim() ? (
         !error && (
           <p className="m-0 text-[13px]" data-testid="cond-frase">
-            {t("casa.cond.onlyIf", { condition: phrase(value, names) })}
+            {t("configHub.cond.onlyIf", { condition: phrase(value, names) })}
           </p>
         )
       ) : (
@@ -343,20 +343,24 @@ function Count({
   if (r.isError || !r.data)
     return (
       <p className="m-0 text-[12.5px] text-muted" data-testid="cond-conteggio">
-        {r.isError ? t("casa.cond.countFailed") : t("casa.cond.counting")}
+        {r.isError ? t("configHub.cond.countFailed") : t("configHub.cond.counting")}
       </p>
     );
   const d = r.data;
   if (!d.ok) return null;
-  const word = noun ?? t("casa.cond.items");
+  const word = noun ?? t("configHub.cond.items");
   return (
     <p className="m-0 text-[12.5px]" data-testid="cond-conteggio" aria-live="polite">
-      <span className="font-semibold">{t("casa.cond.today", { matched: d.matched, total: d.total, noun: word })}</span>
-      {d.truncated && <span className="text-muted"> {t("casa.cond.truncated")}</span>}
+      <span className="font-semibold">
+        {t("configHub.cond.today", { matched: d.matched, total: d.total, noun: word })}
+      </span>
+      {d.truncated && <span className="text-muted"> {t("configHub.cond.truncated")}</span>}
       {d.items.length > 0 && d.matched > 0 && (
         <span className="text-muted">
           {" "}
-          {t("casa.cond.examples", { list: d.items.map((i) => (i.key ? `${i.key} ${i.title}` : i.title)).join(" · ") })}
+          {t("configHub.cond.examples", {
+            list: d.items.map((i) => (i.key ? `${i.key} ${i.title}` : i.title)).join(" · "),
+          })}
         </span>
       )}
     </p>

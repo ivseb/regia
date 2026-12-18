@@ -1,11 +1,11 @@
-// Risultati della ricerca di Configurazione dentro i contenuti (casa/contents.ts). Ogni risultato dice cos'è
+// Risultati della ricerca di Configurazione dentro i contenuti (configHub/contents.ts). Ogni risultato dice cos'è
 // e dove sta, e porta al punto giusto; a chi non può aprire la pagina o modificarla dice chi lo gestisce.
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { projectConfigApi } from "../configProjectApi";
-import { destinazione, dove, searchContents } from "../casa/contents";
-import type { ConfigEntry } from "../casa/configIndex";
+import { destinazione, dove, searchContents } from "../configHub/contents";
+import type { ConfigEntry } from "../configHub/configIndex";
 import { useT } from "../i18n/react";
 
 /** Cerca nei contenuti; `enabled` è falso finché non c'è nulla da cercare (nessuna chiamata al server). */

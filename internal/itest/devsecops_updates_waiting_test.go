@@ -52,7 +52,7 @@ func TestDevsecopsPendingUpdates(t *testing.T) {
 	tok := admin.do("POST", "/api/v1/me/tokens", map[string]any{"name": "CI", "scopes": []string{"devsecops.write"}}, http.StatusCreated)["token"].(string)
 
 	voce := func(ref, state string) map[string]any {
-		v := map[string]any{"ref": ref, "title": "Aggiorna " + ref, "url": "https://git.example.test/casa/app/issues/1", "update_type": "minor",
+		v := map[string]any{"ref": ref, "title": "Aggiorna " + ref, "url": "https://git.example.test/configHub/app/issues/1", "update_type": "minor",
 			"packages": []map[string]any{{"name": "express", "from": "4.0.0", "to": "4.1.0"}}}
 		if state != "" {
 			v["state"] = state

@@ -23,8 +23,8 @@ import {
 } from "../../docplanApi";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
 import { humanFact } from "../processEditor/model";
-import { phrase } from "../../casa/groups";
-import { useTypeFacts } from "../../casaApi";
+import { phrase } from "../../configHub/groups";
+import { useTypeFacts } from "../../configHubApi";
 import { fmtDateTime } from "../../i18n/format";
 import { useDebounced } from "../../lib/useDebounced";
 

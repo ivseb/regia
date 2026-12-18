@@ -1,6 +1,6 @@
 // Modelli di change standard e CAB. Server: internal/api/cab.go, internal/modules/changemodel.
 import { call, q } from "./api";
-import type { CondCount } from "./casaApi";
+import type { CondCount } from "./configHubApi";
 
 /** La finestra in cui si può eseguire un change del modello (giorni da 1 = lunedì a 7 = domenica). */
 export type CabWindow = { days: number[]; from: string; to: string; timezone: string };

@@ -1,5 +1,5 @@
 // Responsabili della configurazione: tipi e regole pure (nessuna chiamata di rete), usate anche dal menu
-// (nav.ts) e dall'indice delle impostazioni (casa/configIndex.ts), che girano nei test senza il resto dell'app.
+// (nav.ts) e dall'indice delle impostazioni (configHub/configIndex.ts), che girano nei test senza il resto dell'app.
 import type { Me } from "./api";
 
 export type ConfigArea =

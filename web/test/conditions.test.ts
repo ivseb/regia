@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { setLang } from "../src/i18n/core.ts";
 
 await setLang("it", false);
-import { completeRows, fromGroups, phrase, toGroups } from "../src/casa/groups.ts";
+import { completeRows, fromGroups, phrase, toGroups } from "../src/configHub/groups.ts";
 import { conditionError } from "../src/pages/processEditor/model.ts";
 
 test("ogni condizione a righe semplici torna uguale dopo testo → gruppi → testo", () => {

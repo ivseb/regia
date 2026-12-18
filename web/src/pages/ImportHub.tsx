@@ -13,7 +13,7 @@ import { Trans } from "../i18n/Trans";
 import { ImportPage } from "./Import";
 import { ImportCsv as OrgImport } from "./budget/OrgConfig";
 import { ImportTab as CostsImport } from "./Finance";
-import { csvModel, downloadCsv, type CsvKind } from "../casa/csvModels";
+import { csvModel, downloadCsv, type CsvKind } from "../configHub/csvModels";
 
 export type ImportWhat = CsvKind;
 export const IMPORT_KINDS: ImportWhat[] = ["work", "applications", "costs", "organization"];
@@ -38,8 +38,8 @@ export function ImportHub({ cosa, runId }: { cosa?: ImportWhat; runId?: string }
     <>
       <PageHeader path={t("import.path")} title={t("import.title")} />
       <div className="flex flex-col gap-5 px-4 pb-12 md:px-7">
-        <nav aria-label={t("casa.import.what")} className="flex flex-wrap gap-2" data-testid="import-cosa">
-          <span className="label self-center">{t("casa.import.what")}</span>
+        <nav aria-label={t("configHub.import.what")} className="flex flex-wrap gap-2" data-testid="import-cosa">
+          <span className="label self-center">{t("configHub.import.what")}</span>
           {kinds.map((k) => (
             <Link
               key={k}
@@ -48,7 +48,7 @@ export function ImportHub({ cosa, runId }: { cosa?: ImportWhat; runId?: string }
               aria-current={current === k ? "page" : undefined}
               className={`btn no-underline ${current === k ? "border-accent bg-sel font-semibold" : ""}`}
             >
-              {t(`casa.import.kind.${k}`)}
+              {t(`configHub.import.kind.${k}`)}
             </Link>
           ))}
         </nav>
@@ -81,16 +81,16 @@ function CsvTemplate({ kind }: { kind: ImportWhat }) {
   return (
     <section
       className="flex max-w-3xl flex-col gap-2 border border-hair p-3"
-      aria-label={t("casa.import.modelTitle")}
+      aria-label={t("configHub.import.modelTitle")}
       data-testid="modello-csv"
     >
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 className="m-0 text-[15px] font-bold">{t("casa.import.modelTitle")}</h2>
+        <h2 className="m-0 text-[15px] font-bold">{t("configHub.import.modelTitle")}</h2>
         <button type="button" className="btn btn-primary ml-auto" onClick={() => downloadCsv(kind)}>
-          {t("casa.import.download", { file: m.file })}
+          {t("configHub.import.download", { file: m.file })}
         </button>
       </div>
-      <p className="m-0 text-[12.5px] text-muted">{t(`casa.import.help.${kind}`)}</p>
+      <p className="m-0 text-[12.5px] text-muted">{t(`configHub.import.help.${kind}`)}</p>
       <p className="m-0 font-mono text-[12px] break-words">{m.header.join(";")}</p>
     </section>
   );
@@ -105,11 +105,11 @@ function CostsPanel() {
     <>
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">
         <Trans
-          k="casa.import.costsNote"
+          k="configHub.import.costsNote"
           slots={{
             link: (
               <Link to="/finance" search={{ tab: "costs" }}>
-                {t("casa.import.costsLink")}
+                {t("configHub.import.costsLink")}
               </Link>
             ),
           }}
@@ -140,16 +140,16 @@ function ApplicationsImport() {
     },
   });
   return (
-    <section className="flex flex-col gap-3" aria-label={t("casa.import.kind.applications")}>
-      <SectionTitle>{t("casa.import.apps.title")}</SectionTitle>
-      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("casa.import.apps.help")}</p>
+    <section className="flex flex-col gap-3" aria-label={t("configHub.import.kind.applications")}>
+      <SectionTitle>{t("configHub.import.apps.title")}</SectionTitle>
+      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("configHub.import.apps.help")}</p>
       <div className="flex flex-wrap items-center gap-2">
         <input
           ref={file}
           type="file"
           accept=".csv,text/csv"
           className="sr-only"
-          aria-label={t("casa.import.apps.file")}
+          aria-label={t("configHub.import.apps.file")}
           onChange={async (e) => {
             const f = e.target.files?.[0];
             e.target.value = "";
@@ -161,7 +161,7 @@ function ApplicationsImport() {
           }}
         />
         <button type="button" className="btn" onClick={() => file.current?.click()} disabled={run.isPending}>
-          {t("casa.import.apps.pick")}
+          {t("configHub.import.apps.pick")}
         </button>
       </div>
       <ErrorNote error={run.error} />
@@ -169,12 +169,12 @@ function ApplicationsImport() {
         <div className="flex flex-col gap-2 border-l-2 border-accent pl-4" aria-live="polite">
           <p className="m-0">
             {report.dry_run
-              ? t("casa.import.apps.dryResult", { created: report.created, updated: report.updated })
-              : t("casa.import.apps.doneResult", { created: report.created, updated: report.updated })}
+              ? t("configHub.import.apps.dryResult", { created: report.created, updated: report.updated })
+              : t("configHub.import.apps.doneResult", { created: report.created, updated: report.updated })}
             {report.errors > 0 && (
               <span className="font-semibold text-danger">
                 {" "}
-                {t("casa.import.apps.errors", { count: report.errors })}
+                {t("configHub.import.apps.errors", { count: report.errors })}
               </span>
             )}
           </p>
@@ -182,7 +182,7 @@ function ApplicationsImport() {
             .filter((r) => r.outcome === "error")
             .map((r) => (
               <p key={r.line} className="m-0 text-[12.5px] text-danger">
-                {t("casa.import.apps.line", { line: r.line })} {r.name && `(${r.name})`}: {r.message}
+                {t("configHub.import.apps.line", { line: r.line })} {r.name && `(${r.name})`}: {r.message}
               </p>
             ))}
           {report.dry_run && csv && (
@@ -193,7 +193,7 @@ function ApplicationsImport() {
                 disabled={run.isPending || report.created + report.updated === 0}
                 onClick={() => run.mutate({ text: csv, dry: false })}
               >
-                {t("casa.import.apps.confirm")}
+                {t("configHub.import.apps.confirm")}
               </button>
               <button
                 type="button"

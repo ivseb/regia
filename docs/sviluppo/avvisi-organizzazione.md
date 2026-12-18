@@ -67,7 +67,7 @@ Azioni `notification_rule.create`, `.update`, `.delete` (entità `notification_r
 - `pages/OrgNotices.tsx`: `AvvisiRules` (elenco, modulo, spegni, cancella con conferma), `RuleSentence` (la frase), `AvvisiProcesso` (scheda «Avvisi» di `Processes.tsx`) e `AvvisiOrganizzazione` (pagina `/settings/notices`, con «Ultime modifiche qui»: l'area intera a chi gestisce tutti i processi, altrimenti uno per processo suo).
 - Selettore unico: `EntitySelect` per gruppi e persone, `OptionSelect` per evento, fase, tipo, ruolo, organo e processo. La condizione usa `ConditionBuilder`.
 - Preferenze (`Notifications.tsx`): la riga «Avvisi dell'organizzazione» mostra «In app: sempre (lo decide l'organizzazione)» e la sola scelta dell'email.
-- Indice delle Impostazioni (`casa/configIndex.ts`, id `avvisiOrg`, `areas: ["processes"]`) e domanda «Avvisare un gruppo quando una richiesta entra in una fase» (`casa/questions.ts`, che ora accetta anche `areas`).
+- Indice delle Impostazioni (`configHub/configIndex.ts`, id `avvisiOrg`, `areas: ["processes"]`) e domanda «Avvisare un gruppo quando una richiesta entra in una fase» (`configHub/questions.ts`, che ora accetta anche `areas`).
 - Testi: `settings-org-notices.ts`, `casa-org-notices.ts`, `errors-avvisi-org.ts`.
 
 ## Test

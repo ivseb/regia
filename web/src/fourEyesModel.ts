@@ -3,7 +3,7 @@
 // leggibili. Le modifiche delle politiche («Chi approva») riusano le frasi di chiApprova/model.ts.
 import { tr } from "./i18n/core.ts";
 import { moneyExact } from "./money.ts";
-import { diffFields, show, type Change } from "./casa/differences.ts";
+import { diffFields, show, type Change } from "./configHub/differences.ts";
 import { changeText, type Fmt } from "./pages/whoApproves/model.ts";
 import type { PolicyChange } from "./whoApprovesApi.ts";
 
@@ -117,10 +117,10 @@ export function proposalChanges(kind: string, changes: SensitiveChange[]): Chang
         out.push(...diffFields([{ label: fieldName(str(p.field)), before: p.before, after: p.after, format: show }]));
         break;
       case "item_added":
-        out.push({ label: fieldName(str(p.field)), before: tr("casa.bozza.absent"), after: str(p.name) });
+        out.push({ label: fieldName(str(p.field)), before: tr("configHub.bozza.absent"), after: str(p.name) });
         break;
       case "item_removed":
-        out.push({ label: fieldName(str(p.field)), before: str(p.name), after: tr("casa.bozza.removed") });
+        out.push({ label: fieldName(str(p.field)), before: str(p.name), after: tr("configHub.bozza.removed") });
         break;
       case "item_changed":
         out.push(

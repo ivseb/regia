@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { setLang } from "../src/i18n/core.ts";
 
 await setLang("it", false);
-import { diffFields, diffList, show } from "../src/casa/differences.ts";
+import { diffFields, diffList, show } from "../src/configHub/differences.ts";
 
 test("i valori si leggono in parole", () => {
   assert.equal(show(true), "sì");

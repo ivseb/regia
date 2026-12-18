@@ -13,10 +13,10 @@ import { dateTime } from "./adminUi";
 import { useT } from "../i18n/react";
 import { tr } from "../i18n/core";
 import { Trans } from "../i18n/Trans";
-import { RestoreValues } from "../casa/restore";
-import { restoredNote } from "../casa/LatestChanges";
+import { RestoreValues } from "../configHub/restore";
+import { restoredNote } from "../configHub/LatestChanges";
 import { useTypeNames } from "../typesApi";
-import { detailLines, entityText, type AuditEntities } from "../casa/auditPhrases";
+import { detailLines, entityText, type AuditEntities } from "../configHub/auditPhrases";
 
 const ACTION_GROUPS: { v: string; label: string }[] = [
   {

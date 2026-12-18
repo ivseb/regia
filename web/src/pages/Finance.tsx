@@ -25,7 +25,7 @@ import {
 import { fmtDate, fmtDuration, fmtNumber } from "../i18n/format";
 import { useT } from "../i18n/react";
 import { PageHeader } from "../shell";
-import { LatestChanges } from "../casa/LatestChanges";
+import { LatestChanges } from "../configHub/LatestChanges";
 import { SubmitError } from "./SubmitError";
 import { ErrorNote, SectionTitle, date, euroRange, useModuleDraft, useSingleSubmission } from "../ui";
 import { BudgetSettingsForm } from "./budget/BudgetSettingsForm";

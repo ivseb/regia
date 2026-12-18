@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { processEditorApi, type Definition, type ProcessMeta, type Rule, type RuleAction } from "../../api";
-import { homeApi } from "../../casaApi";
+import { homeApi } from "../../configHubApi";
 import { fmtDate, fmtDateTime } from "../../i18n/format";
 import { requirementsApi } from "../../requirementsApi";
 import { reviewsApi } from "../../reviewsApi";

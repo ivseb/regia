@@ -6,13 +6,13 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { EntitySelect, Select } from "../select";
 import { PageHeader } from "../shell";
-import { LatestChanges } from "../casa/LatestChanges";
+import { LatestChanges } from "../configHub/LatestChanges";
 import { ErrorNote, Loading, SectionTitle } from "../ui";
 import { useT } from "../i18n/react";
 import { tr } from "../i18n/core";
 import { loc } from "../i18n/format";
-import { DraftBar, useDraft } from "../casa/Draft";
-import { diffFields, diffList, type Change } from "../casa/differences";
+import { DraftBar, useDraft } from "../configHub/Draft";
+import { diffFields, diffList, type Change } from "../configHub/differences";
 import {
   DAY_KINDS,
   calendarsApi,

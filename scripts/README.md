@@ -5,7 +5,7 @@ Strumenti per chi lavora su Regia. Non entrano nel binario di produzione.
 | Script | A cosa serve |
 |---|---|
 | `dev-seed.sh`, `dev-demo-*.sh` | dati di prova per lo sviluppo locale (organizzazione «demo», password locale) |
-| `demo-accessi.py` | profili di prova per le verifiche di accessi e incarichi |
+| `demo-access.py` | profili di prova per le verifiche di accessi e incarichi |
 | `seed-insurance-company.py` | **dati sintetici per «Assicurazioni Prova SPA»** su un'istanza vera, solo con l'API pubblica (vedi sotto) |
 | `check-*.mjs`, `gen-i18n.mjs`, … | controlli e generatori usati da `make check` e dalla CI |
 

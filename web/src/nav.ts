@@ -313,7 +313,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
   ];
 
   // Indice per obiettivo: la casa unica delle impostazioni (compare solo a chi ne ha almeno una).
-  if (config.length > 0) config.unshift({ to: "/settings", label: tr("casa.nav.config") });
+  if (config.length > 0) config.unshift({ to: "/settings", label: tr("configHub.nav.config") });
   // Menu personale: «Da fare» è la prima voce, poi le Attività (gli avvisi).
   const personal: NavItem[] = [
     ...(me.active_tenant?.discovery ? [{ to: "/discovery", label: tr("discovery.name") }] : []),

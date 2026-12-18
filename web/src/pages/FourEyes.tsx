@@ -11,7 +11,7 @@ import { PageHeader, useMe } from "../shell";
 import { ErrorNote, Loading } from "../ui";
 import { useT } from "../i18n/react";
 import { fmtDateTime } from "../i18n/format";
-import { ChangeList } from "../casa/Draft";
+import { ChangeList } from "../configHub/Draft";
 import { ConfirmButton } from "./adminUi";
 import { kindName, proposalTitle, proposalChanges, fourEyesApi, statusKey, type Proposal } from "../fourEyesApi";
 

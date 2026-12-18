@@ -91,7 +91,7 @@ func TestTagFilterPerRepository(t *testing.T) {
 func TestTagOfReleaseURL(t *testing.T) {
 	cases := map[string]string{
 		"https://github.com/ivan/smart-proxy/releases/tag/v1.2.0":        "v1.2.0",
-		"https://git.example.it/casa/infra/releases/tag/chart%2F1.0?x=1": "chart/1.0",
+		"https://git.example.it/configHub/infra/releases/tag/chart%2F1.0?x=1": "chart/1.0",
 		"https://example.com/altro":                                      "",
 	}
 	for u, want := range cases {

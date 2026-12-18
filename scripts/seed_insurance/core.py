@@ -1,6 +1,6 @@
 """Sessione HTTP, modalità a secco e funzioni comuni dello script di dati sintetici.
 
-Solo libreria standard, come demo-accessi.py. Tutte le chiamate passano da Api.call: in modalità
+Solo libreria standard, come demo-access.py. Tutte le chiamate passano da Api.call: in modalità
 a secco non si apre nessuna connessione e ogni scrittura risponde con un identificativo finto.
 """
 import datetime as dt

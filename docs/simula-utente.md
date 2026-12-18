@@ -86,10 +86,10 @@ Per la diagnosi usa `GET /api/v1/admin/object-access/{ref}`. Richiede `tenant.ad
 
 ## Prova ripetibile
 
-Lo script `scripts/demo-accessi.py` accede a un’organizzazione di prova e mostra profili mancanti, gruppi privi di membri diretti, copertura e quorum. Chiede la password senza mostrarla. Per evitare invii di email crea le identità solo quando la posta in uscita è disabilitata. Esegui lo script nel checkout di sviluppo con URL, slug e amministratore della demo.
+Lo script `scripts/demo-access.py` accede a un’organizzazione di prova e mostra profili mancanti, gruppi privi di membri diretti, copertura e quorum. Chiede la password senza mostrarla. Per evitare invii di email crea le identità solo quando la posta in uscita è disabilitata. Esegui lo script nel checkout di sviluppo con URL, slug e amministratore della demo.
 
 ```sh
-python3 scripts/demo-accessi.py --url http://localhost:8080 --slug demo --admin admin@demo.test
+python3 scripts/demo-access.py --url http://localhost:8080 --slug demo --admin admin@demo.test
 ```
 
 Aggiungi `--apply` per creare le identità mancanti, i due progetti se il modulo è disponibile e un CAB di prova se manca. I profili hanno indirizzi riservati alla demo e si usano tramite **Simula un utente**. Il controllo segnala le assegnazioni inattese e conserva gli organi esistenti. Se esiste già un CAB, usa un suo componente effettivo per la prova. I moduli spenti rimangono spenti.

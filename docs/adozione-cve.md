@@ -46,7 +46,7 @@ La CI esegue i test Go su PostgreSQL, i test web e gli scenari browser. Ogni ese
 | `web/e2e/delivery/gate-releases-coverage.spec.ts` | Esiti diversi per destinazione, superamento del limite di 60 e ripetizione del lotto fallito |
 | `web/e2e/access/impersonate-user.spec.ts` | Anteprima persistente, rifiuto delle scritture, ripristino dell’amministratore e diagnosi da entrambi i punti di ingresso |
 
-Per verificare le quattro responsabilità della demo già popolata usa `scripts/demo-accessi.py` con `--coverage-only`. Senza `--apply` stampa soltanto la situazione. La prova completa con utenti, CAB e progetti sintetici è descritta nella [guida agli accessi](simula-utente.md).
+Per verificare le quattro responsabilità della demo già popolata usa `scripts/demo-access.py` con `--coverage-only`. Senza `--apply` stampa soltanto la situazione. La prova completa con utenti, CAB e progetti sintetici è descritta nella [guida agli accessi](simula-utente.md).
 
 ## Aggiungere una funzione per volta
 

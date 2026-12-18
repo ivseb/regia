@@ -22,8 +22,8 @@ registerHooks({
 });
 
 await setLang("it", false);
-const { configEntries, searchEntries } = await import("../src/casa/configIndex.ts");
-const { whatToDo } = await import("../src/casa/questions.ts");
+const { configEntries, searchEntries } = await import("../src/configHub/configIndex.ts");
+const { whatToDo } = await import("../src/configHub/questions.ts");
 
 const me = (permissions: string[], modules?: Record<string, boolean>): Me => ({
   account_id: "a",

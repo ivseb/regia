@@ -24,7 +24,7 @@ import {
   type StepKey,
   type TappaKey,
 } from "../setupApi";
-import { diffList, type Change } from "../casa/differences";
+import { diffList, type Change } from "../configHub/differences";
 import type { Definition } from "../api";
 import { PageHeader, useMe } from "../shell";
 import { languageApi } from "../languageApi";

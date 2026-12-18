@@ -3,7 +3,7 @@
 // vista d'insieme («Gate di produzione: che cosa controlla») e lo storico delle versioni.
 import { lookup, tr } from "../i18n/core";
 import { RULE_NAMES, type GateConfig, type GatePolicy, type GateRule } from "../gateApi";
-import { phrase } from "../casa/groups";
+import { phrase } from "../configHub/groups";
 import { humanFact } from "./processEditor/model";
 import { environmentName } from "../environments";
 import { loc } from "../i18n/format";
@@ -87,7 +87,7 @@ export const ruleWhen = (src: string): string => phrase(src, dataNames);
 
 /** Lo stato di una regola: «blocca», «avvisa» o «spenta». */
 export function ruleState(r: GateRule): string {
-  return r.enabled ? modeName(r.level === "block" ? "block" : "warn").toLowerCase() : tr("casa.gate.ruleOff");
+  return r.enabled ? modeName(r.level === "block" ? "block" : "warn").toLowerCase() : tr("configHub.gate.ruleOff");
 }
 /** Una regola in una riga: «blocca · gravità: critical; quante se ne tollerano: 0», oppure «spenta». */
 export function ruleLine(r: GateRule): string {

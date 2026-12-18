@@ -7,7 +7,7 @@ import { reviewsApi } from "../reviewsApi";
 import { fieldsApi } from "../fieldsApi";
 import { OwnerLine } from "./OwnersUi";
 import { ActionLink } from "./ReadyActionsLink";
-import { LatestChanges } from "../casa/LatestChanges";
+import { LatestChanges } from "../configHub/LatestChanges";
 import {
   api,
   type ReviewConfig as Config,
@@ -455,7 +455,7 @@ function WhenOpens({ type, cfg }: { type: ReviewType; cfg: Config }) {
   const chosen = process || choices[0]?.key || "";
   return (
     <div className="flex flex-col gap-1 text-[12.5px]" data-testid="quando-si-apre">
-      <span className="label">{t("casa.review.whenOpens")}</span>
+      <span className="label">{t("configHub.review.whenOpens")}</span>
       {mine.length === 0 ? (
         <span className="text-muted">{t("settings.regole.noRuleOpens")}</span>
       ) : (
@@ -557,20 +557,20 @@ function OutcomeRows({ rows, onChange }: { rows: ReviewOutcome[]; onChange: (r: 
   const set = (i: number, p: Partial<ReviewOutcome>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...p } : r)));
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0 sm:col-span-2">
-      <legend className="label mb-1 p-0">{t("casa.review.outcomes")}</legend>
+      <legend className="label mb-1 p-0">{t("configHub.review.outcomes")}</legend>
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0" data-testid="esiti">
         {rows.map((r, i) => (
           <li key={i} className="flex flex-wrap items-center gap-2">
             <input
               className="field min-w-0 flex-[1_1_200px]"
-              aria-label={t("casa.review.outcomeName", { n: i + 1 })}
+              aria-label={t("configHub.review.outcomeName", { n: i + 1 })}
               value={r.label}
-              placeholder={t("casa.review.outcomeNamePh")}
+              placeholder={t("configHub.review.outcomeNamePh")}
               onChange={(e) => set(i, { label: e.target.value })}
             />
             <Select
               className="field w-auto"
-              aria-label={t("casa.review.outcomeEffect", { n: i + 1 })}
+              aria-label={t("configHub.review.outcomeEffect", { n: i + 1 })}
               value={r.polarity}
               onChange={(e) => set(i, { polarity: e.target.value as ReviewOutcome["polarity"] })}
             >
@@ -596,7 +596,7 @@ function OutcomeRows({ rows, onChange }: { rows: ReviewOutcome[]; onChange: (r: 
         className="self-start text-[12.5px] font-semibold text-accent hover:underline"
         onClick={() => onChange([...rows, { key: "", label: "", polarity: "positive" }])}
       >
-        {t("casa.review.addOutcome")}
+        {t("configHub.review.addOutcome")}
       </button>
     </fieldset>
   );
@@ -616,14 +616,14 @@ function RoleRows({ rows, onChange }: { rows: string[]; onChange: (r: string[]) 
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0 sm:col-span-2">
       <legend className="label mb-1 p-0">{t("settings.review.rolesThatFillIn")}</legend>
-      {rows.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t("casa.review.rolesDefault")}</p>}
+      {rows.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t("configHub.review.rolesDefault")}</p>}
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0" data-testid="ruoli-compilano">
         {rows.map((r, i) => (
           <li key={i} className="flex flex-wrap items-center gap-2">
             <span className="w-5 text-right font-mono text-[12px] text-muted">{i + 1}</span>
             <Select
               className="field w-auto min-w-48"
-              aria-label={t("casa.review.roleN", { n: i + 1 })}
+              aria-label={t("configHub.review.roleN", { n: i + 1 })}
               value={r}
               onChange={(e) => onChange(rows.map((x, j) => (j === i ? e.target.value : x)))}
             >
@@ -638,7 +638,7 @@ function RoleRows({ rows, onChange }: { rows: string[]; onChange: (r: string[]) 
               type="button"
               className="btn px-2 py-0.5"
               disabled={i === 0}
-              aria-label={t("casa.review.roleUp", { n: i + 1 })}
+              aria-label={t("configHub.review.roleUp", { n: i + 1 })}
               onClick={() => move(i, -1)}
             >
               ↑
@@ -647,7 +647,7 @@ function RoleRows({ rows, onChange }: { rows: string[]; onChange: (r: string[]) 
               type="button"
               className="btn px-2 py-0.5"
               disabled={i === rows.length - 1}
-              aria-label={t("casa.review.roleDown", { n: i + 1 })}
+              aria-label={t("configHub.review.roleDown", { n: i + 1 })}
               onClick={() => move(i, 1)}
             >
               ↓
@@ -667,7 +667,7 @@ function RoleRows({ rows, onChange }: { rows: string[]; onChange: (r: string[]) 
         className="self-start text-[12.5px] font-semibold text-accent hover:underline"
         onClick={() => onChange([...rows, known.find(([k]) => !rows.includes(k))?.[0] ?? ""])}
       >
-        {t("casa.review.addRole")}
+        {t("configHub.review.addRole")}
       </button>
     </fieldset>
   );

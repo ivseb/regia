@@ -6,8 +6,8 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { PageHeader } from "../shell";
 import { useMe } from "../shell";
 import { useT } from "../i18n/react";
-import { GOALS, configEntries, goalDescription, goalTitle, searchEntries } from "../casa/configIndex";
-import { searchQuestions, whatToDo } from "../casa/questions";
+import { GOALS, configEntries, goalDescription, goalTitle, searchEntries } from "../configHub/configIndex";
+import { searchQuestions, whatToDo } from "../configHub/questions";
 import { LaunchTasks } from "./LaunchTasks";
 import { MyAreas } from "./OwnersUi";
 import { ContentResults, useContents } from "./ConfigContents";
@@ -71,18 +71,22 @@ export function ConfigHome() {
   }, [hash]);
   return (
     <>
-      <PageHeader path={t("casa.indice.path")} title={t("casa.indice.title")} aiuto={t("casa.indice.intro")} />
+      <PageHeader
+        path={t("configHub.indice.path")}
+        title={t("configHub.indice.title")}
+        aiuto={t("configHub.indice.intro")}
+      />
       <div className="flex flex-col gap-6 px-4 pb-12 md:px-7">
         <div className="ux-finder">
           <div className="grid items-end gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <label className="flex min-w-0 flex-col gap-1">
-              <span className="label">{t("casa.indice.search")}</span>
+              <span className="label">{t("configHub.indice.search")}</span>
               <input
                 ref={search}
                 type="search"
                 className="field w-full"
                 value={q}
-                placeholder={t("casa.indice.searchPlaceholder")}
+                placeholder={t("configHub.indice.searchPlaceholder")}
                 onChange={(e) => setQ(e.target.value)}
               />
             </label>
@@ -167,7 +171,7 @@ export function ConfigHome() {
                           search={e.search as never}
                           className="inline-flex min-h-11 items-center font-semibold text-accent underline"
                         >
-                          {e.id === "people" ? t("casa.indice.e.people.short") : e.title}
+                          {e.id === "people" ? t("configHub.indice.e.people.short") : e.title}
                         </Link>
                       ))}
                   </div>
@@ -180,9 +184,9 @@ export function ConfigHome() {
               <section className="flex flex-col" aria-labelledby="cosa-fare" data-testid="cosa-fare">
                 <div className="flex flex-wrap items-baseline gap-x-3 border-b-2 border-rule pb-1.5">
                   <h2 id="cosa-fare" className="m-0 scroll-mt-5 text-[18px] font-bold">
-                    {t("casa.whatToDo.title")}
+                    {t("configHub.whatToDo.title")}
                   </h2>
-                  <span className="text-[12.5px] text-muted">{t("casa.whatToDo.intro")}</span>
+                  <span className="text-[12.5px] text-muted">{t("configHub.whatToDo.intro")}</span>
                 </div>
                 <ul id="cosa-fare-elenco" className="m-0 list-none p-0">
                   {(altre ? domande : domande.slice(0, DOMANDE_VISIBILI)).map((d) => (
@@ -209,8 +213,8 @@ export function ConfigHome() {
                     onClick={() => setOthers((v) => !v)}
                   >
                     {altre
-                      ? t("casa.whatToDo.less")
-                      : t("casa.whatToDo.altre", { count: domande.length - DOMANDE_VISIBILI })}
+                      ? t("configHub.whatToDo.less")
+                      : t("configHub.whatToDo.altre", { count: domande.length - DOMANDE_VISIBILI })}
                   </button>
                 )}
               </section>
@@ -224,7 +228,7 @@ export function ConfigHome() {
             data-testid="cosa-fare-trovate"
           >
             <h2 id="cosa-fare-trovate" className="m-0 border-b-2 border-rule pb-1.5 text-[18px] font-bold">
-              {t("casa.whatToDo.title")}
+              {t("configHub.whatToDo.title")}
             </h2>
             <ul className="m-0 list-none p-0">
               {foundF.map((d) => (
@@ -245,7 +249,7 @@ export function ConfigHome() {
         )}
         {shown.length === 0 && foundF.length === 0 && inside.hits.length === 0 && !inside.loading && (
           <p className="m-0 text-muted" role="status">
-            {inside.active ? t("config.cerca.nessuno") : t("casa.indice.none")}
+            {inside.active ? t("config.cerca.nessuno") : t("configHub.indice.none")}
           </p>
         )}
         <ContentResults hits={inside.hits} entries={all} />
@@ -277,7 +281,7 @@ export function ConfigHome() {
                     <span>{goalTitle(g)}</span>
                     <span className="text-[12.5px] font-normal text-muted">{goalDescription(g)}</span>
                     <span className="ml-auto font-mono text-[11.5px] font-normal text-muted tabular">
-                      {t("casa.indice.count", { count: items.length })}
+                      {t("configHub.indice.count", { count: items.length })}
                     </span>
                   </button>
                 </h2>
@@ -291,8 +295,8 @@ export function ConfigHome() {
                         title={e.description}
                         aria-label={
                           e.readOnly
-                            ? t("casa.indice.openReadOnly", { name: e.title })
-                            : t("casa.indice.open", { name: e.title })
+                            ? t("configHub.indice.openReadOnly", { name: e.title })
+                            : t("configHub.indice.open", { name: e.title })
                         }
                       >
                         {/* Sola lettura: un'etichetta di testo accanto al titolo, e la voce resta nel suo
@@ -306,7 +310,7 @@ export function ConfigHome() {
                               className="border border-rule px-1.5 text-[11.5px] font-semibold text-muted"
                               data-testid={`sola-lettura-${e.id}`}
                             >
-                              {t("casa.indice.readOnly")}
+                              {t("configHub.indice.readOnly")}
                             </span>
                           )}
                         </span>

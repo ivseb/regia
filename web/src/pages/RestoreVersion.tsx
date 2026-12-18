@@ -8,7 +8,7 @@ import { api, processEditorApi, type ProcessInfo } from "../api";
 import { ErrorNote, Loading } from "../ui";
 import { useT } from "../i18n/react";
 import { describeDiff, normalize } from "./processEditor/model";
-import { restoreOutcome, type Esito } from "../casa/restore";
+import { restoreOutcome, type Esito } from "../configHub/restore";
 
 export function RestoreVersion({
   proc,

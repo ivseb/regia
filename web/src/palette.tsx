@@ -18,7 +18,7 @@ import { useT } from "./i18n/react";
 import { lookup } from "./i18n/core";
 import { startVisita } from "./visita";
 import { reads, seesRiskArea } from "./reads";
-import { configEntries, entryHref, searchEntries } from "./casa/configIndex";
+import { configEntries, entryHref, searchEntries } from "./configHub/configIndex";
 
 import { ALL_TYPES, paletteQuery, useRelatedResults, useSearchTypes } from "./globalSearch";
 import { useDebounced } from "./lib/useDebounced";
@@ -218,7 +218,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
     () => allPages.filter((it) => it.to && (it.to.startsWith("/settings") || it.to === "/processes")),
     [allPages],
   );
-  // Le voci dell'indice «Configurazione» con i loro sinonimi (casa/configIndex.ts): «renovate» trova le regole delle vulnerabilità.
+  // Le voci dell'indice «Configurazione» con i loro sinonimi (configHub/configIndex.ts): «renovate» trova le regole delle vulnerabilità.
   const configIndex = useMemo(() => configEntries(me), [me]);
 
   const items = useMemo<Item[]>(() => {

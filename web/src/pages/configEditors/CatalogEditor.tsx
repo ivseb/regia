@@ -17,7 +17,7 @@ import { OptionSelect, Select } from "../../select";
 import { ErrorNote, SectionTitle } from "../../ui";
 import { useT } from "../../i18n/react";
 import { Trans } from "../../i18n/Trans";
-import { type CondCount } from "../../casaApi";
+import { type CondCount } from "../../configHubApi";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
 import { AdvancedJson, RowProblems, RowTools, move, problemsOutside, replaceAt } from "./common";
 import { csvToItems, lastVerifier, mergeItems, type CsvRow } from "./csvEntries";
@@ -498,7 +498,7 @@ function BaselineCard({
         type={type}
         count={countItems}
         noun={noun}
-        empty={t("casa.requirements.allApply")}
+        empty={t("configHub.requirements.allApply")}
       />
       <div className="flex flex-col gap-1">
         <span className="label" id={`bi-${i}`}>

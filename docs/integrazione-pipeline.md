@@ -59,7 +59,7 @@ Ogni sottosezione qui sotto mostra il pezzo minimo; l'esempio completo (analisi,
 
 ### 3.1 GitHub Actions
 
-Esempio completo: [`ci/github/esempio.yml`](../ci/github/esempio.yml). Il pezzo minimo, dopo la build:
+Esempio completo: [`ci/github/example.yml`](../ci/github/example.yml). Il pezzo minimo, dopo la build:
 
 ```yaml
 - uses: actions/checkout@v4
@@ -75,7 +75,7 @@ Altri input facoltativi: `service`, `application`, `version`, `environment`.
 
 ### 3.2 Gitea Actions
 
-Esempio completo: [`ci/gitea/esempio.yml`](../ci/gitea/esempio.yml). Il job deve poter usare Docker, ma solo per copiare i programmi (regia-ci, syft, grype) fuori dall'immagine: poi girano nel job, dove c'è la cartella del progetto.
+Esempio completo: [`ci/gitea/example.yml`](../ci/gitea/example.yml). Il job deve poter usare Docker, ma solo per copiare i programmi (regia-ci, syft, grype) fuori dall'immagine: poi girano nel job, dove c'è la cartella del progetto.
 
 ```yaml
 - uses: actions/checkout@v4
@@ -96,7 +96,7 @@ Serve Gitea 1.23 o successivo perché Regia possa avviare il workflow.
 
 ### 3.3 GitLab CI
 
-Esempio completo: [`ci/gitlab/esempio.gitlab-ci.yml`](../ci/gitlab/esempio.gitlab-ci.yml). Il modello definisce i job nascosti `.regia-scan`, `.regia-gate` e `.regia-deploy`. Nel progetto definisci le variabili CI/CD `REGIA_URL` e `REGIA_TOKEN` (mascherata):
+Esempio completo: [`ci/gitlab/example.gitlab-ci.yml`](../ci/gitlab/example.gitlab-ci.yml). Il modello definisce i job nascosti `.regia-scan`, `.regia-gate` e `.regia-deploy`. Nel progetto definisci le variabili CI/CD `REGIA_URL` e `REGIA_TOKEN` (mascherata):
 
 ```yaml
 include:
@@ -111,7 +111,7 @@ analisi:
 
 ### 3.4 Jenkins
 
-Esempio completo: [`ci/jenkins/Jenkinsfile.esempio`](../ci/jenkins/Jenkinsfile.esempio). Metti [`ci/jenkins/vars/regia.groovy`](../ci/jenkins/vars/regia.groovy) in una shared library, crea le credenziali «Secret text» `regia-token` e la variabile `REGIA_URL`:
+Esempio completo: [`ci/jenkins/Jenkinsfile.example`](../ci/jenkins/Jenkinsfile.example). Metti [`ci/jenkins/vars/regia.groovy`](../ci/jenkins/vars/regia.groovy) in una shared library, crea le credenziali «Secret text» `regia-token` e la variabile `REGIA_URL`:
 
 ```groovy
 @Library('regia') _
@@ -126,7 +126,7 @@ pipeline {
 
 ### 3.5 Azure DevOps
 
-Esempio completo: [`ci/azure-devops/esempio.azure-pipelines.yml`](../ci/azure-devops/esempio.azure-pipelines.yml). Copia [`ci/azure-devops/regia.yml`](../ci/azure-devops/regia.yml) nel repository, crea le variabili `REGIA_URL` e `REGIA_TOKEN` (segreta):
+Esempio completo: [`ci/azure-devops/example.azure-pipelines.yml`](../ci/azure-devops/example.azure-pipelines.yml). Copia [`ci/azure-devops/regia.yml`](../ci/azure-devops/regia.yml) nel repository, crea le variabili `REGIA_URL` e `REGIA_TOKEN` (segreta):
 
 ```yaml
 steps:
@@ -137,7 +137,7 @@ steps:
 
 ### 3.6 Bitbucket Pipelines
 
-Esempio completo: [`ci/bitbucket/esempio.bitbucket-pipelines.yml`](../ci/bitbucket/esempio.bitbucket-pipelines.yml). Le variabili `REGIA_URL` e `REGIA_TOKEN` (protetta) sono nelle impostazioni del repository:
+Esempio completo: [`ci/bitbucket/example.bitbucket-pipelines.yml`](../ci/bitbucket/example.bitbucket-pipelines.yml). Le variabili `REGIA_URL` e `REGIA_TOKEN` (protetta) sono nelle impostazioni del repository:
 
 ```yaml
 - step:
@@ -149,7 +149,7 @@ Esempio completo: [`ci/bitbucket/esempio.bitbucket-pipelines.yml`](../ci/bitbuck
 
 ### 3.7 CircleCI
 
-Esempio completo: [`ci/circleci/esempio.config.yml`](../ci/circleci/esempio.config.yml). Le variabili `REGIA_URL` e `REGIA_TOKEN` sono nelle impostazioni del progetto:
+Esempio completo: [`ci/circleci/example.config.yml`](../ci/circleci/example.config.yml). Le variabili `REGIA_URL` e `REGIA_TOKEN` sono nelle impostazioni del progetto:
 
 ```yaml
 jobs:
@@ -195,7 +195,7 @@ Per mandare l'elenco intero in una volta, per esempio ogni notte: `regia-ci bran
 
 Regia sa avviare da sola solo GitHub Actions, Gitea Actions e GitLab CI (sezione 5). Negli esempi, il job «Rilancia l'analisi» riceve `REGIA_OPERATION`, chiama `op-status --status running`, poi `scan`, poi `op-status --status succeeded` o `failed`. Sugli altri sistemi lo stesso job serve se lo lanci tu a mano o da API.
 
-Per un repository infrastrutturale con Renovate c'è un terzo tipo, **Aggiornamenti con Renovate** (`renovate`): dalla pagina di Regia si chiede a Renovate di rigirare adesso sul repository (**Cerca aggiornamenti**) o di aprire la pull request di un aggiornamento trovato ma in attesa di approvazione (**Chiedi la proposta**, sulle righe «Da approvare»). Regia non scrive nel repository: avvia un workflow del repository, ed è il workflow, col suo token, a spuntare le caselle dell'issue «Dependency Dashboard». Il workflow riceve `regia_operation`, `task` (`check` oppure `approve`) e, per `approve`, `update_branch` (il ramo di Renovate, letto dal database di Regia). Esempio per Gitea: [`ci/gitea/renovate-azioni.yml`](../ci/gitea/renovate-azioni.yml), con i segreti `REGIA_TOKEN` e `RENOVATE_TOKEN` (scrittura sulle issue). Quando la richiesta riesce, lo stato dell'aggiornamento in Regia passa da «Da approvare» ad «Aperta» solo al prossimo invio dell'elenco (`regia-ci updates`), dopo il giro di Renovate.
+Per un repository infrastrutturale con Renovate c'è un terzo tipo, **Aggiornamenti con Renovate** (`renovate`): dalla pagina di Regia si chiede a Renovate di rigirare adesso sul repository (**Cerca aggiornamenti**) o di aprire la pull request di un aggiornamento trovato ma in attesa di approvazione (**Chiedi la proposta**, sulle righe «Da approvare»). Regia non scrive nel repository: avvia un workflow del repository, ed è il workflow, col suo token, a spuntare le caselle dell'issue «Dependency Dashboard». Il workflow riceve `regia_operation`, `task` (`check` oppure `approve`) e, per `approve`, `update_branch` (il ramo di Renovate, letto dal database di Regia). Esempio per Gitea: [`ci/gitea/renovate-actions.yml`](../ci/gitea/renovate-actions.yml), con i segreti `REGIA_TOKEN` e `RENOVATE_TOKEN` (scrittura sulle issue). Quando la richiesta riesce, lo stato dell'aggiornamento in Regia passa da «Da approvare» ad «Aperta» solo al prossimo invio dell'elenco (`regia-ci updates`), dopo il giro di Renovate.
 
 ## 3 bis. Il workflow riusabile su GitHub e Gitea
 

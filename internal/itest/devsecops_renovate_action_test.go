@@ -113,7 +113,7 @@ func TestDevsecopsRenovateAction(t *testing.T) {
 	if !strings.Contains(jsonString(cat["kinds"]), "renovate") {
 		t.Fatalf("tipi del catalogo: %s", jsonString(cat["kinds"]))
 	}
-	act := sic.do("POST", O+"/catalog", map[string]any{"kind": "renovate", "engine": "simulated", "workflow": "renovate-azioni.yml", "ref": "main", "trigger_token": "token-di-prova"}, http.StatusCreated)
+	act := sic.do("POST", O+"/catalog", map[string]any{"kind": "renovate", "engine": "simulated", "workflow": "renovate-actions.yml", "ref": "main", "trigger_token": "token-di-prova"}, http.StatusCreated)
 	if act["name"] != "Aggiornamenti con Renovate" || act["kind"] != "renovate" {
 		t.Fatalf("azione creata: %s", jsonString(act))
 	}

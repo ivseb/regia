@@ -5,7 +5,7 @@
 #   include:
 #     - remote: https://raw.githubusercontent.com/ivseb/regia/main/ci/gitlab/regia.gitlab-ci.yml
 #   e si definiscono nel progetto le variabili CI/CD REGIA_URL e REGIA_TOKEN
-#   (la seconda mascherata e protetta). Vedi esempio.gitlab-ci.yml.
+#   (la seconda mascherata e protetta). Vedi example.gitlab-ci.yml.
 # Stato: scritto seguendo la documentazione di GitLab CI, non ancora provato su un'istanza vera.
 
 .regia-immagine:

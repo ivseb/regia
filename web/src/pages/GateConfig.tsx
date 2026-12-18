@@ -36,10 +36,10 @@ import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
 import { loc } from "../i18n/format";
-import { DraftBar, useDraft } from "../casa/Draft";
+import { DraftBar, useDraft } from "../configHub/Draft";
 import { WhoApproves } from "./whoApproves/WhoApproves";
-import { diffFields, diffList, type Change } from "../casa/differences";
-import { LatestChanges } from "../casa/LatestChanges";
+import { diffFields, diffList, type Change } from "../configHub/differences";
+import { LatestChanges } from "../configHub/LatestChanges";
 import { Markdown } from "../markdown";
 import { GateOverview } from "./GateOverview";
 import { VersionHistory } from "./GateVersions";
@@ -409,15 +409,15 @@ function PolicyEditor({
               pending={save.isPending}
               error={save.error}
               published={save.isSuccess && !dirty}
-              publishLabel={saved ? t("casa.bozza.publish") : t("settings.gate.createRules")}
+              publishLabel={saved ? t("configHub.bozza.publish") : t("settings.gate.createRules")}
               impact={
                 <>
                   {initial.mode !== draft.mode
-                    ? t("casa.gate.impactMode", {
+                    ? t("configHub.gate.impactMode", {
                         mode: MODES.find((m) => m.key === draft.mode)?.name ?? "",
                         help: MODES.find((m) => m.key === draft.mode)?.help ?? "",
                       })
-                    : t("casa.gate.impact")}{" "}
+                    : t("configHub.gate.impact")}{" "}
                   <span data-testid="gate-impatto-app">
                     {t(env === "*" ? "settings.gatevers.touchesWildcard" : "settings.gatevers.touches", {
                       count: appsTouched(cfg, env),
@@ -485,10 +485,14 @@ function PolicyEditor({
 function gateChanges(before: GatePolicy, after: GatePolicy, isNew: boolean): Change[] {
   const mode = (m: GatePolicy["mode"]) => MODES.find((x) => x.key === m)?.name ?? m;
   const rule = (r: GateRule) =>
-    `${r.enabled ? mode(r.level === "block" ? "block" : "warn").toLowerCase() : tr("casa.gate.ruleOff")}${paramsText(r.params) ? ` · ${paramsText(r.params)}` : ""}`;
+    `${r.enabled ? mode(r.level === "block" ? "block" : "warn").toLowerCase() : tr("configHub.gate.ruleOff")}${paramsText(r.params) ? ` · ${paramsText(r.params)}` : ""}`;
   const out: Change[] = [];
   if (isNew)
-    out.push({ label: tr("casa.gate.newEnvironment"), before: tr("casa.bozza.absent"), after: mode(after.mode) });
+    out.push({
+      label: tr("configHub.gate.newEnvironment"),
+      before: tr("configHub.bozza.absent"),
+      after: mode(after.mode),
+    });
   out.push(
     ...diffFields([
       {

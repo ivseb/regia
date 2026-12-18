@@ -1228,7 +1228,7 @@ function AssocRow({ field, type }: { field: FieldConfig; type: FieldCatalog["typ
             value={v.visible_when}
             onChange={(c) => setV({ ...v, visible_when: c })}
             type={type.key}
-            empty={t("casa.fields.alwaysVisible")}
+            empty={t("configHub.fields.alwaysVisible")}
           />
           <Labeled label={t("settings.fields.sezione")} hint={t("settings.fields.groupFieldsIn")}>
             <input

@@ -86,7 +86,7 @@ I moduli aggiungono campi con `eng.QueryField(engine.QueryField{...})`: nomi, so
   - asset citati: `POST /api/v1/demand/requests/{chiave}/assets`, `DELETE /api/v1/demand/requests/{chiave}/assets/{id}`;
   - impatti: `POST /api/v1/demand/requests/{chiave}/impacts`, `PATCH /api/v1/impacts/{id}`. Per `change_kind` uguale a `verify` o `none` specifica il motivo in `technical_note`. Per `pending` la decisione è ancora aperta. Per gli effetti sul piano vedi [Progetti](progetti.md).
 - **Permesso:** `architecture.write`, dato dal ruolo `architect` o dall'amministratore del tenant.
-- **Dati di esempio:** `scripts/dev-demo-architecture.sh [url]`, che usa `scripts/demo-applicazioni.csv`.
+- **Dati di esempio:** `scripts/dev-demo-architecture.sh [url]`, che usa `scripts/demo-applications.csv`.
 - **Proxy:** `REGIA_TRUSTED_PROXIES`, con reti separate da virgole, indica da chi accettare `X-Forwarded-For`.
 
 ## Valutazioni con questionari (sdlc.md §10, passo 4)

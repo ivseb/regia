@@ -63,7 +63,7 @@ Se un destinatario aveva già un altro calendario, passa a quello nuovo: l'audit
 
 ## Interfaccia
 
-Pagina Configurazione → Calendari (`web/src/pages/Calendars.tsx`, `calendarsApi.ts`): elenco, nome e paese, giorni della settimana, giorni speciali, destinatari (selettori comuni: unità, team, persone), anteprima del mese, modifica → «Cosa cambia» → salva con `casa/Draft.tsx` e `differences.ts`. Voce nell'indice (`casa/configIndex.ts`, `areas: ["organization"]`), domanda «Aggiungere una chiusura aziendale o il santo patrono», voce di menu.
+Pagina Configurazione → Calendari (`web/src/pages/Calendars.tsx`, `calendarsApi.ts`): elenco, nome e paese, giorni della settimana, giorni speciali, destinatari (selettori comuni: unità, team, persone), anteprima del mese, modifica → «Cosa cambia» → salva con `configHub/Draft.tsx` e `differences.ts`. Voce nell'indice (`configHub/configIndex.ts`, `areas: ["organization"]`), domanda «Aggiungere una chiusura aziendale o il santo patrono», voce di menu.
 
 ## Test
 

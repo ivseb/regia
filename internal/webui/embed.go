@@ -9,7 +9,7 @@ import (
 var dist embed.FS
 
 // FS restituisce il contenuto compilato. Se il frontend non è stato compilato
-// contiene solo LEGGIMI.txt e il server mostra una pagina segnaposto.
+// contiene solo README.txt e il server mostra una pagina segnaposto.
 func FS() fs.FS {
 	sub, err := fs.Sub(dist, "dist/app")
 	if err != nil {

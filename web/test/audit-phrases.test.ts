@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { setLang } from "../src/i18n/core.ts";
 
 await setLang("it", false);
-import { detailLines, entityText } from "../src/casa/auditPhrases.ts";
+import { detailLines, entityText } from "../src/configHub/auditPhrases.ts";
 
 const ID = "01a238e8-1111-2222-3333-444455556666";
 const ANNA = "0b000000-1111-2222-3333-444455556666";

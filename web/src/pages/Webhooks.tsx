@@ -264,9 +264,9 @@ function HookForm({
       </fieldset>
       <div className="flex flex-col gap-2">
         <label className="flex flex-col gap-1.5">
-          <span className="label">{t("casa.webhooks.filterType")}</span>
+          <span className="label">{t("configHub.webhooks.filterType")}</span>
           <Select className="field" value={filterType} onChange={(e) => setFilterType(e.target.value)}>
-            <option value="">{t("casa.webhooks.allTypes")}</option>
+            <option value="">{t("configHub.webhooks.allTypes")}</option>
             {types.items
               .filter((x) => !x.archived)
               .map((x) => (
@@ -282,7 +282,7 @@ function HookForm({
           onChange={setFilter}
           facts={filterType ? undefined : BASE_FACTS()}
           type={filterType}
-          empty={t("casa.webhooks.allEvents")}
+          empty={t("configHub.webhooks.allEvents")}
         />
       </div>
       <label className="flex items-center gap-2">
@@ -306,10 +306,10 @@ function HookForm({
 
 /** Dati comuni a ogni elemento, per il filtro quando non si sceglie un tipo. */
 const BASE_FACTS = (): FactInfo[] => [
-  { key: "type", name: tr("casa.webhooks.factType"), kind: "text", source: "base" },
-  { key: "state", name: tr("casa.webhooks.factState"), kind: "text", source: "base" },
-  { key: "category", name: tr("casa.webhooks.factCategory"), kind: "text", source: "base" },
-  { key: "space", name: tr("casa.webhooks.factSpace"), kind: "text", source: "base" },
+  { key: "type", name: tr("configHub.webhooks.factType"), kind: "text", source: "base" },
+  { key: "state", name: tr("configHub.webhooks.factState"), kind: "text", source: "base" },
+  { key: "category", name: tr("configHub.webhooks.factCategory"), kind: "text", source: "base" },
+  { key: "space", name: tr("configHub.webhooks.factSpace"), kind: "text", source: "base" },
 ];
 
 function HookPanel({

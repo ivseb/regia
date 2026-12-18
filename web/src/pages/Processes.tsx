@@ -20,19 +20,19 @@ import { EmptyState } from "../emptyState";
 import { ConditionBuilder } from "./processEditor/ConditionBuilder";
 import { describeCondition, humanFact, keyFrom, priorityTies } from "./processEditor/model";
 import { Thumbnail } from "./processEditor/Thumbnail";
-import { phrase } from "../casa/groups";
-import { useTypeFacts } from "../casaApi";
+import { phrase } from "../configHub/groups";
+import { useTypeFacts } from "../configHubApi";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
-import { DraftBar, useDraft } from "../casa/Draft";
-import { diffFields } from "../casa/differences";
+import { DraftBar, useDraft } from "../configHub/Draft";
+import { diffFields } from "../configHub/differences";
 import { VersionFlow, VersionLifecycle, InForceDates, type FlowOptions, type FlowPreview } from "../versions";
 import { ProcessGuides } from "./ProcessGuides";
-import { LatestChanges } from "../casa/LatestChanges";
+import { LatestChanges } from "../configHub/LatestChanges";
 import { WhoApproves } from "./whoApproves/WhoApproves";
 import { RestoreVersion } from "./RestoreVersion";
-import { RestoreOutcome, avoidEditorSave, type Esito } from "../casa/restore";
+import { RestoreOutcome, avoidEditorSave, type Esito } from "../configHub/restore";
 import { BlockTypes } from "./Blocks";
 import { grantorsText, useGrantors } from "../chiConcede";
 
@@ -300,7 +300,7 @@ function Frase({ p }: { p: ProcessInfo }) {
   const { facts } = useTypeFacts(p.applies_when ? p.type : undefined);
   if (!p.applies_when.trim()) return <span className="text-muted">{t("settings.processes.sempre")}</span>;
   const names = Object.fromEntries(facts.map((f) => [f.key, f.name]));
-  return <>{t("casa.cond.onlyIf", { condition: phrase(p.applies_when, names) })}</>;
+  return <>{t("configHub.cond.onlyIf", { condition: phrase(p.applies_when, names) })}</>;
 }
 
 /** Stato di migrazione: quanti elementi sono ancora su una versione precedente della corrente. */
@@ -1007,7 +1007,7 @@ function Settings({ proc }: { proc: ProcessInfo }) {
               discard();
               save.reset();
             }}
-            impact={t("casa.processes.impact", { type: proc.type_name })}
+            impact={t("configHub.processes.impact", { type: proc.type_name })}
           />
         </div>
         <button

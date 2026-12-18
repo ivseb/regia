@@ -23,8 +23,8 @@ import { ErrorNote, Loading, SectionTitle, ago, useSingleSubmission } from "../u
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
-import { DraftBar, useDraft } from "../casa/Draft";
-import { diffFields } from "../casa/differences";
+import { DraftBar, useDraft } from "../configHub/Draft";
+import { diffFields } from "../configHub/differences";
 
 const NEW = "nuovo";
 
@@ -447,7 +447,7 @@ function TypeForm({ t, onClose }: { t: TypeConfig; onClose: () => void }) {
             bozza.discard();
             save.reset();
           }}
-          impact={tr("casa.types.impact", { count: t.elements })}
+          impact={tr("configHub.types.impact", { count: t.elements })}
         />
       </form>
       <section className="flex flex-col gap-2">

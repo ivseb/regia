@@ -22,12 +22,12 @@ import { Heatmap } from "./riskUi";
 import { useT } from "../i18n/react";
 import { tr } from "../i18n/core";
 import { ConditionBuilder } from "./processEditor/ConditionBuilder";
-import { useTypeFacts } from "../casaApi";
+import { useTypeFacts } from "../configHubApi";
 import type { FactInfo } from "../api";
-import { phrase } from "../casa/groups";
+import { phrase } from "../configHub/groups";
 import { WhoApproves } from "./whoApproves/WhoApproves";
 import { DueAdvanced, DueRows, Timeline } from "./riskConfig/Deadlines";
-import { LatestChanges } from "../casa/LatestChanges";
+import { LatestChanges } from "../configHub/LatestChanges";
 import { RegulationsEditor } from "./riskConfig/Regulations";
 import { ComplianceSettings } from "./riskConfig/ComplianceSettings";
 
@@ -611,7 +611,7 @@ function SchemeEditor({ s, canEdit }: { s: Scheme; canEdit: boolean }) {
                     {c.primary && <span className="text-[12px] text-muted"> {t("settings.risk.principale")}</span>}
                   </td>
                   <td className="py-1 text-[12.5px] text-muted" title={c.condition}>
-                    {c.condition ? phrase(c.condition, names) : t("casa.risk.criterionNever")}
+                    {c.condition ? phrase(c.condition, names) : t("configHub.risk.criterionNever")}
                   </td>
                 </tr>
               ))}
@@ -623,12 +623,15 @@ function SchemeEditor({ s, canEdit }: { s: Scheme; canEdit: boolean }) {
               {s.when
                 ? phrase(s.when, {
                     ...Object.fromEntries(
-                      s.criteria.map((c) => [`criterion.${c.key}`, tr("casa.risk.criterionMet", { name: c.name })]),
+                      s.criteria.map((c) => [
+                        `criterion.${c.key}`,
+                        tr("configHub.risk.criterionMet", { name: c.name }),
+                      ]),
                     ),
-                    secondary_criteria: tr("casa.risk.secondaryCount"),
+                    secondary_criteria: tr("configHub.risk.secondaryCount"),
                     ...names,
                   })
-                : t("casa.risk.outcomeNever")}
+                : t("configHub.risk.outcomeNever")}
             </span>
           </p>
           <Timeline stages={s.stages} />
@@ -706,7 +709,7 @@ function SchemeEditor({ s, canEdit }: { s: Scheme; canEdit: boolean }) {
             value={x.when}
             onChange={(c) => edit((y) => (y.when = c))}
             facts={outcomeFacts(x.criteria, incidentFacts.facts)}
-            empty={t("casa.risk.outcomeNever")}
+            empty={t("configHub.risk.outcomeNever")}
           />
           <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
             <legend className="label mb-1">{t("settings.risk.notificationDeadlineSteps")}</legend>
@@ -784,11 +787,11 @@ function outcomeFacts(criteria: Criterion[], base: FactInfo[]): FactInfo[] {
   return [
     ...criteria.map((c): FactInfo => ({
       key: `criterion.${c.key}`,
-      name: tr("casa.risk.criterionMet", { name: c.name }),
+      name: tr("configHub.risk.criterionMet", { name: c.name }),
       kind: "bool",
       source: "modulo",
     })),
-    { key: "secondary_criteria", name: tr("casa.risk.secondaryCount"), kind: "number", source: "modulo" },
+    { key: "secondary_criteria", name: tr("configHub.risk.secondaryCount"), kind: "number", source: "modulo" },
     ...base,
   ];
 }
@@ -823,8 +826,8 @@ function CriterionRow({
           value={c.condition}
           onChange={(v) => onChange({ ...c, condition: v })}
           type="incident"
-          noun={t("casa.risk.nounIncidents")}
-          empty={t("casa.risk.criterionNever")}
+          noun={t("configHub.risk.nounIncidents")}
+          empty={t("configHub.risk.criterionNever")}
         />
       </div>
       <label className="flex items-center gap-1 text-[12.5px]">

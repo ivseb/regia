@@ -8,7 +8,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { NewField } from "./PortalNewField";
 import { SendbackSettings } from "./SendbackSettings";
 import { PageHeader } from "../shell";
-import { LatestChanges } from "../casa/LatestChanges";
+import { LatestChanges } from "../configHub/LatestChanges";
 import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../ui";
 import {
   catalogApi,

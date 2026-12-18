@@ -25,10 +25,10 @@ import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
 import { ConditionBuilder } from "./processEditor/ConditionBuilder";
 import { conditionError } from "./processEditor/model";
-import { type CondCount } from "../casaApi";
+import { type CondCount } from "../configHubApi";
 import { CatalogEditor } from "./configEditors/CatalogEditor";
 import { WhoApproves } from "./whoApproves/WhoApproves";
-import { LatestChanges } from "../casa/LatestChanges";
+import { LatestChanges } from "../configHub/LatestChanges";
 import { useDebounced } from "../lib/useDebounced";
 
 export type RequirementsConfigTab = "catalogs" | "waivers";
@@ -360,7 +360,7 @@ function ConditionPreview({ baseline }: { baseline: Baseline }) {
         type={type}
         count={countItems}
         noun={noun}
-        empty={t("casa.requirements.allApply")}
+        empty={t("configHub.requirements.allApply")}
       />
       <ErrorNote error={prev.error} />
       {prev.data && page.controls}

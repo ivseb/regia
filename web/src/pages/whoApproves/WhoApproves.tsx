@@ -28,16 +28,16 @@ import { fmtDateTime } from "../../i18n/format";
 import { useT } from "../../i18n/react";
 import { EntitySelect, OptionSelect, Select, type Opt } from "../../select";
 import { ErrorNote, Loading, useSingleSubmission } from "../../ui";
-import { useDraft } from "../../casa/Draft";
-import { LatestChanges } from "../../casa/LatestChanges";
-import { restoreOutcome, RestoreOutcome, type Esito } from "../../casa/restore";
+import { useDraft } from "../../configHub/Draft";
+import { LatestChanges } from "../../configHub/LatestChanges";
+import { restoreOutcome, RestoreOutcome, type Esito } from "../../configHub/restore";
 import { parseSteps, stepsText } from "../riskConfig/model";
 import type { FactInfo } from "../../api";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
 import { useCommonFacts } from "./commonFacts";
 import { humanFact } from "../processEditor/model";
-import { phrase } from "../../casa/groups";
-import { useTypeFacts } from "../../casaApi";
+import { phrase } from "../../configHub/groups";
+import { useTypeFacts } from "../../configHubApi";
 import {
   addConditionRule,
   addPhaseRule,
@@ -409,7 +409,7 @@ function PolicyCard({
         ? whoApprovesApi.create(stage!, clean)
         : whoApprovesApi.save(id!, p!.version, clean, restoredFrom ?? undefined),
     onSuccess: (d) => {
-      // Un solo punto che legge l'esito del salvataggio di un ripristino (casa/restore.tsx).
+      // Un solo punto che legge l'esito del salvataggio di un ripristino (configHub/restore.tsx).
       setOutcome(restoredFrom !== null ? restoreOutcome(d, t("whoApproves.approva.published")) : null);
       setRestoredFrom(null);
       // Quattro occhi: chi non amministra prepara la modifica (202), l'iter resta com'è finché non è approvata.

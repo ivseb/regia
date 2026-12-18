@@ -534,7 +534,7 @@ func TestImportYouTrackCSVAndRollback(t *testing.T) {
 func TestImportGenericCSV(t *testing.T) {
 	e := newImportEnv(t, "impg", 1000, "")
 	admin := e.admin
-	run := e.uploadCSV(admin, "csv", "attivita.csv", readFixture(t, "generico.csv"), http.StatusCreated)
+	run := e.uploadCSV(admin, "csv", "attivita.csv", readFixture(t, "generic.csv"), http.StatusCreated)
 	id := run["id"].(string)
 	a := run["analysis"].(map[string]any)
 	cols := a["columns"].([]any)

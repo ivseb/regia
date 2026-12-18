@@ -65,7 +65,7 @@ Risposta: `{items: [{seq, at, action, entity_type, entity_id, actor_member_id, a
 
 ## Interfaccia
 
-`web/src/casa/LatestChanges.tsx`: `<UltimeModifiche area kind? objectKey? limit? enabled? />`. Con 403 (o `enabled` falso) non disegna niente; si rilegge da solo quando finisce una mutazione. Frase, chi, quando, «dettagli» richiudibile con il payload; il link `/settings/audit?area=…` solo con `can_audit`. Sul telefono il testo va a capo e i dettagli non scorrono.
+`web/src/configHub/LatestChanges.tsx`: `<UltimeModifiche area kind? objectKey? limit? enabled? />`. Con 403 (o `enabled` falso) non disegna niente; si rilegge da solo quando finisce una mutazione. Frase, chi, quando, «dettagli» richiudibile con il payload; il link `/settings/audit?area=…` solo con `can_audit`. Sul telefono il testo va a capo e i dettagli non scorrono.
 
 Montato su: processo (`Processes.tsx`, per chiave), «Chi approva» (`WhoApproves.tsx`, per politica, quindi anche nelle pagine che la incorporano: rischi, requisiti, gate, finanza), valutazioni (`ReviewConfig.tsx`: modello aperto o area), requisiti (`RequirementsConfig.tsx`: catalogo aperto o area), vulnerabilità e gate (`VulnerabilityConfig.tsx`, `GateConfig.tsx`: area `devsecops`), rischi (`RiskConfig.tsx`), catalogo del portale (`PortalCatalogConfig.tsx`: voce aperta o area), governance (`Governance.tsx`: area e organo in modifica), struttura della finanza (`Finance.tsx`, scheda Struttura).
 

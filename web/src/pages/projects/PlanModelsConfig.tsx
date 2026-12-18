@@ -11,8 +11,8 @@ import { plandocApi, type PlanTemplate } from "../../docplanApi";
 import type { Key } from "../../i18n/core";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
 import { humanFact } from "../processEditor/model";
-import { phrase } from "../../casa/groups";
-import { useTypeFacts } from "../../casaApi";
+import { phrase } from "../../configHub/groups";
+import { useTypeFacts } from "../../configHubApi";
 
 /** Le fasi dei modelli di sistema che hanno una riga di spiegazione. */
 const FASI = [

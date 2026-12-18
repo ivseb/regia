@@ -6,7 +6,7 @@ import { useEnterTenant } from "../useEnterTenant";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Definition } from "../api";
 import { PROVA_KINDS, sandboxApi, type TestChange, type TestItem, type TestKind, type TestState } from "../sandboxApi";
-import { diffList, show, type Change } from "../casa/differences";
+import { diffList, show, type Change } from "../configHub/differences";
 import { PageHeader } from "../shell";
 import { ErrorNote, Loading, SectionTitle, date, useSingleSubmission } from "../ui";
 import { useT } from "../i18n/react";

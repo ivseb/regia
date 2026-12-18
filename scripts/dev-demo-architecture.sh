@@ -12,7 +12,7 @@ DEMO=$(py 'next(t["tenant_id"] for t in d["tenants"] if t["slug"]=="demo")' < $T
 call admin POST /api/v1/me/tenant "{\"tenant_id\":\"$DEMO\"}" > /dev/null
 req_id() { call dm GET "/api/v1/elements?q=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote("tipo: business_request " + sys.argv[1]))' "$1")" | py 'd["items"][0]["id"]'; }
 # Catalogo applicativo (passo 2): import CSV, referenti dei team, asset citati e impatti.
-CSV=$(python3 -c "import json,sys; print(json.dumps({'csv': open(sys.argv[1]).read()}))" "$(dirname "$0")/demo-applicazioni.csv")
+CSV=$(python3 -c "import json,sys; print(json.dumps({'csv': open(sys.argv[1]).read()}))" "$(dirname "$0")/demo-applications.csv")
 call admin POST /api/v1/architecture/applications/import "$CSV" | py '"Catalogo: %d applicazioni nuove, %d errori" % (d["created"], d["errors"])'
 member_id() { call admin GET /api/v1/members | py "next(m['id'] for m in d['items'] if m['display_name']=='$1')"; }
 LEAD=$(member_id "Paolo Riva"); PMO=$(member_id "Davide Costa")

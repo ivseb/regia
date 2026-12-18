@@ -3,7 +3,7 @@
 import { useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { FactInfo } from "../../api";
-import { homeApi, type CondCount } from "../../casaApi";
+import { homeApi, type CondCount } from "../../configHubApi";
 import { returnApi } from "../../sendbackApi";
 
 export function useCommonFacts(types: string[]): {

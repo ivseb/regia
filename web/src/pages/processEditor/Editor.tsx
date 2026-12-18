@@ -19,7 +19,7 @@ import { ConditionBuilder } from "./ConditionBuilder";
 import { RuleSentence, metaNames, ruleSentence, useRuleRefs } from "./RuleSentence";
 import { MEANING_HELP, MEANING_NAME } from "./meanings";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { shouldSkipSave } from "../../casa/restore";
+import { shouldSkipSave } from "../../configHub/restore";
 import { AddStep } from "./AddStep";
 import { Diagram, type Selection } from "./Diagram";
 import {

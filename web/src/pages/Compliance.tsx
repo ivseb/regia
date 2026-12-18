@@ -40,7 +40,7 @@ import { Trans } from "../i18n/Trans";
 import { loc } from "../i18n/format";
 import { crumbs } from "../crumbs";
 import { ConditionBuilder } from "./processEditor/ConditionBuilder";
-import type { CondCount } from "../casaApi";
+import type { CondCount } from "../configHubApi";
 import type { FactInfo } from "../api";
 import { GrcTabs, subTabClass } from "./portfolio-ui";
 import { RequirementControlActions } from "./ComplianceSections";
@@ -1905,9 +1905,9 @@ function RulesTab() {
 
 /** Dati dell'entità legale nelle condizioni di applicabilità (nome, codice, tipo). */
 const LEGAL_ENTITY_FACTS = (): FactInfo[] => [
-  { key: "name", name: tr("casa.grc.factName"), kind: "text", source: "base" },
-  { key: "code", name: tr("casa.grc.factCode"), kind: "text", source: "base" },
-  { key: "type", name: tr("casa.grc.factKind"), kind: "text", source: "base" },
+  { key: "name", name: tr("configHub.grc.factName"), kind: "text", source: "base" },
+  { key: "code", name: tr("configHub.grc.factCode"), kind: "text", source: "base" },
+  { key: "type", name: tr("configHub.grc.factKind"), kind: "text", source: "base" },
 ];
 
 function RuleCard({
@@ -1994,7 +1994,7 @@ function RuleCard({
         </label>
         <fieldset disabled={!canEdit} className="m-0 min-w-0 border-0 p-0 md:col-span-3">
           <ConditionBuilder
-            label={tr("casa.grc.appliesWhen")}
+            label={tr("configHub.grc.appliesWhen")}
             value={rule.condition ?? ""}
             onChange={(c) => onChange({ condition: c })}
             facts={rule.scope === "legal_entity" ? LEGAL_ENTITY_FACTS() : undefined}
@@ -2004,12 +2004,12 @@ function RuleCard({
             count={countScopes}
             noun={
               rule.scope === "application"
-                ? tr("casa.grc.nounApplications")
+                ? tr("configHub.grc.nounApplications")
                 : rule.scope === "process"
-                  ? tr("casa.grc.nounProcesses")
-                  : tr("casa.grc.nounEntities")
+                  ? tr("configHub.grc.nounProcesses")
+                  : tr("configHub.grc.nounEntities")
             }
-            empty={tr("casa.grc.appliesToAll")}
+            empty={tr("configHub.grc.appliesToAll")}
           />
         </fieldset>
       </div>

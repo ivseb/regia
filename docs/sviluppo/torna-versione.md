@@ -18,7 +18,7 @@ Chi configura non è tecnico e sbaglia: deve poter tornare indietro senza chiede
 4. copia la definizione con **`SaveDraft`** (nota «Riportata la versione N»); non pubblica: la pubblicazione è `PublishWith` come sempre;
 5. audit `process.version_restore` `{from_version, replaced_draft}`; l'evento `process.draft.save` del `SaveDraft` porta anche `restored_from_version` (vedi «Marcatori» sotto).
 
-Interfaccia: `web/src/pages/RestoreVersion.tsx`, aperto dal pulsante «Riporta la vN in bozza» nello storico delle versioni (`Processes.tsx`, solo per le versioni sostituite e per chi può modificare). Mostra «Cosa cambia rispetto alla vM pubblicata» con `describeDiff` (lo stesso confronto dell'editor), la conferma esplicita se c'è una bozza (casella «Ho capito: sostituisci la bozza aperta») e il pulsante. Dopo il ripristino l'editor si rimonta dalla bozza nuova; `evitaSalvataggioEditor`/`haDaSaltareSalvataggio` (`casa/restore.tsx`) impediscono che il salvataggio «in uscita» dell'editor riscriva la bozza con i suoi cambiamenti non salvati.
+Interfaccia: `web/src/pages/RestoreVersion.tsx`, aperto dal pulsante «Riporta la vN in bozza» nello storico delle versioni (`Processes.tsx`, solo per le versioni sostituite e per chi può modificare). Mostra «Cosa cambia rispetto alla vM pubblicata» con `describeDiff` (lo stesso confronto dell'editor), la conferma esplicita se c'è una bozza (casella «Ho capito: sostituisci la bozza aperta») e il pulsante. Dopo il ripristino l'editor si rimonta dalla bozza nuova; `evitaSalvataggioEditor`/`haDaSaltareSalvataggio` (`configHub/restore.tsx`) impediscono che il salvataggio «in uscita» dell'editor riscriva la bozza con i suoi cambiamenti non salvati.
 
 I **questionari** avevano già «Riprendi nella bozza» (`questionnaireEditor/Editor.tsx`): porta la versione nell'editor, senza salvare, dopo una conferma. È rimasto così (non scrive niente finché non si pubblica); sono stati allineati solo i testi: «Riporta la vN in bozza».
 
@@ -48,7 +48,7 @@ Dove si vede `restorable`:
 - `GET /api/v1/config-audit`: ogni item ha `restorable: true` se l'azione è registrata, il payload ha il `before` e l'attore può modificare;
 - `GET /api/v1/audit`: la risposta ha `restorable: [seq…]` per la pagina.
 
-Interfaccia: `RipristinaValori` in `web/src/casa/restore.tsx`, montato in «Ultime modifiche qui» (`LatestChanges.tsx`) e nel registro (`AuditLog.tsx`). Mostra «Cosa cambia» (tabella impostazione / ora / dopo il ripristino, con i nomi in `settings.ripristino.campo.*` e `.parte.*`), l'avviso delle modifiche venute dopo, «Ripristina» e «Annulla».
+Interfaccia: `RipristinaValori` in `web/src/configHub/restore.tsx`, montato in «Ultime modifiche qui» (`LatestChanges.tsx`) e nel registro (`AuditLog.tsx`). Mostra «Cosa cambia» (tabella impostazione / ora / dopo il ripristino, con i nomi in `settings.ripristino.campo.*` e `.parte.*`), l'avviso delle modifiche venute dopo, «Ripristina» e «Annulla».
 
 ### Inventario dei salvataggi non versionati
 
@@ -88,7 +88,7 @@ L'azione nuova `process.version_restore` ha l'etichetta in `configurazione-regis
 
 ## Un solo punto per l'esito del salvataggio (interfaccia)
 
-`esitoRipristino(risposta, testo)` in `web/src/casa/restore.tsx`: lo chiamano tutti e tre i ripristini (`RiportaVersione`, `ChiApprova`, `RipristinaValori`) subito dopo il salvataggio e dà l'esito mostrato (`<EsitoRipristino>`). Oggi riesce sempre subito (`{kind: "salvato"}`); con i quattro occhi qui si aggiunge il caso «inviata per approvazione», senza toccare i tre chiamanti.
+`esitoRipristino(risposta, testo)` in `web/src/configHub/restore.tsx`: lo chiamano tutti e tre i ripristini (`RiportaVersione`, `ChiApprova`, `RipristinaValori`) subito dopo il salvataggio e dà l'esito mostrato (`<EsitoRipristino>`). Oggi riesce sempre subito (`{kind: "salvato"}`); con i quattro occhi qui si aggiunge il caso «inviata per approvazione», senza toccare i tre chiamanti.
 
 ## Test
 
@@ -112,4 +112,4 @@ I ripristini passano dalle stesse strade del salvataggio dalla pagina, quindi an
 - «Riporta la vN in bozza» scrive solo la bozza: è la pubblicazione (`process_publish`) a chiedere la seconda approvazione, se la versione ha passi di approvazione;
 - «Ripristina questi valori» di una matrice dei rischi passa da `SubmitOrApply` con la voce `risk_matrix` (campo `fourEyes` di `restoreKind`): chi non amministra riceve `{proposed: true, proposal_id}` e i valori cambiano solo all'approvazione.
 
-`esitoRipristino` (`web/src/casa/restore.tsx`) mostra in questo caso «Vedi la proposta». Il segno `restored_from_seq` resta nell'audit solo dei ripristini applicati subito: quando la proposta di un ripristino viene approvata, l'evento del salvataggio non lo porta (restano gli eventi `config.proposal.*`). Da fare: salvare `restored_from_seq` nella proposta.
+`esitoRipristino` (`web/src/configHub/restore.tsx`) mostra in questo caso «Vedi la proposta». Il segno `restored_from_seq` resta nell'audit solo dei ripristini applicati subito: quando la proposta di un ripristino viene approvata, l'evento del salvataggio non lo porta (restano gli eventi `config.proposal.*`). Da fare: salvare `restored_from_seq` nella proposta.

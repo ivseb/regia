@@ -19,8 +19,8 @@ registerHooks({
 });
 
 await setLang("it", false);
-const { whatToDo } = await import("../src/casa/questions.ts");
-const { configEntries } = await import("../src/casa/configIndex.ts");
+const { whatToDo } = await import("../src/configHub/questions.ts");
+const { configEntries } = await import("../src/configHub/configIndex.ts");
 const { AZIONI, isAction } = await import("../src/readyActionsModel.ts");
 
 type Config = NonNullable<NonNullable<Me["active_tenant"]>["config"]>;

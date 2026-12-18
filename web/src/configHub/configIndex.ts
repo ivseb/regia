@@ -1,0 +1,547 @@
+// Indice «Configurazione»: tutte le pagine di impostazioni,
+// anche quelle sparse nelle pagine operative, organizzate per obiettivo. L'elenco serve alla
+// pagina `/settings` e alla palette ⌘K (`configEntries`): una sola fonte.
+import type { Me } from "../api";
+import { tr, type Key } from "../i18n/core";
+import { pathVisible } from "../modules";
+import { managesAny, type ConfigArea } from "../ownersModel";
+
+export type GoalKey =
+  | "people"
+  | "organization"
+  | "types"
+  | "processes"
+  | "governance"
+  | "finance"
+  | "devsecops"
+  | "compliance"
+  | "integrations"
+  | "language";
+
+/** Gli obiettivi, nell'ordine in cui compaiono nell'indice. */
+export const GOALS: GoalKey[] = [
+  "people",
+  "organization",
+  "types",
+  "processes",
+  "governance",
+  "finance",
+  "devsecops",
+  "compliance",
+  "integrations",
+  "language",
+];
+
+type Def = {
+  id: string;
+  goal: GoalKey;
+  to: string;
+  search?: Record<string, string>;
+  /** Basta uno di questi permessi; vuoto = per tutti. Gli stessi della barra laterale. */
+  perms?: string[];
+  /** Oppure chi è responsabile (anche di un solo oggetto) di una di queste aree di configurazione. */
+  areas?: ConfigArea[];
+  /**
+   * Permessi per modificare (basta uno), quando sono diversi da quelli per vedere: chi vede la voce
+   * ma non li ha la trova marcata «sola lettura». Sono quelli che l'API chiede per scrivere
+   * (requireAdmin, requireWrite, CanConfigure… in internal/modules). Assente = chi vede modifica.
+   */
+  editPerms?: string[];
+  /** Sinonimi per la ricerca («chi approva», «obbligatorio», «legale»…), separati da spazi o virgole. */
+  keywords?: Key;
+  /** Destinazione diretta per queste ricerche esatte, separate da virgole. */
+  aliases?: Key;
+  /** Titolo e descrizione da un'altra area del catalogo (predefiniti: configHub.indice.e.<id>.t e .d). */
+  title?: Key;
+  description?: Key;
+};
+
+const DEFS: Def[] = [
+  {
+    id: "people",
+    goal: "people",
+    to: "/settings/people",
+    perms: ["tenant.admin"],
+    keywords: "configHub.indice.e.people.k",
+  },
+  {
+    id: "roles",
+    goal: "people",
+    to: "/settings/people",
+    search: { tab: "roles" },
+    perms: ["tenant.admin"],
+    aliases: "configHub.indice.e.roles.alias",
+  },
+  {
+    id: "groups",
+    goal: "people",
+    to: "/settings/people",
+    search: { tab: "groups" },
+    perms: ["tenant.admin"],
+    aliases: "configHub.indice.e.groups.alias",
+  },
+  {
+    id: "objectAccess",
+    goal: "people",
+    to: "/settings/people",
+    search: { tab: "objects" },
+    perms: ["tenant.admin"],
+    aliases: "configHub.indice.e.objectAccess.alias",
+  },
+  {
+    id: "responsabili",
+    goal: "people",
+    to: "/settings/people",
+    search: { tab: "owners" },
+    perms: ["tenant.admin"],
+    keywords: "configHub.indice.e.responsabili.k",
+  },
+  { id: "audit", goal: "people", to: "/settings/audit", perms: ["tenant.admin", "audit.read"] },
+  {
+    id: "chiFaCosa",
+    goal: "people",
+    to: "/settings/people",
+    search: { tab: "duties" },
+    perms: ["tenant.admin"],
+    keywords: "configHub.indice.e.chiFaCosa.k",
+    aliases: "configHub.indice.e.chiFaCosa.alias",
+  },
+  // La conformità vede le campagne in sola lettura: l'esito diventa un'evidenza dei suoi controlli.
+  {
+    id: "accessReviews",
+    goal: "people",
+    to: "/settings/access-reviews",
+    perms: ["access.review", "audit.read", "grc.read", "grc.admin", "tenant.admin"],
+    editPerms: ["access.review"],
+  },
+  { id: "org", goal: "organization", to: "/settings/organization", perms: ["tenant.admin", "finance.write"] },
+  {
+    id: "calendari",
+    goal: "organization",
+    to: "/settings/calendars",
+    perms: ["tenant.admin", "finance.write"],
+    areas: ["organization"],
+    keywords: "configHub.indice.e.calendari.k",
+  },
+  {
+    id: "criticita",
+    goal: "organization",
+    to: "/settings/applications",
+    perms: ["architecture.write", "tenant.admin"],
+    keywords: "configHub.indice.e.criticita.k",
+  },
+  { id: "modules", goal: "organization", to: "/settings/modules", perms: ["tenant.admin"] },
+  { id: "avvio", goal: "organization", to: "/settings/setup", perms: ["tenant.admin"] },
+  { id: "mappaProcessi", goal: "processes", to: "/process-map" },
+  { id: "coinvolgi", goal: "processes", to: "/settings/involve", perms: ["tenant.admin", "process.admin"] },
+  { id: "prova", goal: "organization", to: "/settings/sandbox", perms: ["tenant.admin"] },
+  {
+    id: "spaces",
+    goal: "organization",
+    to: "/documents",
+    perms: ["element.read"],
+    editPerms: ["element.write", "tenant.admin"],
+  },
+  // Modelli comuni a tutti gli spazi: anche per chi ha solo l'area «Documenti».
+  {
+    id: "docTemplates",
+    goal: "organization",
+    to: "/documents/common-templates",
+    perms: ["tenant.admin"],
+    areas: ["documents"],
+    keywords: "configHub.indice.e.docTemplates.k",
+  },
+  { id: "types", goal: "types", to: "/settings/types", perms: ["tenant.admin"] },
+  {
+    id: "fields",
+    goal: "types",
+    to: "/settings/fields",
+    perms: ["fields.admin", "tenant.admin"],
+    keywords: "configHub.indice.e.fields.k",
+  },
+  {
+    id: "processes",
+    goal: "processes",
+    to: "/processes",
+    perms: ["process.admin"],
+    areas: ["processes"],
+    keywords: "configHub.indice.e.processes.k",
+  },
+  {
+    id: "avvisiOrg",
+    goal: "processes",
+    to: "/settings/notices",
+    perms: ["process.admin"],
+    areas: ["processes"],
+    keywords: "configHub.indice.e.avvisiOrg.k",
+  },
+  {
+    id: "automations",
+    goal: "processes",
+    to: "/settings/automations",
+    perms: ["process.admin"],
+    areas: ["processes"],
+    keywords: "configHub.indice.e.automations.k",
+  },
+  {
+    id: "reviews",
+    goal: "processes",
+    to: "/settings/assessments",
+    perms: ["process.admin"],
+    areas: ["reviews"],
+    keywords: "configHub.indice.e.reviews.k",
+  },
+  // Azioni pronte (docs/sviluppo/azioni-pronte.md): le stesse cose, in poche domande e con anteprima.
+  {
+    id: "azDomanda",
+    goal: "processes",
+    to: "/settings/actions/domanda",
+    perms: ["process.admin"],
+    areas: ["reviews"],
+    keywords: "configHub.indice.e.azDomanda.k",
+  },
+  {
+    id: "azCampo",
+    goal: "processes",
+    to: "/settings/actions/campo",
+    perms: ["process.admin"],
+    areas: ["processes"],
+    keywords: "configHub.indice.e.azCampo.k",
+  },
+  {
+    id: "azIndietro",
+    goal: "processes",
+    to: "/settings/actions/indietro",
+    perms: ["process.admin"],
+    areas: ["processes"],
+    keywords: "configHub.indice.e.azIndietro.k",
+  },
+  {
+    id: "azSla",
+    goal: "devsecops",
+    to: "/settings/actions/sla",
+    perms: ["devsecops.admin", "tenant.admin"],
+    areas: ["devsecops"],
+    keywords: "configHub.indice.e.azSla.k",
+  },
+  {
+    id: "azNorma",
+    goal: "compliance",
+    to: "/settings/actions/norma",
+    perms: ["grc.admin"],
+    editPerms: ["grc.admin"],
+    keywords: "configHub.indice.e.azNorma.k",
+  },
+  // «Progetto» in sola lettura: come funziona un progetto qui, con «Modifica» verso le pagine che seguono.
+  {
+    id: "progetto",
+    goal: "processes",
+    to: "/settings/project",
+    perms: ["element.read"],
+    title: "config.progetto.indice.t",
+    description: "config.progetto.indice.d",
+    keywords: "config.progetto.indice.k",
+  },
+  { id: "projectsCfg", goal: "processes", to: "/settings/projects", perms: ["tenant.admin"] },
+  {
+    id: "pianoDocumentale",
+    goal: "processes",
+    to: "/settings/document-plan",
+    perms: ["tenant.admin"],
+    title: "docplan.indice.plan.t",
+    description: "docplan.indice.plan.d",
+    keywords: "docplan.indice.plan.k",
+  },
+  {
+    id: "modelliPiano",
+    goal: "processes",
+    to: "/settings/plan-templates",
+    perms: ["tenant.admin"],
+    title: "docplan.indice.tpl.t",
+    description: "docplan.indice.tpl.d",
+    keywords: "docplan.indice.tpl.k",
+  },
+  { id: "progress", goal: "processes", to: "/settings/progress", perms: ["portfolio.admin", "tenant.admin"] },
+  {
+    id: "portal",
+    goal: "processes",
+    to: "/settings/portal",
+    perms: ["portfolio.admin", "tenant.admin"],
+    areas: ["portal"],
+  },
+  {
+    id: "chiApprova",
+    goal: "processes",
+    to: "/settings/who-approves",
+    perms: ["process.admin", "tenant.admin", "finance.write", "risk.admin", "devsecops.admin", "requirements.admin"],
+    areas: ["approvals"],
+    keywords: "configHub.indice.e.chiApprova.k",
+  },
+  {
+    id: "deroghe",
+    goal: "processes",
+    to: "/settings/waivers",
+    perms: ["tenant.admin", "process.admin", "devsecops.admin"],
+    title: "waivers.indice.classes.t",
+    description: "waivers.indice.classes.d",
+    keywords: "waivers.indice.classes.k",
+  },
+  {
+    id: "scadenze",
+    goal: "governance",
+    to: "/deadlines",
+    perms: ["element.read"],
+    title: "waivers.indice.scadenze.t",
+    description: "waivers.indice.scadenze.d",
+    keywords: "waivers.indice.scadenze.k",
+  },
+  {
+    id: "bodies",
+    goal: "governance",
+    to: "/governance",
+    perms: ["element.read"],
+    editPerms: ["portfolio.admin"],
+    keywords: "configHub.indice.e.bodies.k",
+  },
+  {
+    id: "scorecard",
+    goal: "governance",
+    to: "/control-room",
+    search: { view: "scorecard" },
+    perms: ["element.read"],
+    editPerms: ["portfolio.admin"],
+    keywords: "configHub.indice.e.scorecard.k",
+  },
+  {
+    id: "finStructure",
+    goal: "finance",
+    to: "/finance",
+    search: { tab: "structure" },
+    perms: ["finance.read"],
+    editPerms: ["finance.write"],
+    keywords: "configHub.indice.e.finStructure.k",
+  },
+  {
+    id: "rates",
+    goal: "finance",
+    to: "/finance",
+    search: { tab: "rates" },
+    perms: ["finance.read"],
+    editPerms: ["finance.write"],
+  },
+  { id: "budget", goal: "finance", to: "/budget", perms: ["element.read"], editPerms: ["finance.write"] },
+  { id: "dsoSettings", goal: "devsecops", to: "/settings/devsecops", perms: ["devsecops.admin", "tenant.admin"] },
+  {
+    id: "modelliStandard",
+    goal: "governance",
+    to: "/settings/change/models",
+    perms: ["element.read"],
+    editPerms: ["element.write"],
+    title: "cab.indice.t",
+    description: "cab.indice.d",
+    keywords: "cab.indice.k",
+  },
+  {
+    id: "indicatori",
+    goal: "governance",
+    to: "/settings/indicators",
+    perms: ["element.read"],
+    editPerms: ["portfolio.admin", "tenant.admin"],
+    title: "indicators.cfg.indice.t",
+    description: "indicators.cfg.indice.d",
+    keywords: "indicators.cfg.indice.k",
+  },
+  {
+    id: "collegamenti",
+    goal: "devsecops",
+    to: "/settings/links",
+    perms: ["devsecops.admin", "tenant.admin"],
+    title: "panels.col.titolo",
+    description: "panels.col.indice.d",
+    keywords: "panels.col.indice.k",
+    aliases: "configHub.indice.e.collegamenti.alias",
+  },
+  {
+    id: "gate",
+    goal: "devsecops",
+    to: "/settings/gate",
+    perms: ["devsecops.admin", "tenant.admin"],
+    keywords: "configHub.indice.e.gate.k",
+  },
+  {
+    id: "vulns",
+    goal: "devsecops",
+    to: "/settings/vulnerabilities",
+    perms: ["devsecops.admin", "tenant.admin"],
+    keywords: "configHub.indice.e.vulns.k",
+  },
+  // «Prepara le vulnerabilità»: la lista di controllo per applicazione (collegamento, scansioni, azioni, Renovate).
+  {
+    id: "prepara",
+    goal: "devsecops",
+    to: "/devsecops/vulnerabilities/prepare",
+    perms: ["devsecops.admin", "tenant.admin"],
+    title: "prepare.link",
+    description: "prepare.indice.d",
+    keywords: "prepare.indice.k",
+  },
+  {
+    id: "policy",
+    goal: "devsecops",
+    to: "/settings/devsecops/policy",
+    perms: ["devsecops.admin", "tenant.admin"],
+  },
+  {
+    id: "fornitori",
+    goal: "devsecops",
+    to: "/settings/suppliers",
+    perms: ["devsecops.admin", "tenant.admin"],
+    title: "suppliers.indice.title",
+    description: "suppliers.indice.description",
+    keywords: "suppliers.indice.keywords",
+  },
+  {
+    id: "dora",
+    goal: "devsecops",
+    to: "/devsecops/metrics",
+    perms: ["element.read"],
+    editPerms: ["devsecops.admin", "tenant.admin"],
+  },
+  {
+    id: "rules",
+    goal: "compliance",
+    to: "/compliance",
+    search: { tab: "rules" },
+    perms: ["grc.read", "grc.admin"],
+    editPerms: ["grc.admin"],
+    keywords: "configHub.indice.e.rules.k",
+  },
+  {
+    id: "catalogs",
+    goal: "compliance",
+    to: "/compliance",
+    search: { tab: "catalogs" },
+    perms: ["grc.read", "grc.admin"],
+    editPerms: ["grc.admin"],
+  },
+  {
+    id: "requirements",
+    goal: "compliance",
+    to: "/settings/requirements",
+    perms: ["requirements.admin"],
+    areas: ["requirements"],
+  },
+  {
+    id: "risks",
+    goal: "compliance",
+    to: "/risks",
+    search: { tab: "settings" },
+    perms: ["element.read"],
+    editPerms: ["risk.admin", "incident.manage"],
+  },
+  {
+    id: "continuity",
+    goal: "compliance",
+    to: "/settings/continuity",
+    perms: ["continuity.admin", "tenant.admin"],
+  },
+  { id: "testing", goal: "devsecops", to: "/settings/test", perms: ["testing.admin", "tenant.admin"] },
+  {
+    id: "sicurezzatest",
+    goal: "devsecops",
+    to: "/settings/security-tests",
+    perms: ["devsecops.admin", "tenant.admin"],
+  },
+  {
+    id: "webhooks",
+    goal: "integrations",
+    to: "/settings/webhooks",
+    perms: ["tenant.admin"],
+    keywords: "configHub.indice.e.webhooks.k",
+  },
+  { id: "github", goal: "integrations", to: "/settings/integrations/github", perms: ["tenant.admin"] },
+  { id: "gitlab", goal: "integrations", to: "/settings/integrations/gitlab", perms: ["tenant.admin"] },
+  { id: "gitea", goal: "integrations", to: "/settings/integrations/gitea", perms: ["tenant.admin"] },
+  { id: "servicenow", goal: "integrations", to: "/settings/integrations/servicenow", perms: ["tenant.admin"] },
+  { id: "alm", goal: "integrations", to: "/settings/integrations/alm", perms: ["tenant.admin"] },
+  { id: "sonar", goal: "integrations", to: "/settings/integrations/sonar", perms: ["tenant.admin"] },
+  { id: "import", goal: "integrations", to: "/settings/import", perms: ["tenant.admin"] },
+  { id: "ai", goal: "integrations", to: "/settings/ai", perms: ["tenant.admin"] },
+  { id: "aiUsage", goal: "integrations", to: "/settings/ai/usage", perms: ["tenant.admin"] },
+  { id: "tokens", goal: "integrations", to: "/profile" },
+  { id: "look", goal: "language", to: "/profile" },
+  { id: "lang", goal: "language", to: "/profile" },
+];
+
+export type ConfigEntry = {
+  id: string;
+  goal: GoalKey;
+  goalTitle: string;
+  title: string;
+  description: string;
+  to: string;
+  search?: Record<string, string>;
+  /** Sinonimi cercati da `searchEntries` (stringa vuota se la voce non ne ha). */
+  keywords: string;
+  aliases?: string[];
+  /** La persona vede la pagina ma non può modificarla (le mancano gli `editPerms`). */
+  readOnly: boolean;
+};
+
+/** Ha almeno uno dei permessi (vuoto = per tutti; «*» li concede tutti). Serve anche alle domande. */
+export function hasAnyPerm(me: Me | undefined | null, ps?: string[]): boolean {
+  const perms = me?.active_tenant?.permissions ?? [];
+  return !ps || ps.length === 0 || perms.includes("*") || ps.some((p) => perms.includes(p));
+}
+
+export const goalTitle = (g: GoalKey): string => tr(`configHub.indice.goal.${g}` as Key);
+export const goalDescription = (g: GoalKey): string => tr(`configHub.indice.goal.${g}.d` as Key);
+
+/**
+ * Le pagine di configurazione che la persona può aprire (permessi e moduli accesi), nella lingua
+ * corrente e nell'ordine dell'indice. È anche l'elenco per la palette ⌘K.
+ */
+export function configEntries(me: Me | undefined | null): ConfigEntry[] {
+  const allowed = (d: Def) => hasAnyPerm(me, d.perms) || (d.areas ?? []).some((a) => managesAny(me, a));
+  return DEFS.filter((d) => allowed(d) && pathVisible(me, d.to)).map((d) => ({
+    id: d.id,
+    goal: d.goal,
+    goalTitle: goalTitle(d.goal),
+    title: tr(d.title ?? (`configHub.indice.e.${d.id}.t` as Key)),
+    description: tr(d.description ?? (`configHub.indice.e.${d.id}.d` as Key)),
+    to: d.to,
+    search: d.search,
+    keywords: d.keywords ? tr(d.keywords) : "",
+    aliases: d.aliases
+      ? tr(d.aliases)
+          .split(",")
+          .map((a) => norm(a.trim()))
+      : undefined,
+    readOnly: d.editPerms !== undefined && !hasAnyPerm(me, d.editPerms),
+  }));
+}
+
+export const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/**
+ * Voci che corrispondono a tutte le parole cercate (accenti e maiuscole ignorati) in titolo,
+ * descrizione, obiettivo e sinonimi.
+ */
+export function searchEntries(entries: ConfigEntry[], query: string): ConfigEntry[] {
+  const words = norm(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return entries;
+  const phrase = words.join(" ");
+  const direct = (e: ConfigEntry) => norm(e.title) === phrase || e.aliases?.includes(phrase);
+  return entries
+    .filter((e) => {
+      const hay = norm(`${e.title} ${e.description} ${e.goalTitle} ${e.keywords} ${e.aliases?.join(" ") ?? ""}`);
+      return words.every((w) => hay.includes(w));
+    })
+    .sort((a, b) => Number(!!direct(b)) - Number(!!direct(a)));
+}
+
+/** Il percorso della pagina come indirizzo (per i link fuori dal router, come la palette). */
+export function entryHref(e: Pick<ConfigEntry, "to" | "search">): string {
+  const q = e.search ? `?${new URLSearchParams(e.search).toString()}` : "";
+  return `${e.to}${q}`;
+}

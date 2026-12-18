@@ -25,7 +25,7 @@ import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
 import { fmtDate, loc } from "../i18n/format";
 import { PortfolioTabs } from "./portfolio-ui";
-import { LatestChanges } from "../casa/LatestChanges";
+import { LatestChanges } from "../configHub/LatestChanges";
 import { type AgendaItemMore, type ConditionInput, type MeetingMore } from "../committeesApi";
 import { MeetingCancelled, MeetingActions, MeetingPanel } from "./committees/MeetingActions";
 import { CorrectDecision, FixHistory, lastRectification } from "./committees/CorrectDecision";

@@ -87,7 +87,7 @@ L'elenco delle voci sensibili lo cambia solo `tenant.admin` (`PUT /config-sensit
 
 ## Interfaccia
 
-`pages/FourEyes.tsx`: `ModifichePage` (`/settings/proposals`: da approvare, preparate da me, già decise, più l'elenco delle cose sensibili), `ModificaPage` (`/settings/proposals/$id`: «Cosa cambia» con `ChangeList` di `casa/Draft.tsx`, Approva, Rifiuta con motivazione, Ritira), `ProposteInAttesa` (la riga «C'è una modifica in attesa di approvazione» in `ChiApprova`, `RiskConfig`, `GateConfig`, editor dei processi e requisito normativo). Funzioni pure in `fourEyesModel.ts` (`proposalChanges` usa `diffFields` di `casa/differences.ts`). `api.ts` (`call`) emette l'evento `regia:proposed` su un 202 con `proposed`, e il guscio mostra l'avviso breve; i salvataggi che usavano la risposta come nuova configurazione controllano `isProposed`.
+`pages/FourEyes.tsx`: `ModifichePage` (`/settings/proposals`: da approvare, preparate da me, già decise, più l'elenco delle cose sensibili), `ModificaPage` (`/settings/proposals/$id`: «Cosa cambia» con `ChangeList` di `configHub/Draft.tsx`, Approva, Rifiuta con motivazione, Ritira), `ProposteInAttesa` (la riga «C'è una modifica in attesa di approvazione» in `ChiApprova`, `RiskConfig`, `GateConfig`, editor dei processi e requisito normativo). Funzioni pure in `fourEyesModel.ts` (`proposalChanges` usa `diffFields` di `configHub/differences.ts`). `api.ts` (`call`) emette l'evento `regia:proposed` su un 202 con `proposed`, e il guscio mostra l'avviso breve; i salvataggi che usavano la risposta come nuova configurazione controllano `isProposed`.
 
 ## Test
 

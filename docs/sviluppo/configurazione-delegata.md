@@ -26,7 +26,7 @@ Vedi [Coinvolgi un team](coinvolgi-team.md): ora basta `process.admin`; un team 
 
 ## Impostazioni: «Cosa vuoi fare?» e sola lettura (R3)
 
-`web/src/casa/questions.ts`: le domande frequenti, ognuna con destinazione e permessi (si mostra solo a chi può farla e se il modulo è acceso). `web/src/casa/configIndex.ts`: `Def.keywords` (chiave i18n `casa.indice.e.<id>.k`, sinonimi cercati da `searchEntries`) e `Def.editPerms` (permessi che l'API controlla per scrivere: chi vede la voce senza averli la trova marcata «sola lettura», nel suo obiettivo). Testi in `casa-what-to-do.ts`; test `web/test/index.test.ts` e `web/e2e/settings/settings-what-to-do.spec.ts`.
+`web/src/configHub/questions.ts`: le domande frequenti, ognuna con destinazione e permessi (si mostra solo a chi può farla e se il modulo è acceso). `web/src/configHub/configIndex.ts`: `Def.keywords` (chiave i18n `casa.indice.e.<id>.k`, sinonimi cercati da `searchEntries`) e `Def.editPerms` (permessi che l'API controlla per scrivere: chi vede la voce senza averli la trova marcata «sola lettura», nel suo obiettivo). Testi in `casa-what-to-do.ts`; test `web/test/index.test.ts` e `web/e2e/settings/settings-what-to-do.spec.ts`.
 
 ## Seconda ondata: chi approva, sostituti, passi fermi
 

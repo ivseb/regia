@@ -49,7 +49,7 @@ func TestDemoAccesses(t *testing.T) {
 	admin := login(t, srv.URL, email, testPassword)
 	run := func(apply bool) string {
 		t.Helper()
-		args := []string{"../../scripts/demo-accessi.py", "--url", srv.URL, "--slug", slug, "--admin", email}
+		args := []string{"../../scripts/demo-access.py", "--url", srv.URL, "--slug", slug, "--admin", email}
 		if apply {
 			args = append(args, "--apply")
 		}

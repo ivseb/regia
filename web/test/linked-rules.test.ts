@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { setLang, tr } from "../src/i18n/core.ts";
 
 await setLang("it", false);
-import { fromGroups, phrase, toGroups } from "../src/casa/groups.ts";
+import { fromGroups, phrase, toGroups } from "../src/configHub/groups.ts";
 import { conditionError, refOf } from "../src/pages/processEditor/model.ts";
 import {
   actionFits,

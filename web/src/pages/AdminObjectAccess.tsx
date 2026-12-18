@@ -41,9 +41,9 @@ export function ObjectAccess({ member }: { member?: string }) {
   }
   return (
     <section className="flex min-w-0 flex-col gap-2" data-testid="object-access">
-      <SectionTitle>{t("casa.indice.e.objectAccess.t")}</SectionTitle>
+      <SectionTitle>{t("configHub.indice.e.objectAccess.t")}</SectionTitle>
       <p className="m-0 max-w-3xl text-[13px] text-muted">
-        {member ? t("casa.accessObject.single") : t("casa.accessObject.all")}
+        {member ? t("configHub.accessObject.single") : t("configHub.accessObject.all")}
       </p>
       <form
         className="flex flex-wrap items-end gap-2"
@@ -53,7 +53,7 @@ export function ObjectAccess({ member }: { member?: string }) {
         }}
       >
         <label className="flex min-w-0 flex-1 basis-52 flex-col gap-1">
-          <span className="label">{t("casa.accessObject.item")}</span>
+          <span className="label">{t("configHub.accessObject.item")}</span>
           <input
             className="field min-w-0"
             autoComplete="off"
@@ -68,7 +68,7 @@ export function ObjectAccess({ member }: { member?: string }) {
         </label>
         {!member && (
           <label className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
-            <span className="label">{t("casa.accessObject.person")}</span>
+            <span className="label">{t("configHub.accessObject.person")}</span>
             <input
               className="field min-w-0"
               autoComplete="off"
@@ -82,7 +82,7 @@ export function ObjectAccess({ member }: { member?: string }) {
           </label>
         )}
         <button className="btn btn-primary touch-44" disabled={!ref.trim() || result.isFetching}>
-          {t("casa.accessObject.check")}
+          {t("configHub.accessObject.check")}
         </button>
       </form>
       {!check && term === ref.trim() && term.length >= 2 && !!suggestions.data?.items.length && (
@@ -109,8 +109,8 @@ export function ObjectAccess({ member }: { member?: string }) {
           <strong>
             {result.data.key} · {result.data.title}
           </strong>
-          <small className="text-muted">{t("casa.accessObject.scope")}</small>
-          {!result.data.items.length && <span role="status">{t("casa.accessObject.empty")}</span>}
+          <small className="text-muted">{t("configHub.accessObject.scope")}</small>
+          {!result.data.items.length && <span role="status">{t("configHub.accessObject.empty")}</span>}
           {result.data.items.map((row) => (
             <article key={row.member_id} className="border-t border-hair py-2">
               <strong>{row.name}</strong>
@@ -119,14 +119,14 @@ export function ObjectAccess({ member }: { member?: string }) {
                   const d = row[action];
                   return (
                     <div className="min-w-0" key={action}>
-                      <dt className="text-[13px] font-semibold">{t(`casa.accessObject.${action}`)}</dt>
+                      <dt className="text-[13px] font-semibold">{t(`configHub.accessObject.${action}`)}</dt>
                       <dd className="m-0 text-[13px]">
                         {d.reason !== "na" && (
                           <strong className={d.allowed ? "text-accent" : "text-muted"}>
-                            {d.allowed ? t("casa.accessObject.yes") : t("casa.accessObject.no")} ·{" "}
+                            {d.allowed ? t("configHub.accessObject.yes") : t("configHub.accessObject.no")} ·{" "}
                           </strong>
                         )}
-                        {t(`casa.accessObject.reason.${d.reason}` as Key)}
+                        {t(`configHub.accessObject.reason.${d.reason}` as Key)}
                         {d.detail && ` · ${d.detail}`}
                       </dd>
                     </div>
@@ -135,34 +135,40 @@ export function ObjectAccess({ member }: { member?: string }) {
               </dl>
               <details className="my-1 border-t border-hair py-1 text-[13px]" data-testid="object-access-channels">
                 <summary className="cursor-pointer py-1 font-semibold text-accent">
-                  {t("casa.accessObject.details")}
+                  {t("configHub.accessObject.details")}
                 </summary>
                 <dl className="m-0 divide-y divide-hair">
                   {Object.entries(row.channels).map(([key, d]) => (
                     <div className="flex flex-wrap justify-between gap-1 py-1.5" key={key}>
-                      <dt className="font-medium">{t(`casa.accessObject.channel.${key}` as Key)}</dt>
+                      <dt className="font-medium">{t(`configHub.accessObject.channel.${key}` as Key)}</dt>
                       <dd className="m-0">
                         {d.reason !== "na" && (
-                          <strong>{d.allowed ? t("casa.accessObject.yes") : t("casa.accessObject.no")} · </strong>
+                          <strong>
+                            {d.allowed ? t("configHub.accessObject.yes") : t("configHub.accessObject.no")} ·{" "}
+                          </strong>
                         )}
-                        {t(`casa.accessObject.reason.${d.reason}` as Key)}
+                        {t(`configHub.accessObject.reason.${d.reason}` as Key)}
                       </dd>
                     </div>
                   ))}
                 </dl>
                 {!!row.fields.length && (
                   <>
-                    <h3 className="mb-1 mt-2 text-[13px] font-semibold">{t("casa.accessObject.fields")}</h3>
+                    <h3 className="mb-1 mt-2 text-[13px] font-semibold">{t("configHub.accessObject.fields")}</h3>
                     <dl className="m-0 divide-y divide-hair">
                       {row.fields.map(({ key, name, visible, write: d }) => (
                         <div className="flex flex-wrap justify-between gap-1 py-1.5" key={key}>
                           <dt>
                             {name}
-                            {!visible && <span className="text-muted"> · {t("casa.accessObject.hiddenField")}</span>}
+                            {!visible && (
+                              <span className="text-muted"> · {t("configHub.accessObject.hiddenField")}</span>
+                            )}
                           </dt>
                           <dd className="m-0">
-                            <strong>{d.allowed ? t("casa.accessObject.yes") : t("casa.accessObject.no")} · </strong>
-                            {t(`casa.accessObject.reason.${d.reason}` as Key)}
+                            <strong>
+                              {d.allowed ? t("configHub.accessObject.yes") : t("configHub.accessObject.no")} ·{" "}
+                            </strong>
+                            {t(`configHub.accessObject.reason.${d.reason}` as Key)}
                             {d.detail && ` · ${d.detail}`}
                           </dd>
                         </div>
@@ -173,7 +179,7 @@ export function ObjectAccess({ member }: { member?: string }) {
               </details>
               {!!row.sources.length && (
                 <small className="text-muted">
-                  {t("casa.accessObject.sources")} · {row.sources.join(" · ")}
+                  {t("configHub.accessObject.sources")} · {row.sources.join(" · ")}
                 </small>
               )}
             </article>
@@ -186,7 +192,7 @@ export function ObjectAccess({ member }: { member?: string }) {
                   className="btn"
                   onClick={() => verify(ref, Math.max(0, check.offset - result.data!.page_size))}
                 >
-                  {t("casa.accessObject.prev")}
+                  {t("configHub.accessObject.prev")}
                 </button>
               )}
               {result.data.more && (
@@ -195,7 +201,7 @@ export function ObjectAccess({ member }: { member?: string }) {
                   className="btn"
                   onClick={() => verify(ref, check.offset + result.data!.page_size)}
                 >
-                  {t("casa.accessObject.next")}
+                  {t("configHub.accessObject.next")}
                 </button>
               )}
             </div>

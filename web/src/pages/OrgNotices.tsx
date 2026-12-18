@@ -24,7 +24,7 @@ import { EntitySelect, OptionSelect } from "../select";
 import { ErrorNote, Loading, SectionTitle } from "../ui";
 import { PageHeader, useMe } from "../shell";
 import { managesAll } from "../ownersModel";
-import { LatestChanges } from "../casa/LatestChanges";
+import { LatestChanges } from "../configHub/LatestChanges";
 import { ConditionBuilder } from "./processEditor/ConditionBuilder";
 import { describeCondition } from "./processEditor/model";
 import { ConfirmButton, MutError } from "./adminUi";

@@ -1,4 +1,4 @@
-// Configurazione per chi non è tecnico (web/src/casa/questions.ts, web/src/casa/configIndex.ts):
+// Configurazione per chi non è tecnico (web/src/configHub/questions.ts, web/src/configHub/configIndex.ts):
 // «Cosa vuoi fare?» con le domande che la persona può portare a termine, sinonimi nella ricerca
 // e voci marcate «sola lettura» quando la persona le vede ma non le può modificare.
 import { expect, test } from "@playwright/test";
