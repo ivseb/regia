@@ -1,4 +1,4 @@
-package api
+package todo
 
 import "testing"
 
@@ -14,7 +14,7 @@ func TestBudgetAskNote(t *testing.T) {
 		{"bozza", "deferred", "rinviato", true},
 		{"bozza", "rejected", "", false},
 	} {
-		if note, show := budgetAskNote(c.state, c.outcome); note != c.note || show != c.show {
+		if note, show := BudgetAskNote(c.state, c.outcome); note != c.note || show != c.show {
 			t.Fatalf("%s/%s: %q %v", c.state, c.outcome, note, show)
 		}
 	}

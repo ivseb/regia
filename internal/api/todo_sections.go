@@ -17,6 +17,7 @@ import (
 	"regia/internal/modules/grc"
 	"regia/internal/modules/projects"
 	"regia/internal/modules/risk"
+	"regia/internal/modules/todo"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
 )
@@ -41,39 +42,6 @@ import (
 // all'amministratore con il segno «fallback» (altrimenti non la vedrebbe nessuno: «Chi fa cosa»).
 // Le scadenze normative invece arrivano anche a lui. All'amministratore arriva anche la voce
 // «coverage» quando un modulo acceso ha azioni che nessuno può fare.
-
-type todoItem struct {
-	Kind  string `json:"kind"`
-	ID    string `json:"id"`
-	Key   string `json:"key,omitempty"`
-	Title string `json:"title"`
-	// Contesto: progetto, ciclo, applicazione, controllo, schema della notifica…
-	Context    string `json:"context,omitempty"`
-	ContextKey string `json:"context_key,omitempty"`
-	ContextID  string `json:"context_id,omitempty"`
-	// Parent: il work package del SAL o del deliverable.
-	Parent    string `json:"parent,omitempty"`
-	ParentKey string `json:"parent_key,omitempty"`
-	State     string `json:"state,omitempty"`
-	// Due: scadenza (AAAA-MM-GG o data e ora); Late: passata.
-	Due      string          `json:"due,omitempty"`
-	Late     bool            `json:"late"`
-	Note     string          `json:"note,omitempty"`
-	By       string          `json:"by,omitempty"`
-	Since    *time.Time      `json:"since,omitempty"`
-	Percent  *float64        `json:"percent,omitempty"`
-	Amount   *int64          `json:"amount_cents,omitempty"`
-	Severity string          `json:"severity,omitempty"`
-	Resume   bool            `json:"resume,omitempty"`
-	Step     *todoTransition `json:"step,omitempty"`
-	// Assignee: a chi è rivolta la richiesta dell'auditor seguita in sola lettura (audit_watch).
-	Assignee string `json:"assignee,omitempty"`
-	// RemindedAt: l'ultimo sollecito della richiesta (voce «In attesa di altri»).
-	RemindedAt *time.Time `json:"reminded_at,omitempty"`
-	// Fallback: la voce arriva all'amministratore perché nessuno ha il permesso di suo (who_does_what.go):
-	// è la chiave dell'azione di «Chi fa cosa» (continuity_approve, grc_admin), per dire quale ruolo manca.
-	Fallback string `json:"fallback,omitempty"`
-}
 
 // hasOwn: il permesso è dato davvero, non solo per via dell'amministratore.
 func hasOwn(a engine.Actor, perm string) bool { return slices.Contains(a.Permissions, perm) }
@@ -132,7 +100,7 @@ func (s *Server) collectSections(ctx context.Context, tx pgx.Tx, tenantID string
 	for _, sec := range []section{
 		{!off["demand"], func() ([]todoItem, error) {
 			// Prima i budget da preparare che altri aspettano (todo_budget.go), poi le richieste da far avanzare.
-			asks, err := s.todoBudgetAsks(ctx, tx, actor)
+			asks, err := todo.BudgetAsks(ctx, tx, actor)
 			if err != nil {
 				return nil, err
 			}
@@ -151,7 +119,7 @@ func (s *Server) collectSections(ctx context.Context, tx pgx.Tx, tenantID string
 		}, &out.Requests, &c.Requests, "requests"},
 		{!off["projects"], func() ([]todoItem, error) {
 			// Prima gli aggiornamenti dello status report chiesti al PM (todo_update.go).
-			asks, err := s.todoUpdateAsks(ctx, tx, actor)
+			asks, err := todo.UpdateAsks(ctx, tx, actor.MemberID)
 			if err != nil {
 				return nil, err
 			}
@@ -165,9 +133,9 @@ func (s *Server) collectSections(ctx context.Context, tx pgx.Tx, tenantID string
 		{true, func() ([]todoItem, error) { return s.todoChecks(ctx, tx, actor, off) }, &out.Checks, &c.Checks, "checks"},
 		{!off["knowledge"], func() ([]todoItem, error) { return s.todoReadings(ctx, tx, actor) }, &out.Readings, &c.Readings, "readings"},
 		// Altri compiti (todo_tasks.go): rischi, sedute, richieste dell'auditor nel perimetro.
-		{!off["grc"], func() ([]todoItem, error) { return s.todoRisks(ctx, tx, actor) }, &out.Risks, &c.Risks, "risks"},
+		{!off["grc"], func() ([]todoItem, error) { return todo.Risks(ctx, tx, actor) }, &out.Risks, &c.Risks, "risks"},
 		{!off["demand"], func() ([]todoItem, error) {
-			items, quiet, err := s.todoMeetings(ctx, tx, actor)
+			items, quiet, err := todo.Meetings(ctx, tx, actor)
 			out.QuietWindows = quiet
 			return items, err
 		}, &out.Meetings, &c.Meetings, "meetings"},
@@ -196,102 +164,53 @@ func (s *Server) collectSections(ctx context.Context, tx pgx.Tx, tenantID string
 // ---------------------------------------------------------------------
 // Richieste da far avanzare
 
-// requestMine: richieste attive in cui l'attore ha un ruolo (di persona o con un gruppo).
-const requestMine = `e.deleted_at is null and e.resolved_at is null and not e.is_draft
-	and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-	and e.id in (
-		select element_id from stakeholders where member_id = $1
-		union all
-		select element_id from stakeholders where group_id in (select member_groups($1))
-	)`
-
 func (s *Server) todoRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]todoItem, error) {
 	if actor.MemberID == "" {
 		return nil, nil
 	}
 	// Prima si cercano i ruoli dell'attore. Senza incarichi si evita la scansione delle richieste.
-	var involved bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from stakeholders where member_id=$1 or group_id in (select member_groups($1)))`, actor.MemberID).Scan(&involved); err != nil || !involved {
+	involved, err := todo.MemberHasStakes(ctx, tx, actor.MemberID)
+	if err != nil || !involved {
 		return nil, err
 	}
 	// Le fasi da far avanzare dipendono dalla versione del processo: si leggono una volta per versione.
-	rows, err := tx.Query(ctx, `select distinct e.type_id::text, coalesce(e.process_version_id::text, '')
-		from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'business_request'
-		where `+requestMine, actor.MemberID)
-	if err != nil {
-		return nil, err
-	}
-	type tv struct{ typ, ver string }
-	pairs, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (tv, error) {
-		var x tv
-		return x, r.Scan(&x.typ, &x.ver)
-	})
+	pairs, err := todo.RequestTypeVersions(ctx, tx, actor.MemberID)
 	if err != nil {
 		return nil, err
 	}
 	var phases []string
 	for _, x := range pairs {
 		var ver *string
-		if x.ver != "" {
-			ver = &x.ver
+		if x.Version != "" {
+			ver = &x.Version
 		}
-		ph, err := s.eng.AdvancePhasesOf(ctx, tx, x.typ, ver)
+		ph, err := s.eng.AdvancePhasesOf(ctx, tx, x.Type, ver)
 		if err != nil {
 			return nil, err
 		}
 		for name := range ph {
-			phases = append(phases, x.ver+":"+name)
+			phases = append(phases, x.Version+":"+name)
 		}
 	}
 	if len(phases) == 0 {
 		return nil, nil
 	}
-	// Una sola chiave versione:fase (la versione è un UUID o vuota) evita di
-	// moltiplicare le richieste per ogni fase prima di filtrarle. Lo storico
-	// serve solo per le prime 150, a parità di data le ordiniamo per UUID.
-	// L'ultimo passaggio di fase dice se la richiesta è tornata indietro, quando e con quale motivo.
-	rows, err = tx.Query(ctx, `with candidati as materialized (
-		select e.id, e.tenant_id, e.updated_at
-		from elements e
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'business_request'
-		join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where `+requestMine+`
-		  and (coalesce(e.process_version_id::text, '') || ':' || lower(o.name)) = any($2::text[])
-		order by e.updated_at, e.id limit 150
-	)
-	select e.id::text, coalesce(la.from_phase, ''), coalesce(la.comment, ''), coalesce(m.display_name, ''), la.at
-		from candidati e
-		left join lateral (select a.removed->>'name' from_phase, a.added->>'comment' comment, a.actor_id, a.created_at at
-			from activities a where a.tenant_id = e.tenant_id and a.element_id = e.id and a.kind = 'state'
-			order by a.id desc limit 1) la on true
-		left join members m on m.tenant_id = e.tenant_id and m.id = la.actor_id
-		order by e.updated_at, e.id`, actor.MemberID, phases)
-	if err != nil {
-		return nil, err
-	}
-	type cand struct {
-		id, from, comment, by string
-		at                    *time.Time
-	}
-	cands, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (cand, error) {
-		var x cand
-		return x, r.Scan(&x.id, &x.from, &x.comment, &x.by, &x.at)
-	})
+	cands, err := todo.AdvanceCandidates(ctx, tx, actor.MemberID, phases)
 	if err != nil {
 		return nil, err
 	}
 	visible := make(map[string]*engine.Element, len(cands))
 	var ids []string
 	for _, c := range cands {
-		el, err := s.eng.Get(ctx, tx, actor, c.id)
+		el, err := s.eng.Get(ctx, tx, actor, c.ID)
 		if err != nil {
 			if forbiddenIsEmpty(err) == nil {
 				continue
 			}
 			return nil, err
 		}
-		visible[c.id] = el
-		ids = append(ids, c.id)
+		visible[c.ID] = el
+		ids = append(ids, c.ID)
 	}
 	preview, err := s.req.WithRequestPreviews(ctx, tx, ids)
 	if err != nil {
@@ -299,7 +218,7 @@ func (s *Server) todoRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	var out []todoItem
 	for _, c := range cands {
-		el := visible[c.id]
+		el := visible[c.ID]
 		if el == nil {
 			continue
 		}
@@ -307,10 +226,10 @@ func (s *Server) todoRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		if err != nil {
 			return nil, err
 		}
-		if st == nil || (kind == engine.AdvanceResubmit && (c.from == "" || strings.EqualFold(c.from, el.State))) {
+		if st == nil || (kind == engine.AdvanceResubmit && (c.From == "" || strings.EqualFold(c.From, el.State))) {
 			continue
 		}
-		ok, err := stepIsMine(ctx, tx, actor.MemberID, el, kind, st)
+		ok, err := todo.StepIsMine(ctx, tx, actor.MemberID, el, kind, st)
 		if err != nil {
 			return nil, err
 		}
@@ -320,14 +239,14 @@ func (s *Server) todoRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		it := todoItem{Kind: kind, ID: el.ID, Key: el.Key, Title: el.Title, State: el.State, Step: stepOf(st)}
 		if kind == engine.AdvanceStart {
 			// Il progetto nato dalla richiesta è ancora da impostare: prima quello (todo_tasks.go).
-			setup, err := projectToSetUp(ctx, tx, el.ID)
+			setup, err := todo.ProjectToSetUp(ctx, tx, el.ID)
 			if err != nil {
 				return nil, err
 			}
 			if setup != nil {
 				it.Kind, it.Step = "project_setup", nil
 				it.Context, it.ContextKey, it.ContextID = setup.Context, setup.ContextKey, setup.ContextID
-			} else if prj, err := projectOfRequest(ctx, tx, el.ID); err != nil {
+			} else if prj, err := todo.ProjectOfRequest(ctx, tx, el.ID); err != nil {
 				return nil, err
 			} else if prj != nil {
 				// L'esecuzione si avvia sul progetto: la richiesta avanza con lui, senza un secondo «Avvia».
@@ -336,47 +255,13 @@ func (s *Server) todoRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			}
 		}
 		if kind == engine.AdvanceResubmit {
-			it.Note, it.By, it.Since = c.comment, c.by, c.at
+			it.Note, it.By, it.Since = c.Comment, c.By, c.At
 		} else {
-			it.Since = c.at
+			it.Since = c.At
 		}
 		out = append(out, it)
 	}
 	return out, nil
-}
-
-// stepIsMine evita che un passo compaia a tutto un gruppo quando c'è già chi lo segue: la presa in
-// carico e il rinvio sono di chiunque possa farli; gli altri passi vanno al responsabile della
-// richiesta, a chi ha il ruolo di persona e, solo se nessuno dei due c'è, a chi ha il ruolo con un gruppo.
-func stepIsMine(ctx context.Context, tx pgx.Tx, memberID string, el *engine.Element, kind string, st *engine.AdvanceStep) (bool, error) {
-	if kind == engine.AdvanceTake || kind == engine.AdvanceResubmit {
-		return true, nil
-	}
-	if el.AssigneeID != nil && *el.AssigneeID == memberID {
-		return true, nil
-	}
-	if len(st.Roles) == 0 {
-		var direct bool
-		err := tx.QueryRow(ctx, `select exists (select 1 from stakeholders where element_id = $1 and member_id = $2)`, el.ID, memberID).Scan(&direct)
-		return direct, err
-	}
-	var mine, others bool
-	if err := tx.QueryRow(ctx, `select coalesce(bool_or(sh.member_id = $2), false), coalesce(bool_or(sh.member_id is not null and sh.member_id <> $2), false)
-		from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-		where sh.element_id = $1 and r.key = any($3)`, el.ID, memberID, st.Roles).Scan(&mine, &others); err != nil {
-		return false, err
-	}
-	if mine {
-		return true, nil
-	}
-	if others {
-		return false, nil
-	}
-	if el.AssigneeID != nil {
-		ok, err := engine.HasRole(ctx, tx, el.ID, *el.AssigneeID, st.Roles)
-		return !ok, err
-	}
-	return true, nil
 }
 
 // ---------------------------------------------------------------------
@@ -398,27 +283,12 @@ func (s *Server) todoProjects(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	// Work package proposti: quelli in cui l'attore ha un ruolo e può fare il passo in avanti che il
 	// processo riserva a un ruolo (per il processo di partenza «Accetta il work package»).
-	rows, err := tx.Query(ctx, `select e.id::text, p.ref, p.title, p.id::text
-		from ext_work_package w
-		join elements e on e.tenant_id = w.tenant_id and e.id = w.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join options o on o.tenant_id = e.tenant_id and o.id = e.state_id and o.category = 'todo'
-		join elements p on p.tenant_id = w.tenant_id and p.id = w.project_id and p.deleted_at is null and p.resolved_at is null and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
-		join spaces pp on pp.tenant_id = p.tenant_id and pp.id = p.space_id
-		where exists (select 1 from stakeholders sh where sh.element_id = e.id and (sh.member_id = $1 or sh.group_id in (select member_groups($1))))
-		order by e.due_at nulls last, e.created_at limit 100`, actor.MemberID)
-	if err != nil {
-		return nil, err
-	}
-	type wp struct{ id, pkey, ptitle, pid string }
-	wps, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (wp, error) {
-		var x wp
-		return x, r.Scan(&x.id, &x.pkey, &x.ptitle, &x.pid)
-	})
+	wps, err := todo.ProposedWorkPackages(ctx, tx, actor.MemberID)
 	if err != nil {
 		return nil, err
 	}
 	for _, x := range wps {
-		el, err := s.eng.Get(ctx, tx, actor, x.id)
+		el, err := s.eng.Get(ctx, tx, actor, x.ID)
 		if err != nil {
 			if forbiddenIsEmpty(err) == nil {
 				continue
@@ -434,7 +304,7 @@ func (s *Server) todoProjects(ctx context.Context, tx pgx.Tx, actor engine.Actor
 				continue
 			}
 			since := el.UpdatedAt
-			out = append(out, todoItem{Kind: "wp", ID: el.ID, Key: el.Key, Title: el.Title, State: el.State, Context: x.ptitle, ContextKey: x.pkey, ContextID: x.pid,
+			out = append(out, todoItem{Kind: "wp", ID: el.ID, Key: el.Key, Title: el.Title, State: el.State, Context: x.ProjectTitle, ContextKey: x.ProjectKey, ContextID: x.ProjectID,
 				Since: &since, Step: stepOf(&steps[i])})
 			break
 		}
@@ -461,7 +331,7 @@ func (s *Server) todoTests(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 			Resume: it.OpenRunID != nil})
 	}
 	// I cicli aperti del mio gruppo con casi non eseguiti dai colleghi: altrimenti «Hai finito» è falso.
-	cycles, err := s.todoGroupCycles(ctx, tx, actor, mine)
+	cycles, err := todo.GroupCycles(ctx, tx, actor, mine)
 	return append(out, cycles...), err
 }
 
@@ -492,11 +362,7 @@ func (s *Server) todoSecurity(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		out = append(out, conv(v, "vuln"))
 	}
 	// Scadute senza assegnatario nei team che guido: nessun altro le vede come proprie.
-	rows, err := tx.Query(ctx, `select id::text from teams where lead_id = $1 order by name`, actor.MemberID)
-	if err != nil {
-		return nil, err
-	}
-	teams, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	teams, err := todo.LedTeamIDs(ctx, tx, actor.MemberID)
 	if err != nil {
 		return nil, err
 	}
@@ -634,23 +500,7 @@ func (s *Server) todoChecks(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	if evOK {
 		// Evidenze in bozza da validare: mai da chi le ha caricate, salvo che amministri (come grc.Validate).
-		rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title, coalesce(m.display_name, ''), e.created_at
-			from ext_evidence x
-			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-			left join members m on m.tenant_id = x.tenant_id and m.id = x.created_by
-			where x.status = 'draft' and (x.created_by is distinct from $1::uuid or $2)
-			order by e.created_at limit 150`, actor.MemberID, engine.ActsAsAdmin(actor))
-		if err != nil {
-			return nil, err
-		}
-		ev, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (todoItem, error) {
-			var it todoItem
-			var at time.Time
-			err := r.Scan(&it.ID, &it.Key, &it.Title, &it.By, &at)
-			it.Kind, it.Since, it.Fallback = "evidence", &at, evFallback
-			return it, err
-		})
+		ev, err := todo.DraftEvidence(ctx, tx, actor.MemberID, engine.ActsAsAdmin(actor), evFallback)
 		if err != nil {
 			return nil, err
 		}
@@ -698,23 +548,7 @@ func (s *Server) todoChecks(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		biaOK, biaFallback = ownOrFallback(actor, people, continuity.PermApprove, "continuity_approve")
 	}
 	if biaOK {
-		rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title, coalesce(c.title, ''), coalesce(o.name, ''), e.updated_at
-			from ext_bia b
-			join elements e on e.tenant_id = b.tenant_id and e.id = b.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-			join options o on o.tenant_id = e.tenant_id and o.id = e.state_id and o.category = 'in_progress'
-			left join elements c on c.tenant_id = b.tenant_id and c.id = b.capability_id and c.deleted_at is null
-			order by e.updated_at limit 150`)
-		if err != nil {
-			return nil, err
-		}
-		bs, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (todoItem, error) {
-			var it todoItem
-			var at time.Time
-			err := r.Scan(&it.ID, &it.Key, &it.Title, &it.Context, &it.State, &at)
-			it.Kind, it.Since, it.Fallback = "bia", &at, biaFallback
-			return it, err
-		})
+		bs, err := todo.BIAInReview(ctx, tx, biaFallback)
 		if err != nil {
 			return nil, err
 		}

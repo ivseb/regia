@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/todo"
 )
 
 // «Da fare», richieste il cui progetto è stato annullato. Il processo riporta la richiesta a chi governa la
@@ -19,23 +20,7 @@ func (s *Server) todoCancelledProject(ctx context.Context, tx pgx.Tx, actor engi
 	if actor.MemberID == "" {
 		return nil, nil
 	}
-	rows, err := tx.Query(ctx, `select e.id::text, p.id::text, coalesce(p.ref, ''), p.title
-		from elements e
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'business_request'
-		join project_requests pr on pr.tenant_id = e.tenant_id and pr.request_id = e.id
-		join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id and p.deleted_at is null
-		     and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
-		join options po on po.tenant_id = p.tenant_id and po.id = p.state_id and po.category = 'cancelled'
-		where `+requestMine+`
-		order by e.updated_at limit 50`, actor.MemberID)
-	if err != nil {
-		return nil, err
-	}
-	type cand struct{ id, prjID, prjKey, prjTitle string }
-	cands, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (cand, error) {
-		var x cand
-		return x, r.Scan(&x.id, &x.prjID, &x.prjKey, &x.prjTitle)
-	})
+	cands, err := todo.CancelledProjectCandidates(ctx, tx, actor.MemberID)
 	if err != nil {
 		return nil, err
 	}
@@ -43,12 +28,12 @@ func (s *Server) todoCancelledProject(ctx context.Context, tx pgx.Tx, actor engi
 	for _, c := range cands {
 		already := false
 		for _, it := range listed {
-			already = already || it.ID == c.id
+			already = already || it.ID == c.ID
 		}
 		if already {
 			continue
 		}
-		el, err := s.eng.Get(ctx, tx, actor, c.id)
+		el, err := s.eng.Get(ctx, tx, actor, c.ID)
 		if err != nil {
 			if forbiddenIsEmpty(err) == nil {
 				continue
@@ -74,7 +59,7 @@ func (s *Server) todoCancelledProject(ctx context.Context, tx pgx.Tx, actor engi
 			continue
 		}
 		out = append(out, todoItem{Kind: "project_cancelled", ID: el.ID, Key: el.Key, Title: el.Title, State: el.State,
-			Context: c.prjTitle, ContextKey: c.prjKey, ContextID: c.prjID})
+			Context: c.ProjectTitle, ContextKey: c.ProjectKey, ContextID: c.ProjectID})
 	}
 	return out, nil
 }

@@ -2,12 +2,12 @@ package api
 
 import (
 	"context"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
 	"regia/internal/modules/report"
+	"regia/internal/modules/todo"
 )
 
 // «Il richiedente chiede di chiuderla»: la richiesta di chiusura
@@ -19,39 +19,16 @@ func (s *Server) todoCloseAsks(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, nil
 	}
 	admin := engine.ActsAsAdmin(actor)
-	rows, err := tx.Query(ctx, `
-		select c.id::text, e.id::text, coalesce(e.ref, ''), e.title, coalesce(o.name, ''), coalesce(m.display_name, ''), c.reason, c.created_at
-		from request_closures c
-		join elements e on e.tenant_id = c.tenant_id and e.id = c.element_id and e.deleted_at is null and e.resolved_at is null
-		     and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join members m on m.tenant_id = c.tenant_id and m.id = c.requested_by
-		where c.answered_at is null
-		  and (exists (select 1 from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'demand_manager'
-		               where sh.element_id = e.id and (sh.member_id = $1 or sh.group_id in (select member_groups($1))))
-		       or ($2 and not exists (select 1 from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'demand_manager'
-		               where sh.element_id = e.id)))
-		order by c.created_at limit 100`, actor.MemberID, admin)
-	if err != nil {
-		return nil, err
-	}
-	type row struct {
-		id, elID, key, title, state, by, reason string
-		at                                      time.Time
-	}
-	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (row, error) {
-		var x row
-		return x, r.Scan(&x.id, &x.elID, &x.key, &x.title, &x.state, &x.by, &x.reason, &x.at)
-	})
+	list, err := todo.ClosureAsks(ctx, tx, actor.MemberID, admin)
 	if err != nil {
 		return nil, err
 	}
 	var out []todoItem
 	for _, x := range list {
-		since := x.at
-		it := todoItem{Kind: "close_asked", ID: x.id, Key: x.key, Title: x.title, State: x.state, By: x.by, Note: x.reason, Since: &since}
+		since := x.At
+		it := todoItem{Kind: "close_asked", ID: x.ID, Key: x.Key, Title: x.Title, State: x.State, By: x.By, Note: x.Reason, Since: &since}
 		// Il passaggio che la chiude, se da questa fase c'è (il motivo del richiedente lo scrive il server).
-		if el, err := s.eng.Get(ctx, tx, actor, x.elID); err == nil {
+		if el, err := s.eng.Get(ctx, tx, actor, x.ElementID); err == nil {
 			trs, err := s.eng.Available(ctx, tx, actor, el)
 			if err != nil {
 				return nil, err

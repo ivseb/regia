@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"slices"
-	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -16,8 +15,8 @@ import (
 	"regia/internal/modules/devsecops"
 	"regia/internal/modules/governance"
 	"regia/internal/modules/portfolio"
-	"regia/internal/modules/report"
 	"regia/internal/modules/reviews"
+	"regia/internal/modules/todo"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
@@ -31,70 +30,24 @@ import (
 
 const todoLimit = 100
 
+type (
+	todoDecision      = todo.Decision
+	todoVulnException = todo.VulnException
+	todoExcFinding    = todo.ExcFinding
+	todoChange        = todo.Change
+	todoImpact        = todo.Impact
+	todoTransition    = todo.Transition
+	todoWeek          = todo.Week
+	todoReport        = todo.Report
+	todoMeeting       = todo.Meeting
+	todoContext       = todo.Context
+	todoContextDocs   = todo.ContextDocs
+	todoItem          = todo.Item
+)
+
 // preAcceptance sono le fasi dell'impatto in cui il team deve ancora fare qualcosa (processo di partenza
 // «impact_standard»): stimare, accettare il perimetro o rimandarlo all'analisi.
 var preAcceptance = []string{"Da analizzare", "In analisi", "Stimato"}
-
-type todoDecision struct {
-	approval.InboxItem
-	Subject string `json:"subject"`
-	Type    string `json:"type"`
-	Body    string `json:"body,omitempty"`
-	// Contesto di una richiesta: punteggio, posizione in graduatoria, budget, cosa manca.
-	IsRequest            bool     `json:"is_request"`
-	Score                *float64 `json:"score"`
-	Position             *int     `json:"position"`
-	RankTotal            int      `json:"rank_total"`
-	Funded               *bool    `json:"funded"`
-	CumulativeCents      *int64   `json:"cumulative_cents"`
-	BudgetCents          *int64   `json:"budget_cents"`
-	Mandatory            bool     `json:"mandatory"`
-	ReviewsOpen          int      `json:"reviews_open"`
-	ReviewsMandatoryOpen int      `json:"reviews_mandatory_open"`
-	RequirementsToAccept int      `json:"requirements_to_accept"`
-	// Dove va l'elemento a seconda dell'esito (fasi d'arrivo della regola con cui si è aperta la richiesta; vuoto se
-	// l'esito non sposta la fase): l'interfaccia lo dice sotto la motivazione.
-	ToApprove string `json:"to_approve,omitempty"`
-	ToReject  string `json:"to_reject,omitempty"`
-	ToDefer   string `json:"to_defer,omitempty"`
-	// Context: per override del gate e deroghe ai requisiti, i dati per decidere senza aprire altro.
-	Context *todoContext `json:"context,omitempty"`
-	// Summary: l'inizio della descrizione, perché la scheda dica di cosa si tratta.
-	Summary string `json:"summary,omitempty"`
-	// Change: per una change request di progetto, che cosa si chiede e perché.
-	Change *todoChange `json:"change,omitempty"`
-	// VulnException: per un'eccezione su vulnerabilità, che cosa si chiede di non correggere e perché.
-	VulnException *todoVulnException `json:"vuln_exception,omitempty"`
-}
-
-// todoVulnException è il contenuto di un'eccezione da decidere: motivo, misure, fino a quando
-// e le vulnerabilità coinvolte (le prime, con il totale).
-type todoVulnException struct {
-	Code         string           `json:"code"`
-	Reason       string           `json:"reason"`
-	Compensating string           `json:"compensating"`
-	Until        string           `json:"until"`
-	RequestedBy  string           `json:"requested_by"`
-	Total        int              `json:"total"`
-	Findings     []todoExcFinding `json:"findings"`
-}
-
-type todoExcFinding struct {
-	ID       string `json:"id"`
-	CVE      string `json:"cve"`
-	Package  string `json:"package"`
-	Severity string `json:"severity"`
-}
-
-// todoChange è il contenuto di una change request da decidere: il motivo e, se li cambia,
-// la scadenza e il budget proposti accanto a quelli in vigore.
-type todoChange struct {
-	Reason              string  `json:"reason"`
-	ProposedEnd         *string `json:"proposed_end"`
-	CurrentTarget       *string `json:"current_target"`
-	ProposedBudgetCents *int64  `json:"proposed_budget_cents"`
-	CurrentBudgetCents  *int64  `json:"current_budget_cents"`
-}
 
 type todoReview struct {
 	ID              string  `json:"id"`
@@ -126,71 +79,6 @@ type todoVerify struct {
 	RequestTitle   string    `json:"request_title"`
 	ImplementedBy  *string   `json:"implemented_by"`
 	Since          time.Time `json:"since"`
-}
-
-type todoTransition struct {
-	To              string   `json:"to"`
-	Label           string   `json:"label"`
-	Forward         bool     `json:"forward"`
-	CommentRequired bool     `json:"comment_required"`
-	Blocked         []string `json:"blocked"`
-	// Confirm: il passaggio importante chiede conferma (start, close, cancel, reject), come nella scheda.
-	Confirm string `json:"confirm,omitempty"`
-	// Gates: i controlli non superati, con il rimedio, e quelli che chiedono conferma (warning, per
-	// esempio il budget non approvato all'avvio): «Da fare» chiede la stessa conferma della scheda.
-	Gates []engine.GateResult `json:"gates,omitempty"`
-}
-
-type todoImpact struct {
-	ID           string           `json:"id"`
-	Key          string           `json:"key"`
-	Title        string           `json:"title"`
-	State        string           `json:"state"`
-	RequestKey   string           `json:"request_key"`
-	RequestTitle string           `json:"request_title"`
-	Application  string           `json:"application"`
-	ChangeKind   string           `json:"change_kind"`
-	TeamID       *string          `json:"team_id"`
-	Team         *string          `json:"team"`
-	EffortDays   *float64         `json:"effort_days"`
-	From         *string          `json:"from"`
-	To           *string          `json:"to"`
-	CanEstimate  bool             `json:"can_estimate"`
-	Transitions  []todoTransition `json:"transitions"`
-	// Capacità del team nelle settimane dell'impatto (o nelle prossime quattro, senza date).
-	CapacityDays *float64 `json:"capacity_days"`
-	LoadDays     *float64 `json:"load_days"`
-	FreeDays     *float64 `json:"free_days"`
-	Weeks        int      `json:"weeks"`
-}
-
-type todoWeek struct {
-	// submit | approve | correction (settimana approvata di cui la persona chiede la correzione:
-	// si riapre o si lascia chiusa, come in /time; non è una settimana da approvare).
-	Kind    string `json:"kind"`
-	Reason  string `json:"reason,omitempty"` // solo per correction: il motivo della richiesta
-	Week    string `json:"week"`
-	Minutes int    `json:"minutes"`
-	// Solo per approve: chi ha inviato la settimana.
-	MemberID string `json:"member_id,omitempty"`
-	Member   string `json:"member,omitempty"`
-	// Solo per approve: minuti per giorno (lunedì…domenica), per il dettaglio in linea.
-	Days []int `json:"days,omitempty"`
-}
-
-type todoReport struct {
-	ID    string `json:"id"`
-	Key   string `json:"key"`
-	Title string `json:"title"`
-	Due   string `json:"due"`
-	Late  bool   `json:"late"`
-	Draft bool   `json:"draft"`
-}
-
-type todoMeeting struct {
-	At    time.Time `json:"at"`
-	Body  string    `json:"body"`
-	Title string    `json:"title"`
 }
 
 type todoCounts struct {
@@ -394,7 +282,7 @@ func (s *Server) collectTodo(r *http.Request, p *auth.Principal, tx pgx.Tx, full
 		return nil, err
 	}
 	out.Counts.Time = len(weeks)
-	reps, err := dueReports(ctx, tx, p.MemberID)
+	reps, err := todo.DueReports(ctx, tx, p.MemberID)
 	if err != nil {
 		return nil, err
 	}
@@ -444,7 +332,7 @@ func (s *Server) collectTodo(r *http.Request, p *auth.Principal, tx pgx.Tx, full
 	c.Total = c.Decisions + c.Reviews + c.Verifications + c.Impacts + c.Time + c.Reports + c.Mentions + c.ConfigChanges +
 		c.Requests + c.Projects + c.Tests + c.Security + c.Deadlines + c.Audit + c.Checks + c.Readings + c.Conditions + c.Risks + c.Meetings + c.Agenda
 	if full {
-		if out.NextMeeting, err = nextMeeting(ctx, tx, p.MemberID); err != nil {
+		if out.NextMeeting, err = todo.NextMeeting(ctx, tx, p.MemberID); err != nil {
 			return nil, err
 		}
 		if out.Silenced, err = notify.Silenced(ctx, tx, p.MemberID); err != nil {
@@ -490,34 +378,8 @@ func (s *Server) decisionContext(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 	for i, it := range items {
 		stepIDs[i] = it.StepID
 	}
-	type meta struct {
-		subject, typ, body string
-		rules              []byte
-	}
-	metas := map[string]meta{}
-	rows, err := tx.Query(ctx, `select st.id::text, rq.subject, coalesce(t.key, ''), coalesce(b.name, ''),
-		coalesce((select v.rules from approval_policy_versions v where v.tenant_id = rq.tenant_id and v.policy_id = rq.policy_id and v.version = rq.policy_version),
-		         (select p.rules from approval_policies p where p.id = rq.policy_id))
-		from approval_steps st
-		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
-		left join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = rq.tenant_id and e.id = rq.element_id
-		left join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		left join governance_bodies b on b.tenant_id = st.tenant_id and b.id = st.approver_body_id
-		where st.id::text = any($1)`, stepIDs)
+	metas, err := todo.DecisionMetas(ctx, tx, stepIDs)
 	if err != nil {
-		return nil, err
-	}
-	for rows.Next() {
-		var id string
-		var m meta
-		if err := rows.Scan(&id, &m.subject, &m.typ, &m.body, &m.rules); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		metas[id] = m
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 
@@ -526,51 +388,8 @@ func (s *Server) decisionContext(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 	for i, it := range items {
 		elIDs[i] = it.ElementID
 	}
-	type gaps struct{ open, mandatory, reqs int }
-	gap := map[string]*gaps{}
-	g := func(id string) *gaps {
-		if gap[id] == nil {
-			gap[id] = &gaps{}
-		}
-		return gap[id]
-	}
-	rows, err = tx.Query(ctx, `select x.request_id::text, count(*), count(*) filter (where x.mandatory)
-		from ext_review x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		where x.request_id::text = any($1) and x.stage not in ('concluded', 'cancelled') and x.superseded_by is null
-		group by x.request_id`, elIDs)
+	gap, err := todo.DecisionGaps(ctx, tx, elIDs)
 	if err != nil {
-		return nil, err
-	}
-	for rows.Next() {
-		var id string
-		var a, b int
-		if err := rows.Scan(&id, &a, &b); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		g(id).open, g(id).mandatory = a, b
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	rows, err = tx.Query(ctx, `select x.request_id::text, count(*)
-		from ext_requirement x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		where x.request_id::text = any($1) and x.stage = 'proposed' group by x.request_id`, elIDs)
-	if err != nil {
-		return nil, err
-	}
-	for rows.Next() {
-		var id string
-		var n int
-		if err := rows.Scan(&id, &n); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		g(id).reqs = n
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 
@@ -578,7 +397,7 @@ func (s *Server) decisionContext(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 	var rk *portfolio.Ranking
 	byID := map[string]*portfolio.Item{}
 	for _, it := range items {
-		if metas[it.StepID].typ == "business_request" {
+		if metas[it.StepID].Type == "business_request" {
 			if rk, err = s.rankingScoped(r, p, tx, nil); err != nil {
 				rk = nil // senza i permessi sulla graduatoria la riga resta senza posizione
 			}
@@ -592,15 +411,15 @@ func (s *Server) decisionContext(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 	}
 	for _, it := range items {
 		m := metas[it.StepID]
-		d := todoDecision{InboxItem: it, Subject: m.subject, Type: m.typ, Body: m.body, IsRequest: m.typ == "business_request"}
-		if m.subject == "stage_gate" && len(m.rules) > 0 {
+		d := todoDecision{InboxItem: it, Subject: m.Subject, Type: m.Type, Body: m.Body, IsRequest: m.Type == "business_request"}
+		if m.Subject == "stage_gate" && len(m.Rules) > 0 {
 			var pol approval.Policy
-			if json.Unmarshal(m.rules, &pol) == nil {
+			if json.Unmarshal(m.Rules, &pol) == nil {
 				d.ToApprove, d.ToReject, d.ToDefer = pol.Outcomes.Approve, pol.Outcomes.Reject, pol.Outcomes.Defer
 			}
 		}
 		if gp := gap[it.ElementID]; gp != nil {
-			d.ReviewsOpen, d.ReviewsMandatoryOpen, d.RequirementsToAccept = gp.open, gp.mandatory, gp.reqs
+			d.ReviewsOpen, d.ReviewsMandatoryOpen, d.RequirementsToAccept = gp.Open, gp.Mandatory, gp.Requirements
 		}
 		if ri := byID[it.ElementID]; ri != nil && rk != nil {
 			pos := ri.Position
@@ -617,14 +436,8 @@ func (s *Server) decisionContext(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 		}
 	}
 	if len(reqIDs) > 0 {
-		sums := map[string]string{}
-		rows, err := tx.Query(r.Context(), `select id::text, left(btrim(regexp_replace(body_text, '\s+', ' ', 'g')), 240)
-			from elements where id = any($1::uuid[]) and body_text <> ''`, reqIDs)
+		sums, err := todo.RequestSummaries(ctx, tx, reqIDs)
 		if err != nil {
-			return nil, err
-		}
-		var id, sum string
-		if _, err := pgx.ForEachRow(rows, []any{&id, &sum}, func() error { sums[id] = sum; return nil }); err != nil {
 			return nil, err
 		}
 		for i := range out {
@@ -639,25 +452,8 @@ func (s *Server) decisionContext(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 		}
 	}
 	if len(crs) > 0 {
-		// L'approvazione è aperta sul progetto: la change request è quella in attesa di quel progetto.
-		rows, err := tx.Query(r.Context(), `select project_id::text, reason, to_char(proposed_end, 'YYYY-MM-DD'), to_char(current_target, 'YYYY-MM-DD'),
-			proposed_budget_cents, current_budget_cents from ext_change_request
-			where status = 'pending' and (project_id = any($1::uuid[]) or element_id = any($1::uuid[]))`, crs)
+		changes, err := todo.PendingChanges(ctx, tx, crs)
 		if err != nil {
-			return nil, err
-		}
-		changes := map[string]*todoChange{}
-		for rows.Next() {
-			var id string
-			c := &todoChange{}
-			if err := rows.Scan(&id, &c.Reason, &c.ProposedEnd, &c.CurrentTarget, &c.ProposedBudgetCents, &c.CurrentBudgetCents); err != nil {
-				rows.Close()
-				return nil, err
-			}
-			changes[id] = c
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
 			return nil, err
 		}
 		for i := range out {
@@ -666,211 +462,13 @@ func (s *Server) decisionContext(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 			}
 		}
 	}
-	if err := todoDecisionContext(r.Context(), tx, out); err != nil {
+	if err := todo.FillDecisionContext(ctx, tx, out); err != nil {
 		return nil, err
 	}
-	if err := s.todoVulnExceptions(r.Context(), tx, out); err != nil {
+	if err := todo.FillVulnExceptions(ctx, tx, out); err != nil {
 		return nil, err
 	}
 	return out, nil
-}
-
-// todoVulnExceptions aggiunge alle decisioni sulle eccezioni per vulnerabilità i dati su cui si
-// decide: senza, chi approva vede solo il nome dell'applicazione.
-func (s *Server) todoVulnExceptions(ctx context.Context, tx pgx.Tx, out []todoDecision) error {
-	var steps []string
-	for _, d := range out {
-		if d.ApprovalSubject == approval.AreaVuln {
-			steps = append(steps, d.StepID)
-		}
-	}
-	if len(steps) == 0 {
-		return nil
-	}
-	rows, err := tx.Query(ctx, `select st.id::text, x.id::text, x.number, x.reason, x.compensating, to_char(x.until, 'YYYY-MM-DD'), coalesce(m.display_name, ''),
-			(select count(*) from findings f where f.tenant_id = x.tenant_id and f.exception_id = x.id)::int
-		from approval_steps st
-		join vuln_exceptions x on x.tenant_id = st.tenant_id and x.approval_request_id = st.request_id
-		left join members m on m.tenant_id = x.tenant_id and m.id = x.requested_by
-		where st.id = any($1::uuid[])`, steps)
-	if err != nil {
-		return err
-	}
-	byStep, byExc := map[string]*todoVulnException{}, map[string]*todoVulnException{}
-	var excIDs []string
-	for rows.Next() {
-		var step, id string
-		var number int
-		e := &todoVulnException{Findings: []todoExcFinding{}}
-		if err := rows.Scan(&step, &id, &number, &e.Reason, &e.Compensating, &e.Until, &e.RequestedBy, &e.Total); err != nil {
-			rows.Close()
-			return err
-		}
-		e.Code = "EV-" + strconv.Itoa(number)
-		byStep[step], byExc[id] = e, e
-		excIDs = append(excIDs, id)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	if len(excIDs) > 0 {
-		// Le più gravi prima, al massimo otto per eccezione: il totale dice se ce ne sono altre.
-		frows, err := tx.Query(ctx, `select exc, id, cve, pkg, severity from (
-				select f.exception_id::text as exc, f.id::text as id, coalesce(f.cve, '') as cve, coalesce(f.package, '') as pkg, f.severity,
-				       row_number() over (partition by f.exception_id order by case f.severity when 'critical' then 4 when 'high' then 3 when 'medium' then 2 else 1 end desc, f.cve, f.id) as n
-				from findings f where f.exception_id = any($1::uuid[])) t
-			where n <= 8 order by exc, n`, excIDs)
-		if err != nil {
-			return err
-		}
-		for frows.Next() {
-			var exc string
-			var f todoExcFinding
-			if err := frows.Scan(&exc, &f.ID, &f.CVE, &f.Package, &f.Severity); err != nil {
-				frows.Close()
-				return err
-			}
-			if e := byExc[exc]; e != nil {
-				e.Findings = append(e.Findings, f)
-			}
-		}
-		frows.Close()
-		if err := frows.Err(); err != nil {
-			return err
-		}
-	}
-	for i := range out {
-		out[i].VulnException = byStep[out[i].StepID]
-	}
-	return nil
-}
-
-// todoContext: che cosa si decide in un override del gate o in una deroga a un requisito. Prima la
-// decisione rapida in «Da fare» mostrava il solo titolo.
-type todoContext struct {
-	RequestedBy  string `json:"requested_by,omitempty"`
-	Application  string `json:"application,omitempty"`
-	Environment  string `json:"environment,omitempty"`
-	Version      string `json:"version,omitempty"`
-	Hours        int    `json:"hours,omitempty"`
-	Requirement  string `json:"requirement,omitempty"`
-	Reason       string `json:"reason,omitempty"`
-	Compensating string `json:"compensating,omitempty"`
-	Until        string `json:"until,omitempty"`
-	// Cancello di fase: la fase, quella che segue e i documenti che il piano chiede in questa.
-	Phase     string            `json:"phase,omitempty"`
-	NextPhase string            `json:"next_phase,omitempty"`
-	Documents []todoContextDocs `json:"documents,omitempty"`
-}
-
-type todoContextDocs struct {
-	Title    string `json:"title"`
-	Approved bool   `json:"approved"`
-}
-
-// todoDecisionContext riempie Context: chi ha chiesto per ogni decisione, e i dati di override e deroghe.
-func todoDecisionContext(ctx context.Context, tx pgx.Tx, out []todoDecision) error {
-	if len(out) == 0 {
-		return nil
-	}
-	ids := make([]string, 0, len(out))
-	for _, d := range out {
-		ids = append(ids, d.StepID)
-	}
-	byStep := map[string]*todoContext{}
-	get := func(id string) *todoContext {
-		if byStep[id] == nil {
-			byStep[id] = &todoContext{}
-		}
-		return byStep[id]
-	}
-	rows, err := tx.Query(ctx, `select st.id::text, coalesce(m.display_name, '') from approval_steps st
-		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
-		left join members m on m.tenant_id = rq.tenant_id and m.id = rq.requested_by
-		where st.id::text = any($1)`, ids)
-	if err != nil {
-		return err
-	}
-	var id, by string
-	if _, err := pgx.ForEachRow(rows, []any{&id, &by}, func() error {
-		if by != "" {
-			get(id).RequestedBy = by
-		}
-		return nil
-	}); err != nil {
-		return err
-	}
-	rows, err = tx.Query(ctx, `select st.id::text, coalesce(app.title, ''), o.environment, coalesce(o.version, ''), o.reason, o.hours
-		from approval_steps st join gate_overrides o on o.tenant_id = st.tenant_id and o.approval_request_id = st.request_id
-		left join elements app on app.tenant_id = o.tenant_id and app.id = o.application_element_id
-		where st.id::text = any($1)`, ids)
-	if err != nil {
-		return err
-	}
-	var app, env, ver, reason string
-	var hours int
-	if _, err := pgx.ForEachRow(rows, []any{&id, &app, &env, &ver, &reason, &hours}, func() error {
-		c := get(id)
-		c.Application, c.Environment, c.Version, c.Reason, c.Hours = app, env, ver, reason, hours
-		return nil
-	}); err != nil {
-		return err
-	}
-	rows, err = tx.Query(ctx, `select st.id::text, coalesce(rq.title, ''), x.reason, x.compensating, to_char(x.expires_on, 'YYYY-MM-DD')
-		from approval_steps st join ext_exception x on x.tenant_id = st.tenant_id and x.approval_request_id = st.request_id
-		left join elements rq on rq.tenant_id = x.tenant_id and rq.id = x.requirement_id
-		where st.id::text = any($1)`, ids)
-	if err != nil {
-		return err
-	}
-	var reqTitle, comp, until string
-	if _, err := pgx.ForEachRow(rows, []any{&id, &reqTitle, &reason, &comp, &until}, func() error {
-		c := get(id)
-		c.Requirement, c.Reason, c.Compensating, c.Until = reqTitle, reason, comp, until
-		return nil
-	}); err != nil {
-		return err
-	}
-	// Un trasferimento tra due aree non ha una scheda da aprire: il motivo si legge qui.
-	rows, err = tx.Query(ctx, `select st.id::text, t.reason from approval_steps st
-		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.element_id is null
-		join allocation_transfers t on t.tenant_id = rq.tenant_id and t.approval_request_id = rq.id
-		where st.id::text = any($1)`, ids)
-	if err != nil {
-		return err
-	}
-	if _, err := pgx.ForEachRow(rows, []any{&id, &reason}, func() error {
-		get(id).Reason = reason
-		return nil
-	}); err != nil {
-		return err
-	}
-	rows, err = tx.Query(ctx, `select st.id::text, ph.name, coalesce((select nx.name from plan_phases nx where nx.project_id = ph.project_id and nx.ordinal > ph.ordinal order by nx.ordinal limit 1), ''),
-			coalesce(de.title, ''), coalesce(d.status = 'accepted', false)
-		from approval_steps st join plan_phases ph on ph.tenant_id = st.tenant_id and ph.gate_request_id = st.request_id
-		left join ext_deliverable d on d.tenant_id = ph.tenant_id and d.plan_phase_id = ph.id and d.internal and d.status <> 'cancelled'
-		left join elements de on de.tenant_id = d.tenant_id and de.id = d.element_id and de.deleted_at is null
-		where st.id::text = any($1) order by de.number`, ids)
-	if err != nil {
-		return err
-	}
-	var phase, next, doc string
-	var done bool
-	if _, err := pgx.ForEachRow(rows, []any{&id, &phase, &next, &doc, &done}, func() error {
-		c := get(id)
-		c.Phase, c.NextPhase = phase, next
-		if doc != "" {
-			c.Documents = append(c.Documents, todoContextDocs{Title: doc, Approved: done})
-		}
-		return nil
-	}); err != nil {
-		return err
-	}
-	for i := range out {
-		out[i].Context = byStep[out[i].StepID]
-	}
-	return nil
 }
 
 // ---------------------------------------------------------------------
@@ -882,49 +480,11 @@ func todoDecisionContext(ctx context.Context, tx pgx.Tx, out []todoDecision) err
 // teamImpacts: gli impatti di cui l'attore è referente del team (sull'impatto, del team o membro del team)
 // e che aspettano una stima o una decisione del team. Con full anche passaggi disponibili e capacità.
 func (s *Server) teamImpacts(ctx context.Context, tx pgx.Tx, actor engine.Actor, full bool) ([]todoImpact, error) {
-	// Se il membro non ha impatti, evitiamo di pianificare i join sul catalogo e
-	// sulle richieste. La verifica riguarda sia i referenti che i gruppi e i team.
-	const impactRoles = `from delivery_impacts x
-        left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
-        where (exists (select 1 from stakeholders sh join stakeholder_roles ro on ro.tenant_id = sh.tenant_id and ro.id = sh.role_id
-		               where sh.element_id = x.element_id and sh.tenant_id=x.tenant_id and ro.key in ('team_lead', 'technical_analyst')
-		                 and (sh.member_id = $1 or sh.group_id in (select member_groups($1))))
-		       or t.lead_id = $1
-		       or exists (select 1 from team_members tm where tm.tenant_id = t.tenant_id and tm.team_id = t.id and tm.member_id = $1))`
-	var involved bool
-	if err := tx.QueryRow(ctx, `select exists(select 1 `+impactRoles+`)`, actor.MemberID).Scan(&involved); err != nil || !involved {
+	involved, err := todo.MemberHasImpacts(ctx, tx, actor.MemberID)
+	if err != nil || !involved {
 		return []todoImpact{}, err
 	}
-	rows, err := tx.Query(ctx, `with mine as materialized (
-        select x.tenant_id,x.element_id,x.application_id,x.request_id,x.change_kind,x.team_id,x.estimate_effort_days,t.name team_name `+impactRoles+`
-    )
-    select e.id::text, e.ref, e.title, coalesce(o.name, ''), r.ref, r.title, ap.title,
-		       x.change_kind, x.team_id::text, x.team_name, x.estimate_effort_days::float8,
-		       to_char(e.start_at, 'YYYY-MM-DD'), to_char(e.due_at, 'YYYY-MM-DD')
-		from mine x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		join elements r on r.tenant_id = x.tenant_id and r.id = x.request_id and r.deleted_at is null and (r.confidential_root_id is null or conf_viewer_ok(r.confidential_root_id))
-		join spaces rs on rs.tenant_id = r.tenant_id and rs.id = r.space_id
-		join options ro on ro.tenant_id = r.tenant_id and ro.id = r.state_id
-		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
-
-		where o.name = any($2)
-		  -- N14: la valutazione d'impatto di una richiesta conclusa o respinta non è più una cosa da fare.
-		  and r.resolved_at is null and ro.category not in ('done', 'cancelled')
-		order by e.due_at nulls last, e.created_at
-		limit 100`, actor.MemberID, preAcceptance)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (todoImpact, error) {
-		var i todoImpact
-		err := r.Scan(&i.ID, &i.Key, &i.Title, &i.State, &i.RequestKey, &i.RequestTitle, &i.Application, &i.ChangeKind, &i.TeamID, &i.Team,
-			&i.EffortDays, &i.From, &i.To)
-		i.Transitions = []todoTransition{}
-		return i, err
-	})
+	out, err := todo.TeamImpactRows(ctx, tx, actor.MemberID, preAcceptance)
 	if err != nil || !full || len(out) == 0 {
 		return out, err
 	}
@@ -1035,24 +595,11 @@ func (s *Server) timeWeeks(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 	if st.RequireApproval && actor.MemberID != "" {
 		now := time.Now()
 		monday := now.AddDate(0, 0, -((int(now.Weekday()) + 6) % 7)).Format(time.DateOnly)
-		rows, err := tx.Query(ctx, `
-			select to_char(date_trunc('week', l.work_date), 'YYYY-MM-DD') as wk, sum(l.minutes)::int
-			from work_logs l
-			where l.member_id = $1 and l.work_date >= $2::date - 42 and l.work_date < $2::date + 7
-			group by wk
-			having not exists (select 1 from timesheets t where t.member_id = $1 and to_char(t.week_start, 'YYYY-MM-DD') = to_char(date_trunc('week', min(l.work_date)), 'YYYY-MM-DD')
-			                   and t.status in ('submitted', 'approved'))
-			   and sum(l.minutes) > 0
-			order by wk`, actor.MemberID, monday)
+		weeks, err := todo.UnsubmittedWeeks(ctx, tx, actor.MemberID, monday)
 		if err != nil {
 			return nil, err
 		}
-		for rows.Next() {
-			var w todoWeek
-			if err := rows.Scan(&w.Week, &w.Minutes); err != nil {
-				rows.Close()
-				return nil, err
-			}
+		for _, w := range weeks {
 			// La settimana in corso si invia dal venerdì.
 			if w.Week == monday && now.Weekday() != time.Friday && now.Weekday() != time.Saturday && now.Weekday() != time.Sunday {
 				continue
@@ -1060,34 +607,14 @@ func (s *Server) timeWeeks(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 			w.Kind = "submit"
 			out = append(out, w)
 		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return nil, err
-		}
 	}
 	pend, err := s.work.PendingWeeks(ctx, tx, actor)
 	if err != nil {
 		return nil, err
 	}
 	for _, pw := range pend {
-		days := make([]int, 7)
-		rows, err := tx.Query(ctx, `select work_date - $2::date, sum(minutes)::int from work_logs
-			where member_id = $1::uuid and work_date >= $2::date and work_date < $2::date + 7 group by 1`, pw.MemberID, pw.Week)
+		days, err := todo.WeekDayMinutes(ctx, tx, pw.MemberID, pw.Week)
 		if err != nil {
-			return nil, err
-		}
-		for rows.Next() {
-			var d, m int
-			if err := rows.Scan(&d, &m); err != nil {
-				rows.Close()
-				return nil, err
-			}
-			if d >= 0 && d < 7 {
-				days[d] = m
-			}
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
 			return nil, err
 		}
 		w := todoWeek{Kind: "approve", Week: pw.Week, Minutes: pw.Minutes, MemberID: pw.MemberID, Member: pw.Member, Days: days}
@@ -1097,44 +624,6 @@ func (s *Server) timeWeeks(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 		out = append(out, w)
 	}
 	return out, nil
-}
-
-// dueReports: gli status report da scrivere (scadenza vicina o passata) sulle richieste di cui l'attore è
-// project manager o, in mancanza, demand manager (gli stessi destinatari dei promemoria).
-func dueReports(ctx context.Context, tx pgx.Tx, memberID string) ([]todoReport, error) {
-	out := []todoReport{}
-	st, err := report.GetSettings(ctx, tx)
-	if err != nil || len(st.Phases) == 0 || st.Frequency == "off" {
-		return out, err
-	}
-	today := time.Now().UTC().Format(time.DateOnly)
-	rows, err := tx.Query(ctx, `
-		select e.id::text, e.ref, e.title, to_char(sc.next_due, 'YYYY-MM-DD'),
-		       exists (select 1 from status_reports sr where sr.element_id = e.id and sr.status = 'draft')
-		from status_report_schedules sc
-		join elements e on e.tenant_id = sc.tenant_id and e.id = sc.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.resolved_at is null
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where o.name = any($1) and sc.next_due is not null and coalesce(sc.frequency, $2) <> 'off'
-		  and sc.next_due - $3::int <= $4::date
-		  and exists (select 1 from stakeholders sh join stakeholder_roles ro on ro.tenant_id = sh.tenant_id and ro.id = sh.role_id
-		              where sh.element_id = e.id and ro.key in ('project_manager', 'demand_manager')
-		                and (sh.member_id = $5 or sh.group_id in (select member_groups($5))))
-		order by sc.next_due limit 100`, st.Phases, st.Frequency, st.ReminderDays, today, memberID)
-	if err != nil {
-		return nil, err
-	}
-	for rows.Next() {
-		var x todoReport
-		if err := rows.Scan(&x.ID, &x.Key, &x.Title, &x.Due, &x.Draft); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		x.Late = x.Due < today
-		out = append(out, x)
-	}
-	rows.Close()
-	return out, rows.Err()
 }
 
 // ---------------------------------------------------------------------
@@ -1160,29 +649,6 @@ func unreadMentions(ctx context.Context, tx pgx.Tx, memberID string) ([]notify.I
 		cursor = pg.Next
 	}
 	return out, nil
-}
-
-// nextMeeting: la prima seduta in programma degli organi di cui l'attore fa parte; se non è di nessun
-// organo, la prima del tenant.
-func nextMeeting(ctx context.Context, tx pgx.Tx, memberID string) (*todoMeeting, error) {
-	for _, mine := range []bool{true, false} {
-		var m todoMeeting
-		err := tx.QueryRow(ctx, `select m.scheduled_at, b.name, m.title
-			from meetings m join governance_bodies b on b.tenant_id = m.tenant_id and b.id = m.body_id and not b.archived
-			where m.status in ('planned', 'convened') and m.scheduled_at >= now()
-			  and (not $2 or m.body_id in (
-			        select bm.body_id from governance_body_members bm where bm.member_id = $1
-			        union select bg.body_id from governance_body_groups bg where bg.group_id in (select member_groups($1))
-			        union select b2.id from governance_bodies b2 where b2.chair_id = $1 or b2.secretary_id = $1))
-			order by m.scheduled_at limit 1`, memberID, mine).Scan(&m.At, &m.Body, &m.Title)
-		if err == nil {
-			return &m, nil
-		}
-		if err != pgx.ErrNoRows {
-			return nil, err
-		}
-	}
-	return nil, nil
 }
 
 func (s *Server) listSilenced(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
