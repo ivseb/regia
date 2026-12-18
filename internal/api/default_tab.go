@@ -231,8 +231,7 @@ func (s *Server) buildRequestSummary(r *http.Request, p *auth.Principal, tx pgx.
 
 	// Giorni nella fase: dall'ultimo passaggio di fase.
 	since := el.CreatedAt
-	var last *time.Time
-	if err := tx.QueryRow(ctx, `select max(created_at) from activities where element_id = $1 and kind = 'state'`, el.ID).Scan(&last); err == nil && last != nil {
+	if last, err := engine.LastStateChange(ctx, tx, el.ID); err == nil && last != nil {
 		since = *last
 	}
 	days := int(time.Since(since).Hours() / 24)
@@ -472,10 +471,7 @@ func namesPhase(message, phase string) bool {
 	return phase != "" && strings.Contains(strings.ToLower(message), "«"+strings.ToLower(phase)+"»")
 }
 
-type reqApp struct {
-	ID  string
-	Key string
-}
+type reqApp = architecture.AppRef
 
 func appIDs(a []reqApp) []string {
 	ids := make([]string, len(a))
@@ -487,21 +483,7 @@ func appIDs(a []reqApp) []string {
 
 // requestApps: le applicazioni degli impatti della richiesta (quelle che l'attore può leggere).
 func (s *Server) requestApps(ctx context.Context, tx pgx.Tx, requestID string) ([]reqApp, error) {
-	rows, err := tx.Query(ctx, `select distinct a.id::text, a.ref
-		from scope_impacts x
-		join elements ie on ie.tenant_id = x.tenant_id and ie.id = x.element_id and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id))
-		left join options io on io.tenant_id = ie.tenant_id and io.id = ie.state_id
-		join elements a on a.tenant_id = x.tenant_id and a.id = x.application_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id))
-		join spaces sp on sp.tenant_id = a.tenant_id and sp.id = a.space_id
-		where x.request_id = $1 and coalesce(io.category, '') <> 'cancelled'
-		order by 2 limit 12`, requestID)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (reqApp, error) {
-		var a reqApp
-		return a, r.Scan(&a.ID, &a.Key)
-	})
+	return architecture.ApplicationsImpactedBy(ctx, tx, requestID)
 }
 
 // risksLinked: i rischi legati agli elementi indicati (con fascia del residuo), da una lettura sola del registro.
@@ -647,16 +629,7 @@ type a360Deps struct {
 	Dependents   []a360Node `json:"dependents"`
 }
 
-type a360Impact struct {
-	Key             string `json:"key"`
-	Title           string `json:"title"`
-	State           string `json:"state"`
-	StateCategory   string `json:"state_category"`
-	RequestKey      string `json:"request_key"`
-	RequestTitle    string `json:"request_title"`
-	RequestState    string `json:"request_state"`
-	RequestCategory string `json:"request_category"`
-}
+type a360Impact = architecture.AppImpact
 
 type a360Vuln struct {
 	ID       string     `json:"id"`
@@ -746,16 +719,7 @@ type a360Compliance struct {
 	Invalid    int             `json:"controls_invalid"`
 }
 
-type a360Incident struct {
-	Key           string    `json:"key"`
-	Title         string    `json:"title"`
-	State         string    `json:"state"`
-	StateCategory string    `json:"state_category"`
-	DetectedAt    time.Time `json:"detected_at"`
-	Major         bool      `json:"major"`
-	// NoAccess: si vede in breve, ma chi guarda non può aprirlo (lettura per modulo).
-	NoAccess bool `json:"no_access,omitempty"`
-}
+type a360Incident = risk.ApplicationIncident
 
 type a360Doc struct {
 	Key        string `json:"key"`
@@ -823,8 +787,8 @@ func (s *Server) buildApplication360(ctx context.Context, p *auth.Principal, act
 	out := &a360Out{Key: el.Key, ID: el.ID, Owners: []a360Owner{}, Actions: []SummaryAction{}, Requests: []a360Impact{}, Risks: []sumRisk{},
 		Incidents: []a360Incident{}, Documents: []a360Doc{}}
 	// Riunita in un'altra applicazione: i suoi servizi sono là, e anche ciò che c'è da fare su di loro.
-	var joined bool
-	if err := tx.QueryRow(ctx, "select coalesce((select joined_into is not null from ext_application where element_id = $1), false)", el.ID).Scan(&joined); err != nil {
+	joined, err := architecture.IsJoined(ctx, tx, el.ID)
+	if err != nil {
 		return nil, err
 	}
 	add := func(a SummaryAction) {
@@ -843,8 +807,7 @@ func (s *Server) buildApplication360(ctx context.Context, p *auth.Principal, act
 	if app, err := s.arch.Application(ctx, tx, el.ID); err == nil && app != nil {
 		out.Team = app.Team
 		if app.TeamID != nil {
-			var lead *string
-			if err := tx.QueryRow(ctx, `select m.display_name from teams t left join members m on m.tenant_id = t.tenant_id and m.id = t.lead_id where t.id = $1`, *app.TeamID).Scan(&lead); err == nil {
+			if lead, err := architecture.TeamLeadName(ctx, tx, *app.TeamID); err == nil {
 				out.TeamLead = lead
 			}
 		}
@@ -879,46 +842,19 @@ func (s *Server) buildApplication360(ctx context.Context, p *auth.Principal, act
 	}
 
 	// Richieste e impatti aperti sull'applicazione.
-	rows, err := tx.Query(ctx, `select ie.id::text, ie.ref, ie.title, coalesce(io.name, ''), coalesce(io.category, ''),
-		rq.ref, rq.title, coalesce(ro.name, ''), coalesce(ro.category, '')
-		from scope_impacts x
-		join elements ie on ie.tenant_id = x.tenant_id and ie.id = x.element_id and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id)) and not ie.is_draft
-		join spaces isp on isp.tenant_id = ie.tenant_id and isp.id = ie.space_id
-		left join options io on io.tenant_id = ie.tenant_id and io.id = ie.state_id
-		join elements rq on rq.tenant_id = x.tenant_id and rq.id = x.request_id and rq.deleted_at is null and (rq.confidential_root_id is null or conf_viewer_ok(rq.confidential_root_id))
-		join spaces rs on rs.tenant_id = rq.tenant_id and rs.id = rq.space_id
-		left join options ro on ro.tenant_id = rq.tenant_id and ro.id = rq.state_id
-		where x.application_id = $1 and coalesce(io.category, '') not in ('done', 'cancelled') and coalesce(ro.category, '') not in ('done', 'cancelled')
-		order by ie.created_at desc limit 40`, el.ID)
+	imps, err := architecture.OpenImpactsOfApplication(ctx, tx, el.ID)
 	if err != nil {
 		return nil, err
 	}
-	type impRow struct {
-		id string
-		x  a360Impact
-	}
-	var imps []impRow
-	for rows.Next() {
-		var ir impRow
-		if err := rows.Scan(&ir.id, &ir.x.Key, &ir.x.Title, &ir.x.State, &ir.x.StateCategory, &ir.x.RequestKey, &ir.x.RequestTitle, &ir.x.RequestState, &ir.x.RequestCategory); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		imps = append(imps, ir)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
 	for _, ir := range imps {
-		if ok, err := s.eng.CanRead(ctx, tx, actor, ir.id); err != nil {
+		if ok, err := s.eng.CanRead(ctx, tx, actor, ir.ID); err != nil {
 			return nil, err
 		} else if !ok {
 			continue
 		}
 		out.RequestsOpen++
 		if len(out.Requests) < 5 {
-			out.Requests = append(out.Requests, ir.x)
+			out.Requests = append(out.Requests, ir.Impact)
 		}
 	}
 
@@ -947,8 +883,8 @@ func (s *Server) buildApplication360(ctx context.Context, p *auth.Principal, act
 			}
 			// Il software di terze parti non si corregge da noi: il numero delle critiche è rumore
 			// (la scheda dell'applicazione dice cosa fare); conta solo ciò che è usato in attacchi nel mondo.
-			var origin string
-			if err := tx.QueryRow(ctx, "select coalesce((select origin from ext_application where element_id = $1), 'internal')", el.ID).Scan(&origin); err != nil {
+			origin, err := architecture.ApplicationOrigin(ctx, tx, el.ID)
+			if err != nil {
 				return nil, err
 			}
 			switch {
@@ -1136,50 +1072,26 @@ func (s *Server) buildApplication360(ctx context.Context, p *auth.Principal, act
 					}
 				}
 			}
-			irows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title, coalesce(o.name, ''), coalesce(o.category, ''), x.detected_at, x.is_major
-				from relations r
-				join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
-				join ext_incident x on x.tenant_id = r.tenant_id and x.element_id = r.source_id
-				join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-				join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-				left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-				where r.target_id = $1 order by x.detected_at desc limit 40`, el.ID, risk.RelImpacts)
+			incs, err := risk.IncidentsOnApplication(ctx, tx, el.ID)
 			if err != nil {
 				return nil, err
 			}
-			type incRow struct {
-				id string
-				x  a360Incident
-			}
-			var incs []incRow
-			for irows.Next() {
-				var ir incRow
-				if err := irows.Scan(&ir.id, &ir.x.Key, &ir.x.Title, &ir.x.State, &ir.x.StateCategory, &ir.x.DetectedAt, &ir.x.Major); err != nil {
-					irows.Close()
-					return nil, err
-				}
-				incs = append(incs, ir)
-			}
-			irows.Close()
-			if err := irows.Err(); err != nil {
-				return nil, err
-			}
 			for _, ir := range incs {
-				if !isOpenCat(ir.x.StateCategory) {
+				if !isOpenCat(ir.Incident.StateCategory) {
 					continue
 				}
 				// Gli incidenti dell'applicazione si vedono in breve anche senza leggere gli incidenti.
-				if ok, err := s.eng.CanRead(ctx, tx, actor.Brief(), ir.id); err != nil {
+				if ok, err := s.eng.CanRead(ctx, tx, actor.Brief(), ir.ID); err != nil {
 					return nil, err
 				} else if !ok {
 					continue
 				}
 				out.IncidentsOpen++
 				if len(out.Incidents) < 4 {
-					if ir.x.NoAccess, err = s.briefOnly(ctx, tx, actor, risk.IncidentType, ir.id); err != nil {
+					if ir.Incident.NoAccess, err = s.briefOnly(ctx, tx, actor, risk.IncidentType, ir.ID); err != nil {
 						return nil, err
 					}
-					out.Incidents = append(out.Incidents, ir.x)
+					out.Incidents = append(out.Incidents, ir.Incident)
 				}
 			}
 			if out.IncidentsOpen > 0 {
