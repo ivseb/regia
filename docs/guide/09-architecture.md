@@ -185,7 +185,7 @@ Aggiungere IAM e PostgreSQL dal C4 ha aggiornato il catalogo comune. Per discute
 2. Scegli **Confronta** e cerca «Avvisi bonifici» in **Differenze rispetto al catalogo**. Le forme e le frecce arancioni restano nel disegno. Puoi mostrare la proposta al team senza cambiare la mappa.
 3. Per questa prova fermati al confronto. Se il team approva la modifica, controlla prima se l’applicazione esiste già. Usa **Associa all’esistente** oppure, con i permessi necessari, **Crea nel catalogo**. Per registrare una dipendenza collega entrambi gli estremi al catalogo, verifica il verso e conferma **Registra dipendenza**.
 
-![Confronto fra il catalogo e la proposta Avvisi bonifici](img/09-architettura-variante.it.jpg)
+![Confronto fra il catalogo e la proposta Avvisi bonifici](img/09-architecture-variant.it.jpg)
 
 Per ritrovare il disegno dal lavoro, salva la vista e in **Lavoro collegato** indica la chiave della richiesta, del progetto, del work package, del [documento](10-documents.md), del test o del change. Premi **Collega alla vista**. In **Storico della vista**, **Ripristina** crea una nuova versione del disegno. Catalogo e collegamenti al lavoro restano quelli correnti.
 

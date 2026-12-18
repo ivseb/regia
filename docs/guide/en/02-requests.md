@@ -90,7 +90,7 @@ Four people, four moments: Luca Neri asks, Sara Villa (demand manager) puts thin
 
 Here the customer initiates the transfer in the app. Sara switches back to **change** and clicks **Open impact**. Review dependencies before moving existing work out of the plan. Saving clears estimates and planned dates. Review any open [work packages](04-projects.md) with the project manager.
 
-![Verification only prompts Sara to describe the check on the mobile app](../img/02-richieste-perimetro.en.jpg)
+![Verification only prompts Sara to describe the check on the mobile app](../img/02-requests-scope.en.jpg)
 
 **Resolve a pending decision.** On the **To assess** row, select **Review impact**. On the impact page, choose **Update the analysis**. Specify the change, the check to perform or the reason for exclusion. Save and return to the request. In the demo workflow a pending decision blocks prioritisation. The missing estimates count covers delivery work only.
 

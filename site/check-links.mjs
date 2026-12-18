@@ -113,7 +113,7 @@ for (const [lang, dir] of Object.entries(guideDirs)) {
           !player.includes(`srclang="${lang}"`) || !player.includes(`src="${video}.vtt"`)) {
         errors.push(`${stem} verifica filmato, copertina e sottotitoli`);
       }
-      const extra = { "02-requests": "-perimetro", "09-architecture": "-variante" }[id];
+      const extra = { "02-requests": "-scope", "09-architecture": "-variant" }[id];
       for (const suffix of extra ? ["", extra] : [""]) {
         const image = `${id}${suffix}.${lang}.jpg`;
         if (!html.includes(`src="${BASE}${guideDirs.it}img/${image}"`)) errors.push(`${image} schermata mancante`);

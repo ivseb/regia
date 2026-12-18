@@ -395,7 +395,7 @@ film(F, async (s) => {
       const proposal = page.getByRole("button", { name: /Payment alerts|Avvisi bonifici/ });
       await proposal.evaluate((e) => e.scrollIntoView({ block: "center" }));
       await s.spot(proposal);
-      await s.photo("-variante");
+      await s.photo("-variant");
     },
   );
   await s.step(

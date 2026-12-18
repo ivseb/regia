@@ -94,7 +94,7 @@ Quattro persone, quattro momenti: Luca Neri chiede, Sara Villa (demand manager) 
 
 Qui l’ordine di bonifico parte dall’app. Sara torna su **modifica** e preme **Apri impatto**. Se rivedi un intervento già pianificato, controlla prima le dipendenze. Portarlo fuori piano cancella stime e date operative. Riesamina con il PM gli eventuali [work package](04-projects.md) già aperti.
 
-![Solo verifica richiede di descrivere il controllo sull’app mobile](img/02-richieste-perimetro.it.jpg)
+![Solo verifica richiede di descrivere il controllo sull’app mobile](img/02-requests-scope.it.jpg)
 
 **Come chiudere una decisione in sospeso.** Sulla riga **Da valutare** seleziona **Apri per decidere**. Nella scheda dell’impatto scegli **Aggiorna l'analisi**. Indica l’intervento, la verifica da fare o il motivo dell’esclusione. Salva e torna alla richiesta. Nel percorso della demo una decisione in sospeso blocca la prioritizzazione. Il conteggio delle stime mancanti riguarda solo gli interventi.
 

@@ -41,7 +41,7 @@ The people in the case:
 
 Before the requests comes the catalogue: what the company runs on. Voltaria loaded its fifteen applications from a CSV file, each with its owning team, its criticality and the kind of data it handles. Eight are flagged as critical functions. From here on, every request, release, incident and risk says *which* application it touches, and Regia knows whose it is.
 
-![Voltaria's application catalogue: code, team, criticality, data, stage](../img/voltaria/applicazioni.jpg)
+![Voltaria's application catalogue: code, team, criticality, data, stage](../img/voltaria/applications.jpg)
 
 More: [chapter 9, Architecture](09-architecture.md).
 
@@ -51,7 +51,7 @@ Silvia Caruso opens request **DEM-1 "Instalment payments at site checkout"** fro
 
 Marco De Luca, the demand manager, finds it in "To do". He takes it on, names the sponsor, asks the teams involved how much work it is (here E-commerce Web and Orders and integrations) and fills in the assessment. The request page always shows three things: **where it stands** on its path, **what has to happen now** and who does it, **what comes next**.
 
-![Request DEM-1: the stages, "What I do now", who is involved, the work that comes out of it](../img/voltaria/richiesta.jpg)
+![Request DEM-1: the stages, "What I do now", who is involved, the work that comes out of it](../img/voltaria/request.jpg)
 
 More: [chapter 2, From request to approval](02-requests.md).
 
@@ -61,7 +61,7 @@ Fifteen requests, 9.5 million in estimates, 6 million available. The **Portfolio
 
 The **cut line** marks how far the money goes. You move it by hand to try a scenario: what gets in if I postpone this one, what drops out if I add that one. This is the screen you prepare the committee discussion with.
 
-![The portfolio: available budget, ranking with score, estimate, deadline and running total, cut line](../img/voltaria/graduatoria.jpg)
+![The portfolio: available budget, ranking with score, estimate, deadline and running total, cut line](../img/voltaria/ranking.jpg)
 
 More: [chapter 3, Portfolio and budget](03-portfolio-budget.md).
 
@@ -85,7 +85,7 @@ The committee meets in Regia. The session of 4 December had six items on the age
 
 Attendance and quorum are recorded; the minutes are compiled from the decisions and, once approved, can no longer be changed.
 
-![The committee session: agenda with decisions, attendance and quorum, minutes](../img/voltaria/seduta.jpg)
+![The committee session: agenda with decisions, attendance and quorum, minutes](../img/voltaria/meeting.jpg)
 
 More: [chapter 3, Portfolio and budget](03-portfolio-budget.md) and [chapter 11, Administration](11-administration.md).
 
@@ -95,13 +95,13 @@ On approval, DEM-1 becomes project **PRJ-16** without anyone copying it over: de
 
 The project page holds progress and money together. Right now it says: progress 8%, 324 thousand euros spent out of 650 thousand. The proposed status is **amber**, and the reason is written out: budget 50% spent with 8% of the work done. This is the kind of signal that usually surfaces only at the end of the quarter.
 
-![Project PRJ-16: stage, proposed status with its reason, progress, next milestone, budget](../img/voltaria/progetto.jpg)
+![Project PRJ-16: stage, proposed status with its reason, progress, next milestone, budget](../img/voltaria/project.jpg)
 
 In the Voltaria case each of these teams has a change to deliver. In the [Analysis tab](02-requests.md) of a new request you can also identify checks that stay out of the plan.
 
 The plan is a Gantt chart with the phases (analysis, build, testing, release), the teams' work packages, the milestone "Instalments live in production" and the approved baseline under each bar, to see how far things have moved.
 
-![The plan of PRJ-16: phases, work packages, milestone and baseline](../img/voltaria/piano.jpg)
+![The plan of PRJ-16: phases, work packages, milestone and baseline](../img/voltaria/plan.jpg)
 
 More: [chapter 4, Projects](04-projects.md).
 
@@ -113,7 +113,7 @@ The E-commerce Web team lead accepts the work package and the epic appears on th
 
 Luca Marini logs his hours on the weekly timesheet, straight onto the stories he worked on. With the team's rate, those hours become the project's internal cost, next to the supplier invoices loaded by finance.
 
-![The weekly timesheet: hours per item and per day, total against capacity](../img/voltaria/ore.jpg)
+![The weekly timesheet: hours per item and per day, total against capacity](../img/voltaria/timesheet.jpg)
 
 More: [chapter 5, The teams' work](05-team-work.md).
 
@@ -121,7 +121,7 @@ More: [chapter 5, The teams' work](05-team-work.md).
 
 Marta Benedetti, QA, writes case **TC-1 "The customer chooses Pay in instalments and gets the approved outcome"** and opens the test cycle for version 2.14.0 of the site, linked to the change number. At the third step the finance company's outcome is not read: the step fails, and from there bug **WEB-10** is born, already described and already on the team board.
 
-![The test cycle: planned cases, result, bugs found](../img/voltaria/collaudo.jpg)
+![The test cycle: planned cases, result, bugs found](../img/voltaria/acceptance.jpg)
 
 Irene Palumbo plans release **E-commerce site 2.14.0** to production for 15 December: it holds the items going out, the release notes write themselves, and the certification gathers tests and bugs. Whoever approves the change sees that there is a failed case and an open bug, before and not after.
 
@@ -137,7 +137,7 @@ On 27 November at 9:12, 38% of card payments fail: 4,200 orders not completed in
 
 Regia does the surrounding work that gets forgotten in those moments: it classifies the incident with the organisation's criteria (customers affected, duration, economic impact), sees that the applications involved handle personal data and alerts the DPO, opens the notifications with their deadlines, and does not allow closing until the post-mortem is there.
 
-![Incident INC-1: stages, impact and criteria, alert to the DPO, linked application](../img/voltaria/incidente.jpg)
+![Incident INC-1: stages, impact and criteria, alert to the DPO, linked application](../img/voltaria/incident.jpg)
 
 ## 10. The security risk
 
@@ -145,7 +145,7 @@ A penetration test finds card numbers in clear text in the Payments service logs
 
 The risk is linked to the Payments application and to the PCI DSS project: whoever opens either one sees it.
 
-![Risk RIS-1: stages, inherent and residual assessment, treatment, plan, due date](../img/voltaria/rischio.jpg)
+![Risk RIS-1: stages, inherent and residual assessment, treatment, plan, due date](../img/voltaria/risk.jpg)
 
 More: [chapter 8, Risk, incidents and compliance](08-risks-compliance.md).
 
@@ -153,7 +153,7 @@ More: [chapter 8, Risk, incidents and compliance](08-risks-compliance.md).
 
 Every 2026 project has its page in the **Projects 2026** space: status, decisions, open points. Keys written in the text (PRJ-7, RIS-1) become links with title and status, and the item mentioned shows in turn the documents that talk about it. Pages written elsewhere are imported from a zip of Markdown files.
 
-![The project page in the Projects 2026 space, with links to the project and the risk](../img/voltaria/documento.jpg)
+![The project page in the Projects 2026 space, with links to the project and the risk](../img/voltaria/document.jpg)
 
 More: [chapter 10, Documents and knowledge](10-documents.md).
 

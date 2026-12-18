@@ -41,7 +41,7 @@ Le persone del caso:
 
 Prima delle richieste viene il catalogo: su che cosa lavora l'azienda. Voltaria ha caricato da un file CSV le sue quindici applicazioni, ognuna con il team che la possiede, la criticità e il tipo di dati che tratta. Otto sono segnate come funzioni critiche. Da qui in poi ogni richiesta, rilascio, incidente e rischio dice *quale* applicazione tocca, e Regia sa di chi è.
 
-![Il catalogo delle applicazioni di Voltaria: codice, team, criticità, dati, fase](img/voltaria/applicazioni.jpg)
+![Il catalogo delle applicazioni di Voltaria: codice, team, criticità, dati, fase](img/voltaria/applications.jpg)
 
 Approfondimento: [capitolo 9, Architettura](09-architecture.md).
 
@@ -51,7 +51,7 @@ Silvia Caruso apre dal portale la richiesta **DEM-1 «Pagamento a rate al checko
 
 Marco De Luca, demand manager, la trova in «Da fare». La prende in carico, indica lo sponsor, chiede ai team coinvolti quanto lavoro è (qui E-commerce Web e Ordini e integrazioni) e compila la valutazione. La pagina della richiesta mostra sempre tre cose: **a che punto è** nel percorso, **che cosa tocca fare adesso** e a chi, **che cosa succede dopo**.
 
-![La richiesta DEM-1: le fasi del percorso, «Cosa faccio adesso», chi è coinvolto, il lavoro che ne nasce](img/voltaria/richiesta.jpg)
+![La richiesta DEM-1: le fasi del percorso, «Cosa faccio adesso», chi è coinvolto, il lavoro che ne nasce](img/voltaria/request.jpg)
 
 Approfondimento: [capitolo 2, Dalla richiesta all'approvazione](02-requests.md).
 
@@ -61,7 +61,7 @@ Quindici richieste per 9,5 milioni di stime, 6 milioni disponibili. La pagina **
 
 La **linea di taglio** segna fin dove arrivano i soldi. Si sposta a mano per provare uno scenario: che cosa entra se rinvio questa, che cosa esce se aggiungo quella. È la schermata con cui si prepara la discussione in comitato.
 
-![Il portafoglio: budget disponibile, graduatoria con punteggio, stima, scadenza e cumulata, linea di taglio](img/voltaria/graduatoria.jpg)
+![Il portafoglio: budget disponibile, graduatoria con punteggio, stima, scadenza e cumulata, linea di taglio](img/voltaria/ranking.jpg)
 
 Approfondimento: [capitolo 3, Portafoglio e budget](03-portfolio-budget.md).
 
@@ -85,7 +85,7 @@ Il comitato si tiene in Regia. La seduta del 4 dicembre aveva sei punti all'ordi
 
 Presenze e quorum sono registrati; il verbale si compila dalle decisioni e, una volta approvato, non si modifica più.
 
-![La seduta del comitato: ordine del giorno con le decisioni, presenze e quorum, verbale](img/voltaria/seduta.jpg)
+![La seduta del comitato: ordine del giorno con le decisioni, presenze e quorum, verbale](img/voltaria/meeting.jpg)
 
 Approfondimento: [capitolo 3, Portafoglio e budget](03-portfolio-budget.md) e [capitolo 11, Amministrazione](11-administration.md).
 
@@ -95,13 +95,13 @@ Con l'approvazione, DEM-1 diventa il progetto **PRJ-16** senza che nessuno lo ri
 
 La scheda del progetto tiene insieme avanzamento e soldi. In questo momento dice: avanzamento 8%, speso 324 mila euro su 650 mila. Lo stato proposto è **giallo**, e la ragione è scritta: «Budget speso al 50% con lavoro fatto all'8%». È il tipo di segnale che di solito emerge solo a fine trimestre.
 
-![Il progetto PRJ-16: fase, stato proposto con la motivazione, avanzamento, prossima milestone, budget](img/voltaria/progetto.jpg)
+![Il progetto PRJ-16: fase, stato proposto con la motivazione, avanzamento, prossima milestone, budget](img/voltaria/project.jpg)
 
 Nel caso Voltaria ciascuno di questi team deve realizzare una modifica. Nella [scheda Analisi](02-requests.md) di una nuova richiesta puoi distinguere anche le sole verifiche, che restano fuori dal piano.
 
 Il piano è un Gantt con le fasi (analisi, realizzazione, collaudo, rilascio), i work package dei team, la milestone «Rate attive in produzione» e la baseline approvata sotto ogni barra, per vedere di quanto ci si è spostati.
 
-![Il piano di PRJ-16: fasi, work package, milestone e baseline](img/voltaria/piano.jpg)
+![Il piano di PRJ-16: fasi, work package, milestone e baseline](img/voltaria/plan.jpg)
 
 Approfondimento: [capitolo 4, Progetti](04-projects.md).
 
@@ -113,7 +113,7 @@ Il capo del team E-commerce Web accetta il work package e sulla board del team n
 
 Luca Marini segna le ore sul foglio settimanale, direttamente sulle story a cui ha lavorato. Con la tariffa del team, quelle ore diventano il costo interno del progetto, accanto alle fatture dei fornitori caricate dalla finanza.
 
-![Il foglio ore della settimana: ore per elemento e per giorno, totale sulla capacità](img/voltaria/ore.jpg)
+![Il foglio ore della settimana: ore per elemento e per giorno, totale sulla capacità](img/voltaria/timesheet.jpg)
 
 Approfondimento: [capitolo 5, Il lavoro dei team](05-team-work.md).
 
@@ -121,7 +121,7 @@ Approfondimento: [capitolo 5, Il lavoro dei team](05-team-work.md).
 
 Marta Benedetti, QA, scrive il caso **TC-1 «Il cliente sceglie Paga a rate e riceve l'esito approvato»** e apre il ciclo di collaudo della versione 2.14.0 del sito, legato al numero di change. Al terzo passo l'esito della finanziaria non viene letto: il passo fallisce e da lì nasce il bug **WEB-10**, già descritto e già sulla board del team.
 
-![Il ciclo di collaudo: casi pianificati, esito, difetti trovati](img/voltaria/collaudo.jpg)
+![Il ciclo di collaudo: casi pianificati, esito, difetti trovati](img/voltaria/acceptance.jpg)
 
 Irene Palumbo pianifica il rilascio **Sito e-commerce 2.14.0** in produzione per il 15 dicembre: dentro ci sono gli elementi che escono, le note di rilascio si scrivono da sole, e la certificazione raccoglie test e difetti. Chi approva il change vede che c'è un caso fallito e un bug aperto, prima e non dopo.
 
@@ -137,7 +137,7 @@ Il 27 novembre alle 9:12 il 38% dei pagamenti con carta va in errore: 4.200 ordi
 
 Regia fa il lavoro di contorno che in quei momenti si dimentica: classifica l'incidente con i criteri dell'organizzazione (clienti coinvolti, durata, impatto economico), vede che le applicazioni toccate trattano dati personali e avvisa il DPO, apre le notifiche con le loro scadenze e non lascia chiudere finché manca il postmortem.
 
-![L'incidente INC-1: fasi, impatto e criteri, avviso al DPO, applicazione collegata](img/voltaria/incidente.jpg)
+![L'incidente INC-1: fasi, impatto e criteri, avviso al DPO, applicazione collegata](img/voltaria/incident.jpg)
 
 ## 10. Il rischio di sicurezza
 
@@ -145,7 +145,7 @@ Un penetration test trova i numeri di carta in chiaro nei log del servizio Pagam
 
 Il rischio è collegato all'applicazione Pagamenti e al progetto PCI DSS: chi apre uno dei due lo vede.
 
-![Il rischio RIS-1: fasi, valutazione inerente e residua, trattamento, piano, scadenza](img/voltaria/rischio.jpg)
+![Il rischio RIS-1: fasi, valutazione inerente e residua, trattamento, piano, scadenza](img/voltaria/risk.jpg)
 
 Approfondimento: [capitolo 8, Rischi, incidenti e conformità](08-risks-compliance.md).
 
@@ -153,7 +153,7 @@ Approfondimento: [capitolo 8, Rischi, incidenti e conformità](08-risks-complian
 
 Ogni progetto del 2026 ha la sua scheda nello spazio **Progetti 2026**: stato, decisioni, punti aperti. Le chiavi scritte nel testo (PRJ-7, RIS-1) diventano collegamenti con titolo e stato, e l'elemento citato mostra a sua volta i documenti che parlano di lui. Le schede scritte altrove si importano da uno zip di file Markdown.
 
-![La scheda di progetto nello spazio Progetti 2026, con i collegamenti a progetto e rischio](img/voltaria/documento.jpg)
+![La scheda di progetto nello spazio Progetti 2026, con i collegamenti a progetto e rischio](img/voltaria/document.jpg)
 
 Approfondimento: [capitolo 10, Documenti e conoscenza](10-documents.md).
 
