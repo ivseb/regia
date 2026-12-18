@@ -206,7 +206,7 @@ export function CompanyEvidence({ d, evidence, busy, change }: Props) {
               </div>
             ))}
             {files.map((file) => (
-              <div key={file.repo + "/" + file.path}>
+              <div key={file.repo + "/" + file.path + ":" + file.line}>
                 <strong>
                   {file.repo.startsWith("https://github.com/") ? (
                     <SourceLabel label={file.repo + "/" + file.path + "@" + file.commit + "#L" + file.line} />

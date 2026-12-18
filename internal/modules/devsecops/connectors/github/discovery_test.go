@@ -103,3 +103,27 @@ func TestDiscoveryEntryPointAndSensitiveContent(t *testing.T) {
 		t.Fatal(files, partial, err)
 	}
 }
+
+func TestDiscoveryEvidenceKeepsImplementation(t *testing.T) {
+	const file = "internal/core/invoice.go"
+	code := "func invoiceTotal(){\n" + strings.Repeat(" // riga di dettaglio\n", 122) + " return confirmedDiscount\n}\n" + strings.Repeat("// ...\n", 500)
+	files, _, err := walkEvidence(context.Background(), "lab/shop", "v", []string{file}, []string{"invoice.go", "invoicetotal"}, false, func(string) ([]byte, error) { return []byte(code), nil })
+	if err != nil || len(files) != 1 || !strings.Contains(files[0].Text, "return confirmedDiscount") || len([]rune(files[0].Text)) > 2*excerptRunes {
+		t.Fatal("named function lost its result or ran over budget")
+	}
+}
+
+func TestDiscoveryEvidenceJoinsSeparatedRules(t *testing.T) {
+	const file = "src/shipping.go"
+	primary := Evidence{Path: file, Line: 1, Text: "func shippingRates() { // shipping rates country region\n}\n"}
+	text := primary.Text + strings.Repeat("// ...\n", 500) + "func shippingCost() { // shipping country region taxes\n return computeTaxes()\n}"
+	terms := []string{"shipping", "rates", "country", "region", "taxes"}
+	other, score := companion(text, primary, terms)
+	if other.Line <= 490 || !strings.Contains(other.Text, "computeTaxes()") || !strings.HasPrefix(strings.Join(strings.Split(text, "\n")[other.Line-1:], "\n"), other.Text) {
+		t.Fatal("complementary calculation missing or cited at wrong line")
+	}
+	result, changed := addCompanion([]Evidence{primary, {Path: "src/a.go", Text: "country"}, {Path: "src/b.go", Text: "region country"}}, other, score, terms)
+	if !changed || len(result) != 3 || result[0] != primary || result[1] != other {
+		t.Fatal("must keep the first citation and replace the weakest match")
+	}
+}

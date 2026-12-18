@@ -83,7 +83,7 @@ func nearbyPaths(file, text string, tree []string) []string {
 
 // Anchor a short excerpt on the strongest textual match rather than the
 // beginning of a potentially long source file.
-func passage(text string, terms []string) (string, int, int) {
+func passage(text string, terms []string, limit int) (string, int, int) {
 	lines := strings.Split(text, "\n")
 	best, at := 0, 0
 	for i, line := range lines {
@@ -107,8 +107,7 @@ func passage(text string, terms []string) (string, int, int) {
 		start--
 		before += len(lines[start])
 	}
-	str := []rune(strings.Join(lines[start:], "\n"))
-	return string(str[:min(2200, len(str))]), start + 1, best
+	return excerpt(strings.Join(lines[start:], "\n"), limit), start + 1, best
 }
 
 type candidatePath struct {
@@ -142,6 +141,12 @@ func walkEvidence(ctx context.Context, repo, sha string, tree, terms []string, p
 			queue = append(queue, candidatePath{file: f})
 		}
 	}
+	limit := excerptRunes
+	if exact && len(queue) == 1 {
+		limit *= 2
+	}
+	var extra Evidence
+	best := 0
 	seen := map[string]bool{}
 	var out []Evidence
 	for len(queue) > 0 && len(seen) < 8 && len(out) < 3 {
@@ -160,10 +165,15 @@ func walkEvidence(ctx context.Context, repo, sha string, tree, terms []string, p
 			continue
 		}
 		text := string(b)
-		excerpt, line, hits := passage(text, terms)
+		snippet, line, hits := passage(text, terms, limit)
 		relevant := hits > 0 || slices.Contains(roots, x.file) || x.via != ""
 		if relevant {
-			out = append(out, Evidence{Repo: repo, Path: x.file, Commit: sha, Text: excerpt, Line: line, Via: x.via})
+			out = append(out, Evidence{Repo: repo, Path: x.file, Commit: sha, Text: snippet, Line: line, Via: x.via})
+			if !exact {
+				if other, score := companion(text, out[len(out)-1], terms); score > best {
+					extra, best = other, score
+				}
+			}
 		}
 		if exact || x.depth >= 2 || len(out) == 3 {
 			continue
@@ -182,5 +192,6 @@ func walkEvidence(ctx context.Context, repo, sha string, tree, terms []string, p
 		// Prefer direct matches before inferred references.
 		queue = append(queue, next...)
 	}
-	return out, partial || len(queue) > 0, nil
+	out, replaced := addCompanion(out, extra, best, terms)
+	return out, partial || replaced || len(queue) > 0, nil
 }
