@@ -33,7 +33,12 @@ func DiscoveryCodeTerms(materials, topics []string) []string {
 	// first twelve keywords. These hints never affect business search.
 	if len(materials) > 0 {
 		scope := strings.ToLower(materials[0])
-		for _, pair := range [][2]string{{"vulnerabil", "vuln"}, {"rilasci", "release"}, {"approvazion", "approval"}, {"permess", "permission"}, {"pianificazion", "planning"}, {"predefinit", "default"}, {"accesso", "access"}, {"scadenz", "due"}} {
+		for _, pair := range [][2]string{
+			{"vulnerabil", "vuln"}, {"rilasci", "release"}, {"approvazion", "approval"},
+			{"permess", "permission"}, {"pianificazion", "planning"}, {"accesso", "access"},
+			{"policy", "policy"}, {"regole", "policy"}, {"predefinit", "default"},
+			{"scadenz", "due"}, {"espost", "exposed"},
+		} {
 			if strings.Contains(scope, pair[0]) {
 				add(pair[1])
 			}

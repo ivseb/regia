@@ -94,3 +94,20 @@ func TestDiscoveryTechnicalQuestion(t *testing.T) {
 		t.Fatal(hits, err)
 	}
 }
+
+func TestDiscoveryPolicyInVision(t *testing.T) {
+	// Repeated interview topics have displaced the user's policy question
+	// from the twelve terms used to look up business documents.
+	topics := strings.Fields("cve dora critica scadenza servizi sicurezza responsabile vision vulnerabilità discovery gestione domanda")
+	for _, question := range []string{
+		"Prepara una Vision sulle scadenze delle CVE. Considera la policy predefinita delle vulnerabilità.",
+		"Quali sono le regole predefinite per le scadenze delle vulnerabilità sui servizi esposti?",
+	} {
+		terms := DiscoveryCodeTerms([]string{question}, topics)
+		tree := []string{"api/discovery.go", "security/vulncve.go", "security/vulnpolicy.go", "ui/vision.ts"}
+		paths := rankPaths(tree, terms)
+		if !slices.Contains(paths[:min(2, len(paths))], "security/vulnpolicy.go") || len(terms) > 20 {
+			t.Fatalf("question %q got %v for %v", question, paths, terms)
+		}
+	}
+}
