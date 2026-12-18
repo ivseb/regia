@@ -26,10 +26,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # Video e immagini delle guide nuovi o rigenerati stanno in Git LFS (.gitattributes). La banda
+      # LFS di GitHub è limitata: gli oggetti restano in cache tra un giro e l'altro e si scaricano
+      # solo quelli cambiati.
       - uses: actions/checkout@v4
+
+      - name: Elenco degli oggetti LFS
+        run: git lfs ls-files --long | cut -d' ' -f1 | sort > .lfs-objects
+
+      - uses: actions/cache@v4
         with:
-          # Video e immagini delle guide nuovi o rigenerati stanno in Git LFS (.gitattributes).
-          lfs: true
+          path: .git/lfs/objects
+          key: lfs-${{ hashFiles('.lfs-objects') }}
+          restore-keys: lfs-
+
+      - name: Oggetti LFS mancanti
+        run: git lfs pull
 
       - uses: actions/setup-node@v4
         with:
