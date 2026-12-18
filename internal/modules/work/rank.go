@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 // Ordinamento manuale con indice frazionario (elements.rank): stringhe di cifre in base 36
@@ -119,7 +120,7 @@ func fillRanks(ctx context.Context, tx pgx.Tx, spaceID string) error {
 	if err := tx.QueryRow(ctx, `select max(rank collate "C") from elements where space_id = $1 and deleted_at is null`, spaceID).Scan(&last); err != nil {
 		return err
 	}
-	keys := spreadRanks(deref(last), len(ids))
+	keys := spreadRanks(sqlval.Deref(last), len(ids))
 	_, err = tx.Exec(ctx, `update elements e set rank = k.rank from unnest($1::uuid[], $2::text[]) as k(id, rank) where e.id = k.id`, ids, keys)
 	return err
 }
@@ -146,7 +147,7 @@ func lastRank(ctx context.Context, tx pgx.Tx, spaceID string) (string, error) {
 	if err := tx.QueryRow(ctx, `select max(rank collate "C") from elements where space_id = $1 and deleted_at is null`, spaceID).Scan(&last); err != nil {
 		return "", err
 	}
-	return rankBetween(deref(last), ""), nil
+	return rankBetween(sqlval.Deref(last), ""), nil
 }
 
 // rankOf legge la chiave di un elemento dello spazio ("" se non c'è).
@@ -156,7 +157,7 @@ func rankOf(ctx context.Context, tx pgx.Tx, spaceID, id string) (string, bool, e
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", false, nil
 	}
-	return deref(r), true, err
+	return sqlval.Deref(r), true, err
 }
 
 // placeBetween calcola la chiave di el tra after e before (id di elementi dello stesso
@@ -196,14 +197,14 @@ func placeBetween(ctx context.Context, tx pgx.Tx, spaceID, elementID, after, bef
 			and rank collate "C" > $2 and id::text <> $3`, spaceID, a, elementID).Scan(&next); err != nil {
 			return "", err
 		}
-		b = deref(next)
+		b = sqlval.Deref(next)
 	case after == "" && before != "":
 		var prev *string
 		if err := tx.QueryRow(ctx, `select max(rank collate "C") from elements where space_id = $1 and deleted_at is null
 			and rank collate "C" < $2 and id::text <> $3`, spaceID, b, elementID).Scan(&prev); err != nil {
 			return "", err
 		}
-		a = deref(prev)
+		a = sqlval.Deref(prev)
 	case after == "" && before == "":
 		r, err := lastRank(ctx, tx, spaceID)
 		if err != nil {
@@ -221,7 +222,7 @@ func placeBetween(ctx context.Context, tx pgx.Tx, spaceID, elementID, after, bef
 			and rank collate "C" > $2 and id::text <> $3`, spaceID, a, elementID).Scan(&next); err != nil {
 			return "", err
 		}
-		b = deref(next)
+		b = sqlval.Deref(next)
 	}
 	r := rankBetween(a, b)
 	if len(r) > maxRankLen {

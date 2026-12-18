@@ -9,6 +9,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops"
+	"regia/internal/platform/sqlval"
 )
 
 // onTransition reagisce ai passaggi di fase del change.
@@ -99,20 +100,13 @@ func (s *Service) viaOf(ctx context.Context, tx pgx.Tx, ev engine.TransitionEven
 	if meeting != nil {
 		ref = "seduta:" + *meeting
 	}
-	switch deref(bodyKind) {
+	switch sqlval.Deref(bodyKind) {
 	case "cab_emergency", "cab_emergenza":
 		return devsecops.ChangeViaCABRistretto, ref, nil
 	case "cab":
 		return devsecops.ChangeViaCAB, ref, nil
 	}
 	return devsecops.ChangeViaResponsabile, ref, nil
-}
-
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }
 
 // setOutcome scrive l'esito del change (per nome dell'opzione) con la versione appena letta.

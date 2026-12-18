@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Scenario è una linea di taglio della graduatoria con un nome (migrazione 0059): quante richieste
@@ -108,7 +109,7 @@ func (s *Service) SaveScenario(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		values (app_tenant(), $1, $2, $3, $4, $5, $6,$7)
 		on conflict (tenant_id, lower(name)) do update set name = excluded.name, cut = excluded.cut, budget_cents = excluded.budget_cents,
 			simulation=excluded.simulation,item_keys = excluded.item_keys, created_by = excluded.created_by, created_at = now()
-		returning id::text`, db.NewID(), in.Name, in.Cut, in.BudgetCents, in.ItemKeys, nullable(actor.MemberID), in.Simulation).Scan(&kept)
+		returning id::text`, db.NewID(), in.Name, in.Cut, in.BudgetCents, in.ItemKeys, sqlval.Nullable(actor.MemberID), in.Simulation).Scan(&kept)
 	if err != nil {
 		return nil, err
 	}

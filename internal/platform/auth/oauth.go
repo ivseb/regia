@@ -21,6 +21,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Autorizzazione OAuth 2.1 del server MCP (migrazione 0161, docs/sviluppo/ai.md «OAuth del
@@ -295,18 +296,11 @@ func scanClient(row pgx.Row) (*OAuthClient, error) {
 	if err != nil {
 		return nil, err
 	}
-	c.ClientURI, c.SoftwareID, c.SoftwareVersion = deref(uri), deref(sid), deref(sver)
+	c.ClientURI, c.SoftwareID, c.SoftwareVersion = sqlval.Deref(uri), sqlval.Deref(sid), sqlval.Deref(sver)
 	return &c, nil
 }
 
 const clientCols = "id, name, client_uri, software_id, software_version, redirect_uris, created_at, last_used_at, revoked_at"
-
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
-}
 
 var uuidRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
@@ -348,7 +342,7 @@ func (s *Service) ListOAuthClients(ctx context.Context) ([]OAuthClientView, erro
 			if err := rows.Scan(&v.ID, &v.Name, &uri, &sid, &sver, &v.RedirectURIs, &v.CreatedAt, &v.LastUsedAt, &v.RevokedAt, &v.Grants); err != nil {
 				return err
 			}
-			v.ClientURI, v.SoftwareID, v.SoftwareVersion = deref(uri), deref(sid), deref(sver)
+			v.ClientURI, v.SoftwareID, v.SoftwareVersion = sqlval.Deref(uri), sqlval.Deref(sid), sqlval.Deref(sver)
 			out = append(out, v)
 		}
 		return rows.Err()
@@ -469,7 +463,7 @@ func (s *Service) OAuthRequest(ctx context.Context, id, accountID string) (*OAut
 		if err != nil {
 			return err
 		}
-		p.Client, p.State = *c, deref(state)
+		p.Client, p.State = *c, sqlval.Deref(state)
 		p.WriteRequested, _ = parseScope(p.Scope)
 		p.ReadOnlyRequested = !p.WriteRequested && slices.Contains(strings.Fields(p.Scope), ScopeRead)
 		out = &p

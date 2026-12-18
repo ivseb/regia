@@ -16,6 +16,7 @@ import (
 	"regia/internal/platform/calendar"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // orgCal è il calendario predefinito dell'organizzazione (chiusure e festività comprese): le
@@ -219,7 +220,7 @@ func (s *Service) evaluate(ctx context.Context, tx pgx.Tx, r *reviewRow) (*Evalu
 func setRole(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, role, memberID, groupID string) error {
 	tag, err := tx.Exec(ctx, `insert into stakeholders (tenant_id, element_id, role_id, member_id, group_id)
 		select app_tenant(), $1, r.id, $3, $4 from stakeholder_roles r where r.key = $2 on conflict do nothing`,
-		elementID, role, nullable(memberID), nullable(groupID))
+		elementID, role, sqlval.Nullable(memberID), sqlval.Nullable(groupID))
 	if err != nil || tag.RowsAffected() == 0 {
 		return err
 	}
@@ -340,7 +341,7 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, actor engine.Actor, typ *
 	if _, err := tx.Exec(ctx, `insert into ext_review (tenant_id, element_id, review_type_id, team_id, template_id, request_id, impact_id,
 		project_id, work_package_id, mandatory, opened_by_rule)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-		el.ID, typ.ID, typ.TeamID, *typ.TemplateIDCu, requestID, impID, projectID, wpID, typ.Mandatory, nullable(rule)); err != nil {
+		el.ID, typ.ID, typ.TeamID, *typ.TemplateIDCu, requestID, impID, projectID, wpID, typ.Mandatory, sqlval.Nullable(rule)); err != nil {
 		return nil, err
 	}
 	// Ruoli: il team (gruppo), il suo responsabile, chi compila.
@@ -365,10 +366,10 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, actor engine.Actor, typ *
 	}
 	var ownerMembers, ownerGroups []string
 	for _, h := range owners {
-		if err := setRole(ctx, tx, actor, el.ID, RoleOwner, deref(h.member), deref(h.group)); err != nil {
+		if err := setRole(ctx, tx, actor, el.ID, RoleOwner, sqlval.Deref(h.member), sqlval.Deref(h.group)); err != nil {
 			return nil, err
 		}
-		ownerMembers, ownerGroups = append(ownerMembers, deref(h.member)), append(ownerGroups, deref(h.group))
+		ownerMembers, ownerGroups = append(ownerMembers, sqlval.Deref(h.member)), append(ownerGroups, sqlval.Deref(h.group))
 	}
 	// Precompilazione dai fatti dell'oggetto valutato.
 	r, err := s.loadReview(ctx, tx, el.ID, true)
@@ -468,7 +469,7 @@ func (s *Service) OpenManual(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 	case ImpactType:
 		imp = el
-		if req, err = s.eng.Get(ctx, tx, sys, deref(el.ParentID)); err != nil {
+		if req, err = s.eng.Get(ctx, tx, sys, sqlval.Deref(el.ParentID)); err != nil {
 			return nil, err
 		}
 		if typ.Scope == "request" {
@@ -486,7 +487,7 @@ func (s *Service) OpenManual(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 	case WorkPackageType:
 		imp = el
-		if req, err = s.eng.Get(ctx, tx, sys, deref(el.ParentID)); err != nil {
+		if req, err = s.eng.Get(ctx, tx, sys, sqlval.Deref(el.ParentID)); err != nil {
 			return nil, err
 		}
 		if typ.Scope == ScopeProject {
@@ -499,10 +500,10 @@ func (s *Service) OpenManual(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, engine.InvalidParams("validation.reviews.scope_mismatch", "type", map[string]any{"name": typ.Name},
 			"il tipo %s non si apre su questo elemento: guarda il suo ambito", typ.Name)
 	}
-	if imp != nil && req.TypeKey == ProjectType && (imp.TypeKey != WorkPackageType || deref(imp.ParentID) != req.ID) {
+	if imp != nil && req.TypeKey == ProjectType && (imp.TypeKey != WorkPackageType || sqlval.Deref(imp.ParentID) != req.ID) {
 		return nil, engine.InvalidCode("validation.reviews.wp_not_of_project", "impact", "il work package non è di questo progetto")
 	}
-	if imp != nil && req.TypeKey != ProjectType && (imp.TypeKey != ImpactType || deref(imp.ParentID) != req.ID) {
+	if imp != nil && req.TypeKey != ProjectType && (imp.TypeKey != ImpactType || sqlval.Deref(imp.ParentID) != req.ID) {
 		return nil, engine.InvalidCode("validation.requirements.impact_not_of_request", "impact", "l'impatto non è di questa richiesta")
 	}
 	ok, err := s.canOpen(ctx, tx, actor, req, typ)
@@ -662,7 +663,7 @@ func (s *Service) writeAnswersFrom(ctx context.Context, tx pgx.Tx, actor engine.
 			propID, edited = o.Proposal, o.Edited
 		}
 		if _, err := tx.Exec(ctx, `insert into questionnaire_answers (tenant_id, review_id, question_key, value, source, answered_by, ai_proposal_id, ai_edited)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7)`, r.ID, k, raw, source, nullable(actor.MemberID), propID, edited); err != nil {
+			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7)`, r.ID, k, raw, source, sqlval.Nullable(actor.MemberID), propID, edited); err != nil {
 			return err
 		}
 		if v == nil {
@@ -739,7 +740,7 @@ func syncDerived(ctx context.Context, tx pgx.Tx, actor engine.Actor, reviewID st
 		keys = append(keys, d.Key)
 		if _, err := tx.Exec(ctx, `insert into review_prescriptions (tenant_id, id, review_id, source, rule_key, text, category, created_by)
 			values (app_tenant(), $1, $2, 'rule', $3, $4, $5, $6) on conflict (tenant_id, review_id, rule_key) where source = 'rule' do nothing`,
-			db.NewID(), reviewID, d.Key, strings.TrimSpace(d.Text), d.Category, nullable(actor.MemberID)); err != nil {
+			db.NewID(), reviewID, d.Key, strings.TrimSpace(d.Text), d.Category, sqlval.Nullable(actor.MemberID)); err != nil {
 			return err
 		}
 	}
@@ -762,7 +763,7 @@ func syncDerivedRequirements(ctx context.Context, tx pgx.Tx, reviewID string, de
 			where not exists (select 1 from review_prescriptions where review_id = $1 and source = 'rule' and rule_key = $2 and status <> 'proposed')
 			on conflict (tenant_id, review_id, rule_key) do update
 			  set title = excluded.title, text = excluded.text, category = excluded.category, method = excluded.method, check_key = excluded.check_key`,
-			reviewID, d.Key, title, strings.TrimSpace(d.Text), d.Category, d.Method, nullable(strings.TrimSpace(d.Check))); err != nil {
+			reviewID, d.Key, title, strings.TrimSpace(d.Text), d.Category, d.Method, sqlval.Nullable(strings.TrimSpace(d.Check))); err != nil {
 			return err
 		}
 	}
@@ -865,7 +866,7 @@ func (s *Service) SaveAnswers(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		if err := s.startCompiling(ctx, tx, actor, el); err != nil {
 			return nil, err
 		}
-	} else if _, err := tx.Exec(ctx, "update elements set version = version + 1, updated_by = $2 where id = $1", el.ID, nullable(actor.MemberID)); err != nil {
+	} else if _, err := tx.Exec(ctx, "update elements set version = version + 1, updated_by = $2 where id = $1", el.ID, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	return s.View(ctx, tx, actor, el.ID)
@@ -984,7 +985,7 @@ func (s *Service) Assign(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		if _, err := tx.Exec(ctx, `insert into questionnaire_assignments (tenant_id, review_id, section_key, member_id, assigned_by)
 			values (app_tenant(), $1, $2, $3, $4) on conflict (tenant_id, review_id, section_key)
 			do update set member_id = excluded.member_id, assigned_by = excluded.assigned_by, assigned_at = now()`,
-			r.ID, section, memberID, nullable(actor.MemberID)); err != nil {
+			r.ID, section, memberID, sqlval.Nullable(actor.MemberID)); err != nil {
 			return nil, err
 		}
 		// Il compilatore vede la valutazione (ruolo sull'elemento) e riceve l'avviso.
@@ -1099,13 +1100,13 @@ func (s *Service) AddPrescription(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
-	text := strings.TrimSpace(deref(in.Text))
+	text := strings.TrimSpace(sqlval.Deref(in.Text))
 	if text == "" || len(text) > 10000 {
 		return nil, engine.TooLong("text", 10000, "testo della prescrizione obbligatorio (massimo 10000 caratteri)")
 	}
 	if _, err := tx.Exec(ctx, `insert into review_prescriptions (tenant_id, id, review_id, source, text, category, status, created_by, decided_by, decided_at)
 		values (app_tenant(), $1, $2, 'manual', $3, $4, 'accepted', $5, $5, now())`,
-		db.NewID(), r.ID, text, strings.TrimSpace(deref(in.Category)), nullable(actor.MemberID)); err != nil {
+		db.NewID(), r.ID, text, strings.TrimSpace(sqlval.Deref(in.Category)), sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, r.ID, actor.MemberID, "prescription", "added", map[string]any{"text": text}, nil); err != nil {
@@ -1130,7 +1131,7 @@ func (s *Service) UpdatePrescription(ctx context.Context, tx pgx.Tx, actor engin
 	}
 	tag, err := tx.Exec(ctx, `update review_prescriptions set text = coalesce(nullif(trim($3), ''), text), category = coalesce($4, category),
 		status = coalesce($5, status), decided_by = $6, decided_at = now() where id::text = $1 and review_id = $2`,
-		id, r.ID, in.Text, in.Category, in.Status, nullable(actor.MemberID))
+		id, r.ID, in.Text, in.Category, in.Status, sqlval.Nullable(actor.MemberID))
 	if err != nil {
 		return nil, err
 	}
@@ -1236,7 +1237,7 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	}
 	if _, err := tx.Exec(ctx, `update ext_review set stage = 'concluded', outcome = $2, outcome_label = $3, outcome_polarity = $4,
 		decision_note = $5, decided_at = now(), decided_by = $6 where element_id = $1`,
-		r.ID, o.Key, o.Label, o.Polarity, strings.TrimSpace(in.Note), nullable(actor.MemberID)); err != nil {
+		r.ID, o.Key, o.Label, o.Polarity, strings.TrimSpace(in.Note), sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	// Fase conclusiva del processo della valutazione (passaggio di sistema).
@@ -1289,7 +1290,7 @@ func (s *Service) requestActivity(ctx context.Context, tx pgx.Tx, actor engine.A
 	for k, v := range extra {
 		payload[k] = v
 	}
-	for _, id := range []string{r.RequestID, deref(r.ImpactID)} {
+	for _, id := range []string{r.RequestID, sqlval.Deref(r.ImpactID)} {
 		if id == "" {
 			continue
 		}
@@ -1302,7 +1303,7 @@ func (s *Service) requestActivity(ctx context.Context, tx pgx.Tx, actor engine.A
 
 func (s *Service) notifyTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, r *reviewRow, event string) error {
 	_, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindReview, ElementID: r.ID, ActorID: actor.MemberID,
-		Groups: []string{r.GroupID}, Members: []string{deref(r.LeadID)}, Payload: map[string]any{"event": event, "team": r.Team}})
+		Groups: []string{r.GroupID}, Members: []string{sqlval.Deref(r.LeadID)}, Payload: map[string]any{"event": event, "team": r.Team}})
 	return err
 }
 
@@ -1317,7 +1318,7 @@ func (s *Service) notifyOwners(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	var members, groups []string
 	var m, g *string
 	if _, err := pgx.ForEachRow(rows, []any{&m, &g}, func() error {
-		members, groups = append(members, deref(m)), append(groups, deref(g))
+		members, groups = append(members, sqlval.Deref(m)), append(groups, sqlval.Deref(g))
 		return nil
 	}); err != nil {
 		return err

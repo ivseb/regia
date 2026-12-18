@@ -10,7 +10,9 @@ import (
 
 	"regia/internal/modules/devsecops/connectors/alm/almapi"
 	ghconn "regia/internal/modules/devsecops/connectors/github"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Le unità ALM stanno in connector_repositories, la tabella generica dei connettori. Un'unità
@@ -65,10 +67,10 @@ func scanUnits(rows pgx.Rows) ([]Unit, error) {
 			return nil, err
 		}
 		if aID != nil {
-			u.Application = &ghconn.AppRef{ID: *aID, Key: deref(aKey), Name: deref(aName), Code: deref(aCode)}
+			u.Application = &ghconn.AppRef{ID: *aID, Key: sqlval.Deref(aKey), Name: sqlval.Deref(aName), Code: sqlval.Deref(aCode)}
 		}
 		if gID != nil && u.Status == "suggested" {
-			u.Suggestion = &ghconn.SuggestionView{App: ghconn.AppRef{ID: *gID, Key: deref(gKey), Name: deref(gName), Code: deref(gCode)}, Reason: deref(reason)}
+			u.Suggestion = &ghconn.SuggestionView{App: ghconn.AppRef{ID: *gID, Key: sqlval.Deref(gKey), Name: sqlval.Deref(gName), Code: sqlval.Deref(gCode)}, Reason: sqlval.Deref(reason)}
 			if score != nil {
 				u.Suggestion.Score = float64(*score)
 			}
@@ -111,7 +113,7 @@ func folderUnit(p Project, id, name string) unitRef {
 
 func valueUnit(v string) unitRef {
 	v = strings.Join(strings.Fields(v), " ")
-	return unitRef{external: "v:" + strings.ToLower(truncate(v, 200)), kind: "value", name: truncate(v, 200), path: v}
+	return unitRef{external: "v:" + strings.ToLower(clip.Runes(v, 200)), kind: "value", name: clip.Runes(v, 200), path: v}
 }
 
 // ensureUnits crea le unità che mancano (e toglie il segno «scomparsa» a quelle viste) e
@@ -125,8 +127,8 @@ func (s *Service) ensureUnits(ctx context.Context, tx pgx.Tx, integrationID stri
 			values (app_tenant(), $1, $2, $3, $4, $5, '', '', $6, $7)
 			on conflict (tenant_id, integration_id, external_id) do update set full_name = excluded.full_name, name = excluded.name,
 			  missing_since = null, updated_at = now()
-			returning (xmax = 0)`, db.NewID(), integrationID, truncate(u.external, 400), truncate(u.path, 400), truncate(u.name, 200), u.kind,
-			"alm:"+truncate(u.external, 300)).Scan(&inserted); err != nil {
+			returning (xmax = 0)`, db.NewID(), integrationID, clip.Runes(u.external, 400), clip.Runes(u.path, 400), clip.Runes(u.name, 200), u.kind,
+			"alm:"+clip.Runes(u.external, 300)).Scan(&inserted); err != nil {
 			return nil, 0, err
 		}
 		if inserted {
@@ -378,7 +380,7 @@ func (s *Service) mapOne(ctx context.Context, tx pgx.Tx, a Actor, integrationID,
 			return nil, invalid("application_id", "applicazione inesistente")
 		}
 		if _, err := tx.Exec(ctx, `update connector_repositories set mapping_status = 'confirmed', application_element_id = $2,
-			confirmed_by = $3, confirmed_at = now(), updated_at = now() where id = $1`, unitID, appID, nullable(a.MemberID)); err != nil {
+			confirmed_by = $3, confirmed_at = now(), updated_at = now() where id = $1`, unitID, appID, sqlval.Nullable(a.MemberID)); err != nil {
 			return nil, err
 		}
 	case "ignored", "none":
@@ -395,11 +397,11 @@ func (s *Service) mapOne(ctx context.Context, tx pgx.Tx, a Actor, integrationID,
 		return nil, invalid("status", "ammessi confirmed, ignored e none")
 	}
 	// I test set già letti seguono l'associazione.
-	if _, err := tx.Exec(ctx, "update test_sets set application_element_id = $2, updated_at = now() where repository_id = $1", unitID, nullable(appID)); err != nil {
+	if _, err := tx.Exec(ctx, "update test_sets set application_element_id = $2, updated_at = now() where repository_id = $1", unitID, sqlval.Nullable(appID)); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, a, "devsecops.alm.unit_map", "integration", integrationID,
-		map[string]any{"unit": cur.Path, "kind": cur.Kind, "status": in.Status, "application": nullable(appID)}); err != nil {
+		map[string]any{"unit": cur.Path, "kind": cur.Kind, "status": in.Status, "application": sqlval.Nullable(appID)}); err != nil {
 		return nil, err
 	}
 	rows, err = tx.Query(ctx, selectUnit+" and r.id = $1", unitID)

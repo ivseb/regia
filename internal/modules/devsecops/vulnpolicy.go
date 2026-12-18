@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 // Politica di SLA delle vulnerabilità. Una tabella di giorni per
@@ -234,8 +235,8 @@ func (s *Service) SaveVulnPolicy(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		  exposure_field = excluded.exposure_field, exposure_values = excluded.exposure_values, soon_days = excluded.soon_days,
 		  auto_assign = excluded.auto_assign, exception_notice_days = excluded.exception_notice_days, max_exception_days = excluded.max_exception_days,
 		  escalation = excluded.escalation, updated_by = excluded.updated_by, updated_at = now()`,
-		rawM, in.DoraPercent, in.ExposedPercent, nullable(in.ExposureField), in.ExposureValues, in.SoonDays, in.AutoAssign,
-		in.ExceptionNoticeDays, in.MaxExceptionDays, rawE, nullable(actor.MemberID)); err != nil {
+		rawM, in.DoraPercent, in.ExposedPercent, sqlval.NullableTrim(in.ExposureField), in.ExposureValues, in.SoonDays, in.AutoAssign,
+		in.ExceptionNoticeDays, in.MaxExceptionDays, rawE, sqlval.NullableTrim(actor.MemberID)); err != nil {
 		return VulnPolicy{}, 0, err
 	}
 	pol, err := loadVulnPolicy(ctx, tx)

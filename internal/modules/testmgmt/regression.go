@@ -5,12 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/clip"
 )
 
 // Regressione per rischio (docs/sviluppo/test-management.md «Regressione per rischio»): per un
@@ -537,7 +537,7 @@ func (s *Service) DecideRegression(ctx context.Context, tx pgx.Tx, actor engine.
 	for _, d := range ds {
 		var e any
 		if d.Error != "" {
-			e = clipText(d.Error, 1000)
+			e = clip.TrimmedRunes(d.Error, 1000)
 		}
 		if _, err := tx.Exec(ctx, `update test_regression_proposals set status = $2, error = $3, decided_at = now()
 			where id::text = $1 and created_by = $4 and status = 'proposed'`, d.ID, d.Status, e, actor.MemberID); err != nil {
@@ -545,11 +545,4 @@ func (s *Service) DecideRegression(ctx context.Context, tx pgx.Tx, actor engine.
 		}
 	}
 	return nil
-}
-
-func clipText(s string, n int) string {
-	if r := []rune(strings.TrimSpace(s)); len(r) > n {
-		return string(r[:n])
-	}
-	return strings.TrimSpace(s)
 }

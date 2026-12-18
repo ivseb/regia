@@ -18,6 +18,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Fornitori ICT e registro delle informazioni (DORA, art. 28): anagrafica del fornitore,
@@ -123,11 +124,11 @@ func (s *Service) CreateProvider(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, engine.InvalidCode("validation.risk.providers_not_configured", "type", "i fornitori ICT non sono configurati in questo tenant")
 	}
 	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: ProviderSpace, TypeKey: ProviderType, Title: *in.Name,
-		BodyText: deref(in.Description), DeferStart: true})
+		BodyText: sqlval.Deref(in.Description), DeferStart: true})
 	if err != nil {
 		return nil, err
 	}
-	legal := strings.TrimSpace(deref(in.LegalName))
+	legal := strings.TrimSpace(sqlval.Deref(in.LegalName))
 	if legal == "" {
 		legal = strings.TrimSpace(*in.Name)
 	}
@@ -138,7 +139,7 @@ func (s *Service) CreateProvider(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := writeProvider(ctx, tx, el.ID, in); err != nil {
 		return nil, err
 	}
-	if err := setOwner(ctx, tx, actor, el.ID, RoleProviderOwner, deref(in.OwnerID)); err != nil {
+	if err := setOwner(ctx, tx, actor, el.ID, RoleProviderOwner, sqlval.Deref(in.OwnerID)); err != nil {
 		return nil, err
 	}
 	for _, a := range in.Applications {
@@ -163,8 +164,8 @@ func writeProvider(ctx context.Context, tx pgx.Tx, id string, in ProviderInput) 
 		provider_type = case when $11 then nullif($5, '') else provider_type end,
 		is_intragroup = coalesce($6, is_intragroup),
 		substitutability = case when $12 then nullif($7, '') else substitutability end
-		where element_id = $1 and $8`, id, deref(in.LegalName), deref(in.LEI), deref(in.Country), deref(in.ProviderType), in.Intragroup,
-		deref(in.Substitutability), true, in.LEI != nil, in.Country != nil, in.ProviderType != nil, in.Substitutability != nil)
+		where element_id = $1 and $8`, id, sqlval.Deref(in.LegalName), sqlval.Deref(in.LEI), sqlval.Deref(in.Country), sqlval.Deref(in.ProviderType), in.Intragroup,
+		sqlval.Deref(in.Substitutability), true, in.LEI != nil, in.Country != nil, in.ProviderType != nil, in.Substitutability != nil)
 	return err
 }
 
@@ -593,7 +594,7 @@ func (s *Service) SaveContract(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 		id = db.NewID()
 		if _, err := tx.Exec(ctx, `insert into ict_contracts (tenant_id, id, provider_element_id, reference, created_by) values (app_tenant(), $1, $2, $3, $4)`,
-			id, providerID, strings.TrimSpace(*in.Reference), nullable(actor.MemberID)); err != nil {
+			id, providerID, strings.TrimSpace(*in.Reference), sqlval.NullableTrim(actor.MemberID)); err != nil {
 			if strings.Contains(err.Error(), "ict_contracts_reference_uq") {
 				return nil, engine.Duplicate("reference", "c'è già un contratto con questo riferimento")
 			}
@@ -615,15 +616,15 @@ func (s *Service) SaveContract(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 		in.Criticality = &c
 	}
-	start, err := parseDate("start_date", deref(in.StartDate))
+	start, err := parseDate("start_date", sqlval.Deref(in.StartDate))
 	if err != nil {
 		return nil, err
 	}
-	end, err := parseDate("end_date", deref(in.EndDate))
+	end, err := parseDate("end_date", sqlval.Deref(in.EndDate))
 	if err != nil {
 		return nil, err
 	}
-	tested, err := parseDate("exit_tested_on", deref(in.ExitTestedOn))
+	tested, err := parseDate("exit_tested_on", sqlval.Deref(in.ExitTestedOn))
 	if err != nil {
 		return nil, err
 	}
@@ -704,7 +705,7 @@ func (s *Service) SaveContract(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		auto_renewal = coalesce($19, auto_renewal),
 		expiry_notice_sent_at = case when $21 then null else expiry_notice_sent_at end,
 		updated_at = now()
-		where id = $1`, id, deref(in.Reference), trim(in.ServiceType), trim(in.Services), trim(in.Functions), in.CriticalFunction, in.Criticality,
+		where id = $1`, id, sqlval.Deref(in.Reference), trim(in.ServiceType), trim(in.Services), trim(in.Functions), in.CriticalFunction, in.Criticality,
 		start, end, in.NoticeDays, in.AnnualCostCents, in.Currency, dl, pl, subs, trim(in.ExitStrategy), tested, trim(in.GoverningLaw), in.AutoRenewal,
 		in.StartDate != nil, in.EndDate != nil, in.ExitTestedOn != nil, clear)
 	if err != nil {
@@ -754,7 +755,7 @@ func (s *Service) SaveContract(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return nil, err
 		}
 	}
-	if err := engine.AddActivity(ctx, tx, providerID, actor.MemberID, "contract", "saved", map[string]any{"contract": id, "reference": deref(in.Reference)}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, providerID, actor.MemberID, "contract", "saved", map[string]any{"contract": id, "reference": sqlval.Deref(in.Reference)}, nil); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "ict_contract.save", "ict_contract", id, map[string]any{"provider": providerID}); err != nil {
@@ -1033,18 +1034,22 @@ var columnList = []colDef{
 	{ColumnInfo{"registro.nome", "Entità che tiene il registro", "Entità", ""}, func(r registerRow) string { return hv(r, func(e *Entity) string { return e.Name }) }},
 	{ColumnInfo{"entita.lei", "LEI dell'entità", "Entità", "Per contratto: le entità che lo usano"}, func(r registerRow) string { return ev(r, func(e *Entity) string { return e.LEI }) }},
 	{ColumnInfo{"entita.nome", "Nome dell'entità", "Entità", "Per contratto: le entità che lo usano"}, func(r registerRow) string { return ev(r, func(e *Entity) string { return e.Name }) }},
-	{ColumnInfo{"entita.paese", "Paese dell'entità", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return deref(e.Country) }) }},
+	{ColumnInfo{"entita.paese", "Paese dell'entità", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return sqlval.Deref(e.Country) }) }},
 	{ColumnInfo{"entita.tipo", "Tipo di entità", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return e.EntityType }) }},
 	{ColumnInfo{"entita.autorita", "Autorità competente", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return e.CompetentAuthority }) }},
-	{ColumnInfo{"entita.inclusione", "Data di inclusione nel perimetro", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return deref(e.IncludedOn) }) }},
-	{ColumnInfo{"entita.esclusione", "Data di esclusione dal perimetro", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return deref(e.ExcludedOn) }) }},
-	{ColumnInfo{"entita.madre_lei", "LEI dell'entità madre", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return deref(e.ParentLEI) }) }},
+	{ColumnInfo{"entita.inclusione", "Data di inclusione nel perimetro", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return sqlval.Deref(e.IncludedOn) }) }},
+	{ColumnInfo{"entita.esclusione", "Data di esclusione dal perimetro", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return sqlval.Deref(e.ExcludedOn) }) }},
+	{ColumnInfo{"entita.madre_lei", "LEI dell'entità madre", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return sqlval.Deref(e.ParentLEI) }) }},
 	{ColumnInfo{"entita.madre_nome", "Entità madre", "Entità", ""}, func(r registerRow) string { return ev(r, func(e *Entity) string { return e.ParentName }) }},
 	{ColumnInfo{"contratto.riferimento", "Riferimento del contratto", "Accordo contrattuale", "Identificativo interno dell'accordo"}, func(r registerRow) string { return cv(r.c, func(c *Contract) string { return c.Reference }) }},
 	{ColumnInfo{"contratto.tipo_servizio", "Tipo di servizio ICT", "Accordo contrattuale", ""}, func(r registerRow) string { return cv(r.c, func(c *Contract) string { return c.ServiceType }) }},
 	{ColumnInfo{"contratto.servizi", "Servizi forniti", "Accordo contrattuale", ""}, func(r registerRow) string { return cv(r.c, func(c *Contract) string { return c.Services }) }},
-	{ColumnInfo{"contratto.inizio", "Data di inizio", "Accordo contrattuale", ""}, func(r registerRow) string { return cv(r.c, func(c *Contract) string { return deref(c.StartDate) }) }},
-	{ColumnInfo{"contratto.fine", "Data di scadenza", "Accordo contrattuale", ""}, func(r registerRow) string { return cv(r.c, func(c *Contract) string { return deref(c.EndDate) }) }},
+	{ColumnInfo{"contratto.inizio", "Data di inizio", "Accordo contrattuale", ""}, func(r registerRow) string {
+		return cv(r.c, func(c *Contract) string { return sqlval.Deref(c.StartDate) })
+	}},
+	{ColumnInfo{"contratto.fine", "Data di scadenza", "Accordo contrattuale", ""}, func(r registerRow) string {
+		return cv(r.c, func(c *Contract) string { return sqlval.Deref(c.EndDate) })
+	}},
 	{ColumnInfo{"contratto.preavviso_giorni", "Preavviso di disdetta (giorni)", "Accordo contrattuale", ""}, func(r registerRow) string {
 		return cv(r.c, func(c *Contract) string {
 			if c.NoticeDays == nil {
@@ -1062,8 +1067,12 @@ var columnList = []colDef{
 			return fmt.Sprintf("%d,%02d", *c.AnnualCostCents/100, *c.AnnualCostCents%100)
 		})
 	}},
-	{ColumnInfo{"contratto.valuta", "Valuta", "Accordo contrattuale", ""}, func(r registerRow) string { return cv(r.c, func(c *Contract) string { return deref(c.Currency) }) }},
-	{ColumnInfo{"contratto.legge_applicabile", "Legge applicabile", "Accordo contrattuale", ""}, func(r registerRow) string { return cv(r.c, func(c *Contract) string { return deref(c.GoverningLaw) }) }},
+	{ColumnInfo{"contratto.valuta", "Valuta", "Accordo contrattuale", ""}, func(r registerRow) string {
+		return cv(r.c, func(c *Contract) string { return sqlval.Deref(c.Currency) })
+	}},
+	{ColumnInfo{"contratto.legge_applicabile", "Legge applicabile", "Accordo contrattuale", ""}, func(r registerRow) string {
+		return cv(r.c, func(c *Contract) string { return sqlval.Deref(c.GoverningLaw) })
+	}},
 	{ColumnInfo{"contratto.ubicazione_dati", "Paesi di conservazione dei dati", "Accordo contrattuale", ""}, func(r registerRow) string {
 		return cv(r.c, func(c *Contract) string { return strings.Join(c.DataLocations, ", ") })
 	}},
@@ -1071,7 +1080,9 @@ var columnList = []colDef{
 		return cv(r.c, func(c *Contract) string { return strings.Join(c.ProcessingLocation, ", ") })
 	}},
 	{ColumnInfo{"contratto.strategia_uscita", "Strategia di uscita", "Accordo contrattuale", ""}, func(r registerRow) string { return cv(r.c, func(c *Contract) string { return c.ExitStrategy }) }},
-	{ColumnInfo{"contratto.uscita_provata", "Strategia di uscita provata il", "Accordo contrattuale", ""}, func(r registerRow) string { return cv(r.c, func(c *Contract) string { return deref(c.ExitTestedOn) }) }},
+	{ColumnInfo{"contratto.uscita_provata", "Strategia di uscita provata il", "Accordo contrattuale", ""}, func(r registerRow) string {
+		return cv(r.c, func(c *Contract) string { return sqlval.Deref(c.ExitTestedOn) })
+	}},
 	{ColumnInfo{"funzioni.descrizione", "Funzioni supportate", "Funzioni", ""}, func(r registerRow) string { return cv(r.c, func(c *Contract) string { return c.Functions }) }},
 	{ColumnInfo{"funzioni.critica", "Supporta una funzione critica o importante", "Funzioni", "Dichiarato nel contratto o derivato dalle applicazioni"}, func(r registerRow) string {
 		return cv(r.c, func(c *Contract) string {
@@ -1096,9 +1107,9 @@ var columnList = []colDef{
 	{ColumnInfo{"fornitore.chiave", "Chiave del fornitore", "Fornitore", ""}, func(r registerRow) string { return r.p.Key }},
 	{ColumnInfo{"fornitore.nome", "Fornitore", "Fornitore", ""}, func(r registerRow) string { return r.p.Name }},
 	{ColumnInfo{"fornitore.ragione_sociale", "Ragione sociale", "Fornitore", ""}, func(r registerRow) string { return r.p.LegalName }},
-	{ColumnInfo{"fornitore.lei", "Codice LEI", "Fornitore", ""}, func(r registerRow) string { return deref(r.p.LEI) }},
-	{ColumnInfo{"fornitore.paese", "Paese della sede", "Fornitore", ""}, func(r registerRow) string { return deref(r.p.Country) }},
-	{ColumnInfo{"fornitore.tipo", "Tipo di fornitore", "Fornitore", ""}, func(r registerRow) string { return deref(r.p.ProviderType) }},
+	{ColumnInfo{"fornitore.lei", "Codice LEI", "Fornitore", ""}, func(r registerRow) string { return sqlval.Deref(r.p.LEI) }},
+	{ColumnInfo{"fornitore.paese", "Paese della sede", "Fornitore", ""}, func(r registerRow) string { return sqlval.Deref(r.p.Country) }},
+	{ColumnInfo{"fornitore.tipo", "Tipo di fornitore", "Fornitore", ""}, func(r registerRow) string { return sqlval.Deref(r.p.ProviderType) }},
 	{ColumnInfo{"fornitore.intragruppo", "Intragruppo", "Fornitore", ""}, func(r registerRow) string { return yesNo(r.p.Intragroup) }},
 	{ColumnInfo{"fornitore.sostituibilita", "Sostituibilità", "Fornitore", ""}, func(r registerRow) string { return r.p.SubstName }},
 	{ColumnInfo{"fornitore.critico", "Fornitore critico (calcolato)", "Fornitore", ""}, func(r registerRow) string { return yesNo(r.p.Critical) }},
@@ -1299,6 +1310,6 @@ func (s *Service) notifyContract(ctx context.Context, tx pgx.Tx, c Contract) err
 		return err
 	}
 	_, err = notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindRisk, ElementID: c.ProviderID, Members: members, Groups: groups,
-		Payload: map[string]any{"event": "contract_expiring", "contract": c.Reference, "provider": c.Provider, "end_date": deref(c.EndDate)}})
+		Payload: map[string]any{"event": "contract_expiring", "contract": c.Reference, "provider": c.Provider, "end_date": sqlval.Deref(c.EndDate)}})
 	return err
 }

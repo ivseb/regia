@@ -10,6 +10,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 )
 
@@ -223,7 +224,7 @@ func (s *Service) newRow(ctx context.Context, tx pgx.Tx, el *engine.Element, num
 	}
 	id = db.NewID()
 	if _, err := tx.Exec(ctx, `insert into changes (tenant_id, id, number, aliases, title, element_id) values (app_tenant(), $1, $2, $3, $4, $5)`,
-		id, number, aliases, clip(title, 300), el.ID); err != nil {
+		id, number, aliases, clip.Runes(title, 300), el.ID); err != nil {
 		return "", err
 	}
 	return id, audit.Append(ctx, tx, audit.Event{Action: "devsecops.change.create", EntityType: "change", EntityID: id,
@@ -271,12 +272,4 @@ func (s *Service) onInProduction(ctx context.Context, tx pgx.Tx, changeID string
 		}
 	}
 	return nil
-}
-
-func clip(s string, n int) string {
-	r := []rune(s)
-	if len(r) > n {
-		return string(r[:n])
-	}
-	return s
 }

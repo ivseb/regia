@@ -13,6 +13,7 @@ import (
 	"regia/internal/engine/approval"
 	"regia/internal/modules/deadlines"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Piani di rimedio e rinnovi delle eccezioni sulle vulnerabilità. Un piano di rimedio è un'eccezione che
@@ -165,7 +166,7 @@ func (s *Service) CompleteStep(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	note := clip(in.Note, 2000)
 	if done {
 		_, err = tx.Exec(ctx, `update vuln_remediation_steps set done = true, done_by = $2, done_at = $3, note = $4 where id::text = $1`,
-			stepID, nullable(actor.MemberID), s.now(), note)
+			stepID, sqlval.NullableTrim(actor.MemberID), s.now(), note)
 	} else {
 		_, err = tx.Exec(ctx, `update vuln_remediation_steps set done = false, done_by = null, done_at = null, note = $2, late_notice_at = null where id::text = $1`,
 			stepID, note)
@@ -278,7 +279,7 @@ func (s *Service) RenewException(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return nil, err
 	}
-	class, err := deadlines.ClassByID(ctx, tx, deref(classID))
+	class, err := deadlines.ClassByID(ctx, tx, sqlval.Deref(classID))
 	if err != nil {
 		return nil, err
 	}
@@ -289,7 +290,7 @@ func (s *Service) RenewException(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			from vuln_exception_findings l join findings f on f.tenant_id = l.tenant_id and f.id = l.finding_id where l.exception_id::text = $1`, id).Scan(&worst); err != nil {
 			return nil, err
 		}
-		if class, err = s.classFor(ctx, tx, appID, kind, deref(worst), count+1); err != nil {
+		if class, err = s.classFor(ctx, tx, appID, kind, sqlval.Deref(worst), count+1); err != nil {
 			return nil, err
 		}
 	}
@@ -409,7 +410,7 @@ func (s *Service) RenewException(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if _, err := tx.Exec(ctx, `insert into vuln_exceptions (tenant_id, id, number, application_id, reason, compensating, until, risk_score, risk_element_id,
 		requested_by, requested_at, kind, waiver_class_id, renewal_of, renewal_count)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::uuid, $14)`,
-		excID, number, appID, reason, comp, newUntil, score, riskID, nullable(actor.MemberID), s.now(), kind, newClass, id, count+1); err != nil {
+		excID, number, appID, reason, comp, newUntil, score, riskID, sqlval.NullableTrim(actor.MemberID), s.now(), kind, newClass, id, count+1); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `insert into vuln_exception_findings (tenant_id, exception_id, finding_id) select app_tenant(), $1, unnest($2::uuid[])`, excID, fids); err != nil {
@@ -439,7 +440,7 @@ func (s *Service) RenewException(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	if _, err := tx.Exec(ctx, `insert into vuln_events (tenant_id, finding_id, at, actor_id, kind, from_stage, to_stage, note)
 		select app_tenant(), f.id, $2, $3::uuid, 'exception_requested', f.stage, f.stage, $4 from findings f where f.id = any($1::uuid[])`,
-		fids, s.now(), nullable(actor.MemberID), "EV-"+fmt.Sprint(number)+": rinnovo, "+clip(reason, 300)); err != nil {
+		fids, s.now(), sqlval.NullableTrim(actor.MemberID), "EV-"+fmt.Sprint(number)+": rinnovo, "+clip(reason, 300)); err != nil {
 		return nil, err
 	}
 	if err := auditEvent(ctx, tx, actor, "devsecops.vuln_exception_renewed", "vuln_exception", excID, map[string]any{

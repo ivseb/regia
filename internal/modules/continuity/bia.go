@@ -13,6 +13,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Impacts è la griglia della BIA: categoria → orizzonte → livello.
@@ -431,7 +432,7 @@ func (s *Service) UpdateBIA(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		in.RTO.Set, in.RTO.V, in.RPO.Set, in.RPO.V, in.Notes, max(version, 1)); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `update elements set version = version + 1, updated_at = now(), updated_by = $2 where id = $1`, el.ID, nullable(actor.MemberID)); err != nil {
+	if _, err := tx.Exec(ctx, `update elements set version = version + 1, updated_at = now(), updated_by = $2 where id = $1`, el.ID, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "continuity.bia.update", EntityType: BIAType, EntityID: el.ID,
@@ -490,13 +491,6 @@ func (s *Service) ApproveBIA(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	return s.BIA(ctx, tx, actor, el.ID)
 }
 
-func deref(p *string) string {
-	if p == nil {
-		return ""
-	}
-	return *p
-}
-
 // guardBIA: griglia completa e RTO/RPO indicati.
 func (s *Service) guardBIA(ctx context.Context, tx pgx.Tx, el *engine.Element) error {
 	var raw []byte
@@ -542,7 +536,7 @@ func (s *Service) freezeBIA(ctx context.Context, tx pgx.Tx, ev engine.Transition
 	var version int
 	if err := tx.QueryRow(ctx, `insert into bia_versions (tenant_id, bia_id, version, snapshot, critical, mtpd_minutes, rto_minutes, rpo_minutes, settings_version, approved_by)
 		values (app_tenant(), $1, coalesce((select max(version) from bia_versions where bia_id = $1), 0) + 1, $2, $3, $4, $5, $6, $7, $8) returning version`,
-		el.ID, snap, crit != nil && *crit, mtpd, rto, rpo, sv, nullable(ev.Actor.MemberID)).Scan(&version); err != nil {
+		el.ID, snap, crit != nil && *crit, mtpd, rto, rpo, sv, sqlval.Nullable(ev.Actor.MemberID)).Scan(&version); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, "delete from bia_preparers where bia_id=$1", el.ID); err != nil {

@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 // PlanFilter filtra il piano dei test di uno spazio.
@@ -115,7 +116,7 @@ func (s *Service) Plan(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Pla
 		err := r.Scan(&x.c.ID, &x.c.Key, &x.c.Title, &x.c.State, &x.c.StateCategory, &x.c.Kind, &x.c.FolderID, &x.c.Steps, &x.limited,
 			&appID, &appKey, &appTitle, &x.c.Covers)
 		if appID != nil {
-			x.c.Application = &Ref{ID: *appID, Key: deref(appKey), Title: deref(appTitle)}
+			x.c.Application = &Ref{ID: *appID, Key: sqlval.Deref(appKey), Title: sqlval.Deref(appTitle)}
 		}
 		return x, err
 	})
@@ -234,7 +235,7 @@ func (s *Service) CoverageOf(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		var viaID, viaKey, viaTitle *string
 		err := r.Scan(&x.ID, &x.Key, &x.Title, &x.State, &x.StateCategory, &x.Kind, &x.FolderID, &x.Steps, &viaID, &viaKey, &viaTitle)
 		if viaID != nil {
-			x.Via = &Cover{ID: *viaID, Key: deref(viaKey), Title: deref(viaTitle)}
+			x.Via = &Cover{ID: *viaID, Key: sqlval.Deref(viaKey), Title: sqlval.Deref(viaTitle)}
 		}
 		return x, err
 	})

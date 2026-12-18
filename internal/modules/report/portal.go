@@ -18,6 +18,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Portale del richiedente Il richiedente ha
@@ -365,7 +366,7 @@ func (s *Service) SavePortalConfig(ctx context.Context, tx pgx.Tx, actor engine.
 	if _, err := tx.Exec(ctx, `insert into portal_settings (tenant_id, welcome, types, phase_texts, updated_by, updated_at)
 		values (app_tenant(), $1, $2, $3, $4, now())
 		on conflict (tenant_id) do update set welcome = excluded.welcome, types = excluded.types, phase_texts = excluded.phase_texts,
-			updated_by = excluded.updated_by, updated_at = now()`, cur.Welcome, types, texts, nullable(actor.MemberID)); err != nil {
+			updated_by = excluded.updated_by, updated_at = now()`, cur.Welcome, types, texts, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "portal.settings.update", EntityType: "portal_settings",

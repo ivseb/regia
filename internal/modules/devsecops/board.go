@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/platform/sqlval"
 )
 
 // La fotografia dei servizi da cui nascono i pannelli Da decidere, Sviluppo, Rilasci e certificazioni e il
@@ -382,7 +383,7 @@ func boardReleases(ctx context.Context, tx pgx.Tx, by map[string]*boardService, 
 		&v.Arrived, &v.ArrivedEnvs, &v.Previous, &v.RecordedEnvs, &v.Digest}, func() error {
 		x := v
 		x.RecordedEnvs = slices.Clone(v.RecordedEnvs)
-		x.State, x.ChangeID, x.Checks, x.ArrivedEnvs = "published", deref(change), nil, slices.Clone(v.ArrivedEnvs)
+		x.State, x.ChangeID, x.Checks, x.ArrivedEnvs = "published", sqlval.Deref(change), nil, slices.Clone(v.ArrivedEnvs)
 		_ = json.Unmarshal(checks, &x.Checks)
 		by[sid].Releases = append(by[sid].Releases, x)
 		return nil

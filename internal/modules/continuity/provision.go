@@ -13,6 +13,7 @@ import (
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 var starterFiles = []string{"bia_standard.json", "resilience_test_standard.json"}
@@ -78,13 +79,13 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 		return err
 	}
 	tag, err := tx.Exec(ctx, `insert into continuity_settings (tenant_id, version, config, updated_by) values (app_tenant(), 1, $1, $2)
-		on conflict do nothing`, raw, nullable(adminMemberID))
+		on conflict do nothing`, raw, sqlval.Nullable(adminMemberID))
 	if err != nil {
 		return err
 	}
 	if tag.RowsAffected() == 1 {
 		if err := exec(`insert into continuity_settings_versions (tenant_id, version, config, created_by) values (app_tenant(), 1, $1, $2)
-			on conflict do nothing`, raw, nullable(adminMemberID)); err != nil {
+			on conflict do nothing`, raw, sqlval.Nullable(adminMemberID)); err != nil {
 			return err
 		}
 	}

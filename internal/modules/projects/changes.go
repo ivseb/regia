@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
+	"regia/internal/platform/sqlval"
 )
 
 // Change request.
@@ -272,7 +273,7 @@ func (s *Service) newChangeRequest(ctx context.Context, tx pgx.Tx, actor engine.
 		baselineID = &p.Baseline.ID
 	}
 	var curTarget *time.Time
-	if t, err := calendar.Parse(deref(p.Project.Target)); err == nil {
+	if t, err := calendar.Parse(sqlval.Deref(p.Project.Target)); err == nil {
 		curTarget = &t
 	}
 	if _, err := tx.Exec(ctx, `insert into ext_change_request (tenant_id, element_id, project_id, origin, reason, baseline_id,

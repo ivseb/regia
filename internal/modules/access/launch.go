@@ -10,6 +10,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // newItem è una voce fotografata al lancio.
@@ -295,7 +296,7 @@ func (s *Service) Launch(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 	if err := tx.SendBatch(ctx, b).Close(); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `update access_campaigns set status = 'open', launched_by = $2, launched_at = now() where id = $1`, c.ID, nullable(a.MemberID)); err != nil {
+	if _, err := tx.Exec(ctx, `update access_campaigns set status = 'open', launched_by = $2, launched_at = now() where id = $1`, c.ID, sqlval.Nullable(a.MemberID)); err != nil {
 		return nil, err
 	}
 	perReviewer := map[string]int{}

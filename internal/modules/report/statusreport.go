@@ -15,6 +15,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Sections sono i testi del report (markdown).
@@ -498,7 +499,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	g := p.Data.Suggested
 	if _, err := tx.Exec(ctx, `insert into status_reports (tenant_id, id, element_id, period_start, period_end, status, overall, schedule, cost, scope, risk,
 		summary, data, author_id) values (app_tenant(), $1, $2, $3, $4, 'draft', $5, $6, $7, $8, $9, $10, $11, $12)`,
-		id, el.ID, p.PeriodStart, p.PeriodEnd, g.Overall, g.Schedule, g.Cost, g.Scope, g.Risk, sum, data, nullable(actor.MemberID)); err != nil {
+		id, el.ID, p.PeriodStart, p.PeriodEnd, g.Overall, g.Schedule, g.Cost, g.Scope, g.Risk, sum, data, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "status_report.create", EntityType: "status_report", EntityID: id,
@@ -663,7 +664,7 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 		return nil, engine.Required("sections", "scrivi la sintesi prima di inviare")
 	}
 	if _, err := tx.Exec(ctx, `update status_reports set status = 'submitted', submitted_at = now(), author_id = coalesce(author_id, $2),
-		version = version + 1, updated_at = now() where id = $1`, id, nullable(actor.MemberID)); err != nil {
+		version = version + 1, updated_at = now() where id = $1`, id, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	st, err := GetSettings(ctx, tx)
@@ -695,7 +696,7 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 			                then excluded.last_overall else status_report_schedules.last_overall end,
 			last_period_end = greatest(status_report_schedules.last_period_end, excluded.last_period_end),
 			reminded_for = null, updated_by = excluded.updated_by, updated_at = now()`,
-		r.ElementID, next, id, r.Overall, r.PeriodEnd, nullable(actor.MemberID)); err != nil {
+		r.ElementID, next, id, r.Overall, r.PeriodEnd, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, r.ElementID, actor.MemberID, "report", "submitted",
@@ -782,7 +783,7 @@ func (s *Service) SetSchedule(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		on conflict (tenant_id, element_id) do update set frequency = excluded.frequency,
 			next_due = case when $5 then excluded.next_due else status_report_schedules.next_due end,
 			reminded_for = null, updated_by = excluded.updated_by, updated_at = now()`,
-		el.ID, freq, next, nullable(actor.MemberID), in.NextDue != nil || freq == "off"); err != nil {
+		el.ID, freq, next, sqlval.Nullable(actor.MemberID), in.NextDue != nil || freq == "off"); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "status_report.schedule", EntityType: el.TypeKey, EntityID: el.ID,

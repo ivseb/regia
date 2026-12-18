@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 // Ordinamento manuale delle pagine tra fratelli con indice frazionario (elements.rank, base 36,
@@ -74,22 +75,22 @@ func placeAmong(ctx context.Context, tx pgx.Tx, spaceID, id, parentID, after, be
 		var r *string
 		err := tx.QueryRow(ctx, `select e.rank from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			where e.space_id = $1 and e.parent_id is not distinct from $2::uuid and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id <> $3
-			  and (e.id::text = $4 or e.id = element_ref_id($4))`, spaceID, nullable(parentID), id, ref).Scan(&r)
+			  and (e.id::text = $4 or e.id = element_ref_id($4))`, spaceID, sqlval.Nullable(parentID), id, ref).Scan(&r)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", engine.InvalidCode("validation.knowledge.position_reference", "position", "la pagina di riferimento non è tra le sorelle")
 		}
-		return deref(r), err
+		return sqlval.Deref(r), err
 	}
 	neighbour := func(cmp, order, from string) (string, error) {
 		var r *string
 		err := tx.QueryRow(ctx, `select rank from elements
 			where space_id = $1 and parent_id is not distinct from $2::uuid and deleted_at is null and id <> $3
 			  and rank is not null and ($4 = '' or rank collate "C" `+cmp+` $4)
-			order by rank collate "C" `+order+` limit 1`, spaceID, nullable(parentID), id, from).Scan(&r)
+			order by rank collate "C" `+order+` limit 1`, spaceID, sqlval.Nullable(parentID), id, from).Scan(&r)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", nil
 		}
-		return deref(r), err
+		return sqlval.Deref(r), err
 	}
 	var a, b string
 	var err error

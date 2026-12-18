@@ -14,6 +14,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Tutte le funzioni di questo file lavorano su tabelle riservate (rates, cost_entries):
@@ -125,7 +126,7 @@ func (s *Service) Costs(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Co
 		and ($7 = '' or (c.description ilike '%' || $7 || '%' and exists (select 1 from elements ce where ce.tenant_id = c.tenant_id and ce.id = c.element_id and ` + engine.ConfOK("ce") + `))
 			or c.supplier ilike '%' || $7 || '%' or c.source_ref ilike '%' || $7 || '%')
 		and ($8 = '' or c.id::text = $8)`
-	args := []any{nullable(elementID), f.CategoryID, f.Kind, f.Source, from, to, f.Text, f.id}
+	args := []any{sqlval.Nullable(elementID), f.CategoryID, f.Kind, f.Source, from, to, f.Text, f.id}
 	page := &CostPage{}
 	if err := tx.QueryRow(ctx, `select count(*), coalesce(sum(amount_base_cents), 0),
 		coalesce(sum(amount_base_cents) filter (where kind = 'actual'), 0), coalesce(sum(amount_base_cents) filter (where kind = 'committed'), 0)
@@ -253,7 +254,7 @@ func (s *Service) CreateCost(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		amount_cents, currency, amount_base_cents, fx_rate, capitalizable, description, supplier, created_by)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::numeric, $13, $14, $15, $16)`,
 		id, el.ID, in.CategoryID, nullablePtr(in.OrgUnitID), in.Source, ref, d, in.Kind, in.AmountCents, cur, amountBase, rate,
-		in.Capitalizable, strings.TrimSpace(in.Description), nullablePtr(in.Supplier), nullable(actor.MemberID)); err != nil {
+		in.Capitalizable, strings.TrimSpace(in.Description), nullablePtr(in.Supplier), sqlval.Nullable(actor.MemberID)); err != nil {
 		if isUnique(err) {
 			return nil, engine.Duplicate("source_ref", "esiste già una voce con questo riferimento")
 		}
@@ -437,7 +438,7 @@ func (s *Service) SaveRate(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		id, action = db.NewID(), "rate.create"
 		_, err = tx.Exec(ctx, `insert into rates (tenant_id, id, member_id, role_key, hourly_cents, currency, valid_from, valid_to, note, created_by)
 			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-			id, in.MemberID, in.RoleKey, in.HourlyCents, cur, from, to, strings.TrimSpace(in.Note), nullable(actor.MemberID))
+			id, in.MemberID, in.RoleKey, in.HourlyCents, cur, from, to, strings.TrimSpace(in.Note), sqlval.Nullable(actor.MemberID))
 	} else {
 		err = tx.QueryRow(ctx, `update rates r set member_id = $2, role_key = $3, hourly_cents = $4, currency = $5, valid_from = $6, valid_to = $7, note = $8
 			from rates old where r.id = $1 and old.tenant_id = r.tenant_id and old.id = r.id returning old.member_id::text, old.role_key`,
@@ -580,7 +581,7 @@ func (s *Service) WorkLogs(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 		left join rates r on r.tenant_id = c.tenant_id and r.id = c.rate_id
 		where ($1::uuid is null or w.element_id in (select id from finance_family($1::uuid))) and ($2 = '' or w.member_id::text = $2)
 		  and ($3::date is null or w.work_date >= $3) and ($4::date is null or w.work_date <= $4)
-		order by w.work_date desc, w.created_at desc limit 500`, nullable(elementID), f.MemberID, from, to)
+		order by w.work_date desc, w.created_at desc limit 500`, sqlval.Nullable(elementID), f.MemberID, from, to)
 	if err != nil {
 		return nil, err
 	}
@@ -641,7 +642,7 @@ func (s *Service) CreateWorkLog(ctx context.Context, tx pgx.Tx, actor engine.Act
 	id := db.NewID()
 	if _, err := tx.Exec(ctx, `insert into work_logs (tenant_id, id, element_id, member_id, work_date, minutes, role_key, capitalizable, text, created_by)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-		id, el.ID, in.MemberID, d, minutes, normRole(in.RoleKey), in.Capitalizable, nullablePtr(in.Text), nullable(actor.MemberID)); err != nil {
+		id, el.ID, in.MemberID, d, minutes, normRole(in.RoleKey), in.Capitalizable, nullablePtr(in.Text), sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "work_log.create", EntityType: "work_log", EntityID: id, ActorAccountID: actor.AccountID,
@@ -722,7 +723,7 @@ func (s *Service) recompute(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return res, engine.Required("labor_category_id", "manca la categoria dei costi delle ore nelle impostazioni")
 	}
 	scope := `(w.id::text = any($1) or w.member_id::text = any($2) or w.role_key = any($3) or $4)`
-	args := []any{sc.ids, sc.memberIDs, sc.roles, sc.all, st.BaseCurrency, *st.LaborCategoryID, nullable(actor.MemberID)}
+	args := []any{sc.ids, sc.memberIDs, sc.roles, sc.all, st.BaseCurrency, *st.LaborCategoryID, sqlval.Nullable(actor.MemberID)}
 	calc := `
 		with wl as (select w.* from work_logs w where ` + scope + `),
 		pick as (

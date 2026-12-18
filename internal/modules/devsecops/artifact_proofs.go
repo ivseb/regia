@@ -13,6 +13,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Identità rigorosa. Nessuna equivalenza fra etichette simili o prefissi di commit.
@@ -393,7 +394,7 @@ func (s *Service) AddArtifactProof(ctx context.Context, tx pgx.Tx, a engine.Acto
 	}
 	var id string
 	err = tx.QueryRow(ctx, `insert into artifact_proofs(tenant_id,service_id,version,digest,commit_ref,kind,source,reference,outcome,phase,rule_version,spec_hash,details,author_id,observed_at)
- values(app_tenant(),$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) returning id::text`, key.Service, key.Version, key.Digest, key.Commit, in.Kind, in.Source, in.Reference, in.Outcome, in.Phase, in.RuleVersion, hash, details, nullable(a.MemberID), in.ObservedAt).Scan(&id)
+ values(app_tenant(),$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) returning id::text`, key.Service, key.Version, key.Digest, key.Commit, in.Kind, in.Source, in.Reference, in.Outcome, in.Phase, in.RuleVersion, hash, details, sqlval.NullableTrim(a.MemberID), in.ObservedAt).Scan(&id)
 	if err != nil {
 		return "", err
 	}
@@ -432,7 +433,7 @@ func (s *Service) WaiveArtifact(ctx context.Context, tx pgx.Tx, a engine.Actor, 
  select app_tenant(),$1,p.id,$2,m.id,$3,$4,$5 from artifact_proofs p join members m on m.tenant_id=p.tenant_id and m.id::text=$6 and m.status='active'
  where p.id::text=$7 and p.kind='api' and p.outcome='failed'
  and not exists(select 1 from artifact_api_exceptions x join members u on u.tenant_id=x.tenant_id and u.id=x.owner_id and u.status='active' where x.proof_id=p.id and x.valid_until>$5)
- and not exists(select 1 from artifact_proofs y where y.service_id=p.service_id and y.version=p.version and y.digest=p.digest and y.commit_ref=p.commit_ref and y.kind='api' and (y.observed_at,y.recorded_at,y.id)>(p.observed_at,p.recorded_at,p.id) and (y.phase=p.phase or y.spec_hash<>p.spec_hash or y.rule_version<>p.rule_version))`, id, in.Reason, in.Until, nullable(a.MemberID), now, in.Owner, in.Proof)
+ and not exists(select 1 from artifact_proofs y where y.service_id=p.service_id and y.version=p.version and y.digest=p.digest and y.commit_ref=p.commit_ref and y.kind='api' and (y.observed_at,y.recorded_at,y.id)>(p.observed_at,p.recorded_at,p.id) and (y.phase=p.phase or y.spec_hash<>p.spec_hash or y.rule_version<>p.rule_version))`, id, in.Reason, in.Until, sqlval.NullableTrim(a.MemberID), now, in.Owner, in.Proof)
 	if err != nil {
 		return "", err
 	}

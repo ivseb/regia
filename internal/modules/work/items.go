@@ -11,6 +11,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // ItemInput crea un elemento di lavoro in uno spazio di team.
@@ -73,7 +74,7 @@ func (s *Service) CreateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		if err := tx.QueryRow(ctx, `select min(rank collate "C") from elements where space_id = $1 and deleted_at is null and id <> $2`, sp.ID, el.ID).Scan(&first); err != nil {
 			return nil, err
 		}
-		if _, err := tx.Exec(ctx, "update elements set rank = $2 where id = $1", el.ID, rankBetween("", deref(first))); err != nil {
+		if _, err := tx.Exec(ctx, "update elements set rank = $2 where id = $1", el.ID, rankBetween("", sqlval.Deref(first))); err != nil {
 			return nil, err
 		}
 	}
@@ -130,7 +131,7 @@ func (s *Service) setAssignee(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if version != 0 && version != el.Version {
 		return engine.ErrConflict
 	}
-	if deref(el.AssigneeID) == memberID {
+	if sqlval.Deref(el.AssigneeID) == memberID {
 		return nil
 	}
 	if memberID != "" {
@@ -143,10 +144,10 @@ func (s *Service) setAssignee(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 	}
 	if _, err := tx.Exec(ctx, `update elements set assignee_id = $2, version = version + 1, updated_by = $3 where id = $1`,
-		el.ID, nullable(memberID), nullable(actor.MemberID)); err != nil {
+		el.ID, sqlval.Nullable(memberID), sqlval.Nullable(actor.MemberID)); err != nil {
 		return err
 	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "work", "assignee", memberRef(ctx, tx, memberID), memberRef(ctx, tx, deref(el.AssigneeID))); err != nil {
+	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "work", "assignee", memberRef(ctx, tx, memberID), memberRef(ctx, tx, sqlval.Deref(el.AssigneeID))); err != nil {
 		return err
 	}
 	return audit.Append(ctx, tx, audit.Event{Action: "element.assign", EntityType: el.TypeKey, EntityID: el.ID,
@@ -183,7 +184,7 @@ func (s *Service) SetParent(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 }
 
 func (s *Service) setParentIn(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, parentID, field string) error {
-	if deref(el.ParentID) == parentID {
+	if sqlval.Deref(el.ParentID) == parentID {
 		return nil
 	}
 	if parentID != "" {
@@ -196,10 +197,10 @@ func (s *Service) setParentIn(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 	}
 	if _, err := tx.Exec(ctx, `update elements set parent_id = $2, version = version + 1, updated_by = $3 where id = $1`,
-		el.ID, nullable(parentID), nullable(actor.MemberID)); err != nil {
+		el.ID, sqlval.Nullable(parentID), sqlval.Nullable(actor.MemberID)); err != nil {
 		return err
 	}
-	return engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "work", "parent", elementRef(ctx, tx, parentID), elementRef(ctx, tx, deref(el.ParentID)))
+	return engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "work", "parent", elementRef(ctx, tx, parentID), elementRef(ctx, tx, sqlval.Deref(el.ParentID)))
 }
 
 // PlanInSprint pianifica l'elemento in uno sprint dello stesso spazio (vuoto = backlog) e,
@@ -248,7 +249,7 @@ func (s *Service) planIn(ctx context.Context, tx pgx.Tx, actor engine.Actor, el 
 		}
 		target = sp.ID
 	}
-	if deref(current) == target {
+	if sqlval.Deref(current) == target {
 		return nil
 	}
 	if _, err := tx.Exec(ctx, "delete from relations where source_id = $1 and type_id = $2", el.ID, relID); err != nil {
@@ -256,11 +257,11 @@ func (s *Service) planIn(ctx context.Context, tx pgx.Tx, actor engine.Actor, el 
 	}
 	if target != "" {
 		if _, err := tx.Exec(ctx, `insert into relations (tenant_id, id, type_id, source_id, target_id, created_by)
-			values (app_tenant(), $1, $2, $3, $4, $5)`, db.NewID(), relID, el.ID, target, nullable(actor.MemberID)); err != nil {
+			values (app_tenant(), $1, $2, $3, $4, $5)`, db.NewID(), relID, el.ID, target, sqlval.Nullable(actor.MemberID)); err != nil {
 			return err
 		}
 	}
-	return engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "work", "sprint", elementRef(ctx, tx, target), elementRef(ctx, tx, deref(current)))
+	return engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "work", "sprint", elementRef(ctx, tx, target), elementRef(ctx, tx, sqlval.Deref(current)))
 }
 
 // ---------------------------------------------------------------------------

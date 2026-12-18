@@ -13,6 +13,7 @@ import (
 
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Element è la vista di un elemento restituita dal motore.
@@ -259,7 +260,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor Actor, in CreateI
 		                      assignee_id, reporter_id, parent_id, fields, created_by, updated_by)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $9, $9)`,
 		id, spaceID, t.ID, number, in.Title, in.BodyText, stateID,
-		nullable(in.AssigneeID), nullable(actor.MemberID), nullable(in.ParentID), fields)
+		sqlval.Nullable(in.AssigneeID), sqlval.Nullable(actor.MemberID), sqlval.Nullable(in.ParentID), fields)
 	if err != nil {
 		return nil, err
 	}
@@ -466,7 +467,7 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, actor Actor, elementID 
 		return el, nil
 	}
 	if _, err := tx.Exec(ctx, `update elements set title = $2, body_text = $3, fields = $4, version = version + 1, updated_by = $5
-		where id = $1`, el.ID, title, body, fields, nullable(actor.MemberID)); err != nil {
+		where id = $1`, el.ID, title, body, fields, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	for k := range changes {
@@ -636,13 +637,6 @@ func canWrite(actor Actor, el *Element) bool {
 		return true
 	}
 	return el.ReporterID != nil && *el.ReporterID == actor.MemberID && el.StateCategory == "todo"
-}
-
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
 }
 
 func keys(m map[string]any) []string {

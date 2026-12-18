@@ -13,6 +13,7 @@ import (
 	"regia/internal/engine/approval"
 	"regia/internal/modules/planning"
 	"regia/internal/modules/work"
+	"regia/internal/platform/sqlval"
 )
 
 // Head è il progetto in testa al piano.
@@ -338,7 +339,7 @@ func (s *Service) loadPlan(ctx context.Context, tx pgx.Tx, el *engine.Element) (
 		return nil, err
 	}
 	if programID != nil && programKey != nil {
-		h.Program = &Ref{ID: *programID, Key: *programKey, Title: deref(programTitle)}
+		h.Program = &Ref{ID: *programID, Key: *programKey, Title: sqlval.Deref(programTitle)}
 	}
 	rows, err := tx.Query(ctx, `select r.id::text, r.ref, r.title, coalesce(o.name, '')
 		from project_requests pr
@@ -405,7 +406,7 @@ func (s *Service) loadPlan(ctx context.Context, tx pgx.Tx, el *engine.Element) (
 		}
 		it.Start, it.End = dateStr(start), dateStr(end)
 		if impactID != nil && impactKey != nil {
-			it.Impact = &Ref{ID: *impactID, Key: *impactKey, Title: deref(impactTitle)}
+			it.Impact = &Ref{ID: *impactID, Key: *impactKey, Title: sqlval.Deref(impactTitle)}
 		}
 		if pct != nil {
 			it.declared = pct // attività: la percentuale corrente

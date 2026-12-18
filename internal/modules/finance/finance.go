@@ -107,13 +107,6 @@ func requireWrite(a engine.Actor) error {
 	return nil
 }
 
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
-}
-
 func nullablePtr(s *string) any {
 	if s == nil || *s == "" {
 		return nil

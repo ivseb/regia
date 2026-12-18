@@ -31,6 +31,7 @@ import (
 	"regia/internal/modules/grc"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 const (
@@ -252,7 +253,7 @@ func (s *Service) List(ctx context.Context, tx pgx.Tx, a engine.Actor) ([]Campai
 			where += ` and c.status <> 'draft'`
 		}
 	}
-	rows, err := tx.Query(ctx, campaignSelect+where+` order by (c.status = 'closed'), c.number desc limit 500`, nullable(a.MemberID))
+	rows, err := tx.Query(ctx, campaignSelect+where+` order by (c.status = 'closed'), c.number desc limit 500`, sqlval.Nullable(a.MemberID))
 	if err != nil {
 		return nil, err
 	}
@@ -285,7 +286,7 @@ func (s *Service) load(ctx context.Context, tx pgx.Tx, a engine.Actor, ref strin
 	if lock {
 		q += ` for update of c`
 	}
-	c, err := scanCampaign(tx.QueryRow(ctx, q, nullable(a.MemberID), arg))
+	c, err := scanCampaign(tx.QueryRow(ctx, q, sqlval.Nullable(a.MemberID), arg))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
@@ -299,7 +300,7 @@ func (s *Service) load(ctx context.Context, tx pgx.Tx, a engine.Actor, ref strin
 	if c.Status != "draft" {
 		var mine bool
 		if err := tx.QueryRow(ctx, `select exists (select 1 from access_review_items where campaign_id = $1 and reviewer_id = $2::uuid)`,
-			c.ID, nullable(a.MemberID)).Scan(&mine); err != nil {
+			c.ID, sqlval.Nullable(a.MemberID)).Scan(&mine); err != nil {
 			return nil, err
 		}
 		if mine {
@@ -493,7 +494,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, a engine.Actor, in Camp
 		due_on, reminder_days, undecided, evidence_valid_days, created_by)
 		values (app_tenant(), $1, (select coalesce(max(number), 0) + 1 from access_campaigns), $2, $3, $4, $5, $6, $7, $8::date, $9, $10, $11, $12)`,
 		id, c.Kind, c.Title, c.Description, c.Scope, personID(c.DefaultReviewer), c.Reviewers, c.DueOn, c.ReminderDays, c.Undecided,
-		c.EvidenceValidDays, nullable(a.MemberID)); err != nil {
+		c.EvidenceValidDays, sqlval.Nullable(a.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, a, "access.campaign.create", id, map[string]any{"kind": c.Kind}); err != nil {
@@ -553,13 +554,6 @@ func (s *Service) Delete(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 		return err
 	}
 	return audited(ctx, tx, a, "access.campaign.delete", c.ID, map[string]any{"number": c.Number})
-}
-
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
 }
 
 func audited(ctx context.Context, tx pgx.Tx, a engine.Actor, action, id string, payload map[string]any) error {

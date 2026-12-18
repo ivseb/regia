@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/jackc/pgx/v5"
+	"regia/internal/platform/sqlval"
 )
 
 // Accesso per spazio (migrazione 0026). Uno spazio può essere riservato
@@ -44,7 +45,7 @@ func (s *Service) Rights(ctx context.Context, tx pgx.Tx, actor Actor, spaceID st
 	var restricted bool
 	var perms []string
 	err := tx.QueryRow(ctx, `select coalesce(settings->>'access' = 'restricted', false), space_access(id, $2::uuid)
-		from spaces where id = $1`, spaceID, nullable(actor.MemberID)).Scan(&restricted, &perms)
+		from spaces where id = $1`, spaceID, sqlval.Nullable(actor.MemberID)).Scan(&restricted, &perms)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return SpaceRights{}, ErrNotFound
 	}
@@ -81,7 +82,7 @@ func (s *Service) scopeOf(ctx context.Context, tx pgx.Tx, actor Actor) (spaceSco
 		select s.id::text, coalesce(s.settings->>'access' = 'restricted', false), space_access(s.id, $1::uuid)
 		from spaces s
 		where s.settings->>'access' = 'restricted'
-		   or exists (select 1 from role_assignments ra where ra.tenant_id = s.tenant_id and ra.space_id = s.id)`, nullable(actor.MemberID))
+		   or exists (select 1 from role_assignments ra where ra.tenant_id = s.tenant_id and ra.space_id = s.id)`, sqlval.Nullable(actor.MemberID))
 	if err != nil {
 		return sc, err
 	}
@@ -111,7 +112,7 @@ func (s *Service) readBySpace(ctx context.Context, tx pgx.Tx, actor Actor, eleme
 	var perms []string
 	err = tx.QueryRow(ctx, `select coalesce(sp.settings->>'access' = 'restricted', false), space_access(sp.id, $2::uuid)
 		from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id where e.id = $1`,
-		elementID, nullable(actor.MemberID)).Scan(&restricted, &perms)
+		elementID, sqlval.Nullable(actor.MemberID)).Scan(&restricted, &perms)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, true, nil
 	}

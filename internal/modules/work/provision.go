@@ -12,6 +12,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // impactPatch aggiunge al processo degli impatti la regola che crea l'epic quando il team
@@ -38,7 +39,7 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 		err := tx.QueryRow(ctx, "select id from element_types where key = $1", t.key).Scan(&id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			err = exec(`insert into element_types (tenant_id, id, key, name, module, extension, is_system)
-				values (app_tenant(), $1, $2, $3, 'work', $4, true)`, db.NewID(), t.key, t.name, nullable(t.ext))
+				values (app_tenant(), $1, $2, $3, 'work', $4, true)`, db.NewID(), t.key, t.name, sqlval.Nullable(t.ext))
 		}
 		if err != nil {
 			return err

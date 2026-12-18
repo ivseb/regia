@@ -7,7 +7,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"net/netip"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -15,6 +14,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Link monouso a scadenza per gli inviti e per scegliere o reimpostare la password.
@@ -51,7 +51,7 @@ func (s *Service) newInvitation(ctx context.Context, tx pgx.Tx, a Actor, memberI
 		return nil, err
 	}
 	_, err = tx.Exec(ctx, `insert into invitations (tenant_id, id, member_id, token_hash, new_account, created_by, expires_at)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6)`, db.NewID(), memberID, h, newAccount, nullable(a.MemberID), l.ExpiresAt)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6)`, db.NewID(), memberID, h, newAccount, sqlval.NullableTrim(a.MemberID), l.ExpiresAt)
 	return l, err
 }
 
@@ -66,7 +66,7 @@ func (s *Service) newReset(ctx context.Context, tx pgx.Tx, a Actor, accountID st
 		return nil, err
 	}
 	_, err = tx.Exec(ctx, `insert into password_resets (id, account_id, token_hash, issued_tenant_id, issued_by, expires_at)
-		values ($1, $2, $3, app_tenant(), $4, $5)`, db.NewID(), accountID, h, nullable(a.MemberID), l.ExpiresAt)
+		values ($1, $2, $3, app_tenant(), $4, $5)`, db.NewID(), accountID, h, sqlval.NullableTrim(a.MemberID), l.ExpiresAt)
 	return l, err
 }
 
@@ -295,11 +295,4 @@ func (s *Service) ResetPassword(ctx context.Context, token, password string, ip 
 		return audit.Append(ctx, tx, audit.Event{Action: "auth.password_reset", EntityType: "account", EntityID: accountID,
 			ActorAccountID: accountID, IP: ip, Payload: map[string]any{"link": id, "sessions_closed": tag.RowsAffected()}})
 	})
-}
-
-func nullable(s string) any {
-	if strings.TrimSpace(s) == "" {
-		return nil
-	}
-	return s
 }

@@ -15,6 +15,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/sqlval"
 )
 
 // Verifica in blocco dall'esito di un test di sicurezza (pentest, audit): un'evidenza sola chiude i requisiti
@@ -349,7 +350,7 @@ func (s *Service) loadSectest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	t.outcome, t.project, t.external = deref(outcome), deref(proj), deref(ext)
+	t.outcome, t.project, t.external = sqlval.Deref(outcome), sqlval.Deref(proj), sqlval.Deref(ext)
 	code := el.Key
 	if t.external != "" {
 		code = t.external
@@ -393,12 +394,12 @@ func (s *Service) writeSectestVerification(ctx context.Context, tx pgx.Tx, actor
 	if _, err := tx.Exec(ctx, `insert into requirement_verifications (tenant_id, id, requirement_id, impact_id, outcome, method, collector,
 			note, links, evidence_element_id, verified_by, verified_at, signature)
 		values (app_tenant(), $1, $2, $3, $4, 'automatic', $5, $6, '{}', $7, $8, $9, $10)`,
-		id, reqID, impID, outcome, SectestCollector, note, t.el.ID, nullable(actor.MemberID), at, signature); err != nil {
+		id, reqID, impID, outcome, SectestCollector, note, t.el.ID, sqlval.Nullable(actor.MemberID), at, signature); err != nil {
 		return err
 	}
 	if outcome == "verified" {
 		_, err := tx.Exec(ctx, `update applicability set progress = 'verified', verified_by = $3, verified_at = $4, last_verification_id = $5, updated_at = now()
-			where requirement_element_id = $1 and target_element_id = $2`, reqID, impID, nullable(actor.MemberID), at, id)
+			where requirement_element_id = $1 and target_element_id = $2`, reqID, impID, sqlval.Nullable(actor.MemberID), at, id)
 		return err
 	}
 	_, err := tx.Exec(ctx, `update applicability set progress = 'open', last_verification_id = $3, updated_at = now()

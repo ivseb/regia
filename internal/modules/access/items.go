@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/admin"
+	"regia/internal/platform/sqlval"
 )
 
 // Item è una voce di una campagna.
@@ -105,7 +106,7 @@ func (s *Service) Items(ctx context.Context, tx pgx.Tx, a engine.Actor, ref stri
 		where = append(where, strings.ReplaceAll(cond, "?", "$"+itoa(len(args))))
 	}
 	if !CanSeeCampaigns(a) {
-		add("i.reviewer_id = ?::uuid", nullable(a.MemberID))
+		add("i.reviewer_id = ?::uuid", sqlval.Nullable(a.MemberID))
 	}
 	switch {
 	case f.Reviewer == "none":
@@ -148,7 +149,7 @@ func likeEscape(s string) string {
 func (s *Service) Mine(ctx context.Context, tx pgx.Tx, a engine.Actor) ([]Item, error) {
 	rows, err := tx.Query(ctx, itemSelect+` where i.reviewer_id = $1::uuid and c.status = 'open'
 		and (i.decision = 'pending' or i.outcome in ('to_apply', 'failed'))
-		order by c.due_on nulls last, c.number, lower(i.subject_label), lower(i.target_label) limit 5000`, nullable(a.MemberID))
+		order by c.due_on nulls last, c.number, lower(i.subject_label), lower(i.target_label) limit 5000`, sqlval.Nullable(a.MemberID))
 	if err != nil {
 		return nil, err
 	}
@@ -251,7 +252,7 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 			return nil, invalid("access.already_applied", "ids", "la revoca ha già avuto effetto: la decisione non si cambia")
 		}
 		if _, err := tx.Exec(ctx, `update access_review_items set decision = $2, note = $3, decided_by = $4, decided_at = now(), auto_decided = false,
-			outcome = 'none', outcome_code = '' where id = $1`, it.ID, in.Decision, note, nullable(a.MemberID)); err != nil {
+			outcome = 'none', outcome_code = '' where id = $1`, it.ID, in.Decision, note, sqlval.Nullable(a.MemberID)); err != nil {
 			return nil, err
 		}
 		outcome := "none"
@@ -287,7 +288,7 @@ func (s *Service) applyRevoke(ctx context.Context, tx pgx.Tx, a engine.Actor, c 
 	}
 	switch kind {
 	case "role", "group_role":
-		err = admin.RevokeAssignment(ctx, tx, aa, deref(it.AssignmentID), via)
+		err = admin.RevokeAssignment(ctx, tx, aa, sqlval.Deref(it.AssignmentID), via)
 	case "group":
 		var managed bool
 		if it.GroupID != nil {
@@ -298,10 +299,10 @@ func (s *Service) applyRevoke(ctx context.Context, tx pgx.Tx, a engine.Actor, c 
 		if managed {
 			outcome = "idp_todo"
 		} else {
-			err = admin.RemoveFromGroup(ctx, tx, aa, deref(it.GroupID), deref(it.MemberID), via)
+			err = admin.RemoveFromGroup(ctx, tx, aa, sqlval.Deref(it.GroupID), sqlval.Deref(it.MemberID), via)
 		}
 	case "membership":
-		err = admin.SuspendForReview(ctx, tx, aa, deref(it.MemberID), via)
+		err = admin.SuspendForReview(ctx, tx, aa, sqlval.Deref(it.MemberID), via)
 	case "app_role":
 		outcome = "app_requested"
 		if it.ApplicationID != nil {
@@ -309,7 +310,7 @@ func (s *Service) applyRevoke(ctx context.Context, tx pgx.Tx, a engine.Actor, c 
 			_ = tx.QueryRow(ctx, "select account_key from app_accounts where id = $1", it.AccountID).Scan(&key)
 			if _, err := tx.Exec(ctx, `insert into app_account_events (tenant_id, application_id, account_id, account_key, item_id, event, roles, actor_member_id)
 				values (app_tenant(), $1, $2, $3, $4, 'revoke_requested', $5, $6)`, *it.ApplicationID, it.AccountID, key, it.ID,
-				rolesOf(it.AppRole), nullable(a.MemberID)); err != nil {
+				rolesOf(it.AppRole), sqlval.Nullable(a.MemberID)); err != nil {
 				return "", err
 			}
 		}
@@ -334,7 +335,7 @@ func (s *Service) applyRevoke(ctx context.Context, tx pgx.Tx, a engine.Actor, c 
 	byActor := outcome == "applied" || outcome == "gone"
 	if _, err := tx.Exec(ctx, `update access_review_items set outcome = $2, outcome_code = $3,
 		outcome_by = case when $5 then $4::uuid end, outcome_at = case when $5 then now() end where id = $1`,
-		it.ID, outcome, code, nullable(a.MemberID), byActor); err != nil {
+		it.ID, outcome, code, sqlval.Nullable(a.MemberID), byActor); err != nil {
 		return "", err
 	}
 	return outcome, nil
@@ -345,13 +346,6 @@ func rolesOf(r string) []string {
 		return []string{}
 	}
 	return []string{r}
-}
-
-func deref(p *string) string {
-	if p == nil {
-		return ""
-	}
-	return *p
 }
 
 // IDsInput sceglie delle voci.
@@ -429,13 +423,13 @@ func (s *Service) Resolve(ctx context.Context, tx pgx.Tx, a engine.Actor, ref st
 			continue
 		}
 		if _, err := tx.Exec(ctx, `update access_review_items set outcome = $2, outcome_code = 'manual', outcome_note = $3, outcome_by = $4, outcome_at = now()
-			where id = $1`, it.ID, to, note, nullable(a.MemberID)); err != nil {
+			where id = $1`, it.ID, to, note, sqlval.Nullable(a.MemberID)); err != nil {
 			return nil, err
 		}
 		if to == "manual_done" && it.ApplicationID != nil {
 			if _, err := tx.Exec(ctx, `insert into app_account_events (tenant_id, application_id, account_id, account_key, item_id, event, roles, actor_member_id, note)
 				select app_tenant(), $1, $2, coalesce((select account_key from app_accounts where id = $2), ''), $3, 'revoke_done', $4, $5, $6`,
-				*it.ApplicationID, it.AccountID, it.ID, rolesOf(it.AppRole), nullable(a.MemberID), note); err != nil {
+				*it.ApplicationID, it.AccountID, it.ID, rolesOf(it.AppRole), sqlval.Nullable(a.MemberID), note); err != nil {
 				return nil, err
 			}
 		}

@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/platform/sqlval"
 )
 
 // Spazio dell'auditor, parte 2: richieste di evidenza, commenti in linea e rilievi. Ognuno avvisa
@@ -196,7 +197,7 @@ func (s *Service) CreateRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 	var id string
 	if err := tx.QueryRow(ctx, `insert into grc_audit_requests (tenant_id, engagement_id, control_element_id, evidence_element_id, title, body, due_date, assignee_id, requested_by)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8) returning id::text`,
-		engID, cid, evID, in.Title, strings.TrimSpace(in.Body), due, assignee, nullable(actor.MemberID)).Scan(&id); err != nil {
+		engID, cid, evID, in.Title, strings.TrimSpace(in.Body), due, assignee, sqlval.Nullable(actor.MemberID)).Scan(&id); err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return nil, engine.InvalidCode("validation.member_not_found", "assignee", "membro inesistente")
 		}
@@ -269,7 +270,7 @@ func (s *Service) AnswerRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, engine.InvalidCode("validation.audit.response_required", "response", "scrivi la risposta o indica un link o un'evidenza")
 	}
 	if _, err := tx.Exec(ctx, `update grc_audit_requests set status = 'answered', response = $2, response_url = $3, response_evidence_id = $4,
-		answered_by = $5, answered_at = now() where id = $1`, id, in.Response, nullable(in.URL), evID, nullable(actor.MemberID)); err != nil {
+		answered_by = $5, answered_at = now() where id = $1`, id, in.Response, sqlval.Nullable(in.URL), evID, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "grc.audit.request.answer", "grc_audit_request", id, map[string]any{"control": q.Control.Key}); err != nil {
@@ -396,7 +397,7 @@ func (s *Service) AddComment(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	var id string
 	if err := tx.QueryRow(ctx, `insert into grc_audit_comments (tenant_id, control_element_id, evidence_element_id, engagement_id, body, author_id)
-		values (app_tenant(), $1, $2, $3, $4, $5) returning id::text`, cid, evID, engID, in.Body, nullable(actor.MemberID)).Scan(&id); err != nil {
+		values (app_tenant(), $1, $2, $3, $4, $5) returning id::text`, cid, evID, engID, in.Body, sqlval.Nullable(actor.MemberID)).Scan(&id); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "grc.audit.comment", "grc_audit_comment", id, map[string]any{"control": key}); err != nil {
@@ -540,7 +541,7 @@ func (s *Service) OpenFinding(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	var id string
 	if err := tx.QueryRow(ctx, `insert into grc_audit_findings (tenant_id, engagement_id, control_element_id, severity, title, description, opened_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6) returning id::text`, engID, cid, in.Severity, in.Title, in.Description, nullable(actor.MemberID)).Scan(&id); err != nil {
+		values (app_tenant(), $1, $2, $3, $4, $5, $6) returning id::text`, engID, cid, in.Severity, in.Title, in.Description, sqlval.Nullable(actor.MemberID)).Scan(&id); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "grc.audit.finding.open", "grc_audit_finding", id, map[string]any{"engagement": engID, "control": in.Control, "severity": in.Severity, "title": in.Title}); err != nil {
@@ -582,7 +583,7 @@ func (s *Service) ProposePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `update grc_audit_findings set status = 'plan_proposed', action_plan = $2, action_due = $3, plan_by = $4, plan_at = now() where id = $1`,
-		id, in.Plan, due, nullable(actor.MemberID)); err != nil {
+		id, in.Plan, due, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "grc.audit.finding.plan", "grc_audit_finding", id, map[string]any{"control": f.Control.Key, "due": in.Due}); err != nil {
@@ -615,7 +616,7 @@ func (s *Service) CloseFinding(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if len(note) > 10000 {
 		return nil, engine.InvalidCode("validation.note_too_long", "note", "nota troppo lunga")
 	}
-	if _, err := tx.Exec(ctx, `update grc_audit_findings set status = 'closed', closure_note = $2, closed_by = $3, closed_at = now() where id = $1`, id, note, nullable(actor.MemberID)); err != nil {
+	if _, err := tx.Exec(ctx, `update grc_audit_findings set status = 'closed', closure_note = $2, closed_by = $3, closed_at = now() where id = $1`, id, note, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "grc.audit.finding.close", "grc_audit_finding", id, map[string]any{"control": f.Control.Key}); err != nil {

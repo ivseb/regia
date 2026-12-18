@@ -14,7 +14,9 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/projects"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // ---------------------------------------------------------------------
@@ -123,7 +125,7 @@ func prepareUpdate(ctx context.Context, s *Services, tx pgx.Tx, env Env, in json
 
 	var what []string
 	if x.Title != nil {
-		what = append(what, fmt.Sprintf("titolo «%s»", clip(*x.Title, 120)))
+		what = append(what, fmt.Sprintf("titolo «%s»", clip.Ellipsis(*x.Title, 120)))
 	}
 	if x.Body != nil {
 		what = append(what, "nuovo testo")
@@ -167,7 +169,7 @@ func prepareUpdate(ctx context.Context, s *Services, tx pgx.Tx, env Env, in json
 			}
 		}
 		x.Assignee = &id
-		what = append(what, "assegnatario: "+name+before(memberName(ctx, tx, deref(el.AssigneeID)), name))
+		what = append(what, "assegnatario: "+name+before(memberName(ctx, tx, sqlval.Deref(el.AssigneeID)), name))
 	}
 	if x.Manager != nil {
 		if role == "" {
@@ -246,7 +248,7 @@ func checkPhase(ctx context.Context, s *Services, tx pgx.Tx, env Env, el *engine
 		for _, t := range avail {
 			names = append(names, t.To)
 		}
-		return "", bad("da «%s» %s non passa a «%s»; fasi possibili: %s", el.State, key, clip(x.Phase, 80), strings.Join(names, ", "))
+		return "", bad("da «%s» %s non passa a «%s»; fasi possibili: %s", el.State, key, clip.Ellipsis(x.Phase, 80), strings.Join(names, ", "))
 	}
 	tr := avail[i]
 	var blocked []string
@@ -267,7 +269,7 @@ func checkPhase(ctx context.Context, s *Services, tx pgx.Tx, env Env, el *engine
 	x.Phase = tr.To
 	label := fmt.Sprintf("fase: %s → %s", el.State, tr.To)
 	if x.Comment != "" {
-		label += fmt.Sprintf(" (commento «%s»)", clip(x.Comment, 200))
+		label += fmt.Sprintf(" (commento «%s»)", clip.Ellipsis(x.Comment, 200))
 	}
 	return label, nil
 }
@@ -392,7 +394,7 @@ func resolveMember(ctx context.Context, tx pgx.Tx, env Env, who string) (string,
 	}
 	switch len(found) {
 	case 0:
-		return "", "", bad("nessuna persona attiva corrisponde a «%s»: usa il nome completo o l'email", clip(who, 80))
+		return "", "", bad("nessuna persona attiva corrisponde a «%s»: usa il nome completo o l'email", clip.Ellipsis(who, 80))
 	case 1:
 		return found[0].id, found[0].name, nil
 	}
@@ -408,7 +410,7 @@ func resolveMember(ctx context.Context, tx pgx.Tx, env Env, who string) (string,
 		}
 		names = append(names, n)
 	}
-	return "", "", bad("«%s» corrisponde a più persone (%s): indica il nome completo o l'email", clip(who, 80), strings.Join(names, ", "))
+	return "", "", bad("«%s» corrisponde a più persone (%s): indica il nome completo o l'email", clip.Ellipsis(who, 80), strings.Join(names, ", "))
 }
 
 func memberName(ctx context.Context, tx pgx.Tx, id string) string {
@@ -445,13 +447,6 @@ func before(old, now string) string {
 	return " (prima: " + old + ")"
 }
 
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
-}
-
 // memberFieldsHint suggerisce i campi persona del tipo, se ce ne sono.
 func memberFieldsHint(defs []engine.FieldDef) string {
 	var keys []string
@@ -486,7 +481,7 @@ func resolveFields(ctx context.Context, tx pgx.Tx, env Env, el *engine.Element, 
 			return !d.Archived && (d.Key == k || strings.EqualFold(d.Key, strings.TrimSpace(k)) || strings.EqualFold(d.Name, strings.TrimSpace(k)))
 		})
 		if i < 0 {
-			return nil, nil, bad("%s (%s) non ha il campo «%s»; %s", ref(el).Key, el.TypeName, clip(k, 80), fieldList(defs))
+			return nil, nil, bad("%s (%s) non ha il campo «%s»; %s", ref(el).Key, el.TypeName, clip.Ellipsis(k, 80), fieldList(defs))
 		}
 		d := defs[i]
 		if _, dup := out[d.Key]; dup {
@@ -590,7 +585,7 @@ func resolveOne(ctx context.Context, tx pgx.Tx, env Env, d engine.FieldDef, v an
 			}
 			names = append(names, o[1])
 		}
-		return nil, "", bad("«%s» non è un'opzione di «%s»; opzioni: %s", clip(s, 80), d.Name, strings.Join(names, ", "))
+		return nil, "", bad("«%s» non è un'opzione di «%s»; opzioni: %s", clip.Ellipsis(s, 80), d.Name, strings.Join(names, ", "))
 	case "boolean":
 		if b, ok := v.(bool); ok {
 			return b, yesNo(b), nil
@@ -604,7 +599,7 @@ func resolveOne(ctx context.Context, tx pgx.Tx, env Env, d engine.FieldDef, v an
 		return nil, "", bad("per «%s» serve sì o no", d.Name)
 	}
 	if isText {
-		return s, "«" + clip(s, 80) + "»", nil
+		return s, "«" + clip.Ellipsis(s, 80) + "»", nil
 	}
 	if m, ok := v.(map[string]any); ok {
 		return v, strings.TrimSpace(fmt.Sprintf("%v %v", m["amount"], m["currency"])), nil

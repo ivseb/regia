@@ -14,6 +14,7 @@ import (
 	"regia/internal/modules/work"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Mappatura proposta: quello che si può dedurre da nomi ed email, sui dati del tenant.
@@ -474,7 +475,7 @@ func (s *Service) SaveProfile(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if id == "" {
 		id = db.NewID()
 		if _, err := tx.Exec(ctx, `insert into import_profiles (tenant_id, id, name, target, mapping, options, created_by) values (app_tenant(), $1, $2, $3, $4, $5, $6)`,
-			id, name, Target, jsonb(clean), opts, nullable(actor.MemberID)); err != nil {
+			id, name, Target, jsonb(clean), opts, sqlval.Nullable(actor.MemberID)); err != nil {
 			if strings.Contains(err.Error(), "import_profiles_name_uq") {
 				return nil, engine.Duplicate("name", "esiste già un profilo con questo nome")
 			}

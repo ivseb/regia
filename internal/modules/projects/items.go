@@ -15,6 +15,7 @@ import (
 	"regia/internal/modules/work"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
+	"regia/internal/platform/sqlval"
 )
 
 // DepInput è una dipendenza da un'altra voce dello stesso progetto (chiave o id).
@@ -185,7 +186,7 @@ func (s *Service) createItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, engine.InvalidValue("kind", "tipo di voce non ammesso (work_package, plan_activity, milestone)")
 	}
 	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: SpaceKey, TypeKey: in.Kind, Title: in.Title,
-		BodyText: in.BodyText, AssigneeID: deref(in.AssigneeID), ParentID: parent, DeferStart: true})
+		BodyText: in.BodyText, AssigneeID: sqlval.Deref(in.AssigneeID), ParentID: parent, DeferStart: true})
 	if err != nil {
 		return nil, err
 	}
@@ -194,11 +195,11 @@ func (s *Service) createItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		if _, err := tx.Exec(ctx, `insert into ext_work_package (tenant_id, element_id, project_id, phase_id, delivery_mode,
 			application_id, team_id, supplier_id, estimate_effort_days, weight, impact_id, restart_impact_id)
 			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-			el.ID, projectID, nullable(in.PhaseID), *in.Mode, nullable(deref(in.ApplicationID)), nullable(deref(in.TeamID)),
-			nullable(deref(in.SupplierID)), in.EffortDays, in.Weight, nullable(in.impactID), nullable(in.restartImpactID)); err != nil {
+			el.ID, projectID, sqlval.Nullable(in.PhaseID), *in.Mode, sqlval.Nullable(sqlval.Deref(in.ApplicationID)), sqlval.Nullable(sqlval.Deref(in.TeamID)),
+			sqlval.Nullable(sqlval.Deref(in.SupplierID)), in.EffortDays, in.Weight, sqlval.Nullable(in.impactID), sqlval.Nullable(in.restartImpactID)); err != nil {
 			return nil, err
 		}
-		if err := setTeamLead(ctx, tx, actor, el.ID, deref(in.TeamID)); err != nil {
+		if err := setTeamLead(ctx, tx, actor, el.ID, sqlval.Deref(in.TeamID)); err != nil {
 			return nil, err
 		}
 	case TypeActivity:
@@ -213,7 +214,7 @@ func (s *Service) createItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 		contractual := in.Contractual != nil && *in.Contractual
 		if _, err := tx.Exec(ctx, `insert into ext_milestone (tenant_id, element_id, project_id, phase_id, work_package_id, contractual)
-			values (app_tenant(), $1, $2, $3, $4, $5)`, el.ID, projectID, nullable(phase), nullable(wpID), contractual); err != nil {
+			values (app_tenant(), $1, $2, $3, $4, $5)`, el.ID, projectID, sqlval.Nullable(phase), sqlval.Nullable(wpID), contractual); err != nil {
 			return nil, err
 		}
 	}
@@ -316,7 +317,7 @@ func (s *Service) replaceDeps(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		if _, err := tx.Exec(ctx, `insert into relations (tenant_id, type_id, source_id, target_id, attrs, created_by)
 			select app_tenant(), id, $1, $2, jsonb_build_object('kind', $3::text, 'lag', $4::int), $5 from relation_types where key = 'depends_on'
 			on conflict (tenant_id, type_id, source_id, target_id) do update set attrs = excluded.attrs`,
-			itemID, depID, kind, d.Lag, nullable(actor.MemberID)); err != nil {
+			itemID, depID, kind, d.Lag, sqlval.Nullable(actor.MemberID)); err != nil {
 			return err
 		}
 	}
@@ -444,7 +445,7 @@ func (s *Service) UpdateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 	}
 	if in.AssigneeID != nil {
-		if _, err := tx.Exec(ctx, "update elements set assignee_id = $2 where id = $1", el.ID, nullable(*in.AssigneeID)); err != nil {
+		if _, err := tx.Exec(ctx, "update elements set assignee_id = $2 where id = $1", el.ID, sqlval.Nullable(*in.AssigneeID)); err != nil {
 			if strings.Contains(err.Error(), "foreign key") || strings.Contains(err.Error(), "uuid") {
 				return nil, engine.InvalidCode("validation.member_not_found", "assignee_id", "persona inesistente")
 			}
@@ -458,10 +459,10 @@ func (s *Service) UpdateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		if weight != nil && *weight == 0 {
 			weight = nil
 		}
-		c1, v1 := set(in.PhaseID != nil, nullable(deref(in.PhaseID)))
-		c2, v2 := set(in.TeamID != nil, nullable(deref(in.TeamID)))
-		c3, v3 := set(in.ApplicationID != nil, nullable(deref(in.ApplicationID)))
-		c4, v4 := set(in.SupplierID != nil, nullable(deref(in.SupplierID)))
+		c1, v1 := set(in.PhaseID != nil, sqlval.Nullable(sqlval.Deref(in.PhaseID)))
+		c2, v2 := set(in.TeamID != nil, sqlval.Nullable(sqlval.Deref(in.TeamID)))
+		c3, v3 := set(in.ApplicationID != nil, sqlval.Nullable(sqlval.Deref(in.ApplicationID)))
+		c4, v4 := set(in.SupplierID != nil, sqlval.Nullable(sqlval.Deref(in.SupplierID)))
 		if _, err := tx.Exec(ctx, `update ext_work_package set
 			phase_id = case when $2 then $3::uuid else phase_id end,
 			delivery_mode = coalesce($4, delivery_mode),
@@ -484,13 +485,13 @@ func (s *Service) UpdateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			return nil, err
 		}
 	case TypeMilestone:
-		c1, v1 := set(in.PhaseID != nil, nullable(deref(in.PhaseID)))
+		c1, v1 := set(in.PhaseID != nil, sqlval.Nullable(sqlval.Deref(in.PhaseID)))
 		if _, err := tx.Exec(ctx, `update ext_milestone set phase_id = case when $2 then $3::uuid else phase_id end,
 			contractual = coalesce($4, contractual) where element_id = $1`, el.ID, c1, v1, in.Contractual); err != nil {
 			return nil, err
 		}
 	}
-	if _, err := tx.Exec(ctx, "update elements set version = version + 1, updated_by = $2 where id = $1", el.ID, nullable(actor.MemberID)); err != nil {
+	if _, err := tx.Exec(ctx, "update elements set version = version + 1, updated_by = $2 where id = $1", el.ID, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "field", "plan_item", in, nil); err != nil {
@@ -528,7 +529,7 @@ func (s *Service) DeleteItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	if _, err := tx.Exec(ctx, `update elements set deleted_at = now(), version = version + 1, updated_by = $2
 		where (id = $1 or id in (select element_id from ext_plan_activity where work_package_id = $1)) and deleted_at is null`,
-		el.ID, nullable(actor.MemberID)); err != nil {
+		el.ID, sqlval.Nullable(actor.MemberID)); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `delete from relations r using relation_types rt where rt.tenant_id = r.tenant_id and rt.id = r.type_id
@@ -620,7 +621,7 @@ func (s *Service) saveChanges(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	for _, c := range changes {
 		st, en := sch.Span(c.ID)
 		if _, err := tx.Exec(ctx, `update elements set start_at = $2, due_at = $3, version = version + 1, updated_by = $4 where id = $1`,
-			c.ID, *st, *en, nullable(actor.MemberID)); err != nil {
+			c.ID, *st, *en, sqlval.Nullable(actor.MemberID)); err != nil {
 			return err
 		}
 		if err := engine.AddActivity(ctx, tx, c.ID, actor.MemberID, "schedule", c.Cause, map[string]any{"start": c.Start, "end": c.End}, nil); err != nil {
@@ -703,7 +704,7 @@ func (s *Service) RecordProgress(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	pct := math.Round(in.Percent*100) / 100
 	if _, err := tx.Exec(ctx, `insert into ext_plan_progress (tenant_id, element_id, recorded_on, percent, note, member_id)
-		values (app_tenant(), $1, $2, $3, $4, $5)`, el.ID, day, pct, strings.TrimSpace(in.Note), nullable(actor.MemberID)); err != nil {
+		values (app_tenant(), $1, $2, $3, $4, $5)`, el.ID, day, pct, strings.TrimSpace(in.Note), sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if el.TypeKey == TypeActivity {

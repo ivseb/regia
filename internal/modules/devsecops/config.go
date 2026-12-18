@@ -11,6 +11,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/platform/sqlval"
 )
 
 // Configurazione → DevSecOps: impostazioni, ambienti, associazione dei servizi alle
@@ -310,7 +311,7 @@ func (s *Service) UpdateService(ctx context.Context, tx pgx.Tx, actor engine.Act
 				return nil, engine.InvalidValue("intake_owner_id", "scegli un referente interno attivo")
 			}
 		}
-		if _, err := tx.Exec(ctx, "update services set intake_owner_id=$2 where id::text=$1", id, nullable(owner)); err != nil {
+		if _, err := tx.Exec(ctx, "update services set intake_owner_id=$2 where id::text=$1", id, sqlval.NullableTrim(owner)); err != nil {
 			return nil, err
 		}
 		if err := auditEvent(ctx, tx, actor, "devsecops.service.intake_owner", "service", id, map[string]any{"owner": owner}); err != nil {
@@ -325,7 +326,7 @@ func (s *Service) UpdateService(ctx context.Context, tx pgx.Tx, actor engine.Act
 		action := "devsecops.service.restore"
 		if *in.Archived {
 			action = "devsecops.service.archive"
-			_, err := tx.Exec(ctx, "update services set archived_at = now(), archived_note = $2, archived_by_inventory = false where id::text = $1", id, nullable(note))
+			_, err := tx.Exec(ctx, "update services set archived_at = now(), archived_note = $2, archived_by_inventory = false where id::text = $1", id, sqlval.NullableTrim(note))
 			if err != nil {
 				return nil, err
 			}
@@ -347,15 +348,15 @@ func (s *Service) UpdateService(ctx context.Context, tx pgx.Tx, actor engine.Act
 				return nil, engine.NotFound("application", "application", "applicazione inesistente: %s", ref)
 			}
 		}
-		if app != deref(cur) {
+		if app != sqlval.Deref(cur) {
 			var src any = "manual"
 			if app == "" {
 				src = nil
 			}
-			if _, err := tx.Exec(ctx, "update services set application_element_id = $2, mapping_source = $3 where id::text = $1", id, nullable(app), src); err != nil {
+			if _, err := tx.Exec(ctx, "update services set application_element_id = $2, mapping_source = $3 where id::text = $1", id, sqlval.NullableTrim(app), src); err != nil {
 				return nil, err
 			}
-			if err := s.remap(ctx, tx, actor, id, deref(cur), app, "manual"); err != nil {
+			if err := s.remap(ctx, tx, actor, id, sqlval.Deref(cur), app, "manual"); err != nil {
 				return nil, err
 			}
 		}
@@ -454,7 +455,7 @@ func (s *Service) UpdateChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		if req == "" {
 			src = nil
 		}
-		if _, err := tx.Exec(ctx, "update changes set request_element_id = $2, request_source = $3, updated_at = now() where id::text = $1", id, nullable(req), src); err != nil {
+		if _, err := tx.Exec(ctx, "update changes set request_element_id = $2, request_source = $3, updated_at = now() where id::text = $1", id, sqlval.NullableTrim(req), src); err != nil {
 			return nil, err
 		}
 		if err := auditEvent(ctx, tx, actor, "devsecops.change.link", "change", id, map[string]any{"request": req, "by": "manual"}); err != nil {

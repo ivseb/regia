@@ -12,6 +12,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // Strumento dei test (migrazione 0127): quali origini contano per certificazione, gate ed
@@ -161,7 +162,7 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 		payload["exit_defaults_"+kind] = true
 	}
-	if _, err := tx.Exec(ctx, `update testing_settings set updated_by = $1, updated_at = now()`, nullable(actor.MemberID)); err != nil {
+	if _, err := tx.Exec(ctx, `update testing_settings set updated_by = $1, updated_at = now()`, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "testing.settings.update", EntityType: "testing_settings",
@@ -190,7 +191,7 @@ func (s *Service) SetAppSource(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 		if _, err := tx.Exec(ctx, `insert into testing_app_source (tenant_id, application_id, source, updated_by) values (app_tenant(), $1, $2, $3)
 			on conflict (tenant_id, application_id) do update set source = excluded.source, updated_by = excluded.updated_by, updated_at = now()`,
-			app.ID, src, nullable(actor.MemberID)); err != nil {
+			app.ID, src, sqlval.Nullable(actor.MemberID)); err != nil {
 			return nil, err
 		}
 	}

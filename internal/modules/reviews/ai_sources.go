@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 // Fonti per «Precompila il questionario» (funzione AI «questionari», docs/sviluppo/ai.md). Il
@@ -169,7 +170,7 @@ func (s *Service) AIContext(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 		out.Impact = &imp
 		out.ElementIDs = append(out.ElementIDs, imp.ID)
-		app := Ref{ID: deref(appIDp), Key: deref(appKey), Title: deref(appTitle)}
+		app := Ref{ID: sqlval.Deref(appIDp), Key: sqlval.Deref(appKey), Title: sqlval.Deref(appTitle)}
 		if appIDp == nil {
 			// Nessuna applicazione: niente da aggiungere.
 		} else if ok, err := s.eng.CanRead(ctx, tx, actor, app.ID); err != nil {

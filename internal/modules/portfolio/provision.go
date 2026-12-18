@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // La scorecard di partenza non è nel codice: è il pacchetto starter/scorecard_portfolio.json,
@@ -53,7 +54,7 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 			scorer_roles, criteria, notes, created_by, published_by, published_at)
 			values (app_tenant(), $1, $2, 1, 'published', $3, $4, $5, $6, $7, $8, $9, $10, $10, now())`,
 			db.NewID(), b.Key, typeID, b.Definition.Name, b.Definition.Description, b.Definition.Method,
-			b.Definition.ScorerRoles, criteria, b.Notes, nullable(adminMemberID)); err != nil {
+			b.Definition.ScorerRoles, criteria, b.Notes, sqlval.Nullable(adminMemberID)); err != nil {
 			return err
 		}
 	}

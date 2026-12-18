@@ -11,6 +11,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Rilasci pianificati ed elementi collegati a mano (
@@ -161,7 +162,7 @@ func (s *Service) loadPlans(ctx context.Context, tx pgx.Tx, where string, args .
 			p.ApplicationID, p.Application = nil, nil
 		}
 		p.Production = p.Production || st.isProduction(p.Environment)
-		if c, ok := refs[deref(p.changeID)]; ok {
+		if c, ok := refs[sqlval.Deref(p.changeID)]; ok {
 			p.Change = &c
 		}
 	}
@@ -347,7 +348,7 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 			&x.Status, &x.At, &x.PlannedFor, &x.ChangeNumber, &x.RequestKey, &x.RequestTitle, &x.PlanID, &x.ManualItems, &x.Current, &x.RunningIn,
 			&manualAt, &manualBy, &manualReason)
 		if manualAt != nil {
-			x.Manual = &ManualDecl{By: manualBy, At: manualAt.UTC(), Reason: deref(manualReason)}
+			x.Manual = &ManualDecl{By: manualBy, At: manualAt.UTC(), Reason: sqlval.Deref(manualReason)}
 		}
 		if x.At != nil {
 			t := x.At.UTC()
@@ -664,7 +665,7 @@ func (s *Service) openPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, p
 	id := db.NewID()
 	if _, err := tx.Exec(ctx, `insert into release_plans (tenant_id, id, version, application_id, space_id, service_id, environment, change_id, planned_for, note, created_by, asset_release_id, window_start, window_end)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8::date, $9, $10, $11, $12, $13)`,
-		id, p.version, nullable(p.app), nullable(p.space), nullable(p.service), p.env, nullable(p.change), p.plannedFor, p.note, nullable(actor.MemberID), nullable(p.asset), p.winStart, p.winEnd); err != nil {
+		id, p.version, sqlval.NullableTrim(p.app), sqlval.NullableTrim(p.space), sqlval.NullableTrim(p.service), p.env, sqlval.NullableTrim(p.change), p.plannedFor, p.note, sqlval.NullableTrim(actor.MemberID), sqlval.NullableTrim(p.asset), p.winStart, p.winEnd); err != nil {
 		return "", err
 	}
 	if err := auditEvent(ctx, tx, actor, "devsecops.release_plan.create", "release_plan", id, map[string]any{"version": p.version,
@@ -799,7 +800,7 @@ func (s *Service) CancelPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 
 func cancelPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, reason string) error {
 	if _, err := tx.Exec(ctx, `update release_plans set status = 'cancelled', cancelled_by = $2, cancelled_at = now(), cancel_reason = $3, updated_at = now() where id = $1`,
-		id, nullable(actor.MemberID), reason); err != nil {
+		id, sqlval.NullableTrim(actor.MemberID), reason); err != nil {
 		return err
 	}
 	return auditEvent(ctx, tx, actor, "devsecops.release_plan.cancel", "release_plan", id, map[string]any{"reason": reason})
@@ -903,7 +904,7 @@ func (s *Service) AddReleaseItem(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	id := db.NewID()
 	if _, err := tx.Exec(ctx, `insert into release_manual_items (tenant_id, id, release_id, plan_id, element_id, reason, added_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6)`, id, nullable(releaseID), nullable(planID), el.ID, reason, nullable(actor.MemberID)); err != nil {
+		values (app_tenant(), $1, $2, $3, $4, $5, $6)`, id, sqlval.NullableTrim(releaseID), sqlval.NullableTrim(planID), el.ID, reason, sqlval.NullableTrim(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := auditEvent(ctx, tx, actor, "devsecops.release_item.add", "release_item", id, map[string]any{"release": releaseID, "plan": planID,
@@ -959,7 +960,7 @@ func (s *Service) RemoveReleaseItem(ctx context.Context, tx pgx.Tx, actor engine
 	var rel, plan *string
 	var elID string
 	err := tx.QueryRow(ctx, `update release_manual_items set removed_by = $2, removed_at = now(), removed_reason = $3
-		where id = $1 and removed_at is null returning release_id::text, plan_id::text, element_id::text`, id, nullable(actor.MemberID), clip(reason, 1000)).
+		where id = $1 and removed_at is null returning release_id::text, plan_id::text, element_id::text`, id, sqlval.NullableTrim(actor.MemberID), clip(reason, 1000)).
 		Scan(&rel, &plan, &elID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
@@ -967,13 +968,13 @@ func (s *Service) RemoveReleaseItem(ctx context.Context, tx pgx.Tx, actor engine
 	if err != nil {
 		return nil, err
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.release_item.remove", "release_item", id, map[string]any{"release": deref(rel), "plan": deref(plan),
+	if err := auditEvent(ctx, tx, actor, "devsecops.release_item.remove", "release_item", id, map[string]any{"release": sqlval.Deref(rel), "plan": sqlval.Deref(plan),
 		"element": elID, "reason": clip(reason, 1000)}); err != nil {
 		return nil, err
 	}
-	target := deref(rel)
+	target := sqlval.Deref(rel)
 	if target == "" {
-		target = deref(plan)
+		target = sqlval.Deref(plan)
 	}
 	return s.ReleaseDetailOf(ctx, tx, actor, target)
 }

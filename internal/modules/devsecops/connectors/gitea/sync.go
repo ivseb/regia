@@ -18,6 +18,7 @@ import (
 	"regia/internal/modules/devsecops/connectors/github/ghapi"
 	"regia/internal/modules/devsecops/connectors/profile"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 )
 
@@ -441,7 +442,7 @@ func (s *Service) execute(ctx context.Context, c *claim) {
 
 func (s *Service) repoError(ctx context.Context, tenantID, id string, err error) {
 	_ = s.o.DB.InTenant(context.WithoutCancel(ctx), tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		_, e := tx.Exec(ctx, "update connector_repositories set last_error = $2, updated_at = now() where id = $1", id, truncate(err.Error(), 1000))
+		_, e := tx.Exec(ctx, "update connector_repositories set last_error = $2, updated_at = now() where id = $1", id, clip.Runes(err.Error(), 1000))
 		return e
 	})
 }
@@ -454,7 +455,7 @@ func (s *Service) finish(ctx context.Context, c *claim, st Stats, status, errMsg
 	}
 	var errp *string
 	if errMsg != "" {
-		e := truncate(errMsg, 2000)
+		e := clip.Runes(errMsg, 2000)
 		errp = &e
 	}
 	err := s.o.DB.InTenant(ctx, c.tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
@@ -594,7 +595,7 @@ func (s *Service) readRelease(ctx context.Context, cl *giteaapi.Client, def *pro
 func statusInputs(sts []giteaapi.Status) []profile.CheckRunInput {
 	out := make([]profile.CheckRunInput, 0, len(sts))
 	for _, st := range sts {
-		ci := profile.CheckRunInput{ID: strconv.FormatInt(st.ID, 10), Name: st.Context, URL: st.TargetURL, Summary: truncate(st.Description, 300)}
+		ci := profile.CheckRunInput{ID: strconv.FormatInt(st.ID, 10), Name: st.Context, URL: st.TargetURL, Summary: clip.Runes(st.Description, 300)}
 		switch st.State {
 		case "success":
 			ci.Status, ci.Conclusion = "completed", "success"

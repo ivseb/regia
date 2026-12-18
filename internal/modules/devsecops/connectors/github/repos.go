@@ -6,13 +6,14 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/modules/devsecops/connectors/github/ghapi"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // AppRef è un'applicazione del catalogo come appare accanto a un repository.
@@ -88,10 +89,10 @@ func scanRepos(rows pgx.Rows) ([]repoRow, error) {
 			return nil, err
 		}
 		if aID != nil {
-			r.Application = &AppRef{ID: *aID, Key: deref(aKey), Name: deref(aName), Code: deref(aCode)}
+			r.Application = &AppRef{ID: *aID, Key: sqlval.Deref(aKey), Name: sqlval.Deref(aName), Code: sqlval.Deref(aCode)}
 		}
 		if gID != nil && r.Status == "suggested" {
-			r.Suggestion = &SuggestionView{App: AppRef{ID: *gID, Key: deref(gKey), Name: deref(gName), Code: deref(gCode)}, Reason: deref(reason)}
+			r.Suggestion = &SuggestionView{App: AppRef{ID: *gID, Key: sqlval.Deref(gKey), Name: sqlval.Deref(gName), Code: sqlval.Deref(gCode)}, Reason: sqlval.Deref(reason)}
 			if score != nil {
 				r.Suggestion.Score = float64(*score)
 			}
@@ -99,13 +100,6 @@ func scanRepos(rows pgx.Rows) ([]repoRow, error) {
 		out = append(out, r)
 	}
 	return out, rows.Err()
-}
-
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }
 
 // service è il servizio del contratto per un repository associato.
@@ -231,7 +225,7 @@ func (s *Service) discover(ctx context.Context, tenantID string, it *Integration
 				  default_branch = excluded.default_branch, html_url = excluded.html_url, description = excluded.description,
 				  archived = excluded.archived, private = excluded.private, missing_since = null, updated_at = now()
 				returning (xmax = 0)`,
-				db.NewID(), it.ID, ext, r.FullName, r.Name, branch, r.HTMLURL, truncate(r.Description, 500), r.Archived, r.Private,
+				db.NewID(), it.ID, ext, r.FullName, r.Name, branch, r.HTMLURL, clip.Runes(r.Description, 500), r.Archived, r.Private,
 				strings.ToLower(r.Name)).Scan(&inserted); err != nil {
 				return err
 			}
@@ -291,13 +285,6 @@ func (s *Service) suggest(ctx context.Context, tx pgx.Tx, integrationID string) 
 		}
 	}
 	return n, nil
-}
-
-func truncate(s string, n int) string {
-	if utf8.RuneCountInString(s) <= n {
-		return s
-	}
-	return string([]rune(s)[:n])
 }
 
 // MapInput conferma, ignora o annulla l'associazione di un repository.
@@ -375,7 +362,7 @@ func (s *Service) mapOne(ctx context.Context, tx pgx.Tx, a Actor, integrationID,
 			return nil, err
 		}
 		if _, err := tx.Exec(ctx, `update connector_repositories set mapping_status = 'confirmed', application_element_id = $2, service_name = $3,
-			confirmed_by = $4, confirmed_at = now(), updated_at = now() where id = $1`, repoID, appID, svcName, nullable(a.MemberID)); err != nil {
+			confirmed_by = $4, confirmed_at = now(), updated_at = now() where id = $1`, repoID, appID, svcName, sqlval.Nullable(a.MemberID)); err != nil {
 			return nil, err
 		}
 	case "ignored":
@@ -451,11 +438,4 @@ func (s *Service) AcceptSuggestions(ctx context.Context, a Actor, integrationID 
 		return nil
 	})
 	return n, err
-}
-
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Gruppi: insiemi di membri a cui dare ruoli e ruoli sugli oggetti. La gerarchia
@@ -154,7 +155,7 @@ func (s *Service) checkParent(ctx context.Context, tx pgx.Tx, id string, parent 
 			select id, parent_id, 1 as depth from groups where id = $1
 			union all
 			select g.id, g.parent_id, up.depth + 1 from groups g join up on g.id = up.parent_id where up.depth < 50)
-		select exists (select 1 from up where id = $2), exists (select 1 from up)`, *parent, nullable(id)).Scan(&cycle, &found); err != nil {
+		select exists (select 1 from up where id = $2), exists (select 1 from up)`, *parent, sqlval.NullableTrim(id)).Scan(&cycle, &found); err != nil {
 		return err
 	}
 	if !found {

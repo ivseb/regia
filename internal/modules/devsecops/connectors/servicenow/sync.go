@@ -13,6 +13,7 @@ import (
 
 	"regia/internal/modules/devsecops/connectors/commitsync"
 	"regia/internal/modules/devsecops/connectors/servicenow/snapi"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 )
 
@@ -400,7 +401,7 @@ func (s *Service) execute(ctx context.Context, c *claim) {
 
 func (s *Service) serviceError(ctx context.Context, tenantID, serviceID string, err error) {
 	_ = s.o.DB.InTenant(context.WithoutCancel(ctx), tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		_, e := tx.Exec(ctx, "update connector_repositories set last_error = $2, updated_at = now() where id = $1", serviceID, truncate(err.Error(), 1000))
+		_, e := tx.Exec(ctx, "update connector_repositories set last_error = $2, updated_at = now() where id = $1", serviceID, clip.Runes(err.Error(), 1000))
 		return e
 	})
 }
@@ -498,8 +499,8 @@ func (s *Service) syncIncidents(ctx context.Context, tenantID string, cl *snapi.
 				  url = excluded.url, repository_id = excluded.repository_id, application_element_id = excluded.application_element_id,
 				  sys_updated_on = excluded.sys_updated_on, updated_at = now()
 				returning (xmax = 0)`,
-				db.NewID(), in.it.ID, truncate(sysID, 64), truncate(number, 40), prio, truncate(r["state"], 20), *opened, resolved, closed,
-				truncate(strings.TrimSpace(r["short_description"]), 300), truncate(r["cmdb_ci"], 64), truncate(r["business_service"], 64),
+				db.NewID(), in.it.ID, clip.Runes(sysID, 64), clip.Runes(number, 40), prio, clip.Runes(r["state"], 20), *opened, resolved, closed,
+				clip.Runes(strings.TrimSpace(r["short_description"]), 300), clip.Runes(r["cmdb_ci"], 64), clip.Runes(r["business_service"], 64),
 				cl.RecordURL("incident", sysID), idOf(o), appOf(o), *updated).Scan(&inserted); err != nil {
 				return err
 			}
@@ -585,9 +586,9 @@ func (s *Service) upsertChange(ctx context.Context, tx pgx.Tx, cl *snapi.Client,
 		  application_element_id = coalesce(excluded.application_element_id, servicenow_changes.application_element_id),
 		  sys_updated_on = excluded.sys_updated_on, updated_at = now()
 		returning (xmax = 0)`,
-		db.NewID(), in.it.ID, truncate(sysID, 64), truncate(number, 40), truncate(r["state"], 20), truncate(strings.ToLower(strings.TrimSpace(r["approval"])), 40),
-		truncate(r["type"], 40), snapi.ParseTime(r["start_date"]), snapi.ParseTime(r["end_date"]), snapi.ParseTime(r["work_start"]), snapi.ParseTime(r["work_end"]),
-		truncate(strings.TrimSpace(r["short_description"]), 300), truncate(r["cmdb_ci"], 64), truncate(r["business_service"], 64),
+		db.NewID(), in.it.ID, clip.Runes(sysID, 64), clip.Runes(number, 40), clip.Runes(r["state"], 20), clip.Runes(strings.ToLower(strings.TrimSpace(r["approval"])), 40),
+		clip.Runes(r["type"], 40), snapi.ParseTime(r["start_date"]), snapi.ParseTime(r["end_date"]), snapi.ParseTime(r["work_start"]), snapi.ParseTime(r["work_end"]),
+		clip.Runes(strings.TrimSpace(r["short_description"]), 300), clip.Runes(r["cmdb_ci"], 64), clip.Runes(r["business_service"], 64),
 		cl.RecordURL("change_request", sysID), idOf(o), appOf(o), *updated).Scan(&inserted)
 	return err == nil, inserted, err
 }
@@ -649,7 +650,7 @@ func (s *Service) finish(ctx context.Context, c *claim, st Stats, status, errMsg
 	statsJSON, _ := json.Marshal(st)
 	var errp *string
 	if errMsg != "" {
-		e := truncate(errMsg, 2000)
+		e := clip.Runes(errMsg, 2000)
 		errp = &e
 	}
 	err := s.o.DB.InTenant(ctx, c.tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {

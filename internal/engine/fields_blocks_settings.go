@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // Configurazione dei blocchi per fase di un tipo (fields_blocks.go): la pagina dei campi e la scheda
@@ -171,7 +172,7 @@ func (s *Service) SetTypeLock(ctx context.Context, tx pgx.Tx, actor Actor, typeK
 		} else {
 			_, err = tx.Exec(ctx, `insert into type_data_locks (tenant_id, type_id, data_key, editable_until, updated_by) values (app_tenant(), $1, $2, $3, $4)
 				on conflict (tenant_id, type_id, data_key) do update set editable_until = excluded.editable_until, updated_at = now(), updated_by = excluded.updated_by`,
-				t.ID, key, until, nullable(actor.MemberID))
+				t.ID, key, until, sqlval.Nullable(actor.MemberID))
 		}
 		if err != nil {
 			return nil, err
@@ -201,12 +202,12 @@ func materializeLocks(ctx context.Context, tx pgx.Tx, actor Actor, t *TypeInfo, 
 	slices.Sort(keys)
 	for _, k := range keys {
 		if _, err := tx.Exec(ctx, `insert into type_data_locks (tenant_id, type_id, data_key, editable_until, updated_by) values (app_tenant(), $1, $2, $3, $4)
-			on conflict do nothing`, t.ID, k, locks[k], nullable(actor.MemberID)); err != nil {
+			on conflict do nothing`, t.ID, k, locks[k], sqlval.Nullable(actor.MemberID)); err != nil {
 			return err
 		}
 	}
 	_, err = tx.Exec(ctx, `insert into type_lock_settings (tenant_id, type_id, mode, decided_at, decided_by) values (app_tenant(), $1, 'configured', now(), $2)
-		on conflict (tenant_id, type_id) do update set mode = 'configured', decided_at = now(), decided_by = excluded.decided_by`, t.ID, nullable(actor.MemberID))
+		on conflict (tenant_id, type_id) do update set mode = 'configured', decided_at = now(), decided_by = excluded.decided_by`, t.ID, sqlval.Nullable(actor.MemberID))
 	return err
 }
 
@@ -236,7 +237,7 @@ func (s *Service) DecideLockProposal(ctx context.Context, tx pgx.Tx, actor Actor
 			return nil, err
 		}
 	} else if _, err := tx.Exec(ctx, `update type_lock_settings set mode = 'dismissed', decided_at = now(), decided_by = $2 where type_id = $1`,
-		t.ID, nullable(actor.MemberID)); err != nil {
+		t.ID, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "field.lock_proposal", EntityType: "element_type", EntityID: t.ID,

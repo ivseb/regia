@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // «Tutto ciò che si configura evolve nel tempo» (migrazione 0069), applicato ai processi.
@@ -338,7 +339,7 @@ func (s *Service) transitionPlan(ctx context.Context, tx pgx.Tx, processID, excl
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where v.process_id = $1 and v.status in ('published', 'superseded') and ($2::uuid is null or v.id <> $2::uuid)
 		  and e.deleted_at is null
-		group by 1, 2 order by 1, 2`, processID, nullable(excludeVersionID))
+		group by 1, 2 order by 1, 2`, processID, sqlval.Nullable(excludeVersionID))
 	if err != nil {
 		return nil, err
 	}
@@ -433,7 +434,7 @@ func (s *Service) publishVersion(ctx context.Context, tx pgx.Tx, actor Actor, pr
 	}
 	if _, err := tx.Exec(ctx, `update process_versions set status = $2, published_at = now(), published_by = $3,
 		effective_from = $4, effective_to = $5, transition = $6 where id = $1`,
-		vid, status, nullable(actor.MemberID), from, in.EffectiveTo, rule); err != nil {
+		vid, status, sqlval.Nullable(actor.MemberID), from, in.EffectiveTo, rule); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, "update process_definitions set updated_at = now() where id = $1", processID); err != nil {
@@ -810,7 +811,7 @@ func (s *Service) CreateGuide(ctx context.Context, tx pgx.Tx, actor Actor, ref s
 	g := &Guide{Phase: in.Phase, Kind: in.Kind, Title: in.Title, Target: in.Target, Position: pos}
 	if err := tx.QueryRow(ctx, `insert into process_guides (tenant_id, process_id, phase, kind, title, target, position, created_by)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7) returning id`,
-		id, in.Phase, in.Kind, in.Title, in.Target, pos, nullable(actor.MemberID)).Scan(&g.ID); err != nil {
+		id, in.Phase, in.Kind, in.Title, in.Target, pos, sqlval.Nullable(actor.MemberID)).Scan(&g.ID); err != nil {
 		return nil, err
 	}
 	return g, auditProcess(ctx, tx, actor, "process.guide.add", id, map[string]any{"guide": g.ID, "kind": g.Kind})

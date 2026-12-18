@@ -14,7 +14,9 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Ripetizione periodica: per ogni tipo di test e criticità dell'applicazione c'è un numero di mesi (0 = non si
@@ -89,7 +91,7 @@ func (s *Service) SaveConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			clean := []string{}
 			for _, it := range items {
 				if it = strings.TrimSpace(it); it != "" {
-					clean = append(clean, clip(it, 500))
+					clean = append(clean, clip.Runes(it, 500))
 				}
 			}
 			if len(clean) > 50 {
@@ -214,7 +216,7 @@ func (s *Service) dueRows(ctx context.Context, tx pgx.Tx, appID, kind string, wi
 				Key         string `json:"key"`
 				ConcludedAt string `json:"concluded_at"`
 				Outcome     string `json:"outcome"`
-			}{Key: *lastKey, ConcludedAt: c.Format(time.DateOnly), Outcome: deref(lastOutcome)}
+			}{Key: *lastKey, ConcludedAt: c.Format(time.DateOnly), Outcome: sqlval.Deref(lastOutcome)}
 			due := time.Date(c.Year(), c.Month(), c.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, d.Months, 0)
 			ds := due.Format(time.DateOnly)
 			left := int(due.Sub(today).Hours() / 24)
@@ -232,13 +234,6 @@ func (s *Service) dueRows(ctx context.Context, tx pgx.Tx, appID, kind string, wi
 	}
 	rows.Close()
 	return out, rows.Err()
-}
-
-func deref(p *string) string {
-	if p == nil {
-		return ""
-	}
-	return *p
 }
 
 // Due elenca le applicazioni con un test scaduto, in scadenza entro within giorni o mai fatto, i più urgenti per primi.

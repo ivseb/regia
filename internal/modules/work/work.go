@@ -19,6 +19,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/platform/sqlval"
 )
 
 const (
@@ -175,7 +176,7 @@ func canManageSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID 
 func leadsSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
 	var ok bool
 	err := tx.QueryRow(ctx, `select exists (select 1 from spaces where id = $1 and lead_id = $2)
-		or exists (select 1 from teams where delivery_space_id = $1 and lead_id = $2 and not archived)`, spaceID, nullable(actor.MemberID)).Scan(&ok)
+		or exists (select 1 from teams where delivery_space_id = $1 and lead_id = $2 and not archived)`, spaceID, sqlval.Nullable(actor.MemberID)).Scan(&ok)
 	return ok, err
 }
 
@@ -212,7 +213,7 @@ func grantersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]string, e
 		  select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
 		  where ra.space_id is null and ro.permissions && array['*', 'tenant.admin']
 		    and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))))
-		order by m.display_name limit 3`, nullable(actor.MemberID))
+		order by m.display_name limit 3`, sqlval.Nullable(actor.MemberID))
 	if err != nil {
 		return nil, err
 	}
@@ -262,20 +263,6 @@ func inTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) 
 
 // ---------------------------------------------------------------------------
 // Helper
-
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
-}
-
-func deref(p *string) string {
-	if p == nil {
-		return ""
-	}
-	return *p
-}
 
 func firstErr(err, fallback error) error {
 	if err != nil {

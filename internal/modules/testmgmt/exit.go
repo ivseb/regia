@@ -11,6 +11,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/sqlval"
 )
 
 // Tipi di ciclo (migrazione 0330). L'elenco è fisso nel codice: i nomi si traducono, non si configurano.
@@ -171,7 +172,7 @@ func (s *Service) CycleExit(ctx context.Context, tx pgx.Tx, cycleID string) (*Ex
 			return nil, err
 		}
 	}
-	k := deref(kind)
+	k := sqlval.Deref(kind)
 	crit, err := effectiveCriteria(ctx, tx, k, own)
 	if err != nil {
 		return nil, err

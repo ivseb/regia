@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Lettura per tipo di elemento (rbac/reads.go, migrazione 0400).
@@ -143,7 +144,7 @@ func (s *Service) typeReadOK(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 	var ok bool
 	err := tx.QueryRow(ctx, `select coalesce((select t.key <> all($2::text[]) or element_involved(e.id, $3::uuid)
 		from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id where e.id = $1), true)`,
-		elementID, hidden, nullable(actor.MemberID)).Scan(&ok)
+		elementID, hidden, sqlval.Nullable(actor.MemberID)).Scan(&ok)
 	return ok, err
 }
 

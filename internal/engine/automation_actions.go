@@ -13,6 +13,7 @@ import (
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Azioni delle automazioni (docs/sviluppo/automazioni.md). Sono del motore, come assign_role:
@@ -282,7 +283,7 @@ func (s *Service) actComment(ctx context.Context, tx pgx.Tx, actor Actor, el *El
 	}
 	id := db.NewID()
 	if _, err := tx.Exec(ctx, `insert into comments (tenant_id, id, element_id, author_id, body, body_text)
-		values (app_tenant(), $1, $2, $3, $4, $5)`, id, el.ID, nullable(actor.MemberID),
+		values (app_tenant(), $1, $2, $3, $4, $5)`, id, el.ID, sqlval.Nullable(actor.MemberID),
 		map[string]any{"format": "markdown", "mentions": []any{}, "rule": run.Rule.Key}, body); err != nil {
 		return "", err
 	}
@@ -344,7 +345,7 @@ func (s *Service) actCreateLinked(ctx context.Context, tx pgx.Tx, actor Actor, e
 		src, tgt = tgt, src
 	}
 	if _, err := tx.Exec(ctx, `insert into relations (tenant_id, type_id, source_id, target_id, created_by)
-		values (app_tenant(), $1, $2, $3, $4) on conflict do nothing`, relID, src, tgt, nullable(actor.MemberID)); err != nil {
+		values (app_tenant(), $1, $2, $3, $4) on conflict do nothing`, relID, src, tgt, sqlval.Nullable(actor.MemberID)); err != nil {
 		return "", err
 	}
 	key := a.Params["relation"]

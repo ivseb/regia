@@ -16,6 +16,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Vulnerabilità: una per servizio, vulnerabilità e componente (fingerprint), qualunque sia lo
@@ -214,7 +215,7 @@ func (s *Service) ingestVulnReport(ctx context.Context, tx pgx.Tx, actor engine.
 			  aliases = excluded.aliases, url = coalesce(excluded.url, findings.url), application_element_id = excluded.application_element_id,
 			  kev = findings.kev or excluded.kev, epss = coalesce(excluded.epss, findings.epss), summary = coalesce(excluded.summary, findings.summary)
 			returning id::text`,
-			scanner, nullable(ref.AppID), at, ref.ID, fps, ids, sevs, cves, comps, pkgs, vers, fixes, layers, urls, aliases, kevs, epss, sums)
+			scanner, sqlval.NullableTrim(ref.AppID), at, ref.ID, fps, ids, sevs, cves, comps, pkgs, vers, fixes, layers, urls, aliases, kevs, epss, sums)
 		if err != nil {
 			return nil, err
 		}

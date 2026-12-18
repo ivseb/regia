@@ -11,6 +11,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // Il disaccordo sull'esito. Chi ha chiesto la valutazione (o chi amministra, d'ufficio) non è d'accordo con l'esito
@@ -166,24 +167,24 @@ func (s *Service) OpenDispute(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, engine.InvalidCode("validation.reviews.note_too_long", "note", "motivazione troppo lunga")
 	}
 	if _, err := tx.Exec(ctx, `update ext_review set dispute_at = now(), dispute_by = $2, dispute_note = $3 where element_id = $1`,
-		r.ID, nullable(actor.MemberID), note); err != nil {
+		r.ID, sqlval.Nullable(actor.MemberID), note); err != nil {
 		return nil, err
 	}
 	a, err := s.disputeActors(ctx, tx, r)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.disputeActivity(ctx, tx, actor, r, "dispute_opened", map[string]any{"note": note, "who": a.Who, "outcome": deref(r.OutcomeLabel)}); err != nil {
+	if err := s.disputeActivity(ctx, tx, actor, r, "dispute_opened", map[string]any{"note": note, "who": a.Who, "outcome": sqlval.Deref(r.OutcomeLabel)}); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "review.dispute", EntityType: TypeKey, EntityID: r.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"outcome": deref(r.Outcome), "note": note}}); err != nil {
+		Payload: map[string]any{"outcome": sqlval.Deref(r.Outcome), "note": note}}); err != nil {
 		return nil, err
 	}
 	if len(a.Members) > 0 {
 		if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindReview, ElementID: r.ID, ActorID: actor.MemberID, Members: a.Members,
-			Payload: map[string]any{"event": "dispute", "team": r.Team, "outcome": deref(r.OutcomeLabel)}}); err != nil {
+			Payload: map[string]any{"event": "dispute", "team": r.Team, "outcome": sqlval.Deref(r.OutcomeLabel)}}); err != nil {
 			return nil, err
 		}
 	}
@@ -255,11 +256,11 @@ func (s *Service) DecideDispute(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	decision, previous := "confirmed", ""
 	if r.Outcome == nil || *r.Outcome != o.Key {
-		decision, previous = "changed", deref(r.OutcomeLabel)
+		decision, previous = "changed", sqlval.Deref(r.OutcomeLabel)
 	}
 	if _, err := tx.Exec(ctx, `update ext_review set dispute_decided_at = now(), dispute_decided_by = $2, dispute_decision = $3,
 		dispute_decision_note = $4, dispute_previous_label = $5, outcome = $6, outcome_label = $7, outcome_polarity = $8
-		where element_id = $1`, r.ID, nullable(actor.MemberID), decision, note, previous, o.Key, o.Label, o.Polarity); err != nil {
+		where element_id = $1`, r.ID, sqlval.Nullable(actor.MemberID), decision, note, previous, o.Key, o.Label, o.Polarity); err != nil {
 		return nil, err
 	}
 	payload := map[string]any{"decision": decision, "outcome": o.Label, "note": note}
@@ -271,7 +272,7 @@ func (s *Service) DecideDispute(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "review.dispute_decide", EntityType: TypeKey, EntityID: r.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"decision": decision, "outcome": o.Key, "previous": deref(r.Outcome)}}); err != nil {
+		Payload: map[string]any{"decision": decision, "outcome": o.Key, "previous": sqlval.Deref(r.Outcome)}}); err != nil {
 		return nil, err
 	}
 	if decision == "changed" {

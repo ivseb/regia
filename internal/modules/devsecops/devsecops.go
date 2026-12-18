@@ -24,6 +24,7 @@ import (
 	"regia/internal/modules/requirements"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Permessi: l'invio dei dati è devsecops.write (ruolo "Pipeline"); la lettura è element.read;
@@ -200,7 +201,7 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		values (app_tenant(), $1, $2, $3, $4, $5, now())
 		on conflict (tenant_id) do update set production_envs = excluded.production_envs, stale_days = excluded.stale_days,
 		change_field = excluded.change_field, runtimes = excluded.runtimes, updated_by = excluded.updated_by, updated_at = now()`,
-		envs, in.StaleDays, nullable(field), raw, nullable(actor.MemberID)); err != nil {
+		envs, in.StaleDays, sqlval.NullableTrim(field), raw, sqlval.NullableTrim(actor.MemberID)); err != nil {
 		return Settings{}, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "devsecops.settings", EntityType: "devsecops_settings",
@@ -213,13 +214,6 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 
 // ---------------------------------------------------------------------------
 // Utilità
-
-func nullable(s string) any {
-	if strings.TrimSpace(s) == "" {
-		return nil
-	}
-	return s
-}
 
 func clip(s string, n int) string {
 	s = strings.TrimSpace(s)

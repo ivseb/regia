@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 // Sviluppo: una riga per ogni ramo o pull request attiva. Si seguono i rami, non le persone.
@@ -337,7 +338,7 @@ func (s *Service) DevelopmentOf(ctx context.Context, tx pgx.Tx, actor engine.Act
 		addTemporary(b.ID, rows, temps)
 		out.Closed, out.Stale = out.Closed+closed, out.Stale+stale
 		if len(b.Branches) == 0 {
-			out.Silent = append(out.Silent, MatrixAppRef{Ref: deref(b.AppRef), Title: b.Name, Origin: b.Origin})
+			out.Silent = append(out.Silent, MatrixAppRef{Ref: sqlval.Deref(b.AppRef), Title: b.Name, Origin: b.Origin})
 			continue
 		}
 		if len(rows) > 0 {

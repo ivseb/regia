@@ -9,6 +9,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // ---------------------------------------------------------------------------
@@ -489,7 +490,7 @@ func (s *Service) LinkPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	}
 	if _, err := tx.Exec(ctx, `insert into relations (tenant_id, id, type_id, source_id, target_id, created_by)
 		select app_tenant(), $1, rt.id, $3, $4, $5 from relation_types rt where rt.key = $2
-		on conflict do nothing`, db.NewID(), RelPlanFor, pg.ID, t.ID, nullable(actor.MemberID)); err != nil {
+		on conflict do nothing`, db.NewID(), RelPlanFor, pg.ID, t.ID, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "continuity.plan.link", EntityType: PageType, EntityID: pg.ID,

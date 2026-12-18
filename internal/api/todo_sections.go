@@ -18,6 +18,7 @@ import (
 	"regia/internal/modules/projects"
 	"regia/internal/modules/risk"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Le sezioni di «Da fare» aggiunte: tutto il lavoro di chi guarda,
@@ -393,7 +394,7 @@ func (s *Server) todoProjects(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	for _, w := range ws {
 		since := w.Since
 		out = append(out, todoItem{Kind: w.Kind, ID: w.ID, Key: w.Key, Title: w.Title, Context: w.Project.Title, ContextKey: w.Project.Key, ContextID: w.Project.ID,
-			Parent: w.WorkPackage.Title, ParentKey: w.WorkPackage.Key, Note: w.Note, By: deref(w.By), Since: &since, Percent: w.Percent, Amount: w.AmountCents})
+			Parent: w.WorkPackage.Title, ParentKey: w.WorkPackage.Key, Note: w.Note, By: sqlval.Deref(w.By), Since: &since, Percent: w.Percent, Amount: w.AmountCents})
 	}
 	// Work package proposti: quelli in cui l'attore ha un ruolo e può fare il passo in avanti che il
 	// processo riserva a un ruolo (per il processo di partenza «Accetta il work package»).
@@ -472,13 +473,13 @@ func (s *Server) todoSecurity(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, nil
 	}
 	conv := func(v devsecops.VulnItem, kind string) todoItem {
-		it := todoItem{Kind: kind, ID: v.ID, Key: v.CVE, Title: deref(v.Package), Context: deref(v.App), ContextKey: deref(v.AppKey), State: v.StageName,
+		it := todoItem{Kind: kind, ID: v.ID, Key: v.CVE, Title: sqlval.Deref(v.Package), Context: sqlval.Deref(v.App), ContextKey: sqlval.Deref(v.AppKey), State: v.StageName,
 			Late: v.Overdue, Severity: v.Severity}
 		if v.DueAt != nil {
 			it.Due = v.DueAt.UTC().Format(time.RFC3339)
 		}
 		if kind == "vuln_team" {
-			it.Note = deref(v.Team)
+			it.Note = sqlval.Deref(v.Team)
 		}
 		return it
 	}
@@ -742,11 +743,4 @@ func (s *Server) todoReadings(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		out = append(out, it)
 	}
 	return out, nil
-}
-
-func deref(p *string) string {
-	if p == nil {
-		return ""
-	}
-	return *p
 }

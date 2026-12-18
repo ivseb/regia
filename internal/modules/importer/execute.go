@@ -17,6 +17,7 @@ import (
 	"regia/internal/modules/work"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Scrittura del piano: prepare crea ciò che manca (spazio, campi, opzioni, membro
@@ -364,7 +365,7 @@ func (p *plan) writeSprints(ctx context.Context, tx pgx.Tx, runID string) error 
 		}
 		if s.existing {
 			if _, err := tx.Exec(ctx, `update elements set title = $2, state_id = $3, start_at = $4, due_at = $5, resolved_at = $6,
-				version = version + 1, updated_by = $7, updated_at = now() where id = $1`, s.id, s.name, ph.ID, s.start, s.end, resolved, nullable(p.actor.MemberID)); err != nil {
+				version = version + 1, updated_by = $7, updated_at = now() where id = $1`, s.id, s.name, ph.ID, s.start, s.end, resolved, sqlval.Nullable(p.actor.MemberID)); err != nil {
 				return err
 			}
 			if _, err := tx.Exec(ctx, `update ext_sprint set started_at = coalesce(started_at, $2), closed_at = $3 where element_id = $1`, s.id, started, closed); err != nil {
@@ -373,7 +374,7 @@ func (p *plan) writeSprints(ctx context.Context, tx pgx.Tx, runID string) error 
 		} else {
 			if _, err := tx.Exec(ctx, `insert into elements (tenant_id, id, space_id, type_id, number, title, state_id, start_at, due_at, resolved_at,
 				process_version_id, created_by, updated_by) values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11)`,
-				s.id, p.space.id, st.ID, n, s.name, ph.ID, s.start, s.end, resolved, version, nullable(p.actor.MemberID)); err != nil {
+				s.id, p.space.id, st.ID, n, s.name, ph.ID, s.start, s.end, resolved, version, sqlval.Nullable(p.actor.MemberID)); err != nil {
 				return err
 			}
 			n++
@@ -602,7 +603,7 @@ func (p *plan) writeIssues(ctx context.Context, tx pgx.Tx, runID string, batch [
 	}
 	if _, err := tx.Exec(ctx, `insert into activities (tenant_id, element_id, actor_id, kind, field_key, added)
 		select app_tenant(), e, $1, 'import', k, a::jsonb from unnest($2::uuid[], $3::text[], $4::text[]) as x(e, k, a)`,
-		nullable(p.actor.MemberID), aIDs, aKinds, aAdded); err != nil {
+		sqlval.Nullable(p.actor.MemberID), aIDs, aKinds, aAdded); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `insert into import_origins (tenant_id, system, kind, source_key, target_id, run_id, last_run_id, written_version, written_at)
@@ -632,7 +633,7 @@ func (p *plan) writeIssues(ctx context.Context, tx pgx.Tx, runID string, batch [
 		if len(src) > 0 {
 			rows, err := tx.Query(ctx, `insert into relations (tenant_id, id, type_id, source_id, target_id, created_by)
 				select app_tenant(), gen_random_uuid(), $1, s, t, $2 from unnest($3::uuid[], $4::uuid[]) as x(s, t)
-				on conflict do nothing returning id::text`, planned, nullable(p.actor.MemberID), src, dst)
+				on conflict do nothing returning id::text`, planned, sqlval.Nullable(p.actor.MemberID), src, dst)
 			if err != nil {
 				return err
 			}
@@ -669,7 +670,7 @@ func (p *plan) writeLinks(ctx context.Context, tx pgx.Tx, runID string, links []
 		select app_tenant(), gen_random_uuid(), ty, s, t, $1 from unnest($2::uuid[], $3::uuid[], $4::uuid[]) as x(ty, s, t)
 		where not exists (select 1 from relations r where r.type_id = x.ty and r.source_id = x.t and r.target_id = x.s
 		                  and not (select directed from relation_types where id = x.ty))
-		on conflict do nothing returning id::text`, nullable(p.actor.MemberID), types, src, dst)
+		on conflict do nothing returning id::text`, sqlval.Nullable(p.actor.MemberID), types, src, dst)
 	if err != nil {
 		return 0, err
 	}
@@ -751,7 +752,7 @@ func (p *plan) writeWorklogs(ctx context.Context, tx pgx.Tx, runID string, list 
 	}
 	if _, err := tx.Exec(ctx, `insert into work_logs (tenant_id, id, element_id, member_id, work_date, minutes, activity_type, text, created_by)
 		select app_tenant(), id, e, m, d, mi, 'work', tx, $1 from unnest($2::uuid[], $3::uuid[], $4::uuid[], $5::date[], $6::int[], $7::text[]) as x(id, e, m, d, mi, tx)`,
-		nullable(p.actor.MemberID), ids, els, members, days, mins, texts); err != nil {
+		sqlval.Nullable(p.actor.MemberID), ids, els, members, days, mins, texts); err != nil {
 		return nil, err
 	}
 	_, err := tx.Exec(ctx, `insert into import_origins (tenant_id, system, kind, source_key, target_id, run_id, last_run_id)

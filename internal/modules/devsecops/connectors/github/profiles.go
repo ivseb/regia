@@ -15,6 +15,7 @@ import (
 
 	"regia/internal/modules/devsecops/connectors/profile"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Profili di pipeline: configurazione versionata per tenant (tabelle pipeline_profiles e
@@ -280,11 +281,11 @@ func (s *Service) CreateProfile(ctx context.Context, a Actor, in ProfileInput) (
 			return err
 		}
 		if _, err := tx.Exec(ctx, `insert into pipeline_profiles (tenant_id, id, key, name, description, preset, current_version, created_by)
-			values (app_tenant(), $1, $2, $3, $4, $5, 1, $6)`, id, key, in.Name, in.Description, preset, nullable(a.MemberID)); err != nil {
+			values (app_tenant(), $1, $2, $3, $4, $5, 1, $6)`, id, key, in.Name, in.Description, preset, sqlval.Nullable(a.MemberID)); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `insert into pipeline_profile_versions (tenant_id, profile_id, version, definition, note, created_by)
-			values (app_tenant(), $1, 1, $2, $3, $4)`, id, def.Canonical(), in.Note, nullable(a.MemberID)); err != nil {
+			values (app_tenant(), $1, 1, $2, $3, $4)`, id, def.Canonical(), in.Note, sqlval.Nullable(a.MemberID)); err != nil {
 			return err
 		}
 		return audited(ctx, tx, a, "devsecops.profile.create", "pipeline_profile", id, map[string]any{"key": key, "preset": in.Preset})
@@ -357,7 +358,7 @@ func saveVersionTx(ctx context.Context, tx pgx.Tx, a Actor, cur *Profile, def *p
 	}
 	next := cur.Version + 1
 	if _, err := tx.Exec(ctx, `insert into pipeline_profile_versions (tenant_id, profile_id, version, definition, note, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5)`, cur.ID, next, def.Canonical(), note, nullable(a.MemberID)); err != nil {
+		values (app_tenant(), $1, $2, $3, $4, $5)`, cur.ID, next, def.Canonical(), note, sqlval.Nullable(a.MemberID)); err != nil {
 		return 0, err
 	}
 	if _, err := tx.Exec(ctx, "update pipeline_profiles set current_version = $2, updated_at = now() where id = $1", cur.ID, next); err != nil {
@@ -449,11 +450,11 @@ func (s *Service) ImportProfile(ctx context.Context, a Actor, raw json.RawMessag
 		case errors.Is(err, pgx.ErrNoRows):
 			res.ID, res.Version, res.Created = db.NewID(), 1, true
 			if _, err := tx.Exec(ctx, `insert into pipeline_profiles (tenant_id, id, key, name, description, current_version, created_by)
-				values (app_tenant(), $1, $2, $3, $4, 1, $5)`, res.ID, ex.Key, in.Name, in.Description, nullable(a.MemberID)); err != nil {
+				values (app_tenant(), $1, $2, $3, $4, 1, $5)`, res.ID, ex.Key, in.Name, in.Description, sqlval.Nullable(a.MemberID)); err != nil {
 				return err
 			}
 			if _, err := tx.Exec(ctx, `insert into pipeline_profile_versions (tenant_id, profile_id, version, definition, note, created_by)
-				values (app_tenant(), $1, 1, $2, $3, $4)`, res.ID, def.Canonical(), in.Note, nullable(a.MemberID)); err != nil {
+				values (app_tenant(), $1, 1, $2, $3, $4)`, res.ID, def.Canonical(), in.Note, sqlval.Nullable(a.MemberID)); err != nil {
 				return err
 			}
 		case err != nil:

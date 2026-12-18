@@ -17,6 +17,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Catalogo del portale. Ogni voce è una carta che il richiedente sceglie e
@@ -643,7 +644,7 @@ func (s *Service) ensureStored(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		if _, err := tx.Exec(ctx, `insert into portal_entries (tenant_id, id, key, label, description, icon, type_key, position, active, form, published_at, updated_by)
 			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, true, $8, now(), $9)
 			on conflict (tenant_id, key) do nothing`, // due prime modifiche insieme: la seconda trova le voci già scritte
-			db.NewID(), e.Key, e.Label, e.Description, e.Icon, e.Type, i, form, nullable(actor.MemberID)); err != nil {
+			db.NewID(), e.Key, e.Label, e.Description, e.Icon, e.Type, i, form, sqlval.Nullable(actor.MemberID)); err != nil {
 			return err
 		}
 	}
@@ -747,7 +748,7 @@ func (s *Service) CreateEntry(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	form, _ := json.Marshal(defaultForm(pt))
 	if _, err := tx.Exec(ctx, `insert into portal_entries (tenant_id, id, key, label, description, category, icon, type_key, position, form, published_at, updated_by, published_by)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, (select coalesce(max(position), -1) + 1 from portal_entries), $8, now(), $9, $9)`,
-		db.NewID(), key, label, desc, cat, icon, in.Type, form, nullable(actor.MemberID)); err != nil {
+		db.NewID(), key, label, desc, cat, icon, in.Type, form, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `update element_types set portal_enabled = true, updated_at = now() where key = $1 and not portal_enabled`, in.Type); err != nil {
@@ -840,7 +841,7 @@ func (s *Service) UpdateEntry(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	if _, err := tx.Exec(ctx, `update portal_entries set label = $2, description = $3, category = $4, icon = $5, active = $6,
 		group_id = nullif($7, '')::uuid, draft = coalesce($8::jsonb, draft), updated_by = $9, updated_at = now() where key = $1`,
-		key, label, desc, cat, icon, active, group, draft, nullable(actor.MemberID)); err != nil {
+		key, label, desc, cat, icon, active, group, draft, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := s.auditEntry(ctx, tx, actor, "portal.entry.update", key); err != nil {
@@ -855,7 +856,7 @@ func (s *Service) PublishEntry(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	tag, err := tx.Exec(ctx, `update portal_entries set form = draft, draft = null, published_at = now(), published_by = $2, updated_by = $2, updated_at = now()
-		where key = $1 and draft is not null`, key, nullable(actor.MemberID))
+		where key = $1 and draft is not null`, key, sqlval.Nullable(actor.MemberID))
 	if err != nil {
 		return nil, err
 	}

@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // TransitionOpts: System = la richiesta viene dal motore (es. esito di un'approvazione),
@@ -49,7 +50,7 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 	if err != nil {
 		return nil, err
 	}
-	from, ok := findStateByID(fl.states, deref(el.StateID))
+	from, ok := findStateByID(fl.states, sqlval.Deref(el.StateID))
 	if !ok {
 		return nil, invalid("state", "l'elemento non ha uno stato valido per il suo processo")
 	}
@@ -263,7 +264,7 @@ func writeState(ctx context.Context, tx pgx.Tx, elementID string, target State, 
 	resolved := target.Category == "done" || target.Category == "cancelled"
 	_, err := tx.Exec(ctx, `update elements set state_id = $2, version = version + 1, updated_by = $3,
 		resolved_at = case when $4 then coalesce(resolved_at, now()) else null end
-		where id = $1`, elementID, target.ID, nullable(memberID), resolved)
+		where id = $1`, elementID, target.ID, sqlval.Nullable(memberID), resolved)
 	return err
 }
 
@@ -332,7 +333,7 @@ func (s *Service) available(ctx context.Context, tx pgx.Tx, actor Actor, el *Ele
 		return nil, nil, err
 	}
 	out, reserved = []TransitionView{}, []TransitionView{}
-	from, ok := findStateByID(fl.states, deref(el.StateID))
+	from, ok := findStateByID(fl.states, sqlval.Deref(el.StateID))
 	if !ok {
 		return out, reserved, nil
 	}
@@ -462,13 +463,6 @@ func (s *Service) Phases(ctx context.Context, tx pgx.Tx, el *Element) ([]State, 
 	return fl.states, ref, err
 }
 
-func deref(p *string) string {
-	if p == nil {
-		return ""
-	}
-	return *p
-}
-
 // stakeholderOf è la condizione SQL "il membro ha un ruolo stakeholder sull'elemento"
 // (direttamente o tramite un gruppo).
 func stakeholderOf(elementParam, memberParam string) string {
@@ -531,7 +525,7 @@ func SetStakeholder(ctx context.Context, tx pgx.Tx, actor Actor, elementID, role
 		}
 	}
 	_, err := tx.Exec(ctx, `insert into stakeholders (tenant_id, element_id, role_id, member_id, group_id)
-		values (app_tenant(), $1, $2, $3, $4) on conflict do nothing`, elementID, roleID, nullable(memberID), nullable(groupID))
+		values (app_tenant(), $1, $2, $3, $4) on conflict do nothing`, elementID, roleID, sqlval.Nullable(memberID), sqlval.Nullable(groupID))
 	if err != nil {
 		return err
 	}

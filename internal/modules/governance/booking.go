@@ -15,6 +15,7 @@ import (
 	"regia/internal/platform/calendar"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // L'agenda prenotabile degli organi. Un organo «prenotabile» pubblica delle finestre (slots.go:
@@ -434,10 +435,10 @@ func (s *Service) Book(ctx context.Context, tx pgx.Tx, actor engine.Actor, meeti
 	if existing != nil {
 		id = *existing
 		_, err = tx.Exec(ctx, `update meeting_bookings set status = 'booked', booked_by = $2, booked_at = now(), note = $3, attachment_ids = $4,
-			cancelled_at = null, cancelled_by = null, cancel_reason = null where id = $1`, id, nullable(actor.MemberID), note, ids)
+			cancelled_at = null, cancelled_by = null, cancel_reason = null where id = $1`, id, sqlval.Nullable(actor.MemberID), note, ids)
 	} else {
 		err = tx.QueryRow(ctx, `insert into meeting_bookings (tenant_id, meeting_id, element_id, booked_by, note, attachment_ids)
-			values (app_tenant(), $1, $2, $3, $4, $5) returning id::text`, meetingID, el.ID, nullable(actor.MemberID), note, ids).Scan(&id)
+			values (app_tenant(), $1, $2, $3, $4, $5) returning id::text`, meetingID, el.ID, sqlval.Nullable(actor.MemberID), note, ids).Scan(&id)
 	}
 	if err != nil {
 		return nil, err
@@ -599,7 +600,7 @@ func (s *Service) CancelBooking(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `update meeting_bookings set status = 'cancelled', cancelled_at = now(), cancelled_by = $2, cancel_reason = $3 where id = $1`,
-		bookingID, nullable(actor.MemberID), nullable(reason)); err != nil {
+		bookingID, sqlval.Nullable(actor.MemberID), sqlval.Nullable(reason)); err != nil {
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, elID, actor.MemberID, "booking", "cancel", map[string]any{"meeting_id": meetingID, "body": body, "scheduled_at": at}, nil); err != nil {
@@ -642,7 +643,7 @@ func (s *Service) bookingsOnStatus(ctx context.Context, tx pgx.Tx, actor engine.
 		}
 	case Cancelled:
 		rows, err := tx.Query(ctx, `update meeting_bookings set status = 'cancelled', cancelled_at = now(), cancelled_by = $2, cancel_reason = $3
-			where meeting_id = $1 and status = 'booked' returning id::text, element_id::text, booked_by::text`, m.ID, nullable(actor.MemberID), nullable(reason))
+			where meeting_id = $1 and status = 'booked' returning id::text, element_id::text, booked_by::text`, m.ID, sqlval.Nullable(actor.MemberID), sqlval.Nullable(reason))
 		if err != nil {
 			return err
 		}
@@ -683,7 +684,7 @@ func (s *Service) bookingRemoved(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	var id string
 	var by *string
 	err := tx.QueryRow(ctx, `update meeting_bookings set status = 'cancelled', cancelled_at = now(), cancelled_by = $3, cancel_reason = 'punto tolto dall''ordine del giorno'
-		where meeting_id = $1 and element_id = $2 and status = 'booked' returning id::text, booked_by::text`, m.ID, elementID, nullable(actor.MemberID)).Scan(&id, &by)
+		where meeting_id = $1 and element_id = $2 and status = 'booked' returning id::text, booked_by::text`, m.ID, elementID, sqlval.Nullable(actor.MemberID)).Scan(&id, &by)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -742,7 +743,7 @@ func (s *Service) Promise(ctx context.Context, tx pgx.Tx, actor engine.Actor, me
 	}
 	// Una data nuova riapre i solleciti.
 	if _, err := tx.Exec(ctx, `update meeting_bookings set promised_at = $2, promised_by = $3, promised_on = now(), promise_note = $4,
-		remind_before_at = null, remind_after_at = null where id = $1`, bookingID, day, nullable(actor.MemberID), note); err != nil {
+		remind_before_at = null, remind_after_at = null where id = $1`, bookingID, day, sqlval.Nullable(actor.MemberID), note); err != nil {
 		return nil, err
 	}
 	if err := s.syncMilestone(ctx, tx, actor, b, day); err != nil {
@@ -840,7 +841,7 @@ func (s *Service) Deliver(ctx context.Context, tx pgx.Tx, actor engine.Actor, me
 	}
 	var late bool
 	if err := tx.QueryRow(ctx, `update meeting_bookings set delivered_at = now(), delivered_by = $2, outcome_note = $3, outcome_page_id = $4,
-		delivered_late = coalesce(promised_at < `+tenantToday+`, false) where id = $1 returning delivered_late`, bookingID, nullable(actor.MemberID), note, page).Scan(&late); err != nil {
+		delivered_late = coalesce(promised_at < `+tenantToday+`, false) where id = $1 returning delivered_late`, bookingID, sqlval.Nullable(actor.MemberID), note, page).Scan(&late); err != nil {
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, b.ElementID, actor.MemberID, "booking", "deliver",

@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 // Rilievi inseriti a mano: quello che uno scanner non trova. Un penetration test, un audit, una
@@ -202,7 +203,7 @@ func (s *Service) insertManual(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	err = sp.QueryRow(ctx, `insert into findings (tenant_id, fingerprint, source, cve, severity, application_element_id, status, stage,
 			first_seen, last_seen, details, package, url, security_test_element_id, requirement_ids)
 		values (app_tenant(), $1, $2, $3, $4, $5, 'open', 'open', $6, $7, $8, $9, $10, $11::uuid, $12::uuid[]) returning id::text`,
-		fingerprint, manualSourcePrefix+in.Kind, ref, in.Severity, appID, found, now, details, in.Title, nullable(in.URL), nullable(in.SecurityTestID), reqs).Scan(&id)
+		fingerprint, manualSourcePrefix+in.Kind, ref, in.Severity, appID, found, now, details, in.Title, sqlval.NullableTrim(in.URL), sqlval.NullableTrim(in.SecurityTestID), reqs).Scan(&id)
 	if err != nil {
 		_ = sp.Rollback(ctx)
 		var pg *pgconn.PgError
@@ -215,7 +216,7 @@ func (s *Service) insertManual(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return "", err
 	}
 	if _, err := tx.Exec(ctx, `insert into vuln_events (tenant_id, finding_id, at, actor_id, kind, to_stage, note)
-		values (app_tenant(), $1, $2, $3::uuid, 'manual_created', 'open', $4)`, id, now, nullable(actor.MemberID), in.Reporter); err != nil {
+		values (app_tenant(), $1, $2, $3::uuid, 'manual_created', 'open', $4)`, id, now, sqlval.NullableTrim(actor.MemberID), in.Reporter); err != nil {
 		return "", err
 	}
 	if err := auditEvent(ctx, tx, actor, "devsecops.vuln_manual", "finding", id, map[string]any{
@@ -344,7 +345,7 @@ func (s *Service) UpdateManualFinding(ctx context.Context, tx pgx.Tx, actor engi
 		if err != nil {
 			return nil, err
 		}
-		if newApp != deref(appID) {
+		if newApp != sqlval.Deref(appID) {
 			if test != nil {
 				var inTest bool
 				if err := tx.QueryRow(ctx, `select coalesce($2 = any(application_ids::text[]), false) from ext_security_test where element_id = $1`, *test, newApp).Scan(&inTest); err != nil {
@@ -369,7 +370,7 @@ func (s *Service) UpdateManualFinding(ctx context.Context, tx pgx.Tx, actor engi
 			if err := sp.Commit(ctx); err != nil {
 				return nil, err
 			}
-			changed["application"] = map[string]any{"from": deref(appID), "to": newApp}
+			changed["application"] = map[string]any{"from": sqlval.Deref(appID), "to": newApp}
 			appChanged = true
 		}
 	}
@@ -377,7 +378,7 @@ func (s *Service) UpdateManualFinding(ctx context.Context, tx pgx.Tx, actor engi
 		return s.VulnDetail(ctx, tx, actor, id)
 	}
 	if _, err := tx.Exec(ctx, `insert into vuln_events (tenant_id, finding_id, at, actor_id, kind, note)
-		values (app_tenant(), $1, $2, $3::uuid, 'manual_edited', '')`, id, s.now(), nullable(actor.MemberID)); err != nil {
+		values (app_tenant(), $1, $2, $3::uuid, 'manual_edited', '')`, id, s.now(), sqlval.NullableTrim(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := auditEvent(ctx, tx, actor, "devsecops.vuln_manual.update", "finding", id, changed); err != nil {

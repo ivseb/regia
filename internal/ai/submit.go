@@ -12,7 +12,9 @@ import (
 
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Analisi all'invio della richiesta (migrazione 0162, docs/ai.md «Analisi all'invio»).
@@ -108,9 +110,9 @@ type SubmitInput struct {
 func intakeCode(err error) string {
 	var ae *Error
 	if errors.As(err, &ae) {
-		return clipRunes(ae.Code, 60)
+		return clip.Runes(ae.Code, 60)
 	}
-	return clipRunes(ErrorCode(err), 60)
+	return clip.Runes(ErrorCode(err), 60)
 }
 
 // StartSubmitAnalysis avvia l'analisi all'invio, se l'organizzazione l'ha accesa: segna la
@@ -163,7 +165,7 @@ func (s *Service) submitAnalysis(ctx context.Context, in SubmitInput) {
 		}
 		_, err := tx.Exec(ctx, `update request_ai_intake set state = 'done', risk_outcome = $2, impacts_outcome = $3,
 			risk_field = $4, risk_option_id = $5, risk_reason = $6, risk_status = $7, impacts = $8, finished_at = now()
-			where request_id = $1`, in.RequestID, riskOutcome, impOutcome, field, option, clipRunes(risk.Reason, 1000), status, n)
+			where request_id = $1`, in.RequestID, riskOutcome, impOutcome, field, option, clip.Runes(risk.Reason, 1000), status, n)
 		return err
 	})
 	if err != nil {
@@ -225,7 +227,7 @@ func (s *Service) proposeRisk(ctx context.Context, in SubmitInput, reader engine
 			from ext_demand d left join org_units u on u.tenant_id = d.tenant_id and u.id = d.requesting_unit_id
 			where d.element_id = $1`, req.ID).Scan(&driver, &mandatory, &deadline, &unit)
 		var b strings.Builder
-		fmt.Fprintf(&b, "titolo: %s\n", clipRunes(req.Title, 500))
+		fmt.Fprintf(&b, "titolo: %s\n", clip.Runes(req.Title, 500))
 		if driver != "" {
 			if i := slices.IndexFunc(driverOptions, func(o engine.OptionView) bool { return o.ID == driver }); i >= 0 {
 				driver = driverOptions[i].Name
@@ -242,7 +244,7 @@ func (s *Service) proposeRisk(ctx context.Context, in SubmitInput, reader engine
 		if unit != "" {
 			fmt.Fprintf(&b, "unità richiedente: %s\n", unit)
 		}
-		fmt.Fprintf(&b, "descrizione:\n%s", clipRunes(strings.TrimSpace(req.BodyText), 6000))
+		fmt.Fprintf(&b, "descrizione:\n%s", clip.Runes(strings.TrimSpace(req.BodyText), 6000))
 		var cats strings.Builder
 		for _, o := range field.Options {
 			fmt.Fprintf(&cats, "- %s\n", o.Name)
@@ -279,7 +281,7 @@ func (s *Service) proposeRisk(ctx context.Context, in SubmitInput, reader engine
 		return IntakeOK
 	}
 	out.Field, out.FieldName, out.OptionID, out.Value = field.Key, field.Name, field.Options[i].ID, field.Options[i].Name
-	out.Reason = clipRunes(strings.TrimSpace(parsed.Reason), 1000)
+	out.Reason = clip.Runes(strings.TrimSpace(parsed.Reason), 1000)
 	return IntakeOK
 }
 
@@ -329,7 +331,7 @@ func (s *Service) SubmitIntake(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return nil, err
 	}
-	out.RiskOutcome, out.ImpactsOutcome = deref(riskOut), deref(impOut)
+	out.RiskOutcome, out.ImpactsOutcome = sqlval.Deref(riskOut), sqlval.Deref(impOut)
 	if field != nil && option != nil && status != nil {
 		if out.Risk, err = s.intakeRisk(ctx, tx, req, *field, *option, *status, reason); err != nil {
 			return nil, err

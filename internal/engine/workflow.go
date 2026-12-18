@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/jackc/pgx/v5"
+	"regia/internal/platform/sqlval"
 )
 
 // Workflow è la macchina a stati di un tipo. Ha due origini:
@@ -420,7 +421,7 @@ func (s *Service) AtOrBeyondPhase(ctx context.Context, tx pgx.Tx, el *Element, n
 	}
 	cur, target := -1, -1
 	for i, st := range fl.states {
-		if st.ID == deref(el.StateID) {
+		if st.ID == sqlval.Deref(el.StateID) {
 			cur = i
 			if st.Category == "done" || st.Category == "cancelled" {
 				return true, nil

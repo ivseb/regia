@@ -14,6 +14,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Campagne con ricette.
@@ -145,12 +146,12 @@ func (s *Service) SaveRecipe(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		id = db.NewID()
 		if _, err := tx.Exec(ctx, `insert into vuln_recipes (tenant_id, id, number, package, safe_version, strategy, parent, notes, created_by, created_at, updated_by, updated_at)
 			values (app_tenant(), $1, (select coalesce(max(number), 0) + 1 from vuln_recipes), $2, $3, $4, $5, $6, $7, $8, $7, $8)`,
-			id, in.Package, in.SafeVersion, in.Strategy, in.Parent, in.Notes, nullable(actor.MemberID), now); err != nil {
+			id, in.Package, in.SafeVersion, in.Strategy, in.Parent, in.Notes, sqlval.NullableTrim(actor.MemberID), now); err != nil {
 			return nil, err
 		}
 	} else {
 		tag, err := tx.Exec(ctx, `update vuln_recipes set package = $2, safe_version = $3, strategy = $4, parent = $5, notes = $6, updated_by = $7, updated_at = $8
-			where id::text = $1 or ('RC-' || number) = upper($1)`, id, in.Package, in.SafeVersion, in.Strategy, in.Parent, in.Notes, nullable(actor.MemberID), now)
+			where id::text = $1 or ('RC-' || number) = upper($1)`, id, in.Package, in.SafeVersion, in.Strategy, in.Parent, in.Notes, sqlval.NullableTrim(actor.MemberID), now)
 		if err != nil {
 			return nil, err
 		}
@@ -806,14 +807,14 @@ func (s *Service) OpenCampaign(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err := tx.QueryRow(ctx, `insert into vuln_campaigns (tenant_id, id, number, title, cve, package, recipe_id, due_at, initial_due_at, reference_at, reference_due_at, reference_rule, owner_id, upstream_service_id,
 		upstream_package, upstream_version, created_by, created_at)
 		values (app_tenant(), $1, (select coalesce(max(number), 0) + 1 from vuln_campaigns), $2, $3, $4, $5, $6, $6, $13, $14, $15, $7, $8, $9, $10, $11, $12) returning number`,
-		id, title, cve, pkg, recipeID, due, nullable(owner), upID, clip(in.UpstreamPackage, 300), clip(in.UpstreamVersion, 120), nullable(actor.MemberID), now, ref.At, ref.DueAt, ref.Rule).
+		id, title, cve, pkg, recipeID, due, sqlval.NullableTrim(owner), upID, clip(in.UpstreamPackage, 300), clip(in.UpstreamVersion, 120), sqlval.NullableTrim(actor.MemberID), now, ref.At, ref.DueAt, ref.Rule).
 		Scan(&number); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `insert into vuln_events (tenant_id, finding_id, at, actor_id, kind, from_stage, to_stage, note)
 		select app_tenant(), f.id, $1, $2::uuid, 'campaign', f.stage, f.stage, $3 from findings f
 		where f.id = any($4::uuid[]) and f.stage in ('open','taken','in_progress','resolved')`,
-		now, nullable(actor.MemberID), fmt.Sprintf("CMP-%d: entra nella campagna «%s»", number, title), findingIDs(finds)); err != nil {
+		now, sqlval.NullableTrim(actor.MemberID), fmt.Sprintf("CMP-%d: entra nella campagna «%s»", number, title), findingIDs(finds)); err != nil {
 		return nil, err
 	}
 	if err := auditEvent(ctx, tx, actor, "devsecops.campaign_open", "vuln_campaign", id, map[string]any{"number": number, "title": title, "cve": cve,
@@ -849,7 +850,7 @@ func (s *Service) CloseCampaign(ctx context.Context, tx pgx.Tx, actor engine.Act
 			"%d bersagli non sono ancora chiusi: spiega perché chiudi lo stesso", d.Summary.Total-d.Summary.Done)
 	}
 	if _, err := tx.Exec(ctx, "update vuln_campaigns set status = 'closed', closed_at = $2, closed_by = $3, close_note = $4 where id = $1",
-		d.ID, s.now(), nullable(actor.MemberID), note); err != nil {
+		d.ID, s.now(), sqlval.NullableTrim(actor.MemberID), note); err != nil {
 		return nil, err
 	}
 	if err := auditEvent(ctx, tx, actor, "devsecops.campaign_close", "vuln_campaign", d.ID, map[string]any{"number": d.Number, "complete": d.Summary.Complete,

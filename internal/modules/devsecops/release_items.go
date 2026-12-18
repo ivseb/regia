@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/platform/sqlval"
 )
 
 // Rilascio → elementi e «in produzione dal…» (docs/sviluppo/commit-elementi.md).
@@ -224,7 +225,7 @@ func (s *Service) detailCommon(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		out.Finestra = byPlan[out.Plan.ID]
 	}
 	if ch := out.Release.Change; ch != nil {
-		if out.CanLinkRequest, err = canLinkChange(ctx, tx, actor, deref(ch.RequestID)); err != nil {
+		if out.CanLinkRequest, err = canLinkChange(ctx, tx, actor, sqlval.Deref(ch.RequestID)); err != nil {
 			return err
 		}
 		sn, err := certServiceNow(ctx, tx, &CertChange{Number: ch.Number, Aliases: ch.Aliases})
@@ -241,12 +242,12 @@ func (s *Service) detailCommon(ctx context.Context, tx pgx.Tx, actor engine.Acto
 // planDetail: il rilascio pianificato non ancora dichiarato dalla pipeline, con gli elementi
 // collegati a mano. Release porta i dati del piano (servizio o applicazione, ambiente, data).
 func (s *Service) planDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *PlanView) (*ReleaseDetail, error) {
-	name := deref(p.Service)
+	name := sqlval.Deref(p.Service)
 	if name == "" {
-		name = deref(p.Application)
+		name = sqlval.Deref(p.Application)
 	}
 	if name == "" {
-		name = deref(p.Space)
+		name = sqlval.Deref(p.Space)
 	}
 	at := p.CreatedAt
 	if p.PlannedFor != nil {

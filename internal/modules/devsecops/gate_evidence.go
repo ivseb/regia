@@ -16,6 +16,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/modules/grc"
+	"regia/internal/platform/sqlval"
 )
 
 // Evidenze automatiche dei controlli GRC (grc.md; devsecops.md §3.5). I rilasci che superano
@@ -316,7 +317,7 @@ func (s *Service) SaveEvidenceMap(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 	for _, r := range rows {
 		if _, err := tx.Exec(ctx, `insert into gate_evidence_map (tenant_id, source, control_element_id, valid_days, production_only, created_by)
-			values (app_tenant(), $1, $2, $3, $4, $5)`, r.source, r.control, r.days, r.prod, nullable(actor.MemberID)); err != nil {
+			values (app_tenant(), $1, $2, $3, $4, $5)`, r.source, r.control, r.days, r.prod, sqlval.NullableTrim(actor.MemberID)); err != nil {
 			return nil, err
 		}
 	}

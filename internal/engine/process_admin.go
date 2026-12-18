@@ -12,6 +12,7 @@ import (
 
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // PermProcessAdmin è il permesso dell'amministratore di processo.
@@ -313,7 +314,7 @@ func (s *Service) CreateProcess(ctx context.Context, tx pgx.Tx, actor Actor, in 
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `insert into process_definitions (tenant_id, id, key, name, description, type_id, priority, applies_when, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8)`, id, in.Key, name, desc, t.ID, priority, when, nullable(actor.MemberID)); err != nil {
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8)`, id, in.Key, name, desc, t.ID, priority, when, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := saveDraft(ctx, tx, actor, id, def, "Prima bozza"); err != nil {
@@ -412,14 +413,14 @@ func saveDraft(ctx context.Context, tx pgx.Tx, actor Actor, processID string, w 
 		return err
 	}
 	tag, err := tx.Exec(ctx, `update process_versions set definition = $2, notes = $3, created_by = $4, created_at = now()
-		where process_id = $1 and status = 'draft'`, processID, def, notes, nullable(actor.MemberID))
+		where process_id = $1 and status = 'draft'`, processID, def, notes, sqlval.Nullable(actor.MemberID))
 	if err != nil {
 		return err
 	}
 	if tag.RowsAffected() == 0 {
 		_, err = tx.Exec(ctx, `insert into process_versions (tenant_id, id, process_id, number, status, definition, notes, created_by)
 			values (app_tenant(), $1, $2, (select coalesce(max(number), 0) + 1 from process_versions where process_id = $2), 'draft', $3, $4, $5)`,
-			db.NewID(), processID, def, notes, nullable(actor.MemberID))
+			db.NewID(), processID, def, notes, sqlval.Nullable(actor.MemberID))
 	}
 	if err == nil {
 		_, err = tx.Exec(ctx, "update process_definitions set updated_at = now() where id = $1", processID)
@@ -530,7 +531,7 @@ func ensurePhaseOptions(ctx context.Context, tx pgx.Tx, typeID string, w *Workfl
 		setID = &id
 	}
 	for i, p := range w.Phases {
-		color := nullable(p.Color)
+		color := sqlval.Nullable(p.Color)
 		lb := labelsJSON(p.Labels)
 		tag, err := tx.Exec(ctx, `update options set ordinal = $3, category = $4, color = coalesce($5, color), archived = false, labels = $6::jsonb
 			where option_set_id = $1 and lower(name) = lower($2)`, *setID, p.Name, i, p.Category, color, string(lb))
@@ -889,7 +890,7 @@ func (s *Service) moveGroups(ctx context.Context, tx pgx.Tx, actor Actor, proces
 			       jsonb_build_object('version', $6::int, 'state', $2::text)
 			from elements e left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 			where e.process_version_id = $1 and e.deleted_at is null and coalesce(o.name, '') = $2`,
-			fromID, g.Phase, st.Name, nullable(actor.MemberID), toNumber, g.FromVersion); err != nil {
+			fromID, g.Phase, st.Name, sqlval.Nullable(actor.MemberID), toNumber, g.FromVersion); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `

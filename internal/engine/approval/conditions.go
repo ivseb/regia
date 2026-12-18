@@ -11,6 +11,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Le condizioni di un'approvazione (verifica di usabilità, G12). «Approvata con condizioni» non è più
@@ -123,7 +124,7 @@ func writeConditions(ctx context.Context, tx pgx.Tx, actor engine.Actor, reqID, 
 		}
 		if _, err := tx.Exec(ctx, `insert into approval_conditions (tenant_id, request_id, step_id, ordinal, text, owner_id, due_date, created_by)
 			values (app_tenant(), $1, $2, $3, $4, $5, $6::date, $7)`,
-			reqID, stepID, i+1, c.Text, nullable(owner), nullable(c.Due), nullable(actor.MemberID)); err != nil {
+			reqID, stepID, i+1, c.Text, sqlval.Nullable(owner), sqlval.Nullable(c.Due), sqlval.Nullable(actor.MemberID)); err != nil {
 			return err
 		}
 	}
@@ -246,7 +247,7 @@ func (s *Service) UpdateCondition(ctx context.Context, tx pgx.Tx, actor engine.A
 				return nil, engine.DateInvalid("due", "la scadenza non è una data (AAAA-MM-GG)")
 			}
 		}
-		if _, err := tx.Exec(ctx, `update approval_conditions set due_date = $2::date where id = $1`, id, nullable(due)); err != nil {
+		if _, err := tx.Exec(ctx, `update approval_conditions set due_date = $2::date where id = $1`, id, sqlval.Nullable(due)); err != nil {
 			return nil, err
 		}
 		payload["due_from"], payload["due_to"] = c.Due, due
@@ -278,7 +279,7 @@ func (s *Service) SetConditionMet(ctx context.Context, tx pgx.Tx, actor engine.A
 			return c, nil
 		}
 		_, err = tx.Exec(ctx, `update approval_conditions set status = 'met', met_at = now(), met_by = $2, met_note = $3 where id = $1`,
-			id, nullable(actor.MemberID), nullable(note))
+			id, sqlval.Nullable(actor.MemberID), sqlval.Nullable(note))
 	} else {
 		if c.Status == "open" {
 			return c, nil

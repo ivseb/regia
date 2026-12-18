@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 // Controlli vivi. L'efficacia di un controllo la PROPONE il sistema, con
@@ -162,7 +163,7 @@ func (s *Service) SetEffectivenessRule(ctx context.Context, tx pgx.Tx, actor eng
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7)
 		on conflict (tenant_id, control_element_id) do update set name = excluded.name, effective_when = excluded.effective_when,
 		  at_risk_when = excluded.at_risk_when, sources = excluded.sources, active = excluded.active, updated_by = excluded.updated_by, updated_at = now()`,
-		id, in.Name, in.EffectiveWhen, in.AtRiskWhen, in.Sources, active, nullable(actor.MemberID)); err != nil {
+		id, in.Name, in.EffectiveWhen, in.AtRiskWhen, in.Sources, active, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "grc.control.effectiveness_rule", ControlType, id, map[string]any{
@@ -537,7 +538,7 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	}
 	facts, _ := json.Marshal(p.Facts)
 	if _, err := tx.Exec(ctx, `insert into grc_effectiveness_decisions (tenant_id, control_element_id, proposed, reason, decision, previous, resulting, note, decided_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8)`, id, p.State, facts, decision, c.Effectiveness, result, in.Note, nullable(actor.MemberID)); err != nil {
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8)`, id, p.State, facts, decision, c.Effectiveness, result, in.Note, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "grc", "proposta_efficacia", decision, nil); err != nil {

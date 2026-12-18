@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/platform/audit"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/secretbox"
@@ -173,7 +174,7 @@ func (s *Service) newSession(ctx context.Context, accountID, method string, mfa 
 		if _, err := tx.Exec(ctx,
 			`insert into sessions (id, account_id, token_hash, active_tenant_id, ip, user_agent, expires_at, auth_method, mfa)
 			 values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-			db.NewID(), accountID, tokenHash, first, ipOrNil(ip), truncate(userAgent, 400), time.Now().Add(s.ttl), method, mfa); err != nil {
+			db.NewID(), accountID, tokenHash, first, ipOrNil(ip), clip.Bytes(userAgent, 400), time.Now().Add(s.ttl), method, mfa); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, "update accounts set last_login_at = now() where id = $1", accountID); err != nil {
@@ -464,11 +465,4 @@ func ipOrNil(ip netip.Addr) any {
 		return nil
 	}
 	return ip.String()
-}
-
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n]
 }

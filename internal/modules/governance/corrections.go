@@ -11,6 +11,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // Correzioni della seduta.
@@ -181,7 +182,7 @@ func (s *Service) CorrectDecision(ctx context.Context, tx pgx.Tx, actor engine.A
 			return nil, err
 		}
 	}
-	if *outcome == in.Decision && deref(note) == in.Note && deref(conditions) == in.Conditions && len(in.ConditionItems) == 0 {
+	if *outcome == in.Decision && sqlval.Deref(note) == in.Note && sqlval.Deref(conditions) == in.Conditions && len(in.ConditionItems) == 0 {
 		return nil, engine.InvalidCode("validation.governance.correct_same", "decision", "la decisione è la stessa: cambia l'esito, la nota o le condizioni")
 	}
 	// Il passo deciso per errore torna in attesa (anche la richiesta e la fase, se l'aveva chiusa).
@@ -210,14 +211,14 @@ func (s *Service) CorrectDecision(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 	if kind == "correction" {
 		if _, err := tx.Exec(ctx, `update meeting_items set outcome = $3, note = $4, conditions = $5, decided_by = $6, decided_at = now(), step_id = $7
-			where meeting_id = $1 and element_id = $2`, id, el.ID, in.Decision, nullable(in.Note), nullable(in.Conditions), actor.MemberID, newStep); err != nil {
+			where meeting_id = $1 and element_id = $2`, id, el.ID, in.Decision, sqlval.Nullable(in.Note), sqlval.Nullable(in.Conditions), actor.MemberID, newStep); err != nil {
 			return nil, err
 		}
 	}
 	if _, err := tx.Exec(ctx, `insert into meeting_decision_corrections (tenant_id, meeting_id, element_id, kind, from_outcome, from_note, from_conditions,
 		outcome, note, conditions, reason, step_id, created_by) values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-		id, el.ID, kind, *outcome, note, conditions, in.Decision, nullable(in.Note), nullable(in.Conditions), in.Reason, newStep,
-		nullable(actor.MemberID)); err != nil {
+		id, el.ID, kind, *outcome, note, conditions, in.Decision, sqlval.Nullable(in.Note), sqlval.Nullable(in.Conditions), in.Reason, newStep,
+		sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	field := "corrected"
@@ -263,11 +264,4 @@ func (s *Service) agendaNote(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 	}
 	return nil
-}
-
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }

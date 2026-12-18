@@ -11,6 +11,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // Il lavoro si gestisce dalla scheda: scadenza, etichette, eliminazione, spostamento in un altro team,
@@ -46,7 +47,7 @@ func (s *Service) SetDue(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		return el, nil
 	}
 	if _, err := tx.Exec(ctx, `update elements set due_at = $2, version = version + 1, updated_by = $3 where id = $1`,
-		el.ID, at, nullable(actor.MemberID)); err != nil {
+		el.ID, at, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	var added, removed any
@@ -470,7 +471,7 @@ func (s *Service) MoveToSpace(ctx context.Context, tx pgx.Tx, who engine.Actor, 
 			nextPlain++
 		}
 		if _, err := tx.Exec(ctx, `update elements set space_id = $2, number = $3, rank = null, version = version + 1, updated_by = $4 where id = $1`,
-			b.ID, sp.ID, n, nullable(actor.MemberID)); err != nil {
+			b.ID, sp.ID, n, sqlval.Nullable(actor.MemberID)); err != nil {
 			return nil, err
 		}
 		oldKeys[b.ID] = b.Key
@@ -657,7 +658,7 @@ func (s *Service) ChangeType(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := tx.QueryRow(ctx, `select id::text from element_types where key = $1`, typeKey).Scan(&newID); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `update elements set type_id = $2, version = version + 1, updated_by = $3 where id = $1`, el.ID, newID, nullable(actor.MemberID)); err != nil {
+	if _, err := tx.Exec(ctx, `update elements set type_id = $2, version = version + 1, updated_by = $3 where id = $1`, el.ID, newID, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	after, err := s.eng.Get(ctx, tx, actor, el.ID)

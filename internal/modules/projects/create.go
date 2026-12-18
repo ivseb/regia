@@ -15,6 +15,7 @@ import (
 	"regia/internal/modules/planning"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
+	"regia/internal/platform/sqlval"
 )
 
 // phaseTpl è una fase di partenza di un modello di progetto.
@@ -134,7 +135,7 @@ func (s *Service) createProject(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `insert into ext_project (tenant_id, element_id, template, program_id, deadline) values (app_tenant(), $1, $2, $3, $4)`,
-		el.ID, in.Template, nullable(in.ProgramID), deadline); err != nil {
+		el.ID, in.Template, sqlval.Nullable(in.ProgramID), deadline); err != nil {
 		return nil, err
 	}
 	if start != nil {
@@ -492,7 +493,7 @@ func (s *Service) impactsToWorkPackages(ctx context.Context, tx pgx.Tx, actor en
 	wpOf := map[string]string{}
 	for _, i := range list {
 		mode := ModeAgile
-		in := ItemInput{Kind: TypeWorkPackage, Title: i.app, PhaseID: deref(phaseID),
+		in := ItemInput{Kind: TypeWorkPackage, Title: i.app, PhaseID: sqlval.Deref(phaseID),
 			Mode: &mode, ApplicationID: &i.appID, TeamID: i.team, EffortDays: i.effort, impactID: i.id}
 		if restart {
 			// Il vecchio piano mantiene l'epic originale. Accettando la nuova parte
@@ -528,7 +529,7 @@ func (s *Service) impactsToWorkPackages(ctx context.Context, tx pgx.Tx, actor en
 		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'depends_on'
 		join unnest($1::uuid[], $2::uuid[]) s(imp, wp) on s.imp = r.source_id
 		join unnest($1::uuid[], $2::uuid[]) t(imp, wp) on t.imp = r.target_id
-		on conflict do nothing`, keysOf(wpOf), valuesOf(wpOf), nullable(actor.MemberID))
+		on conflict do nothing`, keysOf(wpOf), valuesOf(wpOf), sqlval.Nullable(actor.MemberID))
 	if err != nil || len(wpOf) < 2 {
 		return err
 	}

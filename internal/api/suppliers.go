@@ -16,8 +16,10 @@ import (
 	"regia/internal/platform/admin"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Fornitori delegati e perimetro per applicazione (DevSecOps; migrazione 0231).
@@ -205,15 +207,6 @@ func scanAssignments(ctx context.Context, tx pgx.Tx, where string, args ...any) 
 	return out, rows.Err()
 }
 
-// clipText taglia il testo a n caratteri, senza spazi ai bordi.
-func clipText(v string, n int) string {
-	v = strings.TrimSpace(v)
-	if r := []rune(v); len(r) > n {
-		return string(r[:n])
-	}
-	return v
-}
-
 func isUniqueViolation(err error) bool {
 	var pg *pgconn.PgError
 	return errors.As(err, &pg) && pg.Code == "23505"
@@ -271,11 +264,11 @@ func (s *Server) createSupplier(w http.ResponseWriter, r *http.Request, p *auth.
 	}
 	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (any, error) {
 		ctx := r.Context()
-		name, err := cleanSupplierName(deref(in.Name))
+		name, err := cleanSupplierName(sqlval.Deref(in.Name))
 		if err != nil {
 			return nil, err
 		}
-		note := clipText(deref(in.Note), 2000)
+		note := clip.TrimmedRunes(sqlval.Deref(in.Note), 2000)
 		var id string
 		if err := tx.QueryRow(ctx, `insert into suppliers (tenant_id, name, note, created_by) values (app_tenant(), $1, $2, nullif($3, '')::uuid) returning id::text`,
 			name, note, p.MemberID).Scan(&id); err != nil {
@@ -365,7 +358,7 @@ func (s *Server) updateSupplier(w http.ResponseWriter, r *http.Request, p *auth.
 			payload["name"] = name
 		}
 		if in.Note != nil {
-			if _, err := tx.Exec(ctx, "update suppliers set note = $2 where id = $1", cur, clipText(*in.Note, 2000)); err != nil {
+			if _, err := tx.Exec(ctx, "update suppliers set note = $2 where id = $1", cur, clip.TrimmedRunes(*in.Note, 2000)); err != nil {
 				return nil, err
 			}
 			payload["note"] = true
@@ -492,7 +485,7 @@ func (s *Server) assignToSupplier(w http.ResponseWriter, r *http.Request, p *aut
 		var id string
 		err = tx.QueryRow(ctx, `insert into supplier_assignments (tenant_id, supplier_id, application_element_id, starts_on, ends_on, note, granted_by)
 			values (app_tenant(), $1, $2, $3, $4, $5, nullif($6, '')::uuid) returning id::text`,
-			supplierID, appID, st, en, clipText(in.Note, 2000), p.MemberID).Scan(&id)
+			supplierID, appID, st, en, clip.TrimmedRunes(in.Note, 2000), p.MemberID).Scan(&id)
 		if isUniqueViolation(err) {
 			return nil, engine.InvalidCode("validation.supplier_assigned", "application", "l'applicazione è già affidata a questo fornitore: revoca l'affidamento in corso per cambiarne le date")
 		}
@@ -527,7 +520,7 @@ func (s *Server) revokeSupplierAssignment(w http.ResponseWriter, r *http.Request
 		var id, supplierID, appID string
 		err := tx.QueryRow(ctx, `update supplier_assignments set revoked_at = now(), revoked_by = nullif($2, '')::uuid, revoke_note = $3
 			where id::text = $1 and revoked_at is null returning id::text, supplier_id::text, application_element_id::text`,
-			r.PathValue("id"), p.MemberID, clipText(in.Note, 2000)).Scan(&id, &supplierID, &appID)
+			r.PathValue("id"), p.MemberID, clip.TrimmedRunes(in.Note, 2000)).Scan(&id, &supplierID, &appID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.ErrNotFound
 		}

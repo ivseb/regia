@@ -25,6 +25,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 const EAFormat = "regia.ea/v1"
@@ -476,7 +477,7 @@ func (s *Service) ExportCatalog(ctx context.Context, tx pgx.Tx, actor engine.Act
 		refOf[c.ID] = appRef(c.Code, c.Name)
 	}
 	for _, c := range caps {
-		ec := EACapability{Code: deref(c.Code), Name: c.Name, Criticality: deref(c.Criticality), Description: c.Description, Position: c.Position}
+		ec := EACapability{Code: sqlval.Deref(c.Code), Name: c.Name, Criticality: sqlval.Deref(c.Criticality), Description: c.Description, Position: c.Position}
 		if c.ParentID != nil {
 			ec.Parent = refOf[*c.ParentID]
 		}

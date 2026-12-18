@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 // Spazio dell'auditor (docs/sviluppo/spazio-auditor.md): incarichi con perimetro e
@@ -137,7 +138,7 @@ func (s *Service) CreateEngagement(ctx context.Context, tx pgx.Tx, actor engine.
 	var id string
 	if err := tx.QueryRow(ctx, `insert into grc_audit_engagements (tenant_id, title, framework_key, period_from, period_to, note, created_by)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6) returning id::text`,
-		in.Title, nullable(in.Framework), from, to, strings.TrimSpace(in.Note), nullable(actor.MemberID)).Scan(&id); err != nil {
+		in.Title, sqlval.Nullable(in.Framework), from, to, strings.TrimSpace(in.Note), sqlval.Nullable(actor.MemberID)).Scan(&id); err != nil {
 		return nil, err
 	}
 	for _, ref := range in.Controls {
@@ -395,7 +396,7 @@ func (s *Service) ReviewControl(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if _, err := tx.Exec(ctx, `insert into grc_audit_reviews (tenant_id, engagement_id, control_element_id, conclusion, note, reviewed_by)
 		values (app_tenant(), $1, $2, $3, $4, $5)
 		on conflict (tenant_id, engagement_id, control_element_id) do update set conclusion = excluded.conclusion, note = excluded.note,
-		  reviewed_by = excluded.reviewed_by, reviewed_at = now()`, id, cid, conclusion, note, nullable(actor.MemberID)); err != nil {
+		  reviewed_by = excluded.reviewed_by, reviewed_at = now()`, id, cid, conclusion, note, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "grc.audit.control.review", "grc_audit_engagement", id, map[string]any{"control": ref, "conclusion": conclusion}); err != nil {
@@ -516,7 +517,7 @@ func (s *Service) DrawSample(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	chosen := pick(pop, in.Size, seed)
 	var sid string
 	if err := tx.QueryRow(ctx, `insert into grc_audit_samples (tenant_id, engagement_id, control_element_id, seed, size, population, drawn_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6) returning id::text`, id, cid, seed, len(chosen), len(pop), nullable(actor.MemberID)).Scan(&sid); err != nil {
+		values (app_tenant(), $1, $2, $3, $4, $5, $6) returning id::text`, id, cid, seed, len(chosen), len(pop), sqlval.Nullable(actor.MemberID)).Scan(&sid); err != nil {
 		return nil, err
 	}
 	for i, ev := range chosen {
@@ -618,7 +619,7 @@ func (s *Service) AssessSampleItem(ctx context.Context, tx pgx.Tx, actor engine.
 		return nil, err
 	}
 	tag, err := tx.Exec(ctx, `update grc_audit_sample_items set outcome = $3, note = $4, assessed_by = $5, assessed_at = now()
-		where sample_id = $1 and position = $2`, sid, pos, outcome, note, nullable(actor.MemberID))
+		where sample_id = $1 and position = $2`, sid, pos, outcome, note, sqlval.Nullable(actor.MemberID))
 	if err != nil {
 		return nil, err
 	}

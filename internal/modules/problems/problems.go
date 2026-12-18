@@ -19,9 +19,11 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/work"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Tipi di problema.
@@ -130,14 +132,6 @@ type subject struct {
 	extra  map[string]string
 	// elemento a cui collegare il lavoro oltre all'applicazione (il requisito)
 	element string
-}
-
-func clip(s string, n int) string {
-	s = strings.TrimSpace(s)
-	if r := []rune(s); len(r) > n {
-		return string(r[:n])
-	}
-	return s
 }
 
 func orDash(lang, s string) string {
@@ -439,7 +433,7 @@ func (s *Service) CreateWork(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 		due = &t
 	}
-	task, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: *spaceKey, TypeKey: TaskType, Title: clip(title, 500), BodyText: clip(body, 20000), AssigneeID: strings.TrimSpace(in.AssigneeID)})
+	task, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: *spaceKey, TypeKey: TaskType, Title: clip.TrimmedRunes(title, 500), BodyText: clip.TrimmedRunes(body, 20000), AssigneeID: strings.TrimSpace(in.AssigneeID)})
 	if err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return nil, engine.InvalidCode("validation.member_not_found", "assignee_id", "membro inesistente")
@@ -465,7 +459,7 @@ func (s *Service) CreateWork(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	id := db.NewID()
 	if _, err := tx.Exec(ctx, `insert into problem_links (tenant_id, id, source_kind, source_ref, source_label, application_id, action, target_element_id, target_ref, target_label, created_by)
 		values (app_tenant(), $1, $2, $3, $4, $5, 'work_item', $6, $7, $8, $9)`,
-		id, in.Kind, strings.TrimSpace(in.Ref), clip(sub.label, 300), nullable(sub.app), task.ID, task.Key, clip(task.Title, 500), nullable(actor.MemberID)); err != nil {
+		id, in.Kind, strings.TrimSpace(in.Ref), clip.TrimmedRunes(sub.label, 300), sqlval.NullableTrim(sub.app), task.ID, task.Key, clip.TrimmedRunes(task.Title, 500), sqlval.NullableTrim(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "problem.work_item", EntityType: "element", EntityID: task.ID,
@@ -504,7 +498,7 @@ func (s *Service) AddLink(ctx context.Context, tx pgx.Tx, actor engine.Actor, in
 	id := db.NewID()
 	if _, err := tx.Exec(ctx, `insert into problem_links (tenant_id, id, source_kind, source_ref, source_label, application_id, action, target_ref, target_label, note, created_by)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-		id, in.Kind, strings.TrimSpace(in.Ref), clip(sub.label, 300), nullable(sub.app), in.Action, clip(in.Target, 500), clip(in.Label, 500), clip(in.Note, 2000), nullable(actor.MemberID)); err != nil {
+		id, in.Kind, strings.TrimSpace(in.Ref), clip.TrimmedRunes(sub.label, 300), sqlval.NullableTrim(sub.app), in.Action, clip.TrimmedRunes(in.Target, 500), clip.TrimmedRunes(in.Label, 500), clip.TrimmedRunes(in.Note, 2000), sqlval.NullableTrim(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	now := s.Now()
@@ -518,13 +512,6 @@ func urlOf(ref string) string {
 	return ""
 }
 
-func nullable(s string) any {
-	if strings.TrimSpace(s) == "" {
-		return nil
-	}
-	return s
-}
-
 func (s *Service) ensureRelation(ctx context.Context, tx pgx.Tx) error {
 	_, err := tx.Exec(ctx, `insert into relation_types (tenant_id, id, key, outward_name, inward_name, is_system)
 		values (app_tenant(), $1, $2, 'nasce da', 'ha generato', true) on conflict do nothing`, db.NewID(), RelRaisedFrom)
@@ -534,7 +521,7 @@ func (s *Service) ensureRelation(ctx context.Context, tx pgx.Tx) error {
 func relate(ctx context.Context, tx pgx.Tx, actor engine.Actor, sourceID, targetID string) error {
 	tag, err := tx.Exec(ctx, `insert into relations (tenant_id, id, type_id, source_id, target_id, created_by)
 		select app_tenant(), $1, rt.id, $3, $4, $5 from relation_types rt where rt.key = $2 on conflict do nothing`,
-		db.NewID(), RelRaisedFrom, sourceID, targetID, nullable(actor.MemberID))
+		db.NewID(), RelRaisedFrom, sourceID, targetID, sqlval.NullableTrim(actor.MemberID))
 	if err != nil {
 		return err
 	}

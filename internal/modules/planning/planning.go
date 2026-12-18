@@ -16,6 +16,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
+	"regia/internal/platform/sqlval"
 )
 
 const (
@@ -361,7 +362,7 @@ func (s *Service) ShiftRequest(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return changes, nil
 	}
 	if _, err := tx.Exec(ctx, `update elements set start_at = $2, due_at = $3, updated_by = $4 where id = $1`,
-		el.ID, calendar.Day(start), calendar.Day(end), nullable(actor.MemberID)); err != nil {
+		el.ID, calendar.Day(start), calendar.Day(end), sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "schedule", "window",
@@ -378,7 +379,7 @@ func (s *Service) save(ctx context.Context, tx pgx.Tx, actor engine.Actor, reque
 	for _, c := range changes {
 		n := g.nodes[c.ID]
 		if _, err := tx.Exec(ctx, `update elements set start_at = $2, due_at = $3, version = version + 1, updated_by = $4 where id = $1`,
-			c.ID, *n.start, *n.end, nullable(actor.MemberID)); err != nil {
+			c.ID, *n.start, *n.end, sqlval.Nullable(actor.MemberID)); err != nil {
 			return err
 		}
 		if err := engine.AddActivity(ctx, tx, c.ID, actor.MemberID, "schedule", c.Cause,
@@ -554,11 +555,4 @@ func firstErr(err, fallback error) error {
 		return err
 	}
 	return fallback
-}
-
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
 }

@@ -16,6 +16,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Organizzazione: albero delle unità, persone con un ruolo
@@ -792,7 +793,7 @@ func (s *Service) ImportOrg(ctx context.Context, tx pgx.Tx, a engine.Actor, data
 		switch p.action {
 		case "create":
 			if _, err := tx.Exec(ctx, `insert into org_units (tenant_id, id, name, kind, code, manager_id) values (app_tenant(), $1, $2, $3, $4, $5)`,
-				p.id, p.row.name, kind, nullable(p.row.code), nullable(p.mgr)); err != nil {
+				p.id, p.row.name, kind, sqlval.Nullable(p.row.code), sqlval.Nullable(p.mgr)); err != nil {
 				if isUnique(err) {
 					return nil, engine.Duplicate("csv", "riga %d: il codice è già usato", p.row.line)
 				}
@@ -810,7 +811,7 @@ func (s *Service) ImportOrg(ctx context.Context, tx pgx.Tx, a engine.Actor, data
 	// su uno stato intermedio (il risultato finale è già verificato aciclico).
 	for _, p := range plans {
 		if pid, ok := parents[p]; ok && (p.action == "create" || p.action == "update") {
-			if _, err := tx.Exec(ctx, "update org_units set parent_id = $2 where id = $1", p.id, nullable(pid)); err != nil {
+			if _, err := tx.Exec(ctx, "update org_units set parent_id = $2 where id = $1", p.id, sqlval.Nullable(pid)); err != nil {
 				return nil, engine.InvalidParams("validation.finance.csv_row_error", "csv", map[string]any{"row": p.row.line, "detail": err.Error()}, "riga %d: %v", p.row.line, err)
 			}
 		}

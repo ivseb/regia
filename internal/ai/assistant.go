@@ -18,7 +18,9 @@ import (
 	"regia/internal/ai/wiki"
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Assistente (primo uso): la persona fa una domanda, l'assistente
@@ -604,17 +606,10 @@ func (s *Service) saveFeatureProposal0(ctx context.Context, tenantID string, act
 	ij, _ := json.Marshal(input)
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `insert into ai_proposals (tenant_id, id, conversation_id, member_id, tool, input, summary, feature)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7)`, id, conv, actor.MemberID, tool, ij, clipRunes(res.Summary, 2000), nullable(feature))
+			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7)`, id, conv, actor.MemberID, tool, ij, clip.Runes(res.Summary, 2000), sqlval.Nullable(feature))
 		return err
 	})
 	return id, err
-}
-
-func clipRunes(s string, n int) string {
-	if utf8.RuneCountInString(s) <= n {
-		return s
-	}
-	return string([]rune(s)[:n])
 }
 
 // Decide conferma (applica) o rifiuta una proposta della persona. La conferma passa dallo
@@ -656,7 +651,7 @@ func (s *Service) Decide(ctx context.Context, tenantID string, actor engine.Acto
 		err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 			if aerr != nil {
 				_, err := tx.Exec(ctx, `update ai_proposals set status = 'failed', error = $2, decided_at = now() where id = $1 and status = 'pending'`,
-					id, clipRunes(toolError(aerr), 1000))
+					id, clip.Runes(toolError(aerr), 1000))
 				return err
 			}
 			rj, _ := json.Marshal(res.Data)

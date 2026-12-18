@@ -64,13 +64,6 @@ func sysActor(a engine.Actor) engine.Actor {
 	return engine.Actor{AccountID: a.AccountID, MemberID: a.MemberID, IP: a.IP, Permissions: []string{"*"}}
 }
 
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
-}
-
 // counts: documenti richiesti e non approvati del progetto.
 func counts(ctx context.Context, tx pgx.Tx, projectID string) (required, missing int, err error) {
 	err = tx.QueryRow(ctx, `select count(*) filter (where d.status <> 'cancelled'), count(*) filter (where d.status not in ('cancelled', 'accepted'))

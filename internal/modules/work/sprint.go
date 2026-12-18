@@ -12,6 +12,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // Sprint come elementi (architecture.md §12, punto 2): tipo "sprint" nello spazio del team,
@@ -145,7 +146,7 @@ func (s *Service) UpdateSprint(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		if t == "" || len(t) > 200 {
 			return nil, engine.TooLong("title", 200, "titolo obbligatorio, massimo 200 caratteri")
 		}
-		if _, err := tx.Exec(ctx, "update elements set title = $2, version = version + 1, updated_by = $3 where id = $1", el.ID, t, nullable(actor.MemberID)); err != nil {
+		if _, err := tx.Exec(ctx, "update elements set title = $2, version = version + 1, updated_by = $3 where id = $1", el.ID, t, sqlval.Nullable(actor.MemberID)); err != nil {
 			return nil, err
 		}
 	}

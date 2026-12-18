@@ -14,7 +14,9 @@ import (
 
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Impatti proposti dalla richiesta (funzione «impatti», livello approfondito, senza strumenti):
@@ -448,7 +450,7 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			where x.request_id = $1)`, id).Scan(&ok)
 		return ok
 	}
-	texty, err := s.similar(ctx, tx, actor, []string{"business_request"}, req.Title, clipRunes(req.BodyText, 2000), impSimilar+4)
+	texty, err := s.similar(ctx, tx, actor, []string{"business_request"}, req.Title, clip.Runes(req.BodyText, 2000), impSimilar+4)
 	if err != nil {
 		return "", nil, nil, err
 	}
@@ -526,7 +528,7 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		o.read.Similar++
 		ids = append(ids, r.el.ID)
 		fmt.Fprintf(&sb, "- %s «%s» (%s) · fase: %s\n  %s\n  impatti: %s\n", r.el.Key, r.el.Title, strings.Join(r.why, ", "), r.el.State,
-			indent(clipRunes(strings.TrimSpace(r.el.BodyText), impSimilarRunes)), strings.Join(names, "; "))
+			indent(clip.Runes(strings.TrimSpace(r.el.BodyText), impSimilarRunes)), strings.Join(names, "; "))
 	}
 	if sb.Len() == 0 {
 		sb.WriteString("nessuna richiesta simile con impatti\n")
@@ -587,7 +589,7 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		}
 		cb.WriteString("\n")
 		if a.desc != "" {
-			fmt.Fprintf(&cb, "  %s\n", indent(clipRunes(a.desc, impAppRunes)))
+			fmt.Fprintf(&cb, "  %s\n", indent(clip.Runes(a.desc, impAppRunes)))
 		}
 	}
 	if cb.Len() == 0 {
@@ -612,7 +614,7 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if requester != "" {
 		fmt.Fprintf(&rb, "richiedente: %s\n", requester)
 	}
-	fmt.Fprintf(&rb, "descrizione:\n  %s\n", indent(clipRunes(strings.TrimSpace(req.BodyText), impBodyRunes)))
+	fmt.Fprintf(&rb, "descrizione:\n  %s\n", indent(clip.Runes(strings.TrimSpace(req.BodyText), impBodyRunes)))
 
 	user := tools.Data("richiesta", masker.Mask(rb.String())) + "\n\n" + tools.Data("asset_citati", masker.Mask(ab.String())) + "\n\n" +
 		tools.Data("gia_impattate", masker.Mask(ib.String())) + "\n\n" + tools.Data("catalogo", masker.Mask(cb.String())) + "\n\n" +
@@ -648,7 +650,7 @@ func checkImpacts(raw []impRaw, f *impFacts, m *Masker, max int) ([]ImpactPropos
 			reason = SkipDuplicate
 		}
 		if reason != "" {
-			skipped = append(skipped, Skipped{Item: n + 1, Title: clipRunes(name, 200), Reason: reason})
+			skipped = append(skipped, Skipped{Item: n + 1, Title: clip.Runes(name, 200), Reason: reason})
 			continue
 		}
 		seen[a.id] = true
@@ -721,7 +723,7 @@ func checkImpacts(raw []impRaw, f *impFacts, m *Masker, max int) ([]ImpactPropos
 			kind = "change"
 		}
 		out = append(out, ImpactProposal{ApplicationID: c.app.id, ApplicationKey: c.app.key, Application: c.app.name, Code: c.app.code, Team: c.app.team,
-			ChangeKind: kind, Reason: clipRunes(strings.TrimSpace(m.Unmask(c.r.Motivo)), 1000), Confidence: conf, Sources: c.sources})
+			ChangeKind: kind, Reason: clip.Runes(strings.TrimSpace(m.Unmask(c.r.Motivo)), 1000), Confidence: conf, Sources: c.sources})
 	}
 	return out, skipped
 }
@@ -813,7 +815,7 @@ func (s *Service) ImpactsDecided(ctx context.Context, tenantID string, actor eng
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		for _, d := range ds {
 			if _, err := tx.Exec(ctx, `update impact_ai_proposals set status = $2, impact_id = $3, error = $4, decided_at = now()
-				where id = $1 and (created_by = $5 or at_submit) and status = 'proposed'`, d.ID, d.Status, nullable(d.ImpactID), nullable(clipRunes(d.Error, 1000)), actor.MemberID); err != nil {
+				where id = $1 and (created_by = $5 or at_submit) and status = 'proposed'`, d.ID, d.Status, sqlval.Nullable(d.ImpactID), sqlval.Nullable(clip.Runes(d.Error, 1000)), actor.MemberID); err != nil {
 				return err
 			}
 		}

@@ -15,6 +15,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/sqlval"
 )
 
 // Configurazione del tenant: niente è scritto nel codice tranne il pacchetto di partenza. Ogni
@@ -258,11 +259,11 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	next := current + 1
-	if _, err := tx.Exec(ctx, `update continuity_settings set config = $1, version = $2, updated_by = $3, updated_at = now()`, raw, next, nullable(actor.MemberID)); err != nil {
+	if _, err := tx.Exec(ctx, `update continuity_settings set config = $1, version = $2, updated_by = $3, updated_at = now()`, raw, next, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `insert into continuity_settings_versions (tenant_id, version, config, created_by) values (app_tenant(), $1, $2, $3)`,
-		next, raw, nullable(actor.MemberID)); err != nil {
+		next, raw, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "continuity.settings.update", EntityType: "continuity_settings",

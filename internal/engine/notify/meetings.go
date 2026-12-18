@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/sqlval"
 )
 
 // KindMeeting: sedute degli organi di governo. Avvisa i
@@ -96,7 +97,7 @@ func MeetingChanged(ctx context.Context, tx pgx.Tx, n MeetingNotice) ([]string, 
 			where $5 and not ($3 = any(coalesce(p.email_muted_kinds, '{}')))
 			returning 1
 		)
-		select member_id::text from ins`, n.MeetingID, nullable(n.ActorID), KindMeeting, p, EmailEnabled())
+		select member_id::text from ins`, n.MeetingID, sqlval.Nullable(n.ActorID), KindMeeting, p, EmailEnabled())
 	if err != nil {
 		return nil, err
 	}

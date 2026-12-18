@@ -13,6 +13,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // Step è un passo del caso di test.
@@ -188,9 +189,9 @@ func (s *Service) Case(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 	}
 	v.Steps = len(v.StepList)
 	if appID != nil {
-		v.Application = &Ref{ID: *appID, Key: deref(appKey), Title: deref(appTitle)}
+		v.Application = &Ref{ID: *appID, Key: sqlval.Deref(appKey), Title: sqlval.Deref(appTitle)}
 	}
-	if v.Assignee, err = casePerson(ctx, tx, deref(el.AssigneeID)); err != nil {
+	if v.Assignee, err = casePerson(ctx, tx, sqlval.Deref(el.AssigneeID)); err != nil {
 		return nil, err
 	}
 	if v.FolderID != nil {
@@ -222,13 +223,6 @@ func (s *Service) Case(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		v.Can.Edit = r.Write // anche i casi migrati da ALM: dopo la migrazione si curano in Regia
 	}
 	return v, nil
-}
-
-func deref(p *string) string {
-	if p == nil {
-		return ""
-	}
-	return *p
 }
 
 // folderPath è il percorso «A / B / C» della cartella.
@@ -395,7 +389,7 @@ func (s *Service) CreateCase(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 
 func saveVersion(ctx context.Context, tx pgx.Tx, caseID string, version int, pre string, steps []byte, member string) error {
 	_, err := tx.Exec(ctx, `insert into test_case_versions (tenant_id, case_id, version, preconditions, steps, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5) on conflict do nothing`, caseID, version, pre, steps, nullable(member))
+		values (app_tenant(), $1, $2, $3, $4, $5) on conflict do nothing`, caseID, version, pre, steps, sqlval.Nullable(member))
 	return err
 }
 
@@ -535,7 +529,7 @@ func (s *Service) UpdateCase(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			if !ok {
 				return nil, engine.InvalidCode("validation.member_not_found", "member_id", "membro inesistente o non attivo")
 			}
-			if _, err := tx.Exec(ctx, `update elements set assignee_id = $2 where id = $1`, cur.ID, nullable(*in.Assignee)); err != nil {
+			if _, err := tx.Exec(ctx, `update elements set assignee_id = $2 where id = $1`, cur.ID, sqlval.Nullable(*in.Assignee)); err != nil {
 				return nil, err
 			}
 			now, err := casePerson(ctx, tx, *in.Assignee)
@@ -551,7 +545,7 @@ func (s *Service) UpdateCase(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if len(changes) == 0 {
 		return cur, nil
 	}
-	if _, err := tx.Exec(ctx, `update elements set version = version + 1, updated_at = now(), updated_by = $2 where id = $1`, cur.ID, nullable(actor.MemberID)); err != nil {
+	if _, err := tx.Exec(ctx, `update elements set version = version + 1, updated_at = now(), updated_by = $2 where id = $1`, cur.ID, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "testing.case.update", EntityType: CaseType, EntityID: cur.ID,
@@ -614,7 +608,7 @@ func (s *Service) Link(ctx context.Context, tx pgx.Tx, actor engine.Actor, caseR
 	}
 	if _, err := tx.Exec(ctx, `insert into relations (tenant_id, type_id, source_id, target_id, created_by)
 		select app_tenant(), id, $2, $3, $4 from relation_types where key = $1
-		on conflict do nothing`, RelVerifies, c.ID, t.ID, nullable(actor.MemberID)); err != nil {
+		on conflict do nothing`, RelVerifies, c.ID, t.ID, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "testing.case.link", EntityType: CaseType, EntityID: c.ID,

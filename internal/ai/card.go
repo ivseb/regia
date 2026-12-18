@@ -16,6 +16,7 @@ import (
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 )
 
@@ -191,7 +192,7 @@ func fieldText(f engine.FieldView) string {
 		}
 		return "no"
 	}
-	return clipRunes(one(f.Value), 500)
+	return clip.Runes(one(f.Value), 500)
 }
 
 // loadCard legge l'elemento con i permessi della persona e prepara il contesto.
@@ -263,12 +264,12 @@ func (s *Service) loadCard(ctx context.Context, tx pgx.Tx, actor engine.Actor, k
 	if body == "" {
 		b.WriteString("descrizione: vuota\n")
 	} else {
-		fmt.Fprintf(&b, "descrizione:\n%s\n", clipRunes(body, 6000))
+		fmt.Fprintf(&b, "descrizione:\n%s\n", clip.Runes(body, 6000))
 	}
 	b.WriteString("collegamenti:\n")
 	add := func(l engine.LinkedElement, kind string) {
 		c.refs = append(c.refs, tools.Ref{ID: l.ID, Key: l.Key, Title: l.Title, Type: l.Type})
-		fmt.Fprintf(&b, "- %s: %s %s (%s, %s)\n", kind, l.Key, clipRunes(l.Title, 200), l.TypeName, l.State)
+		fmt.Fprintf(&b, "- %s: %s %s (%s, %s)\n", kind, l.Key, clip.Runes(l.Title, 200), l.TypeName, l.State)
 	}
 	if c.links.Parent != nil {
 		add(*c.links.Parent, "genitore")
@@ -294,10 +295,10 @@ func (s *Service) loadCard(ctx context.Context, tx pgx.Tx, actor engine.Actor, k
 	} else {
 		b.WriteString("commenti (dal più vecchio, con l'alias fra parentesi quadre):\n")
 		for _, cm := range c.comments {
-			fmt.Fprintf(&b, "[%s] %s, %s: %s\n", cm.alias, cm.author, cm.at.Format(time.DateOnly), clipRunes(strings.TrimSpace(cm.body), 800))
+			fmt.Fprintf(&b, "[%s] %s, %s: %s\n", cm.alias, cm.author, cm.at.Format(time.DateOnly), clip.Runes(strings.TrimSpace(cm.body), 800))
 		}
 	}
-	c.text = clipRunes(b.String(), maxCardText)
+	c.text = clip.Runes(b.String(), maxCardText)
 	return c, nil
 }
 
@@ -481,7 +482,7 @@ func (s *Service) Card(ctx context.Context, tenantID string, actor engine.Actor,
 				if i >= 8 {
 					break
 				}
-				gap := CardGap{Kind: g.Kind, Text: clipRunes(strings.TrimSpace(g.Text), 400), Source: "modello"}
+				gap := CardGap{Kind: g.Kind, Text: clip.Runes(strings.TrimSpace(g.Text), 400), Source: "modello"}
 				if !slices.Contains([]string{"campo", "relazione", "domanda", "incoerenza", "descrizione"}, gap.Kind) {
 					gap.Kind = "incoerenza"
 				}
@@ -723,12 +724,12 @@ func formFields(in []TriageFormField, fields []triageField) ([]triageField, erro
 		if slices.ContainsFunc(fields, func(x triageField) bool { return x.key == f.Key }) {
 			continue
 		}
-		tf := triageField{key: f.Key, name: clipRunes(strings.TrimSpace(f.Name), 80), multi: f.Multi}
+		tf := triageField{key: f.Key, name: clip.Runes(strings.TrimSpace(f.Name), 80), multi: f.Multi}
 		if tf.name == "" {
 			tf.name = f.Key
 		}
 		for _, o := range f.Options {
-			v, l := clipRunes(strings.TrimSpace(o.Value), 200), clipRunes(strings.TrimSpace(o.Label), 200)
+			v, l := clip.Runes(strings.TrimSpace(o.Value), 200), clip.Runes(strings.TrimSpace(o.Label), 200)
 			if v == "" {
 				continue
 			}
@@ -871,7 +872,7 @@ func (s *Service) Triage(ctx context.Context, tenantID string, actor engine.Acto
 	if utf8.RuneCountInString(in.Title) < 3 || utf8.RuneCountInString(in.Title) > 500 {
 		return nil, invalid("title", "ai.title_invalid", "scrivi un titolo di almeno 3 caratteri")
 	}
-	in.Description = clipRunes(in.Description, 8000)
+	in.Description = clip.Runes(in.Description, 8000)
 	var (
 		target  *Target
 		masker  *Masker
@@ -922,7 +923,7 @@ func (s *Service) Triage(ctx context.Context, tenantID string, actor engine.Acto
 	}
 	var sim, fl, ln strings.Builder
 	for _, el := range dups {
-		fmt.Fprintf(&sim, "- %s · %s · %s\n  %s\n", el.Key, el.State, clipRunes(el.Title, 200), clipRunes(strings.ReplaceAll(strings.TrimSpace(el.BodyText), "\n", " "), 300))
+		fmt.Fprintf(&sim, "- %s · %s · %s\n  %s\n", el.Key, el.State, clip.Runes(el.Title, 200), clip.Runes(strings.ReplaceAll(strings.TrimSpace(el.BodyText), "\n", " "), 300))
 	}
 	for _, f := range fields {
 		names := make([]string, 0, len(f.options))
@@ -936,7 +937,7 @@ func (s *Service) Triage(ctx context.Context, tenantID string, actor engine.Acto
 		fmt.Fprintf(&fl, "- %s · %s%s: %s\n", f.key, f.name, multi, strings.Join(names, ", "))
 	}
 	for _, el := range links {
-		fmt.Fprintf(&ln, "- %s · %s · %s\n", el.Key, el.TypeName, clipRunes(el.Title, 200))
+		fmt.Fprintf(&ln, "- %s · %s · %s\n", el.Key, el.TypeName, clip.Runes(el.Title, 200))
 	}
 	or := func(b *strings.Builder) string {
 		if b.Len() == 0 {
@@ -984,7 +985,7 @@ func (s *Service) Triage(ctx context.Context, tenantID string, actor engine.Acto
 				out.Unverified++
 				continue
 			}
-			out.Duplicates = append(out.Duplicates, TriageDuplicate{Ref: refOf(el), State: el.State, Reason: clipRunes(strings.TrimSpace(d.Reason), 300)})
+			out.Duplicates = append(out.Duplicates, TriageDuplicate{Ref: refOf(el), State: el.State, Reason: clip.Runes(strings.TrimSpace(d.Reason), 300)})
 		}
 		for _, pf := range parsed.Fields {
 			i := slices.IndexFunc(fields, func(f triageField) bool { return strings.EqualFold(f.key, strings.TrimSpace(pf.Field)) })
@@ -1015,7 +1016,7 @@ func (s *Service) Triage(ctx context.Context, tenantID string, actor engine.Acto
 				out.Unverified++
 				continue
 			}
-			tfv := TriageField{Key: f.key, Name: f.name, Display: strings.Join(names, ", "), Reason: clipRunes(strings.TrimSpace(pf.Reason), 300), Value: ids[0]}
+			tfv := TriageField{Key: f.key, Name: f.name, Display: strings.Join(names, ", "), Reason: clip.Runes(strings.TrimSpace(pf.Reason), 300), Value: ids[0]}
 			if f.multi {
 				tfv.Value = ids
 			}
@@ -1027,7 +1028,7 @@ func (s *Service) Triage(ctx context.Context, tenantID string, actor engine.Acto
 				out.Unverified++
 				continue
 			}
-			out.Links = append(out.Links, TriageLink{Ref: refOf(el), Reason: clipRunes(strings.TrimSpace(l.Reason), 300)})
+			out.Links = append(out.Links, TriageLink{Ref: refOf(el), Reason: clip.Runes(strings.TrimSpace(l.Reason), 300)})
 		}
 	}
 	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {

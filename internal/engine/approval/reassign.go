@@ -10,6 +10,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // Riassegnare un passo fermo (configurazione delegata, seconda ondata).
@@ -142,7 +143,7 @@ func (s *Service) Reassign(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 	}
 	if _, err := tx.Exec(ctx, `update approval_steps set approver_member_id = $2, approver_body_id = null, approver_role_key = null, approver_group_id = null,
 		approver_pool = false, reassigned_from = $3, reassigned_by = $4, reassigned_at = now(), reassign_reason = $5
-		where id = $1`, stepID, memberID, from, nullable(actor.MemberID), reason); err != nil {
+		where id = $1`, stepID, memberID, from, sqlval.Nullable(actor.MemberID), reason); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, "select approval_refresh_assignees($1)", st.requestID); err != nil {
@@ -185,7 +186,7 @@ func (s *Service) Reassign(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 	before := map[string]any{"approver": from, "member_id": st.memberID, "body_id": st.bodyID, "role_key": st.roleKey, "pool": st.pool}
 	return audit.Append(ctx, tx, audit.Event{Action: "approval.step.reassign", EntityType: "approval_step", EntityID: stepID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"request_id": st.requestID, "element_id": nullable(st.elementID), "reason": reason, "active": isActive,
+		Payload: map[string]any{"request_id": st.requestID, "element_id": sqlval.Nullable(st.elementID), "reason": reason, "active": isActive,
 			"before": before, "after": map[string]any{"approver": name, "member_id": memberID}}})
 }
 

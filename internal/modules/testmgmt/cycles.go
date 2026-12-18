@@ -11,6 +11,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // Un ciclo è un test set di origine «native» delle tabelle generiche (0120, 0126): ha
@@ -93,10 +94,10 @@ func scanCycle(row pgx.Row, extra ...any) (CycleBrief, error) {
 		return c, err
 	}
 	if projID != nil && projKey != nil {
-		c.Project = &Ref{ID: *projID, Key: *projKey, Title: deref(projTitle)}
+		c.Project = &Ref{ID: *projID, Key: *projKey, Title: sqlval.Deref(projTitle)}
 	}
 	if appID != nil {
-		c.Application = &Ref{ID: *appID, Key: deref(appKey), Title: deref(appTitle)}
+		c.Application = &Ref{ID: *appID, Key: sqlval.Deref(appKey), Title: sqlval.Deref(appTitle)}
 	}
 	c.StartsOn, c.EndsOn = day(starts), day(ends)
 	if c.Origin == "import" {
@@ -119,7 +120,7 @@ func (s *Service) Cycles(ctx context.Context, tx pgx.Tx, actor engine.Actor, f C
 		return nil, engine.ErrForbidden
 	}
 	where := []string{"s.origin in ('native', 'import')"}
-	args := []any{nullable(actor.MemberID)}
+	args := []any{sqlval.Nullable(actor.MemberID)}
 	add := func(cond string, v any) {
 		args = append(args, v)
 		where = append(where, strings.ReplaceAll(cond, "$?", "$"+itoa(len(args))))
@@ -453,7 +454,7 @@ func (s *Service) CreateCycle(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	var id string
 	if err := tx.QueryRow(ctx, `insert into test_sets (tenant_id, id, origin, source_key, name, status, created_by)
-		values (app_tenant(), gen_random_uuid(), 'native', gen_random_uuid()::text, 'nuovo', 'open', $1) returning id`, nullable(actor.MemberID)).Scan(&id); err != nil {
+		values (app_tenant(), gen_random_uuid(), 'native', gen_random_uuid()::text, 'nuovo', 'open', $1) returning id`, sqlval.Nullable(actor.MemberID)).Scan(&id); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `update test_sets set source_key = id::text, url = '/test/cycles/' || id where id = $1`, id); err != nil {
@@ -814,10 +815,10 @@ func (s *Service) applyKindProject(ctx context.Context, tx pgx.Tx, actor engine.
 		if k != "" && !validKind(k) {
 			return engine.InvalidCode("validation.testing.cycle_kind", "kind", "tipo di ciclo non valido")
 		}
-		if locked && k != deref(kind) {
+		if locked && k != sqlval.Deref(kind) {
 			return engine.InvalidCode("validation.testing.acceptance_locked", "kind", "l'accettazione è già stata chiesta o firmata: il tipo e il progetto del ciclo non si cambiano")
 		}
-		if _, err := tx.Exec(ctx, `update test_sets set cycle_kind = $2, updated_at = now() where id = $1`, id, nullable(k)); err != nil {
+		if _, err := tx.Exec(ctx, `update test_sets set cycle_kind = $2, updated_at = now() where id = $1`, id, sqlval.Nullable(k)); err != nil {
 			return err
 		}
 	}
@@ -832,7 +833,7 @@ func (s *Service) applyKindProject(ctx context.Context, tx pgx.Tx, actor engine.
 				return engine.InvalidCode("validation.testing.project_type", "project", "l'elemento indicato non è un progetto")
 			}
 			pid = el.ID
-			if locked && el.ID != deref(proj) {
+			if locked && el.ID != sqlval.Deref(proj) {
 				return engine.InvalidCode("validation.testing.acceptance_locked", "project", "l'accettazione è già stata chiesta o firmata: il tipo e il progetto del ciclo non si cambiano")
 			}
 		} else if locked {

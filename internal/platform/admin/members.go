@@ -13,6 +13,7 @@ import (
 
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 var uuidRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
@@ -287,7 +288,7 @@ func (s *Service) AddMember(ctx context.Context, a Actor, in NewMember) (*Create
 		}
 		if _, err := tx.Exec(ctx, `insert into members (tenant_id, id, account_id, display_name, email, member_type, status, access_until, access_until_set_by)
 			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, case when $7::timestamptz is null then null else $8::uuid end)`,
-			out.MemberID, accountID, name, email, in.Type, status, in.AccessUntil, nullable(a.MemberID)); err != nil {
+			out.MemberID, accountID, name, email, in.Type, status, in.AccessUntil, sqlval.NullableTrim(a.MemberID)); err != nil {
 			if isUnique(err) {
 				return conflict("member.exists", "questa persona è già membro dell'organizzazione")
 			}

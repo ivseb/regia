@@ -11,6 +11,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/planning"
 	"regia/internal/platform/calendar"
+	"regia/internal/platform/sqlval"
 )
 
 // Avanzamento e numeri del progetto (progetti.md §3, «Avanzamento e numeri del progetto»).
@@ -56,7 +57,7 @@ func computeItemProgress(p *Plan) {
 		if it.Kind != TypeWorkPackage || it.StateCategory == "done" || it.StateCategory == "cancelled" {
 			continue
 		}
-		mode := deref(it.Mode)
+		mode := sqlval.Deref(it.Mode)
 		switch {
 		case mode == ModeAgile && it.epicProgress != nil && it.epicProgress.Total > 0:
 			it.Progress, it.ProgressFrom = it.epicProgress.Percent, "epics"
@@ -381,7 +382,7 @@ func computeNumbers(p *Plan, now time.Time) Numbers {
 		if it.StateCategory == "done" {
 			n.WorkPackagesDone++
 		}
-		m := deref(it.Mode)
+		m := sqlval.Deref(it.Mode)
 		if byMode[m] == nil {
 			byMode[m] = &struct {
 				n      int
@@ -688,7 +689,7 @@ func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		left join options o on o.tenant_id = k.tenant_id and o.id = k.state_id
 		where (rel.source_id = any($1::uuid[]) or rel.target_id = any($1::uuid[]))
 		  and coalesce(o.category, '') not in ('done', 'cancelled')
-		order by k.id, (v.id = ($1::uuid[])[1]) desc limit 20`, riskScope, nullable(actor.MemberID))
+		order by k.id, (v.id = ($1::uuid[])[1]) desc limit 20`, riskScope, sqlval.Nullable(actor.MemberID))
 	if err != nil {
 		return nil, err
 	}

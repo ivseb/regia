@@ -13,6 +13,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Earned value (docs/sviluppo/demand.md): opzionale per progetto (ext_project).
@@ -384,7 +385,7 @@ func (s *Service) SaveProject(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, now())
 		on conflict (tenant_id, element_id) do update set ev_enabled = excluded.ev_enabled, ev_method = excluded.ev_method,
 			baseline_budget_id = excluded.baseline_budget_id, percent_complete = excluded.percent_complete, updated_by = excluded.updated_by, updated_at = now()`,
-		el.ID, p.enabled, p.method, p.baseline, p.pct, nullable(actor.MemberID)); err != nil {
+		el.ID, p.enabled, p.method, p.baseline, p.pct, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "project.ev", EntityType: "element", EntityID: el.ID, ActorAccountID: actor.AccountID,

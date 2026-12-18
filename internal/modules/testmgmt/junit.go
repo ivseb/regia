@@ -18,6 +18,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Test automatici da JUnit XML (il formato comune di Java, JavaScript, Python, .NET…): ogni
@@ -239,7 +240,7 @@ func (s *Service) ImportJUnit(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		err = tx.QueryRow(ctx, `insert into test_sets (tenant_id, id, origin, source_key, name, status, release, environment, change_number,
 				application_element_id, automated, created_by, starts_on)
 			values (app_tenant(), gen_random_uuid(), 'native', $1, $2, 'open', $3, $4, $5, $6, true, $7, current_date) returning id`,
-			setKey, truncate(name, 300), version, env, change, app.ID, nullable(actor.MemberID)).Scan(&setID)
+			setKey, truncate(name, 300), version, env, change, app.ID, sqlval.Nullable(actor.MemberID)).Scan(&setID)
 		if err == nil {
 			_, err = tx.Exec(ctx, `update test_sets set url = '/test/cycles/' || id where id = $1`, setID)
 		}
@@ -313,7 +314,7 @@ func (s *Service) ImportJUnit(ctx context.Context, tx pgx.Tx, actor engine.Actor
 				status, raw_status, executed_at, started_at, completed_at, duration_seconds, environment, tester_member_id, notes)
 			values (app_tenant(), gen_random_uuid(), 'native', $1, $2, $3, $4, 1, $5, left($6, 300), $7, $7, $8, $8, now(), $9, $10, $11, $12)
 			on conflict (tenant_id, origin, source_key) do nothing`,
-			fmt.Sprintf("junit:%s:%d", fileKey, i), setID, itemID, cr.id, cr.key, cr.title, r.Status, at, r.Duration, env, nullable(actor.MemberID), r.Message)
+			fmt.Sprintf("junit:%s:%d", fileKey, i), setID, itemID, cr.id, cr.key, cr.title, r.Status, at, r.Duration, env, sqlval.Nullable(actor.MemberID), r.Message)
 		if err != nil {
 			return nil, err
 		}

@@ -17,6 +17,7 @@ import (
 	"regia/internal/modules/privacy"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Incidenti: criteri di impatto, timeline, applicazioni impattate, classificazione con gli
@@ -224,7 +225,7 @@ func (s *Service) CreateIncident(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := in.validate(); err != nil {
 		return nil, err
 	}
-	detected, err := parseTime("detected_at", deref(in.DetectedAt))
+	detected, err := parseTime("detected_at", sqlval.Deref(in.DetectedAt))
 	if err != nil {
 		return nil, err
 	}
@@ -236,7 +237,7 @@ func (s *Service) CreateIncident(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, engine.InvalidCode("validation.risk.detected_future", "detected_at", "la rilevazione non può essere nel futuro")
 	}
 	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: IncidentSpace, TypeKey: IncidentType, Title: *in.Title,
-		BodyText: deref(in.Description), DeferStart: true})
+		BodyText: sqlval.Deref(in.Description), DeferStart: true})
 	if err != nil {
 		return nil, err
 	}
@@ -250,7 +251,7 @@ func (s *Service) CreateIncident(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := s.writeCauseProvider(ctx, tx, actor, el.ID, in); err != nil {
 		return nil, err
 	}
-	lead := deref(in.LeadID)
+	lead := sqlval.Deref(in.LeadID)
 	if lead == "" && actor.Has(PermIncident) {
 		lead = actor.MemberID
 	}
@@ -276,15 +277,15 @@ func (s *Service) CreateIncident(ctx context.Context, tx pgx.Tx, actor engine.Ac
 }
 
 func (s *Service) writeIncident(ctx context.Context, tx pgx.Tx, id string, in IncidentInput) error {
-	detected, err := parseTime("detected_at", deref(in.DetectedAt))
+	detected, err := parseTime("detected_at", sqlval.Deref(in.DetectedAt))
 	if err != nil {
 		return err
 	}
-	contained, err := parseTime("contained_at", deref(in.ContainedAt))
+	contained, err := parseTime("contained_at", sqlval.Deref(in.ContainedAt))
 	if err != nil {
 		return err
 	}
-	resolved, err := parseTime("resolved_at", deref(in.ResolvedAt))
+	resolved, err := parseTime("resolved_at", sqlval.Deref(in.ResolvedAt))
 	if err != nil {
 		return err
 	}
@@ -308,7 +309,7 @@ func (s *Service) writeIncident(ctx context.Context, tx pgx.Tx, id string, in In
 		reputational = coalesce($11, reputational), recurring = coalesce($12, recurring),
 		cause = case when $16 then nullif($13, '') else cause end
 		where element_id = $1`, id, detected, contained, resolved, in.ClientsAffected, in.ClientsPct, in.DowntimeMinutes, dl,
-		in.EconomicCents, in.MemberStates, in.Reputational, in.Recurring, deref(in.Cause), in.ContainedAt != nil, in.ResolvedAt != nil, in.Cause != nil, clear)
+		in.EconomicCents, in.MemberStates, in.Reputational, in.Recurring, sqlval.Deref(in.Cause), in.ContainedAt != nil, in.ResolvedAt != nil, in.Cause != nil, clear)
 	return err
 }
 
@@ -378,7 +379,7 @@ func (s *Service) UpdateIncident(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		kind string
 		text string
 	}{{in.ContainedAt, cur.ContainedAt, "contained", "Incidente contenuto"}, {in.ResolvedAt, cur.ResolvedAt, "resolved", "Servizio ripristinato"}} {
-		if at, _ := parseTime("", deref(t.v)); at != nil && (t.prev == nil || !t.prev.Equal(*at)) {
+		if at, _ := parseTime("", sqlval.Deref(t.v)); at != nil && (t.prev == nil || !t.prev.Equal(*at)) {
 			if err := addEvent(ctx, tx, actor, el.ID, *at, t.kind, t.text, true); err != nil {
 				return nil, err
 			}
@@ -393,7 +394,7 @@ func (s *Service) UpdateIncident(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		}
 	}
 	var move *PhaseMove
-	if at, _ := parseTime("", deref(in.ResolvedAt)); at != nil && cur.ResolvedAt == nil {
+	if at, _ := parseTime("", sqlval.Deref(in.ResolvedAt)); at != nil && cur.ResolvedAt == nil {
 		if move, err = s.advanceOnResolution(ctx, tx, actor, el.ID); err != nil {
 			return nil, err
 		}
@@ -561,7 +562,7 @@ type Event struct {
 
 func addEvent(ctx context.Context, tx pgx.Tx, actor engine.Actor, incidentID string, at time.Time, kind, text string, system bool) error {
 	_, err := tx.Exec(ctx, `insert into incident_events (tenant_id, id, incident_id, at, kind, text, system, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7)`, db.NewID(), incidentID, at, kind, text, system, nullable(actor.MemberID))
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7)`, db.NewID(), incidentID, at, kind, text, system, sqlval.NullableTrim(actor.MemberID))
 	return err
 }
 
@@ -1113,7 +1114,7 @@ func (s *Service) saveDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if n.Status == "submitted" {
 		return nil, engine.InvalidCode("validation.risk.notification_sent_locked", "status", "la notifica è già stata inviata: il contenuto resta quello inviato")
 	}
-	content := strings.TrimSpace(deref(in.Content))
+	content := strings.TrimSpace(sqlval.Deref(in.Content))
 	if len(content) > 50000 {
 		return nil, engine.InvalidCode("validation.risk.text_too_long", "content", "contenuto troppo lungo")
 	}
@@ -1139,7 +1140,7 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 	if n.Status == "submitted" {
 		return nil, engine.InvalidCode("validation.risk.send_already_recorded", "status", "invio già registrato")
 	}
-	at, err := parseTime("submitted_at", deref(in.SubmittedAt))
+	at, err := parseTime("submitted_at", sqlval.Deref(in.SubmittedAt))
 	if err != nil {
 		return nil, err
 	}
@@ -1157,13 +1158,13 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 	if content == "" {
 		return nil, engine.InvalidCode("validation.risk.content_before_send", "content", "scrivi il contenuto inviato prima di registrare l'invio")
 	}
-	ref, ch := strings.TrimSpace(deref(in.Reference)), strings.TrimSpace(deref(in.Channel))
+	ref, ch := strings.TrimSpace(sqlval.Deref(in.Reference)), strings.TrimSpace(sqlval.Deref(in.Channel))
 	if len(ref) > 200 || len(ch) > 200 {
 		return nil, engine.InvalidCode("validation.risk.reference_channel_too_long", "reference", "riferimento o canale troppo lunghi")
 	}
 	if _, err := tx.Exec(ctx, `update regulatory_notifications set status = 'submitted', content = $2, submitted_at = $3, submitted_by = $4,
 		reference = nullif($5, ''), channel = nullif($6, ''), note = nullif($7, ''), updated_at = now() where id = $1`,
-		n.ID, content, at, nullable(actor.MemberID), ref, ch, strings.TrimSpace(deref(in.Note))); err != nil {
+		n.ID, content, at, sqlval.NullableTrim(actor.MemberID), ref, ch, strings.TrimSpace(sqlval.Deref(in.Note))); err != nil {
 		return nil, err
 	}
 	late := ""
@@ -1202,7 +1203,7 @@ func (s *Service) NotRequired(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if n.Status == "submitted" {
 		return nil, engine.InvalidCode("validation.risk.notification_already_sent", "status", "la notifica è già stata inviata")
 	}
-	note := strings.TrimSpace(deref(in.Note))
+	note := strings.TrimSpace(sqlval.Deref(in.Note))
 	if note == "" || len(note) > 2000 {
 		return nil, engine.InvalidCode("validation.risk.waive_reason", "note", "spiega perché la notifica non è dovuta")
 	}
@@ -1256,7 +1257,7 @@ func (s *Service) SavePostmortem(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	raw, _ := json.Marshal(pm)
 	if _, err := tx.Exec(ctx, `update ext_incident set postmortem = $2, postmortem_at = now(), postmortem_by = $3 where element_id = $1`,
-		el.ID, raw, nullable(actor.MemberID)); err != nil {
+		el.ID, raw, sqlval.NullableTrim(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "incident", "postmortem", map[string]any{"saved": true}, nil); err != nil {

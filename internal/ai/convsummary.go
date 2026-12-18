@@ -9,6 +9,7 @@ import (
 
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 )
 
@@ -92,7 +93,7 @@ func (s *Service) summarize(ctx context.Context, tenantID string, actor engine.A
 		if m.Role == RoleAssistant {
 			who = "assistente"
 		}
-		fmt.Fprintf(&b, "%s: %s\n\n", who, clipRunes(m.Text, 4000))
+		fmt.Fprintf(&b, "%s: %s\n\n", who, clip.Runes(m.Text, 4000))
 	}
 	user := ""
 	if prev != "" {
@@ -109,7 +110,7 @@ func (s *Service) summarize(ctx context.Context, tenantID string, actor engine.A
 	if out == "" {
 		return "", &ProviderError{Code: "empty", Msg: "riassunto vuoto"}
 	}
-	return clipRunes(out, 8000), nil
+	return clip.Runes(out, 8000), nil
 }
 
 // withSummary mette il riassunto, come dato, in testa al primo messaggio della persona.

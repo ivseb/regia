@@ -16,7 +16,9 @@ import (
 	"regia/internal/modules/devsecops"
 	"regia/internal/modules/devsecops/connectors/github/ghapi"
 	"regia/internal/modules/devsecops/connectors/profile"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Adozione guidata tramite pull request.
@@ -662,7 +664,7 @@ func (s *Service) OpenAdoptionPR(ctx context.Context, a Actor, in AdoptionInput)
 			pr_number, pr_url, title, state, policy_version, class_key, files, created_by, synced_at)
 			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, 'open', $9, $10, $11, $12, now()) returning id::text`,
 			p.appUUID, p.it.ID, p.pv.Repository, p.pv.DefaultBranch, branch, pr.Number, pr.HTMLURL, title, p.pol.Version, p.pol.ClassKey, rawFiles,
-			nullable(a.MemberID)).Scan(&id); err != nil {
+			sqlval.Nullable(a.MemberID)).Scan(&id); err != nil {
 			return err
 		}
 		if err := audited(ctx, tx, a, "devsecops.adoption.pr", "pipeline_adoption", id, map[string]any{"repository": p.pv.Repository, "pull_request": pr.Number,
@@ -783,7 +785,7 @@ func (s *Service) SyncAdoptions(ctx context.Context, tenantID, appID string, for
 	err := s.o.DB.InTenant(context.WithoutCancel(ctx), tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		for _, r := range results {
 			if r.pr == nil {
-				if _, err := tx.Exec(ctx, "update pipeline_adoptions set last_error = $2, synced_at = now() where id = $1", r.id, clipText(r.fail, 300)); err != nil {
+				if _, err := tx.Exec(ctx, "update pipeline_adoptions set last_error = $2, synced_at = now() where id = $1", r.id, clip.Bytes(r.fail, 300)); err != nil {
 					return err
 				}
 				continue
@@ -801,20 +803,13 @@ func (s *Service) SyncAdoptions(ctx context.Context, tenantID, appID string, for
 				}
 			}
 			if _, err := tx.Exec(ctx, `update pipeline_adoptions set state = $2, closed_at = $3, last_error = $4, synced_at = now(), updated_at = now() where id = $1`,
-				r.id, st, closed, nullable(r.fail)); err != nil {
+				r.id, st, closed, sqlval.Nullable(r.fail)); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
 	return len(results), err
-}
-
-func clipText(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n]
 }
 
 // SyncAdoptionsDue aggiorna le pull request aperte di tutti i tenant non lette da più di

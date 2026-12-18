@@ -8,6 +8,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/finance"
+	"regia/internal/platform/sqlval"
 )
 
 // Il cruscotto della parte: ciò che serve a chi la segue per gestirla, oltre a piano e conti di part.go.
@@ -105,7 +106,7 @@ func (s *Service) linkedRisks(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		left join options o on o.tenant_id = k.tenant_id and o.id = k.state_id
 		where (rel.source_id = any($1::uuid[]) or rel.target_id = any($1::uuid[]))
 		  and coalesce(o.category, '') not in ('done', 'cancelled')
-		order by k.id, (v.id = ($1::uuid[])[1]) desc limit 20`, ids, nullable(actor.MemberID))
+		order by k.id, (v.id = ($1::uuid[])[1]) desc limit 20`, ids, sqlval.Nullable(actor.MemberID))
 	if err != nil {
 		return nil, err
 	}

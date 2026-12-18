@@ -10,6 +10,8 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/clip"
+	"regia/internal/platform/sqlval"
 )
 
 // Incidenti e change di ServiceNow come li vede Regia. Le funzioni lavorano dentro una
@@ -168,10 +170,10 @@ func scanIncidents(rows pgx.Rows) ([]Incident, error) {
 		}
 		x.StateLabel = IncidentStateLabel(x.State)
 		if aID != nil {
-			x.Application = &Ref{ID: *aID, Key: deref(aKey), Title: deref(aTitle)}
+			x.Application = &Ref{ID: *aID, Key: sqlval.Deref(aKey), Title: sqlval.Deref(aTitle)}
 		}
 		if rID != nil {
-			x.RegiaIncident = &Ref{ID: *rID, Key: deref(rKey), Title: deref(rTitle)}
+			x.RegiaIncident = &Ref{ID: *rID, Key: sqlval.Deref(rKey), Title: sqlval.Deref(rTitle)}
 		}
 		x.Counts = x.RegiaIncident == nil && x.Application != nil && x.State != "8" &&
 			(x.DoraStatus == "counted" || (x.DoraStatus == "pending" && x.DoraMode == DoraAuto))
@@ -256,7 +258,7 @@ func DecideIncident(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, stat
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `update servicenow_incidents set dora_status = $2, decided_by = $3, decided_at = case when $2 = 'pending' then null else now() end,
-		updated_at = now() where id = $1`, id, status, nullable(actor.MemberID)); err != nil {
+		updated_at = now() where id = $1`, id, status, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := auditActor(ctx, tx, actor, "devsecops.servicenow.incident_decide", id, map[string]any{"number": cur.Number, "status": status, "previous": cur.DoraStatus}); err != nil {
@@ -289,7 +291,7 @@ func ProposalFor(ctx context.Context, tx pgx.Tx, id string) (*Proposal, error) {
 	if title == "" {
 		title = "Incidente " + x.Number
 	}
-	p := &Proposal{Source: *x, Title: truncate(title, 200), DetectedAt: x.OpenedAt.UTC().Format(time.RFC3339), Impacted: []string{}}
+	p := &Proposal{Source: *x, Title: clip.Runes(title, 200), DetectedAt: x.OpenedAt.UTC().Format(time.RFC3339), Impacted: []string{}}
 	if x.ResolvedAt != nil {
 		r := x.ResolvedAt.UTC().Format(time.RFC3339)
 		p.ResolvedAt = &r
@@ -326,7 +328,7 @@ func LinkRegiaIncident(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, r
 		return nil, invalid("incident", "incidente di Regia inesistente")
 	}
 	if _, err := tx.Exec(ctx, `update servicenow_incidents set regia_incident_element_id = $2, dora_status = 'counted', decided_by = $3,
-		decided_at = now(), updated_at = now() where id = $1`, id, regiaIncidentID, nullable(actor.MemberID)); err != nil {
+		decided_at = now(), updated_at = now() where id = $1`, id, regiaIncidentID, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := auditActor(ctx, tx, actor, "devsecops.servicenow.incident_link", id, map[string]any{"number": cur.Number, "incident": regiaIncidentID}); err != nil {
@@ -368,10 +370,10 @@ func scanChanges(rows pgx.Rows) ([]Change, error) {
 		}
 		x.StateLabel, x.ApprovalLabel = ChangeStateLabel(x.State), ApprovalLabel(x.Approval)
 		if aID != nil {
-			x.Application = &Ref{ID: *aID, Key: deref(aKey), Title: deref(aTitle)}
+			x.Application = &Ref{ID: *aID, Key: sqlval.Deref(aKey), Title: sqlval.Deref(aTitle)}
 		}
 		if rID != nil {
-			x.Request = &Ref{ID: *rID, Key: deref(rKey), Title: deref(rTitle)}
+			x.Request = &Ref{ID: *rID, Key: sqlval.Deref(rKey), Title: sqlval.Deref(rTitle)}
 		}
 		out = append(out, x)
 	}

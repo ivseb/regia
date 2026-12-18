@@ -16,8 +16,10 @@ import (
 	"regia/internal/engine/notify"
 	"regia/internal/modules/devsecops/connectors/github/ghapi"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 	"regia/internal/platform/secretbox"
+	"regia/internal/platform/sqlval"
 )
 
 // Options configura il servizio.
@@ -250,7 +252,7 @@ func (s *Service) CallStream(ctx context.Context, t *Target, req Request, meta C
 	if err != nil {
 		// Nel log il motivo dato dal fornitore (mai il prompt): il registro ha solo il codice.
 		s.o.Log.Warn("chiamata al modello non riuscita", "funzione", t.Feature, "fornitore", t.Provider.Kind,
-			"modello", t.Model, "codice", ErrorCode(err), "errore", clipRunes(err.Error(), 500))
+			"modello", t.Model, "codice", ErrorCode(err), "errore", clip.Runes(err.Error(), 500))
 		rec.Outcome, rec.ErrorCode = "error", ErrorCode(err)
 		var pe *ProviderError
 		if errors.As(err, &pe) && pe.Status == http.StatusPaymentRequired {
@@ -347,8 +349,8 @@ func (s *Service) record(ctx context.Context, tenantID string, r callRecord) {
 		_, err := tx.Exec(ctx, `insert into ai_calls (tenant_id, member_id, feature, provider, model, tier, input_tokens, output_tokens,
 			cost_usd, element_ids, prompt_sha256, outcome, error_code, duration_ms, conversation_id, cache_read_tokens, cache_write_tokens)
 			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
-			nullable(r.MemberID), r.Feature, r.Kind, r.Model, nullable(r.Tier), r.In, r.Out, r.Cost, ids, r.PromptHash,
-			r.Outcome, nullable(r.ErrorCode), r.Duration.Milliseconds(), nullable(r.ConversationID), r.CacheRead, r.CacheWrite)
+			sqlval.Nullable(r.MemberID), r.Feature, r.Kind, r.Model, sqlval.Nullable(r.Tier), r.In, r.Out, r.Cost, ids, r.PromptHash,
+			r.Outcome, sqlval.Nullable(r.ErrorCode), r.Duration.Milliseconds(), sqlval.Nullable(r.ConversationID), r.CacheRead, r.CacheWrite)
 		return err
 	})
 	if err != nil {

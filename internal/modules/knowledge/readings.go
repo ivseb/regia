@@ -18,6 +18,7 @@ import (
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Conferma di lettura dei documenti controllati. Una campagna dice chi deve leggere
@@ -443,7 +444,7 @@ func (s *Service) CreateReading(ctx context.Context, tx pgx.Tx, actor engine.Act
 	id := db.NewID()
 	if _, err := tx.Exec(ctx, `insert into kb_read_campaigns (tenant_id, id, page_id, name, version, due_date, reopen_on_approval, renew_days, remind_days, created_by)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-		id, el.ID, name, version, due, reopen, renew, remind, nullable(actor.MemberID)); err != nil {
+		id, el.ID, name, version, due, reopen, renew, remind, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := replaceAudience(ctx, tx, id, in.Audience); err != nil {

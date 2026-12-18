@@ -28,6 +28,7 @@ import (
 	"regia/internal/modules/finance"
 	"regia/internal/modules/projects"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 const (
@@ -61,13 +62,6 @@ func New(eng *engine.Service, fin *finance.Service) *Service { return &Service{e
 func sysActor(a engine.Actor) engine.Actor {
 	s := a
 	s.Permissions = append(slices.Clone(a.Permissions), "element.read", "element.write")
-	return s
-}
-
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
 	return s
 }
 
@@ -150,7 +144,7 @@ func (s *Service) PutSettings(ctx context.Context, tx pgx.Tx, a engine.Actor, ph
 	}
 	if _, err := tx.Exec(ctx, `insert into demand_settings (tenant_id, return_phase, updated_by, updated_at) values (app_tenant(), $1, $2, now())
 		on conflict (tenant_id) do update set return_phase = excluded.return_phase, updated_by = excluded.updated_by, updated_at = now()`,
-		nullable(phase), nullable(a.MemberID)); err != nil {
+		sqlval.Nullable(phase), sqlval.Nullable(a.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "demand.settings", EntityType: "demand_settings", EntityID: "",

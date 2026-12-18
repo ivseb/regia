@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 )
 
@@ -422,7 +423,7 @@ func (s *Service) send(ctx context.Context, d due) result {
 		if errors.Is(err, ErrBlockedAddress) {
 			msg = ErrBlockedAddress.Error()
 		}
-		return result{err: truncate(msg, 500), duration: dur}
+		return result{err: clip.Bytes(msg, 500), duration: dur}
 	}
 	defer resp.Body.Close()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
@@ -457,11 +458,4 @@ func (s *Service) record(ctx context.Context, tenantID string, d due, r result) 
 			next_attempt_at = now() + $5::float8 * interval '1 second' where id = $1`, d.id, status, r.err, ms, Backoff(d.attempts).Seconds())
 		return err
 	})
-}
-
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n]
 }

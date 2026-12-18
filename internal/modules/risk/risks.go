@@ -16,6 +16,7 @@ import (
 	"regia/internal/engine/approval"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Trattamenti: chiave interna e nome italiano.
@@ -163,7 +164,7 @@ func (s *Service) CreateRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if !canReportRisk(actor) {
 		return nil, engine.ErrForbidden
 	}
-	if !admin && (deref(in.OwnerID) != "" || in.ResidualLikelihood != nil || in.ResidualImpact != nil || in.Treatment != nil ||
+	if !admin && (sqlval.Deref(in.OwnerID) != "" || in.ResidualLikelihood != nil || in.ResidualImpact != nil || in.Treatment != nil ||
 		in.TreatmentPlan != nil || in.TreatmentDue != nil || in.ReviewDue != nil) {
 		return nil, engine.InvalidCode("validation.risk.report_fields", "owner_id",
 			"chi segnala un rischio indica titolo, descrizione, categoria, valutazione inerente e cosa è esposto: titolare, residuo e trattamento li decide il risk manager")
@@ -176,11 +177,11 @@ func (s *Service) CreateRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if in.Title == nil {
 		return nil, engine.InvalidCode("validation.title_required", "title", "il titolo è obbligatorio")
 	}
-	m, err := matrixFor(ctx, tx, deref(in.Matrix))
+	m, err := matrixFor(ctx, tx, sqlval.Deref(in.Matrix))
 	if err != nil {
 		return nil, err
 	}
-	desc := deref(in.Description)
+	desc := sqlval.Deref(in.Description)
 	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: RiskSpace, TypeKey: RiskType, Title: *in.Title, BodyText: desc, DeferStart: true})
 	if err != nil {
 		return nil, err
@@ -192,7 +193,7 @@ func (s *Service) CreateRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := s.writeRisk(ctx, tx, actor, el.ID, m, in, true); err != nil {
 		return nil, err
 	}
-	if err := setOwner(ctx, tx, actor, el.ID, RoleRiskOwner, deref(in.OwnerID)); err != nil {
+	if err := setOwner(ctx, tx, actor, el.ID, RoleRiskOwner, sqlval.Deref(in.OwnerID)); err != nil {
 		return nil, err
 	}
 	for _, t := range in.Targets {
@@ -585,7 +586,7 @@ func (s *Service) UnlinkRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		var own bool
 		if err := tx.QueryRow(ctx, `select exists (select 1 from relations r
 			join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $1
-			where r.source_id = $2 and r.target_id = $3 and r.created_by = $4)`, RelRiskOf, el.ID, t.ID, nullable(actor.MemberID)).Scan(&own); err != nil {
+			where r.source_id = $2 and r.target_id = $3 and r.created_by = $4)`, RelRiskOf, el.ID, t.ID, sqlval.NullableTrim(actor.MemberID)).Scan(&own); err != nil {
 			return err
 		}
 		if !own {
@@ -1190,7 +1191,7 @@ func (reg *RiskRegister) WriteCSV(w io.Writer) error {
 			num(it.Inherent, func(s *Score) string { return strconv.Itoa(s.Score) }), num(it.Inherent, func(s *Score) string { return s.BandName }),
 			num(it.Residual, func(s *Score) string { return strconv.Itoa(s.Likelihood) }), num(it.Residual, func(s *Score) string { return strconv.Itoa(s.Impact) }),
 			num(it.Residual, func(s *Score) string { return strconv.Itoa(s.Score) }), num(it.Residual, func(s *Score) string { return s.BandName }),
-			over, it.Treatment, deref(it.TreatmentDue), deref(it.ReviewDue), it.Acceptance, deref(it.Owner), strings.Join(it.Targets, ", "), strconv.Itoa(it.Controls), basis})
+			over, it.Treatment, sqlval.Deref(it.TreatmentDue), sqlval.Deref(it.ReviewDue), it.Acceptance, sqlval.Deref(it.Owner), strings.Join(it.Targets, ", "), strconv.Itoa(it.Controls), basis})
 	}
 	cw.Flush()
 	return cw.Error()

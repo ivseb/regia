@@ -8,6 +8,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // Epic esistente di un work package agile: oltre a crearne una nuova, il piano ne collega una che c'è già nello
@@ -97,7 +98,7 @@ func (s *Service) LinkEpic(ctx context.Context, tx pgx.Tx, actor engine.Actor, w
 		return nil, engine.InvalidParams("validation.work.epic_has_parent", "epic", map[string]any{"epic": ep.Key, "parent": o.parentKey},
 			"l'epic %s dipende già da %s", ep.Key, o.parentKey)
 	}
-	if _, err := tx.Exec(ctx, "update elements set parent_id = $2, version = version + 1, updated_by = $3 where id = $1", ep.ID, wp.ID, nullable(actor.MemberID)); err != nil {
+	if _, err := tx.Exec(ctx, "update elements set parent_id = $2, version = version + 1, updated_by = $3 where id = $1", ep.ID, wp.ID, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, wp.ID, actor.MemberID, "work", "epic", map[string]any{"epic": ep.Key}, nil); err != nil {
@@ -137,7 +138,7 @@ func (s *Service) UnlinkEpic(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 		return engine.NotFound("epic", "epic", "l'epic %s non è di questo work package", ep.Key)
 	}
-	if _, err := tx.Exec(ctx, "update elements set parent_id = null, version = version + 1, updated_by = $2 where id = $1", ep.ID, nullable(actor.MemberID)); err != nil {
+	if _, err := tx.Exec(ctx, "update elements set parent_id = null, version = version + 1, updated_by = $2 where id = $1", ep.ID, sqlval.Nullable(actor.MemberID)); err != nil {
 		return err
 	}
 	// L'assegnazione al team che puntava a questa epic non vale più: una nuova epic si potrà creare.

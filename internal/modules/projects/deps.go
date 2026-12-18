@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
+	"regia/internal/platform/sqlval"
 )
 
 // Dipendenze tra progetti: un progetto,
@@ -83,7 +84,7 @@ func scanDeps(rows pgx.Rows, now time.Time) ([]CrossDep, error) {
 		pj.ID, ms.ID, mp.ID = d.projectID, d.MilestoneID, d.providerID
 		d.Project, d.Milestone, d.MilestoneOf = &pj, &ms, &mp
 		if d.ItemID != nil && itemKey != nil {
-			d.Item = &Ref{ID: *d.ItemID, Key: *itemKey, Title: deref(itemTitle)}
+			d.Item = &Ref{ID: *d.ItemID, Key: *itemKey, Title: sqlval.Deref(itemTitle)}
 		}
 		d.MilestoneDate, d.MilestoneBase = dateStr(mDate), dateStr(mBase)
 		d.NeedBySet, d.alerted = dateStr(need), dateStr(alerted)
@@ -230,7 +231,7 @@ func (s *Service) CreateCrossDep(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	var id string
 	err = tx.QueryRow(ctx, `insert into project_dependencies (tenant_id, project_id, item_id, milestone_id, need_by, note, created_by)
-		values (app_tenant(), $1, $2, $3, $4::date, $5, $6) returning id::text`, proj.ID, itemID, mID, need, note, nullable(actor.MemberID)).Scan(&id)
+		values (app_tenant(), $1, $2, $3, $4::date, $5, $6) returning id::text`, proj.ID, itemID, mID, need, note, sqlval.Nullable(actor.MemberID)).Scan(&id)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 		return nil, engine.InvalidCode("validation.projects.xdep_exists", "milestone_id", "la dipendenza c'è già")

@@ -16,6 +16,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Timesheet settimanale: una griglia
@@ -116,7 +117,7 @@ func (s *Service) SaveTimeSettings(ctx context.Context, tx pgx.Tx, actor engine.
 		on conflict (tenant_id) do update set require_approval = excluded.require_approval, approver_mode = excluded.approver_mode,
 		  approver_member_id = excluded.approver_member_id, locked_until = excluded.locked_until, max_day_minutes = excluded.max_day_minutes,
 		  updated_by = excluded.updated_by, updated_at = now()`,
-		st.RequireApproval, st.ApproverMode, st.ApproverID, st.LockedUntil, st.MaxDayMinutes, nullable(actor.MemberID)); err != nil {
+		st.RequireApproval, st.ApproverMode, st.ApproverID, st.LockedUntil, st.MaxDayMinutes, sqlval.Nullable(actor.MemberID)); err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return nil, engine.InvalidCode("validation.member_not_found", "approver_id", "persona inesistente")
 		}

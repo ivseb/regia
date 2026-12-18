@@ -16,6 +16,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Comandi in blocco: la stessa azione su
@@ -329,10 +330,10 @@ func (s *Service) bulkApply(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 
 	case BulkAssign:
 		member := strings.TrimSpace(c.Value)
-		if deref(el.AssigneeID) == member {
+		if sqlval.Deref(el.AssigneeID) == member {
 			return nil, "", nil
 		}
-		before := deref(el.AssigneeID)
+		before := sqlval.Deref(el.AssigneeID)
 		if err := s.setAssignee(ctx, tx, actor, el, member, 0); err != nil {
 			return nil, "", err
 		}
@@ -400,7 +401,7 @@ func (s *Service) bulkApply(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if logs > 0 {
 			return nil, "", engine.InvalidCode("validation.work.bulk_delete_logged", "delete", "ha ore registrate: i costi non si perdono, annullalo invece di eliminarlo")
 		}
-		if _, err := tx.Exec(ctx, "update elements set deleted_at = now(), version = version + 1, updated_by = $2::uuid where id = $1", el.ID, nullable(actor.MemberID)); err != nil {
+		if _, err := tx.Exec(ctx, "update elements set deleted_at = now(), version = version + 1, updated_by = $2::uuid where id = $1", el.ID, sqlval.Nullable(actor.MemberID)); err != nil {
 			return nil, "", err
 		}
 		if err := audit.Append(ctx, tx, audit.Event{Action: "element.delete", EntityType: el.TypeKey, EntityID: el.ID,
@@ -449,7 +450,7 @@ func currentSprint(ctx context.Context, tx pgx.Tx, elementID string) (string, er
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return "", err
 	}
-	return deref(id), nil
+	return sqlval.Deref(id), nil
 }
 
 // bulkLabels aggiunge e toglie etichette (tag condivisi del tenant).
@@ -629,7 +630,7 @@ func (s *Service) UndoBulk(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 // undoOne riporta un valore com'era; un motivo non vuoto = saltato.
 func (s *Service) undoOne(ctx context.Context, tx pgx.Tx, actor engine.Actor, ch bulkChange) (string, error) {
 	if ch.Kind == BulkDelete {
-		tag, err := tx.Exec(ctx, "update elements set deleted_at = null, version = version + 1, updated_by = $2::uuid where id::text = $1 and deleted_at is not null", ch.Element, nullable(actor.MemberID))
+		tag, err := tx.Exec(ctx, "update elements set deleted_at = null, version = version + 1, updated_by = $2::uuid where id::text = $1 and deleted_at is not null", ch.Element, sqlval.Nullable(actor.MemberID))
 		if err != nil {
 			return "", err
 		}
@@ -644,7 +645,7 @@ func (s *Service) undoOne(ctx context.Context, tx pgx.Tx, actor engine.Actor, ch
 	}
 	switch ch.Kind {
 	case BulkAssign:
-		if deref(el.AssigneeID) != toStr(ch.After) {
+		if sqlval.Deref(el.AssigneeID) != toStr(ch.After) {
 			return "l'assegnatario è cambiato nel frattempo", nil
 		}
 		return "", s.setAssignee(ctx, tx, actor, el, toStr(ch.Before), 0)

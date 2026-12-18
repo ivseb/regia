@@ -14,6 +14,7 @@ import (
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
+	"regia/internal/platform/sqlval"
 )
 
 // Fornitori: un work package in
@@ -312,7 +313,7 @@ func (s *Service) Supplier(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	}
 	v.Contract.Ref, amount = v.Contract.OwnRef, ownAmount
 	if lcID != nil {
-		lc = LinkedContract{ID: *lcID, Reference: deref(lcRef), ProviderID: deref(lcProvID), Provider: deref(lcProv), ServiceType: deref(lcService),
+		lc = LinkedContract{ID: *lcID, Reference: sqlval.Deref(lcRef), ProviderID: sqlval.Deref(lcProvID), Provider: sqlval.Deref(lcProv), ServiceType: sqlval.Deref(lcService),
 			StartDate: dateStr(lcStart), EndDate: dateStr(lcEnd), Currency: lcCur, Expired: lcEnd != nil && lcEnd.Before(today())}
 		if v.AmountsVisible {
 			lc.AnnualCostCents = lcCost
@@ -743,7 +744,7 @@ func (s *Service) CreateClaim(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	if _, err := tx.Exec(ctx, `insert into ext_progress_claim (tenant_id, element_id, project_id, work_package_id, number, period_end,
 		percent, amount_cents, note, submitted_by) values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-		cl.ID, projectID, el.ID, next, period, pct, in.AmountCents, strings.TrimSpace(in.Note), nullable(actor.MemberID)); err != nil {
+		cl.ID, projectID, el.ID, next, period, pct, in.AmountCents, strings.TrimSpace(in.Note), sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if _, err := s.eng.StartProcess(ctx, tx, sysActor(actor), cl); err != nil {
@@ -810,7 +811,7 @@ func (s *Service) decideClaim(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	var wpID string
 	var number int
 	tag, err := tx.Exec(ctx, `update ext_progress_claim set status = $2, decided_by = $3, decided_at = now(), decision_note = $4
-		where element_id = $1 and status = 'submitted'`, claimID, outcome, nullable(actor.MemberID), strings.TrimSpace(note))
+		where element_id = $1 and status = 'submitted'`, claimID, outcome, sqlval.Nullable(actor.MemberID), strings.TrimSpace(note))
 	if err != nil {
 		return err
 	}
@@ -839,7 +840,7 @@ func (s *Service) decideClaim(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 		if v := claimProgress(rows, contract); v != nil {
 			if _, err := tx.Exec(ctx, `insert into ext_plan_progress (tenant_id, element_id, percent, note, member_id)
-				values (app_tenant(), $1, $2, $3, $4)`, wpID, *v, "SAL "+strconv.Itoa(number), nullable(actor.MemberID)); err != nil {
+				values (app_tenant(), $1, $2, $3, $4)`, wpID, *v, "SAL "+strconv.Itoa(number), sqlval.Nullable(actor.MemberID)); err != nil {
 				return err
 			}
 		}
@@ -968,7 +969,7 @@ func (s *Service) Deliver(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	}
 	tag, err := tx.Exec(ctx, `update ext_deliverable set status = 'delivered', delivered_by = $2, delivered_at = now(), delivery_note = $3,
 		decided_by = null, decided_at = null, decision_note = '' where element_id = $1 and status in ('pending', 'rejected')`,
-		el.ID, nullable(actor.MemberID), strings.TrimSpace(note))
+		el.ID, sqlval.Nullable(actor.MemberID), strings.TrimSpace(note))
 	if err != nil {
 		return nil, err
 	}
@@ -1011,7 +1012,7 @@ func (s *Service) DecideDeliverable(ctx context.Context, tx pgx.Tx, actor engine
 		return nil, engine.TooLong("note", 2000, "nota troppo lunga (massimo 2000 caratteri)")
 	}
 	tag, err := tx.Exec(ctx, `update ext_deliverable set status = $2, decided_by = $3, decided_at = now(), decision_note = $4
-		where element_id = $1 and status = 'delivered'`, el.ID, outcome, nullable(actor.MemberID), strings.TrimSpace(note))
+		where element_id = $1 and status = 'delivered'`, el.ID, outcome, sqlval.Nullable(actor.MemberID), strings.TrimSpace(note))
 	if err != nil {
 		return nil, err
 	}

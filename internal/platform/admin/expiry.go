@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"regia/internal/platform/sqlval"
 )
 
 // Scadenze degli accessi (migrazione 0140, docs/sviluppo/revisione-accessi.md).
@@ -79,7 +80,7 @@ func (s *Service) SetMemberExpiry(ctx context.Context, a Actor, memberID string,
 			return err
 		}
 		if _, err := tx.Exec(ctx, `update members set access_until = $2, access_until_set_by = case when $2::timestamptz is null then null else $3::uuid end,
-			access_until_reminded_at = null, updated_at = now() where id = $1`, memberID, at, nullable(a.MemberID)); err != nil {
+			access_until_reminded_at = null, updated_at = now() where id = $1`, memberID, at, sqlval.NullableTrim(a.MemberID)); err != nil {
 			return err
 		}
 		if at != nil {
@@ -114,7 +115,7 @@ func (s *Service) SetAssignmentExpiry(ctx context.Context, a Actor, assignmentID
 			return err
 		}
 		if _, err := tx.Exec(ctx, `update role_assignments set expires_at = $2, expiry_set_by = case when $2::timestamptz is null then null else $3::uuid end,
-			expiry_reminded_at = null where id = $1`, assignmentID, at, nullable(a.MemberID)); err != nil {
+			expiry_reminded_at = null where id = $1`, assignmentID, at, sqlval.NullableTrim(a.MemberID)); err != nil {
 			return err
 		}
 		if at != nil {
@@ -151,7 +152,7 @@ func (s *Service) SetGroupMemberExpiry(ctx context.Context, a Actor, groupID, me
 			return err
 		}
 		tag, err := tx.Exec(ctx, `update group_members set expires_at = $3, expiry_set_by = case when $3::timestamptz is null then null else $4::uuid end,
-			expiry_reminded_at = null where group_id = $1 and member_id = $2`, groupID, memberID, at, nullable(a.MemberID))
+			expiry_reminded_at = null where group_id = $1 and member_id = $2`, groupID, memberID, at, sqlval.NullableTrim(a.MemberID))
 		if err != nil {
 			return err
 		}

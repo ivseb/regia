@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"regia/internal/modules/devsecops/connectors/github/ghapi"
+	"regia/internal/platform/clip"
 )
 
 // PageSize è il numero di record chiesti per pagina.
@@ -426,7 +427,7 @@ func (c *Client) accessToken(ctx context.Context) (string, error) {
 	}
 	_ = json.Unmarshal(raw, &out)
 	if resp.StatusCode != http.StatusOK || out.AccessToken == "" {
-		detail := strings.TrimSpace(out.Error + " " + truncate(out.Description, 200))
+		detail := strings.TrimSpace(out.Error + " " + clip.Runes(out.Description, 200))
 		if detail != "" {
 			detail = " (" + detail + ")"
 		}
@@ -456,7 +457,7 @@ func (c *Client) apiError(status int, path string, body []byte) error {
 		detail = strings.TrimSpace(detail + " — " + g.Error.Detail)
 	}
 	if detail != "" {
-		detail = ": " + truncate(detail, 240)
+		detail = ": " + clip.Runes(detail, 240)
 	}
 	table := strings.TrimPrefix(path, "/api/now/table/")
 	var msg string
@@ -477,14 +478,6 @@ func (c *Client) apiError(status int, path string, body []byte) error {
 		msg = fmt.Sprintf("ServiceNow ha risposto %d su %s%s", status, path, detail)
 	}
 	return &Error{Status: status, Path: path, Msg: msg}
-}
-
-func truncate(s string, n int) string {
-	r := []rune(s)
-	if len(r) <= n {
-		return s
-	}
-	return string(r[:n])
 }
 
 func networkError(err error) error {

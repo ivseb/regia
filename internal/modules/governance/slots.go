@@ -16,6 +16,7 @@ import (
 	"regia/internal/platform/calendar"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Le finestre dell'agenda prenotabile: una finestra è una seduta pianificata dell'organo con
@@ -189,7 +190,7 @@ func (s *Service) PublishSlots(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		var id string
 		if err := tx.QueryRow(ctx, `insert into meetings (tenant_id, body_id, scheduled_at, status, title, location, link, created_by, capacity, duration_minutes)
 			values (app_tenant(), $1, $2, 'planned', $3, $4, $5, $6, $7, $8) returning id::text`,
-			b.ID, at, "Finestra di "+b.Name, in.Location, in.Link, nullable(actor.MemberID), in.Capacity, in.Duration).Scan(&id); err != nil {
+			b.ID, at, "Finestra di "+b.Name, in.Location, in.Link, sqlval.Nullable(actor.MemberID), in.Capacity, in.Duration).Scan(&id); err != nil {
 			return nil, err
 		}
 		if _, err := tx.Exec(ctx, `insert into meeting_attendance (tenant_id, meeting_id, member_id, voting, present)

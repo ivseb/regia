@@ -119,13 +119,6 @@ func requireReady(ctx context.Context, tx pgx.Tx) error {
 	return nil
 }
 
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
-}
-
 func today(now time.Time) time.Time {
 	y, m, d := now.In(rome()).Date()
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)

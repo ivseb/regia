@@ -15,6 +15,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // La configurazione delle valutazioni (team, tipi, modelli) la gestisce l'amministratore
@@ -212,7 +213,7 @@ func (s *Service) createTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	if _, err := tx.Exec(ctx, `insert into review_teams (tenant_id, id, key, name, description, group_id, lead_id, sla_days, reminder_days, escalation_days)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-		id, in.Key, strings.TrimSpace(*in.Name), desc, *in.GroupID, nullable(lead), sla, rem, esc); err != nil {
+		id, in.Key, strings.TrimSpace(*in.Name), desc, *in.GroupID, sqlval.Nullable(lead), sla, rem, esc); err != nil {
 		return nil, dbErr(err)
 	}
 	if err := auditCfg(ctx, tx, actor, "review_team.create", "review_team", id, map[string]any{"key": in.Key}); err != nil {
@@ -250,7 +251,7 @@ func (s *Service) UpdateTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		escalation_days = case when $9 then $10::int else escalation_days end,
 		archived = coalesce($11, archived),
 		updated_at = now()
-		where id = $1`, t.ID, in.Name, in.Description, in.GroupID, in.LeadID != nil, nullable(deref(in.LeadID)),
+		where id = $1`, t.ID, in.Name, in.Description, in.GroupID, in.LeadID != nil, sqlval.Nullable(sqlval.Deref(in.LeadID)),
 		in.SLADays, in.ReminderDays, escSet, esc, in.Archived); err != nil {
 		return nil, dbErr(err)
 	}
@@ -791,14 +792,14 @@ func saveTemplateDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, key s
 		name = key
 	}
 	tag, err := tx.Exec(ctx, `update questionnaire_templates set definition = $2, name = $3, description = $4, notes = $5, created_by = $6, created_at = now()
-		where key = $1 and status = 'draft'`, key, def, name, d.Description, notes, nullable(actor.MemberID))
+		where key = $1 and status = 'draft'`, key, def, name, d.Description, notes, sqlval.Nullable(actor.MemberID))
 	if err != nil {
 		return err
 	}
 	if tag.RowsAffected() == 0 {
 		if _, err := tx.Exec(ctx, `insert into questionnaire_templates (tenant_id, id, key, version, status, name, description, definition, notes, created_by)
 			values (app_tenant(), $1, $2, (select coalesce(max(version), 0) + 1 from questionnaire_templates where key = $2), 'draft', $3, $4, $5, $6, $7)`,
-			db.NewID(), key, name, d.Description, def, notes, nullable(actor.MemberID)); err != nil {
+			db.NewID(), key, name, d.Description, def, notes, sqlval.Nullable(actor.MemberID)); err != nil {
 			return err
 		}
 	}
@@ -857,7 +858,7 @@ func (s *Service) PublishTemplate(ctx context.Context, tx pgx.Tx, actor engine.A
 		}
 	}
 	if _, err := tx.Exec(ctx, "update questionnaire_templates set status = 'published', published_by = $2, published_at = now() where id = $1",
-		id, nullable(actor.MemberID)); err != nil {
+		id, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := auditCfg(ctx, tx, actor, "questionnaire.publish", "questionnaire_template", id, map[string]any{"key": key, "version": version}); err != nil {
@@ -888,18 +889,4 @@ func loadTemplateVersion(ctx context.Context, tx pgx.Tx, id string) (*Definition
 		templateCache.Store(id, cachedTemplate{def: d, version: version})
 	}
 	return d, version, nil
-}
-
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
-}
-
-func deref(p *string) string {
-	if p == nil {
-		return ""
-	}
-	return *p
 }

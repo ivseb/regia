@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"regia/internal/platform/sqlval"
 )
 
 // Registro delle esecuzioni delle automazioni (automation_log, migrazione 0153): una riga ogni
@@ -57,7 +58,7 @@ func logRun(ctx context.Context, tx pgx.Tx, run *RuleRun, elementID, actorID, st
 	}
 	_, err := tx.Exec(ctx, `insert into automation_log (tenant_id, process_id, version, rule_key, rule_name, event, element_id, occurrence, status, note, system, actor_id)
 		values (app_tenant(), $1, $2, $3, $4, left($5, 200), $6, $7, $8, $9, $10, $11)`,
-		nullable(run.ProcessID), version, run.Rule.Key, name, run.Event, elementID, run.Occurrence, status, note, run.System, nullable(actorID))
+		sqlval.Nullable(run.ProcessID), version, run.Rule.Key, name, run.Event, elementID, run.Occurrence, status, note, run.System, sqlval.Nullable(actorID))
 	return err
 }
 

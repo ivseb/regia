@@ -22,6 +22,7 @@ import (
 	"regia/internal/modules/planning"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 const (
@@ -272,7 +273,7 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		values (app_tenant(), $1, $2, $3, $4, $5, now())
 		on conflict (tenant_id) do update set frequency = excluded.frequency, reminder_days = excluded.reminder_days,
 			phases = excluded.phases, regulatory = excluded.regulatory, updated_by = excluded.updated_by, updated_at = now()`,
-		st.Frequency, st.ReminderDays, st.Phases, reg, nullable(actor.MemberID)); err != nil {
+		st.Frequency, st.ReminderDays, st.Phases, reg, sqlval.Nullable(actor.MemberID)); err != nil {
 		return st, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "report.settings.update", EntityType: "report_settings",
@@ -281,13 +282,6 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return st, err
 	}
 	return s.Settings(ctx, tx, actor)
-}
-
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
 }
 
 // ---------------------------------------------------------------------------

@@ -11,7 +11,9 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Verifiche dopo il rilascio: nascono quando il change entra in «In osservazione» dall'elenco di partenza
@@ -72,7 +74,7 @@ func (s *Service) seedVerifications(ctx context.Context, tx pgx.Tx, ev engine.Tr
 	}
 	for i, item := range tmpl {
 		if _, err := tx.Exec(ctx, `insert into change_verifications (tenant_id, id, change_id, ordinal, item) values (app_tenant(), $1, $2, $3, $4)`,
-			db.NewID(), id, i+1, clip(strings.TrimSpace(item), 300)); err != nil {
+			db.NewID(), id, i+1, clip.Runes(strings.TrimSpace(item), 300)); err != nil {
 			return err
 		}
 	}
@@ -197,7 +199,7 @@ func (s *Service) SaveVerifications(ctx context.Context, tx pgx.Tx, actor engine
 			if _, err := tx.Exec(ctx, `insert into change_verifications (tenant_id, id, change_id, ordinal, item, outcome, note, decided_by, decided_at)
 				select app_tenant(), $1, $2, coalesce(max(ordinal), 0) + 1, $3, $4, $5, case when $4 = 'todo' then null else $6::uuid end,
 				       case when $4 = 'todo' then null else now() end
-				from change_verifications where change_id = $2`, db.NewID(), id, item, outcome, deref2(x.Note), nullable(actor.MemberID)); err != nil {
+				from change_verifications where change_id = $2`, db.NewID(), id, item, outcome, deref2(x.Note), sqlval.Nullable(actor.MemberID)); err != nil {
 				return nil, err
 			}
 		case x.Remove:
@@ -214,7 +216,7 @@ func (s *Service) SaveVerifications(ctx context.Context, tx pgx.Tx, actor engine
 					note = coalesce($4, note),
 					decided_by = case when coalesce($3, outcome) = 'todo' then null else coalesce($5::uuid, decided_by) end,
 					decided_at = case when coalesce($3, outcome) = 'todo' then null else case when $3 is not null then now() else coalesce(decided_at, now()) end end
-				where id::text = $1 and change_id = $2`, x.ID, id, x.Outcome, x.Note, nullable(actor.MemberID))
+				where id::text = $1 and change_id = $2`, x.ID, id, x.Outcome, x.Note, sqlval.Nullable(actor.MemberID))
 			if err != nil {
 				return nil, err
 			}

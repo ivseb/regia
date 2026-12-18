@@ -22,6 +22,7 @@ import (
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/secretbox"
+	"regia/internal/platform/sqlval"
 )
 
 // Operazioni idempotenti fuori produzione (DevSecOps; migrazione 0234).
@@ -215,7 +216,7 @@ func (o *Ops) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if _, err := tx.Exec(ctx, `insert into ops_settings (tenant_id, per_service_hour, per_tenant_hour, window_minutes, updated_by, updated_at)
 		values (app_tenant(), $1, $2, $3, $4, $5) on conflict (tenant_id) do update set per_service_hour = excluded.per_service_hour,
 		per_tenant_hour = excluded.per_tenant_hour, window_minutes = excluded.window_minutes, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
-		in.PerServiceHour, in.PerTenantHour, in.WindowMinutes, nullable(actor.MemberID), o.s.now()); err != nil {
+		in.PerServiceHour, in.PerTenantHour, in.WindowMinutes, sqlval.NullableTrim(actor.MemberID), o.s.now()); err != nil {
 		return OpsSettings{}, err
 	}
 	if err := auditEvent(ctx, tx, actor, "devsecops.ops_settings", "ops_settings", "", map[string]any{"per_service_hour": in.PerServiceHour,
@@ -323,8 +324,8 @@ func (o *Ops) SaveAction(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 	if created {
 		id = db.NewID()
 		if _, err := tx.Exec(ctx, `insert into ops_actions (tenant_id, id, kind, name, engine, integration_id, workflow, ref, created_by, created_at, updated_at)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $9)`, id, in.Kind, in.Name, in.Engine, nullable(in.IntegrationID), in.Workflow, in.Ref,
-			nullable(actor.MemberID), now); err != nil {
+			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $9)`, id, in.Kind, in.Name, in.Engine, sqlval.NullableTrim(in.IntegrationID), in.Workflow, in.Ref,
+			sqlval.NullableTrim(actor.MemberID), now); err != nil {
 			if isUnique(err) {
 				return nil, engine.Duplicate("name", "esiste già un'azione con questo nome")
 			}
@@ -332,7 +333,7 @@ func (o *Ops) SaveAction(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 		}
 	} else {
 		tag, err := tx.Exec(ctx, `update ops_actions set kind = $2, name = $3, engine = $4, integration_id = $5, workflow = $6, ref = $7, updated_at = $8
-			where id::text = $1`, id, in.Kind, in.Name, in.Engine, nullable(in.IntegrationID), in.Workflow, in.Ref, now)
+			where id::text = $1`, id, in.Kind, in.Name, in.Engine, sqlval.NullableTrim(in.IntegrationID), in.Workflow, in.Ref, now)
 		if isUnique(err) {
 			return nil, engine.Duplicate("name", "esiste già un'azione con questo nome")
 		}
@@ -415,7 +416,7 @@ func (o *Ops) ApproveSHA(ctx context.Context, tx pgx.Tx, actor engine.Actor, id,
 	note = clip(note, 2000)
 	if _, err := tx.Exec(ctx, `insert into ops_action_shas (tenant_id, action_id, sha, note, approved_by, approved_at) values (app_tenant(), $1, $2, $3, $4, $5)
 		on conflict (tenant_id, action_id, sha) do update set note = excluded.note, approved_by = excluded.approved_by, approved_at = excluded.approved_at`,
-		actionID, sha, note, nullable(actor.MemberID), o.s.now()); err != nil {
+		actionID, sha, note, sqlval.NullableTrim(actor.MemberID), o.s.now()); err != nil {
 		return nil, err
 	}
 	if err := auditEvent(ctx, tx, actor, "devsecops.ops_approve", "ops_action", actionID, map[string]any{"sha": sha, "note": note}); err != nil {
@@ -878,7 +879,7 @@ func (o *Ops) Ready(ctx context.Context, tx pgx.Tx, actor engine.Actor) (map[str
 		left join ops_file_states fs on fs.action_id = a.id and fs.service_id = sv.id
 		where sv.archived_at is null and coalesce(sv.repository, '') <> '' and (a.trigger_secret_enc is not null or coalesce(`+integrationTriggerSQL+`, false))
 		  and exists (select 1 from ops_action_shas s where s.action_id = a.id and (coalesce(fs.sha, '') = '' or s.sha = fs.sha)) and coalesce(fs.error, '') <> '`+opsFileMissing+`'
-		order by sv.id, a.kind`, nullable(actor.MemberID))
+		order by sv.id, a.kind`, sqlval.NullableTrim(actor.MemberID))
 	if err != nil {
 		return nil, err
 	}
@@ -1070,7 +1071,7 @@ func (o *Ops) RequestOperation(ctx context.Context, run TxRunner, tenantID strin
 			fin = now
 		}
 		if _, err := tx.Exec(ctx, `update ops_requests set status = $2, reason = $3, detail = $4, sha = $5, run_id = $6, run_url = $7, updated_at = $8, finished_at = $9
-			where id = $1`, t.requestID, status, reason, detail, sha, clip(runRes.ID, 200), nullable(cleanURL(runRes.URL)), now, fin); err != nil {
+			where id = $1`, t.requestID, status, reason, detail, sha, clip(runRes.ID, 200), sqlval.NullableTrim(cleanURL(runRes.URL)), now, fin); err != nil {
 			return err
 		}
 		if sha != "" {
@@ -1129,8 +1130,8 @@ func (o *Ops) insertRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		environment_id, environment, params, params_key, status, reason, detail, engine, expected_ref, requested_by, via, created_at, updated_at, finished_at,
 		dependency_update_id)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $21, $22, $23)`,
-		t.requestID, t.number, nullable(t.actionID), t.kind, t.svc.ID, t.svc.AppID, nullable(t.findingID), t.cve, t.pkg, nullable(t.envID), t.envName,
-		params, t.paramsKey, status, reason, detail, t.action.Engine, t.expectedRef, nullable(actor.MemberID), t.via, now, fin, nullable(t.updateID)); err != nil {
+		t.requestID, t.number, sqlval.NullableTrim(t.actionID), t.kind, t.svc.ID, t.svc.AppID, sqlval.NullableTrim(t.findingID), t.cve, t.pkg, sqlval.NullableTrim(t.envID), t.envName,
+		params, t.paramsKey, status, reason, detail, t.action.Engine, t.expectedRef, sqlval.NullableTrim(actor.MemberID), t.via, now, fin, sqlval.NullableTrim(t.updateID)); err != nil {
 		return err
 	}
 	if status == "rejected" {
@@ -1211,7 +1212,7 @@ func (o *Ops) ReportStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	}
 	if _, err := tx.Exec(ctx, `update ops_requests set status = $2, reason = $3, detail = coalesce(nullif($4, ''), detail),
 		run_url = coalesce($5, run_url), updated_at = $6, finished_at = $7 where id = $1`,
-		id, st, reason, clip(in.Detail, 2000), nullable(cleanURL(in.URL)), now, fin); err != nil {
+		id, st, reason, clip(in.Detail, 2000), sqlval.NullableTrim(cleanURL(in.URL)), now, fin); err != nil {
 		return nil, err
 	}
 	if err := auditEvent(ctx, tx, actor, "devsecops.ops_status", "ops_request", id, map[string]any{"status": st, "from": cur}); err != nil {

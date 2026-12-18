@@ -15,6 +15,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Conti delle applicazioni del catalogo: l'elenco dei conti e dei ruoli che l'applicazione
@@ -180,7 +181,7 @@ func canSeeApp(ctx context.Context, tx pgx.Tx, a engine.Actor, appID string) (bo
 	}
 	var ok bool
 	err := tx.QueryRow(ctx, `select exists (select 1 from ext_application x join teams t on t.tenant_id = x.tenant_id and t.id = x.owner_team_id
-		where x.element_id = $1 and t.lead_id = $2::uuid)`, appID, nullable(a.MemberID)).Scan(&ok)
+		where x.element_id = $1 and t.lead_id = $2::uuid)`, appID, sqlval.Nullable(a.MemberID)).Scan(&ok)
 	return ok, err
 }
 
@@ -287,7 +288,7 @@ func (s *Service) ImportAccounts(ctx context.Context, tx pgx.Tx, a engine.Actor,
 	}
 	importID := db.NewID()
 	if _, err := tx.Exec(ctx, `insert into app_account_imports (tenant_id, id, application_id, source, mode, actor_member_id)
-		values (app_tenant(), $1, $2, $3, $4, $5)`, importID, app.ID, source, in.Mode, nullable(a.MemberID)); err != nil {
+		values (app_tenant(), $1, $2, $3, $4, $5)`, importID, app.ID, source, in.Mode, sqlval.Nullable(a.MemberID)); err != nil {
 		return nil, err
 	}
 	res := &ImportResult{ImportID: importID, Errors: []RowError{}}
@@ -297,7 +298,7 @@ func (s *Service) ImportAccounts(ctx context.Context, tx pgx.Tx, a engine.Actor,
 			roles = []string{}
 		}
 		b.Queue(`insert into app_account_events (tenant_id, application_id, account_id, account_key, import_id, event, roles, actor_member_id)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7)`, app.ID, accountID, key, importID, ev, roles, nullable(a.MemberID))
+			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7)`, app.ID, accountID, key, importID, ev, roles, sqlval.Nullable(a.MemberID))
 	}
 	for _, k := range order {
 		x := incoming[k]
@@ -358,7 +359,7 @@ func (s *Service) ImportAccounts(ctx context.Context, tx pgx.Tx, a engine.Actor,
 		from app_accounts x
 		where i.outcome = 'app_requested' and i.application_id = $1 and x.id = i.account_id
 		  and (x.status = 'removed' or (i.app_role <> '' and not (i.app_role = any(x.roles))))
-		returning i.id::text, x.id::text, x.account_key, i.app_role`, app.ID, nullable(a.MemberID))
+		returning i.id::text, x.id::text, x.account_key, i.app_role`, app.ID, sqlval.Nullable(a.MemberID))
 	if err != nil {
 		return nil, err
 	}
@@ -370,7 +371,7 @@ func (s *Service) ImportAccounts(ctx context.Context, tx pgx.Tx, a engine.Actor,
 	}
 	for _, v := range vs {
 		if _, err := tx.Exec(ctx, `insert into app_account_events (tenant_id, application_id, account_id, account_key, import_id, item_id, event, roles, actor_member_id)
-			values (app_tenant(), $1, $2, $3, $4, $5, 'revoke_verified', $6, $7)`, app.ID, v.account, v.key, importID, v.item, rolesOf(v.role), nullable(a.MemberID)); err != nil {
+			values (app_tenant(), $1, $2, $3, $4, $5, 'revoke_verified', $6, $7)`, app.ID, v.account, v.key, importID, v.item, rolesOf(v.role), sqlval.Nullable(a.MemberID)); err != nil {
 			return nil, err
 		}
 	}
@@ -576,7 +577,7 @@ func (s *Service) Applications(ctx context.Context, tx pgx.Tx, a engine.Actor) (
 		left join members lm on lm.tenant_id = tm.tenant_id and lm.id = tm.lead_id
 		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
 		  and ($1 or tm.lead_id = $2::uuid)
-		order by lower(e.title) limit 5000`, canAudit(a) || a.Has(rbac.AccessImport), nullable(a.MemberID))
+		order by lower(e.title) limit 5000`, canAudit(a) || a.Has(rbac.AccessImport), sqlval.Nullable(a.MemberID))
 	if err != nil {
 		return nil, err
 	}

@@ -16,6 +16,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // SBOM: CycloneDX (JSON, 1.4-1.6) e SPDX (JSON, 2.2-2.3). Si tengono purl, nome, versione,
@@ -451,13 +452,13 @@ func (s *Service) ingestSBOM(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			return nil, err
 		}
 		if _, err := tx.Exec(ctx, "update sboms set document_sha256 = $2, spec_version = $3, components = $4, received_at = now(), has_graph = false where id = $1",
-			id, hash, nullable(spec), len(cs)); err != nil {
+			id, hash, sqlval.NullableTrim(spec), len(cs)); err != nil {
 			return nil, err
 		}
 	case errors.Is(err, pgx.ErrNoRows):
 		id, rc.Created = db.NewID(), true
 		if _, err := tx.Exec(ctx, `insert into sboms (tenant_id, id, service_id, version, digest, format, spec_version, document_sha256, components)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8)`, id, ref.ID, version, digest, format, nullable(spec), hash, len(cs)); err != nil {
+			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8)`, id, ref.ID, version, digest, format, sqlval.NullableTrim(spec), hash, len(cs)); err != nil {
 			return nil, err
 		}
 	default:

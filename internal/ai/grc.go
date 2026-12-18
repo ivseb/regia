@@ -20,6 +20,7 @@ import (
 	"regia/internal/modules/knowledge"
 	"regia/internal/modules/risk"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 	"regia/internal/platform/textextract"
 )
@@ -264,12 +265,12 @@ func (s *Service) GRCMap(ctx context.Context, tenantID string, actor engine.Acto
 				b.WriteString(txt)
 			}
 			if strings.TrimSpace(ev.Note) != "" {
-				fmt.Fprintf(&b, "nota:\n%s\n", clipRunes(strings.TrimSpace(ev.Note), 4000))
+				fmt.Fprintf(&b, "nota:\n%s\n", clip.Runes(strings.TrimSpace(ev.Note), 4000))
 			}
 			if ev.Page != nil {
 				// La pagina Knowledge dell'evidenza, se la persona la legge.
 				if pg, err := s.o.Tools.Engine.Get(ctx, tx, actor, ev.Page.Key); err == nil {
-					fmt.Fprintf(&b, "pagina Knowledge %s «%s»:\n%s\n", pg.Key, pg.Title, clipRunes(strings.TrimSpace(pg.BodyText), 6000))
+					fmt.Fprintf(&b, "pagina Knowledge %s «%s»:\n%s\n", pg.Key, pg.Title, clip.Runes(strings.TrimSpace(pg.BodyText), 6000))
 				} else if !errors.Is(err, engine.ErrNotFound) && !errors.Is(err, engine.ErrForbidden) {
 					return err
 				}
@@ -331,18 +332,18 @@ func (s *Service) GRCMap(ctx context.Context, tenantID string, actor engine.Acto
 			var b strings.Builder
 			fmt.Fprintf(&b, "chiave: %s\ntitolo: %s\nfrequenza: %s\ntipo: %s\nautomazione: %s\n", cv.Key, cv.Title, cv.Frequency, cv.Kind, cv.Automation)
 			if strings.TrimSpace(cv.Text) != "" {
-				fmt.Fprintf(&b, "descrizione:\n%s\n", clipRunes(strings.TrimSpace(cv.Text), 4000))
+				fmt.Fprintf(&b, "descrizione:\n%s\n", clip.Runes(strings.TrimSpace(cv.Text), 4000))
 			}
 			b.WriteString("requisiti coperti:\n")
 			for _, r := range cv.Mapped {
-				fmt.Fprintf(&b, "- %s · %s (%s)\n", r.Ref, clipRunes(r.Title, 200), r.Coverage)
+				fmt.Fprintf(&b, "- %s · %s (%s)\n", r.Ref, clip.Runes(r.Title, 200), r.Coverage)
 			}
 			if len(cv.Mapped) == 0 {
 				b.WriteString("- nessuno\n")
 			}
 			b.WriteString("evidenze già collegate:\n")
 			for _, e := range cv.Evidence {
-				fmt.Fprintf(&b, "- %s · %s · %s\n", e.Key, clipRunes(e.Title, 200), e.Status)
+				fmt.Fprintf(&b, "- %s · %s · %s\n", e.Key, clip.Runes(e.Title, 200), e.Status)
 			}
 			if len(cv.Evidence) == 0 {
 				b.WriteString("- nessuna\n")
@@ -427,14 +428,14 @@ func (s *Service) GRCMap(ctx context.Context, tenantID string, actor engine.Acto
 	var cb strings.Builder
 	for _, c := range cands {
 		if out.Mode == "evidenza" {
-			fmt.Fprintf(&cb, "- %s · %s · requisiti: %s\n", c.ref.Key, clipRunes(c.ref.Title, 200), strings.Join(c.requirementsTitles, "; "))
+			fmt.Fprintf(&cb, "- %s · %s · requisiti: %s\n", c.ref.Key, clip.Runes(c.ref.Title, 200), strings.Join(c.requirementsTitles, "; "))
 			if t := strings.TrimSpace(c.text); t != "" {
-				fmt.Fprintf(&cb, "  %s\n", clipRunes(strings.ReplaceAll(t, "\n", " "), 300))
+				fmt.Fprintf(&cb, "  %s\n", clip.Runes(strings.ReplaceAll(t, "\n", " "), 300))
 			}
 		} else {
-			fmt.Fprintf(&cb, "- %s · %s · %s · %s\n", c.ref.Key, clipRunes(c.ref.Title, 200), grc.KindNamesEvidence[c.kind], c.status)
+			fmt.Fprintf(&cb, "- %s · %s · %s · %s\n", c.ref.Key, clip.Runes(c.ref.Title, 200), grc.KindNamesEvidence[c.kind], c.status)
 			if t := strings.TrimSpace(c.text); t != "" {
-				fmt.Fprintf(&cb, "  %s\n", clipRunes(strings.ReplaceAll(t, "\n", " "), 300))
+				fmt.Fprintf(&cb, "  %s\n", clip.Runes(strings.ReplaceAll(t, "\n", " "), 300))
 			}
 		}
 	}
@@ -479,7 +480,7 @@ func (s *Service) GRCMap(ctx context.Context, tenantID string, actor engine.Acto
 		} `json:"mancano"`
 	}
 	if parseJSONObject(text, &parsed) != nil {
-		out.Text = clipRunes(strings.TrimSpace(text), 1000)
+		out.Text = clip.Runes(strings.TrimSpace(text), 1000)
 		return s.grcMapDone(ctx, tenantID, out)
 	}
 	find := func(key string) *mapCandidate {
@@ -498,7 +499,7 @@ func (s *Service) GRCMap(ctx context.Context, tenantID string, actor engine.Acto
 			out.Unverified++
 			return
 		}
-		p := GRCProposal{Coverage: coverageOf(coverage), Reason: clipRunes(strings.TrimSpace(reason), 500), Requirements: c.reqs, CanAccept: c.canAccept}
+		p := GRCProposal{Coverage: coverageOf(coverage), Reason: clip.Runes(strings.TrimSpace(reason), 500), Requirements: c.reqs, CanAccept: c.canAccept}
 		if out.Mode == "evidenza" {
 			p.Evidence, p.Control = out.Subject, c.ref
 		} else {
@@ -527,7 +528,7 @@ func (s *Service) GRCMap(ctx context.Context, tenantID string, actor engine.Acto
 			if i >= 5 || strings.TrimSpace(m.Text) == "" {
 				continue
 			}
-			g := GRCMissing{Text: clipRunes(strings.TrimSpace(m.Text), 400), Source: "modello"}
+			g := GRCMissing{Text: clip.Runes(strings.TrimSpace(m.Text), 400), Source: "modello"}
 			if r := strings.TrimSpace(m.Requirement); r != "" {
 				if j := slices.IndexFunc(reqs, func(x string) bool { return strings.EqualFold(x, r) }); j >= 0 {
 					g.Requirement = reqs[j]
@@ -584,7 +585,7 @@ func (s *Service) GRCDecide(ctx context.Context, tenantID string, actor engine.A
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{Member: actor.MemberID}, func(tx pgx.Tx) error {
 		var err error
 		res, err = s.o.GRC.GRC.LinkEvidence(ctx, tx, actor, grc.LinkInput{Evidence: in.Evidence, Control: in.Control,
-			Coverage: coverageOf(in.Coverage), Note: clipRunes(strings.TrimSpace(in.Reason), 2000), Via: "ai"})
+			Coverage: coverageOf(in.Coverage), Note: clip.Runes(strings.TrimSpace(in.Reason), 2000), Via: "ai"})
 		if err != nil {
 			return err
 		}
@@ -685,11 +686,11 @@ func (s *Service) grcSource(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		src := &GRCSource{Kind: "requirement", ID: r.ID, Key: r.Framework.Key + ":" + r.Ref, Title: r.Title}
 		fmt.Fprintf(&b, "requisito normativo: %s:%s\nnormativa: %s %s\ntitolo: %s\n", r.Framework.Key, r.Ref, r.Framework.Name, r.Framework.Version, r.Title)
 		if strings.TrimSpace(r.Summary) != "" {
-			fmt.Fprintf(&b, "testo o sintesi:\n%s\n", clipRunes(strings.TrimSpace(r.Summary), 4000))
+			fmt.Fprintf(&b, "testo o sintesi:\n%s\n", clip.Runes(strings.TrimSpace(r.Summary), 4000))
 		}
 		b.WriteString("controlli che lo coprono:\n")
 		for _, c := range r.Controls {
-			fmt.Fprintf(&b, "- %s · %s · copertura %s · responsabile: %s\n", c.Key, clipRunes(c.Title, 200), c.Coverage, c.Owner)
+			fmt.Fprintf(&b, "- %s · %s · copertura %s · responsabile: %s\n", c.Key, clip.Runes(c.Title, 200), c.Coverage, c.Owner)
 			keys = append(keys, c.Key)
 		}
 		if len(r.Controls) == 0 {
@@ -717,15 +718,15 @@ func (s *Service) grcSource(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		fmt.Fprintf(&b, "controllo: %s\ntitolo: %s\nresponsabile: %s\nfrequenza di verifica: %s\ntipo: %s\nautomazione: %s\nefficacia: %s\n",
 			cv.Key, cv.Title, owner, cv.Frequency, cv.Kind, cv.Automation, cv.Effectiveness)
 		if strings.TrimSpace(cv.Text) != "" {
-			fmt.Fprintf(&b, "descrizione:\n%s\n", clipRunes(strings.TrimSpace(cv.Text), 4000))
+			fmt.Fprintf(&b, "descrizione:\n%s\n", clip.Runes(strings.TrimSpace(cv.Text), 4000))
 		}
 		b.WriteString("requisiti coperti:\n")
 		for _, r := range cv.Mapped {
-			fmt.Fprintf(&b, "- %s · %s\n", r.Ref, clipRunes(r.Title, 200))
+			fmt.Fprintf(&b, "- %s · %s\n", r.Ref, clip.Runes(r.Title, 200))
 		}
 		b.WriteString("evidenze:\n")
 		for _, e := range cv.Evidence {
-			fmt.Fprintf(&b, "- %s · %s · %s\n", e.Key, clipRunes(e.Title, 200), e.Status)
+			fmt.Fprintf(&b, "- %s · %s · %s\n", e.Key, clip.Runes(e.Title, 200), e.Status)
 			keys = append(keys, e.Key)
 		}
 	case "risk":
@@ -749,10 +750,10 @@ func (s *Service) grcSource(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			fmt.Fprintf(&b, "rischio residuo: %s × %s\n", rv.Residual.LikelihoodName, rv.Residual.ImpactName)
 		}
 		if strings.TrimSpace(rv.TreatmentPlan) != "" {
-			fmt.Fprintf(&b, "piano di trattamento:\n%s\n", clipRunes(strings.TrimSpace(rv.TreatmentPlan), 3000))
+			fmt.Fprintf(&b, "piano di trattamento:\n%s\n", clip.Runes(strings.TrimSpace(rv.TreatmentPlan), 3000))
 		}
 		if strings.TrimSpace(el.BodyText) != "" {
-			fmt.Fprintf(&b, "descrizione:\n%s\n", clipRunes(strings.TrimSpace(el.BodyText), 4000))
+			fmt.Fprintf(&b, "descrizione:\n%s\n", clip.Runes(strings.TrimSpace(el.BodyText), 4000))
 		}
 		for name, list := range map[string][]risk.Ref{"riguarda": rv.Targets, "controlli che lo mitigano": rv.Controls, "incidenti in cui si è concretizzato": rv.Incidents} {
 			if len(list) == 0 {
@@ -760,7 +761,7 @@ func (s *Service) grcSource(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			}
 			fmt.Fprintf(&b, "%s:\n", name)
 			for _, r := range list {
-				fmt.Fprintf(&b, "- %s · %s\n", r.Key, clipRunes(r.Title, 200))
+				fmt.Fprintf(&b, "- %s · %s\n", r.Key, clip.Runes(r.Title, 200))
 				keys = append(keys, r.Key)
 			}
 		}
@@ -824,7 +825,7 @@ func (s *Service) GRCDraft(ctx context.Context, tenantID string, actor engine.Ac
 		}
 	}
 	out := &GRCDraftResult{Kind: in.Kind, Source: *src, Refs: []tools.Ref{}, Tools: []string{}}
-	out.Title = map[string]string{DocPolicy: "Policy: ", DocRunbook: "Runbook: "}[in.Kind] + clipRunes(src.Title, 180)
+	out.Title = map[string]string{DocPolicy: "Policy: ", DocRunbook: "Runbook: "}[in.Kind] + clip.Runes(src.Title, 180)
 	msgs := []Message{{Role: RoleUser, Text: user}}
 	env := tools.Env{TenantID: tenantID, Actor: actor}
 	meta := CallMeta{TenantID: tenantID, Actor: actor}
@@ -867,7 +868,7 @@ func (s *Service) GRCDraft(ctx context.Context, tenantID string, actor engine.Ac
 		}
 		msgs = append(msgs, Message{Role: RoleUser, ToolResults: results})
 	}
-	out.Text = clipRunes(final, 40000)
+	out.Text = clip.Runes(final, 40000)
 	// Le chiavi citate diventano link solo se esistono e la persona le vede.
 	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
 		seen := map[string]bool{}
@@ -1082,7 +1083,7 @@ func (s *Service) GRCNotice(ctx context.Context, tenantID string, actor engine.A
 		fmt.Fprintf(&b, "fornitore ICT all'origine: %s %s\n", iv.CauseProvider.Key, iv.CauseProvider.Title)
 	}
 	if body := strings.TrimSpace(iv.Element.BodyText); body != "" {
-		fmt.Fprintf(&b, "descrizione:\n%s\n", clipRunes(body, 5000))
+		fmt.Fprintf(&b, "descrizione:\n%s\n", clip.Runes(body, 5000))
 	}
 	b.WriteString("applicazioni e asset impattati:\n")
 	for _, a := range iv.Impacted {
@@ -1090,7 +1091,7 @@ func (s *Service) GRCNotice(ctx context.Context, tenantID string, actor engine.A
 		if a.Critical {
 			crit = " (supporta una funzione critica)"
 		}
-		fmt.Fprintf(&b, "- %s · %s · %s%s\n", a.Key, clipRunes(a.Title, 200), a.TypeName, crit)
+		fmt.Fprintf(&b, "- %s · %s · %s%s\n", a.Key, clip.Runes(a.Title, 200), a.TypeName, crit)
 	}
 	if len(iv.Impacted) == 0 {
 		b.WriteString("- nessuno registrato\n")
@@ -1102,11 +1103,11 @@ func (s *Service) GRCNotice(ctx context.Context, tenantID string, actor engine.A
 		if i >= 60 {
 			break
 		}
-		fmt.Fprintf(&b, "- %s · %s · %s\n", e.At.UTC().Format("2006-01-02 15:04"), e.Kind, clipRunes(strings.ReplaceAll(strings.TrimSpace(e.Text), "\n", " "), 400))
+		fmt.Fprintf(&b, "- %s · %s · %s\n", e.At.UTC().Format("2006-01-02 15:04"), e.Kind, clip.Runes(strings.ReplaceAll(strings.TrimSpace(e.Text), "\n", " "), 400))
 	}
 	if iv.Postmortem != nil {
-		fmt.Fprintf(&b, "postmortem:\nsintesi: %s\ncausa radice: %s\nlezioni: %s\n", clipRunes(iv.Postmortem.Summary, 2000),
-			clipRunes(iv.Postmortem.RootCause, 2000), clipRunes(iv.Postmortem.Lessons, 2000))
+		fmt.Fprintf(&b, "postmortem:\nsintesi: %s\ncausa radice: %s\nlezioni: %s\n", clip.Runes(iv.Postmortem.Summary, 2000),
+			clip.Runes(iv.Postmortem.RootCause, 2000), clip.Runes(iv.Postmortem.Lessons, 2000))
 	}
 	var done, todo strings.Builder
 	writable := map[string]bool{}
@@ -1115,7 +1116,7 @@ func (s *Service) GRCNotice(ctx context.Context, tenantID string, actor engine.A
 			continue
 		}
 		if f.Status == "compilato" {
-			fmt.Fprintf(&done, "- %s · %s: %s\n", f.Num, f.Name, clipRunes(strings.ReplaceAll(f.Value, "\n", " "), 300))
+			fmt.Fprintf(&done, "- %s · %s: %s\n", f.Num, f.Name, clip.Runes(strings.ReplaceAll(f.Value, "\n", " "), 300))
 		} else if f.Narrative {
 			writable[f.Num] = true
 			when := ""
@@ -1155,7 +1156,7 @@ func (s *Service) GRCNotice(ctx context.Context, tenantID string, actor engine.A
 				}
 				for i := range out.Fields {
 					if out.Fields[i].Num == num {
-						out.Fields[i].Value = clipRunes(val, 5000)
+						out.Fields[i].Value = clip.Runes(val, 5000)
 						out.Fields[i].Status = "da_verificare"
 						out.Fields[i].Source = "scritto dall'assistente dai dati dell'incidente"
 						out.Fields[i].ByAssistant = true
@@ -1270,7 +1271,7 @@ func (s *Service) attachmentTexts(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 	var b strings.Builder
 	for _, f := range files {
-		fmt.Fprintf(&b, "allegato «%s»:\n%s\n", clipRunes(f.Name, 120), f.Text)
+		fmt.Fprintf(&b, "allegato «%s»:\n%s\n", clip.Runes(f.Name, 120), f.Text)
 	}
 	return len(files), b.String(), nil
 }

@@ -70,13 +70,6 @@ func requireWrite(a engine.Actor) error {
 	return nil
 }
 
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
-}
-
 func auditEv(ctx context.Context, tx pgx.Tx, a engine.Actor, action, entity, id string, payload map[string]any) error {
 	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: entity, EntityID: id,
 		ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP, Payload: payload})

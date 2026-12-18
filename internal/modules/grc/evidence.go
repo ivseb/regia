@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 // Evidenze: elementi "evidence" dello spazio GRC con ext_evidence. Manuali (allegato, link,
@@ -159,7 +160,7 @@ func (s *Service) CreateEvidence(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if _, err := tx.Exec(ctx, `insert into ext_evidence (tenant_id, element_id, source, kind, url, page_element_id, scope_kind, target_element_id,
 		target_org_unit_id, valid_from, valid_until, status, created_by)
 		values (app_tenant(), $1, 'manual', $2, $3, $4, $5, $6, $7, $8, $9, 'draft', $10)`,
-		el.ID, in.Kind, nullable(in.URL), pageID, sc.Kind, el2, ou, validFrom, until, nullable(actor.MemberID)); err != nil {
+		el.ID, in.Kind, sqlval.Nullable(in.URL), pageID, sc.Kind, el2, ou, validFrom, until, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := linkControls(ctx, tx, el.ID, ids); err != nil {
@@ -506,7 +507,7 @@ func (s *Service) RecordAutomatic(ctx context.Context, tx pgx.Tx, actor engine.A
 	if _, err := tx.Exec(ctx, `insert into ext_evidence (tenant_id, element_id, source, collector, external_ref, kind, url, scope_kind, target_element_id,
 		target_org_unit_id, valid_from, valid_until, status, validated_by, validated_at, signature, created_by)
 		values (app_tenant(), $1, 'automatic', $2, $3, $4, $5, $6, $7, $8, $9, $10, 'valid', $11, $12, $13, $11)`,
-		el.ID, in.Collector, in.ExternalRef, kind, nullable(in.URL), sc.Kind, elT, ou, from, u, nullable(actor.MemberID), at, sig.signature()); err != nil {
+		el.ID, in.Collector, in.ExternalRef, kind, sqlval.Nullable(in.URL), sc.Kind, elT, ou, from, u, sqlval.Nullable(actor.MemberID), at, sig.signature()); err != nil {
 		return nil, err
 	}
 	if err := linkControls(ctx, tx, el.ID, ids); err != nil {
@@ -592,7 +593,7 @@ func (s *Service) Evidence(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		from grc_evidence_controls g join elements e on e.tenant_id = g.tenant_id and e.id = g.control_element_id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		join ext_control x on x.tenant_id = g.tenant_id and x.element_id = g.control_element_id
-		where g.evidence_element_id = $1 order by e.number`, id, nullable(actor.MemberID))
+		where g.evidence_element_id = $1 order by e.number`, id, sqlval.Nullable(actor.MemberID))
 	if err != nil {
 		return nil, err
 	}
@@ -644,7 +645,7 @@ func (s *Service) Evidence(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if err := tx.QueryRow(ctx, "select external_ref, status_note from ext_evidence where element_id = $1", id).Scan(&ext, &v.StatusNote); err != nil {
 		return nil, err
 	}
-	v.ExternalRef = deref(ext)
+	v.ExternalRef = sqlval.Deref(ext)
 	readable := false
 	if r.page != "" {
 		if readable, err = s.eng.CanRead(ctx, tx, actor, r.page); err != nil {

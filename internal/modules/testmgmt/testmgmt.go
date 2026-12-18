@@ -103,13 +103,6 @@ func requireReady(ctx context.Context, tx pgx.Tx) error {
 	return nil
 }
 
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
-}
-
 // Ref è un elemento citato.
 type Ref struct {
 	ID    string `json:"id"`

@@ -20,6 +20,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Aree delle politiche: dicono a cosa serve l'iter e come si legge.
@@ -809,10 +810,10 @@ func (s *Service) PreviewPolicy(ctx context.Context, tx pgx.Tx, actor engine.Act
 func snapshot(ctx context.Context, tx pgx.Tx, memberID, where string, arg any) error {
 	if _, err := tx.Exec(ctx, `insert into approval_policy_versions (tenant_id, policy_id, version, name, rules, created_by, created_at, replaced_by)
 		select tenant_id, id, version, name, rules, updated_by, updated_at, $2 from approval_policies where `+where+`
-		on conflict do nothing`, arg, nullable(memberID)); err != nil {
+		on conflict do nothing`, arg, sqlval.Nullable(memberID)); err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, `update approval_policies set version = version + 1, updated_at = now(), updated_by = $2 where `+where, arg, nullable(memberID))
+	_, err := tx.Exec(ctx, `update approval_policies set version = version + 1, updated_at = now(), updated_by = $2 where `+where, arg, sqlval.Nullable(memberID))
 	return err
 }
 
@@ -890,7 +891,7 @@ func (s *Service) CreateStagePolicy(ctx context.Context, tx pgx.Tx, actor engine
 	}
 	raw, _ := json.Marshal(next)
 	if _, err := tx.Exec(ctx, `insert into approval_policies (tenant_id, id, name, stage, rules, updated_at, updated_by)
-		values (app_tenant(), $1, $2, $3, $4, now(), $5)`, id, name, stage, raw, nullable(actor.MemberID)); err != nil {
+		values (app_tenant(), $1, $2, $3, $4, now(), $5)`, id, name, stage, raw, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "approval.policy.update", EntityType: "approval_policy", EntityID: id,

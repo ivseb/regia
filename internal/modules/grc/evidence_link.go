@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 // Collegamento di un'evidenza già esistente a un altro controllo (le proposte
@@ -84,7 +85,7 @@ func (s *Service) LinkEvidence(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		values (app_tenant(), $1, $2, $3, $4, $5, $6)
 		on conflict (tenant_id, evidence_element_id, control_element_id) do update
 		set coverage = excluded.coverage, note = excluded.note, via = excluded.via, linked_by = excluded.linked_by`,
-		evID, ctrlID, nullable(in.Coverage), nullable(in.Note), in.Via, nullable(actor.MemberID)); err != nil {
+		evID, ctrlID, sqlval.Nullable(in.Coverage), sqlval.Nullable(in.Note), in.Via, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	out := &LinkResult{Already: existed}

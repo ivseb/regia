@@ -11,7 +11,9 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/sqlval"
 )
 
 // ChecklistItem è una voce della lista di controllo della preparazione.
@@ -84,19 +86,11 @@ func (s *Service) buildChecklist(ctx context.Context, tx pgx.Tx, testID string) 
 			continue
 		}
 		if _, err := tx.Exec(ctx, `insert into security_test_checklist (tenant_id, test_element_id, ordinal, item, responsible_id, due_on)
-			values (app_tenant(), $1, $2, $3, $4, $5)`, testID, i+1, clip(it, 500), owner, due); err != nil {
+			values (app_tenant(), $1, $2, $3, $4, $5)`, testID, i+1, clip.Runes(it, 500), owner, due); err != nil {
 			return err
 		}
 	}
 	return nil
-}
-
-func clip(s string, n int) string {
-	r := []rune(s)
-	if len(r) <= n {
-		return s
-	}
-	return string(r[:n])
 }
 
 func (s *Service) checklist(ctx context.Context, tx pgx.Tx, testID string) ([]ChecklistItem, error) {
@@ -173,7 +167,7 @@ func (s *Service) AddChecklistItem(ctx context.Context, tx pgx.Tx, actor engine.
 	}
 	if _, err := tx.Exec(ctx, `insert into security_test_checklist (tenant_id, test_element_id, ordinal, item, responsible_id, due_on)
 		select app_tenant(), $1, coalesce(max(ordinal), 0) + 1, $2, $3::uuid, $4 from security_test_checklist where test_element_id = $1`,
-		el.ID, clip(strings.TrimSpace(*in.Item), 500), resp, due); err != nil {
+		el.ID, clip.Runes(strings.TrimSpace(*in.Item), 500), resp, due); err != nil {
 		return nil, err
 	}
 	return s.checklist(ctx, tx, el.ID)
@@ -227,7 +221,7 @@ func (s *Service) UpdateChecklistItem(ctx context.Context, tx pgx.Tx, actor engi
 		}
 	}
 	if in.Item != nil && strings.TrimSpace(*in.Item) != "" {
-		if _, err := tx.Exec(ctx, `update security_test_checklist set item = $3 where test_element_id = $1 and ordinal = $2`, el.ID, ordinal, clip(strings.TrimSpace(*in.Item), 500)); err != nil {
+		if _, err := tx.Exec(ctx, `update security_test_checklist set item = $3 where test_element_id = $1 and ordinal = $2`, el.ID, ordinal, clip.Runes(strings.TrimSpace(*in.Item), 500)); err != nil {
 			return nil, err
 		}
 	}
@@ -252,7 +246,7 @@ func (s *Service) UpdateChecklistItem(ctx context.Context, tx pgx.Tx, actor engi
 	if in.Done != nil && *in.Done != done {
 		if *in.Done {
 			_, err = tx.Exec(ctx, `update security_test_checklist set done = true, done_by = $3::uuid, done_at = now() where test_element_id = $1 and ordinal = $2`,
-				el.ID, ordinal, nullable(actor.MemberID))
+				el.ID, ordinal, sqlval.Nullable(actor.MemberID))
 		} else {
 			_, err = tx.Exec(ctx, `update security_test_checklist set done = false, done_by = null, done_at = null where test_element_id = $1 and ordinal = $2`, el.ID, ordinal)
 		}

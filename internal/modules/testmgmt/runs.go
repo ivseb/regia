@@ -14,6 +14,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/sqlval"
 )
 
 // Esecuzione passo per passo: un'esecuzione nativa è una riga di test_runs con i passi copiati
@@ -116,7 +117,7 @@ func (s *Service) Run(ctx context.Context, tx pgx.Tx, actor engine.Actor, id str
 		} else if !ok {
 			return nil, engine.NotFound("run", "", "esecuzione inesistente")
 		}
-		v.Case = &Ref{ID: *caseID, Key: deref(caseKey), Title: deref(caseTitle)}
+		v.Case = &Ref{ID: *caseID, Key: sqlval.Deref(caseKey), Title: sqlval.Deref(caseTitle)}
 	}
 	if setID != nil {
 		cyc.ID = *setID
@@ -140,7 +141,7 @@ func (s *Service) Run(ctx context.Context, tx pgx.Tx, actor engine.Actor, id str
 			return nil, err
 		}
 		if bugID != nil && bugKey != nil {
-			st.Bug = &Ref{ID: *bugID, Key: *bugKey, Title: deref(bugTitle)}
+			st.Bug = &Ref{ID: *bugID, Key: *bugKey, Title: sqlval.Deref(bugTitle)}
 		}
 		if at != nil {
 			x := at.Format(time.RFC3339)
@@ -169,7 +170,7 @@ func (s *Service) bugSpaces(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	rows, err := tx.Query(ctx, `select sp.id, sp.key from spaces sp join space_types st on st.tenant_id = sp.tenant_id and st.space_id = sp.id
 		join element_types t on t.tenant_id = st.tenant_id and t.id = st.type_id
 		where t.key = 'bug' and not sp.archived
-		order by (sp.id = (select space_id from elements where id::text = $1)) desc, sp.key`, deref(caseID))
+		order by (sp.id = (select space_id from elements where id::text = $1)) desc, sp.key`, sqlval.Deref(caseID))
 	if err != nil {
 		return nil, err
 	}
@@ -245,7 +246,7 @@ func (s *Service) StartRun(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if err := tx.QueryRow(ctx, `insert into test_runs (tenant_id, id, origin, source_key, test_set_id, item_id, test_case_id, case_version, test_key, name,
 			status, environment, tester_member_id, started_at,variant)
 		values (app_tenant(), gen_random_uuid(), 'native', gen_random_uuid()::text, $1, $2, $3, $4, $5, $6, 'not_completed', $7, $8, now(), $9)
-		returning id`, cycleID, itemID, c.ID, c.StepsVersion, c.Key, c.Title, env, nullable(actor.MemberID), variant).Scan(&runID); err != nil {
+		returning id`, cycleID, itemID, c.ID, c.StepsVersion, c.Key, c.Title, env, sqlval.Nullable(actor.MemberID), variant).Scan(&runID); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `update test_runs set source_key = id::text where id = $1`, runID); err != nil {
@@ -488,7 +489,7 @@ func (s *Service) BugFromStep(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	if v.Case != nil {
 		if _, err := tx.Exec(ctx, `insert into relations (tenant_id, type_id, source_id, target_id, created_by)
-			select app_tenant(), id, $2, $3, $4 from relation_types where key = $1 on conflict do nothing`, RelVerifies, v.Case.ID, bug.ID, nullable(actor.MemberID)); err != nil {
+			select app_tenant(), id, $2, $3, $4 from relation_types where key = $1 on conflict do nothing`, RelVerifies, v.Case.ID, bug.ID, sqlval.Nullable(actor.MemberID)); err != nil {
 			return nil, err
 		}
 	}
@@ -604,7 +605,7 @@ func (s *Service) Mine(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]My
 			s.id, s.name, s.release, s.environment, s.change_number
 		from test_set_items i join test_sets s on s.tenant_id = i.tenant_id and s.id = i.test_set_id
 		where s.origin = 'native' and s.status = 'open' and i.assignee_id = $1 and i.status in ('no_run', 'not_completed', 'blocked')
-		order by s.starts_on nulls last, s.name, i.position, i.id`, nullable(actor.MemberID))
+		order by s.starts_on nulls last, s.name, i.position, i.id`, sqlval.Nullable(actor.MemberID))
 	if err != nil {
 		return nil, err
 	}
@@ -646,7 +647,7 @@ func (s *Service) LinkBug(ctx context.Context, tx pgx.Tx, actor engine.Actor, ru
 	}
 	if v.Case != nil {
 		if _, err := tx.Exec(ctx, `insert into relations (tenant_id, type_id, source_id, target_id, created_by)
-			select app_tenant(), id, $2, $3, $4 from relation_types where key = $1 on conflict do nothing`, RelVerifies, v.Case.ID, bug.ID, nullable(actor.MemberID)); err != nil {
+			select app_tenant(), id, $2, $3, $4 from relation_types where key = $1 on conflict do nothing`, RelVerifies, v.Case.ID, bug.ID, sqlval.Nullable(actor.MemberID)); err != nil {
 			return nil, err
 		}
 	}

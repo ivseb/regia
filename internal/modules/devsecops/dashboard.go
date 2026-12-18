@@ -11,6 +11,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/architecture"
+	"regia/internal/platform/sqlval"
 )
 
 // Il cruscotto: ogni installazione con le vulnerabilità di oggi, quelle al rilascio e l'andamento nel tempo.
@@ -238,7 +239,7 @@ func dashAssets(ctx context.Context, tx pgx.Tx, out *ServiceDashboard, board []*
 	}
 	appOf := map[string]string{}
 	for _, b := range board {
-		appOf[b.ID] = deref(b.AppID)
+		appOf[b.ID] = sqlval.Deref(b.AppID)
 	}
 	for _, x := range out.Installs {
 		if a := of[appOf[x.ServiceID]]; a != nil {
@@ -383,7 +384,7 @@ func dashReleaseFacts(ctx context.Context, tx pgx.Tx, out *ServiceDashboard) err
 		if best == nil {
 			continue
 		}
-		x.ReleaseID, x.RequestedBy, x.ApprovedBy, x.Checks, x.Change = best.ID, deref(best.RequestedBy), deref(best.ApprovedBy), best.ChecksStatus, deref(best.ChangeNumber)
+		x.ReleaseID, x.RequestedBy, x.ApprovedBy, x.Checks, x.Change = best.ID, sqlval.Deref(best.RequestedBy), sqlval.Deref(best.ApprovedBy), best.ChecksStatus, sqlval.Deref(best.ChangeNumber)
 		if best.Change != nil {
 			x.Change, x.ChangeTitle = best.Change.Number, best.Change.Title
 		}

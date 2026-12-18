@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // Settings sono le impostazioni del tenant per i progetti (progetti.md §8).
@@ -136,7 +137,7 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		  tolerance_budget_pct = coalesce($7, project_settings.tolerance_budget_pct),
 		  budget_tranches = coalesce($8, project_settings.budget_tranches),
 		  updated_by = $5, updated_at = now()`,
-		in.DefaultTemplate, in.AutoFromRequest, in.ProgramsEnabled, in.ProgressMethod, nullable(actor.MemberID),
+		in.DefaultTemplate, in.AutoFromRequest, in.ProgramsEnabled, in.ProgressMethod, sqlval.Nullable(actor.MemberID),
 		in.ToleranceDays, in.ToleranceBudgetPct, in.BudgetTranches); err != nil {
 		return nil, err
 	}
@@ -169,18 +170,4 @@ func toMap(v any) map[string]any {
 	out := map[string]any{}
 	_ = json.Unmarshal(raw, &out)
 	return out
-}
-
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
-}
-
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }

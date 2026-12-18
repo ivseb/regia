@@ -15,6 +15,7 @@ import (
 	"regia/internal/ai/wiki"
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 )
 
@@ -213,7 +214,7 @@ func (s *Service) gatherWiki(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 		out.elemIDs = append(out.elemIDs, el.ID)
 		out.elements = append(out.elements, fmt.Sprintf("%s · %s · %s · %s · aggiornato il %s", key, el.TypeName, el.State,
-			clipRunes(el.Title, 200), el.UpdatedAt.Format("2006-01-02")))
+			clip.Runes(el.Title, 200), el.UpdatedAt.Format("2006-01-02")))
 	}
 	// Conversazioni della persona con l'assistente (solo domanda e risposta, già salvate).
 	crow, err := tx.Query(ctx, `select c.title, m.role, m.content->>'text', m.created_at from ai_conversations c
@@ -237,7 +238,7 @@ func (s *Service) gatherWiki(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		if m.Role == RoleAssistant {
 			who = "Risposta"
 		}
-		out.convs = append(out.convs, fmt.Sprintf("[%s, «%s»] %s: %s", m.At.Format("2006-01-02"), clipRunes(m.Title, 80), who, clipRunes(m.Text, 1200)))
+		out.convs = append(out.convs, fmt.Sprintf("[%s, «%s»] %s: %s", m.At.Format("2006-01-02"), clip.Runes(m.Title, 80), who, clip.Runes(m.Text, 1200)))
 	}
 	// Aggiunte a mano.
 	srcs, err := wiki.PendingSources(ctx, tx, actor.MemberID)
@@ -260,9 +261,9 @@ func (s *Service) gatherWiki(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 				return nil, err
 			}
 			out.elemIDs = append(out.elemIDs, el.ID)
-			out.manual = append(out.manual, fmt.Sprintf("%s · %s · %s · %s%s", el.Key, el.TypeName, el.State, clipRunes(el.Title, 200), note))
+			out.manual = append(out.manual, fmt.Sprintf("%s · %s · %s · %s%s", el.Key, el.TypeName, el.State, clip.Runes(el.Title, 200), note))
 		default:
-			out.manual = append(out.manual, "risposta dell'assistente: "+clipRunes(src.Text, 2000)+note)
+			out.manual = append(out.manual, "risposta dell'assistente: "+clip.Runes(src.Text, 2000)+note)
 		}
 	}
 	return out, nil
@@ -386,7 +387,7 @@ func (s *Service) UpdateWiki(ctx context.Context, tenantID, memberID string, for
 		}
 		msgs = append(msgs, resp.Message)
 		if len(resp.Message.ToolCalls) == 0 || req.Tools == nil {
-			run.Note = clipRunes(strings.TrimSpace(masker.Unmask(resp.Message.Text)), 1000)
+			run.Note = clip.Runes(strings.TrimSpace(masker.Unmask(resp.Message.Text)), 1000)
 			break
 		}
 		results := make([]ToolResult, 0, len(resp.Message.ToolCalls))

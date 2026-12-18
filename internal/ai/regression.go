@@ -9,6 +9,7 @@ import (
 
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 )
 
@@ -89,7 +90,7 @@ func (s *Service) Regression(ctx context.Context, tenantID string, actor engine.
 	for _, it := range items {
 		known[it.CaseKey] = true
 		ids = append(ids, it.CaseID)
-		fmt.Fprintf(&cb, "- %s «%s» · punteggio %d · %s\n", it.CaseKey, clipRunes(it.Title, 200), it.Score, strings.Join(it.Reasons, "; "))
+		fmt.Fprintf(&cb, "- %s «%s» · punteggio %d · %s\n", it.CaseKey, clip.Runes(it.Title, 200), it.Score, strings.Join(it.Reasons, "; "))
 	}
 	user := tools.Data("ciclo", masker.Mask(cycle)) + "\n\n" + tools.Data("candidati", masker.Mask(cb.String()))
 	system := fmt.Sprintf(regressionSystem, langName(lang)) + "\n\n" + regressionTask
@@ -117,7 +118,7 @@ func (s *Service) Regression(ctx context.Context, tenantID string, actor engine.
 			continue
 		}
 		out.Keys = append(out.Keys, k)
-		out.Why[k] = clipRunes(strings.TrimSpace(masker.Unmask(o.Motivo)), regressionReasonRunes)
+		out.Why[k] = clip.Runes(strings.TrimSpace(masker.Unmask(o.Motivo)), regressionReasonRunes)
 	}
 	return out, nil
 }

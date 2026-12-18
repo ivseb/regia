@@ -18,6 +18,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 type AttrField struct {
@@ -470,7 +471,7 @@ func (s *Service) createRelation(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	id := db.NewID()
 	tag, err := tx.Exec(ctx, `insert into relations (tenant_id, id, type_id, source_id, target_id, attrs, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6) on conflict do nothing`, id, rt.ID, src.ID, tgt.ID, attrs, nullable(actor.MemberID))
+		values (app_tenant(), $1, $2, $3, $4, $5, $6) on conflict do nothing`, id, rt.ID, src.ID, tgt.ID, attrs, sqlval.NullableTrim(actor.MemberID))
 	if err != nil {
 		return "", err
 	}

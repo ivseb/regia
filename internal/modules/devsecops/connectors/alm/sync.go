@@ -15,7 +15,9 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/modules/devsecops/connectors/alm/almapi"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Sincronizzazione: stesso schema degli altri connettori. Il job in-process (Run) è il
@@ -349,7 +351,7 @@ func (pc *projCtx) changeOf(v string) string {
 	if v = strings.TrimSpace(v); v == "" {
 		return ""
 	}
-	return strings.ToUpper(truncate(pc.pattern.FindString(v), 120))
+	return strings.ToUpper(clip.Runes(pc.pattern.FindString(v), 120))
 }
 
 // read legge una collezione modificata dopo il cursore, in ordine di last-modified.
@@ -409,7 +411,7 @@ func (pc *projCtx) all(ctx context.Context, coll string, fields []string) (map[s
 	}
 	err := pc.cl.Entities(ctx, almapi.Query{Domain: pc.p.Domain, Project: pc.p.Project, Collection: coll, Fields: fields, OrderBy: "id[ASC]", Limit: 20000},
 		func(e almapi.Entity) (bool, error) {
-			n := named{name: truncate(strings.TrimSpace(e["name"]), 200), parent: e["parent-id"]}
+			n := named{name: clip.Runes(strings.TrimSpace(e["name"]), 200), parent: e["parent-id"]}
 			if cf != "" {
 				n.change = pc.changeOf(e[cf])
 			}
@@ -640,7 +642,7 @@ func (pc *projCtx) testNames(ctx context.Context, insts []almapi.Entity) (map[st
 			return nil, err
 		}
 		for _, e := range list {
-			names[pc.key("test", e["id"])] = truncate(strings.TrimSpace(e["name"]), 300)
+			names[pc.key("test", e["id"])] = clip.Runes(strings.TrimSpace(e["name"]), 300)
 		}
 	}
 	return names, nil
@@ -709,7 +711,7 @@ func (pc *projCtx) saveSets(ctx context.Context, tx pgx.Tx, sets []almapi.Entity
 			if v := e[pc.it.Config.ChangeField]; strings.TrimSpace(v) != "" {
 				if change = pc.changeOf(v); change == "" {
 					pc.st.warn(fmt.Sprintf("%s: il campo %s di alcuni test set ha un valore senza un numero di change riconoscibile (per esempio «%s»)",
-						pc.p.key(), pc.it.Config.ChangeField, truncate(strings.TrimSpace(v), 40)))
+						pc.p.key(), pc.it.Config.ChangeField, clip.Runes(strings.TrimSpace(v), 40)))
 				}
 			}
 		case ChangeTestSetName:
@@ -734,8 +736,8 @@ func (pc *projCtx) saveSets(ctx context.Context, tx pgx.Tx, sets []almapi.Entity
 			  repository_id = excluded.repository_id, application_element_id = excluded.application_element_id, url = excluded.url,
 			  source_updated_at = excluded.source_updated_at, updated_at = now()
 			returning (xmax = 0)`,
-			db.NewID(), pc.it.ID, pc.key("set", id), truncate(id, 64), truncate(pc.p.key(), 200), truncate(name, 300), truncate(path, 500),
-			truncate(e["status"], 40), change, repo, app, pc.link(testLabModule, "ITestSet", id), pc.cl.ParseTime(e["last-modified"]), keepChange).Scan(&inserted); err != nil {
+			db.NewID(), pc.it.ID, pc.key("set", id), clip.Runes(id, 64), clip.Runes(pc.p.key(), 200), clip.Runes(name, 300), clip.Runes(path, 500),
+			clip.Runes(e["status"], 40), change, repo, app, pc.link(testLabModule, "ITestSet", id), pc.cl.ParseTime(e["last-modified"]), keepChange).Scan(&inserted); err != nil {
 			return err
 		}
 		pc.st.TestSets++
@@ -872,7 +874,7 @@ func (pc *projCtx) saveItems(ctx context.Context, tx pgx.Tx, insts []almapi.Enti
 			on conflict (tenant_id, test_set_id, source_key) do update set test_key = excluded.test_key,
 			  test_name = coalesce(nullif(excluded.test_name, ''), test_set_items.test_name), status = excluded.status, raw_status = excluded.raw_status,
 			  last_run_at = excluded.last_run_at, source_updated_at = excluded.source_updated_at, updated_at = now()`,
-			db.NewID(), setID, pc.key("inst", e["id"]), testKey, truncate(name, 300), NormStatus(e["status"]), truncate(e["status"], 60),
+			db.NewID(), setID, pc.key("inst", e["id"]), testKey, clip.Runes(name, 300), NormStatus(e["status"]), clip.Runes(e["status"], 60),
 			pc.execTime(e["exec-date"], e["exec-time"]), pc.cl.ParseTime(e["last-modified"])); err != nil {
 			return err
 		}
@@ -935,7 +937,7 @@ func (pc *projCtx) deriveSets(ctx context.Context, tx pgx.Tx) error {
 			continue
 		}
 		if _, err := tx.Exec(ctx, `update test_sets set cycle = $2, release_key = $3, release = $4, change_number = $5, updated_at = now() where id = $1`,
-			x.id, truncate(cyc, 200), relKey, truncate(relName, 200), change); err != nil {
+			x.id, clip.Runes(cyc, 200), relKey, clip.Runes(relName, 200), change); err != nil {
 			return err
 		}
 		if change != "" && x.change == "" && (pc.it.Config.ChangeSource == ChangeCycleField || pc.it.Config.ChangeSource == ChangeReleaseField) {
@@ -979,7 +981,7 @@ func (pc *projCtx) saveRuns(ctx context.Context, tx pgx.Tx, runs []almapi.Entity
 		var tester any
 		if pc.it.Config.KeepTester {
 			if t := strings.TrimSpace(e["owner"]); t != "" {
-				tester = truncate(t, 120)
+				tester = clip.Runes(t, 120)
 			}
 		}
 		var dur any
@@ -1000,8 +1002,8 @@ func (pc *projCtx) saveRuns(ctx context.Context, tx pgx.Tx, runs []almapi.Entity
 			  executed_at = excluded.executed_at, duration_seconds = excluded.duration_seconds, tester = excluded.tester, url = excluded.url,
 			  source_updated_at = excluded.source_updated_at, updated_at = now()
 			returning (xmax = 0)`,
-			db.NewID(), pc.it.ID, pc.key("run", e["id"]), nullable(sets[pc.key("set", e["cycle-id"])]), nullable(items[pc.key("inst", e["testcycl-id"])]),
-			testKey, truncate(strings.TrimSpace(e["name"]), 300), NormStatus(e["status"]), truncate(e["status"], 60),
+			db.NewID(), pc.it.ID, pc.key("run", e["id"]), sqlval.Nullable(sets[pc.key("set", e["cycle-id"])]), sqlval.Nullable(items[pc.key("inst", e["testcycl-id"])]),
+			testKey, clip.Runes(strings.TrimSpace(e["name"]), 300), NormStatus(e["status"]), clip.Runes(e["status"], 60),
 			pc.execTime(e["execution-date"], e["execution-time"]), dur, tester, pc.link(testLabModule, "IRun", e["id"]),
 			pc.cl.ParseTime(e["last-modified"])).Scan(&inserted); err != nil {
 			return err
@@ -1075,8 +1077,8 @@ func (pc *projCtx) saveDefects(ctx context.Context, tx pgx.Tx, defects []almapi.
 			  severity = excluded.severity, raw_severity = excluded.raw_severity, detected_cycle_key = excluded.detected_cycle_key,
 			  detected_release_key = excluded.detected_release_key, test_set_ids = excluded.test_set_ids, url = excluded.url,
 			  source_updated_at = excluded.source_updated_at, updated_at = now()`,
-			db.NewID(), pc.it.ID, pc.key("defect", id), truncate(id, 64), truncate(pc.p.key(), 200), truncate(strings.Join(strings.Fields(e["name"]), " "), 300),
-			truncate(status, 60), !slices.Contains(closed, strings.ToLower(status)), NormSeverity(e["severity"]), truncate(e["severity"], 60),
+			db.NewID(), pc.it.ID, pc.key("defect", id), clip.Runes(id, 64), clip.Runes(pc.p.key(), 200), clip.Runes(strings.Join(strings.Fields(e["name"]), " "), 300),
+			clip.Runes(status, 60), !slices.Contains(closed, strings.ToLower(status)), NormSeverity(e["severity"]), clip.Runes(e["severity"], 60),
 			cyc, rel, setIDs, pc.link(defectsModule, "IBug", id), pc.cl.ParseTime(e["last-modified"])); err != nil {
 			return err
 		}
@@ -1104,7 +1106,7 @@ func (s *Service) finish(ctx context.Context, c *claim, st Stats, status, errMsg
 	statsJSON, _ := json.Marshal(st)
 	var errp *string
 	if errMsg != "" {
-		e := truncate(errMsg, 2000)
+		e := clip.Runes(errMsg, 2000)
 		errp = &e
 	}
 	err := s.o.DB.InTenant(ctx, c.tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {

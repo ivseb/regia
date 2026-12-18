@@ -13,6 +13,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Ambienti e rami governati (Prepara → «Ambienti e rami»): tipo, alias e «da ignorare» per ogni
@@ -144,7 +145,7 @@ func (s *Service) SaveBranches(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		values (app_tenant(), $1, $2, coalesce(nullif($4, 0), $5), $3, now())
 		on conflict (tenant_id) do update set durable_branches = excluded.durable_branches, branch_days = coalesce(nullif($4, 0), devsecops_settings.branch_days),
 			updated_by = excluded.updated_by, updated_at = now() returning branch_days`,
-		raw, out, nullable(actor.MemberID), in.Days, defaultBranchDays).Scan(&days); err != nil {
+		raw, out, sqlval.NullableTrim(actor.MemberID), in.Days, defaultBranchDays).Scan(&days); err != nil {
 		return nil, err
 	}
 	if err := auditEvent(ctx, tx, actor, "devsecops.branches.update", "devsecops_settings", "", map[string]any{"durable_branches": out, "branch_days": days}); err != nil {
@@ -177,7 +178,7 @@ func (s *Service) declareFromReport(ctx context.Context, tx pgx.Tx, ref svcRef, 
 			external_ref, service_id, digest, source)
 		values (app_tenant(), $1, $2, $3, $4, 'succeeded', $5, $5, $6, $7, $8, 'pipeline')
 		on conflict do nothing`,
-		db.NewID(), nullable(ref.AppID), envID, version, at, "scan:"+env+":"+version, ref.ID, nullable(digest)); err != nil {
+		db.NewID(), sqlval.NullableTrim(ref.AppID), envID, version, at, "scan:"+env+":"+version, ref.ID, sqlval.NullableTrim(digest)); err != nil {
 		return err
 	}
 	if err := markInstalled(ctx, tx, ref.ID, envID, at); err != nil {

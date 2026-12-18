@@ -8,6 +8,7 @@ import (
 	"net/netip"
 
 	"github.com/jackc/pgx/v5"
+	"regia/internal/platform/sqlval"
 )
 
 type Event struct {
@@ -72,7 +73,7 @@ func Append(ctx context.Context, tx pgx.Tx, e Event) error {
 		payload = p
 	}
 	_, err := tx.Exec(ctx, "select audit_append($1, $2, $3, $4, $5, $6, $7)",
-		e.Action, e.EntityType, nullable(e.EntityID), payload, nullable(e.ActorAccountID), nullable(e.ActorMemberID), ip)
+		e.Action, e.EntityType, sqlval.Nullable(e.EntityID), payload, sqlval.Nullable(e.ActorAccountID), sqlval.Nullable(e.ActorMemberID), ip)
 	return err
 }
 
@@ -84,13 +85,6 @@ func Append(ctx context.Context, tx pgx.Tx, e Event) error {
 func LockChain(ctx context.Context, tx pgx.Tx) error {
 	_, err := tx.Exec(ctx, "select pg_advisory_xact_lock(hashtextextended('mytrack.audit:' || coalesce(app_tenant()::text, 'platform'), 0))")
 	return err
-}
-
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
 }
 
 type ctxKey struct{}

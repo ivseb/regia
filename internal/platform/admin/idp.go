@@ -30,6 +30,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // IdPSettings sono le impostazioni dell'organizzazione.
@@ -198,7 +199,7 @@ func (s *Service) SetIdPSettings(ctx context.Context, a Actor, in IdPSettings) e
 			values (app_tenant(), $1, $2, $3, now(), $4)
 			on conflict (tenant_id) do update set provisioning = excluded.provisioning, allowed_domains = excluded.allowed_domains,
 			  groups_claim = excluded.groups_claim, updated_at = now(), updated_by = excluded.updated_by`,
-			in.Provisioning, domains, claim, nullable(a.MemberID)); err != nil {
+			in.Provisioning, domains, claim, sqlval.NullableTrim(a.MemberID)); err != nil {
 			return err
 		}
 		return a.audit(ctx, tx, "tenant.idp.update", "tenant", a.TenantID, map[string]any{
@@ -290,7 +291,7 @@ func (s *Service) CreateMapping(ctx context.Context, a Actor, idpGroupID, groupI
 			return err
 		}
 		if _, err := tx.Exec(ctx, "insert into idp_group_mappings (tenant_id, id, idp_group_id, group_id, created_by) values (app_tenant(), $1, $2, $3, $4)",
-			id, idpGroupID, groupID, nullable(a.MemberID)); err != nil {
+			id, idpGroupID, groupID, sqlval.NullableTrim(a.MemberID)); err != nil {
 			if isUnique(err) {
 				return conflict("idp.mapping_exists", "la mappatura c'è già")
 			}
@@ -395,7 +396,7 @@ func (s *Service) CreateSCIMToken(ctx context.Context, a Actor, name string) (st
 			return conflict("scim.too_many_tokens", "al massimo 5 token SCIM attivi: revocane uno")
 		}
 		if _, err := tx.Exec(ctx, "insert into scim_tokens (tenant_id, id, name, token_hash, hint, created_by) values (app_tenant(), $1, $2, $3, $4, $5)",
-			t.ID, t.Name, h[:], t.Hint, nullable(a.MemberID)); err != nil {
+			t.ID, t.Name, h[:], t.Hint, sqlval.NullableTrim(a.MemberID)); err != nil {
 			return err
 		}
 		return a.audit(ctx, tx, "scim.token.create", "scim_token", t.ID, nil)

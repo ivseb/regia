@@ -16,6 +16,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/architecture"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/sqlval"
 )
 
 // Politica centrale della pipeline: quali controlli sono
@@ -491,7 +492,7 @@ func (s *Service) SavePolicy(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		raw, _ := json.Marshal(def)
 		v++
 		if _, err := tx.Exec(ctx, `insert into pipeline_policy_versions (tenant_id, version, definition, note, created_by) values (app_tenant(), $1, $2, $3, $4)`,
-			v, raw, clip(in.Note, 500), nullable(actor.MemberID)); err != nil {
+			v, raw, clip(in.Note, 500), sqlval.NullableTrim(actor.MemberID)); err != nil {
 			return nil, err
 		}
 		if _, err := tx.Exec(ctx, `insert into pipeline_policy (tenant_id, current_version) values (app_tenant(), $1)

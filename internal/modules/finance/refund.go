@@ -11,6 +11,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Restituzione del budget non impegnato di un progetto o di una richiesta che si chiude («Chiudi e
@@ -262,7 +263,7 @@ func (s *Service) SaveProjectReturn(ctx context.Context, tx pgx.Tx, a engine.Act
 	return withFinance(ctx, tx, func() error {
 		_, err := tx.Exec(ctx, `insert into project_budget_returns (tenant_id, id, project_id, return_id, batch_id, reason, total_cents, lines, created_by)
 			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8)`,
-			db.NewID(), projectID, returnID, res.BatchID, reason, res.TotalCents, lines, nullable(a.MemberID))
+			db.NewID(), projectID, returnID, res.BatchID, reason, res.TotalCents, lines, sqlval.Nullable(a.MemberID))
 		return err
 	})
 }

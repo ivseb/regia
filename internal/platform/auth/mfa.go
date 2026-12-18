@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/platform/audit"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/qr"
 	"regia/internal/platform/secretbox"
 )
@@ -118,7 +119,7 @@ func (s *Service) newChallenge(ctx context.Context, accountID, purpose string, i
 			return err
 		}
 		_, err := tx.Exec(ctx, `insert into mfa_challenges (token_hash, account_id, purpose, ip, user_agent, expires_at)
-			values ($1, $2, $3, $4, $5, $6)`, h, accountID, purpose, ipOrNil(ip), truncate(userAgent, 400), time.Now().Add(mfaChallengeTTL))
+			values ($1, $2, $3, $4, $5, $6)`, h, accountID, purpose, ipOrNil(ip), clip.Bytes(userAgent, 400), time.Now().Add(mfaChallengeTTL))
 		return err
 	})
 	return token, err

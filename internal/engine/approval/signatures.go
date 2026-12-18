@@ -8,6 +8,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // K1 (valutazione di usabilità): «devono firmare tutti» / «ne basta uno».
@@ -97,7 +98,7 @@ func (s *Service) sign(ctx context.Context, tx pgx.Tx, actor engine.Actor, stepI
 		return false, engine.InvalidCode("validation.approval.already_signed", "decision", "hai già firmato questo passo: mancano le firme delle altre persone")
 	}
 	tag, err := tx.Exec(ctx, `insert into approval_step_signatures (tenant_id, step_id, member_id, decision, comment, conditions, signed_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6) on conflict do nothing`, stepID, signer, in.Decision, nullable(in.Comment), nullable(in.Conditions), actor.MemberID)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6) on conflict do nothing`, stepID, signer, in.Decision, sqlval.Nullable(in.Comment), sqlval.Nullable(in.Conditions), actor.MemberID)
 	if err != nil {
 		return false, err
 	}

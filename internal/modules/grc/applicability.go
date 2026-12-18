@@ -11,6 +11,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Applicabilità di requisiti normativi e controlli a perimetri (tabella applicability):
@@ -402,7 +403,7 @@ func (s *Service) addRules(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 			  framework_key = excluded.framework_key, refs = excluded.refs, control_ids = excluded.control_ids, scope_kind = excluded.scope_kind,
 			  condition = excluded.condition, active = excluded.active, updated_by = excluded.updated_by, updated_at = now()`,
 			db.NewID(), r.Key, r.Name, r.Description, fw, r.Refs, ctrl, r.Scope, strings.TrimSpace(r.Condition), active, i,
-			nullable(actor.MemberID)); err != nil {
+			sqlval.Nullable(actor.MemberID)); err != nil {
 			return nil, err
 		}
 		keys = append(keys, r.Key)
@@ -603,7 +604,7 @@ func (s *Service) setApplicability(ctx context.Context, tx pgx.Tx, actor engine.
 		}
 		if _, err := tx.Exec(ctx, `insert into applicability (tenant_id, id, `+col+`, scope_kind, target_element_id, target_org_unit_id,
 			status, justification, decided_by) values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8)`,
-			db.NewID(), subject, sc.Kind, el, ou, d.Status, nullable(d.Justification), nullable(actor.MemberID)); err != nil {
+			db.NewID(), subject, sc.Kind, el, ou, d.Status, sqlval.Nullable(d.Justification), sqlval.Nullable(actor.MemberID)); err != nil {
 			return err
 		}
 	}

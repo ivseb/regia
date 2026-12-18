@@ -13,6 +13,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // PermWrite è il permesso di gestire il catalogo (asset, applicazioni, team, composizione).
@@ -129,7 +130,7 @@ func createTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, in TeamInput
 		return "", engine.Duplicate("name", "esiste già un team %q", name)
 	}
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into teams (tenant_id, id, name, lead_id) values (app_tenant(), $1, $2, $3)`, id, name, nullable(in.LeadID)); err != nil {
+	if _, err := tx.Exec(ctx, `insert into teams (tenant_id, id, name, lead_id) values (app_tenant(), $1, $2, $3)`, id, name, sqlval.NullableTrim(in.LeadID)); err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return "", engine.InvalidCode("validation.member_not_found", "lead_id", "membro inesistente")
 		}
@@ -148,7 +149,7 @@ func (s *Service) UpdateTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	tag, err := tx.Exec(ctx, `update teams set name = coalesce(nullif(trim($2), ''), name), lead_id = $3,
 		weekly_capacity_hours = case when $4::float8 is null then weekly_capacity_hours else $4::float8 * 8 end where id = $1`,
-		id, in.Name, nullable(in.LeadID), in.Capacity)
+		id, in.Name, sqlval.NullableTrim(in.LeadID), in.Capacity)
 	if err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return engine.InvalidCode("validation.member_not_found", "lead_id", "membro inesistente")
@@ -227,7 +228,7 @@ func scanApps(rows pgx.Rows) ([]Application, error) {
 		var a Application
 		err := r.Scan(&a.ID, &a.Key, &a.Name, &a.Description, &a.State, &a.StateCategory, &a.Code, &a.Criticality, &a.CriticalFunction,
 			&a.DataClassification, &a.Hosting, &a.RTOMinutes, &a.RPOMinutes, &a.TeamID, &a.Team, &a.Assets, &a.Origin, &a.JoinedInto, &a.JoinedIntoTitle)
-		a.DataKinds, a.DataGuided = ParseDataKinds(deref(a.DataClassification))
+		a.DataKinds, a.DataGuided = ParseDataKinds(sqlval.Deref(a.DataClassification))
 		return a, err
 	})
 }
@@ -418,7 +419,7 @@ func writeApp(ctx context.Context, tx pgx.Tx, id string, in ApplicationInput) er
 		if p == nil {
 			return nil, false
 		}
-		return nullable(*p), true
+		return sqlval.NullableTrim(*p), true
 	}
 	code, setCode := text(in.Code, "code")
 	crit, setCrit := text(in.Criticality, "criticality")
@@ -436,7 +437,7 @@ func writeApp(ctx context.Context, tx pgx.Tx, id string, in ApplicationInput) er
 		origin = coalesce($17, origin)
 		where element_id = $1`,
 		id, code, crit, in.CriticalFunction, data, host, in.RTOMinutes, in.RPOMinutes,
-		nullable(deref(in.TeamID)), in.TeamID != nil, setCode, setCrit, setData, setHost, in.clears("rto_minutes"), in.clears("rpo_minutes"), in.Origin)
+		sqlval.NullableTrim(sqlval.Deref(in.TeamID)), in.TeamID != nil, setCode, setCrit, setData, setHost, in.clears("rto_minutes"), in.clears("rpo_minutes"), in.Origin)
 	if err != nil {
 		switch {
 		case strings.Contains(err.Error(), "ext_application_code_uq"):
@@ -623,7 +624,7 @@ func (s *Service) createAsset(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return "", err
 	}
 	if _, err := tx.Exec(ctx, `insert into ext_logical_asset (tenant_id, element_id, kind, owner_unit_id) values (app_tenant(), $1, $2, $3)`,
-		el.ID, in.Kind, nullable(in.OwnerUnitID)); err != nil {
+		el.ID, in.Kind, sqlval.NullableTrim(in.OwnerUnitID)); err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return "", engine.InvalidCode("validation.org_unit_not_found", "owner_unit_id", "unità organizzativa inesistente")
 		}
@@ -647,7 +648,7 @@ func assetByName(ctx context.Context, tx pgx.Tx, name string) (string, error) {
 func relate(ctx context.Context, tx pgx.Tx, actor engine.Actor, relKey, sourceID, targetID string) (bool, error) {
 	tag, err := tx.Exec(ctx, `insert into relations (tenant_id, id, type_id, source_id, target_id, created_by)
 		select app_tenant(), $1, rt.id, $3, $4, $5 from relation_types rt where rt.key = $2
-		on conflict do nothing`, db.NewID(), relKey, sourceID, targetID, nullable(actor.MemberID))
+		on conflict do nothing`, db.NewID(), relKey, sourceID, targetID, sqlval.NullableTrim(actor.MemberID))
 	if err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return false, engine.ErrNotFound
@@ -719,20 +720,6 @@ func firstErr(err, fallback error) error {
 		return err
 	}
 	return fallback
-}
-
-func nullable(s string) any {
-	if strings.TrimSpace(s) == "" {
-		return nil
-	}
-	return s
-}
-
-func deref(p *string) string {
-	if p == nil {
-		return ""
-	}
-	return *p
 }
 
 // describeFacts dà nomi e valori suggeriti ai fatti del modulo, per l'editor dei processi.

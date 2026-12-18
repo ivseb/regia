@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/sqlval"
 )
 
 // Portare avanti un rilascio pianificato (docs/rilasci.md, «Portare avanti un rilascio pianificato»):
@@ -69,11 +70,11 @@ func nextStep(ctx context.Context, tx pgx.Tx, p *PlanView) (*NextStep, error) {
 		if p.Change == nil {
 			return nil, nil
 		}
-		return &NextStep{Kind: "certify", ChangeNumber: p.Change.Number, ChangeKey: deref(p.Change.ElementKey), Who: []string{}}, nil
+		return &NextStep{Kind: "certify", ChangeNumber: p.Change.Number, ChangeKey: sqlval.Deref(p.Change.ElementKey), Who: []string{}}, nil
 	case p.Change == nil:
 		return &NextStep{Kind: "change", Who: []string{}}, nil
 	}
-	ns := &NextStep{Kind: "pipeline", ChangeNumber: p.Change.Number, ChangeKey: deref(p.Change.ElementKey), Who: []string{}}
+	ns := &NextStep{Kind: "pipeline", ChangeNumber: p.Change.Number, ChangeKey: sqlval.Deref(p.Change.ElementKey), Who: []string{}}
 	ca, err := ChangeAuthorization(ctx, tx, p.Change.Number)
 	if err != nil {
 		return nil, err
@@ -154,7 +155,7 @@ func declareInfo(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *PlanView
 	if p.Status != "planned" {
 		return nil, nil
 	}
-	di := &DeclareInfo{Services: []string{}, Service: deref(p.Service)}
+	di := &DeclareInfo{Services: []string{}, Service: sqlval.Deref(p.Service)}
 	if p.ApplicationID == nil {
 		di.NeedsApplication = true
 		return di, nil
@@ -169,7 +170,7 @@ func declareInfo(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *PlanView
 			coalesce((array_agg(sv.name order by r.released_at desc))[1], '')
 		from releases r join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
 		where r.manual_at is null and (sv.id::text = $2 or ($2 = '' and sv.application_element_id = $1))`,
-		*p.ApplicationID, deref(p.serviceID)).Scan(&seen.Releases, &seen.LastAt, &seen.Service)
+		*p.ApplicationID, sqlval.Deref(p.serviceID)).Scan(&seen.Releases, &seen.LastAt, &seen.Service)
 	if err != nil {
 		return nil, err
 	}
@@ -245,7 +246,7 @@ func (s *Service) UpdatePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	changeID, number, err := s.planChangeOf(ctx, tx, actor, in.Change, in.Request, deref(p.ApplicationID), st)
+	changeID, number, err := s.planChangeOf(ctx, tx, actor, in.Change, in.Request, sqlval.Deref(p.ApplicationID), st)
 	if err != nil {
 		return nil, err
 	}
@@ -255,7 +256,7 @@ func (s *Service) UpdatePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if p.Change != nil {
 		oldNumber = p.Change.Number
 	}
-	oldDay := deref(p.PlannedFor)
+	oldDay := sqlval.Deref(p.PlannedFor)
 	newDay, _ := plannedFor.(string)
 	if version != p.Version {
 		diff["version"] = map[string]any{"from": p.Version, "to": version}
@@ -296,7 +297,7 @@ func (s *Service) UpdatePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 	}
 	if _, err := tx.Exec(ctx, `update release_plans set version = $2, change_id = $3, planned_for = $4::date, note = $5, window_start = $6, window_end = $7, updated_at = now() where id = $1`,
-		id, version, nullable(changeID), plannedFor, note, winStart, winEnd); err != nil {
+		id, version, sqlval.NullableTrim(changeID), plannedFor, note, winStart, winEnd); err != nil {
 		return nil, err
 	}
 	if err := auditEvent(ctx, tx, actor, "devsecops.release_plan.update", "release_plan", id, diff); err != nil {
@@ -407,7 +408,7 @@ func (s *Service) DeclarePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	rel := contract.Release{Service: contract.Service{Name: svc}, Version: p.Version, Environment: p.Environment, ChangeNumber: number, At: at}
 	if !known {
-		rel.Service.Application = deref(p.ApplicationKey)
+		rel.Service.Application = sqlval.Deref(p.ApplicationKey)
 	}
 	rc, err := s.ingestReleaseAs(ctx, tx, actor, rel, true)
 	if err != nil {
@@ -415,7 +416,7 @@ func (s *Service) DeclarePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	if rc.Changed {
 		if _, err := tx.Exec(ctx, `update releases set manual_by = $2, manual_at = now(), manual_reason = $3, updated_at = now() where id = $1`,
-			rc.ID, nullable(actor.MemberID), reason); err != nil {
+			rc.ID, sqlval.NullableTrim(actor.MemberID), reason); err != nil {
 			return nil, err
 		}
 	}
@@ -475,9 +476,9 @@ func manualService(ctx context.Context, tx pgx.Tx, p *PlanView, chosen string) (
 		*p.ApplicationID).Scan(&code); err != nil {
 		return "", false, err
 	}
-	name = strings.ToLower(strings.TrimSpace(deref(code)))
+	name = strings.ToLower(strings.TrimSpace(sqlval.Deref(code)))
 	if name == "" {
-		name = strings.ToLower(deref(p.ApplicationKey))
+		name = strings.ToLower(sqlval.Deref(p.ApplicationKey))
 	}
 	// Un servizio con quel nome di un'altra applicazione non si prende: si distingue con la chiave.
 	var other bool
@@ -486,7 +487,7 @@ func manualService(ctx context.Context, tx pgx.Tx, p *PlanView, chosen string) (
 		return "", false, err
 	}
 	if other {
-		name += "-" + strings.ToLower(deref(p.ApplicationKey))
+		name += "-" + strings.ToLower(sqlval.Deref(p.ApplicationKey))
 	}
 	return name, false, nil
 }

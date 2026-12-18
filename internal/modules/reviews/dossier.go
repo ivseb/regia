@@ -14,6 +14,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/sqlval"
 )
 
 // Il dossier: un dato dichiarato una volta (un campo del progetto, del work package, della
@@ -840,7 +841,7 @@ func (s *Service) ClearRevisit(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 	}
 	if _, err := tx.Exec(ctx, `update ext_review set revisit_at = null, revisit_cleared_at = now(), revisit_cleared_by = $2, revisit_cleared_note = $3
-		where element_id = $1`, r.ID, nullable(actor.MemberID), note); err != nil {
+		where element_id = $1`, r.ID, sqlval.Nullable(actor.MemberID), note); err != nil {
 		return nil, err
 	}
 	keys := make([]string, len(rv.Reasons))

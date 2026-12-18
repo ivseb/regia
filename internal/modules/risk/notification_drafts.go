@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 // Storia delle bozze delle notifiche normative (migrazione 0088). La bozza
@@ -100,7 +101,7 @@ func (s *Service) addDraftVersion(ctx context.Context, tx pgx.Tx, actor engine.A
 	var version int
 	if err := tx.QueryRow(ctx, `insert into regulatory_notification_drafts (tenant_id, notification_id, version, content, fields, source, created_by)
 		values (app_tenant(), $1, coalesce((select max(version) from regulatory_notification_drafts where notification_id = $1), 0) + 1, $2, $3, $4, $5)
-		returning version`, n.ID, n.Content, raw, source, nullable(actor.MemberID)).Scan(&version); err != nil {
+		returning version`, n.ID, n.Content, raw, source, sqlval.NullableTrim(actor.MemberID)).Scan(&version); err != nil {
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, n.IncidentID, actor.MemberID, "notification", "draft_version",

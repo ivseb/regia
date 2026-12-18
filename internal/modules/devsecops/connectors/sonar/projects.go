@@ -11,7 +11,9 @@ import (
 
 	ghconn "regia/internal/modules/devsecops/connectors/github"
 	"regia/internal/modules/devsecops/connectors/sonar/sonarapi"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // I progetti Sonar stanno in connector_repositories, la tabella generica dei connettori:
@@ -62,10 +64,10 @@ func scanProjects(rows pgx.Rows) ([]Project, error) {
 			return nil, err
 		}
 		if aID != nil {
-			p.Application = &ghconn.AppRef{ID: *aID, Key: deref(aKey), Name: deref(aName), Code: deref(aCode)}
+			p.Application = &ghconn.AppRef{ID: *aID, Key: sqlval.Deref(aKey), Name: sqlval.Deref(aName), Code: sqlval.Deref(aCode)}
 		}
 		if gID != nil && p.Status == "suggested" {
-			p.Suggestion = &ghconn.SuggestionView{App: ghconn.AppRef{ID: *gID, Key: deref(gKey), Name: deref(gName), Code: deref(gCode)}, Reason: deref(reason)}
+			p.Suggestion = &ghconn.SuggestionView{App: ghconn.AppRef{ID: *gID, Key: sqlval.Deref(gKey), Name: sqlval.Deref(gName), Code: sqlval.Deref(gCode)}, Reason: sqlval.Deref(reason)}
 			if score != nil {
 				p.Suggestion.Score = float64(*score)
 			}
@@ -156,8 +158,8 @@ func (s *Service) discover(ctx context.Context, tenantID string, it *Integration
 				values (app_tenant(), $1, $2, $3, $3, $4, '', $5, 'project', $6)
 				on conflict (tenant_id, integration_id, external_id) do update set name = excluded.name, html_url = excluded.html_url,
 				  missing_since = null, updated_at = now()
-				returning (xmax = 0)`, db.NewID(), it.ID, truncate(p.Key, 400), truncate(p.Name, 200),
-				sonarapi.DashboardURL(it.Config.BaseURL, p.Key, ""), "sonar:"+truncate(p.Key, 300)).Scan(&inserted); err != nil {
+				returning (xmax = 0)`, db.NewID(), it.ID, clip.Runes(p.Key, 400), clip.Runes(p.Name, 200),
+				sonarapi.DashboardURL(it.Config.BaseURL, p.Key, ""), "sonar:"+clip.Runes(p.Key, 300)).Scan(&inserted); err != nil {
 				return err
 			}
 			if inserted {
@@ -376,7 +378,7 @@ func (s *Service) mapOne(ctx context.Context, tx pgx.Tx, a Actor, integrationID,
 			return nil, invalid("application_id", "applicazione inesistente")
 		}
 		if _, err := tx.Exec(ctx, `update connector_repositories set mapping_status = 'confirmed', application_element_id = $2,
-			confirmed_by = $3, confirmed_at = now(), updated_at = now() where id = $1`, projectID, appID, nullable(a.MemberID)); err != nil {
+			confirmed_by = $3, confirmed_at = now(), updated_at = now() where id = $1`, projectID, appID, sqlval.Nullable(a.MemberID)); err != nil {
 			return nil, err
 		}
 	case "ignored", "none":
@@ -400,7 +402,7 @@ func (s *Service) mapOne(ctx context.Context, tx pgx.Tx, a Actor, integrationID,
 		}
 	}
 	if err := audited(ctx, tx, a, "devsecops.sonar.project_map", "integration", integrationID,
-		map[string]any{"project": cur.Key, "status": in.Status, "application": nullable(appID)}); err != nil {
+		map[string]any{"project": cur.Key, "status": in.Status, "application": sqlval.Nullable(appID)}); err != nil {
 		return nil, err
 	}
 	rows, err = tx.Query(ctx, selectProject+" and r.id = $1", projectID)

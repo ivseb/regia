@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/platform/sqlval"
 )
 
 // Sicurezza e percorso della versione di un rilascio (/releases/$id).
@@ -102,7 +103,7 @@ func releaseSecurity(ctx context.Context, tx pgx.Tx, out *ReleaseDetail) error {
 		return err
 	}
 	out.Security = sec
-	out.Arrived, err = versionArrived(ctx, tx, r.ServiceID, r.Version, deref(r.Digest), deref(r.Commit))
+	out.Arrived, err = versionArrived(ctx, tx, r.ServiceID, r.Version, sqlval.Deref(r.Digest), sqlval.Deref(r.Commit))
 	return err
 }
 

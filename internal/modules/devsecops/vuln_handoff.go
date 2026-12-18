@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 // Il titolare corrente resta quello di findings. Se cambia nelle azioni di
@@ -92,7 +93,7 @@ func (s *Service) SetHandoff(ctx context.Context, tx pgx.Tx, a engine.Actor, id 
 		return engine.InvalidValue("revision", "l'incarico è cambiato, ricarica la scheda prima di confermare")
 	}
 	_, err = tx.Exec(ctx, `insert into cve_handoffs(tenant_id,finding_id,revision,owner_id,backup_id,ticket,change_ref,next_action,decided_by,decided_at)
- values(app_tenant(),$1,$2,$3,$4,$5,$6,$7,$8,$9)`, id, rev+1, in.Owner, in.Backup, in.Ticket, in.Change, in.Next, nullable(a.MemberID), s.now())
+ values(app_tenant(),$1,$2,$3,$4,$5,$6,$7,$8,$9)`, id, rev+1, in.Owner, in.Backup, in.Ticket, in.Change, in.Next, sqlval.NullableTrim(a.MemberID), s.now())
 	if err != nil {
 		return err
 	}

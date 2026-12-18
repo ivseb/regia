@@ -12,6 +12,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // ---------------------------------------------------------------------
@@ -168,14 +169,14 @@ func (s *Service) SetSecurity(ctx context.Context, a Actor, policy string) (int6
 		}
 		if _, err := tx.Exec(ctx, `insert into tenant_security (tenant_id, mfa_policy, updated_at, updated_by) values (app_tenant(), $1, now(), $2)
 			on conflict (tenant_id) do update set mfa_policy = excluded.mfa_policy, updated_at = now(), updated_by = excluded.updated_by`,
-			policy, nullable(a.MemberID)); err != nil {
+			policy, sqlval.NullableTrim(a.MemberID)); err != nil {
 			return err
 		}
 		if policy != "off" {
 			tag, err := tx.Exec(ctx, `delete from sessions s using members m
 				where m.account_id = s.account_id and m.status = 'active'
 				  and s.auth_method = 'password' and not s.mfa and s.id is distinct from $2::uuid
-				  and ($1 = 'all' or `+adminHolderSQL+`)`, policy, nullable(a.SessionID))
+				  and ($1 = 'all' or `+adminHolderSQL+`)`, policy, sqlval.NullableTrim(a.SessionID))
 			if err != nil {
 				return err
 			}
@@ -199,7 +200,7 @@ func (s *Service) SetGroupInheritance(ctx context.Context, a Actor, on bool) err
 		}
 		if _, err := tx.Exec(ctx, `insert into tenant_security (tenant_id, group_inheritance, updated_at, updated_by) values (app_tenant(), $1, now(), $2)
 			on conflict (tenant_id) do update set group_inheritance = excluded.group_inheritance, updated_at = now(), updated_by = excluded.updated_by`,
-			on, nullable(a.MemberID)); err != nil {
+			on, sqlval.NullableTrim(a.MemberID)); err != nil {
 			return err
 		}
 		if !on {

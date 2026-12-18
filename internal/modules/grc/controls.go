@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 // Controlli interni: elementi "control" dello spazio GRC con il loro processo (pacchetto
@@ -109,7 +110,7 @@ func (s *Service) CreateControl(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `insert into ext_control (tenant_id, element_id, owner_id, frequency, control_kind, automation, collectors)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6)`, el.ID, nullable(in.OwnerID), in.Frequency, in.Kind, in.Automation, in.Collectors); err != nil {
+		values (app_tenant(), $1, $2, $3, $4, $5, $6)`, el.ID, sqlval.Nullable(in.OwnerID), in.Frequency, in.Kind, in.Automation, in.Collectors); err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return nil, engine.InvalidCode("validation.member_not_found", "owner_id", "membro inesistente")
 		}
@@ -182,7 +183,7 @@ func (s *Service) UpdateControl(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		return nil, err
 	}
-	if in.OwnerID != nil && deref(owner) != *in.OwnerID {
+	if in.OwnerID != nil && sqlval.Deref(owner) != *in.OwnerID {
 		if _, err := tx.Exec(ctx, `delete from stakeholders where element_id = $1 and role_id = (select id from stakeholder_roles where key = $2)`,
 			id, RoleOwner); err != nil {
 			return nil, err
@@ -200,13 +201,6 @@ func (s *Service) UpdateControl(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	return s.Control(ctx, tx, actor, id)
-}
-
-func deref(p *string) string {
-	if p == nil {
-		return ""
-	}
-	return *p
 }
 
 // Assess registra la valutazione dell'efficacia (grc.admin).
@@ -233,7 +227,7 @@ func (s *Service) Assess(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `update ext_control set effectiveness = $2, effectiveness_note = $3, assessed_by = $4, assessed_at = $5
-		where element_id = $1`, id, effectiveness, note, nullable(actor.MemberID), s.Now()); err != nil {
+		where element_id = $1`, id, effectiveness, note, sqlval.Nullable(actor.MemberID), s.Now()); err != nil {
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "grc", "efficacia", effectivenessNames[effectiveness], effectivenessNames[old]); err != nil {
@@ -311,7 +305,7 @@ func (s *Service) setMapped(ctx context.Context, tx pgx.Tx, controlID string, it
 		}
 		seen[r.ID] = true
 		if _, err := tx.Exec(ctx, `insert into control_requirements (tenant_id, control_element_id, requirement_id, coverage, note)
-			values (app_tenant(), $1, $2, $3, $4)`, controlID, r.ID, it.Coverage, nullable(strings.TrimSpace(it.Note))); err != nil {
+			values (app_tenant(), $1, $2, $3, $4)`, controlID, r.ID, it.Coverage, sqlval.Nullable(strings.TrimSpace(it.Note))); err != nil {
 			return err
 		}
 	}

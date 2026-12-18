@@ -14,6 +14,7 @@ import (
 	"regia/internal/engine/notify"
 	"regia/internal/modules/collab"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // pageBody è il contenuto di elements.body e page_versions.body.
@@ -258,7 +259,7 @@ func (s *Service) GetPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	var raw []byte
 	p := Page{ID: el.ID, Key: el.Key, Title: el.Title, SpaceKey: sp.Key, SpaceName: sp.Name, ParentID: el.ParentID, Version: k.version,
 		State: el.State, StateCategory: el.StateCategory, Controlled: k.controlled, ReviewMonths: k.reviewMonths,
-		ApprovedVersion: k.approvedVersion, TemplateKey: deref(k.templateKey), CreatedAt: el.CreatedAt, UpdatedAt: el.UpdatedAt,
+		ApprovedVersion: k.approvedVersion, TemplateKey: sqlval.Deref(k.templateKey), CreatedAt: el.CreatedAt, UpdatedAt: el.UpdatedAt,
 		ElementVersion: el.Version}
 	if k.nextReview != nil {
 		d := k.nextReview.Format("2006-01-02")
@@ -430,7 +431,7 @@ func (s *Service) CreatePage(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		note = "Prima versione"
 	}
 	if _, err := tx.Exec(ctx, `insert into page_versions (tenant_id, element_id, version, title, body, author_id, note)
-		values (app_tenant(), $1, 1, $2, $3, $4, $5)`, el.ID, el.Title, pb, nullable(actor.MemberID), note); err != nil {
+		values (app_tenant(), $1, 1, $2, $3, $4, $5)`, el.ID, el.Title, pb, sqlval.Nullable(actor.MemberID), note); err != nil {
 		return nil, err
 	}
 	if err := s.syncRefs(ctx, tx, el.ID, body); err != nil {
@@ -517,14 +518,14 @@ func (s *Service) save(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *e
 		return engine.TooLong("note", 500, "nota troppo lunga (massimo 500 caratteri)")
 	}
 	if _, err := tx.Exec(ctx, `update elements set title = $2, body = $3, body_text = $4, version = version + 1, updated_by = $5 where id = $1`,
-		el.ID, title, pb, PlainText(body), nullable(actor.MemberID)); err != nil {
+		el.ID, title, pb, PlainText(body), sqlval.Nullable(actor.MemberID)); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `update kb_pages set version = $2 where element_id = $1`, el.ID, n); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `insert into page_versions (tenant_id, element_id, version, title, body, author_id, note)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6)`, el.ID, n, title, pb, nullable(actor.MemberID), note); err != nil {
+		values (app_tenant(), $1, $2, $3, $4, $5, $6)`, el.ID, n, title, pb, sqlval.Nullable(actor.MemberID), note); err != nil {
 		return err
 	}
 	if err := s.syncRefs(ctx, tx, el.ID, body); err != nil {
@@ -631,7 +632,7 @@ func (s *Service) MovePage(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		}
 		target, cross = dest, true
 	}
-	parentID := deref(el.ParentID)
+	parentID := sqlval.Deref(el.ParentID)
 	if cross {
 		parentID = ""
 	}
@@ -680,11 +681,11 @@ func (s *Service) MovePage(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		}
 		return s.GetPage(ctx, tx, actor, el.ID)
 	}
-	if _, err := tx.Exec(ctx, `update elements set parent_id = $2, rank = $3 where id = $1`, el.ID, nullable(parentID), rank); err != nil {
+	if _, err := tx.Exec(ctx, `update elements set parent_id = $2, rank = $3 where id = $1`, el.ID, sqlval.Nullable(parentID), rank); err != nil {
 		return nil, err
 	}
-	if parentID != deref(el.ParentID) {
-		if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "page", "moved", map[string]any{"parent_id": parentID}, map[string]any{"parent_id": deref(el.ParentID)}); err != nil {
+	if parentID != sqlval.Deref(el.ParentID) {
+		if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "page", "moved", map[string]any{"parent_id": parentID}, map[string]any{"parent_id": sqlval.Deref(el.ParentID)}); err != nil {
 			return nil, err
 		}
 	}
@@ -760,7 +761,7 @@ func (s *Service) moveToSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			return 0, err
 		}
 		if i == 0 {
-			_, err = tx.Exec(ctx, `update elements set space_id = $2, number = $3, parent_id = $4, rank = $5 where id = $1`, n.id, target.ID, number, nullable(parentID), rank)
+			_, err = tx.Exec(ctx, `update elements set space_id = $2, number = $3, parent_id = $4, rank = $5 where id = $1`, n.id, target.ID, number, sqlval.Nullable(parentID), rank)
 		} else {
 			_, err = tx.Exec(ctx, `update elements set space_id = $2, number = $3 where id = $1`, n.id, target.ID, number)
 		}
@@ -792,7 +793,7 @@ func (s *Service) DeletePage(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if _, err := tx.Exec(ctx, `update elements set parent_id = $2 where parent_id = $1 and deleted_at is null`, el.ID, el.ParentID); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `update elements set deleted_at = now(), updated_by = $2 where id = $1`, el.ID, nullable(actor.MemberID)); err != nil {
+	if _, err := tx.Exec(ctx, `update elements set deleted_at = now(), updated_by = $2 where id = $1`, el.ID, sqlval.Nullable(actor.MemberID)); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `delete from page_locks where element_id = $1`, el.ID); err != nil {

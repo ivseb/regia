@@ -15,6 +15,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/work"
+	"regia/internal/platform/sqlval"
 )
 
 // Import CSV delle ore (target work_logs): stesso flusso dei costi (profilo, prova, conferma,
@@ -307,7 +308,7 @@ func (s *Service) insertHours(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		     as t(e, m, d, n, ro, ac, cap, te, r)
 		on conflict (tenant_id, source_ref) where source_ref is not null do nothing
 		returning id::text`,
-		elems, members, dates, minutes, roles, acts, caps, texts, refs, runID, nullable(actor.MemberID))
+		elems, members, dates, minutes, roles, acts, caps, texts, refs, runID, sqlval.Nullable(actor.MemberID))
 	if err != nil {
 		return 0, err
 	}
