@@ -15,7 +15,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Impatti proposti dall'AI per una richiesta (funzione «impatti»). Le rotte stanno sotto
+// Impatti proposti dall'AI per una richiesta (funzione «impacts»). Le rotte stanno sotto
 // /api/v1/demand/requests/{ref}: con il demand spento rispondono «module.disabled» come le altre;
 // servono anche l'architettura accesa e il permesso di creare gli impatti della richiesta (quello
 // dell'analisi tecnica). La proposta la fa il livello AI; la creazione passa dal servizio degli

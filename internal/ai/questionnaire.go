@@ -15,7 +15,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Questionari precompilati (funzione «questionari», livello approfondito): per le domande ancora
+// Questionari precompilati (funzione «questionnaires», livello approfondito): per le domande ancora
 // senza risposta di una sezione che la persona può compilare, il modello propone una risposta
 // citando le fonti che Regia gli passa, lette con i permessi della persona (reviews.AIContext):
 // risposte confermate della stessa applicazione e di applicazioni simili, fatti del grafo, pagine
@@ -28,7 +28,7 @@ import (
 // (reviews.SaveAIProposals) e si accettano, cambiano o scartano dalla persona.
 
 // FeatureQuestionnaire è la funzione «Precompila il questionario».
-const FeatureQuestionnaire = "questionari"
+const FeatureQuestionnaire = "questionnaires"
 
 // Marcatori (il fornitore finto li riconosce).
 const (
@@ -50,10 +50,10 @@ const questionnaireTask = QuestionnaireTaskMarker + `. Fra <dati origine="questi
 - se nessuna fonte risponde, il valore è null e le fonti sono vuote: la persona risponderà a mano.
 
 Il valore segue il tipo della domanda: yes_no → true o false; single → il valore di una delle opzioni (quello prima di «=»); multi → un elenco di valori delle opzioni; number e scale → un numero nei limiti; date → "AAAA-MM-GG"; text → un testo breve; matrix → un oggetto riga → valore dell'opzione.
-La confidenza: «alta» se la fonte dice proprio questa risposta per questa domanda; «media» se la risposta si ricava con poco ragionamento; «bassa» se è un indizio. Il motivo: una frase su cosa dice la fonte.
+La confidenza: «high» se la fonte dice proprio questa risposta per questa domanda; «medium» se la risposta si ricava con poco ragionamento; «low» se è un indizio. Il motivo: una frase su cosa dice la fonte.
 
 Rispondi solo con un oggetto JSON, senza altro testo:
-{"risposte":[{"domanda":"chiave","valore":…,"fonti":["f1"],"confidenza":"alta","motivo":"…"}]}`
+{"answers":[{"question":"chiave","value":…,"sources":["f1"],"confidence":"high","reason":"…"}]}`
 
 // Limiti delle fonti lette dal livello AI.
 const (
@@ -281,13 +281,13 @@ func (s *Service) Questionnaire(ctx context.Context, tenantID string, actor engi
 		return nil, err
 	}
 	var parsed struct {
-		Risposte []struct {
-			Domanda    string   `json:"domanda"`
-			Valore     any      `json:"valore"`
-			Fonti      []string `json:"fonti"`
-			Confidenza string   `json:"confidenza"`
-			Motivo     string   `json:"motivo"`
-		} `json:"risposte"`
+		Answers []struct {
+			Question   string   `json:"question"`
+			Value      any      `json:"value"`
+			Sources    []string `json:"sources"`
+			Confidence string   `json:"confidence"`
+			Reason     string   `json:"reason"`
+		} `json:"answers"`
 	}
 	if resp.Stop != StopRefusal {
 		_ = parseJSONObject(resp.Message.Text, &parsed)
@@ -297,8 +297,8 @@ func (s *Service) Questionnaire(ctx context.Context, tenantID string, actor engi
 		byAlias[x.alias] = x
 	}
 	byQ := map[string]int{}
-	for i, r := range parsed.Risposte {
-		k := strings.TrimSpace(r.Domanda)
+	for i, r := range parsed.Answers {
+		k := strings.TrimSpace(r.Question)
 		if _, ok := byQ[k]; !ok {
 			byQ[k] = i
 		}
@@ -307,11 +307,11 @@ func (s *Service) Questionnaire(ctx context.Context, tenantID string, actor engi
 		item := reviews.AIProposalInput{Question: q.Key, Confidence: reviews.ConfNone, Sources: []reviews.AISource{}}
 		i, ok := byQ[q.Key]
 		if ok {
-			r := parsed.Risposte[i]
-			v := unmaskValue(masker, r.Valore)
+			r := parsed.Answers[i]
+			v := unmaskValue(masker, r.Value)
 			var cited []*qSource
 			seen := map[string]bool{}
-			for _, a := range r.Fonti {
+			for _, a := range r.Sources {
 				a = strings.TrimSpace(a)
 				if x := byAlias[a]; x != nil && !seen[a] {
 					seen[a] = true
@@ -321,8 +321,8 @@ func (s *Service) Questionnaire(ctx context.Context, tenantID string, actor engi
 			if v != nil && len(cited) > 0 {
 				if nv, err := q.NormalizeValue(v); err == nil && nv != nil {
 					item.Value = nv
-					item.Reason = clipRunes(strings.TrimSpace(masker.Unmask(r.Motivo)), 400)
-					item.Confidence = capConfidence(q, nv, normConfidence(r.Confidenza), cited)
+					item.Reason = clipRunes(strings.TrimSpace(masker.Unmask(r.Reason)), 400)
+					item.Confidence = capConfidence(q, nv, normConfidence(r.Confidence), cited)
 					for _, x := range cited {
 						item.Sources = append(item.Sources, x.src)
 					}
@@ -382,17 +382,17 @@ func capConfidence(q reviews.AIQuestion, v any, model string, cited []*qSource) 
 }
 
 // QuestionnaireDecided registra le decisioni della persona sulle proposte (accettate, cambiate e
-// accettate, scartate) nel registro delle chiamate, con la funzione «questionari».
+// accettate, scartate) nel registro delle chiamate, con la funzione «questionnaires».
 func (s *Service) QuestionnaireDecided(ctx context.Context, tenantID string, actor engine.Actor, d *reviews.AIDecided) {
 	if d == nil {
 		return
 	}
 	for i := 0; i < d.Accepted+d.Edited; i++ {
-		s.record(ctx, tenantID, callRecord{MemberID: actor.MemberID, Feature: FeatureQuestionnaire, Kind: "regia", Model: "proposta:risposta_questionario",
+		s.record(ctx, tenantID, callRecord{MemberID: actor.MemberID, Feature: FeatureQuestionnaire, Kind: "regia", Model: "proposal:questionnaire_answer",
 			Outcome: "accepted_by_user", ElementIDs: d.ElementIDs})
 	}
 	for i := 0; i < d.Discarded; i++ {
-		s.record(ctx, tenantID, callRecord{MemberID: actor.MemberID, Feature: FeatureQuestionnaire, Kind: "regia", Model: "proposta:risposta_questionario",
+		s.record(ctx, tenantID, callRecord{MemberID: actor.MemberID, Feature: FeatureQuestionnaire, Kind: "regia", Model: "proposal:questionnaire_answer",
 			Outcome: "rejected_by_user", ElementIDs: d.ElementIDs})
 	}
 }

@@ -11,7 +11,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-const FeaturePlan = "piano"
+const FeaturePlan = "plan"
 const PlanMarker = "REGIA_PLAN_V1"
 
 type PlanSuggestion struct {

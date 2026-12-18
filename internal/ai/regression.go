@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Regressione per rischio (funzione «regressione», livello rapido, senza strumenti, facoltativa):
+// Regressione per rischio (funzione «regression», livello rapido, senza strumenti, facoltativa):
 // i candidati e il punteggio li calcola Regia (testmgmt.RegressionCandidates); il modello riceve
 // il ciclo, cosa è cambiato e i candidati con i motivi calcolati, come dato, e restituisce l'ordine
 // con una riga di spiegazione per caso. Non aggiunge casi: le chiavi che non conosce si scartano,
@@ -22,7 +22,7 @@ import (
 // proposte (test_regression_proposals con ai = true).
 
 // FeatureRegression è la funzione «Proponi la regressione».
-const FeatureRegression = "regressione"
+const FeatureRegression = "regression"
 
 // Marcatori (il fornitore finto li riconosce).
 const (
@@ -44,7 +44,7 @@ const regressionTask = RegressionTaskMarker + `. Fra <dati origine="ciclo"> c'è
 Ordina i candidati dal più importante da rieseguire al meno importante (il punteggio è un punto di partenza, non un vincolo) e spiega ciascuno in una riga breve, concreta, senza ripetere il titolo.
 
 Rispondi solo con un oggetto JSON, senza altro testo:
-{"ordine":[{"caso":"CHIAVE-1","motivo":"…"}]}`
+{"order":[{"case":"CHIAVE-1","reason":"…"}]}`
 
 // RegressionItem è un candidato da ordinare.
 type RegressionItem struct {
@@ -99,17 +99,17 @@ func (s *Service) Regression(ctx context.Context, tenantID string, actor engine.
 		return nil, err
 	}
 	var parsed struct {
-		Ordine []struct {
-			Caso   string `json:"caso"`
-			Motivo string `json:"motivo"`
-		} `json:"ordine"`
+		Order []struct {
+			Case   string `json:"case"`
+			Reason string `json:"reason"`
+		} `json:"order"`
 	}
 	if resp.Stop != StopRefusal {
 		_ = parseJSONObject(resp.Message.Text, &parsed)
 	}
 	out := &RegressionOrder{Why: map[string]string{}}
-	for _, o := range parsed.Ordine {
-		k := strings.ToUpper(strings.TrimSpace(o.Caso))
+	for _, o := range parsed.Order {
+		k := strings.ToUpper(strings.TrimSpace(o.Case))
 		if !known[k] {
 			continue
 		}
@@ -117,13 +117,13 @@ func (s *Service) Regression(ctx context.Context, tenantID string, actor engine.
 			continue
 		}
 		out.Keys = append(out.Keys, k)
-		out.Why[k] = clipRunes(strings.TrimSpace(masker.Unmask(o.Motivo)), regressionReasonRunes)
+		out.Why[k] = clipRunes(strings.TrimSpace(masker.Unmask(o.Reason)), regressionReasonRunes)
 	}
 	return out, nil
 }
 
 // RegressionDecided registra le decisioni della persona sulle proposte ordinate dall'AI nel
-// registro delle chiamate (funzione «regressione», fornitore «regia»). status: accepted,
+// registro delle chiamate (funzione «regression», fornitore «regia»). status: accepted,
 // discarded o failed; caseIDs nello stesso ordine.
 func (s *Service) RegressionDecided(ctx context.Context, tenantID string, actor engine.Actor, status, caseIDs []string) {
 	for i, st := range status {
@@ -134,7 +134,7 @@ func (s *Service) RegressionDecided(ctx context.Context, tenantID string, actor 
 		case "failed":
 			outcome = "error"
 		}
-		s.record(ctx, tenantID, callRecord{MemberID: actor.MemberID, Feature: FeatureRegression, Kind: "regia", Model: "proposta:regressione",
+		s.record(ctx, tenantID, callRecord{MemberID: actor.MemberID, Feature: FeatureRegression, Kind: "regia", Model: "proposal:regression",
 			Outcome: outcome, ElementIDs: []string{caseIDs[i]}})
 	}
 }

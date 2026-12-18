@@ -369,7 +369,7 @@ function Editor({
   const seq = fields(d);
   const count = seq.filter((k) => !!d.answers[k]).length;
   const status = useQuery({ queryKey: ["ai-status", tenant], queryFn: aiApi.status, staleTime: 0, retry: false });
-  const online = status.data?.enabled && status.data.features?.bozze && !status.isError;
+  const online = status.data?.enabled && status.data.features?.drafts && !status.isError;
   const blocked = status.data?.budget?.state === "blocked";
   const url = "/demand/guides/" + d.id;
   const save = useMutation({
@@ -412,7 +412,7 @@ function Editor({
     },
   });
   const billing =
-    status.data?.billing_paused?.bozze ||
+    status.data?.billing_paused?.drafts ||
     (suggest.error instanceof ApiError && suggest.error.code === "ai.provider_billing");
   const busy = save.isPending || suggest.isPending;
   const stale = !!((edit && edit.revision !== d.revision) || (review && review.revision !== d.revision));

@@ -86,8 +86,8 @@ test.describe("Analisi all'invio della richiesta", () => {
     await call(req, "PUT", "/api/v1/ai/settings", {
       enabled: true,
       submit_analysis: true,
-      fast: { provider_id: p.id, model: "finto-rapido" },
-      deep: { provider_id: p.id, model: "finto-approfondito" },
+      fast: { provider_id: p.id, model: "fake-fast" },
+      deep: { provider_id: p.id, model: "fake-deep" },
     });
     await req.dispose();
   });
@@ -120,7 +120,7 @@ test.describe("Analisi all'invio della richiesta", () => {
     await expect(risk).toContainText("Sicurezza informatica");
     await expect(box.getByText("Un'applicazione proposta all'invio da decidere")).toBeVisible();
     // L'applicazione proposta all'invio sta fra gli impatti proposti, segnata.
-    const item = panel.getByTestId("proposte-impatti").getByTestId("proposta-impatto");
+    const item = panel.getByTestId("impact-proposals").getByTestId("impact-proposal");
     await expect(item).toHaveCount(1);
     await expect(item).toContainText("Modulo pagamenti");
     await expect(item.getByTestId("origine-invio")).toHaveText("All'invio");
@@ -142,7 +142,7 @@ test.describe("Analisi all'invio della richiesta", () => {
     await page
       .getByLabel("Bisogno e obiettivo")
       .fill("Serve un piano di continuità operativa per il frontend area clienti.");
-    const box = page.getByTestId("assistente-creazione");
+    const box = page.getByTestId("assistant-create");
     await expect(box.getByTestId("dopo-il-salvataggio")).toBeVisible();
     await box.getByRole("button", { name: "Cerca duplicati e proponi i campi" }).click();
     const risk = box.getByTestId("categoria-rischio-proposta");

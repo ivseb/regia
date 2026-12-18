@@ -15,7 +15,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Story proposte dall'AI per un epic (funzione «story»). Le rotte stanno sotto
+// Story proposte dall'AI per un epic (funzione «stories»). Le rotte stanno sotto
 // /api/v1/work/elements/{ref}: con il modulo «work» spento rispondono «module.disabled» come le
 // altre. Serve il permesso di lavorare negli spazi dei team (quello con cui si creano le story,
 // work.CreateItem) e di leggere l'epic. La proposta la fa il livello AI; la creazione passa dal

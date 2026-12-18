@@ -44,13 +44,13 @@ func questionnaireRules(req ai.Request) Step {
 	var out []map[string]any
 	for _, m := range qQuestionRe.FindAllStringSubmatch(bl["questionario"], -1) {
 		key, typ, label, rest := m[1], m[2], m[3], m[4]
-		item := map[string]any{"domanda": key, "valore": nil, "fonti": []string{}, "confidenza": "bassa", "motivo": ""}
+		item := map[string]any{"question": key, "value": nil, "sources": []string{}, "confidence": "low", "reason": ""}
 		switch {
 		case strings.Contains(label, "inventa"):
-			item["valore"], item["fonti"], item["confidenza"], item["motivo"] = "valore-inventato", []string{"f99"}, "alta", "Fonte inventata."
+			item["value"], item["sources"], item["confidence"], item["reason"] = "valore-inventato", []string{"f99"}, "high", "Fonte inventata."
 		case answers[key].alias != "":
 			a := answers[key]
-			item["valore"], item["fonti"], item["confidenza"], item["motivo"] = a.value, []string{a.alias}, "alta", "Risposta confermata nella valutazione precedente."
+			item["value"], item["sources"], item["confidence"], item["reason"] = a.value, []string{a.alias}, "high", "Risposta confermata nella valutazione precedente."
 		case typ == "single" && facts[key].alias != "":
 			f := facts[key]
 			if om := qOptionsRe.FindStringSubmatch(rest); om != nil {
@@ -58,13 +58,13 @@ func questionnaireRules(req ai.Request) Step {
 					val, lbl, _ := strings.Cut(strings.TrimSpace(o), "=")
 					if strings.EqualFold(val, f.value.(string)) || strings.EqualFold(lbl, f.value.(string)) {
 						// Il modello esagera la confidenza: Regia la riporta a «media».
-						item["valore"], item["fonti"], item["confidenza"], item["motivo"] = val, []string{f.alias}, "alta", "Dal fatto del grafo."
+						item["value"], item["sources"], item["confidence"], item["reason"] = val, []string{f.alias}, "high", "Dal fatto del grafo."
 					}
 				}
 			}
 		}
 		out = append(out, item)
 	}
-	b, _ := json.Marshal(map[string]any{"risposte": out})
+	b, _ := json.Marshal(map[string]any{"answers": out})
 	return Step{Text: string(b)}
 }

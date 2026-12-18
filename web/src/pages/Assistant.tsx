@@ -334,7 +334,7 @@ export function AssistantPanel(props: PanelProps) {
       role="dialog"
       aria-modal="false"
       aria-labelledby="assistente-titolo"
-      data-testid="assistente"
+      data-testid="assistant"
       className="fixed inset-y-0 right-0 z-[60] flex w-full flex-col border-l-2 border-rule bg-bg shadow-[-6px_0_0_var(--m-platform)] md:w-[490px]"
     >
       <div className="flex items-center gap-2 border-b border-rule px-4 py-3">
@@ -487,7 +487,7 @@ function GeneralPanel({ onClose, me }: PanelProps) {
       aria-modal="false"
       aria-labelledby="assistente-titolo"
       className="fixed inset-y-0 right-0 z-[60] flex w-full flex-col border-l-2 border-rule bg-bg shadow-[-6px_0_0_var(--m-platform)] md:w-[460px]"
-      data-testid="assistente"
+      data-testid="assistant"
     >
       <div className="flex items-center gap-2 border-b border-rule px-4 py-3">
         <h2 id="assistente-titolo" className="m-0 flex-1 text-[18px] font-bold">
@@ -502,12 +502,12 @@ function GeneralPanel({ onClose, me }: PanelProps) {
           <summary className="cursor-pointer font-semibold text-accent">{t("ai.live.guide")}</summary>
           <p className="my-2">{t("ai.live.explain")}</p>
           <ul className="m-0 flex list-disc flex-col gap-2 pl-4 pb-2">
-            {status.data?.features?.riassunti && <li>{t("ai.live.cards")}</li>}
+            {status.data?.features?.summaries && <li>{t("ai.live.cards")}</li>}
             {(
               [
-                ["/requests", "ai.live.demand", status.data?.features?.impatti],
-                ["/projects", "ai.live.projects", status.data?.features?.piano],
-                ["/delivery/board", "ai.live.work", status.data?.features?.story],
+                ["/requests", "ai.live.demand", status.data?.features?.impacts],
+                ["/projects", "ai.live.projects", status.data?.features?.plan],
+                ["/delivery/board", "ai.live.work", status.data?.features?.stories],
                 ["/compliance", "ai.live.grc", status.data?.features?.grc],
                 ["/profile/wiki", "ai.live.wiki", status.data?.features?.wiki],
               ] as const

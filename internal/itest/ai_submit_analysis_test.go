@@ -164,7 +164,7 @@ func TestAIAnalisiInvio(t *testing.T) {
 	}
 	// Registro: le due chiamate, a nome di chi ha inviato.
 	if n := count(`select count(*) from ai_calls c join members m on m.tenant_id = c.tenant_id and m.id = c.member_id
-		where c.outcome = 'ok' and m.display_name = 'req' and $1 = any(c.element_ids) and c.feature in ('classificazione', 'impatti')`, rid); n != 2 {
+		where c.outcome = 'ok' and m.display_name = 'req' and $1 = any(c.element_ids) and c.feature in ('triage', 'impacts')`, rid); n != 2 {
 		t.Fatalf("registro delle chiamate: %d", n)
 	}
 
@@ -197,7 +197,7 @@ func TestAIAnalisiInvio(t *testing.T) {
 		t.Fatalf("campo dopo l'accettazione: %v", el["fields"])
 	}
 	man.do("POST", "/api/v1/demand/requests/"+key+"/ai-intake/risk", map[string]any{"accept": false}, http.StatusConflict)
-	if n := count(`select count(*) from ai_calls where feature = 'classificazione' and model = 'proposta:categoria_rischio' and outcome = 'accepted_by_user' and $1 = any(element_ids)`, rid); n != 1 {
+	if n := count(`select count(*) from ai_calls where feature = 'triage' and model = 'proposal:risk_category' and outcome = 'accepted_by_user' and $1 = any(element_ids)`, rid); n != 1 {
 		t.Fatalf("decisione nel registro: %d", n)
 	}
 	// Gli impatti si creano come le altre proposte.

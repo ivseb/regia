@@ -22,7 +22,7 @@ import (
 // sotto /api/v1/testing: con il modulo spento rispondono «module.disabled». Il calcolo mette
 // insieme tre moduli con i permessi della persona: cosa è cambiato (DevSecOps: commit e file
 // nella finestra della versione), chi dipende dall'applicazione (architettura) e i casi
-// (gestione dei test). L'AI, se la funzione «regressione» è pronta, ordina e spiega.
+// (gestione dei test). L'AI, se la funzione «regression» è pronta, ordina e spiega.
 
 // Profondità delle dipendenti nel grafo.
 const regressionDepth = 3

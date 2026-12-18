@@ -9,7 +9,7 @@ test("PDF misto, consenso separato, correzione e pulizia", async ({ page }) => {
   const calls: string[] = [];
   let generation = false;
   await page.route("**/api/v1/ai/status", (r) =>
-    r.fulfill({ json: { ocr: true, enabled: true, features: { bozze: true, impatti: true } } }),
+    r.fulfill({ json: { ocr: true, enabled: true, features: { drafts: true, impacts: true } } }),
   );
   await page.route("**/api/v1/ai/brief", (r) => {
     generation = true;

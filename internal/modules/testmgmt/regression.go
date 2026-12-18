@@ -22,7 +22,7 @@ import (
 //   - bugs: il caso verifica bug aperti;
 //   - dependent: il caso è di un'applicazione che dipende da quella del ciclo (grafo);
 //   - application: il caso è dell'applicazione del ciclo (pesa poco e da solo non basta).
-// L'AI (funzione «regressione», facoltativa) ordina e spiega; le proposte si conservano in
+// L'AI (funzione «regression», facoltativa) ordina e spiega; le proposte si conservano in
 // test_regression_proposals e la persona sceglie quali aggiungere al ciclo.
 
 // Pesi dei segnali.

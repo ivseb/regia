@@ -78,14 +78,14 @@ func TestAICasiDiTest(t *testing.T) {
 
 	const base = "/api/v1/testing/ai/proposals"
 	// AI spenta: niente funzione, la richiesta non parte.
-	if st := e.qa.do("GET", "/api/v1/ai/status", nil, http.StatusOK); cObj(st["features"])["casi_test"] == true {
+	if st := e.qa.do("GET", "/api/v1/ai/status", nil, http.StatusOK); cObj(st["features"])["test_cases"] == true {
 		t.Fatalf("casi_test con l'AI spenta: %v", st)
 	}
 	e.qa.do("POST", base, map[string]any{"element": sKey}, http.StatusConflict)
 
 	fake := e.admin.do("POST", "/api/v1/ai/providers", map[string]any{"kind": "fake", "name": "Finto"}, http.StatusCreated)
 	e.admin.do("PUT", "/api/v1/ai/settings", map[string]any{"enabled": true, "deep": map[string]any{"provider_id": fake["id"], "model": fakeai.ModelDeep}}, http.StatusOK)
-	if st := e.qa.do("GET", "/api/v1/ai/status", nil, http.StatusOK); cObj(st["features"])["casi_test"] != true {
+	if st := e.qa.do("GET", "/api/v1/ai/status", nil, http.StatusOK); cObj(st["features"])["test_cases"] != true {
 		t.Fatalf("casi_test non pronta: %v", st["features"])
 	}
 
@@ -114,7 +114,7 @@ func TestAICasiDiTest(t *testing.T) {
 		!strings.Contains(last.Messages[0].Text, `<dati origine="casi_esistenti">`) || !strings.Contains(last.Messages[0].Text, "Bonifico con importo valido") {
 		t.Fatalf("messaggio al modello: %.300s | %.600s", last.System, last.Messages[0].Text)
 	}
-	if n := count(`select count(*) from ai_calls where feature = 'casi_test' and outcome = 'ok' and tier = 'approfondito' and $1 = any(element_ids)`, sID); n != 1 {
+	if n := count(`select count(*) from ai_calls where feature = 'test_cases' and outcome = 'ok' and tier = 'deep' and $1 = any(element_ids)`, sID); n != 1 {
 		t.Fatalf("registro della proposta: %d", n)
 	}
 	// Riaprendo la scheda le proposte ci sono ancora; le vede solo chi le ha chieste.
@@ -157,7 +157,7 @@ func TestAICasiDiTest(t *testing.T) {
 	if n := count(`select count(*) from test_case_ai_proposals where status = 'edited' and case_id is not null`); n != 1 {
 		t.Fatalf("modificate: %d", n)
 	}
-	if n := count(`select count(*) from ai_calls where feature = 'casi_test' and provider = 'regia' and outcome in ('accepted_by_user','rejected_by_user')`); n != 3 {
+	if n := count(`select count(*) from ai_calls where feature = 'test_cases' and provider = 'regia' and outcome in ('accepted_by_user','rejected_by_user')`); n != 3 {
 		t.Fatalf("decisioni nel registro: %d", n)
 	}
 
@@ -176,7 +176,7 @@ func TestAICasiDiTest(t *testing.T) {
 	y := e.admin.do("GET", "/api/v1/ai/yield", nil, http.StatusOK)
 	var ct map[string]any
 	for _, row := range cList(y["features"]) {
-		if m := cObj(row); m["feature"] == "casi_test" {
+		if m := cObj(row); m["feature"] == "test_cases" {
 			ct = m
 		}
 	}

@@ -1,36 +1,36 @@
-// Questionari precompilati dall'AI (funzione «questionari»).
+// Questionari precompilati dall'AI (funzione «questionnaires»).
 // Le chiavi iniziano con «ai.»: vedi docs/sviluppo/testi-e-lingue.md.
 import type { Source } from "../types";
 
 export default {
-  "ai.feature.questionari": "Questionari precompilati",
-  "ai.feature.questionari.d":
+  "ai.feature.questionnaires": "Questionari precompilati",
+  "ai.feature.questionnaires.d":
     "Risposte proposte per le domande di una sezione, ognuna con la sua fonte: valutazioni concluse, fatti del grafo, pagine Knowledge, allegati.",
-  "ai.questionari.propose": "Proponi le risposte",
-  "ai.questionari.proposeHelp":
+  "ai.questionnaires.propose": "Proponi le risposte",
+  "ai.questionnaires.proposeHelp":
     "L'AI legge le valutazioni concluse della stessa applicazione (e di quelle simili), i fatti del grafo, le pagine collegate e gli allegati, e propone una risposta per le domande ancora vuote. Niente si salva finché non lo accetti.",
-  "ai.questionari.working": "Sto leggendo le fonti e preparando le proposte…",
-  "ai.questionari.result": "{proposed} proposte con fonte, {none} da compilare a mano.",
-  "ai.questionari.remaining": "Restano {n} domande: chiedi di nuovo per proporle.",
-  "ai.questionari.acceptSection": "Accetta le proposte della sezione ({n})",
-  "ai.questionari.confirmTitle":
+  "ai.questionnaires.working": "Sto leggendo le fonti e preparando le proposte…",
+  "ai.questionnaires.result": "{proposed} proposte con fonte, {none} da compilare a mano.",
+  "ai.questionnaires.remaining": "Restano {n} domande: chiedi di nuovo per proporle.",
+  "ai.questionnaires.acceptSection": "Accetta le proposte della sezione ({n})",
+  "ai.questionnaires.confirmTitle":
     "Queste domande cambiano il punteggio o generano prescrizioni e requisiti. Rileggile prima di accettarle tutte:",
-  "ai.questionari.confirmAll": "Accetta tutte",
-  "ai.questionari.cancel": "Annulla",
-  "ai.questionari.boxLabel": "Proposta dell'AI",
-  "ai.questionari.accept": "Accetta",
-  "ai.questionari.edit": "Modifica",
-  "ai.questionari.acceptEdited": "Accetta con la modifica",
-  "ai.questionari.discard": "Scarta",
-  "ai.questionari.none": "Nessuna fonte: da compilare a mano.",
-  "ai.questionari.confidence.high": "confidenza alta",
-  "ai.questionari.confidence.medium": "confidenza media",
-  "ai.questionari.confidence.low": "confidenza bassa",
-  "ai.questionari.sources": "Fonti:",
-  "ai.questionari.source.answer": "risposta confermata in {key}",
-  "ai.questionari.source.similar": "risposta di {app} (applicazione simile) in {key}",
-  "ai.questionari.source.page": "pagina {key} «{title}»",
-  "ai.questionari.source.fact": "{key}: {detail}",
-  "ai.questionari.source.attachment": "allegato «{name}» di {key}",
-  "ai.questionari.careful": "Guardala con attenzione prima di accettarla.",
+  "ai.questionnaires.confirmAll": "Accetta tutte",
+  "ai.questionnaires.cancel": "Annulla",
+  "ai.questionnaires.boxLabel": "Proposta dell'AI",
+  "ai.questionnaires.accept": "Accetta",
+  "ai.questionnaires.edit": "Modifica",
+  "ai.questionnaires.acceptEdited": "Accetta con la modifica",
+  "ai.questionnaires.discard": "Scarta",
+  "ai.questionnaires.none": "Nessuna fonte: da compilare a mano.",
+  "ai.questionnaires.confidence.high": "confidenza alta",
+  "ai.questionnaires.confidence.medium": "confidenza media",
+  "ai.questionnaires.confidence.low": "confidenza bassa",
+  "ai.questionnaires.sources": "Fonti:",
+  "ai.questionnaires.source.answer": "risposta confermata in {key}",
+  "ai.questionnaires.source.similar": "risposta di {app} (applicazione simile) in {key}",
+  "ai.questionnaires.source.page": "pagina {key} «{title}»",
+  "ai.questionnaires.source.fact": "{key}: {detail}",
+  "ai.questionnaires.source.attachment": "allegato «{name}» di {key}",
+  "ai.questionnaires.careful": "Guardala con attenzione prima di accettarla.",
 } satisfies Source;

@@ -3,7 +3,7 @@
 // finti connettori di internal/devtools: in produzione il tipo «fake» non esiste.
 //
 // Due modi d'uso:
-//   - un modello qualunque (es. «finto-approfondito») ha un comportamento a regole, utile agli
+//   - un modello qualunque (es. «fake-deep») ha un comportamento a regole, utile agli
 //     e2e: «commenta DEM-1: testo» propone un commento, una chiave nella domanda la legge,
 //     altrimenti cerca le parole della domanda; dopo i risultati degli strumenti risponde
 //     elencando gli elementi trovati con chiave e titolo;
@@ -31,8 +31,8 @@ const Kind = "fake"
 
 // Modelli proposti per i livelli.
 const (
-	ModelFast = "finto-rapido"
-	ModelDeep = "finto-approfondito"
+	ModelFast = "fake-fast"
+	ModelDeep = "fake-deep"
 )
 
 // Register descrive il tipo di fornitore. External: si comporta come un servizio esterno
@@ -91,7 +91,7 @@ func New(ai.ProviderConfig) (ai.Provider, error) { return provider{}, nil }
 
 // ModelNoTools è un modello finto che il «servizio» dichiara senza strumenti, come fa Ollama:
 // la prova di connessione lo segna fra quelli che fanno solo riassunti e bozze.
-const ModelNoTools = "finto-senza-strumenti"
+const ModelNoTools = "fake-no-tools"
 
 func (provider) Models(context.Context) ([]ai.ModelInfo, error) {
 	no := false
@@ -249,10 +249,10 @@ func graphRules(req ai.Request) Step {
 			}
 			keep = append(keep, c)
 		}
-		return Step{Text: "QUERY: " + strings.Join(keep, " ") + "\nSPIEGAZIONE: Ho tolto «" + m[2] + "», che il catalogo non conosce."}
+		return Step{Text: "QUERY: " + strings.Join(keep, " ") + "\nEXPLANATION: Ho tolto «" + m[2] + "», che il catalogo non conosce."}
 	}
 	if m := graphQuoteRe.FindStringSubmatch(last); m != nil {
-		return Step{Text: "QUERY: " + m[1] + "\nSPIEGAZIONE: Ho usato la query che hai scritto."}
+		return Step{Text: "QUERY: " + m[1] + "\nEXPLANATION: Ho usato la query che hai scritto."}
 	}
 	var clauses []string
 	for _, w := range strings.Fields(strings.ToLower(last)) {
@@ -267,7 +267,7 @@ func graphRules(req ai.Request) Step {
 	if len(clauses) == 0 {
 		clauses = []string{strings.Trim(last, "?")}
 	}
-	return Step{Text: "QUERY: " + strings.Join(clauses, " ") + "\nSPIEGAZIONE: Ho cercato gli elementi che la domanda nomina."}
+	return Step{Text: "QUERY: " + strings.Join(clauses, " ") + "\nEXPLANATION: Ho cercato gli elementi che la domanda nomina."}
 }
 
 // Marcatori dei compiti dell'assistente nella scheda (internal/ai/card.go).
@@ -323,17 +323,17 @@ func cardRules(req ai.Request) Step {
 	case strings.Contains(req.System, CardGapsMarker):
 		var items []map[string]string
 		for _, m := range commentQRe.FindAllStringSubmatch(el, -1) {
-			items = append(items, map[string]string{"tipo": "domanda", "testo": "Nessuno ha risposto alla domanda di " + strings.TrimSpace(m[2]) + ".", "commento": m[1]})
+			items = append(items, map[string]string{"kind": "question", "text": "Nessuno ha risposto alla domanda di " + strings.TrimSpace(m[2]) + ".", "comment": m[1]})
 		}
 		if strings.Contains(el, "inventa") {
-			items = append(items, map[string]string{"tipo": "relazione", "testo": "Manca il collegamento a un elemento inventato.", "elemento": "ZZZ-999"})
+			items = append(items, map[string]string{"kind": "relation", "text": "Manca il collegamento a un elemento inventato.", "element": "ZZZ-999"})
 		}
-		b, _ := json.Marshal(map[string]any{"mancanze": items})
+		b, _ := json.Marshal(map[string]any{"gaps": items})
 		return Step{Text: string(b)}
 	case strings.Contains(req.System, CardTriageMarker):
 		nuovo := strings.ToLower(bl["nuovo elemento"])
 		words := fwordRe.FindAllString(nuovo, -1)
-		out := map[string]any{"duplicati": []any{}, "campi": []any{}, "collegamenti": []any{}}
+		out := map[string]any{"duplicates": []any{}, "fields": []any{}, "links": []any{}}
 		var dups, fields, links []any
 		for _, m := range itemRe.FindAllStringSubmatch(bl["simili"], -1) {
 			common := 0
@@ -343,7 +343,7 @@ func cardRules(req ai.Request) Step {
 				}
 			}
 			if common >= 2 {
-				dups = append(dups, map[string]string{"elemento": m[1], "motivo": "Stesse parole nel titolo."})
+				dups = append(dups, map[string]string{"element": m[1], "reason": "Stesse parole nel titolo."})
 			}
 		}
 		for _, m := range fieldLnRe.FindAllStringSubmatch(bl["campi"], -1) {
@@ -356,24 +356,24 @@ func cardRules(req ai.Request) Step {
 					name = strings.TrimSpace(name[i+len("· "):])
 				}
 				if o != "" && (slices.Contains(words, name) || (strings.Contains(name, " ") && strings.Contains(nuovo, name))) {
-					fields = append(fields, map[string]string{"campo": m[1], "valore": o, "motivo": "Il testo dice «" + name + "»."})
+					fields = append(fields, map[string]string{"field": m[1], "value": o, "reason": "Il testo dice «" + name + "»."})
 					break
 				}
 			}
 		}
 		for _, m := range itemRe.FindAllStringSubmatch(bl["collegamenti possibili"], -1) {
 			if t := strings.ToLower(strings.TrimSpace(m[3])); t != "" && strings.Contains(nuovo, t) {
-				links = append(links, map[string]string{"elemento": m[1], "motivo": "Il testo la nomina."})
+				links = append(links, map[string]string{"element": m[1], "reason": "Il testo la nomina."})
 			}
 		}
 		if dups != nil {
-			out["duplicati"] = dups
+			out["duplicates"] = dups
 		}
 		if fields != nil {
-			out["campi"] = fields
+			out["fields"] = fields
 		}
 		if links != nil {
-			out["collegamenti"] = links
+			out["links"] = links
 		}
 		b, _ := json.Marshal(out)
 		return Step{Text: string(b)}
@@ -442,8 +442,8 @@ func wikiRules(req ai.Request) Step {
 			key, typ, state, title := m[1], strings.TrimSpace(m[2]), strings.TrimSpace(m[3]), strings.TrimSpace(m[4])
 			prio = append(prio, fmt.Sprintf("- %s — %s (%s)", key, title, state))
 			if strings.Contains(strings.ToLower(typ), "progetto") || strings.Contains(strings.ToLower(typ), "project") {
-				calls = append(calls, Call{Name: "wiki_scrivi", Input: map[string]any{"pagina": title,
-					"testo": fmt.Sprintf("Progetto %s, fase %s.\n\nDa seguire: avanzamento e decisioni.", key, state), "nota": "progetto " + key}})
+				calls = append(calls, Call{Name: "wiki_write", Input: map[string]any{"page": title,
+					"text": fmt.Sprintf("Progetto %s, fase %s.\n\nDa seguire: avanzamento e decisioni.", key, state), "note": "progetto " + key}})
 			}
 		}
 	}
@@ -454,12 +454,12 @@ func wikiRules(req ai.Request) Step {
 		}
 	}
 	if len(prio) > 0 {
-		calls = append([]Call{{Name: "wiki_scrivi", Input: map[string]any{"pagina": "Le mie priorità",
-			"testo": "Elementi da seguire:\n\n" + strings.Join(prio, "\n"), "nota": "priorità dalle fonti"}}}, calls...)
+		calls = append([]Call{{Name: "wiki_write", Input: map[string]any{"page": "Le mie priorità",
+			"text": "Elementi da seguire:\n\n" + strings.Join(prio, "\n"), "note": "priorità dalle fonti"}}}, calls...)
 	}
 	if len(decisions) > 0 {
-		calls = append(calls, Call{Name: "wiki_scrivi", Input: map[string]any{"pagina": "Registro delle decisioni",
-			"testo": strings.Join(decisions, "\n"), "nota": "decisioni dalle conversazioni"}})
+		calls = append(calls, Call{Name: "wiki_write", Input: map[string]any{"page": "Registro delle decisioni",
+			"text": strings.Join(decisions, "\n"), "note": "decisioni dalle conversazioni"}})
 	}
 	if len(calls) == 0 {
 		return Step{Text: "Niente da aggiornare."}
@@ -549,11 +549,11 @@ func rules(req ai.Request) Step {
 		return Step{Text: "Bozza (senza strumenti): " + q}
 	}
 	if m := commentRe.FindStringSubmatch(q); m != nil {
-		return Step{Calls: []Call{{Name: "commenta", Input: map[string]any{"elemento": m[1], "testo": strings.TrimSpace(m[2])}}}}
+		return Step{Calls: []Call{{Name: "comment", Input: map[string]any{"element": m[1], "text": strings.TrimSpace(m[2])}}}}
 	}
 	if k := keyRe.FindString(q); k != "" {
-		return Step{Calls: []Call{{Name: "leggi", Input: map[string]any{"elemento": k}}}}
+		return Step{Calls: []Call{{Name: "read", Input: map[string]any{"element": k}}}}
 	}
 	words := strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(q, "cerca "), "Cerca "))
-	return Step{Calls: []Call{{Name: "cerca", Input: map[string]any{"testo": words}}}}
+	return Step{Calls: []Call{{Name: "search", Input: map[string]any{"text": words}}}}
 }

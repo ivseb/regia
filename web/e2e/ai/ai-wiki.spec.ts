@@ -56,7 +56,7 @@ async function setAI(req: APIRequestContext, on: boolean) {
   });
   await call(req, "PUT", "/api/v1/ai/settings", {
     enabled: true,
-    deep: { provider_id: p.id, model: "finto-approfondito" },
+    deep: { provider_id: p.id, model: "fake-deep" },
   });
 }
 
@@ -149,7 +149,7 @@ test.describe("AI, ondata 4: wiki personale", () => {
     // La risposta dell'assistente si aggiunge alla wiki.
     await page.goto("/profile/wiki");
     await page.getByTestId("apri-assistente").click();
-    const panel = page.getByTestId("assistente");
+    const panel = page.getByTestId("assistant");
     await panel.getByLabel("La tua domanda").fill(`cerca Firma digitale`);
     await panel.getByRole("button", { name: "Chiedi", exact: true }).click();
     const answer = panel.getByTestId("risposta").last();
@@ -204,7 +204,7 @@ test.describe("AI, ondata 4: wiki personale", () => {
     await page.getByRole("button", { name: "Nuovo elemento" }).click();
     await page.getByRole("radio", { name: "Task" }).click();
     await page.getByLabel("Titolo").fill(`Rinnovare ${word} portale`);
-    const box = page.getByTestId("assistente-creazione");
+    const box = page.getByTestId("assistant-create");
     await box.getByRole("button", { name: "Cerca duplicati e proponi i campi" }).click();
     await expect(
       box.getByRole("list", { name: "Forse esiste già" }).getByRole("link", { name: old.key }),

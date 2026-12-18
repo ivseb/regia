@@ -3,8 +3,8 @@ import type { Translation } from "../types";
 import type it from "../it/ai-tab";
 
 export default {
-  "ai.feature.mancanze": "What is missing to decide",
-  "ai.feature.mancanze.d":
+  "ai.feature.gaps": "What is missing to decide",
+  "ai.feature.gaps.d":
     "Empty or inconsistent fields, expected links and open questions in comments, on an item's page.",
 
   "ai.card.title": "Assistant",
@@ -14,9 +14,9 @@ export default {
   "ai.card.gaps": "What is missing to decide",
   "ai.card.draft": "Write a draft",
   "ai.card.draftKind": "Draft of",
-  "ai.card.kindDraft.commento": "Comment",
-  "ai.card.kindDraft.risposta": "Reply to the requester",
-  "ai.card.kindDraft.descrizione": "Description",
+  "ai.card.kindDraft.comment": "Comment",
+  "ai.card.kindDraft.reply": "Reply to the requester",
+  "ai.card.kindDraft.description": "Description",
   "ai.card.hint": "Instructions (optional)",
   "ai.card.hintPh": "For example: ask for the expected budget",
   "ai.card.write": "Write the draft",
@@ -25,11 +25,11 @@ export default {
   "ai.card.gapsTitle": "What is missing to decide",
   "ai.card.gaps.none": "Nothing obvious is missing: required fields are there and there are no open questions.",
   "ai.card.gaps.list": "Things that are missing or don't add up",
-  "ai.card.kind.campo": "Field",
-  "ai.card.kind.descrizione": "Description",
-  "ai.card.kind.relazione": "Link",
-  "ai.card.kind.domanda": "Open question",
-  "ai.card.kind.incoerenza": "To check",
+  "ai.card.kind.field": "Field",
+  "ai.card.kind.description": "Description",
+  "ai.card.kind.relation": "Link",
+  "ai.card.kind.question": "Open question",
+  "ai.card.kind.inconsistency": "To check",
   "ai.card.gap.toComment": "Go to {who}'s comment",
   "ai.card.gap.toDescription": "Go to the description",
   "ai.card.gap.toField": "Go to “{name}”",
@@ -38,15 +38,15 @@ export default {
     one: "One entry mentioned a field, comment or item that does not exist: it was left without a link.",
     other: "{count} entries mentioned fields, comments or items that do not exist: they were left without a link.",
   },
-  "ai.card.draftLabel.commento": "Draft comment",
-  "ai.card.draftLabel.risposta": "Draft reply to the requester",
-  "ai.card.draftLabel.descrizione": "Draft of the new description",
+  "ai.card.draftLabel.comment": "Draft comment",
+  "ai.card.draftLabel.reply": "Draft reply to the requester",
+  "ai.card.draftLabel.description": "Draft of the new description",
   "ai.card.draftReview":
     "Review and change it as you like: it is added only when you press the button, with your permissions.",
-  "ai.card.insert.commento": "Post as a comment",
-  "ai.card.insert.descrizione": "Replace the description",
-  "ai.card.inserted.commento": "Comment posted.",
-  "ai.card.inserted.descrizione": "Description updated.",
+  "ai.card.insert.comment": "Post as a comment",
+  "ai.card.insert.description": "Replace the description",
+  "ai.card.inserted.comment": "Comment posted.",
+  "ai.card.inserted.description": "Description updated.",
   "ai.card.discard": "Discard",
 
   "ai.triage.title": "Assistant",

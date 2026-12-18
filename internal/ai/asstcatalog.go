@@ -22,7 +22,7 @@ var categoryNames = []struct{ Key, Name string }{
 	{"cancelled", "annullate"},
 }
 
-// maxCatalogTypes: oltre, il catalogo si tronca (la query resta possibile con «cerca»).
+// maxCatalogTypes: oltre, il catalogo si tronca (la query resta possibile con «search»).
 const maxCatalogTypes = 80
 
 func assistantCatalog(ctx context.Context, tx pgx.Tx) (string, error) {

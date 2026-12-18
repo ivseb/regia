@@ -107,7 +107,7 @@ export type Coverage = {
   can: Can;
 };
 
-// Casi di test proposti dall'AI per una story (funzione «casi_test»).
+// Casi di test proposti dall'AI per una story (funzione «test_cases»).
 export type AICaseProposal = {
   id: string;
   title: string;
@@ -128,7 +128,7 @@ export type AICaseProposals = {
   skipped?: number;
   proposals: AICaseProposal[];
 };
-// Regressione per rischio di un ciclo (funzione «regressione», AI facoltativa).
+// Regressione per rischio di un ciclo (funzione «regression», AI facoltativa).
 export type RiskReason = {
   kind: "changed" | "files" | "failed" | "bugs" | "dependent" | "application";
   points: number;

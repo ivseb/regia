@@ -172,7 +172,7 @@ func TestGestioneTestRegressione(t *testing.T) {
 	// i casi già nel ciclo non si ripropongono; le proposte aperte si superano.
 	fake := admin.do("POST", "/api/v1/ai/providers", map[string]any{"kind": "fake", "name": "Finto"}, http.StatusCreated)
 	admin.do("PUT", "/api/v1/ai/settings", map[string]any{"enabled": true, "fast": map[string]any{"provider_id": fake["id"], "model": fakeai.ModelFast}}, http.StatusOK)
-	if st := qa.do("GET", "/api/v1/ai/status", nil, http.StatusOK); cObj(st["features"])["regressione"] != true {
+	if st := qa.do("GET", "/api/v1/ai/status", nil, http.StatusOK); cObj(st["features"])["regression"] != true {
 		t.Fatalf("regressione non pronta: %v", st["features"])
 	}
 	r = qa.do("POST", reg, nil, http.StatusOK)
@@ -195,7 +195,7 @@ func TestGestioneTestRegressione(t *testing.T) {
 	if strings.Contains(last.System, "Storico paginato") || !strings.Contains(last.Messages[0].Text, `<dati origine="candidati">`) || !strings.Contains(last.Messages[0].Text, cStorico) {
 		t.Fatalf("messaggio al modello: %.300s | %.600s", last.System, last.Messages[0].Text)
 	}
-	if n := count(`select count(*) from ai_calls where feature = 'regressione' and outcome = 'ok' and tier = 'rapido'`); n != 1 {
+	if n := count(`select count(*) from ai_calls where feature = 'regression' and outcome = 'ok' and tier = 'fast'`); n != 1 {
 		t.Fatalf("registro della chiamata: %d", n)
 	}
 	dec = qa.do("POST", reg+"/decide", map[string]any{"accept": []string{top["id"].(string)}, "discard": []string{cObj(props[1])["id"].(string)}}, http.StatusOK)
@@ -207,14 +207,14 @@ func TestGestioneTestRegressione(t *testing.T) {
 	y := admin.do("GET", "/api/v1/ai/yield", nil, http.StatusOK)
 	var rg map[string]any
 	for _, row := range cList(y["features"]) {
-		if m := cObj(row); m["feature"] == "regressione" {
+		if m := cObj(row); m["feature"] == "regression" {
 			rg = m
 		}
 	}
 	if rg == nil || rg["created"] != float64(3) || rg["accepted"] != float64(1) || rg["discarded"] != float64(1) || rg["pending"] != float64(1) || rg["edited"] != nil {
 		t.Fatalf("resa della regressione: %v", rg)
 	}
-	if n := count(`select count(*) from ai_calls where feature = 'regressione' and provider = 'regia'`); n != 2 {
+	if n := count(`select count(*) from ai_calls where feature = 'regression' and provider = 'regia'`); n != 2 {
 		t.Fatalf("decisioni nel registro: %d", n)
 	}
 

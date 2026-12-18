@@ -38,20 +38,20 @@ async function enableFake(req: APIRequestContext, extra: Record<string, unknown>
   const p = await call<{ id: string }>(req, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Finto e2e" });
   await call(req, "PUT", "/api/v1/ai/settings", {
     enabled: true,
-    deep: { provider_id: p.id, model: "finto-approfondito" },
+    deep: { provider_id: p.id, model: "fake-deep" },
     ...extra,
   });
 }
 
 async function openGraph(page: Page) {
   await page.getByTestId("apri-assistente").click();
-  const panel = page.getByTestId("assistente");
+  const panel = page.getByTestId("assistant");
   await panel.getByRole("radio", { name: "Domanda sui collegamenti" }).click();
   return panel;
 }
 
 async function askGraph(page: Page, question: string) {
-  const panel = page.getByTestId("assistente");
+  const panel = page.getByTestId("assistant");
   await panel.getByLabel("La tua domanda sul grafo").fill(question);
   await panel.getByRole("button", { name: "Chiedi", exact: true }).click();
   return panel.getByTestId("risposta-grafo").last();
@@ -112,9 +112,9 @@ test.describe("AI, ondata 2: domande sul grafo, streaming, MCP", () => {
     const answer = await askGraph(page, "Quali applicazioni critiche abbiamo?");
     await expect(answer.getByTestId("query-grafo")).toHaveValue("tipo: application");
     await expect(answer.getByRole("note")).toContainText("La prima query");
-    // Due chiamate per la funzione «domande_grafo» nel consumo.
+    // Due chiamate per la funzione «graph_questions» nel consumo.
     const usage = await call<{ by_feature: { key: string; calls: number }[] }>(page.request, "GET", "/api/v1/ai/usage");
-    expect(usage.by_feature.find((f) => f.key === "domande_grafo")?.calls).toBeGreaterThanOrEqual(2);
+    expect(usage.by_feature.find((f) => f.key === "graph_questions")?.calls).toBeGreaterThanOrEqual(2);
   });
 
   test("la risposta dell'assistente arriva in streaming", async ({ page }) => {
@@ -128,7 +128,7 @@ test.describe("AI, ondata 2: domande sul grafo, streaming, MCP", () => {
     await page.goto("/todo");
     await mostraTutteDaFare(page);
     await page.getByTestId("apri-assistente").click();
-    const panel = page.getByTestId("assistente");
+    const panel = page.getByTestId("assistant");
     const streamed = page.waitForRequest(
       (r) => r.url().endsWith("/api/v1/ai/ask") && (r.headers()["accept"] ?? "").includes("text/event-stream"),
     );
@@ -164,9 +164,9 @@ test.describe("AI, ondata 2: domande sul grafo, streaming, MCP", () => {
 
     const tools = await (await mcp(list)).json();
     const names = (tools.result.tools as { name: string }[]).map((t) => t.name);
-    expect(names).toEqual(expect.arrayContaining(["cerca", "leggi", "commenta", "conferma", "rifiuta"]));
+    expect(names).toEqual(expect.arrayContaining(["search", "read", "comment", "confirm", "reject"]));
     const res = await (
-      await mcp({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "cerca", arguments: { testo: title } } })
+      await mcp({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "search", arguments: { text: title } } })
     ).json();
     expect(JSON.stringify(res.result.content)).toContain(el.key);
     const usage = await call<{ by_feature: { key: string }[]; recent: { feature: string; provider: string }[] }>(

@@ -21,8 +21,8 @@ import (
 // l'organizzazione ha acceso l'analisi all'invio (ai_settings.submit_analysis), Regia chiede in
 // background, dopo il salvataggio:
 //   - la categoria di rischio fra i valori del campo a elenco «categoria_rischio» della richiesta,
-//     configurato dall'organizzazione (funzione «classificazione»): mai un valore fuori elenco;
-//   - le applicazioni probabilmente impattate, con la funzione «impatti» (architettura accesa).
+//     configurato dall'organizzazione (funzione «triage»): mai un valore fuori elenco;
+//   - le applicazioni probabilmente impattate, con la funzione «impacts» (architettura accesa).
 //
 // Sono proposte: la categoria si accetta o si scarta nella scheda Analisi, le applicazioni stanno
 // fra gli impatti proposti (at_submit). Le decide chi può fare l'analisi della richiesta, mai il
@@ -62,8 +62,8 @@ Regole:
 const riskTask = RiskTaskMarker + `. Fra <dati origine="richiesta"> c'è la richiesta; fra <dati origine="categorie"> le categorie di rischio dell'organizzazione, una per riga. Scegli la categoria che descrive meglio il rischio principale della richiesta, solo se il testo lo fa capire con buona sicurezza.
 
 Rispondi solo con un oggetto JSON, senza altro testo:
-{"categoria":"nome esatto della categoria","motivo":"una o due frasi"}
-Se nessuna categoria è adatta: {"categoria":"","motivo":""}`
+{"category":"nome esatto della categoria","reason":"una o due frasi"}
+Se nessuna categoria è adatta: {"category":"","reason":""}`
 
 // IntakeRisk è la categoria di rischio proposta all'invio.
 type IntakeRisk struct {
@@ -264,8 +264,8 @@ func (s *Service) proposeRisk(ctx context.Context, in SubmitInput, reader engine
 		return intakeCode(err)
 	}
 	var parsed struct {
-		Category string `json:"categoria"`
-		Reason   string `json:"motivo"`
+		Category string `json:"category"`
+		Reason   string `json:"reason"`
 	}
 	if resp.Stop == StopRefusal || parseJSONObject(masker.Unmask(resp.Message.Text), &parsed) != nil {
 		return IntakeOK
@@ -437,7 +437,7 @@ func (s *Service) DecideIntakeRisk(ctx context.Context, tenantID string, actor e
 	if accept {
 		outcome = "accepted_by_user"
 	}
-	s.record(ctx, tenantID, callRecord{MemberID: actor.MemberID, Feature: FeatureTriage, Kind: "regia", Model: "proposta:categoria_rischio",
+	s.record(ctx, tenantID, callRecord{MemberID: actor.MemberID, Feature: FeatureTriage, Kind: "regia", Model: "proposal:risk_category",
 		Outcome: outcome, ElementIDs: []string{reqID}})
 	var out *Intake
 	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {

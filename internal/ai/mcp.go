@@ -17,7 +17,7 @@ import (
 // internal/ai/mcpserver. Il modello è quello della persona (Claude Desktop, Claude Code, un
 // IDE): Regia non chiama nessun fornitore, espone gli strumenti con i permessi della persona e
 // registra ogni chiamata in ai_calls con funzione «mcp» e fornitore «client», senza token né
-// costo. Le scritture restano proposte, che la persona conferma con lo strumento «conferma».
+// costo. Le scritture restano proposte, che la persona conferma con lo strumento «confirm».
 
 // FeatureMCP è la funzione del registro per le chiamate dei client MCP.
 const FeatureMCP = "mcp"
@@ -47,12 +47,12 @@ type MCPCall struct {
 // RecordMCP scrive la chiamata in ai_calls: l'impronta è quella dell'input, mai il contenuto.
 func (s *Service) RecordMCP(ctx context.Context, c MCPCall) {
 	h := sha256.Sum256(append([]byte(c.Tool+"\x00"), c.Input...))
-	s.record(ctx, c.TenantID, callRecord{MemberID: c.MemberID, Feature: FeatureMCP, Kind: KindClient, Model: "strumento:" + c.Tool,
+	s.record(ctx, c.TenantID, callRecord{MemberID: c.MemberID, Feature: FeatureMCP, Kind: KindClient, Model: "tool:" + c.Tool,
 		Outcome: c.Outcome, ErrorCode: c.ErrorCode, PromptHash: h[:], ElementIDs: c.ElementIDs, Duration: c.Duration})
 }
 
 // ProposeMCP salva una proposta di scrittura preparata da un client MCP (senza conversazione):
-// la persona la conferma o la rifiuta con gli strumenti «conferma» e «rifiuta», o la lascia
+// la persona la conferma o la rifiuta con gli strumenti «confirm» e «reject», o la lascia
 // scadere con la conservazione del tenant.
 func (s *Service) ProposeMCP(ctx context.Context, tenantID string, actor engine.Actor, tool string, res *tools.Result) (string, error) {
 	return s.saveProposal(ctx, tenantID, actor, "", tool, res)

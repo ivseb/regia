@@ -57,7 +57,7 @@ export function CreateAssistant({
     },
   });
   const st = status.data;
-  if (!st?.enabled || !st.features?.classificazione) return null;
+  if (!st?.enabled || !st.features?.triage) return null;
   const blocked = st.budget.state === "blocked";
   const all = onAccept ? (res?.fields ?? []) : [];
   const risk = type === "business_request" ? all.find((f) => f.key === RISK_FIELD) : undefined;
@@ -69,13 +69,13 @@ export function CreateAssistant({
     type === "business_request" &&
     !!onLinks &&
     !!st.submit_analysis &&
-    !!st.features?.impatti &&
+    !!st.features?.impacts &&
     moduleOn(me.data, "architecture");
   return (
     <section
       aria-labelledby="assistente-creazione"
       className="flex min-w-0 flex-col gap-3 border border-hair bg-side p-3 md:col-span-2"
-      data-testid="assistente-creazione"
+      data-testid="assistant-create"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="assistente-creazione" className="label m-0">

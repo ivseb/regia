@@ -1,10 +1,10 @@
-// Story proposte dall'AI per un epic (funzione «story»).
+// Story proposte dall'AI per un epic (funzione «stories»).
 // Le chiavi iniziano con «ai.»: vedi docs/sviluppo/testi-e-lingue.md.
 import type { Source } from "../types";
 
 export default {
-  "ai.feature.story": "Story dall'epic",
-  "ai.feature.story.d":
+  "ai.feature.stories": "Story dall'epic",
+  "ai.feature.stories.d":
     "Story con criteri di accettazione e stima indicativa proposte da epic, richiesta o progetto d'origine, applicazioni coinvolte e story esistenti, senza doppioni.",
   "ai.story.title": "Story proposte dall'AI",
   "ai.story.propose": "Proponi le story",

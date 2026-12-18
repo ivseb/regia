@@ -42,6 +42,12 @@ import (
 // FeatureGRC è la funzione del GRC assistito.
 const FeatureGRC = "grc"
 
+// Modi della proposta dei collegamenti: da un'evidenza ai controlli o da un controllo alle evidenze.
+const (
+	GRCModeEvidence = "evidence"
+	GRCModeControl  = "control"
+)
+
 // Marcatori dei compiti (il fornitore finto li riconosce).
 const (
 	GRCSystemMarker = "Lavori sulla conformità (GRC)"
@@ -107,7 +113,7 @@ func overlap(a, b map[string]bool) int {
 
 func coverageOf(v string) string {
 	switch strings.ToLower(strings.TrimSpace(v)) {
-	case "piena", "full", "completa", "totale":
+	case "full", "complete", "total":
 		return "full"
 	}
 	return "partial"
@@ -148,7 +154,7 @@ type GRCMissing struct {
 
 // GRCMapResult sono le proposte.
 type GRCMapResult struct {
-	Mode       string        `json:"mode"` // evidenza | controllo
+	Mode       string        `json:"mode"` // evidence | control
 	Subject    tools.Ref     `json:"subject"`
 	Proposals  []GRCProposal `json:"proposals"`
 	Missing    []GRCMissing  `json:"missing"`
@@ -170,18 +176,18 @@ type mapCandidate struct {
 
 const grcMapEvidenceTask = GRCMapMarker + `. Ricevi un'evidenza (fra <dati origine="evidenza">) e i controlli dell'organizzazione con i requisiti che coprono (fra <dati origine="controlli candidati">). Indica i controlli che questa evidenza dimostra davvero, cioè che un auditor accetterebbe come prova del controllo, con:
 - il motivo in una o due frasi, legato al contenuto dell'evidenza;
-- il grado di copertura: «piena» se l'evidenza dimostra il controllo da sola, «parziale» se ne dimostra solo una parte (dì quale).
+- il grado di copertura: «full» se l'evidenza dimostra il controllo da sola, «partial» se ne dimostra solo una parte (dì quale).
 Non proporre controlli solo vicini di argomento. Se nessun controllo è dimostrato, l'elenco è vuoto. Al massimo 8 voci.
 
 Rispondi solo con un oggetto JSON, senza altro testo:
-{"controlli":[{"controllo":"GRC-3","copertura":"piena","motivo":"…"}]}`
+{"controls":[{"control":"GRC-3","coverage":"full","reason":"…"}]}`
 
 const grcMapControlTask = GRCMapMarker + `. Ricevi un controllo con i requisiti che copre e i perimetri senza evidenza valida (fra <dati origine="controllo">) e le evidenze esistenti non ancora collegate (fra <dati origine="evidenze candidate">). Indica:
-- le evidenze che dimostrano questo controllo, con il motivo e il grado di copertura («piena» o «parziale»); non quelle solo vicine di argomento; al massimo 8;
+- le evidenze che dimostrano questo controllo, con il motivo e il grado di copertura («full» o «partial»); non quelle solo vicine di argomento; al massimo 8;
 - che cosa manca ancora per dimostrare il controllo (tipo di prova, periodo, perimetro), legato a un requisito coperto quando c'entra; al massimo 5 voci, ognuna in una frase.
 
 Rispondi solo con un oggetto JSON, senza altro testo:
-{"evidenze":[{"evidenza":"EVI-12","copertura":"parziale","motivo":"…"}],"mancano":[{"testo":"…","requisito":"dora:Art. 12"}]}`
+{"evidence":[{"evidence":"EVI-12","coverage":"partial","reason":"…"}],"missing":[{"text":"…","requirement":"dora:Art. 12"}]}`
 
 // controlReqs legge i requisiti coperti dai controlli (riferimento e titolo).
 func controlReqs(ctx context.Context, tx pgx.Tx, ids []string) (map[string][]string, map[string][]string, error) {
@@ -240,7 +246,7 @@ func (s *Service) GRCMap(ctx context.Context, tenantID string, actor engine.Acto
 		}
 		g := s.o.GRC.GRC
 		if in.Evidence != "" {
-			out.Mode = "evidenza"
+			out.Mode = GRCModeEvidence
 			ev, err := g.Evidence(ctx, tx, actor, in.Evidence)
 			if err != nil {
 				return grcErr(err)
@@ -316,7 +322,7 @@ func (s *Service) GRCMap(ctx context.Context, tenantID string, actor engine.Acto
 				cands = append(cands, mc)
 			}
 		} else {
-			out.Mode = "controllo"
+			out.Mode = GRCModeControl
 			cv, err := g.Control(ctx, tx, actor, in.Control)
 			if err != nil {
 				return grcErr(err)
@@ -414,19 +420,19 @@ func (s *Service) GRCMap(ctx context.Context, tenantID string, actor engine.Acto
 	// I candidati più vicini per parole, al massimo 40 (controlli) o 30 (evidenze).
 	sort.SliceStable(cands, func(i, j int) bool { return cands[i].score > cands[j].score })
 	limit := 40
-	if out.Mode == "controllo" {
+	if out.Mode == GRCModeControl {
 		limit = 30
 	}
 	if len(cands) > limit {
 		cands = cands[:limit]
 	}
 	out.Candidates = len(cands)
-	if len(cands) == 0 && out.Mode == "evidenza" {
+	if len(cands) == 0 && out.Mode == GRCModeEvidence {
 		return s.grcMapDone(ctx, tenantID, out)
 	}
 	var cb strings.Builder
 	for _, c := range cands {
-		if out.Mode == "evidenza" {
+		if out.Mode == GRCModeEvidence {
 			fmt.Fprintf(&cb, "- %s · %s · requisiti: %s\n", c.ref.Key, clipRunes(c.ref.Title, 200), strings.Join(c.requirementsTitles, "; "))
 			if t := strings.TrimSpace(c.text); t != "" {
 				fmt.Fprintf(&cb, "  %s\n", clipRunes(strings.ReplaceAll(t, "\n", " "), 300))
@@ -442,7 +448,7 @@ func (s *Service) GRCMap(ctx context.Context, tenantID string, actor engine.Acto
 		cb.WriteString("nessuna\n")
 	}
 	task, subjName, candName := grcMapEvidenceTask, "evidenza", "controlli candidati"
-	if out.Mode == "controllo" {
+	if out.Mode == GRCModeControl {
 		task, subjName, candName = grcMapControlTask, "controllo", "evidenze candidate"
 	}
 	user := tools.Data(subjName, masker.Mask(subject)) + "\n\n" + tools.Data(candName, masker.Mask(cb.String()))
@@ -464,19 +470,19 @@ func (s *Service) GRCMap(ctx context.Context, tenantID string, actor engine.Acto
 	}
 	var parsed struct {
 		Controls []struct {
-			Key      string `json:"controllo"`
-			Coverage string `json:"copertura"`
-			Reason   string `json:"motivo"`
-		} `json:"controlli"`
+			Key      string `json:"control"`
+			Coverage string `json:"coverage"`
+			Reason   string `json:"reason"`
+		} `json:"controls"`
 		Evidence []struct {
-			Key      string `json:"evidenza"`
-			Coverage string `json:"copertura"`
-			Reason   string `json:"motivo"`
-		} `json:"evidenze"`
+			Key      string `json:"evidence"`
+			Coverage string `json:"coverage"`
+			Reason   string `json:"reason"`
+		} `json:"evidence"`
 		Missing []struct {
-			Text        string `json:"testo"`
-			Requirement string `json:"requisito"`
-		} `json:"mancano"`
+			Text        string `json:"text"`
+			Requirement string `json:"requirement"`
+		} `json:"missing"`
 	}
 	if parseJSONObject(text, &parsed) != nil {
 		out.Text = clipRunes(strings.TrimSpace(text), 1000)
@@ -499,7 +505,7 @@ func (s *Service) GRCMap(ctx context.Context, tenantID string, actor engine.Acto
 			return
 		}
 		p := GRCProposal{Coverage: coverageOf(coverage), Reason: clipRunes(strings.TrimSpace(reason), 500), Requirements: c.reqs, CanAccept: c.canAccept}
-		if out.Mode == "evidenza" {
+		if out.Mode == GRCModeEvidence {
 			p.Evidence, p.Control = out.Subject, c.ref
 		} else {
 			p.Evidence, p.Control, p.EvidenceKind, p.EvidenceStat = c.ref, out.Subject, c.kind, c.status
@@ -507,16 +513,16 @@ func (s *Service) GRCMap(ctx context.Context, tenantID string, actor engine.Acto
 		out.Proposals = append(out.Proposals, p)
 	}
 	for _, c := range parsed.Controls {
-		if out.Mode == "evidenza" {
+		if out.Mode == GRCModeEvidence {
 			add(c.Key, c.Coverage, c.Reason)
 		}
 	}
 	for _, e := range parsed.Evidence {
-		if out.Mode == "controllo" {
+		if out.Mode == GRCModeControl {
 			add(e.Key, e.Coverage, e.Reason)
 		}
 	}
-	if out.Mode == "controllo" {
+	if out.Mode == GRCModeControl {
 		var reqs []string
 		_ = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
 			r, _, err := controlReqs(ctx, tx, []string{ctrlID})
@@ -527,7 +533,7 @@ func (s *Service) GRCMap(ctx context.Context, tenantID string, actor engine.Acto
 			if i >= 5 || strings.TrimSpace(m.Text) == "" {
 				continue
 			}
-			g := GRCMissing{Text: clipRunes(strings.TrimSpace(m.Text), 400), Source: "modello"}
+			g := GRCMissing{Text: clipRunes(strings.TrimSpace(m.Text), 400), Source: "model"}
 			if r := strings.TrimSpace(m.Requirement); r != "" {
 				if j := slices.IndexFunc(reqs, func(x string) bool { return strings.EqualFold(x, r) }); j >= 0 {
 					g.Requirement = reqs[j]
@@ -577,7 +583,7 @@ func (s *Service) GRCDecide(ctx context.Context, tenantID string, actor engine.A
 			}
 			return nil
 		})
-		s.record(ctx, tenantID, callRecord{MemberID: actor.MemberID, Feature: FeatureGRC, Kind: "regia", Model: "proposta:collega_evidenza",
+		s.record(ctx, tenantID, callRecord{MemberID: actor.MemberID, Feature: FeatureGRC, Kind: "regia", Model: "proposal:link_evidence",
 			Outcome: "rejected_by_user", ElementIDs: ids})
 		return &grc.LinkResult{EvidenceKey: in.Evidence, ControlKey: in.Control}, nil
 	}
@@ -599,7 +605,7 @@ func (s *Service) GRCDecide(ctx context.Context, tenantID string, actor engine.A
 	if err != nil {
 		outcome = "error"
 	}
-	s.record(ctx, tenantID, callRecord{MemberID: actor.MemberID, Feature: FeatureGRC, Kind: "regia", Model: "proposta:collega_evidenza",
+	s.record(ctx, tenantID, callRecord{MemberID: actor.MemberID, Feature: FeatureGRC, Kind: "regia", Model: "proposal:link_evidence",
 		Outcome: outcome, ElementIDs: ids})
 	return res, err
 }
@@ -818,7 +824,7 @@ func (s *Service) GRCDraft(ctx context.Context, tenantID string, actor engine.Ac
 	if target.Tools {
 		// Con un modello che sa usare gli strumenti l'assistente cerca e legge il grafo, con i
 		// permessi della persona (solo letture: la bozza non scrive niente).
-		user += "\n\nPuoi usare gli strumenti di lettura (cerca, query, leggi, wiki) per trovare gli elementi da citare; poi scrivi la bozza."
+		user += "\n\nPuoi usare gli strumenti di lettura (search, query, read, wiki) per trovare gli elementi da citare; poi scrivi la bozza."
 		for _, t := range s.o.Tools.ReadOnly() {
 			specs = append(specs, ToolSpec{Name: t.Name, Description: t.Description, Schema: t.Schema})
 		}
@@ -975,7 +981,7 @@ func (s *Service) GRCSaveDraft(ctx context.Context, tenantID string, actor engin
 	if srcID != "" {
 		ids = append(ids, srcID)
 	}
-	s.record(ctx, tenantID, callRecord{MemberID: actor.MemberID, Feature: FeatureGRC, Kind: "regia", Model: "proposta:salva_" + in.Kind,
+	s.record(ctx, tenantID, callRecord{MemberID: actor.MemberID, Feature: FeatureGRC, Kind: "regia", Model: "proposal:save_" + in.Kind,
 		Outcome: "accepted_by_user", ElementIDs: ids})
 	return out, nil
 }
@@ -1015,7 +1021,7 @@ const grcNoticeTask = GRCNoticeMarker + ` di un incidente ICT grave secondo DORA
 - Per i campi a scelta del regolamento usa le voci del modello (per esempio per 2.7: IT Security, staff, internal audit, external audit, clients, financial counterparts, third-party provider, attacker, monitoring systems, authority/agency/law enforcement body, other).
 
 Rispondi solo con un oggetto JSON, senza altro testo:
-{"campi":[{"num":"2.4","valore":"…"}]}`
+{"fields":[{"num":"2.4","value":"…"}]}`
 
 // contactFields non vanno mai al modello (dati di contatto delle persone).
 var contactFields = []string{"1.7", "1.8", "1.9", "1.10", "1.11", "1.12"}
@@ -1139,8 +1145,8 @@ func (s *Service) GRCNotice(ctx context.Context, tenantID string, actor engine.A
 		var parsed struct {
 			Fields []struct {
 				Num   string `json:"num"`
-				Value any    `json:"valore"`
-			} `json:"campi"`
+				Value any    `json:"value"`
+			} `json:"fields"`
 		}
 		if resp.Stop != StopRefusal && parseJSONObject(masker.Unmask(resp.Message.Text), &parsed) == nil {
 			for _, pf := range parsed.Fields {
@@ -1247,7 +1253,7 @@ func (s *Service) GRCSaveNotice(ctx context.Context, tenantID string, actor engi
 	if err != nil {
 		return nil, err
 	}
-	s.record(ctx, tenantID, callRecord{MemberID: actor.MemberID, Feature: FeatureGRC, Kind: "regia", Model: "proposta:bozza_notifica",
+	s.record(ctx, tenantID, callRecord{MemberID: actor.MemberID, Feature: FeatureGRC, Kind: "regia", Model: "proposal:notification_draft",
 		Outcome: "accepted_by_user", ElementIDs: []string{out.Notification.IncidentID}})
 	return out, nil
 }

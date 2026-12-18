@@ -29,10 +29,10 @@ import (
 
 // Funzioni della scheda (Features).
 const (
-	FeatureSummary = "riassunti"
-	FeatureGaps    = "mancanze"
-	FeatureDrafts  = "bozze"
-	FeatureTriage  = "classificazione"
+	FeatureSummary = "summaries"
+	FeatureGaps    = "gaps"
+	FeatureDrafts  = "drafts"
+	FeatureTriage  = "triage"
 )
 
 // CardFeatures sono le funzioni della scheda, nell'ordine in cui l'interfaccia le mostra.
@@ -40,10 +40,29 @@ var CardFeatures = []string{FeatureSummary, FeatureGaps, FeatureDrafts, FeatureT
 
 // Tipi di bozza.
 const (
-	DraftDescription = "descrizione"
-	DraftComment     = "commento"
-	DraftReply       = "risposta"
+	DraftDescription = "description"
+	DraftComment     = "comment"
+	DraftReply       = "reply"
 )
+
+// Azioni dell'assistente nella scheda.
+const (
+	CardSummary = "summary"
+	CardGaps    = "gaps"
+	CardDraft   = "draft"
+)
+
+// Tipi di mancanza della scheda.
+const (
+	GapField         = "field"
+	GapDescription   = "description"
+	GapRelation      = "relation"
+	GapQuestion      = "question"
+	GapInconsistency = "inconsistency"
+)
+
+// gapFieldDescription è il campo di una mancanza che riguarda la descrizione dell'elemento.
+const gapFieldDescription = "description"
 
 const (
 	maxCardComments = 30
@@ -54,9 +73,9 @@ const (
 // CardInput è una richiesta all'assistente della scheda.
 type CardInput struct {
 	Element string `json:"element"`
-	// Action: riassunto | mancanze | bozza.
+	// Action: summary | gaps | draft.
 	Action string `json:"action"`
-	// Draft: per «bozza», descrizione | commento | risposta (al richiedente).
+	// Draft: per «draft», description | comment | reply (al richiedente).
 	Draft string `json:"draft,omitempty"`
 	// Hint: indicazioni facoltative della persona per la bozza.
 	Hint string `json:"hint,omitempty"`
@@ -64,17 +83,17 @@ type CardInput struct {
 
 // CardGap è una cosa che manca o non torna, con dove andare a vederla.
 type CardGap struct {
-	// Kind: campo | descrizione | relazione | domanda | incoerenza.
+	// Kind: field | description | relation | question | inconsistency.
 	Kind string `json:"kind"`
 	Text string `json:"text"`
-	// Field: la chiave del campo (anche «descrizione»), CommentID il commento, Ref l'elemento.
+	// Field: la chiave del campo (anche «description»), CommentID il commento, Ref l'elemento.
 	Field      string     `json:"field,omitempty"`
 	FieldName  string     `json:"field_name,omitempty"`
 	CommentID  string     `json:"comment_id,omitempty"`
 	CommentBy  string     `json:"comment_by,omitempty"`
 	Ref        *tools.Ref `json:"ref,omitempty"`
 	RequiredBy string     `json:"required_by,omitempty"`
-	// Source: «regia» (controllo deterministico) o «modello».
+	// Source: «regia» (controllo deterministico) o «model».
 	Source string `json:"source"`
 }
 
@@ -84,7 +103,7 @@ type CardResult struct {
 	Draft  string `json:"draft,omitempty"`
 	// Text: il riassunto o la bozza (Markdown leggero, le chiavi diventano link).
 	Text string `json:"text,omitempty"`
-	// Gaps: per «mancanze», prima quelle trovate da Regia, poi quelle del modello.
+	// Gaps: per «gaps», prima quelle trovate da Regia, poi quelle del modello.
 	Gaps []CardGap   `json:"gaps,omitempty"`
 	Refs []tools.Ref `json:"refs"`
 	// Unverified: elementi o campi citati dal modello che non esistono nel contesto (tolti).
@@ -307,7 +326,7 @@ func regiaGaps(c *cardCtx) []CardGap {
 	var out []CardGap
 	for _, f := range c.fields {
 		if f.Visible && !f.Archived && f.RequiredNow && emptyValue(f.Value) {
-			out = append(out, CardGap{Kind: "campo", Field: f.Key, FieldName: f.Name, RequiredBy: f.RequiredFrom, Source: "regia",
+			out = append(out, CardGap{Kind: GapField, Field: f.Key, FieldName: f.Name, RequiredBy: f.RequiredFrom, Source: "regia",
 				Text: fmt.Sprintf("«%s» è obbligatorio in questa fase ed è vuoto.", f.Name)})
 		}
 	}
@@ -316,12 +335,12 @@ func regiaGaps(c *cardCtx) []CardGap {
 		if n > 0 {
 			msg = "La descrizione è molto breve: mancano contesto e bisogno."
 		}
-		out = append(out, CardGap{Kind: "descrizione", Field: "descrizione", Source: "regia", Text: msg})
+		out = append(out, CardGap{Kind: GapDescription, Field: gapFieldDescription, Source: "regia", Text: msg})
 	}
 	if c.links.Parent == nil && len(c.links.Children)+len(c.links.Relations) == 0 {
-		out = append(out, CardGap{Kind: "relazione", Source: "regia", Text: "Nessun collegamento: non si vede con cosa ha a che fare (applicazioni, progetti, rischi…)."})
+		out = append(out, CardGap{Kind: GapRelation, Source: "regia", Text: "Nessun collegamento: non si vede con cosa ha a che fare (applicazioni, progetti, rischi…)."})
 	} else if c.el.TypeKey == "business_request" && !slices.ContainsFunc(c.links.Children, func(l engine.LinkedElement) bool { return l.Type == "impact" }) {
-		out = append(out, CardGap{Kind: "relazione", Source: "regia", Text: "Nessun impatto: non si sa quali applicazioni e team tocca."})
+		out = append(out, CardGap{Kind: GapRelation, Source: "regia", Text: "Nessun impatto: non si sa quali applicazioni e team tocca."})
 	}
 	return out
 }
@@ -337,13 +356,13 @@ Regole:
 const summaryTask = `Compito: riassumi l'elemento per chi deve decidere, in al massimo 120 parole: cos'è e cosa chiede, a che punto è, i collegamenti che contano e ciò che emerge dai commenti (decisioni, dubbi, chi aspetta cosa). Niente titoli, al massimo un breve elenco puntato. Solo il riassunto, senza premesse.`
 
 const gapsTask = `Compito: cosa manca per decidere su questo elemento. Regia ha già trovato le mancanze elencate fra <dati origine="già trovate">: non ripeterle. Cerca:
-- incoerenze fra campi, date, fase e descrizione (tipo «incoerenza», con il campo se c'entra);
-- domande aperte nei commenti a cui nessuno ha risposto (tipo «domanda», con l'alias del commento);
-- relazioni attese che mancano o informazioni che servirebbero per decidere (tipo «relazione» o «campo», con la chiave del campo o dell'elemento se c'entra).
+- incoerenze fra campi, date, fase e descrizione (kind «inconsistency», con il campo se c'entra);
+- domande aperte nei commenti a cui nessuno ha risposto (kind «question», con l'alias del commento);
+- relazioni attese che mancano o informazioni che servirebbero per decidere (kind «relation» o «field», con la chiave del campo o dell'elemento se c'entra).
 Al massimo 8 voci, ognuna in una frase. Se non manca niente, l'elenco è vuoto.
 
 Rispondi solo con un oggetto JSON, senza altro testo:
-{"mancanze":[{"tipo":"domanda","testo":"…","commento":"c3"},{"tipo":"incoerenza","testo":"…","campo":"chiave_del_campo"},{"tipo":"relazione","testo":"…","elemento":"APP-3"}]}`
+{"gaps":[{"kind":"question","text":"…","comment":"c3"},{"kind":"inconsistency","text":"…","field":"chiave_del_campo"},{"kind":"relation","text":"…","element":"APP-3"}]}`
 
 var draftTasks = map[string]string{
 	DraftDescription: `Compito: scrivi una nuova descrizione completa dell'elemento, da sostituire a quella attuale: contesto, bisogno, risultato atteso e vincoli, usando ciò che dicono descrizione, campi e commenti. Markdown leggero (paragrafi brevi, al massimo un elenco). Non inventare fatti che i dati non dicono: dove manca un'informazione scrivi «da definire». Solo il testo della descrizione, senza premesse.`,
@@ -389,20 +408,20 @@ func (s *Service) Card(ctx context.Context, tenantID string, actor engine.Actor,
 	in.Hint = strings.TrimSpace(in.Hint)
 	feature, task := "", ""
 	switch in.Action {
-	case "riassunto":
+	case CardSummary:
 		feature, task = FeatureSummary, summaryTask
-	case "mancanze":
+	case CardGaps:
 		feature, task = FeatureGaps, gapsTask
-	case "bozza":
+	case CardDraft:
 		if !validDraft(in.Draft) {
-			return nil, invalid("draft", "ai.draft_invalid", "tipo di bozza sconosciuto: descrizione, commento o risposta")
+			return nil, invalid("draft", "ai.draft_invalid", "tipo di bozza sconosciuto: description, comment o reply")
 		}
 		if utf8.RuneCountInString(in.Hint) > maxHint {
 			return nil, invalid("hint", "ai.hint_invalid", "indicazioni troppo lunghe (al massimo 500 caratteri)")
 		}
 		feature, task = FeatureDrafts, draftTasks[in.Draft]
 	default:
-		return nil, invalid("action", "ai.card_action_invalid", "azione sconosciuta: riassunto, mancanze o bozza")
+		return nil, invalid("action", "ai.card_action_invalid", "azione sconosciuta: summary, gaps o draft")
 	}
 	var (
 		target *Target
@@ -430,7 +449,7 @@ func (s *Service) Card(ctx context.Context, tenantID string, actor engine.Actor,
 	out := &CardResult{Action: in.Action, Draft: in.Draft, Refs: []tools.Ref{c.refs[0]}}
 	var found []CardGap
 	user := tools.Data(c.refs[0].Key, masker.Mask(c.text))
-	if in.Action == "mancanze" {
+	if in.Action == CardGaps {
 		found = regiaGaps(c)
 		var lines []string
 		for _, g := range found {
@@ -451,12 +470,12 @@ func (s *Service) Card(ctx context.Context, tenantID string, actor engine.Actor,
 	// Istruzioni fisse prima (cache del prompt), il compito e i dati dopo.
 	system := fmt.Sprintf(cardSystem, langName(lang)) + "\n\n" + task
 	max := 1500
-	if in.Action == "bozza" {
+	if in.Action == CardDraft {
 		max = 3000
 	}
 	// Il riassunto è breve: poco ragionamento anche se la funzione sta sul livello approfondito.
 	resp, err := s.Call(ctx, target, Request{System: system, Messages: []Message{{Role: RoleUser, Text: user}}, MaxTokens: max,
-		Brief: in.Action == "riassunto"}, CallMeta{TenantID: tenantID, Actor: actor, ElementIDs: []string{c.el.ID}})
+		Brief: in.Action == CardSummary}, CallMeta{TenantID: tenantID, Actor: actor, ElementIDs: []string{c.el.ID}})
 	if err != nil {
 		return nil, err
 	}
@@ -465,25 +484,25 @@ func (s *Service) Card(ctx context.Context, tenantID string, actor engine.Actor,
 		text = refusalText(lang)
 	}
 	switch in.Action {
-	case "mancanze":
+	case CardGaps:
 		out.Gaps = found
 		var parsed struct {
 			Gaps []struct {
-				Kind    string `json:"tipo"`
-				Text    string `json:"testo"`
-				Field   string `json:"campo"`
-				Comment string `json:"commento"`
-				Element string `json:"elemento"`
-			} `json:"mancanze"`
+				Kind    string `json:"kind"`
+				Text    string `json:"text"`
+				Field   string `json:"field"`
+				Comment string `json:"comment"`
+				Element string `json:"element"`
+			} `json:"gaps"`
 		}
 		if resp.Stop != StopRefusal && parseJSONObject(text, &parsed) == nil {
 			for i, g := range parsed.Gaps {
 				if i >= 8 {
 					break
 				}
-				gap := CardGap{Kind: g.Kind, Text: clipRunes(strings.TrimSpace(g.Text), 400), Source: "modello"}
-				if !slices.Contains([]string{"campo", "relazione", "domanda", "incoerenza", "descrizione"}, gap.Kind) {
-					gap.Kind = "incoerenza"
+				gap := CardGap{Kind: g.Kind, Text: clipRunes(strings.TrimSpace(g.Text), 400), Source: "model"}
+				if !slices.Contains([]string{GapField, GapRelation, GapQuestion, GapInconsistency, GapDescription}, gap.Kind) {
+					gap.Kind = GapInconsistency
 				}
 				if gap.Text == "" {
 					continue
@@ -492,8 +511,8 @@ func (s *Service) Card(ctx context.Context, tenantID string, actor engine.Actor,
 				if g.Field != "" {
 					if f := c.field(g.Field); f != nil {
 						gap.Field, gap.FieldName = f.Key, f.Name
-					} else if strings.EqualFold(g.Field, "descrizione") {
-						gap.Field = "descrizione"
+					} else if strings.EqualFold(g.Field, gapFieldDescription) {
+						gap.Field = gapFieldDescription
 					} else {
 						out.Unverified++
 					}
@@ -520,7 +539,7 @@ func (s *Service) Card(ctx context.Context, tenantID string, actor engine.Actor,
 		if out.Gaps == nil {
 			out.Gaps = []CardGap{}
 		}
-	case "bozza":
+	case CardDraft:
 		if in.Draft == DraftReply && c.reporter != "" && !strings.HasPrefix(text, "@") && resp.Stop != StopRefusal {
 			text = "@" + c.reporter + " " + text
 		}
@@ -560,8 +579,8 @@ type InsertInput struct {
 }
 
 // Insert inserisce una bozza che la persona ha riletto (ed eventualmente cambiato): un
-// commento o la nuova descrizione. Passa dagli strumenti «commenta» e «aggiorna» con i permessi
-// della persona, resta come proposta applicata (feature «bozze») e nel registro come
+// commento o la nuova descrizione. Passa dagli strumenti «comment» e «update» con i permessi
+// della persona, resta come proposta applicata (feature «drafts») e nel registro come
 // accepted_by_user, come le proposte dell'assistente.
 func (s *Service) Insert(ctx context.Context, tenantID string, actor engine.Actor, in InsertInput) (*ProposalView, error) {
 	if actor.MemberID == "" || s.o.Tools == nil {
@@ -575,11 +594,11 @@ func (s *Service) Insert(ctx context.Context, tenantID string, actor engine.Acto
 	var input map[string]any
 	switch in.Draft {
 	case DraftComment, DraftReply:
-		tool, input = "commenta", map[string]any{"elemento": in.Element, "testo": in.Text}
+		tool, input = tools.ToolComment, map[string]any{"element": in.Element, "text": in.Text}
 	case DraftDescription:
-		tool, input = "aggiorna", map[string]any{"elemento": in.Element, "testo": in.Text}
+		tool, input = tools.ToolUpdate, map[string]any{"element": in.Element, "text": in.Text}
 	default:
-		return nil, invalid("draft", "ai.draft_invalid", "tipo di bozza sconosciuto: descrizione, commento o risposta")
+		return nil, invalid("draft", "ai.draft_invalid", "tipo di bozza sconosciuto: description, comment o reply")
 	}
 	return s.proposeAndApply(ctx, tenantID, actor, FeatureDrafts, tool, input)
 }
@@ -601,7 +620,7 @@ type LinkOutcome struct {
 // Links cita nella richiesta gli asset logici accettati alla creazione, con i permessi della
 // persona (come «Cita un asset» nell'analisi: chi analizza, chi ha aperto la richiesta, il
 // business owner). Ogni collegamento resta nel registro di audit e, come decisione della persona,
-// nel registro delle chiamate (funzione «classificazione»).
+// nel registro delle chiamate (funzione «triage»).
 func (s *Service) Links(ctx context.Context, tenantID string, actor engine.Actor, in LinksInput) ([]LinkOutcome, error) {
 	if actor.MemberID == "" || s.o.Tools == nil || s.o.Tools.Arch == nil {
 		return nil, ErrForbidden
@@ -651,7 +670,7 @@ func (s *Service) Links(ctx context.Context, tenantID string, actor engine.Actor
 		if elID != "" {
 			ids = []string{elID}
 		}
-		s.record(ctx, tenantID, callRecord{MemberID: actor.MemberID, Feature: FeatureTriage, Kind: "regia", Model: "proposta:cita_asset",
+		s.record(ctx, tenantID, callRecord{MemberID: actor.MemberID, Feature: FeatureTriage, Kind: "regia", Model: "proposal:cite_asset",
 			Outcome: outcome, ElementIDs: ids})
 		out = append(out, o)
 	}
@@ -858,10 +877,10 @@ const triageTask = `Compito: la persona sta creando un elemento nuovo (fra <dati
 Se non sei sicuro, lascia l'elenco vuoto.
 
 Rispondi solo con un oggetto JSON, senza altro testo:
-{"duplicati":[{"elemento":"DEM-3","motivo":"…"}],"campi":[{"campo":"chiave","valore":"valore ammesso","motivo":"…"}],"collegamenti":[{"elemento":"AST-3","motivo":"…"}]}`
+{"duplicates":[{"element":"DEM-3","reason":"…"}],"fields":[{"field":"chiave","value":"valore ammesso","reason":"…"}],"links":[{"element":"AST-3","reason":"…"}]}`
 
 // Triage analizza un elemento in creazione: duplicati probabili e classificazione proposta
-// (funzione «classificazione», livello rapido). Prima la ricerca testuale già esistente, poi il
+// (funzione «triage», livello rapido). Prima la ricerca testuale già esistente, poi il
 // modello rilegge (niente vettori). La persona accetta campo per campo.
 func (s *Service) Triage(ctx context.Context, tenantID string, actor engine.Actor, lang string, in TriageInput) (*TriageResult, error) {
 	if actor.MemberID == "" || s.o.Tools == nil || s.o.Tools.Engine == nil {
@@ -956,18 +975,18 @@ func (s *Service) Triage(ctx context.Context, tenantID string, actor engine.Acto
 	}
 	var parsed struct {
 		Dups []struct {
-			Element string `json:"elemento"`
-			Reason  string `json:"motivo"`
-		} `json:"duplicati"`
+			Element string `json:"element"`
+			Reason  string `json:"reason"`
+		} `json:"duplicates"`
 		Fields []struct {
-			Field  string `json:"campo"`
-			Value  any    `json:"valore"`
-			Reason string `json:"motivo"`
-		} `json:"campi"`
+			Field  string `json:"field"`
+			Value  any    `json:"value"`
+			Reason string `json:"reason"`
+		} `json:"fields"`
 		Links []struct {
-			Element string `json:"elemento"`
-			Reason  string `json:"motivo"`
-		} `json:"collegamenti"`
+			Element string `json:"element"`
+			Reason  string `json:"reason"`
+		} `json:"links"`
 	}
 	if resp.Stop != StopRefusal && parseJSONObject(masker.Unmask(resp.Message.Text), &parsed) == nil {
 		find := func(list []*engine.Element, key string) *engine.Element {

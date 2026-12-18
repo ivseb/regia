@@ -393,7 +393,7 @@ func (s *Server) memberLang(r *http.Request, p *auth.Principal) string {
 	return lang
 }
 
-// aiGraph traduce una domanda sul grafo in una query (funzione «domande_grafo»).
+// aiGraph traduce una domanda sul grafo in una query (funzione «graph_questions»).
 func (s *Server) aiGraph(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in ai.GraphInput
 	if !decodeJSON(w, r, &in) {

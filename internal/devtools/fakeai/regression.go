@@ -32,11 +32,11 @@ func regressionRules(text string) Step {
 		}
 		return cs[a].score > cs[b].score
 	})
-	ordine := []map[string]string{}
+	order := []map[string]string{}
 	for _, c := range cs {
-		ordine = append(ordine, map[string]string{"caso": c.key, "motivo": "Da rieseguire: " + c.first})
+		order = append(order, map[string]string{"case": c.key, "reason": "Da rieseguire: " + c.first})
 	}
-	ordine = append(ordine, map[string]string{"caso": "NONCE-999", "motivo": "Caso inventato."})
-	b, _ := json.Marshal(map[string]any{"ordine": ordine})
+	order = append(order, map[string]string{"case": "NONCE-999", "reason": "Caso inventato."})
+	b, _ := json.Marshal(map[string]any{"order": order})
 	return Step{Text: string(b)}
 }

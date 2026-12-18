@@ -3,8 +3,8 @@ import type { Translation } from "../types";
 import type it from "../it/ai-plan";
 
 export default {
-  "ai.feature.piano": "Project planning",
-  "ai.feature.piano.d": "Proposes plan items, estimates and dependencies and suggests how to recover from a delay.",
+  "ai.feature.plan": "Project planning",
+  "ai.feature.plan.d": "Proposes plan items, estimates and dependencies and suggests how to recover from a delay.",
   "ai.plan.off": "Off for this organization",
   "ai.plan.title": "Suggest a plan",
   "ai.plan.delay": "Simulate a delay",

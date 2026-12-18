@@ -188,36 +188,36 @@ func TestAIMCP(t *testing.T) {
 	var names []string
 	for _, tool := range tl.Tools {
 		names = append(names, tool.Name)
-		if tool.Name == "commenta" && (!strings.Contains(tool.Description, "conferma") || tool.Annotations.ReadOnlyHint) {
+		if tool.Name == "comment" && (!strings.Contains(tool.Description, "conferma") || tool.Annotations.ReadOnlyHint) {
 			t.Fatalf("descrizione della scrittura: %+v", tool)
 		}
-		if tool.Name == "conferma" && (tool.Annotations.DestructiveHint == nil || !*tool.Annotations.DestructiveHint || !strings.Contains(tool.Description, "sì")) {
+		if tool.Name == "confirm" && (tool.Annotations.DestructiveHint == nil || !*tool.Annotations.DestructiveHint || !strings.Contains(tool.Description, "sì")) {
 			t.Fatalf("strumento di conferma: %+v", tool)
 		}
-		if tool.Name == "cerca" && !tool.Annotations.ReadOnlyHint {
+		if tool.Name == "search" && !tool.Annotations.ReadOnlyHint {
 			t.Fatalf("lettura non segnata: %+v", tool)
 		}
 	}
-	for _, want := range []string{"cerca", "query", "leggi", "crea", "aggiorna", "collega", "commenta", "registra_ore", "proposte", "conferma", "rifiuta"} {
+	for _, want := range []string{"search", "query", "read", "create", "update", "link", "comment", "log_time", "proposals", "confirm", "reject"} {
 		if !slices.Contains(names, want) {
 			t.Fatalf("manca lo strumento %s: %v", want, names)
 		}
 	}
 
 	// --- Lettura: risultato come dato, con il link all'elemento; nel registro come «mcp»/«client».
-	r, err := s.CallTool(e.ctx, &mcp.CallToolParams{Name: "cerca", Arguments: map[string]any{"testo": "magazzino omega"}})
+	r, err := s.CallTool(e.ctx, &mcp.CallToolParams{Name: "search", Arguments: map[string]any{"text": "magazzino omega"}})
 	if err != nil || r.IsError {
 		t.Fatalf("cerca: %v %+v", err, r)
 	}
 	if txt := toolText(r); !strings.Contains(txt, demKey) || !strings.Contains(txt, "<dati") || !strings.Contains(txt, "/e/"+demKey) {
 		t.Fatalf("risultato di cerca: %s", txt)
 	}
-	if n := e.count(t, `select count(*) from ai_calls where feature = 'mcp' and provider = 'client' and model = 'strumento:cerca'
+	if n := e.count(t, `select count(*) from ai_calls where feature = 'mcp' and provider = 'client' and model = 'tool:search'
 		and outcome = 'ok' and $1::uuid = any(element_ids) and length(prompt_sha256) = 32 and input_tokens = 0 and cost_usd = 0`, demID); n != 1 {
 		t.Fatalf("chiamata MCP nel registro: %d", n)
 	}
 	// Input sbagliato: errore leggibile dal modello, registrato come errore.
-	r, err = s.CallTool(e.ctx, &mcp.CallToolParams{Name: "leggi", Arguments: map[string]any{"elemento": "NONC-999"}})
+	r, err = s.CallTool(e.ctx, &mcp.CallToolParams{Name: "read", Arguments: map[string]any{"element": "NONC-999"}})
 	if err != nil || !r.IsError || !strings.Contains(toolText(r), "non visibile") {
 		t.Fatalf("leggi inesistente: %v %+v", err, r)
 	}
@@ -230,43 +230,43 @@ func TestAIMCP(t *testing.T) {
 		_, _, body := e.admin.get("/api/v1/elements/" + demID + "/comments")
 		return strings.Count(string(body), text)
 	}
-	r, err = s.CallTool(e.ctx, &mcp.CallToolParams{Name: "commenta", Arguments: map[string]any{"elemento": demKey, "testo": "parere del client MCP"}})
+	r, err = s.CallTool(e.ctx, &mcp.CallToolParams{Name: "comment", Arguments: map[string]any{"element": demKey, "text": "parere del client MCP"}})
 	if err != nil || r.IsError {
 		t.Fatalf("commenta: %v %+v", err, r)
 	}
 	sc, _ := json.Marshal(r.StructuredContent)
 	var prop struct {
-		ID    string `json:"proposta"`
-		Stato string `json:"stato"`
+		ID    string `json:"proposal"`
+		Stato string `json:"status"`
 	}
 	_ = json.Unmarshal(sc, &prop)
 	if prop.ID == "" || prop.Stato != "pending" || !strings.Contains(toolText(r), "NON ancora applicata") {
-		t.Fatalf("proposta: %s %s", sc, toolText(r))
+		t.Fatalf("proposal: %s %s", sc, toolText(r))
 	}
 	if commentCount("parere del client MCP") != 0 {
 		t.Fatal("commento scritto prima della conferma")
 	}
-	if r, _ = s.CallTool(e.ctx, &mcp.CallToolParams{Name: "proposte"}); !strings.Contains(toolText(r), prop.ID) {
+	if r, _ = s.CallTool(e.ctx, &mcp.CallToolParams{Name: "proposals"}); !strings.Contains(toolText(r), prop.ID) {
 		t.Fatalf("proposte in sospeso: %s", toolText(r))
 	}
 	// Un'altra persona non conferma la proposta (non è sua).
 	e.admin.do("POST", "/api/v1/ai/proposals/"+prop.ID+"/confirm", nil, http.StatusNotFound)
-	r, err = s.CallTool(e.ctx, &mcp.CallToolParams{Name: "conferma", Arguments: map[string]any{"proposta": prop.ID}})
+	r, err = s.CallTool(e.ctx, &mcp.CallToolParams{Name: "confirm", Arguments: map[string]any{"proposal": prop.ID}})
 	if err != nil || r.IsError || !strings.Contains(toolText(r), "applicata") {
 		t.Fatalf("conferma: %v %s", err, toolText(r))
 	}
 	if commentCount("parere del client MCP") != 1 {
 		t.Fatal("commento non scritto alla conferma")
 	}
-	r, _ = s.CallTool(e.ctx, &mcp.CallToolParams{Name: "conferma", Arguments: map[string]any{"proposta": prop.ID}})
+	r, _ = s.CallTool(e.ctx, &mcp.CallToolParams{Name: "confirm", Arguments: map[string]any{"proposal": prop.ID}})
 	if !r.IsError || !strings.Contains(toolText(r), "già") {
 		t.Fatalf("seconda conferma: %s", toolText(r))
 	}
 	// Rifiuto: non cambia niente.
-	r, _ = s.CallTool(e.ctx, &mcp.CallToolParams{Name: "commenta", Arguments: map[string]any{"elemento": demKey, "testo": "da non pubblicare"}})
+	r, _ = s.CallTool(e.ctx, &mcp.CallToolParams{Name: "comment", Arguments: map[string]any{"element": demKey, "text": "da non pubblicare"}})
 	sc, _ = json.Marshal(r.StructuredContent)
 	_ = json.Unmarshal(sc, &prop)
-	if r, _ = s.CallTool(e.ctx, &mcp.CallToolParams{Name: "rifiuta", Arguments: map[string]any{"proposta": prop.ID}}); r.IsError || commentCount("da non pubblicare") != 0 {
+	if r, _ = s.CallTool(e.ctx, &mcp.CallToolParams{Name: "reject", Arguments: map[string]any{"proposal": prop.ID}}); r.IsError || commentCount("da non pubblicare") != 0 {
 		t.Fatalf("rifiuto: %s", toolText(r))
 	}
 	if n := e.count(t, `select count(*) from ai_calls where feature = 'mcp' and provider = 'client' and outcome in ('accepted_by_user', 'rejected_by_user')`); n != 2 {
@@ -280,20 +280,20 @@ func TestAIMCP(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tool := range tl.Tools {
-		if slices.Contains([]string{"crea", "aggiorna", "collega", "commenta", "registra_ore", "conferma", "rifiuta"}, tool.Name) {
+		if slices.Contains([]string{"create", "update", "link", "comment", "log_time", "confirm", "reject"}, tool.Name) {
 			t.Fatalf("token di sola lettura con %s", tool.Name)
 		}
 	}
-	if r, err := ro.CallTool(e.ctx, &mcp.CallToolParams{Name: "commenta", Arguments: map[string]any{"elemento": demKey, "testo": "x"}}); err == nil && !r.IsError {
+	if r, err := ro.CallTool(e.ctx, &mcp.CallToolParams{Name: "comment", Arguments: map[string]any{"element": demKey, "text": "x"}}); err == nil && !r.IsError {
 		t.Fatal("scrittura con un token di sola lettura")
 	}
-	if r, err := ro.CallTool(e.ctx, &mcp.CallToolParams{Name: "leggi", Arguments: map[string]any{"elemento": demKey}}); err != nil || r.IsError {
+	if r, err := ro.CallTool(e.ctx, &mcp.CallToolParams{Name: "read", Arguments: map[string]any{"element": demKey}}); err != nil || r.IsError {
 		t.Fatalf("lettura con il token di sola lettura: %v %+v", err, r)
 	}
 
 	// --- Stessi permessi della persona: il richiedente del portale non vede la richiesta.
 	cs := e.mcpSession(t, curTok)
-	if r, err := cs.CallTool(e.ctx, &mcp.CallToolParams{Name: "leggi", Arguments: map[string]any{"elemento": demKey}}); err != nil || !r.IsError || strings.Contains(toolText(r), "omega") {
+	if r, err := cs.CallTool(e.ctx, &mcp.CallToolParams{Name: "read", Arguments: map[string]any{"element": demKey}}); err != nil || !r.IsError || strings.Contains(toolText(r), "omega") {
 		t.Fatalf("il richiedente legge con l'MCP: %v %s", err, toolText(r))
 	}
 
@@ -332,7 +332,7 @@ func TestAIOndata2(t *testing.T) {
 	if !strings.Contains(fmtJSON(found), demKey) {
 		t.Fatalf("la query non trova la richiesta: %v", found)
 	}
-	if n := e.count(t, `select count(*) from ai_calls where feature = 'domande_grafo' and outcome = 'ok' and tier = 'rapido'`); n != 1 {
+	if n := e.count(t, `select count(*) from ai_calls where feature = 'graph_questions' and outcome = 'ok' and tier = 'fast'`); n != 1 {
 		t.Fatalf("chiamate della domanda sul grafo: %d", n)
 	}
 	// Il prompt porta il catalogo del tenant come dato.
@@ -346,16 +346,16 @@ func TestAIOndata2(t *testing.T) {
 	if g["valid"] != true || g["corrected"] != true || g["query"] != "tipo: application" || g["first_query"] == "" || g["first_error"] == nil {
 		t.Fatalf("correzione: %v", g)
 	}
-	if n := e.count(t, `select count(*) from ai_calls where feature = 'domande_grafo'`); n != 3 {
+	if n := e.count(t, `select count(*) from ai_calls where feature = 'graph_questions'`); n != 3 {
 		t.Fatalf("chiamate dopo la correzione: %d", n)
 	}
 
 	// --- Ancora non valida dopo la correzione: niente terzo tentativo, la query resta da correggere a mano.
 	fakeai.Program("grafo",
-		fakeai.Step{Text: "QUERY: campo_finto: uno\nSPIEGAZIONE: prima prova"},
-		fakeai.Step{Text: "QUERY: altro_campo_finto: due\nSPIEGAZIONE: seconda prova"},
-		fakeai.Step{Text: "QUERY: tipo: business_request\nSPIEGAZIONE: terza prova, da non usare"})
-	settings(map[string]any{"routes": map[string]any{"domande_grafo": map[string]any{"provider_id": fakeID, "model": "scenario:grafo"}}})
+		fakeai.Step{Text: "QUERY: campo_finto: uno\nEXPLANATION: prima prova"},
+		fakeai.Step{Text: "QUERY: altro_campo_finto: due\nEXPLANATION: seconda prova"},
+		fakeai.Step{Text: "QUERY: tipo: business_request\nEXPLANATION: terza prova, da non usare"})
+	settings(map[string]any{"routes": map[string]any{"graph_questions": map[string]any{"provider_id": fakeID, "model": "scenario:grafo"}}})
 	g = e.ed.do("POST", "/api/v1/ai/graph", map[string]any{"question": "Una domanda impossibile"}, http.StatusOK)
 	if g["valid"] != false || g["corrected"] != true || g["query"] != "altro_campo_finto: due" || g["error"] == nil {
 		t.Fatalf("doppio errore: %v", g)
@@ -408,7 +408,7 @@ func TestAIOndata2(t *testing.T) {
 	// --- Avviso all'80%: una notifica a chi amministra, una sola volta nel mese; non agli altri.
 	settings(map[string]any{"monthly_budget_usd": 0.01})
 	if err := e.d.InTenant(e.ctx, e.tid, db.TenantOpts{}, func(tx pgx.Tx) error {
-		_, err := tx.Exec(e.ctx, `insert into ai_calls (tenant_id, feature, provider, model, cost_usd, outcome) values (app_tenant(), 'assistente', 'fake', 'x', 0.0085, 'ok')`)
+		_, err := tx.Exec(e.ctx, `insert into ai_calls (tenant_id, feature, provider, model, cost_usd, outcome) values (app_tenant(), 'assistant', 'fake', 'x', 0.0085, 'ok')`)
 		return err
 	}); err != nil {
 		t.Fatal(err)

@@ -1,4 +1,4 @@
-// Questionari precompilati dall'AI (funzione «questionari»): con l'AI spenta la valutazione è
+// Questionari precompilati dall'AI (funzione «questionnaires»): con l'AI spenta la valutazione è
 // identica (si vedono solo le domande da guardare con attenzione); con l'AI accesa «Proponi le
 // risposte» mette sotto ogni domanda la proposta con la fonte e la confidenza, o «nessuna fonte»;
 // accettata, la risposta resta «proposta AI accettata da …». Anche a 375 px, con axe. Fornitore
@@ -39,7 +39,7 @@ async function setAI(req: APIRequestContext, on: boolean) {
   const p = await call<{ id: string }>(req, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Finto e2e" });
   await call(req, "PUT", "/api/v1/ai/settings", {
     enabled: true,
-    deep: { provider_id: p.id, model: "finto-approfondito" },
+    deep: { provider_id: p.id, model: "fake-deep" },
   });
 }
 

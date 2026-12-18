@@ -1,8 +1,8 @@
 import type { Source } from "../types";
 
 export default {
-  "ai.feature.piano": "Pianificazione di progetto",
-  "ai.feature.piano.d": "Propone voci, stime e dipendenze del piano e suggerisce come recuperare un ritardo.",
+  "ai.feature.plan": "Pianificazione di progetto",
+  "ai.feature.plan.d": "Propone voci, stime e dipendenze del piano e suggerisce come recuperare un ritardo.",
   "ai.plan.off": "Disattivata per questa organizzazione",
   "ai.plan.title": "Proponi piano",
   "ai.plan.delay": "Simula ritardo",

@@ -51,7 +51,7 @@ async function setAI(req: APIRequestContext, on: boolean) {
   const p = await call<{ id: string }>(req, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Finto e2e" });
   await call(req, "PUT", "/api/v1/ai/settings", {
     enabled: true,
-    deep: { provider_id: p.id, model: "finto-approfondito" },
+    deep: { provider_id: p.id, model: "fake-deep" },
   });
 }
 
@@ -127,10 +127,10 @@ test.describe("AI, ondata 5: GRC assistito", () => {
     await setAI(page.request, false);
     await page.goto(`/e/${data.evidence}?tab=dettagli`);
     await expect(page.getByRole("heading", { name: "Evidenza" })).toBeVisible();
-    await expect(page.getByTestId("assistente-grc")).toHaveCount(0);
+    await expect(page.getByTestId("assistant-grc")).toHaveCount(0);
     await page.goto(`/e/${data.backup}?tab=dettagli`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(page.getByTestId("assistente-grc")).toHaveCount(0);
+    await expect(page.getByTestId("assistant-grc")).toHaveCount(0);
     await page.goto(`/e/${data.incident}?tab=dettagli`);
     await page
       .getByRole("region", { name: "Notifiche normative" })
@@ -138,7 +138,7 @@ test.describe("AI, ondata 5: GRC assistito", () => {
       .first()
       .click();
     await expect(page.getByLabel("Contenuto")).toBeVisible();
-    await expect(page.getByTestId("assistente-grc")).toHaveCount(0);
+    await expect(page.getByTestId("assistant-grc")).toHaveCount(0);
     await expect(page.getByTestId("versioni-notifica")).toHaveCount(0);
   });
 
@@ -148,7 +148,7 @@ test.describe("AI, ondata 5: GRC assistito", () => {
     await login(page, "admin", TENANT);
     await setAI(page.request, true);
     await page.goto(`/e/${data.evidence}?tab=dettagli`);
-    const box = page.getByTestId("assistente-grc");
+    const box = page.getByTestId("assistant-grc");
     await box.getByRole("button", { name: "Proponi i controlli che soddisfa" }).click();
     const props = box.getByRole("list", { name: "Proposte di collegamento" });
     await expect(props.getByRole("link", { name: data.backup })).toBeVisible();
@@ -166,12 +166,12 @@ test.describe("AI, ondata 5: GRC assistito", () => {
     expect(ev.linked_controls.map((c) => c.key)).toContain(data.backup);
 
     await page.goto(`/e/${data.backup}?tab=dettagli`);
-    const cbox = page.getByTestId("assistente-grc");
+    const cbox = page.getByTestId("assistant-grc");
     await cbox.getByRole("button", { name: "Cerca le evidenze e cosa manca" }).click();
     await expect(
       cbox.getByRole("list", { name: "Proposte di collegamento" }).getByRole("link", { name: data.other }),
     ).toBeVisible();
-    await expect(cbox.getByTestId("mancanze-grc")).toContainText("dora:Art. 12");
+    await expect(cbox.getByTestId("gaps-grc")).toContainText("dora:Art. 12");
     await cbox.getByRole("button", { name: "Scarta" }).click();
     await expect(cbox.getByRole("status").filter({ hasText: "Scartata" })).toBeVisible();
   });
@@ -182,7 +182,7 @@ test.describe("AI, ondata 5: GRC assistito", () => {
     const space = `P${Date.now().toString(36).slice(-4).toUpperCase()}`;
     await call(page.request, "POST", "/api/v1/kb/spaces", { key: space, name: uniq("Policy") });
     await page.goto(`/e/${data.backup}?tab=dettagli`);
-    const box = page.getByTestId("assistente-grc");
+    const box = page.getByTestId("assistant-grc");
     await box.getByRole("button", { name: "Scrivi una bozza di policy o runbook" }).click();
     await box.getByRole("radio", { name: "Policy" }).check();
     await box.getByRole("button", { name: "Scrivi la bozza" }).click();
@@ -215,9 +215,9 @@ test.describe("AI, ondata 5: GRC assistito", () => {
       .getByRole("button", { name: "prepara" })
       .first()
       .click();
-    const box = page.getByTestId("assistente-grc");
+    const box = page.getByTestId("assistant-grc");
     await box.getByRole("button", { name: "Prepara la bozza DORA" }).click();
-    const draft = box.getByTestId("bozza-dora");
+    const draft = box.getByTestId("draft-dora");
     await expect(draft.getByRole("status")).toContainText("25 campi");
     await expect(draft.getByLabel(/^2\.1 /)).toHaveValue(data.incident);
     await expect(draft.getByLabel(/^2\.4 /)).toHaveValue(/Pagamenti online non disponibili/);
@@ -244,14 +244,14 @@ test.describe("AI, ondata 5: GRC assistito", () => {
     await login(page, "admin", TENANT);
     await setAI(page.request, true);
     await page.goto(`/e/${data.other}?tab=dettagli`);
-    const box = page.getByTestId("assistente-grc");
+    const box = page.getByTestId("assistant-grc");
     await box.getByRole("button", { name: "Proponi i controlli che soddisfa" }).click();
     await expect(box.getByTestId("risposta-grc")).toBeVisible();
     await reteFerma(page);
     expect(await seriousA11y(page)).toEqual([]);
     await page.setViewportSize({ width: 375, height: 812 });
     await expectNoHorizontalScroll(page);
-    await touchTargets(page, "assistente-grc");
+    await touchTargets(page, "assistant-grc");
 
     await page.goto(`/e/${data.incident}?tab=dettagli`);
     await page
@@ -259,11 +259,11 @@ test.describe("AI, ondata 5: GRC assistito", () => {
       .getByRole("button", { name: "prepara" })
       .first()
       .click();
-    const nbox = page.getByTestId("assistente-grc");
+    const nbox = page.getByTestId("assistant-grc");
     await nbox.getByRole("button", { name: /Prepara (la bozza DORA|di nuovo)/ }).click();
-    await expect(nbox.getByTestId("bozza-dora")).toBeVisible();
+    await expect(nbox.getByTestId("draft-dora")).toBeVisible();
     await expectNoHorizontalScroll(page);
-    await touchTargets(page, "assistente-grc");
+    await touchTargets(page, "assistant-grc");
     await page.setViewportSize({ width: 1400, height: 900 });
     expect(await seriousA11y(page)).toEqual([]);
   });

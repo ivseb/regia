@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Questionari precompilati dall'AI (funzione «questionari», docs/ai.md §11):
+// Questionari precompilati dall'AI (funzione «questionnaires», docs/ai.md §11):
 //   - POST /api/v1/reviews/{ref}/ai-proposals {section}: propone le risposte della sezione e le
 //     conserva per chi le ha chieste (le vede solo lui); risponde con la valutazione aggiornata;
 //   - POST /api/v1/reviews/{ref}/ai-proposals/decide {decisions:[{id, accept, value?}]}: accetta

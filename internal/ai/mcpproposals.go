@@ -14,14 +14,14 @@ import (
 
 // Proposte dal client MCP: l'assistente esterno della persona (Claude Code, Claude
 // Desktop, un IDE) scrive casi di test, story o impatti e li registra con gli strumenti
-// proponi_casi_di_test, proponi_story e proponi_impatti del server MCP. Il lavoro lo fa il modello
+// propose_test_cases, propose_stories e propose_impacts del server MCP. Il lavoro lo fa il modello
 // del client: Regia non chiama nessun fornitore e non spende il budget dell'organizzazione.
 //
-// Le proposte passano dagli stessi controlli delle funzioni «casi_test», «story» e «impatti»
+// Le proposte passano dagli stessi controlli delle funzioni «test_cases», «story» e «impatti»
 // (checkTestCases, checkStories, checkImpacts: doppioni, applicazioni inesistenti o già impattate,
 // criteri o passi vuoti, limiti) e finiscono nelle stesse tabelle con origin = 'mcp': la persona le
 // decide nell'interfaccia come le altre e contano nella resa delle proposte, distinte per origine.
-// Si aggiungono a quelle aperte (i doppioni delle proposte aperte si scartano); con «sostituisci»
+// Si aggiungono a quelle aperte (i doppioni delle proposte aperte si scartano); con «replace»
 // superano prima le proposte aperte dell'assistente per lo stesso elemento. Le proposte aperte
 // dall'assistente per un elemento non superano il limite della funzione (6, 10 o 8).
 
@@ -62,14 +62,14 @@ type MCPSaved struct {
 	Title string `json:"title"`
 }
 
-// MCPProposals è l'esito di una chiamata proponi_* del client MCP.
+// MCPProposals è l'esito di una chiamata propose_* del client MCP.
 type MCPProposals struct {
 	Feature   string     `json:"feature"`
 	Element   string     `json:"element"`
 	ElementID string     `json:"element_id"`
 	Saved     []MCPSaved `json:"saved"`
 	Skipped   []Skipped  `json:"skipped"`
-	// Replaced: proposte aperte dell'assistente superate con «sostituisci».
+	// Replaced: proposte aperte dell'assistente superate con «replace».
 	Replaced int64 `json:"replaced"`
 	// Open: proposte aperte dall'assistente per l'elemento dopo la chiamata.
 	Open int `json:"open"`
@@ -116,7 +116,7 @@ func (s *Service) ProposeTestCasesMCP(ctx context.Context, tenantID string, acto
 		return nil, err
 	}
 	var raw []tcRaw
-	if err := mcpItems(items, "casi", &raw); err != nil {
+	if err := mcpItems(items, "cases", &raw); err != nil {
 		return nil, err
 	}
 	out := &MCPProposals{Feature: FeatureTestCases, Saved: []MCPSaved{}, Skipped: []Skipped{}, Limit: tcMaxProposals}
@@ -174,7 +174,7 @@ func (s *Service) ProposeStoriesMCP(ctx context.Context, tenantID string, actor 
 		return nil, err
 	}
 	var raw []stRaw
-	if err := mcpItems(items, "story", &raw); err != nil {
+	if err := mcpItems(items, "stories", &raw); err != nil {
 		return nil, err
 	}
 	out := &MCPProposals{Feature: FeatureStories, Saved: []MCPSaved{}, Skipped: []Skipped{}, Limit: stMaxProposals}
@@ -188,7 +188,7 @@ func (s *Service) ProposeStoriesMCP(ctx context.Context, tenantID string, actor 
 		if err != nil {
 			return err
 		}
-		// Le stesse fonti della funzione «story» (senza mascheramento: niente va a un modello di
+		// Le stesse fonti della funzione «stories» (senza mascheramento: niente va a un modello di
 		// Regia); servono i titoli delle story esistenti, per i doppioni.
 		_, existing, ids, err := s.storiesContext(ctx, tx, actor, epic, &StoriesRead{}, nil)
 		if err != nil {
@@ -229,7 +229,7 @@ func (s *Service) ProposeStoriesMCP(ctx context.Context, tenantID string, actor 
 
 // ProposeImpactsMCP registra le applicazioni impattate scritte dal client MCP per una richiesta.
 // I permessi (creare gli impatti della richiesta, demand e architettura accesi) li controlla chi
-// chiama, come l'API. Regia verifica le fonti e limita la confidenza come per la funzione «impatti».
+// chiama, come l'API. Regia verifica le fonti e limita la confidenza come per la funzione «impacts».
 func (s *Service) ProposeImpactsMCP(ctx context.Context, tenantID string, actor engine.Actor, ref string, items json.RawMessage, replace bool) (*MCPProposals, error) {
 	if err := s.mcpReady(actor); err != nil {
 		return nil, err
@@ -238,7 +238,7 @@ func (s *Service) ProposeImpactsMCP(ctx context.Context, tenantID string, actor 
 		return nil, ErrForbidden
 	}
 	var raw []impRaw
-	if err := mcpItems(items, "impatti", &raw); err != nil {
+	if err := mcpItems(items, "impacts", &raw); err != nil {
 		return nil, err
 	}
 	out := &MCPProposals{Feature: FeatureImpacts, Saved: []MCPSaved{}, Skipped: []Skipped{}, Limit: impMaxProposals}
@@ -249,7 +249,7 @@ func (s *Service) ProposeImpactsMCP(ctx context.Context, tenantID string, actor 
 			return err
 		}
 		out.Element, out.ElementID = o.request.Key, o.request.ID
-		// Gli stessi fatti della funzione «impatti»: catalogo visibile alla persona, applicazioni già
+		// Gli stessi fatti della funzione «impacts»: catalogo visibile alla persona, applicazioni già
 		// impattate, asset citati, richieste simili e dipendenze (per verificare le fonti).
 		_, facts, ids, err := s.impactsContext(ctx, tx, actor, o, false, nil)
 		if err != nil {

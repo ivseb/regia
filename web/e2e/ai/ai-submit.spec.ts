@@ -36,7 +36,7 @@ async function enableFake(req: APIRequestContext) {
   const p = await call<{ id: string }>(req, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Finto e2e" });
   await call(req, "PUT", "/api/v1/ai/settings", {
     enabled: true,
-    deep: { provider_id: p.id, model: "finto-approfondito" },
+    deep: { provider_id: p.id, model: "fake-deep" },
   });
 }
 
@@ -76,7 +76,7 @@ test.describe("AI: invio della domanda nel pannello", () => {
     await page.goto("/todo");
     await mostraTutteDaFare(page);
     await page.getByTestId("apri-assistente").click();
-    const panel = page.getByTestId("assistente");
+    const panel = page.getByTestId("assistant");
     const box = panel.getByLabel("La tua domanda");
     const question = `cerca ${title}`;
     await box.fill(question);
@@ -122,7 +122,7 @@ test.describe("AI: invio della domanda nel pannello", () => {
     await page.goto("/todo");
     await mostraTutteDaFare(page);
     await page.getByTestId("apri-assistente").click();
-    const panel = page.getByTestId("assistente");
+    const panel = page.getByTestId("assistant");
     const box = panel.getByLabel("La tua domanda");
     await box.fill("che progetti ci sono aperti?");
     await box.press("Enter");
@@ -142,7 +142,7 @@ test.describe("AI: invio della domanda nel pannello", () => {
     await mostraTutteDaFare(page);
     await page.getByRole("button", { name: "Menu" }).click();
     await page.getByTestId("apri-assistente").click();
-    const panel = page.getByTestId("assistente");
+    const panel = page.getByTestId("assistant");
     const long = `quali richieste aperte riguardano ${"il-magazzino-centrale-".repeat(6)}?`;
     await panel.getByLabel("La tua domanda").fill(long);
     await panel.getByRole("button", { name: "Chiedi", exact: true }).click();

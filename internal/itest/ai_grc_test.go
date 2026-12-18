@@ -107,7 +107,7 @@ func TestAIGRC(t *testing.T) {
 	if st := co.do("GET", "/api/v1/ai/status", nil, http.StatusOK); obj(st["features"])["grc"] != true {
 		t.Fatalf("funzione grc non pronta: %v", st["features"])
 	}
-	if !strings.Contains(jsonString(admin.do("GET", "/api/v1/ai/settings", nil, http.StatusOK)["features"]), `{"active":true,"key":"grc","needs_tools":true,"tier":"approfondito"}`) {
+	if !strings.Contains(jsonString(admin.do("GET", "/api/v1/ai/settings", nil, http.StatusOK)["features"]), `{"active":true,"key":"grc","needs_tools":true,"tier":"deep"}`) {
 		t.Fatal("funzione grc non attiva nelle impostazioni")
 	}
 
@@ -115,7 +115,7 @@ func TestAIGRC(t *testing.T) {
 	ed.do("POST", "/api/v1/ai/grc/map", map[string]any{"evidence": evKey}, http.StatusForbidden) // senza grc.read
 	m := co.do("POST", "/api/v1/ai/grc/map", map[string]any{"evidence": evKey}, http.StatusOK)
 	props := list(m["proposals"])
-	if m["mode"] != "evidenza" || len(props) != 1 || obj(obj(props[0])["control"])["key"] != bk || obj(props[0])["coverage"] != "full" ||
+	if m["mode"] != "evidence" || len(props) != 1 || obj(obj(props[0])["control"])["key"] != bk || obj(props[0])["coverage"] != "full" ||
 		obj(props[0])["can_accept"] != true || !strings.Contains(jsonString(obj(props[0])["requirements"]), "dora:Art. 12") {
 		t.Fatalf("proposte dall'evidenza: %s", jsonString(m))
 	}
@@ -173,10 +173,10 @@ func TestAIGRC(t *testing.T) {
 	}
 	// Scartata: resta solo nel registro.
 	co.do("POST", "/api/v1/ai/grc/map/decide", map[string]any{"evidence": otherKey, "control": bk, "accept": false}, http.StatusOK)
-	if n := count(`select count(*) from ai_calls where feature = 'grc' and outcome in ('accepted_by_user', 'rejected_by_user') and model = 'proposta:collega_evidenza'`); n != 2 {
+	if n := count(`select count(*) from ai_calls where feature = 'grc' and outcome in ('accepted_by_user', 'rejected_by_user') and model = 'proposal:link_evidence'`); n != 2 {
 		t.Fatalf("decisioni nel registro: %d", n)
 	}
-	if n := count(`select count(*) from ai_calls where feature = 'grc' and outcome = 'ok' and tier = 'approfondito' and $1 = any(element_ids)`, eid(evKey)); n < 1 {
+	if n := count(`select count(*) from ai_calls where feature = 'grc' and outcome = 'ok' and tier = 'deep' and $1 = any(element_ids)`, eid(evKey)); n < 1 {
 		t.Fatalf("registro della proposta: %d", n)
 	}
 
@@ -186,14 +186,14 @@ func TestAIGRC(t *testing.T) {
 	props = list(m["proposals"])
 	var missingModel, missingRegia bool
 	for _, x := range list(m["missing"]) {
-		if obj(x)["source"] == "modello" && obj(x)["requirement"] == "dora:Art. 12" {
+		if obj(x)["source"] == "model" && obj(x)["requirement"] == "dora:Art. 12" {
 			missingModel = true
 		}
 		if obj(x)["source"] == "regia" {
 			missingRegia = true
 		}
 	}
-	if m["mode"] != "controllo" || len(props) != 1 || obj(obj(props[0])["evidence"])["key"] != otherKey || obj(props[0])["coverage"] != "partial" || !missingModel || !missingRegia {
+	if m["mode"] != "control" || len(props) != 1 || obj(obj(props[0])["evidence"])["key"] != otherKey || obj(props[0])["coverage"] != "partial" || !missingModel || !missingRegia {
 		t.Fatalf("proposte dal controllo: %s", jsonString(m))
 	}
 	_ = m
@@ -203,11 +203,11 @@ func TestAIGRC(t *testing.T) {
 	dr := co.do("POST", "/api/v1/ai/grc/draft", map[string]any{"source": bk, "kind": "policy", "hint": "tono formale"}, http.StatusOK)
 	text := dr["text"].(string)
 	if !strings.Contains(text, "## Scopo") || !strings.Contains(text, "dora:Art. 12") || !strings.Contains(text, bk) || !strings.Contains(jsonString(dr["refs"]), bk) ||
-		!strings.Contains(jsonString(dr["tools"]), "cerca") || dr["title"] != "Policy: Backup cifrati e prove di ripristino" {
+		!strings.Contains(jsonString(dr["tools"]), "search") || dr["title"] != "Policy: Backup cifrati e prove di ripristino" {
 		t.Fatalf("bozza di policy: %s", jsonString(dr))
 	}
 	reqs = fakeai.Requests(fakeai.ModelDeep)
-	if first := reqs[len(reqs)-2]; len(first.Tools) == 0 || strings.Contains(jsonString(first.Tools), "commenta") {
+	if first := reqs[len(reqs)-2]; len(first.Tools) == 0 || strings.Contains(jsonString(first.Tools), `"name":"comment"`) {
 		t.Fatalf("strumenti della bozza (solo letture): %v", first.Tools)
 	}
 	co.do("POST", "/api/v1/kb/spaces", map[string]any{"key": "POL", "name": "Policy"}, http.StatusCreated)
@@ -323,7 +323,7 @@ func TestAIGRC(t *testing.T) {
 	if nis != "" {
 		im.do("POST", "/api/v1/ai/grc/notice", map[string]any{"notification": nis}, http.StatusUnprocessableEntity)
 	}
-	if n := count(`select count(*) from ai_calls where feature = 'grc' and model = 'proposta:bozza_notifica' and outcome = 'accepted_by_user'`); n != 1 {
+	if n := count(`select count(*) from ai_calls where feature = 'grc' and model = 'proposal:notification_draft' and outcome = 'accepted_by_user'`); n != 1 {
 		t.Fatalf("decisione della notifica nel registro: %d", n)
 	}
 

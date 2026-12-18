@@ -1,4 +1,4 @@
-// Story proposte dall'AI per un epic (funzione «story», docs/sviluppo/ai.md).
+// Story proposte dall'AI per un epic (funzione «stories», docs/sviluppo/ai.md).
 import { call } from "./api";
 
 const q = encodeURIComponent;

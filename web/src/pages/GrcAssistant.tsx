@@ -39,7 +39,7 @@ function Frame({ id, title, children }: { id: string; title: string; children: R
     <section
       aria-labelledby={id}
       className="flex min-w-0 max-w-3xl flex-col gap-3 border border-hair bg-side p-3"
-      data-testid="assistente-grc"
+      data-testid="assistant-grc"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h3 id={id} className="label m-0">
@@ -60,10 +60,10 @@ function Busy({ on }: { on: boolean }) {
 // ---------------------------------------------------------------------
 // Collegamento evidenza → controllo
 
-function ProposalItem({ p, mode }: { p: GrcProposal; mode: "evidenza" | "controllo" }) {
+function ProposalItem({ p, mode }: { p: GrcProposal; mode: "evidence" | "control" }) {
   const t = useT();
   const qc = useQueryClient();
-  const other = mode === "evidenza" ? p.control : p.evidence;
+  const other = mode === "evidence" ? p.control : p.evidence;
   const decide = useMutation({
     mutationFn: (accept: boolean) =>
       grcAiApi.decide({
@@ -139,7 +139,7 @@ function MapResult({ r }: { r: GrcMapResult }) {
     <div className="flex min-w-0 flex-col gap-2 border-t border-hair pt-3" data-testid="risposta-grc">
       {r.text && <p className="m-0 [overflow-wrap:anywhere]">{r.text}</p>}
       <span className="label">
-        {t(r.mode === "evidenza" ? "ai.grc.map.controlsTitle" : "ai.grc.map.evidenceTitle")}
+        {t(r.mode === "evidence" ? "ai.grc.map.controlsTitle" : "ai.grc.map.evidenceTitle")}
       </span>
       {r.proposals.length === 0 ? (
         <p className="m-0 text-[13px]" role="status">
@@ -152,13 +152,13 @@ function MapResult({ r }: { r: GrcMapResult }) {
           ))}
         </ul>
       )}
-      {r.mode === "controllo" && (
+      {r.mode === "control" && (
         <>
           <span className="label mt-1">{t("ai.grc.missing.title")}</span>
           {r.missing.length === 0 ? (
             <p className="m-0 text-[13px]">{t("ai.grc.missing.none")}</p>
           ) : (
-            <ul className="m-0 flex list-none flex-col gap-1 p-0" data-testid="mancanze-grc">
+            <ul className="m-0 flex list-none flex-col gap-1 p-0" data-testid="gaps-grc">
               {r.missing.map((m, i) => (
                 <li key={i} className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-[13px]">
                   <span className="min-w-0 flex-1 basis-60 [overflow-wrap:anywhere]">{m.text}</span>
@@ -179,18 +179,18 @@ function MapResult({ r }: { r: GrcMapResult }) {
   );
 }
 
-function MapAssist({ subject, mode }: { subject: string; mode: "evidenza" | "controllo" }) {
+function MapAssist({ subject, mode }: { subject: string; mode: "evidence" | "control" }) {
   const t = useT();
   const qc = useQueryClient();
   const { blocked } = useGrcAI();
   const run = useMutation({
-    mutationFn: () => grcAiApi.map(mode === "evidenza" ? { evidence: subject } : { control: subject }),
+    mutationFn: () => grcAiApi.map(mode === "evidence" ? { evidence: subject } : { control: subject }),
     onSuccess: (r) => qc.setQueryData(["ai-status"], r.status),
   });
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <p className="m-0 text-[13px] text-muted">
-        {t(mode === "evidenza" ? "ai.grc.map.evidenceHelp" : "ai.grc.map.controlHelp")}
+        {t(mode === "evidence" ? "ai.grc.map.evidenceHelp" : "ai.grc.map.controlHelp")}
       </p>
       {blocked ? (
         <p className="m-0 text-[12.5px] text-flag">{t("ai.panel.budgetBlocked")}</p>
@@ -203,7 +203,7 @@ function MapAssist({ subject, mode }: { subject: string; mode: "evidenza" | "con
             onClick={() => run.mutate()}
           >
             <AiMark busy={run.isPending} />
-            {t(mode === "evidenza" ? "ai.grc.map.evidenceGo" : "ai.grc.map.controlGo")}
+            {t(mode === "evidence" ? "ai.grc.map.evidenceGo" : "ai.grc.map.controlGo")}
           </button>
         </div>
       )}
@@ -349,7 +349,7 @@ export function DraftAssist({ source }: { source: string }) {
         <Busy on={run.isPending} />
         <ErrorNote error={run.error} />
         {r && (
-          <div className="flex min-w-0 flex-col gap-2 border-t border-hair pt-3" data-testid="bozza-grc">
+          <div className="flex min-w-0 flex-col gap-2 border-t border-hair pt-3" data-testid="draft-grc">
             <label className="flex flex-col gap-1">
               <span className="label">{t("ai.grc.draft.title")}</span>
               <input className="field" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -394,13 +394,13 @@ export default function GrcElementAssist({ type, refKey }: { type: string; refKe
   if (type === "evidence")
     return (
       <Frame id={id} title={t("ai.grc.title")}>
-        <MapAssist subject={refKey} mode="evidenza" />
+        <MapAssist subject={refKey} mode="evidence" />
       </Frame>
     );
   if (type === "control")
     return (
       <Frame id={id} title={t("ai.grc.title")}>
-        <MapAssist subject={refKey} mode="controllo" />
+        <MapAssist subject={refKey} mode="control" />
         <DraftAssist source={refKey} />
       </Frame>
     );
@@ -590,7 +590,7 @@ export function DoraNoticeAssist({
         <Busy on={run.isPending} />
         <ErrorNote error={run.error} />
         {r && (
-          <div className="flex min-w-0 flex-col gap-1" data-testid="bozza-dora">
+          <div className="flex min-w-0 flex-col gap-1" data-testid="draft-dora">
             <p className="m-0 text-[13px]" role="status">
               {t("ai.grc.notice.summary", { fields: r.fields.length, missing, written: r.written })}
             </p>

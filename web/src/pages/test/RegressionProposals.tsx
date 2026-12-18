@@ -1,7 +1,7 @@
 import { AiMark } from "../../AiMark";
 // Regressione per rischio nella pagina del ciclo: Regia propone i casi da aggiungere con il
 // punteggio e i motivi calcolati (elementi cambiati, file in comune, fallimenti recenti, bug
-// aperti, applicazioni dipendenti); con la funzione «regressione» dell'AI pronta, l'ordine e una
+// aperti, applicazioni dipendenti); con la funzione «regression» dell'AI pronta, l'ordine e una
 // riga di spiegazione vengono dal modello. La persona spunta i casi da aggiungere al ciclo.
 // Compare a chi scrive nel ciclo aperto.
 import { useState } from "react";
@@ -21,20 +21,20 @@ import { useT } from "../../i18n/react";
 type T = ReturnType<typeof useT>;
 
 function reasonText(t: T, r: RiskReason): string {
-  const more = r.more ? ` ${t("ai.regressione.more", { n: r.more })}` : "";
+  const more = r.more ? ` ${t("ai.regression.more", { n: r.more })}` : "";
   switch (r.kind) {
     case "changed":
-      return t("ai.regressione.reason.changed", { ref: r.ref ?? "", title: r.title ?? "" }) + more;
+      return t("ai.regression.reason.changed", { ref: r.ref ?? "", title: r.title ?? "" }) + more;
     case "files":
-      return t("ai.regressione.reason.files", { path: r.path ?? "" }) + more;
+      return t("ai.regression.reason.files", { path: r.path ?? "" }) + more;
     case "failed":
-      return t("ai.regressione.reason.failed", { date: date(r.at) });
+      return t("ai.regression.reason.failed", { date: date(r.at) });
     case "bugs":
-      return t("ai.regressione.reason.bugs", { ref: r.ref ?? "", title: r.title ?? "" }) + more;
+      return t("ai.regression.reason.bugs", { ref: r.ref ?? "", title: r.title ?? "" }) + more;
     case "dependent":
-      return t("ai.regressione.reason.dependent", { title: r.title ?? "", via: r.via ?? "" });
+      return t("ai.regression.reason.dependent", { title: r.title ?? "", via: r.via ?? "" });
     case "application":
-      return t("ai.regressione.reason.application", { title: r.title ?? "" });
+      return t("ai.regression.reason.application", { title: r.title ?? "" });
   }
   return r.kind;
 }
@@ -78,30 +78,30 @@ export function RegressionProposals({ cycle }: { cycle: CycleView }) {
   return (
     <section
       className="flex flex-col gap-2 border border-hair p-3"
-      aria-label={t("ai.regressione.title")}
-      data-testid="regressione"
+      aria-label={t("ai.regression.title")}
+      data-testid="regression"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="label m-0 flex-1">{t("ai.regressione.title")}</h3>
+        <h3 className="label m-0 flex-1">{t("ai.regression.title")}</h3>
         <button type="button" className="btn py-1.5" disabled={busy || noApp} onClick={() => propose.mutate()}>
           {aiReady && <AiMark busy={propose.isPending} />}{" "}
-          {props.length > 0 ? t("ai.regressione.again") : t("ai.regressione.propose")}
+          {props.length > 0 ? t("ai.regression.again") : t("ai.regression.propose")}
         </button>
       </div>
       {noApp ? (
-        <p className="m-0 text-[12.5px] text-muted">{t("ai.regressione.noApplication")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("ai.regression.noApplication")}</p>
       ) : (
         props.length === 0 &&
         !propose.isPending &&
         !basis && (
           <p className="m-0 text-[12.5px] text-muted">
-            {aiReady ? t("ai.regressione.helpAI") : t("ai.regressione.help")}
+            {aiReady ? t("ai.regression.helpAI") : t("ai.regression.help")}
           </p>
         )
       )}
       {propose.isPending && (
         <p className="m-0 text-muted" role="status">
-          {t("ai.regressione.working")}
+          {t("ai.regression.working")}
         </p>
       )}
       <ErrorNote error={propose.error ?? decide.error ?? open.error} />
@@ -109,14 +109,14 @@ export function RegressionProposals({ cycle }: { cycle: CycleView }) {
       {done && (
         <div className="flex flex-col gap-1 text-[13px]" role="status">
           {done.added.length > 0 && (
-            <p className="m-0">{t("ai.regressione.added", { n: done.added.length, keys: done.added.join(", ") })}</p>
+            <p className="m-0">{t("ai.regression.added", { n: done.added.length, keys: done.added.join(", ") })}</p>
           )}
           {done.discarded > 0 && (
-            <p className="m-0 text-muted">{t("ai.regressione.discarded", { n: done.discarded })}</p>
+            <p className="m-0 text-muted">{t("ai.regression.discarded", { n: done.discarded })}</p>
           )}
           {done.failed.map((f) => (
             <p key={f.id} className="m-0 text-danger">
-              {t("ai.regressione.failed", { key: f.case_key, error: f.error })}
+              {t("ai.regression.failed", { key: f.case_key, error: f.error })}
             </p>
           ))}
         </div>
@@ -129,9 +129,9 @@ export function RegressionProposals({ cycle }: { cycle: CycleView }) {
               className="text-accent underline"
               onClick={() => setPicked(Object.fromEntries(props.map((p) => [p.id, n < props.length])))}
             >
-              {n < props.length ? t("ai.regressione.pickAll") : t("ai.regressione.pickNone")}
+              {n < props.length ? t("ai.regression.pickAll") : t("ai.regression.pickNone")}
             </button>
-            {props[0]?.ai && <span className="text-muted">{t("ai.regressione.byAI")}</span>}
+            {props[0]?.ai && <span className="text-muted">{t("ai.regression.byAI")}</span>}
           </div>
           <ul className="m-0 flex list-none flex-col p-0">
             {props.map((p) => (
@@ -145,10 +145,10 @@ export function RegressionProposals({ cycle }: { cycle: CycleView }) {
               disabled={busy || n === 0}
               onClick={() => decide.mutate(false)}
             >
-              {t("ai.regressione.add", { n })}
+              {t("ai.regression.add", { n })}
             </button>
             <button type="button" className="btn py-1.5" disabled={busy || n === 0} onClick={() => decide.mutate(true)}>
-              {t("ai.regressione.discard")}
+              {t("ai.regression.discard")}
             </button>
           </div>
         </>
@@ -163,18 +163,18 @@ function Basis({ v }: { v: RegressionView }) {
   return (
     <div className="flex flex-col gap-0.5 text-[12.5px] text-muted" role="status">
       <p className="m-0">
-        {v.proposals.length === 0 ? t("ai.regressione.nothing") : t("ai.regressione.result", { n: v.proposals.length })}{" "}
-        {t("ai.regressione.basis", { changed: v.changed ?? 0, files: v.files ?? 0, dependents: v.dependents ?? 0 })}
+        {v.proposals.length === 0 ? t("ai.regression.nothing") : t("ai.regression.result", { n: v.proposals.length })}{" "}
+        {t("ai.regression.basis", { changed: v.changed ?? 0, files: v.files ?? 0, dependents: v.dependents ?? 0 })}
       </p>
       {(v.services ?? []).map((s) => (
         <p key={s.service_id} className="m-0 break-words">
           {s.basis === "release"
-            ? t("ai.regressione.window.release", { service: s.service, n: s.commits })
-            : t("ai.regressione.window.unreleased", { service: s.service, n: s.commits })}
+            ? t("ai.regression.window.release", { service: s.service, n: s.commits })
+            : t("ai.regression.window.unreleased", { service: s.service, n: s.commits })}
         </p>
       ))}
-      {(v.services ?? []).length === 0 && <p className="m-0">{t("ai.regressione.noServices")}</p>}
-      {v.ai_error && <p className="m-0 text-flag">{t("ai.regressione.aiError")}</p>}
+      {(v.services ?? []).length === 0 && <p className="m-0">{t("ai.regression.noServices")}</p>}
+      {v.ai_error && <p className="m-0 text-flag">{t("ai.regression.aiError")}</p>}
     </div>
   );
 }
@@ -182,13 +182,13 @@ function Basis({ v }: { v: RegressionView }) {
 function Item({ p, picked, onPick }: { p: RegressionProposal; picked: boolean; onPick: (v: boolean) => void }) {
   const t = useT();
   return (
-    <li className="flex items-start gap-2 border-b border-hair py-2" data-testid="proposta-regressione">
+    <li className="flex items-start gap-2 border-b border-hair py-2" data-testid="regression-proposal">
       <input
         type="checkbox"
         className="mt-1"
         checked={picked}
         onChange={(e) => onPick(e.target.checked)}
-        aria-label={t("ai.regressione.pick", { key: p.case_key, title: p.case_title })}
+        aria-label={t("ai.regression.pick", { key: p.case_key, title: p.case_title })}
       />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex flex-wrap items-baseline gap-2">
@@ -200,7 +200,7 @@ function Item({ p, picked, onPick }: { p: RegressionProposal; picked: boolean; o
             {p.case_key}
           </Link>
           <span className="min-w-0 break-words">{p.case_title}</span>
-          <span className="ml-auto font-mono text-[12px] text-muted">{t("ai.regressione.score", { n: p.score })}</span>
+          <span className="ml-auto font-mono text-[12px] text-muted">{t("ai.regression.score", { n: p.score })}</span>
         </span>
         {p.ai_reason && <span className="text-[12.5px] break-words">{p.ai_reason}</span>}
         <ul className="m-0 flex list-none flex-col p-0 text-[12px] text-muted">

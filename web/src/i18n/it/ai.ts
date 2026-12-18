@@ -6,8 +6,8 @@ export default {
   "ai.nav.settings": "Intelligenza artificiale",
   "ai.nav.usage": "Consumo dell'AI",
 
-  "ai.tier.rapido": "Rapido",
-  "ai.tier.approfondito": "Approfondito",
+  "ai.tier.fast": "Rapido",
+  "ai.tier.deep": "Approfondito",
 
   "ai.kind.anthropic": "Anthropic (Claude)",
   "ai.kind.anthropic.help":
@@ -18,17 +18,16 @@ export default {
   "ai.kind.fake": "Fornitore finto (solo sviluppo)",
   "ai.kind.fake.help": "Risponde senza rete né chiavi, per provare l'assistente in sviluppo e nei test.",
 
-  "ai.feature.assistente": "Assistente",
-  "ai.feature.assistente.d": "Il pannello «Assistente»: domande sui dati, risposte con i link.",
-  "ai.feature.domande_grafo": "Domande sul grafo",
-  "ai.feature.domande_grafo.d": "Domande in linguaggio naturale che diventano query.",
-  "ai.feature.riassunti": "Riassunti",
-  "ai.feature.riassunti.d": "Riassunto di un elemento, dei commenti e dei collegamenti, nella sua scheda.",
-  "ai.feature.classificazione": "Classificazione e duplicati",
-  "ai.feature.classificazione.d":
-    "Alla creazione: duplicati probabili e valori proposti per i campi, da accettare uno per uno.",
-  "ai.feature.bozze": "Bozze",
-  "ai.feature.bozze.d":
+  "ai.feature.assistant": "Assistente",
+  "ai.feature.assistant.d": "Il pannello «Assistente»: domande sui dati, risposte con i link.",
+  "ai.feature.graph_questions": "Domande sul grafo",
+  "ai.feature.graph_questions.d": "Domande in linguaggio naturale che diventano query.",
+  "ai.feature.summaries": "Riassunti",
+  "ai.feature.summaries.d": "Riassunto di un elemento, dei commenti e dei collegamenti, nella sua scheda.",
+  "ai.feature.triage": "Classificazione e duplicati",
+  "ai.feature.triage.d": "Alla creazione: duplicati probabili e valori proposti per i campi, da accettare uno per uno.",
+  "ai.feature.drafts": "Bozze",
+  "ai.feature.drafts.d":
     "Descrizioni, commenti, risposte, BR, richieste guidate, proposte di Discovery e testi di rilascio. Disattivando le bozze sospendi queste generazioni per tutta l’organizzazione.",
   "ai.feature.wiki": "Wiki personale",
   "ai.feature.wiki.d": "Le pagine che l'AI tiene aggiornate per ogni persona.",
@@ -36,14 +35,14 @@ export default {
   "ai.feature.grc.d":
     "Evidenze proposte per i controlli (e viceversa), bozze di policy e runbook, bozza della notifica DORA di un incidente.",
 
-  "ai.tool.cerca": "cerca",
+  "ai.tool.search": "cerca",
   "ai.tool.query": "query",
-  "ai.tool.leggi": "leggi",
-  "ai.tool.crea": "crea",
-  "ai.tool.aggiorna": "aggiorna",
-  "ai.tool.collega": "collega",
-  "ai.tool.commenta": "commenta",
-  "ai.tool.registra_ore": "registra ore",
+  "ai.tool.read": "leggi",
+  "ai.tool.create": "crea",
+  "ai.tool.update": "aggiorna",
+  "ai.tool.link": "collega",
+  "ai.tool.comment": "commenta",
+  "ai.tool.log_time": "registra ore",
 
   "ai.budget.none": "Nessun budget impostato.",
   "ai.budget.ok": "Budget usato al {percent}%.",

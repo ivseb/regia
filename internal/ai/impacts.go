@@ -17,7 +17,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Impatti proposti dalla richiesta (funzione «impatti», livello approfondito, senza strumenti):
+// Impatti proposti dalla richiesta (funzione «impacts», livello approfondito, senza strumenti):
 // Regia legge con i permessi della persona la richiesta (testo, unità, richiedente), gli asset
 // citati con le applicazioni che li compongono, il catalogo delle applicazioni con le capability e
 // le dipendenze, e gli impatti delle richieste simili del passato (per testo, stesso richiedente,
@@ -34,11 +34,11 @@ import (
 // chiede la proposta e la confronta con quelli veri (richiamo e precisione), senza salvare niente.
 
 // FeatureImpacts è la funzione «Proponi gli impatti».
-const FeatureImpacts = "impatti"
+const FeatureImpacts = "impacts"
 
 // FeatureImpactsBacktest è la funzione con cui si registrano le chiamate della prova all'indietro:
-// il loro costo resta separato da quello delle proposte vere. Usa il modello di «impatti».
-const FeatureImpactsBacktest = "impatti_prova"
+// il loro costo resta separato da quello delle proposte vere. Usa il modello di «impacts».
+const FeatureImpactsBacktest = "impacts_backtest"
 
 // Marcatori (il fornitore finto li riconosce).
 const (
@@ -59,11 +59,11 @@ const (
 
 // Fonti di una proposta.
 const (
-	ImpactSourceText    = "testo"
+	ImpactSourceText    = "text"
 	ImpactSourceAsset   = "asset"
-	ImpactSourceCatalog = "catalogo"
-	ImpactSourceSimilar = "simili"
-	ImpactSourceDeps    = "dipendenze"
+	ImpactSourceCatalog = "catalog"
+	ImpactSourceSimilar = "similar"
+	ImpactSourceDeps    = "dependencies"
 )
 
 // impactChangeKinds sono i tipi di intervento dell'impatto (come architecture.changeKinds).
@@ -79,10 +79,10 @@ Regole:
 - Alcuni valori possono essere segnaposto come [persona-1] o [email-2]: usali così come sono.`
 
 const impactsTask = ImpactsTaskMarker + `. Fra <dati origine="richiesta"> c'è la richiesta; fra <dati origine="asset_citati"> gli asset logici che cita, con le applicazioni che li compongono; fra <dati origine="gia_impattate"> le applicazioni che hanno già un impatto; fra <dati origine="catalogo"> le applicazioni con team, capability e dipendenze; fra <dati origine="richieste_simili"> le richieste del passato simili per testo, richiedente o unità, con le applicazioni che hanno impattato.
-Proponi al massimo 8 applicazioni. Per ognuna: la chiave, il motivo in una o due frasi, le fonti (fra «testo», «asset», «catalogo», «simili», «dipendenze»), il tipo di intervento («new», «change», «config», «decommission» o «none») e la confidenza: «alta» se la indicano un asset citato o le richieste simili, «media» se la ricavi dal testo e dal catalogo, «bassa» se è un'ipotesi. Se non sei sicuro, proponi meno applicazioni.
+Proponi al massimo 8 applicazioni. Per ognuna: la chiave, il motivo in una o due frasi, le fonti (fra «text», «asset», «catalog», «similar», «dependencies»), il tipo di intervento («new», «change», «config», «decommission» o «none») e la confidenza: «high» se la indicano un asset citato o le richieste simili, «medium» se la ricavi dal testo e dal catalogo, «low» se è un'ipotesi. Se non sei sicuro, proponi meno applicazioni.
 
 Rispondi solo con un oggetto JSON, senza altro testo:
-{"impatti":[{"applicazione":"APP-3","motivo":"…","fonti":["testo","asset"],"intervento":"change","confidenza":"alta"}]}`
+{"impacts":[{"application":"APP-3","reason":"…","sources":["text","asset"],"change_kind":"change","confidence":"high"}]}`
 
 // ImpactSource è una fonte verificata da Regia.
 type ImpactSource struct {
@@ -152,11 +152,11 @@ type impFacts struct {
 
 // impRaw è una voce della risposta del modello.
 type impRaw struct {
-	Applicazione string   `json:"applicazione"`
-	Motivo       string   `json:"motivo"`
-	Fonti        []string `json:"fonti"`
-	Intervento   string   `json:"intervento"`
-	Confidenza   string   `json:"confidenza"`
+	Application string   `json:"application"`
+	Reason      string   `json:"reason"`
+	Sources     []string `json:"sources"`
+	ChangeKind  string   `json:"change_kind"`
+	Confidence  string   `json:"confidence"`
 }
 
 // impOutcome è l'esito di una proposta, prima di salvarla.
@@ -255,12 +255,12 @@ func (s *Service) proposeImpacts(ctx context.Context, tenantID string, actor eng
 	o.model, o.in, o.out = target.Model, resp.InputTokens, resp.OutputTokens
 	o.cost = CostCached(target.Provider, target.Model, resp.InputTokens, resp.CacheReadTokens, resp.CacheWriteTokens, resp.OutputTokens)
 	var parsed struct {
-		Impatti []impRaw `json:"impatti"`
+		Impacts []impRaw `json:"impacts"`
 	}
 	if resp.Stop != StopRefusal {
 		_ = parseJSONObject(resp.Message.Text, &parsed)
 	}
-	o.proposals, o.skipped = checkImpacts(parsed.Impatti, facts, masker, impMaxProposals)
+	o.proposals, o.skipped = checkImpacts(parsed.Impacts, facts, masker, impMaxProposals)
 	return o, nil
 }
 
@@ -636,7 +636,7 @@ func checkImpacts(raw []impRaw, f *impFacts, m *Masker, max int) ([]ImpactPropos
 	var skipped []Skipped
 	seen := map[string]bool{}
 	for n, r := range raw {
-		name := strings.TrimSpace(m.Unmask(r.Applicazione))
+		name := strings.TrimSpace(m.Unmask(r.Application))
 		a := f.byRef[strings.ToLower(name)]
 		reason := ""
 		switch {
@@ -654,7 +654,7 @@ func checkImpacts(raw []impRaw, f *impFacts, m *Masker, max int) ([]ImpactPropos
 		seen[a.id] = true
 		c := &cand{n: n, app: a, r: r}
 		want := map[string]bool{}
-		for _, k := range r.Fonti {
+		for _, k := range r.Sources {
 			want[strings.ToLower(strings.TrimSpace(k))] = true
 		}
 		if want[ImpactSourceText] {
@@ -711,17 +711,17 @@ func checkImpacts(raw []impRaw, f *impFacts, m *Masker, max int) ([]ImpactPropos
 			// Il modello non ha citato fonti riconoscibili: la proposta viene dal catalogo.
 			c.sources = append(c.sources, ImpactSource{Kind: ImpactSourceCatalog})
 		}
-		conf := normTestConfidence(c.r.Confidenza)
+		conf := normTestConfidence(c.r.Confidence)
 		strong := len(f.asset[c.app.id]) > 0 || len(f.similar[c.app.id]) > 0
 		if conf == "high" && !strong {
 			conf = "medium"
 		}
-		kind := strings.ToLower(strings.TrimSpace(c.r.Intervento))
+		kind := strings.ToLower(strings.TrimSpace(c.r.ChangeKind))
 		if !slices.Contains(impactChangeKinds, kind) {
 			kind = "change"
 		}
 		out = append(out, ImpactProposal{ApplicationID: c.app.id, ApplicationKey: c.app.key, Application: c.app.name, Code: c.app.code, Team: c.app.team,
-			ChangeKind: kind, Reason: clipRunes(strings.TrimSpace(m.Unmask(c.r.Motivo)), 1000), Confidence: conf, Sources: c.sources})
+			ChangeKind: kind, Reason: clipRunes(strings.TrimSpace(m.Unmask(c.r.Reason)), 1000), Confidence: conf, Sources: c.sources})
 	}
 	return out, skipped
 }
@@ -805,7 +805,7 @@ type ImpactDecision struct {
 }
 
 // ImpactsDecided registra gli esiti nella tabella delle proposte e, come decisioni della persona,
-// nel registro delle chiamate (funzione «impatti», fornitore «regia»).
+// nel registro delle chiamate (funzione «impacts», fornitore «regia»).
 func (s *Service) ImpactsDecided(ctx context.Context, tenantID string, actor engine.Actor, ds []ImpactDecision) error {
 	if len(ds) == 0 {
 		return nil
@@ -834,7 +834,7 @@ func (s *Service) ImpactsDecided(ctx context.Context, tenantID string, actor eng
 		if d.ImpactID != "" {
 			ids = append(ids, d.ImpactID)
 		}
-		s.record(ctx, tenantID, callRecord{MemberID: actor.MemberID, Feature: FeatureImpacts, Kind: "regia", Model: "proposta:impatto",
+		s.record(ctx, tenantID, callRecord{MemberID: actor.MemberID, Feature: FeatureImpacts, Kind: "regia", Model: "proposal:impact",
 			Outcome: outcome, ElementIDs: ids})
 	}
 	return nil
@@ -878,7 +878,7 @@ type ImpactsBacktest struct {
 
 // BacktestImpacts prova la funzione sulle richieste che hanno già impatti (le più recenti, al
 // massimo limit, 20 se zero): nasconde gli impatti, chiede la proposta e la confronta. Non salva
-// proposte; le chiamate si registrano con la funzione «impatti_prova». Legge con i permessi di chi
+// proposte; le chiamate si registrano con la funzione «impacts_backtest». Legge con i permessi di chi
 // la lancia.
 func (s *Service) BacktestImpacts(ctx context.Context, tenantID string, actor engine.Actor, lang string, limit int) (*ImpactsBacktest, error) {
 	if actor.MemberID == "" || s.o.Tools == nil || s.o.Tools.Engine == nil || s.o.Tools.Arch == nil {
@@ -1015,7 +1015,7 @@ func (b *ImpactsBacktest) text() string {
 	if model == "" {
 		model = "—"
 	}
-	fmt.Fprintf(&w, "Prova all'indietro degli impatti proposti (funzione «impatti», modello %s)\n", model)
+	fmt.Fprintf(&w, "Prova all'indietro degli impatti proposti (funzione «impacts», modello %s)\n", model)
 	fmt.Fprintf(&w, "Richieste provate: %d (con errori: %d)\n", b.Requests, b.WithErrors)
 	fmt.Fprintf(&w, "Impatti veri: %d · proposti: %d · trovati: %d\n", b.Truth, b.Proposed, b.Found)
 	fmt.Fprintf(&w, "Richiamo (recall): %s · precisione (precision): %s\n", pct(b.Recall), pct(b.Precision))

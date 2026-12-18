@@ -53,7 +53,7 @@ async function enableFake(req: APIRequestContext) {
   const p = await call<{ id: string }>(req, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Finto e2e" });
   await call(req, "PUT", "/api/v1/ai/settings", {
     enabled: true,
-    deep: { provider_id: p.id, model: "finto-approfondito" },
+    deep: { provider_id: p.id, model: "fake-deep" },
   });
 }
 
@@ -66,7 +66,7 @@ async function newRequest(req: APIRequestContext, title: string) {
 }
 
 async function ask(page: Page, question: string) {
-  const panel = page.getByTestId("assistente");
+  const panel = page.getByTestId("assistant");
   await panel.getByLabel("La tua domanda").fill(question);
   await panel.getByRole("button", { name: "Chiedi", exact: true }).click();
   return panel;
@@ -101,9 +101,9 @@ test.describe("AI: fondamenta e assistente", () => {
     await page.getByRole("button", { name: "Aggiungi fornitore" }).click();
     await expect(page.getByTestId("fornitore").filter({ hasText: "Finto e2e" })).toBeVisible();
 
-    const deep = page.getByTestId("livello-approfondito");
+    const deep = page.getByTestId("tier-deep");
     await scegli(deep.getByLabel("Fornitore"), "Finto e2e");
-    await expect(deep.getByLabel("Modello")).toHaveValue("finto-approfondito");
+    await expect(deep.getByLabel("Modello")).toHaveValue("fake-deep");
     await page.getByLabel("AI accesa").check();
     await page.getByRole("button", { name: "Salva le impostazioni" }).click();
     await expect(page.getByText("Impostazioni salvate.")).toBeVisible();
@@ -124,12 +124,12 @@ test.describe("AI: fondamenta e assistente", () => {
     await page.goto("/settings/ai/usage");
     await expect(page.getByRole("heading", { name: "Consumo dell'AI" })).toBeVisible();
     await expect(
-      page.getByTestId("consumo-chiamate").getByRole("row").filter({ hasText: "finto-approfondito" }).first(),
+      page.getByTestId("consumo-chiamate").getByRole("row").filter({ hasText: "fake-deep" }).first(),
     ).toBeVisible();
     // Resa delle proposte: l'assistente compare, il periodo si cambia.
     const resa = page.getByTestId("resa-proposte");
     await expect(resa.getByRole("heading", { name: "Resa delle proposte" })).toBeVisible();
-    await expect(resa.locator('tr[data-feature="assistente"]')).toBeVisible();
+    await expect(resa.locator('tr[data-feature="assistant"]')).toBeVisible();
     await resa.getByRole("combobox").click();
     await page.getByRole("option", { name: "Ultimi 90 giorni" }).click();
     await expect(resa.getByRole("combobox")).toContainText("Ultimi 90 giorni");
@@ -172,7 +172,7 @@ test.describe("AI: fondamenta e assistente", () => {
     await expect(panel.getByTestId("risposta").last()).toBeVisible();
     await expectNoHorizontalScroll(page);
     await panel.getByRole("button", { name: "Chiudi" }).click();
-    await expect(page.getByTestId("assistente")).toHaveCount(0);
+    await expect(page.getByTestId("assistant")).toHaveCount(0);
   });
 
   test("accessibilità: configurazione, consumo e pannello", async ({ page }) => {
