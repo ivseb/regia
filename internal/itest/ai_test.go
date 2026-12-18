@@ -26,7 +26,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// AI, ondata 1 (replica/ai.md §6 punto 1; migrazione 0083): impostazioni spente di default,
+// AI (migrazione 0083): impostazioni spente di default,
 // fornitori con la chiave cifrata che non torna mai, livelli e funzioni, budget con avviso e
 // blocco, mascheramento, registro delle chiamate, strumenti con i permessi della persona,
 // proposte da confermare, conservazione delle conversazioni. Tutto con il fornitore finto.
@@ -377,7 +377,7 @@ func TestAIFondamenta(t *testing.T) {
 	if n := calls(`outcome = 'refused' and error_code = 'budget'`); n != 1 {
 		t.Fatalf("chiamata bloccata non registrata: %d", n)
 	}
-	// Conteggio dei token prima della chiamata (ondata 3): una richiesta che da sola supererebbe
+	// Conteggio dei token prima della chiamata: una richiesta che da sola supererebbe
 	// il budget non parte, anche se il mese non è ancora al 100%, e il registro ha i token contati.
 	if err := d.InTenant(ctx, tid, db.TenantOpts{}, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `delete from ai_calls`)

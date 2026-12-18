@@ -1,4 +1,4 @@
-// Package knowledge è il modulo Knowledge (piano, passo 19; replica/knowledge.md): spazi di
+// Package knowledge è il modulo Knowledge: spazi di
 // documentazione con pagine ad albero, editor Markdown esteso, versioni con confronto e
 // ripristino, blocco di modifica leggero, template per spazio, documenti controllati con il
 // motore delle approvazioni e la revisione periodica, ricerca full-text con estratti,
@@ -86,7 +86,7 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	eng.Starter(raw)
 	eng.OnTransition(s.afterTransition)
 	eng.Facts(TypePage, s.facts)
-	// K7: le regole speciali di «Chi approva» dei documenti possono guardare il nome del documento.
+	// Le regole speciali di «Chi approva» dei documenti possono guardare il nome del documento.
 	eng.DescribeFacts(TypePage, engine.FactInfo{Key: "titolo", Name: "Nome del documento", Kind: "text", Example: "Analisi tecnica"})
 	if ap != nil {
 		ap.SeparateRequester(ApprovalSubject)

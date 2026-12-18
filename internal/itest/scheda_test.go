@@ -20,7 +20,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Sintesi di scheda (replica/usabilita.md, proposta 2): la richiesta «decisione prima» e la vista 360
+// Sintesi di scheda: la richiesta «decisione prima» e la vista 360
 // dell'applicazione sono letture aggregate con i permessi e la RLS di chi chiede.
 func TestSchedaSintesi(t *testing.T) {
 	d := needDB(t)

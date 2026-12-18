@@ -19,7 +19,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Cataloghi di requisiti (sdlc.md §2, §6): voci con testo, categoria e criterio di
+// Cataloghi di requisiti: voci con testo, categoria e criterio di
 // verifica, e baseline per classe di applicazione decise da una condizione (per esempio
 // "criticita: alta, critica" → baseline di sicurezza alta). Ogni catalogo è versionato
 // come i modelli di questionario: una bozza, una versione corrente, le pubblicate immutabili.
@@ -42,7 +42,7 @@ type Item struct {
 	Verification Verification `json:"verification"`
 	// Regulatory: requisiti normativi a cui la voce risponde, come "chiave:riferimento"
 	// (es. "dora:Art. 9", "iso27001:A.8.24"). La verifica del requisito nato dalla voce vale
-	// come evidenza dei controlli che coprono quei requisiti (modulo grc, piano passo 20).
+	// come evidenza dei controlli che coprono quei requisiti (modulo grc).
 	Regulatory []string `json:"regulatory,omitempty"`
 }
 

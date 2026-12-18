@@ -10,7 +10,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Resa delle proposte (ondata 0): per funzione, proposte create, accettate, modificate, scartate,
+// Resa delle proposte: per funzione, proposte create, accettate, modificate, scartate,
 // in attesa e non riuscite, con il tasso di accettazione e il costo per proposta accettata, dalle
 // tabelle delle proposte e dal registro delle chiamate. Solo per chi vede il consumo.
 func TestAIResa(t *testing.T) {

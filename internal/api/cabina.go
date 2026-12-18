@@ -17,7 +17,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Cabina di portafoglio (ondata 3, proposta 9): graduatoria, budget, capacità dei team, roadmap e
+// Cabina di portafoglio: graduatoria, budget, capacità dei team, roadmap e
 // scenari sulla stessa pagina, con UNA chiamata (non una per riga). Il pacchetto della seduta
 // aggiunge all'ordine del giorno posizione, valutazioni e requisiti, e genera il verbale in Knowledge.
 

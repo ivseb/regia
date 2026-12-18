@@ -184,7 +184,7 @@ type Certification struct {
 	Path        string        `json:"path"` // indirizzo stabile della pagina, da mettere nella change
 	// EvidenceMapped: c'è almeno un controllo GRC mappato sulla sorgente «certification».
 	EvidenceMapped bool `json:"evidence_mapped"`
-	// CanLinkRequest: chi guarda può collegare il change a una richiesta (G22, change_link.go).
+	// CanLinkRequest: chi guarda può collegare il change a una richiesta (change_link.go).
 	CanLinkRequest bool `json:"can_link_request"`
 	// Grantors: chi può concedere il ruolo «Release manager», per chi non può generare.
 	Grantors []string `json:"grantors"`

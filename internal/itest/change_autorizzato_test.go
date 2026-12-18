@@ -25,7 +25,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Ondata 3, passo 0: il change autorizzato in Regia basta al gate «change approvato», anche senza
+// Il change autorizzato in Regia basta al gate «change approvato», anche senza
 // richiesta di demand (correttivi ed emergenze). Senza autorizzazione il motivo lo dice; la richiesta
 // in una fase approvata continua a valere; la certificazione di un change senza elemento resta com'è.
 func TestGateChangeAutorizzato(t *testing.T) {
@@ -79,7 +79,7 @@ func TestGateChangeAutorizzato(t *testing.T) {
 	push("releases", map[string]any{"service": map[string]any{"name": "polizze-core", "application": "POL"}, "version": "7.4.5", "commit": "abc1234",
 		"environment": "collaudo", "change_number": "CHG-CORR-1", "change_title": "Correzione dell'arrotondamento", "at": "2026-12-01T08:05:00Z"})
 
-	// Regola: basta l'autorizzazione del change (nessuna fase della richiesta). Prima dell'ondata 3 era rifiutata.
+	// Regola: basta l'autorizzazione del change (nessuna fase della richiesta).
 	rule := func(params map[string]any) map[string]any {
 		return map[string]any{"mode": "block", "override_enabled": true, "override_hours": 24,
 			"rules": []any{map[string]any{"kind": "change_approved", "enabled": true, "level": "block", "params": params}}}

@@ -10,12 +10,12 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Riassegnazione di un passo di approvazione fermo (configurazione delegata, seconda ondata):
+// Riassegnazione di un passo di approvazione fermo (configurazione delegata):
 // chi amministra l'iter sposta un passo aperto su una persona precisa, con motivazione
 // (approval.Service.Reassign, internal/engine/approval/riassegna.go).
 func (s *Server) approvalReassignRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/approvals/steps/{id}/reassign", inTenant(s.reassignStep))
-	// Ritiro e sollecito di una richiesta di approvazione (verifica di usabilità, B1 e G8):
+	// Ritiro e sollecito di una richiesta di approvazione:
 	// approval.Service.Withdraw e Remind (internal/engine/approval/ritira.go, solleciti.go).
 	mux.HandleFunc("POST /api/v1/approvals/requests/{id}/withdraw", inTenant(s.withdrawApproval))
 	mux.HandleFunc("POST /api/v1/approvals/requests/{id}/remind", inTenant(s.remindApproval))
@@ -54,7 +54,7 @@ func (s *Server) withdrawApproval(w http.ResponseWriter, r *http.Request, p *aut
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// remindApproval risponde con i nomi di chi ha ricevuto il sollecito (L8: «mandato a …»).
+// remindApproval risponde con i nomi di chi ha ricevuto il sollecito («mandato a …»).
 func (s *Server) remindApproval(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var to []string
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) (err error) {

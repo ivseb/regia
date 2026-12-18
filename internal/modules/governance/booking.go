@@ -17,10 +17,10 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// L'agenda prenotabile degli organi (ondata 5, C10). Un organo «prenotabile» pubblica delle finestre (slots.go:
+// L'agenda prenotabile degli organi. Un organo «prenotabile» pubblica delle finestre (slots.go:
 // sedute pianificate con una capienza); chi porta un progetto, una richiesta o un work package ne prenota una,
 // con la nota e gli allegati dell'elemento. La prenotazione crea il punto all'ordine del giorno (scopo
-// «decisione») con il meccanismo della terza ondata. A seduta svolta il presidente o il segretario dichiara
+// «decisione») con il meccanismo dei punti all'ordine del giorno. A seduta svolta il presidente o il segretario dichiara
 // entro quando darà l'esito (le linee guida): la data diventa una scadenza, sollecitata il giorno prima e il
 // giorno dopo, e un fatto dell'elemento per le regole e i cancelli. L'esito consegnato chiude la scadenza.
 //

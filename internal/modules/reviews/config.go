@@ -18,7 +18,7 @@ import (
 )
 
 // La configurazione delle valutazioni (team, tipi, modelli) la gestisce l'amministratore
-// di processo: fa parte dell'SDLC configurabile (sdlc.md §1-2). Leggerla basta element.read.
+// di processo: fa parte dell'SDLC configurabile. Leggerla basta element.read.
 
 // requireAdmin: configura tutte le valutazioni (team, importazioni, nuovi modelli). Lo fa chi
 // ha process.admin o è responsabile dell'area delle valutazioni (engine.CanConfigure).
@@ -304,7 +304,7 @@ type Outcome struct {
 	Polarity string `json:"polarity"`
 }
 
-// DefaultOutcomes sono gli esiti di default (sdlc.md §4).
+// DefaultOutcomes sono gli esiti di default.
 var DefaultOutcomes = []Outcome{
 	{"favorevole", "Favorevole", "positive"},
 	{"favorevole_con_prescrizioni", "Favorevole con prescrizioni", "conditional"},
@@ -821,7 +821,7 @@ func (s *Service) DiscardTemplateDraft(ctx context.Context, tx pgx.Tx, actor eng
 }
 
 // PublishTemplate pubblica la bozza: le nuove valutazioni useranno questa versione, quelle
-// già aperte restano sulla loro (sdlc.md §5).
+// già aperte restano sulla loro.
 func (s *Service) PublishTemplate(ctx context.Context, tx pgx.Tx, actor engine.Actor, key, notes string) (*Template, error) {
 	if err := requireTemplate(ctx, tx, actor, key); err != nil {
 		return nil, err

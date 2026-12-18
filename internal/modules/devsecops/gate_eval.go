@@ -474,7 +474,7 @@ func summarize(o *GateOutcome, mode string) string {
 		}
 		return fmt.Sprintf("%d regole con un avviso: il rilascio può procedere.", bad)
 	}
-	// K13: chi legge deve distinguere ciò che ferma il rilascio da ciò che avvisa soltanto.
+	// Chi legge deve distinguere ciò che ferma il rilascio da ciò che avvisa soltanto.
 	fail := 0
 	for _, r := range o.Reasons {
 		if r.Status == "fail" {
@@ -566,7 +566,7 @@ func (s *Service) ruleRequirements(ctx context.Context, tx pgx.Tx, sys engine.Ac
 		}
 		return []GateReason{g.reason(r, "pass", msg, "")}, nil
 	}
-	// Nome e codice insieme (verifica per compiti): «Portale clienti B2B · DEM-3, impatto
+	// Nome e codice insieme: «Portale clienti B2B · DEM-3, impatto
 	// «Frontend area riservata» · DEM-8: …», non solo «DEM-3 (DEM-8)».
 	open := []requirements.GateImpact{}
 	for _, im := range res.Impacts {
@@ -1163,7 +1163,7 @@ func (s *Service) ruleCondition(ctx context.Context, tx pgx.Tx, g *gateCtx, r Ga
 		}
 		return []GateReason{g.reason(r, "pass", label+".", link)}, nil
 	}
-	// K13: la condizione a parole, con i nomi dei dati, non le chiavi («cve_critiche_produzione: 0»).
+	// La condizione a parole, con i nomi dei dati, non le chiavi («cve_critiche_produzione: 0»).
 	when := p.When
 	if names, err := s.eng.FactNames(ctx, tx, el.TypeKey); err == nil {
 		when = cond.Phrase(names)
@@ -1180,7 +1180,7 @@ func (s *Service) ruleChecks(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateR
 	if err := strictDecode(r.Params, &p); err != nil {
 		return nil, err
 	}
-	// K13: nei motivi il nome del controllo («Segreti nel codice»), non la chiave della pipeline («secrets»).
+	// Nei motivi il nome del controllo («Segreti nel codice»), non la chiave della pipeline («secrets»).
 	names, err := controlNames(ctx, tx, i18n.Lang(ctx))
 	if err != nil {
 		return nil, err

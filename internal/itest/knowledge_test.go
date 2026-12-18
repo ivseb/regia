@@ -25,7 +25,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Knowledge (piano, passo 19): spazi aperti e riservati con ruoli sullo spazio (persone e
+// Knowledge: spazi aperti e riservati con ruoli sullo spazio (persone e
 // gruppi), albero e ordinamento manuale, versioni con confronto e ripristino, blocco di
 // modifica, documento controllato con revisori, approvatori e revisione periodica, ricerca
 // nello spazio e nella query, collegamenti e citazioni degli elementi, isolamento tra tenant.

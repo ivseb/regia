@@ -1,5 +1,4 @@
-// Package risk è la parte di GRC dei rischi, delle terze parti e degli incidenti
-// (visione §7.4-7.5; piano, passo 20):
+// Package risk è la parte di GRC dei rischi, delle terze parti e degli incidenti:
 //   - rischi ICT (elemento "risk") valutati su una matrice configurabile probabilità ×
 //     impatto, con rischio inerente e residuo, trattamento con piano e scadenza, accettazione
 //     approvata dal motore delle approvazioni (politica "@risk_acceptance");

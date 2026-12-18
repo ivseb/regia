@@ -263,7 +263,7 @@ func scenarios(o LoadOptions, sponsor string) []scenario {
 			return err
 		}},
 		{"inbox approvazioni", 5, 100 * time.Millisecond, get("/api/v1/approvals/inbox")},
-		// Linguaggio di query completo e autocompletamento (piano, passo 16).
+		// Linguaggio di query completo e autocompletamento.
 		{"campo personalizzato", 4, 100 * time.Millisecond, get(q("tipo: business_request urgenza: Alta stato: aperta"))},
 		{"negazione + data relativa", 3, 100 * time.Millisecond, get(q("-urgenza: Bassa aggiornata: -30g"))},
 		{"filtro per persona", 3, 100 * time.Millisecond, func(c *client, r *rand.Rand) error {

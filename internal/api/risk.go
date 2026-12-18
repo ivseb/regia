@@ -18,7 +18,7 @@ import (
 )
 
 // Rischi ICT, fornitori e registro delle informazioni, incidenti con classificazione e
-// notifiche normative, cruscotto e configurazione (piano, passo 20).
+// notifiche normative, cruscotto e configurazione.
 
 func (s *Server) riskRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/risk/dashboard", inTenant(s.riskDashboard))
@@ -237,7 +237,7 @@ func (s *Server) getProvider(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
-// applicationProviders: i fornitori ICT di un'applicazione, per la sua scheda (verifica di usabilità, F19).
+// applicationProviders: i fornitori ICT di un'applicazione, per la sua scheda.
 func (s *Server) applicationProviders(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*risk.AppProviders, error) {
 		return s.risk.ApplicationProviders(r.Context(), tx, actorOf(r, p), r.PathValue("ref"))

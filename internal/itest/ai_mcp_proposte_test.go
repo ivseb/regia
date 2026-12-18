@@ -27,7 +27,7 @@ func mcpConnect(t *testing.T, base, token string) *mcp.ClientSession {
 	return s
 }
 
-// Proposte dal client MCP (ondata E): l'assistente esterno legge le proposte aperte di una story,
+// Proposte dal client MCP: l'assistente esterno legge le proposte aperte di una story,
 // di un epic o di una richiesta e registra casi di test, story e impatti scritti da lui. Le
 // proposte passano dai controlli di Regia (doppioni, passi o criteri vuoti, applicazioni
 // inesistenti o già impattate, limiti), finiscono nelle tabelle delle funzioni A, C e D con

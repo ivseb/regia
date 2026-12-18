@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Fatti dell'elemento padre (C13): le regole di un work package possono guardare i campi del suo progetto
+// Fatti dell'elemento padre: le regole di un work package possono guardare i campi del suo progetto
 // («progetto.dimensione», «progetto.metodologia»), per esempio per non aprire le stesse valutazioni di un
 // progetto grande su una manutenzione correttiva. Il modulo registra quali campi di quale tipo offre con quale
 // prefisso (DescribeParentFacts) e, quando calcola i fatti, usa PrefixedFieldFacts.

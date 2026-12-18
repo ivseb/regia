@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Casi di test dalla story (ondata A): campo di sistema «Criteri di accettazione» anche per i
+// Casi di test dalla story: campo di sistema «Criteri di accettazione» anche per i
 // tenant già preparati, proposta dei casi dal modello con story, criteri, bug collegati e casi
 // esistenti come dato, doppioni e casi senza passi scartati da Regia, creazione dei casi scelti
 // (anche cambiati) con i passi e «verifica» verso la story, esiti contati nella resa.

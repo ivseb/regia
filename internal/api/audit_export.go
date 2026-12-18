@@ -17,7 +17,7 @@ import (
 
 // GET /api/v1/audit/export: i risultati del Registro di audit in CSV, con gli stessi filtri (azione, area, tipo,
 // oggetto, autore, date) e lo stesso permesso della lista (audit.read). Dal più recente, fino a auditExportMax righe:
-// oltre il tetto il file si ferma e l'intestazione X-Regia-Truncated lo dice (simulazione Voltaria, F83).
+// oltre il tetto il file si ferma e l'intestazione X-Regia-Truncated lo dice.
 const auditExportMax = 20000
 
 func (s *Server) auditExport(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

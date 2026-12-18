@@ -15,7 +15,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Governance (demand.md §7; piano, passo 9): organi, sedute, ordine del giorno,
+// Governance (demand.md §7): organi, sedute, ordine del giorno,
 // decisioni che chiudono i passi di approvazione, presenze e verbale.
 
 // govJSON è tenantJSON con la visibilità di chi guarda sui numeri della finanza (stesse opzioni di budgetJSON): la
@@ -175,7 +175,7 @@ func (s *Server) updateMeeting(w http.ResponseWriter, r *http.Request, p *auth.P
 func (s *Server) meetingStatus(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Status string `json:"status"`
-		Reason string `json:"reason"` // obbligatoria per annullare (G10)
+		Reason string `json:"reason"` // obbligatoria per annullare
 	}
 	if !decodeJSON(w, r, &in) {
 		return

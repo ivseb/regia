@@ -1,5 +1,5 @@
-// Package gitlab è il connettore GitLab (gitlab.com e self-managed) di DevSecOps, fase 5b
-// (replica/devsecops.md §2 e §4). Legge da GitLab, con un profilo di pipeline, ciò che le
+// Package gitlab è il connettore GitLab (gitlab.com e self-managed) di DevSecOps, fase 5b.
+// Legge da GitLab, con un profilo di pipeline, ciò che le
 // pipeline producono e lo consegna al modulo devsecops come oggetti del contratto neutro
 // (contract.Ingestor), lo stesso del connettore GitHub. Non scrive mai su GitLab.
 //

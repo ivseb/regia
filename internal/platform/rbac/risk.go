@@ -1,7 +1,7 @@
 package rbac
 
-// Permessi e ruoli di sistema del modulo dei rischi, delle terze parti e degli incidenti
-// (piano, passo 20). Stanno in un file a parte perché si aggiungono a Known, ai ruoli di
+// Permessi e ruoli di sistema del modulo dei rischi, delle terze parti e degli incidenti.
+// Stanno in un file a parte perché si aggiungono a Known, ai ruoli di
 // sistema e al catalogo senza toccare le liste degli altri moduli.
 const (
 	// RiskAdmin: registro dei rischi, matrici, fornitori ICT e contratti, registro delle
@@ -9,8 +9,8 @@ const (
 	RiskAdmin = "risk.admin"
 	// IncidentManage: classificazione, timeline, notifiche normative e postmortem degli incidenti.
 	IncidentManage = "incident.manage"
-	// RiskReport: segnalare un rischio o un incidente senza poter modificare gli elementi
-	// (quinta ondata di correzioni di usabilità): lo ha il ruolo «Sicurezza operativa», che vede
+	// RiskReport: segnalare un rischio o un incidente senza poter modificare gli elementi:
+	// lo ha il ruolo «Sicurezza operativa», che vede
 	// i problemi per primo. Titolare, residuo e trattamento restano al risk manager.
 	RiskReport = "risk.report"
 )

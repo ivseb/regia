@@ -27,7 +27,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Requisiti, matrice, verifica, deroghe e gate di rilascio (piano, passi 5 e 6): baseline
+// Requisiti, matrice, verifica, deroghe e gate di rilascio: baseline
 // applicate per condizione, prescrizione accettata → requisito, ambito di progetto e di
 // applicazione, matrice con filtri e CSV, separazione dei compiti nella verifica e
 // nell'approvazione delle deroghe, scadenza delle deroghe, fatti e gate dell'impatto, API
@@ -741,7 +741,7 @@ func TestRequirements(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// --- Classe di deroga e rinnovo con numero massimo (C12): la deroga scaduta da poco si rinnova una volta sola (in coda al test: cambia le deroghe scadute).
+	// --- Classe di deroga e rinnovo con numero massimo: la deroga scaduta da poco si rinnova una volta sola (in coda al test: cambia le deroghe scadute).
 	setDay("2027-01-20")
 	cls := map[string]any{"key": "medio_unico", "name": "Rischio medio, un solo rinnovo", "applies_to": []string{"requisito"},
 		"condition": "livello_rischio: medio", "max_days": 120, "max_renewals": 1, "notice_days": 14, "source": "Politica interna sulle deroghe"}

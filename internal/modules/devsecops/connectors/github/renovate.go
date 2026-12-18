@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Renovate governato (DevSecOps, passo 5): il connettore legge il file di configurazione di
+// Renovate governato: il connettore legge il file di configurazione di
 // Renovate dal ramo principale e, se la GitHub App ha i permessi facoltativi «Contents» e «Pull
 // requests» in scrittura, propone quello generato da Regia con una pull request. Come
 // l'adozione guidata: un branch nuovo, un commit, una pull request; mai scritture sul ramo

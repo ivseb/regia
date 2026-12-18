@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Resa delle proposte (ondata 0 della catena richiesta → test): per ogni funzione, quante
+// Resa delle proposte (catena richiesta → test): per ogni funzione, quante
 // proposte sono nate negli ultimi giorni, quante la persona ha accettato (e quante dopo averle
 // cambiate), scartato o lasciato in attesa, quante non sono riuscite e quanto sono costate.
 //
@@ -20,8 +20,7 @@ import (
 //     e story_ai_proposals (story dall'epic; «modificata» = titolo, descrizione, criteri o punti cambiati):
 //     accettate, modificate e accettate, scartate; le proposte superate da una nuova richiesta non
 //     contano;
-//   - le proposte di casi di test, impatti e story scritte da un client MCP (origin = 'mcp', ondata
-//     E) stanno in una riga a parte della stessa funzione, con Origin «mcp»: costo e chiamate zero
+//   - le proposte di casi di test, impatti e story scritte da un client MCP (origin = 'mcp') stanno in una riga a parte della stessa funzione, con Origin «mcp»: costo e chiamate zero
 //     (il modello è del client);
 //   - test_regression_proposals (regressione per rischio): solo le proposte ordinate dall'AI
 //     (ai = true); un caso proposto non si modifica, quindi «modificate» resta vuoto;

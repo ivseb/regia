@@ -1,9 +1,9 @@
-// Package finance è il modulo budget e costi del demand (demand.md §9-10; piano, passi
-// 11 e 12): esercizi, categorie e fonti di finanziamento, versioni del budget con
+// Package finance è il modulo budget e costi del demand (docs/sviluppo/demand.md):
+// esercizi, categorie e fonti di finanziamento, versioni del budget con
 // approvazione, trasferimenti motivati, voci di costo manuali e importate da CSV, ore per
 // tariffe, valute con cambi storici, totali per richiesta ed earned value opzionale.
 //
-// Riservatezza (decisione 2026-11-24): tariffe e singole voci di costo stanno in tabelle
+// Riservatezza: tariffe e singole voci di costo stanno in tabelle
 // con la policy RLS restrittiva finance_only. Le funzioni che le toccano lavorano in una
 // transazione aperta con db.TenantOpts{Finance: true}, che l'API apre solo dopo il
 // controllo di finance.read; senza, la RLS non restituisce nulla. Chi non ha il permesso
@@ -59,7 +59,7 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	s := New(eng, ap)
 	ap.OnClose(subjectBudget, s.closeBudget)
 	ap.OnClose(subjectTrans, s.closeTransfer)
-	// F84: chi ha preparato il budget non lo approva, nemmeno da sostituto (approval.RegisterPreparers).
+	// Chi ha preparato il budget non lo approva, nemmeno da sostituto (approval.RegisterPreparers).
 	approval.RegisterPreparers(subjectBudget, `select b.created_by from budgets b where b.approval_request_id = rq.id`)
 	ap.Together(s.togetherNote)
 	eng.Facts(requestType, s.facts)

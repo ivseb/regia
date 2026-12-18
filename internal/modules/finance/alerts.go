@@ -11,7 +11,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Avvisi di fine periodo (budget.md §3): a N giorni dalla chiusura (impostazione warn_days,
+// Avvisi di fine periodo: a N giorni dalla chiusura (impostazione warn_days,
 // 30 di default) ogni responsabile di un'unità con residuo non impegnato riceve una notifica
 // per quel nodo. Una sola volta per periodo e nodo.
 

@@ -16,7 +16,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Dashboard di portafoglio (demand.md §11, §14 D12). Ogni numero ha la query del
+// Dashboard di portafoglio Ogni numero ha la query del
 // linguaggio di ricerca che riproduce lo stesso insieme: la lista filtrata è la prova
 // del numero. Le aggregazioni girano in SQL; l'API tiene una cache breve per tenant.
 

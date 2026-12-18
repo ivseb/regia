@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Server MCP (replica/ai.md §2 punto 4, ondata 2): i pezzi del livello AI che usa il server in
+// Server MCP: i pezzi del livello AI che usa il server in
 // internal/ai/mcpserver. Il modello è quello della persona (Claude Desktop, Claude Code, un
 // IDE): Regia non chiama nessun fornitore, espone gli strumenti con i permessi della persona e
 // registra ogni chiamata in ai_calls con funzione «mcp» e fornitore «client», senza token né

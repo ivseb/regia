@@ -7,7 +7,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Quasi vittorie dell'area lavoro (ondata 2): responsabile persona e comandi in blocco sulle richieste,
+// Quasi vittorie dell'area lavoro: responsabile persona e comandi in blocco sulle richieste,
 // portale con unità del profilo, più bozze dello stesso tipo e richieste simili.
 func TestRichiesteResponsabileEBlocco(t *testing.T) {
 	e := newSGEnv(t, "resp")
@@ -98,7 +98,7 @@ func TestPortaleUnitaBozzaSimili(t *testing.T) {
 	if p := other.do("GET", "/api/v1/portal", nil, http.StatusOK); p["my_unit"] != "" {
 		t.Fatalf("chi non è in un'unità non ne ha una precompilata: %v", p["my_unit"])
 	}
-	// Con una richiesta già fatta, l'unità è quella dell'ultima (C4).
+	// Con una richiesta già fatta, l'unità è quella dell'ultima.
 	other.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Prima richiesta", "description": "Serve.", "requesting_unit_id": area["id"]}, http.StatusCreated)
 	if p := other.do("GET", "/api/v1/portal", nil, http.StatusOK); p["my_unit"] != area["id"] {
 		t.Fatalf("l'unità dell'ultima richiesta: %v", p["my_unit"])

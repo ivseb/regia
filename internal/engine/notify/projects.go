@@ -2,13 +2,13 @@ package notify
 
 import "regia/internal/platform/i18n"
 
-// KindProject: progetti, passo 4 (replica/progetti.md). Eventi nel payload:
+// KindProject: progetti. Eventi nel payload:
 //   - conflict: due progetti pianificano lavoro sulla stessa applicazione nello stesso periodo;
 //     va al team owner dell'applicazione, sull'applicazione (che il team legge). Il payload porta
 //     le chiavi dei progetti, non i titoli, e la fine del periodo sovrapposto;
 //   - claim_submitted: il fornitore ha dichiarato un SAL da accettare, ai PM del progetto;
 //   - deliverable_delivered: il fornitore ha consegnato un deliverable, ai PM del progetto;
-//   - dependency_late (passo 6): la milestone di un altro progetto da cui il progetto dipende è
+//   - dependency_late: la milestone di un altro progetto da cui il progetto dipende è
 //     prevista oltre la data che serve, ai PM del progetto che dipende. Il payload porta le chiavi
 //     dei progetti e della milestone, la data che serve e quella prevista.
 //

@@ -39,7 +39,7 @@ func (b bearerRT) RoundTrip(r *http.Request) (*http.Response, error) {
 	return http.DefaultTransport.RoundTrip(r)
 }
 
-// ondata2Env è l'ambiente comune dei test dell'ondata 2: un tenant con un amministratore, un
+// ondata2Env è l'ambiente comune dei test dell'AI: un tenant con un amministratore, un
 // editor e un richiedente del portale, il server API e l'accesso al database.
 type ondata2Env struct {
 	d              *db.DB
@@ -49,7 +49,7 @@ type ondata2Env struct {
 	ctx            context.Context
 	obj            func(any) map[string]any
 	list           func(any) []any
-	// api è il server, per i lavori in background (wiki personale, ondata 4).
+	// api è il server, per i lavori in background (wiki personale).
 	api *api.Server
 }
 
@@ -128,7 +128,7 @@ func toolText(r *mcp.CallToolResult) string {
 	return b.String()
 }
 
-// Server MCP (replica/ai.md §2 punto 4, ondata 2): token del membro, interruttore suo spento di
+// Server MCP: token del membro, interruttore suo spento di
 // default, strumenti con i permessi della persona, scritture come proposte confermate con uno
 // strumento separato, registro con funzione «mcp» e fornitore «client», token di sola lettura.
 func TestAIMCP(t *testing.T) {
@@ -304,8 +304,8 @@ func TestAIMCP(t *testing.T) {
 	}
 }
 
-// Domande sul grafo, streaming dell'assistente, avviso del budget e cache nel registro
-// (replica/ai.md, ondata 2), tutto con il fornitore finto.
+// Domande sul grafo, streaming dell'assistente, avviso del budget e cache nel registro,
+// tutto con il fornitore finto.
 func TestAIOndata2(t *testing.T) {
 	e := newOndata2(t, "aig")
 	dem := e.admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Nuovo portale fornitori sigma", "description": "Testo."}, http.StatusCreated)

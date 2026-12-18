@@ -19,7 +19,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Ondata 3, agente B, secondo tempo: i modelli di change standard con change veri (POST /api/v1/changes), il
+// I modelli di change standard con change veri (POST /api/v1/changes), il
 // CAB ristretto per le emergenze, la politica di autorizzazione instradata e i punti automatici del CAB.
 func TestChangeModelloStandardECAB(t *testing.T) {
 	e := newChangeEnv(t, "cmod", []tenant.Provisioner{demand.Provision, architecture.Provision, reviews.Provision, requirements.Provision, change.Provision, changemodel.Provision})

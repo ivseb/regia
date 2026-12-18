@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Relazioni e sottoquery nel linguaggio di query (ondata 3 dell'AI, replica/ai.md).
+// Relazioni e sottoquery nel linguaggio di query.
 //
 //	tipo: application collegata: (tipo: risk fase: aperta)    applicazioni collegate a un rischio aperto
 //	tipo: application "è usata da": (tipo: application)       nel verso del tipo di relazione
@@ -110,7 +110,7 @@ type relSpec struct {
 	virt    []relEnd
 }
 
-// Relazioni dagli impatti (seguito dell'ondata 3, replica/ai.md): un impatto lega una richiesta a
+// Relazioni dagli impatti: un impatto lega una richiesta a
 // un'applicazione, quindi «quali applicazioni sono impattate da richieste urgenti» si scrive
 //
 //	tipo: application impattata_da: (tipo: business_request urgenza: Alta)

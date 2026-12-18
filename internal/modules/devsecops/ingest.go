@@ -258,7 +258,7 @@ func (s *Service) ensureChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		id, number string
 		aliases    []string
 		request    string
-		element    string // l'elemento del change (ondata 3), se c'è già
+		element    string // l'elemento del change, se c'è già
 	}
 	found, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (chg, error) {
 		var c chg
@@ -348,7 +348,7 @@ func (s *Service) ensureChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			}
 		}
 	}
-	// Il change ha il suo elemento con processo (modulo «change», ondata 3): se non c'è lo crea chi ascolta.
+	// Il change ha il suo elemento con processo (modulo «change»): se non c'è lo crea chi ascolta.
 	if err := s.eng.Emit(ctx, tx, EventChange, id); err != nil {
 		return "", "", err
 	}

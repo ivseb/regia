@@ -15,7 +15,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// «Chiedi il budget alla finanza» (verifica di usabilità). La richiesta ferma per il budget diceva
+// «Chiedi il budget alla finanza». La richiesta ferma per il budget diceva
 // «preparalo in Finanza», ma chi non ha finance.read (per esempio il demand manager) non apre la
 // finanza: la finanza non riceveva niente e la richiesta non compariva nel «Da fare» di nessuno.
 //

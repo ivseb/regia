@@ -9,7 +9,7 @@ import (
 )
 
 // AppProviders: i fornitori ICT da cui dipende un'applicazione, per il blocco «Fornitori» della sua
-// scheda (verifica di usabilità, F19). Si collegano e si scollegano da lì con gli stessi comandi della
+// scheda. Si collegano e si scollegano da lì con gli stessi comandi della
 // scheda del fornitore (risk.admin).
 type AppProviders struct {
 	Providers []Ref `json:"providers"`

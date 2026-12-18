@@ -24,7 +24,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// DevSecOps, passo 5: Renovate governato e campagne con ricette. La sicurezza apre una campagna
+// DevSecOps: Renovate governato e campagne con ricette. La sicurezza apre una campagna
 // su una CVE critica presente in cinque servizi: i bersagli si calcolano da soli (uno «non ci
 // riguarda» per una dichiarazione VEX, uno già rilasciato, uno che aspetta la libreria interna a
 // monte, uno con una correzione da firmare che usa una strada peggiore della ricetta); quando il
@@ -184,7 +184,7 @@ func TestDevsecopsCampagne(t *testing.T) {
 	if got := states(c); jsonString(got) != jsonString(want) {
 		t.Fatalf("stati dei bersagli: %v", got)
 	}
-	// Il bersaglio da fare porta la vulnerabilità da cui avviare «Prepara la correzione» (passo 4);
+	// Il bersaglio da fare porta la vulnerabilità da cui avviare «Prepara la correzione»;
 	// quello non toccato dalla CVE no.
 	if target(c, "ui-lib")["finding_id"] == nil || target(c, "batch")["finding_id"] != nil {
 		t.Fatalf("vulnerabilità da preparare: %s", jsonString(c["targets"]))

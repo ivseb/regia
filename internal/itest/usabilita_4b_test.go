@@ -26,11 +26,11 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Verifica di usabilità, quarta ondata (4B): perimetri non applicabili di un controllo (G31),
-// passaggio di consegne prima della sospensione (G36), requisito modificabile (G26), spazi
-// documentali archiviabili (F16), revisione e archiviazione dei modelli (F17), rischio segnalato
-// da chi non è risk manager (F18), eliminazione degli elementi senza storia e archiviazione dei
-// team (F20), aree delegabili di conformità, rischi, continuità e documenti (F23).
+// Perimetri non applicabili di un controllo,
+// passaggio di consegne prima della sospensione, requisito modificabile, spazi
+// documentali archiviabili, revisione e archiviazione dei modelli, rischio segnalato
+// da chi non è risk manager, eliminazione degli elementi senza storia e archiviazione dei
+// team, aree delegabili di conformità, rischi, continuità e documenti.
 func TestUsabilita4B(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
@@ -75,7 +75,7 @@ func TestUsabilita4B(t *testing.T) {
 	obj := func(v any) map[string]any { m, _ := v.(map[string]any); return m }
 	admin, co := u["admin"], u["co"]
 
-	// --- G31: «Non si applica qui» su un perimetro, con i quattro occhi.
+	// --- «Non si applica qui» su un perimetro, con i quattro occhi.
 	co.do("POST", "/api/v1/grc/starters/dora", map[string]any{"enable": true}, http.StatusCreated)
 	ctl := co.do("POST", "/api/v1/grc/controls", map[string]any{"title": "Backup cifrati", "text": "I backup sono cifrati.",
 		"requirements": []any{map[string]any{"ref": "dora:Art. 9"}}}, http.StatusCreated)
@@ -132,7 +132,7 @@ func TestUsabilita4B(t *testing.T) {
 		t.Fatalf("il perimetro deve tornare: %v", c["needs"])
 	}
 
-	// --- G26: categoria, metodo di verifica e chi verifica si cambiano.
+	// --- Categoria, metodo di verifica e chi verifica si cambiano.
 	cfg := admin.do("GET", "/api/v1/requirement-config", nil, http.StatusOK)
 	var teams []string
 	for _, tm := range list(cfg["teams"]) {
@@ -157,7 +157,7 @@ func TestUsabilita4B(t *testing.T) {
 		t.Fatalf("modifica del requisito: %v", ri)
 	}
 
-	// --- F23: aree delegabili nuove. Il responsabile della conformità ha grc.admin, quello dei
+	// --- Aree delegabili nuove. Il responsabile della conformità ha grc.admin, quello dei
 	// documenti i modelli di tutti gli spazi; un'area sconosciuta si rifiuta.
 	admin.do("POST", "/api/v1/config-owners", map[string]any{"area": "inventata", "member_id": u["view"].member}, http.StatusUnprocessableEntity)
 	for _, area := range []string{"compliance", "risks", "continuity", "documents"} {
@@ -171,7 +171,7 @@ func TestUsabilita4B(t *testing.T) {
 		}
 	}
 
-	// --- F16 e F17: spazio archiviato e modelli con revisione e archiviazione.
+	// --- Spazio archiviato e modelli con revisione e archiviazione.
 	sp := u["ed"].do("POST", "/api/v1/kb/spaces", map[string]any{"key": "PROC", "name": "Procedure"}, http.StatusCreated)
 	if sp["archived"] != false {
 		t.Fatalf("spazio nuovo: %v", sp)
@@ -226,8 +226,8 @@ func TestUsabilita4B(t *testing.T) {
 	u["ed"].do("PATCH", "/api/v1/kb/templates/"+global, map[string]any{"review_months": 24}, http.StatusForbidden)
 	view.do("PATCH", "/api/v1/kb/templates/"+global, map[string]any{"review_months": 24}, http.StatusOK)
 
-	// --- F18: chi crea elementi segnala un rischio; titolare, residuo e trattamento no.
-	u["view"].do("POST", "/api/v1/risks", map[string]any{"title": "x"}, http.StatusCreated) // ora è responsabile dei rischi (F23)
+	// --- Chi crea elementi segnala un rischio; titolare, residuo e trattamento no.
+	u["view"].do("POST", "/api/v1/risks", map[string]any{"title": "x"}, http.StatusCreated) // ora è responsabile dei rischi
 	u["dm"].do("POST", "/api/v1/risks", map[string]any{"title": "Fornitore unico", "owner_id": u["dm"].member}, http.StatusUnprocessableEntity)
 	u["dm"].do("POST", "/api/v1/risks", map[string]any{"title": "Fornitore unico", "treatment": "accept"}, http.StatusUnprocessableEntity)
 	rk := u["dm"].do("POST", "/api/v1/risks", map[string]any{"title": "Fornitore unico del pagamento", "description": "Se il fornitore si ferma, si fermano i pagamenti.",
@@ -236,7 +236,7 @@ func TestUsabilita4B(t *testing.T) {
 		t.Fatalf("rischio segnalato: %v", rk)
 	}
 
-	// --- F20: elementi senza storia si eliminano; con storia no. I team si archiviano.
+	// --- Elementi senza storia si eliminano; con storia no. I team si archiviano.
 	app1 := admin.do("POST", "/api/v1/architecture/applications", map[string]any{"name": "Doppione import", "code": "DUP"}, http.StatusCreated)
 	app2 := admin.do("POST", "/api/v1/architecture/applications", map[string]any{"name": "Con storia", "code": "HIS"}, http.StatusCreated)
 	k1, k2 := app1["key"].(string), app2["key"].(string)
@@ -299,7 +299,7 @@ func TestUsabilita4B(t *testing.T) {
 	}
 	admin.do("POST", "/api/v1/teams/"+tmID+"/archive", map[string]any{"archived": false}, http.StatusNoContent)
 
-	// --- G36: cosa resta senza responsabile e passaggio di consegne.
+	// --- Cosa resta senza responsabile e passaggio di consegne.
 	usc, erede := u["uscente"], u["erede"]
 	br2 := u["ed"].do("POST", "/api/v1/demand/requests", map[string]any{"title": "App mobile", "sponsor_id": usc.member}, http.StatusCreated)
 	br2Key := br2["key"].(string)

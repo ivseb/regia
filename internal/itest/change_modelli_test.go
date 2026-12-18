@@ -26,7 +26,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Modelli di change standard e CAB (ondata 3, C7, primo tempo: le parti che non hanno bisogno del tipo change).
+// Modelli di change standard e CAB (primo tempo: le parti che non hanno bisogno del tipo change).
 
 type cabEnv struct {
 	t                        *testing.T

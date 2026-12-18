@@ -1,5 +1,5 @@
-// Package github è il connettore GitHub e GitHub Enterprise Server di DevSecOps, fase 1
-// (replica/devsecops.md §2 e §4). Legge da GitHub, con il profilo di pipeline, ciò che le
+// Package github è il connettore GitHub e GitHub Enterprise Server di DevSecOps, fase 1.
+// Legge da GitHub, con il profilo di pipeline, ciò che le
 // pipeline producono e lo consegna al modulo devsecops come oggetti del contratto neutro
 // (contract.Ingestor). Non scrive mai su GitHub.
 //

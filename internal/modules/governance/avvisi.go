@@ -10,8 +10,8 @@ import (
 	"regia/internal/engine/notify"
 )
 
-// Avviso ai partecipanti di una seduta spostata, annullata o con un altro luogo (rifiniture dopo la quarta
-// ondata; G10 della terza lo scriveva solo nella storia delle richieste all'ordine del giorno). Ricevono
+// Avviso ai partecipanti di una seduta spostata, annullata o con un altro luogo (prima si scriveva solo nella storia
+// delle richieste all'ordine del giorno). Ricevono
 // l'avviso le persone delle presenze, il presidente e il segretario dell'organo; chi ha fatto il
 // cambiamento no. Date e ore nel fuso dell'organizzazione, come le mostra la seduta.
 

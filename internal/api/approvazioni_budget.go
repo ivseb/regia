@@ -11,7 +11,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Le righe del budget per chi lo decide (verifica di usabilità, G6):
+// Le righe del budget per chi lo decide:
 //
 //	GET /api/v1/approvals/steps/{id}/budget → {budget, previous, changes}
 //
@@ -41,7 +41,7 @@ func (s *Server) approvalStepBudget(w http.ResponseWriter, r *http.Request, p *a
 		if err != nil {
 			return err
 		}
-		// «Importo approvato»: lo indica chi decide l'ultimo passo (finance.SetApprovedAmount, G9).
+		// «Importo approvato»: lo indica chi decide l'ultimo passo (finance.SetApprovedAmount).
 		if _, _, last, derr := s.approvals.DecidingLastStep(r.Context(), tx, actor, r.PathValue("id")); derr == nil {
 			out.CanSetAmount = last && out.Budget.Status == "submitted"
 		}

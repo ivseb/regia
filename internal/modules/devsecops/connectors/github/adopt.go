@@ -19,7 +19,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Adozione guidata tramite pull request (replica/devsecops.md §3.4, fase 3).
+// Adozione guidata tramite pull request.
 //
 // Regia genera due file generici a partire dalla politica centrale e dalla sezione
 // «adoption» del profilo di pipeline: un workflow che richiama i template configurati dal

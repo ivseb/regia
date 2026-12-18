@@ -32,7 +32,7 @@ func Provisioners() []tenant.Provisioner {
 	for _, p := range avvioProvisioners() {
 		out = append(out, p)
 	}
-	// Indicatori (ondata 5, C15): il pacchetto di partenza.
+	// Indicatori: il pacchetto di partenza.
 	out = append(out, report.ProvisionIndicators)
 	return out
 }

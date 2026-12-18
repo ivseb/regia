@@ -12,7 +12,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Contesto di un punto all'ordine del giorno per chi decide (verifica Voltaria, F40/F38/F50, F24):
+// Contesto di un punto all'ordine del giorno per chi decide:
 //
 //   - le decisioni già prese nei passi precedenti della stessa approvazione, con chi, esito e nota;
 //   - per un'approvazione di budget, il totale del budget in decisione e quanto resta nell'area da cui attinge;

@@ -14,7 +14,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// PermProcessAdmin è il permesso dell'amministratore di processo (sdlc.md §1).
+// PermProcessAdmin è il permesso dell'amministratore di processo.
 const PermProcessAdmin = "process.admin"
 
 // BundleFormat identifica il formato di export e import dei processi.
@@ -668,7 +668,7 @@ type MigrationGroup struct {
 	OK          bool   `json:"ok"`
 }
 
-// MigrationPlan è l'anteprima di una migrazione (sdlc.md §7).
+// MigrationPlan è l'anteprima di una migrazione.
 type MigrationPlan struct {
 	ToVersion int              `json:"to_version"`
 	Groups    []MigrationGroup `json:"groups"`

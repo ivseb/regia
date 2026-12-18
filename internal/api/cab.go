@@ -10,7 +10,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Modelli di change standard e CAB (ondata 3, C7): il catalogo dei modelli, l'anteprima della condizione, la
+// Modelli di change standard e CAB: il catalogo dei modelli, l'anteprima della condizione, la
 // proposta di revoca e la composizione dell'ordine del giorno. L'approvazione del modello passa dalle
 // transizioni e dalle approvazioni generiche degli elementi.
 func (s *Server) cabInit(mux *http.ServeMux) {

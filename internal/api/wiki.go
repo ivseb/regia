@@ -19,7 +19,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Wiki personale (replica/ai.md §2 punto 1, ondata 4). Ogni persona lavora sulla sua wiki con i
+// Wiki personale. Ogni persona lavora sulla sua wiki con i
 // suoi permessi: le transazioni hanno il membro (app.member_id), così la RLS delle migrazioni
 // 0087 e 0160 lascia vedere solo le sue pagine e quelle che gli altri hanno condiviso con tutta
 // l'organizzazione o con lei (direttamente o con un suo gruppo). Tutto funziona anche senza AI;

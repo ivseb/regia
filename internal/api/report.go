@@ -17,7 +17,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Avanzamento (piano, passi 13 e 14): status report della richiesta, dashboard di
+// Avanzamento: status report della richiesta, dashboard di
 // portafoglio e portale del richiedente. La logica sta in internal/modules/report.
 
 func (s *Server) reportRoutes(mux *http.ServeMux) {
@@ -52,9 +52,9 @@ func (s *Server) reportRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/portal/drafts/{id}/submit", inTenant(s.submitPortalDraft))
 	s.portalDraftFileRoutes(mux)
 	mux.HandleFunc("GET /api/v1/portal/requests/{ref}", inTenant(s.portalRequest))
-	// «Non mi serve più» (C16): il richiedente chiede di chiudere, chi la segue decide.
+	// «Non mi serve più»: il richiedente chiede di chiudere, chi la segue decide.
 	mux.HandleFunc("POST /api/v1/portal/requests/{ref}/close-ask", inTenant(s.askRequestClose))
-	// «Sollecita» (C7): il richiedente ricorda a chi la segue che aspetta, al massimo una volta al giorno.
+	// «Sollecita»: il richiedente ricorda a chi la segue che aspetta, al massimo una volta al giorno.
 	mux.HandleFunc("POST /api/v1/portal/requests/{ref}/nudge", inTenant(s.nudgeRequest))
 	mux.HandleFunc("POST /api/v1/portal/closures/{id}/answer", inTenant(s.answerRequestClose))
 	mux.HandleFunc("GET /api/v1/portal/requests/{ref}/clarifications", inTenant(s.listClarifications))
@@ -130,7 +130,7 @@ func (s *Server) answerRequestClose(w http.ResponseWriter, r *http.Request, p *a
 	})
 }
 
-// Chiarimenti (C11, C12, C13): chi segue la richiesta chiede, il richiedente risponde dal portale.
+// Chiarimenti: chi segue la richiesta chiede, il richiedente risponde dal portale.
 func (s *Server) listClarifications(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*report.ClarifyView, error) {
 		return s.report.Clarifications(r.Context(), tx, actorOf(r, p), r.PathValue("ref"))

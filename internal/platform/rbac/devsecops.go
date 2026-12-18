@@ -5,8 +5,8 @@ const (
 	// DevsecopsAdmin: gate di rilascio, SLA delle vulnerabilità, politica della pipeline, soglie
 	// DORA, ambienti e associazioni dei servizi.
 	DevsecopsAdmin = "devsecops.admin"
-	// DevsecopsVuln: lavorare sulle vulnerabilità da sicurezza (terza ondata di correzioni di
-	// usabilità, G21): prendere in carico, assegnare, chiedere eccezioni, chiudere anche le
+	// DevsecopsVuln: lavorare sulle vulnerabilità da sicurezza:
+	// prendere in carico, assegnare, chiedere eccezioni, chiudere anche le
 	// critiche, segnare i falsi positivi e riaprire. Non dà la politica né le SLA. Non viene da
 	// devsecops.admin: chi configura DevSecOps
 	// regola gate e SLA ma non agisce sulle vulnerabilità. Il ruolo «Responsabile DevSecOps» lo
@@ -22,7 +22,7 @@ func init() {
 		Description: "Prende in carico e assegna le vulnerabilità, chiede le eccezioni, chiude anche le critiche, segna i falsi positivi e riapre quelle chiuse. Non cambia la politica né i tempi di correzione."}
 	SystemRoles = append(SystemRoles,
 		SystemRole{"devsecops_admin", "Responsabile DevSecOps", []string{ElementRead, CommentWrite, DevsecopsAdmin, DevsecopsVuln, IncidentRead, VulnRead}},
-		// Sicurezza operativa segnala anche rischi e incidenti (quinta ondata, risk.report).
+		// Sicurezza operativa segnala anche rischi e incidenti (risk.report).
 		SystemRole{"security_ops", "Sicurezza operativa", []string{ElementRead, CommentWrite, DevsecopsVuln, RiskReport, RiskRead, IncidentRead, VulnRead}},
 	)
 	// La lettura del catalogo CVE resta esplicita nei ruoli che la richiedono.

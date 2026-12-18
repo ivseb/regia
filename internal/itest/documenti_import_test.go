@@ -20,7 +20,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Simulazione Voltaria (F82): importando uno zip le cartelle con un numero si ordinano come numeri (PRJ-4 prima di
+// Importando uno zip le cartelle con un numero si ordinano come numeri (PRJ-4 prima di
 // PRJ-10), il file che porta il nome della cartella (o index/README) ne è la pagina e il titolo di una cartella senza
 // pagina conserva i trattini del nome.
 func TestImportZipOrdineNaturaleECartelle(t *testing.T) {

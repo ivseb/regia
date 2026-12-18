@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Correzioni delle vulnerabilità (DevSecOps, passo 3): il correttore del CI manda il resoconto
+// Correzioni delle vulnerabilità: il correttore del CI manda il resoconto
 // del tentativo, Regia lo giudica con la politica e chiede la firma per il giallo e il rosso.
 // Il CI legge anche i pacchetti bloccati, per dire a Renovate di non toccarli.
 

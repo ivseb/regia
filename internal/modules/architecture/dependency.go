@@ -1,7 +1,7 @@
 package architecture
 
-// Tipi di relazione dell'architettura e relazioni con attributi (replica/architettura-ea.md
-// §3): chiama API, legge dati da, invia eventi a, usa, più quelli aggiunti dal tenant.
+// Tipi di relazione dell'architettura e relazioni con attributi:
+// chiama API, legge dati da, invia eventi a, usa, più quelli aggiunti dal tenant.
 // Ogni relazione rispetta i tipi ammessi (source_type_ids / target_type_ids) e lo schema
 // degli attributi del suo tipo (attrs_schema).
 

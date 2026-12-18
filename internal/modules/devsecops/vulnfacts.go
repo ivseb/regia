@@ -15,7 +15,7 @@ import (
 // rischio se «vuln_eccezioni» supera una soglia.
 
 func (s *Service) registerVuln(eng *engine.Service) {
-	// Nel linguaggio di query (ondata 3 dell'AI): le applicazioni con vulnerabilità da correggere
+	// Nel linguaggio di query: le applicazioni con vulnerabilità da correggere
 	// per data di scadenza, così «applicazioni con vulnerabilità scadute» è
 	// «tipo: application scadenza_vulnerabilità: <oggi». Indici: findings_work_idx (scadenza) e
 	// (tenant_id, application_element_id, status).

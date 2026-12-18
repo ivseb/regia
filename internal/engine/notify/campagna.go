@@ -2,7 +2,7 @@ package notify
 
 import "regia/internal/platform/i18n"
 
-// Eventi di KindProject per la campagna di demand (ondata 5, C11), in un file a parte per non toccare le righe
+// Eventi di KindProject per la campagna di demand, in un file a parte per non toccare le righe
 // degli altri eventi. Le notifiche non sono legate a un elemento:
 //   - campaign_open: la campagna è stata aperta, agli invitati;
 //   - campaign_invite: una persona è stata invitata a una campagna già aperta;

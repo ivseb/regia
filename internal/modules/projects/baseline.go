@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/calendar"
 )
 
-// Baseline del piano (progetti.md §3 «Baseline e variazioni», passo 3).
+// Baseline del piano.
 //
 // Una baseline è una fotografia immutabile del piano: date e stima di ogni voce, inviluppo del
 // progetto e budget delle richieste confluite. Le tabelle non si modificano né si cancellano

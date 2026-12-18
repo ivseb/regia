@@ -10,7 +10,7 @@ import (
 	"regia/internal/platform/i18n"
 )
 
-// Provisioning nella lingua scelta (replica/lingua.md, passo 3). I moduli scrivono i dati di
+// Provisioning nella lingua scelta. I moduli scrivono i dati di
 // partenza in italiano; per un tenant che nasce in inglese Localize porta in inglese i nomi
 // che si vedono (tipi, ruoli, ruoli sugli elementi, spazi, relazioni, campi, processi,
 // politiche, modelli…), con la traduzione di i18n.NamesEn.

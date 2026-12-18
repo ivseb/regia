@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// Collab è la configurazione di allegati ed email delle notifiche (piano, passo 3).
+// Collab è la configurazione di allegati ed email delle notifiche.
 type Collab struct {
 	// MaxUploadMB è il limite di un allegato in MB (REGIA_MAX_UPLOAD_MB, default 25).
 	MaxUploadMB int

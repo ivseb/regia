@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Ratifica (C12): la decisione presa dal comitato fuori seduta torna da ratificare solo se l'organo lo chiede, e solo
+// Ratifica: la decisione presa dal comitato fuori seduta torna da ratificare solo se l'organo lo chiede, e solo
 // quelle prese da quando lo chiede; ratificata o no, la decisione resta, e restano attività, notifica e audit.
 func TestRatificaFuoriSeduta(t *testing.T) {
 	c := newComitatiEnv(t, "ratifica")

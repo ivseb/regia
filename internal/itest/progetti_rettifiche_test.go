@@ -25,14 +25,14 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Terza ondata di correzioni di usabilità, progetti e fornitori:
-//   - G20: il piano lo cambia chi ne è responsabile (PM, PMO, delega sul processo, projects.plan) e
+// Progetti e fornitori:
+//   - Il piano lo cambia chi ne è responsabile (PM, PMO, delega sul processo, projects.plan) e
 //     chi ha element.write con un ruolo sul progetto; i SAL li decidono solo PM, PMO e projects.plan;
-//   - G24: SAL e deliverable accettati per errore si correggono, con il motivo, l'audit e l'avviso;
-//   - G25: il PM invita il contatto del fornitore, che entra senza ruoli d'organizzazione;
-//   - G27: la scadenza del progetto;
-//   - G28: la richiesta segue il progetto (esecuzione, chiusura) e la Panoramica dice cosa non torna;
-//   - F4: «Collega una richiesta» propone le richieste approvate senza progetto.
+//   - SAL e deliverable accettati per errore si correggono, con il motivo, l'audit e l'avviso;
+//   - Il PM invita il contatto del fornitore, che entra senza ruoli d'organizzazione;
+//   - La scadenza del progetto;
+//   - La richiesta segue il progetto (esecuzione, chiusura) e la Panoramica dice cosa non torna;
+//   - «Collega una richiesta» propone le richieste approvate senza progetto.
 type rettificheEnv struct {
 	t     *testing.T
 	users map[string]*user
@@ -103,7 +103,7 @@ func TestProgettiRettifiche(t *testing.T) {
 	admin.do("PUT", "/api/v1/plan-items/"+wpID+"/supplier", map[string]any{"contract_amount_cents": 5000000, "contact_id": u["vendor"].member,
 		"supplier_updates": true}, http.StatusOK)
 
-	// --- G20: chi pianifica -------------------------------------------------------------------
+	// --- Chi pianifica -------------------------------------------------------------------
 	for name, want := range map[string]bool{
 		"pm": true, "pmo": true, "ufficio": true, "portfolio": true, "procadm": true, "deleg": true, "sponsor": true, // sponsor: element.write + un ruolo
 		"dev": false, "tester": false, "fin": false,
@@ -144,7 +144,7 @@ func TestProgettiRettifiche(t *testing.T) {
 		t.Fatalf("SAL accettato dal PM: progress=%v accettati=%v", sv["progress"], sv["accepted_cents"])
 	}
 
-	// --- G24: annullare l'accettazione ----------------------------------------------------------
+	// --- Annullare l'accettazione ----------------------------------------------------------
 	u["sponsor"].do("POST", "/api/v1/progress-claims/"+claimID+"/revoke", map[string]any{"note": "importo sbagliato"}, http.StatusForbidden)
 	u["pm"].do("POST", "/api/v1/progress-claims/"+claimID+"/revoke", map[string]any{"note": "  "}, http.StatusUnprocessableEntity)
 	sv = u["fin"].do("POST", "/api/v1/progress-claims/"+claimID+"/revoke", map[string]any{"note": "Importo sbagliato: era 1.500.000"}, http.StatusOK)
@@ -188,7 +188,7 @@ func TestProgettiRettifiche(t *testing.T) {
 		t.Fatalf("G24: registro %d (attesi 2), avvisi al fornitore %d (attesi 2)", audited, notified)
 	}
 
-	// --- G25: il PM invita il contatto del fornitore -------------------------------------------
+	// --- Il PM invita il contatto del fornitore -------------------------------------------
 	invite := func(who, email string, status int) map[string]any {
 		return u[who].do("POST", "/api/v1/plan-items/"+wpID+"/supplier/contact-invite", map[string]any{"email": email, "display_name": "Giulia Esterna"}, status)
 	}
@@ -223,7 +223,7 @@ func TestProgettiRettifiche(t *testing.T) {
 		t.Fatalf("G25: persona già presente: %v", out)
 	}
 
-	// --- G27: la scadenza del progetto ----------------------------------------------------------
+	// --- La scadenza del progetto ----------------------------------------------------------
 	admin.do("POST", "/api/v1/projects", map[string]any{"title": "Data sbagliata", "deadline": "31/12/2027"}, http.StatusUnprocessableEntity)
 	np := u["dev"].do("POST", "/api/v1/projects", map[string]any{"title": "Adeguamento normativo", "deadline": "2027-03-31", "no_phases": true}, http.StatusCreated)
 	nk := np["key"].(string)
@@ -251,7 +251,7 @@ func TestProgettiRettifiche(t *testing.T) {
 	rettificheRichieste(&rettificheEnv{t: t, users: u, run: run}, pk)
 }
 
-// rettificheRichieste: G28 (coerenza, la richiesta segue il progetto) e F4 (collegare una richiesta).
+// rettificheRichieste: coerenza (la richiesta segue il progetto) e collegamento di una richiesta.
 func rettificheRichieste(e *rettificheEnv, otherProject string) {
 	t, u := e.t, e.users
 	admin := u["admin"]
@@ -287,7 +287,7 @@ func rettificheRichieste(e *rettificheEnv, otherProject string) {
 	wp := admin.do("POST", "/api/v1/projects/"+pk+"/items", map[string]any{"kind": "work_package", "title": "Integrazione firma",
 		"delivery_mode": "waterfall", "start": "2027-01-11", "end": "2027-02-26"}, http.StatusCreated)
 
-	// --- F4: le richieste da collegare -----------------------------------------------------------
+	// --- Le richieste da collegare -----------------------------------------------------------
 	r2 := newRequest("Archivio dei contratti firmati", "Pianificazione")
 	r3 := newRequest("Ancora in bozza", "")
 	keys := func(who string) []string {
@@ -306,7 +306,7 @@ func rettificheRichieste(e *rettificheEnv, otherProject string) {
 		t.Fatalf("F4: ricerca per chiave: %v", found)
 	}
 
-	// --- G28: il work package parte prima del progetto ------------------------------------------
+	// --- Il work package parte prima del progetto ------------------------------------------
 	admin.do("POST", "/api/v1/elements/"+wp["id"].(string)+"/transitions", map[string]any{"to": "In corso"}, http.StatusOK)
 	if c := codes(pk); !rettContains(c, "wp_started_project_planning") {
 		t.Fatalf("G28: work package in corso con il progetto in pianificazione: %v", c)

@@ -16,7 +16,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Wiki personale (replica/ai.md §2 punto 1 e §7, ondata 4): pagine private della persona (RLS sul
+// Wiki personale: pagine private della persona (RLS sul
 // membro), storia con autore, differenze e annullamento, condivisione in sola lettura, promozione
 // a pagina Knowledge, «aggiungi alla wiki» senza AI; aggiornamento con il fornitore finto dalle
 // sole fonti che la persona vede, con registro, mascheramento e budget; contesto per l'assistente,
@@ -284,7 +284,7 @@ func TestAIWiki(t *testing.T) {
 	if st := e.obj(e.ed.do("GET", "/api/v1/wiki", nil, http.StatusOK)["state"]); st["last_outcome"] != "errore" || !strings.HasPrefix(st["last_error"].(string), "ai.budget") {
 		t.Fatalf("stato dopo il budget: %v", st)
 	}
-	// Seguito (ondata 5): la persona riceve un avviso, una volta sola finché l'aggiornamento non
+	// Seguito: la persona riceve un avviso, una volta sola finché l'aggiornamento non
 	// torna a riuscire.
 	failed := func() int {
 		return ownerCount(`select count(*) from notifications where tenant_id = $1 and member_id = $2 and kind = 'ai' and payload->>'event' = 'wiki_failed'`, e.tid, edMember)

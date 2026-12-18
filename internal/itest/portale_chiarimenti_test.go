@@ -19,9 +19,9 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Verifica di usabilità, portale del richiedente: chiarimenti chiesti da chi segue la richiesta (C11, C12), risposta
-// al rimando in bozza (C13), correzione dopo l'invio (C15), sponsor che vede la richiesta (B10), date dei passi (B7)
-// e che cosa serve da chi guarda (B1).
+// Portale del richiedente: chiarimenti chiesti da chi segue la richiesta, risposta
+// al rimando in bozza, correzione dopo l'invio, sponsor che vede la richiesta, date dei passi
+// e che cosa serve da chi guarda.
 func TestPortaleChiarimenti(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
@@ -87,14 +87,14 @@ func TestPortaleChiarimenti(t *testing.T) {
 		return nil
 	}
 
-	// --- C15: inviata, il blocco «richiedente» dell'organizzazione tiene: dal modulo non si corregge, si segnala ---
+	// --- Inviata, il blocco «richiedente» dell'organizzazione tiene: dal modulo non si corregge, si segnala ---
 	id, key := submit("Cruscotto vendite")
 	pr := portalReq(req, key)
 	if pr["edit"] != nil || pr["withdraw"] == nil {
 		t.Fatalf("inviata con il blocco del richiedente: niente modulo, ma «Non mi serve più» sì: %v", pr["edit"])
 	}
 	req.do("PUT", "/api/v1/portal/requests/"+key, map[string]any{"title": "Cruscotto 2", "data": map[string]any{}, "version": 1}, http.StatusUnprocessableEntity)
-	// B7: i passi fatti hanno la data, quello corrente da quando c'è. B1: cosa serve da lui.
+	// I passi fatti hanno la data, quello corrente da quando c'è. B1: cosa serve da lui.
 	path := list(pr["path"])
 	if obj(path[0])["state"] != "done" || obj(path[0])["at"] == nil || obj(path[1])["state"] != "current" || obj(path[1])["at"] == nil {
 		t.Fatalf("date dei passi: %v", path)
@@ -105,7 +105,7 @@ func TestPortaleChiarimenti(t *testing.T) {
 	if strings.Contains(pr["text"].(string), "Potremmo chiederti") {
 		t.Fatalf("la fase non deve promettere chiarimenti senza dire dove: %v", pr["text"])
 	}
-	// B10: lo sponsor la legge dal portale, ne ha il ruolo accanto, non può agire.
+	// Lo sponsor la legge dal portale, ne ha il ruolo accanto, non può agire.
 	man.do("PUT", "/api/v1/elements/"+id+"/stakeholders/sponsor", map[string]any{"reason": "prova", "member_id": spons.member}, http.StatusOK)
 	if r := home(spons, key); r == nil || r["role"] == "" || r["role"] == nil {
 		t.Fatalf("le richieste dello sponsor comprendono questa, con il ruolo: %v", r)
@@ -121,7 +121,7 @@ func TestPortaleChiarimenti(t *testing.T) {
 	// Chi non c'entra non la apre.
 	altro.doRaw("GET", "/api/v1/portal/requests/"+key, nil).expect(t, http.StatusNotFound)
 
-	// --- C11: il demand manager chiede un chiarimento, in Triage e anche in Valutazione ------------------
+	// --- Il demand manager chiede un chiarimento, in Triage e anche in Valutazione ------------------
 	man.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Triage"}, http.StatusOK)
 	ask := "/api/v1/portal/requests/" + key + "/clarifications"
 	if v := req.do("GET", ask, nil, http.StatusOK); v["can_ask"] != false {
@@ -135,7 +135,7 @@ func TestPortaleChiarimenti(t *testing.T) {
 	}
 	man.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Valutazione"}, http.StatusOK)
 	man.do("POST", ask, map[string]any{"question": "E da quale data?"}, http.StatusCreated) // in Valutazione, non solo «Rimanda indietro»
-	// C12: la home la mette in evidenza e la pagina ha la domanda, con chi può rispondere.
+	// La home la mette in evidenza e la pagina ha la domanda, con chi può rispondere.
 	if r := home(req, key); r == nil || r["asked"] != true {
 		t.Fatalf("la home segnala la domanda: %v", r)
 	}
@@ -164,7 +164,7 @@ func TestPortaleChiarimenti(t *testing.T) {
 	// L'amministratore chiede d'ufficio; la richiesta chiusa non ammette più domande.
 	admin.do("POST", ask, map[string]any{"question": "Domanda dell'amministrazione."}, http.StatusCreated)
 
-	// --- C13: rimandata in bozza con una domanda, si risponde per reinviare; resta tutto -------------------
+	// --- Rimandata in bozza con una domanda, si risponde per reinviare; resta tutto -------------------
 	id, key = submit("Registro firme")
 	man.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Triage"}, http.StatusOK)
 	man.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Bozza", "comment": "Manca il budget stimato."}, http.StatusOK)

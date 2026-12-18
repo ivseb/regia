@@ -90,7 +90,7 @@ func isIndexName(base string) bool {
 
 // isFolderIndex: il file che fa da contenuto della propria cartella: index.md, README.md, indice.md o un file che
 // ha lo stesso nome della cartella («PRJ-22-casse/PRJ-22-casse.md»). Se la cartella ha già un file così, l'altro
-// resta una pagina figlia (simulazione Voltaria, F82).
+// resta una pagina figlia.
 func isFolderIndex(name string) bool {
 	if path.Dir(name) == "." {
 		return false

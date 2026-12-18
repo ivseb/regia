@@ -11,7 +11,7 @@ import (
 	"regia/internal/platform/i18n"
 )
 
-// Condizioni di approvazione all'avvio dell'esecuzione (rifiniture dopo la quarta ondata; G12 della terza).
+// Condizioni di approvazione all'avvio dell'esecuzione.
 //
 // Una richiesta approvata con condizioni (approval_conditions) può arrivare all'avvio con condizioni non
 // ancora soddisfatte. «Avvia l'esecuzione», della richiesta o del progetto che ne nasce, allora chiede

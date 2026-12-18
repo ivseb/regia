@@ -1,4 +1,4 @@
-// Package i18n è il piccolo catalogo dei testi del server (replica/lingua.md, passo 3):
+// Package i18n è il piccolo catalogo dei testi del server:
 // notifiche ed email, nomi leggibili dei fatti e delle azioni dei processi, dati dei tenant
 // nuovi. Niente dipendenze esterne. Le lingue sono quelle del client (it, en); l'italiano è la
 // lingua di riserva, quindi un testo senza traduzione resta leggibile.

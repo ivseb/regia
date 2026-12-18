@@ -28,14 +28,14 @@ const (
 	KindPhase    = "phase"    // cambio di fase di un elemento che segui
 	KindApproval = "approval" // passo di approvazione attivo per te, il tuo gruppo o il tuo organo
 	KindReferent = "referent" // nomina a referente di team su un impatto
-	// Valutazioni con questionari (piano, passo 4).
+	// Valutazioni con questionari.
 	KindReview = "review" // valutazione aperta per il tuo team, sezione assegnata, invio, esito
 	KindSLA    = "sla"    // sollecito, ritardo o escalation di una valutazione
-	// Avanzamento (piano, passo 13).
+	// Avanzamento.
 	KindReport = "report" // status report da scrivere (promemoria al PM) o inviato su una richiesta che segui
-	// Requisiti e deroghe (piano, passi 5 e 6).
+	// Requisiti e deroghe.
 	KindRequirement = "requirement" // requisito assegnato, da verificare, verificato o respinto; deroga decisa, in scadenza, scaduta
-	// Knowledge (piano, passo 19).
+	// Knowledge.
 	KindDocument = "document" // documento controllato da rivedere, approvato o tornato in bozza
 )
 

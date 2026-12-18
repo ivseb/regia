@@ -172,7 +172,7 @@ type Ranking struct {
 	Scorecard *Ref `json:"scorecard"`
 	// BudgetSource dice da dove viene il budget: dal plafond di un esercizio, impostato a mano o assente.
 	BudgetSource BudgetSource `json:"budget_source"`
-	// Scope c'è quando la graduatoria è ristretta a un'area e a un periodo (budget.md §6).
+	// Scope c'è quando la graduatoria è ristretta a un'area e a un periodo.
 	Scope *Scope `json:"scope,omitempty"`
 }
 

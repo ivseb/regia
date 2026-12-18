@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Assistente nella scheda (replica/ai.md §2 punto 2, ondata 3): riassunto, cosa manca per
+// Assistente nella scheda: riassunto, cosa manca per
 // decidere (con i link a campi, commenti ed elementi, e ciò che il modello inventa scartato),
 // bozze riscritte dalla persona e inserite con i suoi permessi, duplicati e classificazione alla
 // creazione, collegamenti accettati; funzioni e livelli nelle impostazioni, registro e permessi.

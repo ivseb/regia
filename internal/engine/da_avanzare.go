@@ -7,7 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Richieste da far avanzare («Da fare», verifica di usabilità G1): le fasi del processo in cui la
+// Richieste da far avanzare («Da fare»): le fasi del processo in cui la
 // prossima mossa è di una persona e non arriva da sola. Il tipo della fase dice quale mossa:
 //
 //	take      la richiesta è stata inviata e aspetta chi la prenda in carico («Prendi in carico»)

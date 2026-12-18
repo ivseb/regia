@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Tornare indietro e passaggi importanti (verifica di usabilità, G3 e G13).
+// Tornare indietro e passaggi importanti.
 //
 //   - Conferma: i passaggi che avviano il lavoro, chiudono senza ritorno, annullano o respingono
 //     chiedono conferma nell'interfaccia, con una frase su cosa succede. Il processo lo dice con

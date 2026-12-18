@@ -11,7 +11,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Dal problema all'azione (replica/usabilita.md, proposta 5; migrazione 0056).
+// Dal problema all'azione (migrazione 0056).
 //
 //	GET  /api/v1/problems/context?kind=&ref=[&control=]  azioni proposte, testi precompilati, collegamenti
 //	POST /api/v1/problems/work-items                     crea il lavoro nel team e lo collega

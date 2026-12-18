@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Primo avvio guidato (usabilità, proposta 7B; migrazione 0061).
+// Primo avvio guidato (migrazione 0061).
 //
 //	GET    /api/v1/avvio                                      i passi di «Inizia da qui», con lo stato calcolato
 //	POST   /api/v1/avvio/chiudi    DELETE ...                 richiude / riapre la pagina
@@ -57,7 +57,7 @@ type avvioStep struct {
 	Count int `json:"count"`
 	// Reason: perché un passo con oggetti già presenti resta da fare (oggi solo «ruoli_scoperti» per «Persone»:
 	// ci sono colleghi, ma qualche azione non ha nessuno che la faccia). Senza, la frase «Per ora ci sei solo tu»
-	// sarebbe falsa (verifica di usabilità N11).
+	// sarebbe falsa.
 	Reason string `json:"reason,omitempty"`
 }
 

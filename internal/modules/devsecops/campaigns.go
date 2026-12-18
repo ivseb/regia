@@ -16,7 +16,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Campagne con ricette (DevSecOps, passo 5).
+// Campagne con ricette.
 //
 // Una campagna è la stessa CVE (o lo stesso pacchetto vulnerabile) su più servizi, aperta da chi
 // fa sicurezza con un titolo, una scadenza (dall'orologio delle 48 ore per le critiche, dallo
@@ -269,7 +269,7 @@ type CampaignTarget struct {
 	// CanAct: l'utente può agire su questo bersaglio (sicurezza o referente del team owner).
 	CanAct bool `json:"can_act"`
 	// FindingID: la vulnerabilità aperta con la scadenza più vicina, da cui avviare «Prepara la
-	// correzione» (operazioni, passo 4); vuoto se non ce n'è di aperte.
+	// correzione» (operazioni); vuoto se non ce n'è di aperte.
 	FindingID string `json:"finding_id,omitempty"`
 }
 

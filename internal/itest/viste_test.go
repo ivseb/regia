@@ -18,7 +18,7 @@ func viewItems(t *testing.T, u *user, page string) map[string]map[string]any {
 	return out
 }
 
-// Viste salvate (piano, passo 16): visibilità personale, di gruppo e del tenant, permessi di
+// Viste salvate: visibilità personale, di gruppo e del tenant, permessi di
 // modifica, duplicazione, preferiti con contatore, vista predefinita per utente e per tenant,
 // isolamento tra tenant.
 func TestSavedViews(t *testing.T) {

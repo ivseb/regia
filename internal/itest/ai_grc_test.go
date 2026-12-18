@@ -29,7 +29,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// GRC assistito (replica/ai.md §2 punto 5, ondata 5): collegamento evidenza → controllo nei due
+// GRC assistito: collegamento evidenza → controllo nei due
 // versi con le proposte accettate una per una e i permessi della persona, bozze di policy e
 // runbook salvate come documenti controllati in bozza, bozza della notifica DORA con i campi del
 // modello ufficiale (precompilati, scritti dall'assistente, mancanti), storia ed esportazione;
@@ -129,7 +129,7 @@ func TestAIGRC(t *testing.T) {
 	if n := count(`select count(*) from grc_evidence_controls where evidence_element_id = $1 and control_element_id = $2`, eid(evKey), eid(bk)); n != 0 {
 		t.Fatalf("collegata senza conferma: %d", n)
 	}
-	// Seguito dell'ondata 5 (fatto nell'ondata 6): il testo degli allegati (testo e Word) entra
+	// Il testo degli allegati (testo e Word) entra
 	// come dato, mascherato; un'immagine no.
 	att := co.do("POST", "/api/v1/grc/evidence", map[string]any{"controls": []string{ac}, "kind": "attachment", "title": "Verbale allegato"}, http.StatusCreated)
 	attKey := att["key"].(string)
@@ -327,7 +327,7 @@ func TestAIGRC(t *testing.T) {
 		t.Fatalf("decisione della notifica nel registro: %d", n)
 	}
 
-	// --- Seguito dell'ondata 3: analisi alla creazione anche per incidenti, rischi e requisiti
+	// --- Analisi alla creazione anche per incidenti, rischi e requisiti
 	// (stesso servizio, duplicati dello stesso tipo che la persona vede).
 	tr := im.do("POST", "/api/v1/ai/card/triage", map[string]any{"type": "incident", "title": "Pagamenti online non disponibili di nuovo"}, http.StatusOK)
 	if !strings.Contains(jsonString(tr["duplicates"]), incKey) {

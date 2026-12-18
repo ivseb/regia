@@ -30,7 +30,7 @@ import (
 //  3. Dopo l'installazione GitHub rimanda a Regia con l'installation ID (setup_url): Regia
 //     controlla che l'installazione sia di quella App e la attiva (CompleteInstall).
 //
-// Due App, separate come chiede il disegno delle operazioni (replica/devsecops.md, passo 4):
+// Due App, separate come chiede il disegno delle operazioni:
 //   - «lettura»: i permessi in sola lettura del connettore; diventa la credenziale
 //     dell'integrazione (anche al posto di un token che c'era);
 //   - «azioni», facoltativa: «Actions», «Contents», «Pull requests» e «Workflows» in scrittura,

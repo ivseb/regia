@@ -30,13 +30,13 @@ import (
 	"regia/internal/platform/secretbox"
 )
 
-// AI (replica/ai.md, ondata 1: le fondamenta). Le regole stanno in internal/ai; gli strumenti
+// AI (le fondamenta). Le regole stanno in internal/ai; gli strumenti
 // in internal/ai/tools passano dai servizi del server con l'attore della persona.
 //   - impostazioni, fornitori e consumo: tenant.admin (modifiche solo da una sessione, come le
 //     integrazioni: un token API rubato non cambia fornitore né chiave);
 //   - stato, conversazioni, domande e proposte: chiunque sia nel tenant, con i suoi permessi.
 
-// aiKinds sono i tipi di fornitore (replica/ai.md §3): Anthropic (anche via AWS Bedrock e
+// aiKinds sono i tipi di fornitore: Anthropic (anche via AWS Bedrock e
 // Google Vertex per la regione UE), OpenAI, Gemini, Ollama e il compatibile OpenAI; il finto
 // solo in sviluppo (regia serve --dev) e nei test, come i finti connettori.
 func aiKinds(dev bool) []ai.Kind {
@@ -82,7 +82,7 @@ func (s *Server) aiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE "+b+"/conversations/{id}", inTenant(s.aiDeleteConversation))
 	mux.HandleFunc("POST "+b+"/ask", inTenant(s.aiAsk))
 	mux.HandleFunc("POST "+b+"/graph", inTenant(s.aiGraph))
-	// Assistente nella scheda (ondata 3).
+	// Assistente nella scheda.
 	mux.HandleFunc("POST "+b+"/card", inTenant(s.aiCard))
 	mux.HandleFunc("POST "+b+"/card/insert", inTenant(s.aiCardInsert))
 	mux.HandleFunc("POST "+b+"/brief", inTenant(s.aiBrief))
@@ -97,7 +97,7 @@ func (s *Server) aiRoutes(mux *http.ServeMux) {
 	s.impactsAIRoutes(mux)
 	// Story dall'epic con i criteri di accettazione.
 	s.storiesAIRoutes(mux)
-	// GRC assistito (ondata 5).
+	// GRC assistito.
 	mux.HandleFunc("POST "+b+"/grc/map", inTenant(s.aiGRCMap))
 	mux.HandleFunc("POST "+b+"/grc/map/decide", inTenant(s.aiGRCDecide))
 	mux.HandleFunc("POST "+b+"/grc/draft", inTenant(s.aiGRCDraft))
@@ -106,7 +106,7 @@ func (s *Server) aiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+b+"/grc/notice/save", inTenant(s.aiGRCNoticeSave))
 	mux.HandleFunc("POST "+b+"/proposals/{id}/confirm", inTenant(s.aiConfirm))
 	mux.HandleFunc("POST "+b+"/proposals/{id}/reject", inTenant(s.aiReject))
-	// Server MCP (ondata 2): solo con un token API personale o un access token OAuth (oauth.go),
+	// Server MCP: solo con un token API personale o un access token OAuth (oauth.go),
 	// nel tenant del token.
 	mux.Handle(MCPPath, mcpserver.Handler(mcpserver.Options{AI: s.ai, DB: s.db, Version: s.version, BaseURL: s.adm.baseURL, Log: s.log,
 		Caller: func(r *http.Request) *mcpserver.Caller {

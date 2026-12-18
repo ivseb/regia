@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/audit"
 )
 
-// Il sollecito all'autore di un documento del piano (verifica di usabilità, L5): chi pianifica il progetto avvisa
+// Il sollecito all'autore di un documento del piano: chi pianifica il progetto avvisa
 // l'autore che il documento aspetta. Un secondo sollecito entro un giorno non avvisa di nuovo.
 const (
 	docNudgeEvent = "doc_nudge"

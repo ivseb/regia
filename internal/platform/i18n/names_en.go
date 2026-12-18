@@ -407,7 +407,7 @@ var namesEn = map[string]string{
 	"Policy":                                 "Policy",
 	"Runbook":                                "Runbook",
 	"Verbale di riunione":                    "Meeting minutes",
-	// Progetti (replica/progetti.md): tipi, ruolo, processi di partenza, fasi, fatti.
+	// Progetti: tipi, ruolo, processi di partenza, fasi, fatti.
 	"Programma":                            "Program",
 	"Programmi":                            "Programs",
 	"Progetto":                             "Project",
@@ -442,7 +442,7 @@ var namesEn = map[string]string{
 	"Avanzamento del progetto (%)": "Project progress (%)",
 	"Work package ancora aperti":   "Work packages still open",
 	"Milestone in ritardo":         "Late milestones",
-	// Progetti, passo 4: SAL, deliverable, referente del fornitore.
+	// Progetti: SAL, deliverable, referente del fornitore.
 	"SAL":                           "Progress claim",
 	"Contatto del fornitore":        "Supplier contact",
 	"Ciclo di vita del SAL":         "Progress claim lifecycle",

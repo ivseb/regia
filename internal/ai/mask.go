@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Mascheramento dei dati personali verso i fornitori esterni (replica/ai.md §7): prima di
+// Mascheramento dei dati personali verso i fornitori esterni: prima di
 // uscire, nomi delle persone del tenant, email, telefoni, IBAN e codici fiscali diventano
 // segnaposto come [persona-1] o [email-2]. Il modello lavora con i segnaposto; la risposta e
 // gli input degli strumenti tornano con i valori veri, così la persona vede i nomi e gli

@@ -15,7 +15,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Renovate governato e campagne con ricette (DevSecOps, passo 5).
+// Renovate governato e campagne con ricette.
 //
 // Per il CI: la configurazione di Renovate generata da Regia (come fix-locks, anche come file
 // pronto con format=file) e l'invio degli aggiornamenti aperti dal robot, nel contratto neutro.

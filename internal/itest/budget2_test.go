@@ -348,7 +348,7 @@ func TestBudgetChiusura(t *testing.T) {
 		if err := tx.QueryRow(context.Background(), "select envelope_cents from fiscal_years where id = $1", fyb).Scan(&env); err != nil {
 			t.Fatal(err)
 		}
-		if env != 80_000_000 { // 35 M (S1) + 45 M (S2)
+		if env != 80_000_000 { // 35 M + 45 M
 			t.Errorf("envelope dopo la decadenza: %d", env)
 		}
 	})

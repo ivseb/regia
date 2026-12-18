@@ -45,7 +45,7 @@ func (s *Server) releaseRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/devsecops/changes/{number}/certification", inTenant(s.dsoCertification))
 	mux.HandleFunc("POST /api/v1/devsecops/changes/{number}/certification", inTenant(s.dsoGenerateCertification))
 	mux.HandleFunc("POST /api/v1/ai/release-notes", inTenant(s.aiReleaseNotes))
-	// Elenco dei rilasci, rilasci pianificati ed elementi collegati a mano (verifica per compiti,
+	// Elenco dei rilasci, rilasci pianificati ed elementi collegati a mano (
 	// tema «Rilasci»; devsecops/plans.go). Il POST su /devsecops/releases resta della pipeline.
 	mux.HandleFunc("GET /api/v1/devsecops/releases", inTenant(s.dsoReleases))
 	mux.HandleFunc("POST /api/v1/devsecops/release-plans", inTenant(s.dsoPlanRelease))

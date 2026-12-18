@@ -14,7 +14,7 @@ import (
 	"regia/internal/platform/calendar"
 )
 
-// Change request (progetti.md §3 «Baseline e variazioni», passo 3).
+// Change request.
 //
 // Quando una modifica del piano porta una milestone o la fine del progetto oltre la tolleranza
 // in giorni, nasce da sola una change request: un elemento di tipo change_request figlio del
@@ -30,8 +30,8 @@ import (
 // resta «da inviare» con il motivo, e il PM la invia quando ha sistemato.
 
 // Deviation è uno scostamento oltre le tolleranze registrato nella change request. Kind è
-// milestone o project (la fine del progetto), scope_added o scope_removed (passo 5: voce aggiunta
-// o tolta rispetto alla baseline), budget (passo 5: costo oltre la tolleranza, in Pct); i titoli
+// milestone o project (la fine del progetto), scope_added o scope_removed (voce aggiunta
+// o tolta rispetto alla baseline), budget (costo oltre la tolleranza, in Pct); i titoli
 // si leggono dal piano a chi può.
 type Deviation struct {
 	ItemID      string   `json:"id"`
@@ -77,7 +77,7 @@ type ChangeRequest struct {
 	// BudgetPct: scostamento del budget alla nascita, solo a chi vede il budget.
 	BudgetPct *float64  `json:"budget_pct"`
 	Tolerance Tolerance `json:"tolerance"`
-	// Scadenza e budget chiesti dal PM (G14): ProposedEnd è la nuova scadenza del progetto, che
+	// Scadenza e budget chiesti dal PM: ProposedEnd è la nuova scadenza del progetto, che
 	// all'approvazione prende il posto della precedente (CurrentTarget, quella in vigore alla
 	// nascita); ProposedBudgetCents è il nuovo importo, solo dichiarato (CurrentBudgetCents è
 	// quello in vigore): il budget cambia con una revisione in Finanza. I budget solo a chi lo vede.
@@ -89,7 +89,7 @@ type ChangeRequest struct {
 	CreatedBy           *string `json:"created_by"`
 	DecidedAt           *string `json:"decided_at"`
 	CanSubmit           bool    `json:"can_submit"`
-	// CanWithdraw: chi pianifica ritira la change request da inviare o in approvazione (passo 5).
+	// CanWithdraw: chi pianifica ritira la change request da inviare o in approvazione.
 	CanWithdraw bool `json:"can_withdraw"`
 	Restricted  bool `json:"restricted,omitempty"`
 }
@@ -176,7 +176,7 @@ func (s *Service) checkTolerances(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 	n := computeNumbers(p, today())
 	devs := deviationsOf(p, &n)
-	// Il budget cambia nel modulo della finanza (BudgetChanged) ma conta come le date (passo 5).
+	// Il budget cambia nel modulo della finanza (BudgetChanged) ma conta come le date.
 	cur, err := s.budgetSnapshot(ctx, tx, p)
 	if err != nil {
 		return err
@@ -194,7 +194,7 @@ func (s *Service) checkTolerances(ctx context.Context, tx pgx.Tx, actor engine.A
 // BudgetChanged: il budget in vigore di un elemento è cambiato (versione approvata, previsione
 // pubblicata, trasferimento). Se l'elemento è un progetto, o una richiesta confluita in un progetto,
 // si ricontrollano le tolleranze di quel progetto: il budget oltre la tolleranza apre da solo la
-// change request, come una milestone fuori tolleranza (passo 5).
+// change request, come una milestone fuori tolleranza.
 func (s *Service) BudgetChanged(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID string) error {
 	if ok, err := installed(ctx, tx); err != nil || !ok {
 		return err
@@ -462,7 +462,7 @@ func (s *Service) SubmitChangeRequest(ctx context.Context, tx pgx.Tx, actor engi
 	return s.ChangeRequest(ctx, tx, actor, el.ID)
 }
 
-// WithdrawChangeRequest ritira la change request da inviare o in approvazione (passo 5): in
+// WithdrawChangeRequest ritira la change request da inviare o in approvazione: in
 // approvazione si annulla anche la richiesta nel motore delle approvazioni, e chi doveva decidere
 // non la trova più in «Da approvare». La baseline resta quella in vigore.
 func (s *Service) WithdrawChangeRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*ChangeRequest, error) {

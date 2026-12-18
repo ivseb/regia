@@ -22,7 +22,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Ogni scheda si apre sulla sintesi giusta (replica/usabilita.md, proposta 2; migrazione: nessuna).
+// Ogni scheda si apre sulla sintesi giusta (migrazione: nessuna).
 //
 //   - GET /api/v1/elements/{ref}/summary: sintesi «decisione prima» di una richiesta;
 //   - GET /api/v1/architecture/applications/{ref}/360: la vista unica di un'applicazione.
@@ -65,7 +65,7 @@ type SummaryAction struct {
 	Tab string `json:"tab,omitempty"`
 	// Mine: l'azione tocca a chi guarda.
 	Mine bool `json:"mine,omitempty"`
-	// Step: il passaggio che il blocco ferma («Chiedi l'approvazione»); Remedy: dove si rimedia (G4).
+	// Step: il passaggio che il blocco ferma («Chiedi l'approvazione»); Remedy: dove si rimedia.
 	Step   string         `json:"step,omitempty"`
 	Remedy *engine.Remedy `json:"remedy,omitempty"`
 }
@@ -79,7 +79,7 @@ type sumDecision struct {
 	StepsAll  int      `json:"steps_all"`
 	CanDecide bool     `json:"can_decide"`
 	Inline    bool     `json:"inline"`
-	// Stima, importo già approvato e budget affiancati (G5; scheda_budget.go).
+	// Stima, importo già approvato e budget affiancati (scheda_budget.go).
 	EstimateCents *int64 `json:"estimate_cents"`
 	ApprovedCents *int64 `json:"approved_cents"`
 	BudgetCents   *int64 `json:"budget_cents"`
@@ -999,7 +999,7 @@ func (s *Server) buildApplication360(ctx context.Context, p *auth.Principal, act
 					}
 				}
 				if c.Installed && cell.Result == "fail" {
-					// La versione gira già: non è «bloccata adesso», e non c'è niente da sbloccare (L28).
+					// La versione gira già: non è «bloccata adesso», e non c'è niente da sbloccare.
 					cell.Result, cell.Reasons = "installed", 0
 				}
 				if cell.Result == "fail" {

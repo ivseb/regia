@@ -11,7 +11,7 @@ import (
 	"regia/internal/modules/work"
 )
 
-// Semaforo di qualità dei progetti (C15, ondata 5), accanto a tempi, budget e perimetro.
+// Semaforo di qualità dei progetti, accanto a tempi, budget e perimetro.
 //   - rosso: le applicazioni dei work package hanno vulnerabilità critiche aperte, oppure i difetti
 //     bloccanti aperti (bug con priorità «bloccante» sotto gli epic dei work package) superano la
 //     soglia del tenant (project_settings.quality_blockers_max);

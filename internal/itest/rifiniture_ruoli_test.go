@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// Ruoli con motivazione (rifiniture dopo la quarta ondata): chi sostituisce o toglie qualcuno da un ruolo
+// Ruoli con motivazione: chi sostituisce o toglie qualcuno da un ruolo
 // scrive perché; la motivazione resta nella storia e nel registro. Assegnare un ruolo vuoto, aggiungere un
 // titolare accanto agli altri o riassegnare chi c'è già non la chiede.
 func TestRuoliMotivazione(t *testing.T) {

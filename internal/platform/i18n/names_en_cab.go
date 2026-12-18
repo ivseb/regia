@@ -1,6 +1,6 @@
 package i18n
 
-// Nomi di sistema dei modelli di change standard e del CAB (ondata 3, C7): tipo, spazio, fasi, politica,
+// Nomi di sistema dei modelli di change standard e del CAB: tipo, spazio, fasi, politica,
 // fatti e relazione con gli incidenti. In un file a parte, così chi lavora su altri moduli non tocca le
 // stesse righe di names_en.go. Un nome già tradotto altrove resta com'è.
 func init() {

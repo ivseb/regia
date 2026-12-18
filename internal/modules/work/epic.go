@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/audit"
 )
 
-// Assegnazione ai team (piano, passo 10; demand.md §8): quando il team accetta il perimetro
+// Assegnazione ai team (demand.md §8): quando il team accetta il perimetro
 // dell'impatto nasce un epic nello spazio del team, figlio dell'impatto (che è figlio della
 // richiesta), con la riga di assignments che lega impatto, team ed epic. L'avanzamento
 // dell'epic (story chiuse) risale all'impatto e alla richiesta come fatto "avanzamento".

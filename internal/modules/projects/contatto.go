@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/audit"
 )
 
-// Contatto del fornitore (verifica di usabilità, G25). Il selettore proponeva solo le persone già
+// Contatto del fornitore. Il selettore proponeva solo le persone già
 // attive nell'organizzazione e un esterno nuovo lo invitava solo l'amministratore, senza che il
 // pannello lo dicesse. Ora chi decide sul work package (il PM o il PMO, canDecide) invita il
 // contatto scrivendo nome ed email: la persona entra come membro invitato senza alcun ruolo

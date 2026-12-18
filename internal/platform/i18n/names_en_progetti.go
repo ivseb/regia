@@ -1,7 +1,7 @@
 package i18n
 
-// Nomi di sistema della terza ondata di correzioni di usabilità sui progetti (permesso di
-// pianificazione, G20): in un file a parte, così chi lavora su altri moduli non tocca le stesse
+// Nomi di sistema del permesso di pianificazione dei progetti (permesso di
+// pianificazione): in un file a parte, così chi lavora su altri moduli non tocca le stesse
 // righe di names_en.go.
 func init() {
 	for it, en := range map[string]string{

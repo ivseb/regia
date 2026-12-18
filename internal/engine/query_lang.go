@@ -28,7 +28,7 @@ import (
 //	tipo: business_request fase: Triage,Valutazione urgenza: Alta aggiornata: -7g
 //	  -assegnatario: me importo: 10000..50000 registro fornitori ordina per: fase
 //
-// Clausola di relazione (ondata 3 dell'AI): «tipo: application collegata: (tipo: risk fase: aperta)»
+// Clausola di relazione: «tipo: application collegata: (tipo: risk fase: aperta)»
 // trova le applicazioni collegate a un rischio aperto; al posto di «collegata» (qualsiasi
 // relazione, nei due versi) si può scrivere un tipo di relazione per chiave o per nome nel suo
 // verso («dipende_da», «"è usata da"»). Una sottoquery vale anche per i campi che puntano a

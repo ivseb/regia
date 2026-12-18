@@ -1,6 +1,6 @@
 package rbac
 
-// Permesso e ruolo di sistema di chi governa i rilasci (verifica per compiti, tema «Rilasci»;
+// Permesso e ruolo di sistema di chi governa i rilasci (
 // docs/rilasci.md). Il release manager pianifica i rilasci dall'interfaccia, collega a mano gli
 // elementi e genera la certificazione del change, ma non ha i permessi delle macchine: l'invio
 // dei dati della pipeline (devsecops.write) e la domanda del gate (devsecops.gate) restano ai

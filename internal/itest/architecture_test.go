@@ -19,7 +19,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Asset logici, applicazioni e impatti (piano, passo 2): import del catalogo da CSV,
+// Asset logici, applicazioni e impatti: import del catalogo da CSV,
 // richiesta che cita un asset, impatti proposti dalla composizione, team owner,
 // gate dell'analisi tecnica, ruoli del team sull'impatto, dipendenze.
 func TestArchitectureAndImpacts(t *testing.T) {
@@ -154,7 +154,7 @@ func TestArchitectureAndImpacts(t *testing.T) {
 	if r := move(man, feID, "Stimato", http.StatusUnprocessableEntity); !strings.Contains(r["detail"].(string), "giornate") {
 		t.Fatalf("gate della stima dell'impatto: %v", r)
 	}
-	// La stima si svuota finché l'impatto è in analisi (B41): giornate e costo, uno alla volta; un numero che
+	// La stima si svuota finché l'impatto è in analisi: giornate e costo, uno alla volta; un numero che
 	// manca dalla modifica resta com'è.
 	man.do("PATCH", "/api/v1/impacts/"+feID, map[string]any{"estimate_effort_days": 12, "estimate_cost_cents": 900_000}, http.StatusOK)
 	if x := man.do("PATCH", "/api/v1/impacts/"+feID, map[string]any{"technical_note": "Nuova pagina di pagamento"}, http.StatusOK); x["estimate_effort_days"] != float64(12) || x["estimate_cost_cents"] != float64(900_000) {

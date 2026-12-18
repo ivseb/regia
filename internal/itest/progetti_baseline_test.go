@@ -25,7 +25,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Progetti, passo 3 (replica/progetti.md §3 «Baseline e variazioni»): la prima baseline la fissa
+// Progetti: la prima baseline la fissa
 // il PM ed è immutabile; il Gantt riceve le date di baseline e gli scostamenti; una modifica
 // oltre la tolleranza del tenant apre da sola una change request, che resta da inviare finché
 // manca lo sponsor e poi passa dal motore delle approvazioni; approvata, diventa la baseline 2.

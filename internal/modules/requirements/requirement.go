@@ -214,7 +214,7 @@ type ExceptionSummary struct {
 type View struct {
 	Requirement *Info `json:"requirement"`
 	// Verifiers: chi ha davvero il ruolo di verificatore sull'elemento (persone e gruppi), quello che
-	// decide chi può verificare. La card «Chi verifica» legge questo (quinta ondata): il ruolo si
+	// decide chi può verificare. La card «Chi verifica» legge questo: il ruolo si
 	// cambia anche dalla scheda dei ruoli, non solo con il team o il ruolo del requisito.
 	Verifiers     []string           `json:"verifiers"`
 	Element       *engine.Element    `json:"element"`

@@ -16,7 +16,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Tempo e team (piano, passo 18; replica/work.md «Tempo e team»): timesheet settimanale,
+// Tempo e team: timesheet settimanale,
 // report del tempo, comandi in blocco, membri dei team con capacità e assenze.
 
 func (s *Server) tempoRoutes(mux *http.ServeMux) {
@@ -169,7 +169,7 @@ func (s *Server) tsReopen(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
-// Correzione delle ore approvate (G2): la persona chiede, chi può riaprire lascia chiusa.
+// Correzione delle ore approvate: la persona chiede, chi può riaprire lascia chiusa.
 func (s *Server) tsCorrection(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Week   string `json:"week"`

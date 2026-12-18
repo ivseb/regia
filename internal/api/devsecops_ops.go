@@ -21,7 +21,7 @@ import (
 	"regia/internal/platform/secretbox"
 )
 
-// Operazioni idempotenti fuori produzione (DevSecOps, passo 4; internal/modules/devsecops/ops.go):
+// Operazioni idempotenti fuori produzione (DevSecOps; internal/modules/devsecops/ops.go):
 // Regia avvia nel CI solo le azioni del catalogo («Rilancia l'analisi», «Prepara la correzione»),
 // sui file approvati dalla sicurezza, con una credenziale di avvio separata, mai in produzione.
 // Le persone chiedono dall'interfaccia (il team sulle sue applicazioni, la sicurezza ovunque, il

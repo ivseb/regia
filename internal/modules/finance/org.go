@@ -18,7 +18,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Organizzazione (budget.md §5-6, passo 1): albero delle unità, persone con un ruolo
+// Organizzazione: albero delle unità, persone con un ruolo
 // nell'unità (responsabile, referente finanziario, membro), ricerca e import CSV con
 // anteprima. La struttura la legge ogni membro (serve a indicare l'unità richiedente);
 // la modificano gli amministratori del tenant e chi ha finance.write.
@@ -377,7 +377,7 @@ type Person struct {
 	Units    []PersonUnit `json:"units"`
 }
 
-// People cerca una persona per nome o email e mostra le sue unità (budget.md §6). Senza q,
+// People cerca una persona per nome o email e mostra le sue unità. Senza q,
 // le persone con almeno un'unità. Il responsabile indicato sull'unità (manager_id) conta
 // come ruolo «manager».
 func (s *Service) People(ctx context.Context, tx pgx.Tx, q string, limit int) ([]Person, error) {

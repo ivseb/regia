@@ -13,7 +13,7 @@ import (
 	"regia/internal/modules/devsecops/contract"
 )
 
-// Aggiornamenti delle dipendenze letti dalle pull request aperte dei robot (DevSecOps, passo 5),
+// Aggiornamenti delle dipendenze letti dalle pull request aperte dei robot,
 // senza job nel CI. Codice comune ai connettori GitHub e Gitea: dal titolo, dal corpo e dal
 // branch di una pull request di Renovate o Dependabot si ricavano i pacchetti (nome, da, a, tipo
 // di dipendenza) e il tipo dell'aggiornamento (patch, minor, major, digest, pin, lockfile, other).

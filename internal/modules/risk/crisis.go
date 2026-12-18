@@ -12,7 +12,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Vista di crisi dell'incidente (replica/usabilita.md, proposta 3): lo stesso incidente della
+// Vista di crisi dell'incidente: lo stesso incidente della
 // pagina, ma con ciò che serve a chi lo gestisce a colpo d'occhio: la prossima azione, l'impatto
 // sulle applicazioni (ultimo rilascio, vulnerabilità aperte, rischi), i fornitori coinvolti, una
 // cronologia unica con le scadenze future e la bozza della notifica con i campi che mancano.

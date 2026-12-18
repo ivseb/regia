@@ -22,7 +22,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Portale (verifica di usabilità B4 e G17). La voce del catalogo dice chi è lo sponsor: il richiedente lo
+// Portale. La voce del catalogo dice chi è lo sponsor: il richiedente lo
 // sceglie nel modulo, oppure vale il responsabile dell'unità richiedente; senza, la richiesta dice chi lo
 // indicherà. Rimandata al richiedente con un commento, la richiesta mostra «Perché è tornata da te» e si
 // modifica con il modulo già compilato; la respinta mostra la motivazione.
@@ -77,7 +77,7 @@ func TestPortaleRitornoSponsor(t *testing.T) {
 	altro := login(t, srv.URL, "altro@"+slug+".test", testPassword)
 	man := login(t, srv.URL, "dm@"+slug+".test", testPassword)
 
-	// --- G17: la voce dice chi è lo sponsor --------------------------------------------------
+	// --- La voce dice chi è lo sponsor --------------------------------------------------
 	const entry = "business_request"
 	setSponsor := func(rule map[string]any, want int) {
 		t.Helper()
@@ -174,7 +174,7 @@ func TestPortaleRitornoSponsor(t *testing.T) {
 	}
 	setSponsor(map[string]any{"mode": "requester"}, http.StatusOK)
 
-	// --- B4: rimandata al richiedente con il commento ----------------------------------------
+	// --- Rimandata al richiedente con il commento ----------------------------------------
 	pr := portalReq(req, key)
 	if pr["returned"] != nil || pr["edit"] != nil {
 		t.Fatalf("appena inviata non c'è ritorno né modifica: %v %v", pr["returned"], pr["edit"])

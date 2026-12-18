@@ -21,7 +21,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// I tre numeri delle vulnerabilità (verifica di usabilità N2).
+// I tre numeri delle vulnerabilità.
 func TestVulnerabilitaTreNumeriUnSoConto(t *testing.T) {
 	d := needDB(t)
 	slug := "treconti-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")
@@ -92,7 +92,7 @@ func TestVulnerabilitaTreNumeriUnSoConto(t *testing.T) {
 	if num(cves["total"]) != tutte {
 		t.Errorf("l'elenco per CVE ne conta %d, la pagina in tutto %d", num(cves["total"]), tutte)
 	}
-	// N2: le già corrette nella 1.1.0 si dicono anche nell'elenco, finché non arrivano in produzione; l'altra no.
+	// Le già corrette nella 1.1.0 si dicono anche nell'elenco, finché non arrivano in produzione; l'altra no.
 	pronte := map[string]int{}
 	for _, x := range list(cves["items"]) {
 		pronte[strings.ToLower(obj(x)["cve"].(string))] = num(obj(x)["ready"])

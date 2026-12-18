@@ -10,7 +10,7 @@ import (
 	"regia/internal/platform/i18n"
 )
 
-// KindBudget: budget gerarchico (replica/budget.md §3): avviso ai responsabili prima della
+// KindBudget: budget gerarchico: avviso ai responsabili prima della
 // chiusura di un periodo («Ti restano 40.000 € non impegnati nel semestre»). Sta in un file
 // a parte per aggiungersi a Kinds senza toccare la lista degli altri moduli. Non è legato a
 // un elemento: la notifica ha element_id nullo.
@@ -36,7 +36,7 @@ func describeBudget(lang string, it Item) string {
 		}
 		return fmt.Sprintf("%s chiede il budget di %s: preparalo in Finanza", who, key)
 	case "budget_reduced":
-		// Approvato per un importo più basso di quello presentato (finance.applyApprovedTarget, G9).
+		// Approvato per un importo più basso di quello presentato (finance.applyApprovedTarget).
 		pr, _ := it.Payload["presented_cents"].(float64)
 		ap, _ := it.Payload["approved_cents"].(float64)
 		if en {

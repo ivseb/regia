@@ -9,7 +9,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Collegare un change a una richiesta (verifica di usabilità, G22).
+// Collegare un change a una richiesta.
 //
 // Prima lo faceva solo l'amministratore del DevSecOps, in configurazione, scrivendo la chiave
 // della richiesta, e solo per i change recenti. Ora lo fa anche chi lavora sulla richiesta
@@ -47,7 +47,7 @@ func managesAnyRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor) (bool
 // ruolo sulla richiesta già collegata; senza richiesta basta averlo su una qualsiasi, e il server
 // controlla poi anche quella scelta.
 func canLinkChange(ctx context.Context, tx pgx.Tx, actor engine.Actor, currentRequestID string) (bool, error) {
-	// Il release manager collega il change del rilascio a una richiesta (verifica per compiti).
+	// Il release manager collega il change del rilascio a una richiesta.
 	if CanManageReleases(actor) {
 		return true, nil
 	}

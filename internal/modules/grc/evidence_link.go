@@ -9,7 +9,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Collegamento di un'evidenza già esistente a un altro controllo (ondata 5 dell'AI: le proposte
+// Collegamento di un'evidenza già esistente a un altro controllo (le proposte
 // dell'assistente accettate dalla persona; vale anche a mano). Chi può: grc.admin, oppure il
 // responsabile del controllo a cui si collega, come per la creazione di un'evidenza. La firma
 // dell'evidenza non cambia (non comprende i controlli): l'evidenza vale anche per il nuovo

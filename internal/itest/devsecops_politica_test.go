@@ -15,7 +15,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// DevSecOps fase 3 (replica/devsecops.md §3.3 e §3.4; migrazione 0034): politica centrale
+// DevSecOps fase 3 (migrazione 0034): politica centrale
 // versionata, anteprima dell'impatto, aderenza per servizio e applicazione, fatti per le
 // condizioni, adozione guidata con anteprima delle differenze, pull request aperta tramite il
 // finto GitHub (permessi di scrittura facoltativi, download dei file senza), stato della pull

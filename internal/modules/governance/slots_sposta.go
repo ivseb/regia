@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/i18n"
 )
 
-// «Cambia giorno o ora» su una serie di finestre (verifica di usabilità, K20): chi voleva solo passare dal martedì al
+// «Cambia giorno o ora» su una serie di finestre: chi voleva solo passare dal martedì al
 // giovedì non deve pubblicare le nuove e annullare le vecchie una per una. Ogni finestra resta la stessa seduta, con le
 // sue prenotazioni: cambia solo il quando. Chi gestisce l'organo vede prima cosa si sposta e chi viene avvisato;
 // i partecipanti e chi ha prenotato ricevono l'avviso con la data di prima e quella nuova.

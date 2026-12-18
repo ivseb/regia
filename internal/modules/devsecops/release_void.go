@@ -10,7 +10,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Correggere un rilascio già uscito (verifica di usabilità, C4 e C5):
+// Correggere un rilascio già uscito:
 //   - «Collega un change» / «Cambia»: il change di un rilascio arrivato senza (o con quello sbagliato) si scrive
 //     qui, senza rifare il rilascio. Cambia releases.change_id e il change dei deploy della stessa versione (è ciò
 //     che legge la vista release_changes) e quello del piano agganciato. Le decisioni del gate già prese restano

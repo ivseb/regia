@@ -10,7 +10,7 @@ import (
 	"regia/internal/engine"
 )
 
-// La finestra di un rilascio (verifica di usabilità, L26): quando esce, con data e ora di inizio e di fine.
+// La finestra di un rilascio: quando esce, con data e ora di inizio e di fine.
 // Se il rilascio ha un change con la finestra compilata (campi finestra_inizio e finestra_fine dell'elemento
 // del change) vale quella; altrimenti quella scritta sul rilascio pianificato (release_plans.window_*).
 

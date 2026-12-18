@@ -38,7 +38,7 @@ type RelComponent struct {
 	Elsewhere []string `json:"elsewhere"`
 	// Planned: la versione prevista dal piano, se ne è arrivata un'altra.
 	Planned string `json:"planned"`
-	// Downgrade: la versione è più vecchia di quella che gira in produzione (R9): è un ritorno indietro.
+	// Downgrade: la versione è più vecchia di quella che gira in produzione: è un ritorno indietro.
 	Downgrade bool `json:"downgrade"`
 }
 
@@ -91,10 +91,10 @@ type RelGroup struct {
 	Missing     []RelMissing  `json:"missing"`
 	Done        bool          `json:"done"`
 	CertifiedAt *time.Time    `json:"certified_at"`
-	// CertifiedBy: chi ha generato l'ultima certificazione (L31: chi ha accettato di andare avanti).
+	// CertifiedBy: chi ha generato l'ultima certificazione (chi ha accettato di andare avanti).
 	CertifiedBy *string `json:"certified_by"`
 	CertPath    string  `json:"cert_path"`
-	// Certified: le versioni che la certificazione più recente copre (R9: «certificato» vale per quelle versioni).
+	// Certified: le versioni che la certificazione più recente copre («certificato» vale per quelle versioni).
 	// CertStale: i componenti di oggi che la certificazione non copre, «nome versione»: va rifatta.
 	Certified []CertedItem `json:"certified"`
 	CertStale []string     `json:"cert_stale"`

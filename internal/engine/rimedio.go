@@ -4,7 +4,7 @@ import (
 	"strings"
 )
 
-// Rimedio dei controlli bloccanti (verifica di usabilità, G4).
+// Rimedio dei controlli bloccanti.
 //
 // Un avviso come «serve uno sponsor prima di chiedere l'approvazione» diceva cosa manca ma non dove si
 // rimedia. Ogni controllo di un passaggio (gate) ora porta il suo rimedio: chi scrive il processo lo può

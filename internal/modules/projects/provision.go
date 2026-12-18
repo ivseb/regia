@@ -58,7 +58,7 @@ var defaultProjectRoles = []struct {
 // Provision configura il modulo in un tenant. È idempotente e va eseguito dopo il lavoro
 // (la regola dei work package agili usa create_epic). Nei tenant esistenti porta anche le
 // richieste approvate nei loro progetti, con gli impatti come work package agili: è la
-// migrazione dei dati del passo 1, che si esegue con «regia tenant provision».
+// migrazione dei dati, che si esegue con «regia tenant provision».
 func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	exec := func(sql string, args ...any) error { _, err := tx.Exec(ctx, sql, args...); return err }
 	var spaceID string

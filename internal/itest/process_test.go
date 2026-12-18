@@ -20,7 +20,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Motore di processo configurabile (piano, passo 1): versioni immutabili, gate e
+// Motore di processo configurabile: versioni immutabili, gate e
 // regole come dati, più processi per tipo, export e import, migrazione guidata.
 func TestConfigurableProcess(t *testing.T) {
 	d := needDB(t)

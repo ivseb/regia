@@ -15,7 +15,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Valutazioni con questionari (sdlc.md §4-5; piano, passo 4): configurazione per tenant
+// Valutazioni con questionari: configurazione per tenant
 // (team, tipi, modelli versionati), valutazioni di una richiesta o di un impatto,
 // compilazione, esame del team con prescrizioni ed esito, inbox.
 

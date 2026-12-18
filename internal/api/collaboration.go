@@ -19,7 +19,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Collaborazione (piano, passo 3): commenti, allegati, osservatori e notifiche in-app.
+// Collaborazione: commenti, allegati, osservatori e notifiche in-app.
 
 const defaultMaxUpload = 25 << 20
 

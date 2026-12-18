@@ -19,7 +19,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Livelli (replica/ai.md §4): le funzioni nominano un livello, non un modello.
+// Livelli: le funzioni nominano un livello, non un modello.
 const (
 	TierFast = "rapido"
 	TierDeep = "approfondito"
@@ -36,25 +36,25 @@ type Feature struct {
 	DeepEffort string `json:"-"`
 }
 
-// Features sono le funzioni dell'AI (replica/ai.md §2 e §4).
+// Features sono le funzioni dell'AI.
 var Features = []Feature{
 	// L'assistente fa più giri con gli strumenti e quasi ogni giro sceglie solo uno strumento:
 	// conta la latenza di ogni chiamata, quindi di default usa il livello rapido (con Gemini 4
 	// carbon ogni giro durava 8-9 secondi anche con 60 token di uscita). Spostato
 	// sull'approfondito, in automatico ragiona a medio: ad alto ogni giro durerebbe molto di più.
 	{Key: "assistente", Tier: TierFast, NeedsTools: true, Active: true, DeepEffort: EffortMedium},
-	// Domande sul grafo (ondata 2): il modello scrive una query, Regia la prova; non chiama
+	// Domande sul grafo: il modello scrive una query, Regia la prova; non chiama
 	// strumenti. Tradurre in una query è un compito breve: di default il livello rapido.
 	{Key: "domande_grafo", Tier: TierFast, Active: true},
-	// Assistente nella scheda (ondata 3): riassunto, cosa manca per decidere, bozze; duplicati e
+	// Assistente nella scheda: riassunto, cosa manca per decidere, bozze; duplicati e
 	// classificazione alla creazione. Il modello non chiama strumenti: Regia gli dà il contesto.
 	{Key: "riassunti", Tier: TierFast, Active: true},
 	{Key: "mancanze", Tier: TierDeep, Active: true},
 	{Key: "bozze", Tier: TierDeep, Active: true},
 	{Key: "classificazione", Tier: TierFast, Active: true},
-	// Wiki personale (ondata 4): aggiornamento in background con gli strumenti di lettura.
+	// Wiki personale: aggiornamento in background con gli strumenti di lettura.
 	{Key: "wiki", Tier: TierFast, NeedsTools: true, Active: true},
-	// GRC assistito (ondata 5): collegamenti evidenza → controllo, bozze di policy e runbook (con
+	// GRC assistito: collegamenti evidenza → controllo, bozze di policy e runbook (con
 	// gli strumenti di lettura se il modello li sa usare), bozza della notifica DORA.
 	{Key: "grc", Tier: TierDeep, NeedsTools: true, Active: true},
 	// Questionari precompilati: per le domande di una sezione, risposte proposte con la fonte

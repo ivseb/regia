@@ -10,7 +10,7 @@ import (
 	"regia/internal/engine"
 )
 
-// L'epic parte con la sua prima story (verifica per compiti, WEB-21; migrazione: nessuna).
+// L'epic parte con la sua prima story (migrazione: nessuna).
 //
 // L'epic nasce «da fare» e restava lì anche a lavoro finito: «Avvia» lo dovevano premere a mano, e
 // senza «In corso» non c'era «Chiudi l'epic». Quando un elemento di lavoro figlio dell'epic (story,

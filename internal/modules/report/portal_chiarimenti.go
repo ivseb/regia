@@ -14,7 +14,7 @@ import (
 	"regia/internal/platform/audit"
 )
 
-// Chiarimenti tra chi segue la richiesta e il richiedente (verifica di usabilità, C11, C12 e C13).
+// Chiarimenti tra chi segue la richiesta e il richiedente.
 //
 //   - «Chiedi un chiarimento» (kind ask): in qualsiasi fase, chi la segue (demand manager, PMO, project manager,
 //     amministratore d'ufficio) scrive una domanda; il richiedente la trova in cima alla pagina del portale con il

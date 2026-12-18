@@ -22,7 +22,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Procedura guidata «Coinvolgi un team» (replica/prossimi-passi.md, ondata «semplicità»).
+// Procedura guidata «Coinvolgi un team».
 //
 //	POST /api/v1/coinvolgi/anteprima   cosa verrebbe scritto, senza scrivere niente
 //	POST /api/v1/coinvolgi             lo scrive: tipo di valutazione, regola e nuova versione del processo

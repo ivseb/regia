@@ -12,7 +12,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Status report del progetto (replica/progetti.md §3 «Avanzamento e numeri del progetto», passo 5).
+// Status report del progetto.
 //
 // Il report è lo stesso della richiesta (status_reports, bozza → inviato → presa visione, confronto,
 // export), ma la fotografia viene dai numeri del progetto, quelli che la Panoramica mostra: una sola
@@ -277,7 +277,7 @@ func (s *Service) prefillProjectText(ctx context.Context, tx pgx.Tx, el *engine.
 	return sec, nil
 }
 
-// periodSummary apre la sintesi con che cosa è cambiato nel periodo, che cosa arriva e che cosa preoccupa (L13): i numeri
+// periodSummary apre la sintesi con che cosa è cambiato nel periodo, che cosa arriva e che cosa preoccupa: i numeri
 // da soli dicono dove si è, non che cosa è successo.
 func periodSummary(sec Sections) string {
 	lines := func(s string) []string {

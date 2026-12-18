@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// Scritture del finto GitHub, per l'adozione guidata di Regia (replica/devsecops.md §3.4):
+// Scritture del finto GitHub, per l'adozione guidata di Regia:
 // branch, file con un commit e pull request. Come su GitHub servono i permessi «Contents» e
 // «Pull requests» in scrittura dell'installazione (Server.Permissions): senza, 403
 // «Resource not accessible by integration». I token personali (PATs) possono scrivere.

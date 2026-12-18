@@ -14,7 +14,7 @@ import (
 	"regia/internal/modules/devsecops"
 )
 
-// Il gate di rilascio dove si lavora (verifica di usabilità R2, R3, R4, L28, L30): il pannello sul change, i link dei
+// Il gate di rilascio dove si lavora: il pannello sul change, i link dei
 // motivi che portano a schede che esistono, la versione da valutare presa dal rilascio pianificato o dall'ultimo
 // deploy (e «indica la versione e il change» quando non si sa), la prova per versione e istante con l'override.
 func TestGateDoveSiLavora(t *testing.T) {
@@ -44,7 +44,7 @@ func TestGateDoveSiLavora(t *testing.T) {
 		return nil
 	}
 
-	// R2: il change ha il suo pannello, con una cella per ogni versione collegata e ambiente.
+	// Il change ha il suo pannello, con una cella per ogni versione collegata e ambiente.
 	pc := panel(e.rm, chgKey)
 	if chgObj(pc["subject"])["type"] != "change" {
 		t.Fatalf("soggetto del pannello: %v", pc["subject"])
@@ -62,7 +62,7 @@ func TestGateDoveSiLavora(t *testing.T) {
 		t.Fatalf("change non autorizzato: %v", plan["outcome"])
 	}
 
-	// R4: autorizzato il change, la versione già in produzione passa, con il change dell'ultimo deploy.
+	// Autorizzato il change, la versione già in produzione passa, con il change dell'ultimo deploy.
 	e.inTxFn(func(tx pgx.Tx) error {
 		ca, err := devsecops.ChangeAuthorization(ctx, tx, number)
 		if err != nil || ca == nil {
@@ -77,7 +77,7 @@ func TestGateDoveSiLavora(t *testing.T) {
 	if o := chgObj(pol["outcome"]); o["result"] != "pass" || !strings.Contains(jsonString(o["reasons"]), number+" è autorizzato") {
 		t.Fatalf("la 7.0.0 in produzione col change autorizzato non passa: %v", pol["outcome"])
 	}
-	// L28: della versione già installata vale la decisione presa prima di installarla, non una domanda fatta dopo; sulla
+	// Della versione già installata vale la decisione presa prima di installarla, non una domanda fatta dopo; sulla
 	// decisione passata non si chiede l'override e la scheda dell'applicazione non dice «bloccato».
 	if _, err := e.d.Owner.Exec(ctx, `insert into gate_decisions (tenant_id, application_element_id, environment, version, outcome, raw_outcome, mode, overridden, digest, created_at)
 		select d.tenant_id, d.application_element_id, 'prod', '7.0.0', x.o, 'fail', 'block', x.o = 'pass', 'prova', d.started_at + x.dopo
@@ -105,10 +105,10 @@ func TestGateDoveSiLavora(t *testing.T) {
 		t.Fatalf("decisioni della 7.0.0: %d", viste)
 	}
 
-	// R3: i link dei motivi portano a schede che esistono per quel tipo di elemento.
+	// I link dei motivi portano a schede che esistono per quel tipo di elemento.
 	e.checkGateLinks(panel(e.rm, chgKey), panel(e.rm, "POL"), panel(e.rm, "SIN"))
 
-	// R4: senza rilascio pianificato, deploy né domande della pipeline il pannello non risponde «bloccato»: chiede.
+	// Senza rilascio pianificato, deploy né domande della pipeline il pannello non risponde «bloccato»: chiede.
 	vuo := cellOf(panel(e.rm, "VUO"), "VUO", "")
 	if vuo == nil || vuo["needs_input"] != true || vuo["outcome"] != nil || vuo["source"] != "none" {
 		t.Fatalf("applicazione senza storia: %v", vuo)
@@ -138,7 +138,7 @@ func TestGateDoveSiLavora(t *testing.T) {
 		}
 	})
 
-	// L28: l'override si chiede anche dalla prova. Chi non può scrivere non lascia nemmeno la decisione.
+	// L'override si chiede anche dalla prova. Chi non può scrivere non lascia nemmeno la decisione.
 	prova := map[string]any{"application": "SIN", "environment": "prod", "version": "9.9.9"}
 	e.reader.do("POST", "/api/v1/devsecops/gate/overrides", map[string]any{"prova": prova, "reason": "Provo"}, http.StatusForbidden)
 	var before int
@@ -165,7 +165,7 @@ func TestGateDoveSiLavora(t *testing.T) {
 		t.Fatalf("override già in attesa: %v", c)
 	}
 
-	// L30: le decisioni si filtrano per change, per la pagina del change.
+	// Le decisioni si filtrano per change, per la pagina del change.
 	l := e.rm.do("GET", "/api/v1/devsecops/gate/decisions?change="+url.QueryEscape(number), nil, http.StatusOK)
 	for _, d := range chgList(l["items"]) {
 		if chgObj(d)["change"] != number {

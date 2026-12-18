@@ -15,7 +15,7 @@ import (
 	"regia/internal/platform/i18n"
 )
 
-// Il budget nella Sintesi della richiesta (verifica di usabilità, N2 e G5):
+// Il budget nella Sintesi della richiesta:
 //   - l'avviso «budget non approvato» quando la richiesta è (o è stata) in approvazione con un budget
 //     che non è approvato, o ha una proposta di budget ferma in bozza o inviata;
 //   - nella decisione, stima, importo approvato e budget affiancati: chi decide vede subito se i numeri
@@ -135,7 +135,7 @@ func (s *Server) summaryBudget(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if b.Warning {
 		out.Missing = append(out.Missing, SummaryAction{Kind: "budget_unapproved", Detail: st.State, Remedy: &engine.Remedy{Kind: "budget"}})
 	}
-	// La stima è salita oltre l'importo approvato: serve una nuova approvazione (G5).
+	// La stima è salita oltre l'importo approvato: serve una nuova approvazione.
 	if !closed && approved != nil && estimate != nil && *estimate > *approved {
 		out.Missing = append(out.Missing, SummaryAction{Kind: "estimate_over", Count: int(*estimate - *approved), Tab: "dettagli"})
 	}

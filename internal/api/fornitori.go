@@ -20,7 +20,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Fornitori delegati e perimetro per applicazione (DevSecOps, passo 1; migrazione 0231).
+// Fornitori delegati e perimetro per applicazione (DevSecOps; migrazione 0231).
 //
 // L'azienda affida applicazioni a un fornitore, sempre con una data di fine. Le persone del
 // fornitore sono membri di tipo «supplier»: niente ruoli, niente gruppi, niente permessi

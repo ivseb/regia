@@ -8,8 +8,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Voci di piano dei progetti nel tempo e nel «Mio lavoro» (terza ondata di correzioni di
-// usabilità, G29). Chi lavora su progetti a cascata o con un fornitore registra le ore sui work
+// Voci di piano dei progetti nel tempo e nel «Mio lavoro». Chi lavora su progetti a cascata o con un fornitore registra le ore sui work
 // package e sulle attività di piano, che non stanno su nessuna board: il foglio ore e «Mio lavoro»
 // le propongono. Sono quelle aperte, di progetti aperti, assegnate alla persona o pianificate su
 // un team di cui fa parte (anche come referente). Il modulo work legge le tabelle dei progetti

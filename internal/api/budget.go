@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Organizzazione e budget gerarchico (replica/budget.md; docs/budget-api.md).
+// Organizzazione e budget gerarchico (docs/budget-api.md).
 //
 // Le rotte /api/v1/org/* e /api/v1/budget/* le può chiamare ogni membro: ciò che vede lo
 // decide la RLS (finanza tutto; responsabile o referente finanziario di un'unità il suo

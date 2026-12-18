@@ -12,7 +12,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Versioni del piano documentale (migrazione 0363) e anteprima di «cosa cambia se salvi» (K5): come per «Chi approva»,
+// Versioni del piano documentale (migrazione 0363) e anteprima di «cosa cambia se salvi»: come per «Chi approva»,
 // ogni salvataggio conserva il piano com'era, si vede cosa contenevano le versioni e si torna a una precedente.
 
 // Version è una versione del piano nello storico.

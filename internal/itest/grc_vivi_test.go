@@ -22,7 +22,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Controlli vivi (ondata 3, proposta 4): la proposta di efficacia la calcola il sistema da una
+// Controlli vivi: la proposta di efficacia la calcola il sistema da una
 // regola sui fatti, la conferma una persona con la nota (e solo allora cambia lo stato
 // ufficiale); le evidenze automatiche si rinnovano senza duplicarsi; la mappatura guidata
 // suggerisce e associa in blocco senza togliere ciò che c'è già.

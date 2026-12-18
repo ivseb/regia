@@ -23,8 +23,8 @@ func (e *ondataEnv) approveAll(key string) {
 	}
 }
 
-// G7: i dati della domanda si cambiano dopo la creazione e le date si svuotano; cambiare l'obbligo
-// normativo chiede il perché. G5: dopo l'approvazione cambiare la stima chiede il perché, e superare
+// I dati della domanda si cambiano dopo la creazione e le date si svuotano; cambiare l'obbligo
+// normativo chiede il perché. Dopo l'approvazione cambiare la stima chiede il perché, e superare
 // l'approvato resta nella storia, nel registro e nella Sintesi.
 func TestDatiDomandaDopoLaCreazione(t *testing.T) {
 	e := newOndataEnv(t, "datidomanda")
@@ -36,7 +36,7 @@ func TestDatiDomandaDopoLaCreazione(t *testing.T) {
 		return e.dm.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)["demand"].(map[string]any)
 	}
 
-	// G7: motivazione, scadenza normativa e data desiderata; l'obbligo chiede il perché.
+	// Motivazione, scadenza normativa e data desiderata; l'obbligo chiede il perché.
 	patch(e.dm, map[string]any{"driver": "regulatory", "regulatory_deadline": "2027-06-30", "desired_date": "2027-03-01"}, http.StatusNoContent)
 	if got := patch(e.dm, map[string]any{"is_mandatory": true}, http.StatusUnprocessableEntity); got["code"] != "validation.demand.reason_mandatory" {
 		t.Fatalf("obbligo senza motivazione: %v", got)
@@ -53,8 +53,8 @@ func TestDatiDomandaDopoLaCreazione(t *testing.T) {
 	patch(e.dm, map[string]any{"desired_date": "2027-02-30"}, http.StatusUnprocessableEntity)
 	patch(e.cur, map[string]any{"driver": "risk"}, http.StatusNoContent) // chi scrive l'elemento può (permesso element.write)
 
-	// G5: approvata per 40.000 €; poi la stima sale a 90.000 €.
-	budgetApprovato(t, id) // si chiede l'approvazione con il budget approvato (N2)
+	// Approvata per 40.000 €; poi la stima sale a 90.000 €.
+	budgetApprovato(t, id) // si chiede l'approvazione con il budget approvato
 	e.dm.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Approvazione"}, http.StatusOK)
 	e.approveAll(key)
 	if s := state(t, e.dm, key); s != "Pianificazione" {
@@ -103,7 +103,7 @@ func TestDatiDomandaDopoLaCreazione(t *testing.T) {
 	patch(e.dm, map[string]any{"desired_date": "2027-05-01"}, http.StatusNoContent)
 }
 
-// G6: chi deve decidere un budget ne vede le righe e il confronto con la versione precedente, anche
+// Chi deve decidere un budget ne vede le righe e il confronto con la versione precedente, anche
 // senza il permesso della finanza; chi non c'entra no.
 func TestBudgetVistoDaChiDecide(t *testing.T) {
 	e := newOndataEnv(t, "budgetsponsor")

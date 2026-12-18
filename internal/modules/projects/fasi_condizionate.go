@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/audit"
 )
 
-// Fasi che servono solo ad alcuni progetti (K29): il modello di piano elenca tutte le fasi e, per quelle che non
+// Fasi che servono solo ad alcuni progetti: il modello di piano elenca tutte le fasi e, per quelle che non
 // servono sempre, la condizione (TemplatePhase.When), di solito la dimensione del progetto. La dimensione però si sa
 // dopo la nascita: il progetto nasce con tutte le fasi, e quando il dato arriva (o cambia) le fasi escono o rientrano.
 //

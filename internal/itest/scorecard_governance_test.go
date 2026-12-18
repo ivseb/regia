@@ -389,7 +389,7 @@ func TestGovernanceMeetings(t *testing.T) {
 			"estimate_low_cents": highK * 80_000, "estimate_high_cents": highK * 100_000}, http.StatusCreated)
 		id := r["id"].(string)
 		dmU.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Inviata"}, http.StatusOK)
-		budgetApprovato(t, id) // si chiede l'approvazione con il budget approvato (N2)
+		budgetApprovato(t, id) // si chiede l'approvazione con il budget approvato
 		for _, to := range []string{"Triage", "Valutazione", "Prioritizzazione", "Approvazione"} {
 			dmU.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": to}, http.StatusOK)
 		}
@@ -423,7 +423,7 @@ func TestGovernanceMeetings(t *testing.T) {
 
 	// Permessi: solo presidente, segretario o governo del portafoglio pianificano sedute.
 	mem.do("POST", "/api/v1/governance/meetings", map[string]any{"body_id": bodyID, "scheduled_at": "2027-01-19T15:00:00+01:00"}, http.StatusForbidden)
-	// Annullare vuole la motivazione (G10).
+	// Annullare vuole la motivazione.
 	seg.do("POST", "/api/v1/governance/meetings/"+early["id"].(string)+"/status", map[string]any{"status": "cancelled"}, http.StatusUnprocessableEntity)
 	seg.do("POST", "/api/v1/governance/meetings/"+early["id"].(string)+"/status", map[string]any{"status": "cancelled", "reason": "Spostata a fine mese"}, http.StatusOK)
 	mt := seg.do("POST", "/api/v1/governance/meetings", map[string]any{"body_id": bodyID, "title": "Comitato di gennaio",

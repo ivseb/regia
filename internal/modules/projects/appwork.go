@@ -9,10 +9,10 @@ import (
 	"regia/internal/engine"
 )
 
-// Applicazione e progetti nel tempo (passo 6, progetti.md §6 «Componente (Architettura)»): la
+// Applicazione e progetti nel tempo: la
 // scheda dell'applicazione elenca i work package dei progetti che la toccano, con periodo, fase e
-// team, e i conflitti (due progetti aperti sulla stessa applicazione nello stesso periodo, come al
-// passo 4). Le voci che l'attore non legge restano con le date, senza titolo né team.
+// team, e i conflitti (due progetti aperti sulla stessa applicazione nello stesso periodo, come per
+// i componenti condivisi). Le voci che l'attore non legge restano con le date, senza titolo né team.
 
 // AppWork è un work package che tocca l'applicazione.
 type AppWork struct {

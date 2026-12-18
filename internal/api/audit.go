@@ -9,7 +9,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Nomi degli oggetti del registro di audit (quinta ondata di correzioni di usabilità): la voce
+// Nomi degli oggetti del registro di audit: la voce
 // mostrava «approval_step 01a238e8-…» e i dettagli in JSON. Qui si ritrovano chiave e nome
 // dell'oggetto di ogni voce e degli identificativi scritti nei dettagli (persone, gruppi, ruoli,
 // elementi…), così l'interfaccia scrive «Passo di approvazione · WEB-12 Rinnovo del portale» e

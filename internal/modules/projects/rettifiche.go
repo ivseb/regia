@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/audit"
 )
 
-// Rettifiche (verifica di usabilità, G24): un SAL o un deliverable accettati per errore non si
+// Rettifiche: un SAL o un deliverable accettati per errore non si
 // potevano correggere. Il SAL accettato non si annullava, quello dopo non poteva dichiarare meno
 // (claim_backwards) e il deliverable accettato non si riapriva.
 //

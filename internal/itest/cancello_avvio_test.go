@@ -23,7 +23,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Avvio di un work package dietro un cancello chiuso (verifica di usabilità): «Avvia» compare già
+// Avvio di un work package dietro un cancello chiuso: «Avvia» compare già
 // bloccato, con il motivo e il rimedio che porta al piano («Chiedi l'approvazione del cancello»,
 // poi «Apri il piano» mentre è in approvazione); il passaggio forzato è rifiutato; approvato il
 // cancello, si avvia. Le voci della fase con il cancello non sono ferme. La pagina del progetto dice a chi coordina

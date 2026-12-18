@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// Relazioni dagli impatti nel linguaggio di query (seguito dell'ondata 3, replica/ai.md): un
+// Relazioni dagli impatti nel linguaggio di query: un
 // impatto lega una richiesta a un'applicazione senza una riga in relations; «impatta»,
 // «impattata_da» e «impatti» lo rendono una relazione, con la visibilità della persona.
 func TestQueryImpatti(t *testing.T) {

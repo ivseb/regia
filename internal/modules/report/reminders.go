@@ -14,7 +14,7 @@ import (
 
 // Promemoria degli status report. Per ogni richiesta aperta in una delle fasi in cui il
 // report è atteso (impostazioni del tenant), e che non è confluita in un progetto, e per ogni
-// progetto in corso (passo 5 dei progetti: il report passa sul progetto):
+// progetto in corso (il report passa sul progetto):
 //   - alla prima volta nasce la periodicità, con la prima scadenza a un periodo da oggi;
 //   - reminder_days giorni prima della scadenza parte un promemoria al project manager
 //     (o, se manca, al demand manager), una volta sola per scadenza (reminded_for);
@@ -96,7 +96,7 @@ func (s *Service) CheckRemindersTenant(ctx context.Context, tx pgx.Tx) (int, err
 			on conflict (tenant_id, element_id) do nothing`, st.Phases, first, requestType); err != nil {
 			return 0, err
 		}
-		// Progetti in corso (passo 5 dei progetti): il report si fa sul progetto.
+		// Progetti in corso: il report si fa sul progetto.
 		if _, err := tx.Exec(ctx, `
 			insert into status_report_schedules (tenant_id, element_id, next_due)
 			select app_tenant(), e.id, $1::date

@@ -15,7 +15,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Piani di rimedio e rinnovi delle eccezioni sulle vulnerabilità (C12). Un piano di rimedio è un'eccezione che
+// Piani di rimedio e rinnovi delle eccezioni sulle vulnerabilità. Un piano di rimedio è un'eccezione che
 // invece di accettare il rischio si impegna a tappe con una scadenza ciascuna; il rinnovo prolunga un'eccezione o un
 // piano oltre la sua scadenza, un numero limitato di volte secondo la classe di deroga.
 

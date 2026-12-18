@@ -7,7 +7,7 @@ import (
 	"regia/internal/engine/notify"
 )
 
-// Avviso ai partecipanti di una seduta (rifiniture dopo la quarta ondata): spostarla, cambiarne il luogo o
+// Avviso ai partecipanti di una seduta: spostarla, cambiarne il luogo o
 // annullarla manda una notifica a chi è nelle presenze, al presidente e al segretario, tolto chi l'ha fatto.
 // Il tipo «meeting» si silenzia dalle preferenze come gli altri.
 func TestSedutaAvvisoAiPartecipanti(t *testing.T) {

@@ -2,7 +2,7 @@ package notify
 
 import "regia/internal/platform/i18n"
 
-// Altri eventi di KindProject (terza ondata di correzioni di usabilità, G24 e G25), in un file a
+// Altri eventi di KindProject, in un file a
 // parte per non toccare le righe di projects.go:
 //   - claim_revoked: l'accettazione di un SAL è stata annullata, al contatto del fornitore;
 //   - deliverable_revoked: l'accettazione di un deliverable è stata annullata, al contatto del fornitore;

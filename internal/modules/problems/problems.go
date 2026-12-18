@@ -1,4 +1,4 @@
-// Package problems è «dal problema all'azione» (replica/usabilita.md, proposta 5): da una
+// Package problems è «dal problema all'azione»: da una
 // vulnerabilità, un blocco del gate, un requisito non soddisfatto o un'aderenza mancante, crea il
 // lavoro giusto nel team dell'applicazione senza riscrivere i dati del problema, e tiene il
 // collegamento tracciato (tabella problem_links, relazione «raised_from» nel grafo).

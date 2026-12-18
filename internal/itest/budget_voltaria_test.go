@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// Simulazione Voltaria, B1: un budget che supera il disponibile del nodo proposto dall'unità richiedente non parte.
+// Un budget che supera il disponibile del nodo proposto dall'unità richiedente non parte.
 // Prima l'invio scollegava il nodo e il budget veniva approvato fuori dai tetti.
 func TestBudgetOltreIlNodoPropostoNonParte(t *testing.T) {
 	e := newBudgetEnv(t, "bvb1")
@@ -32,7 +32,7 @@ func TestBudgetOltreIlNodoPropostoNonParte(t *testing.T) {
 	e.fin.do("POST", "/api/v1/finance/budgets/"+id+"/submit", nil, http.StatusOK)
 }
 
-// Simulazione Voltaria, B2: speso e impegnato oltre il budget approvato si vedono subito (nella risposta e nei
+// Speso e impegnato oltre il budget approvato si vedono subito (nella risposta e nei
 // totali) e lo sponsor viene avvisato una volta sola.
 func TestSforamentoDelBudgetSiSegnala(t *testing.T) {
 	e := newBudgetEnv(t, "bvb2")

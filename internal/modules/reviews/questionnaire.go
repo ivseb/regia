@@ -13,7 +13,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Definition è il contenuto di una versione di un modello di questionario (sdlc.md §5).
+// Definition è il contenuto di una versione di un modello di questionario.
 type Definition struct {
 	Name        string       `json:"name"`
 	Description string       `json:"description,omitempty"`

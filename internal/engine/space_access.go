@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Accesso per spazio (piano, passo 19; migrazione 0026). Uno spazio può essere riservato
+// Accesso per spazio (migrazione 0026). Uno spazio può essere riservato
 // (spaces.settings.access = "restricted"): allora lo leggono e lo scrivono solo i ruoli
 // assegnati sullo spazio (role_assignments.space_id, diretti o tramite gruppo) e
 // l'amministratore del tenant. Uno spazio aperto segue i permessi del tenant; i ruoli sullo

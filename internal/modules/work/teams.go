@@ -14,7 +14,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Membri dei team, capacità e assenze (piano, passo 18; replica/work.md «Tempo e team»).
+// Membri dei team, capacità e assenze.
 // La capacità di un team è la somma, per ogni membro, delle ore a settimana (quelle indicate
 // nel team, altrimenti quelle della persona) per la quota di allocazione. Si riflette in
 // teams.weekly_capacity_hours, che il carico dei team (planning.Load) e la scheda Team in

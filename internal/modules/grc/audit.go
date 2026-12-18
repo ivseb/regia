@@ -17,7 +17,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Spazio dell'auditor (ondata 3, C6; docs/sviluppo/spazio-auditor.md): incarichi con perimetro e
+// Spazio dell'auditor (docs/sviluppo/spazio-auditor.md): incarichi con perimetro e
 // periodo, esame dei controlli, campioni ripetibili, richieste di evidenza, commenti e rilievi
 // (audit_work.go). L'auditor (grc.audit) scrive solo queste tabelle: il resto è in sola lettura.
 

@@ -17,7 +17,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Budget e costi (demand.md §9-10; piano, passi 11 e 12).
+// Budget e costi (docs/sviluppo/demand.md).
 //
 // Le rotte /api/v1/finance/* sono la pagina /finanza: servono finance.read e aprono la
 // transazione con app.finance = 'on' (solo dopo il controllo del permesso), così la RLS
@@ -177,7 +177,7 @@ type financeOverview struct {
 	FundingSources []finance.FundingSource `json:"funding_sources"`
 	ImportFields   map[string]string       `json:"import_fields"`
 	CanWrite       bool                    `json:"can_write"`
-	// Budget gerarchico (replica/budget.md): impostazioni del tenant e periodi.
+	// Budget gerarchico: impostazioni del tenant e periodi.
 	BudgetSettings finance.BudgetSettings `json:"budget_settings"`
 	Periods        []finance.Period       `json:"periods"`
 }
@@ -258,7 +258,7 @@ func (s *Server) createFundingSource(w http.ResponseWriter, r *http.Request, p *
 	})
 }
 
-// updateFundingSource rinomina o disattiva una fonte di finanziamento (F13).
+// updateFundingSource rinomina o disattiva una fonte di finanziamento.
 func (s *Server) updateFundingSource(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in finance.FundingSourcePatch
 	if !decodeJSON(w, r, &in) {

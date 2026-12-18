@@ -1,6 +1,6 @@
 package architecture
 
-// Diagrammi (replica/architettura-ea.md §6): viste salvate del grafo. Il layout conserva
+// Diagrammi: viste salvate del grafo. Il layout conserva
 // solo gli id dei nodi con le posizioni fissate dall'utente e le annotazioni; nomi, dati e
 // archi si leggono dal grafo a ogni apertura, così il diagramma segue i cambiamenti.
 
@@ -40,7 +40,7 @@ type DiagramLayout struct {
 	Notes     []DiagramNote `json:"notes"`
 	// EdgeTypes: tipi di relazione da mostrare (vuoto = tutti).
 	EdgeTypes []string `json:"edge_types,omitempty"`
-	// C4: specifica dei diagrammi C4 generati (c4.go); in quel caso i nodi vengono dal modello.
+	// Specifica dei diagrammi C4 generati (c4.go); in quel caso i nodi vengono dal modello.
 	C4 *C4Spec `json:"c4,omitempty"`
 	// Pos: posizioni scelte dall'utente nei diagrammi C4, per chiave del riquadro.
 	Pos map[string]DiagramPos `json:"pos,omitempty"`
@@ -74,7 +74,7 @@ type DiagramView struct {
 	EdgeTypes []EdgeType `json:"edge_types"`
 	// Missing: nodi del layout che non esistono più (cancellati o non più nodi del grafo).
 	Missing int `json:"missing"`
-	// C4: il modello calcolato, per i diagrammi C4 generati.
+	// Il modello calcolato, per i diagrammi C4 generati.
 	C4 *C4Model `json:"c4,omitempty"`
 }
 

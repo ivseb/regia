@@ -1,4 +1,4 @@
-// Package changemodel è il catalogo dei modelli di change standard (ondata 3, C7).
+// Package changemodel è il catalogo dei modelli di change standard.
 //
 // Un modello è un elemento (tipo «change_model», prefisso MCS) con un processo: bozza, approvazione del
 // CAB, approvato, revocato o scaduto. Dice quando un change è «standard»: una condizione sui fatti del

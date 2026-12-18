@@ -30,7 +30,7 @@ import (
 )
 
 // Amministrazione di persone e accessi da interfaccia, MFA con TOTP e webhook in uscita
-// (piano, passo 15; migrazione 0022).
+// (migrazione 0022).
 
 type adminEnv struct {
 	t     *testing.T

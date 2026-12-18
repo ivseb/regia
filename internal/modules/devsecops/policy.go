@@ -18,7 +18,7 @@ import (
 	"regia/internal/platform/i18n"
 )
 
-// Politica centrale della pipeline (replica/devsecops.md §3.3, fase 3): quali controlli sono
+// Politica centrale della pipeline: quali controlli sono
 // obbligatori, e in quale modalità (off, warn, block), per ogni classe di applicazione. La
 // classe dipende da criticità, funzione critica DORA, classificazione dei dati ed esposizione
 // dell'applicazione. La definizione è un documento JSON versionato (tabelle pipeline_policy e

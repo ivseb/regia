@@ -16,7 +16,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Clausola di relazione e sottoquery del linguaggio di query (ondata 3 dell'AI): relazione
+// Clausola di relazione e sottoquery del linguaggio di query: relazione
 // generica e per tipo nei due versi, chiavi, «presente», negazione, sottoquery con la
 // visibilità della persona (un richiedente del portale non scopre i collegamenti verso ciò che
 // non vede), limiti ed errori con la posizione.

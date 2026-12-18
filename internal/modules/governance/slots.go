@@ -18,7 +18,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Le finestre dell'agenda prenotabile (ondata 5, C10): una finestra è una seduta pianificata dell'organo con
+// Le finestre dell'agenda prenotabile: una finestra è una seduta pianificata dell'organo con
 // una capienza (meetings.capacity). Pubblicarle vuol dire crearne una per settimana, sullo stesso giorno e
 // alla stessa ora; ripubblicare le stesse date non duplica niente.
 

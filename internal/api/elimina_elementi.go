@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Eliminare gli elementi di catalogo rimasti (verifica di usabilità, F20): applicazioni, asset
+// Eliminare gli elementi di catalogo rimasti: applicazioni, asset
 // logici, rischi, controlli e fornitori ICT creati per errore o doppi dopo un import.
 //
 // Si elimina solo ciò che non ha storia: ancora nella fase iniziale, senza collegamenti, commenti, allegati, approvazioni, ore, elementi

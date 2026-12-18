@@ -35,7 +35,7 @@ import (
 )
 
 // DevSecOps fase 1: connettore GitHub / GitHub Enterprise Server e profili di pipeline
-// (replica/devsecops.md §2 e §4; migrazione 0025), contro un finto GitHub in httptest.
+// (migrazione 0025), contro un finto GitHub in httptest.
 
 // recIngestor è un Ingestor finto che registra le chiamate con il tenant della transazione.
 type recIngestor struct {

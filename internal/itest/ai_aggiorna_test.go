@@ -206,7 +206,7 @@ func TestAIAggiorna(t *testing.T) {
 	}
 
 	// --- Voce di piano: l'assegnatario del work package passa dal servizio dei progetti.
-	// Dal G20 il piano lo cambia chi ha un ruolo sul progetto: Edoardo, non più PM, resta come PMO.
+	// Il piano lo cambia chi ha un ruolo sul progetto: Edoardo, non più PM, resta come PMO.
 	admin.do("PUT", "/api/v1/elements/"+pk+"/stakeholders/pmo", map[string]any{"reason": "prova", "member_id": memberID("Edoardo Neri")}, http.StatusOK)
 	wp := ed.do("POST", "/api/v1/projects/"+pk+"/items", map[string]any{"kind": "work_package", "title": "Login unico", "delivery_mode": "agile"}, http.StatusCreated)
 	wk := wp["key"].(string)

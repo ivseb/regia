@@ -1,6 +1,6 @@
 package architecture
 
-// Capability di business (replica/architettura-ea.md §2): gerarchia a più livelli con
+// Capability di business: gerarchia a più livelli con
 // elements.parent_id, collegamenti "supportata da" (applicazioni) e "realizzata da"
 // (asset logici). La mappa si costruisce nel browser dall'elenco piatto.
 

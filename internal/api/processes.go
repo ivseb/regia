@@ -14,7 +14,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Configurazione dei processi (sdlc.md §1-2, §7): elenco, bozza, pubblicazione,
+// Configurazione dei processi: elenco, bozza, pubblicazione,
 // export e import, migrazione delle richieste in corso, prova delle condizioni.
 
 func (s *Server) listProcesses(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

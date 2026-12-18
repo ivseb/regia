@@ -31,7 +31,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Budget gerarchico (replica/budget.md, passi 1-3): organizzazione, stanziamenti a cascata,
+// Budget gerarchico: organizzazione, stanziamenti a cascata,
 // registro dei movimenti, visibilità per area con la RLS, ripartizione, fine periodo e
 // trasferimenti con approvazione.
 

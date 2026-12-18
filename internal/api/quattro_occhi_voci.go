@@ -357,7 +357,7 @@ func (s *Server) registerSensitive() {
 		Items []grc.Decision `json:"items"`
 	}
 	// «Cosa cambia» delle decisioni: solo le righe diverse da quelle in vigore, con il nome e la
-	// chiave del perimetro e la motivazione (quinta ondata: prima l'approvatore leggeva l'id).
+	// chiave del perimetro e la motivazione (prima l'approvatore leggeva l'id).
 	decisionChanges := func(ctx context.Context, tx pgx.Tx, current json.RawMessage, raw json.RawMessage) ([]engine.SensitiveChange, error) {
 		in, err := decodeRaw[decisionsPayload](raw)
 		if err != nil {

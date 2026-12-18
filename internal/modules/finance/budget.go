@@ -51,7 +51,7 @@ type Budget struct {
 	AllocationAuto bool `json:"allocation_auto"`
 	// LastOutcome: come si è chiusa l'ultima richiesta di una bozza: rejected | deferred | withdrawn (vuoto per una bozza nuova).
 	LastOutcome *string `json:"last_outcome"`
-	// PresentedCents: il totale presentato, se l'approvazione lo ha ridotto (G9); il totale del budget è quello approvato.
+	// PresentedCents: il totale presentato, se l'approvazione lo ha ridotto; il totale del budget è quello approvato.
 	PresentedCents *int64 `json:"presented_cents"`
 	// ApprovedTargetCents: l'importo che chi chiude la catena ha indicato prima di decidere (importo.go); vale solo con la richiesta in attesa.
 	ApprovedTargetCents *int64 `json:"approved_target_cents"`
@@ -514,7 +514,7 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 	if b.AllocationID != nil && b.Kind != "forecast" {
 		// Meglio saperlo all'invio che all'approvazione: il budget deve stare nello stanziamento.
 		// Vale anche per il nodo proposto dall'unità richiedente: un budget che non ci sta non parte, altrimenti
-		// proseguirebbe senza nodo e verrebbe approvato fuori dai tetti (simulazione Voltaria, B1). Chi lo invia
+		// proseguirebbe senza nodo e verrebbe approvato fuori dai tetti. Chi lo invia
 		// lo riduce, sceglie un altro nodo o chiede un trasferimento.
 		if err := s.commitCheckWithLines(ctx, tx, b); err != nil {
 			return nil, err
@@ -631,8 +631,8 @@ func (s *Service) closeBudget(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"outcome": outcome, "approval_request_id": reqID}})
 }
 
-// BudgetReview è un budget portato in decisione, con la versione precedente per il confronto
-// (verifica di usabilità, G6): chi decide vede le righe senza avere il permesso della finanza.
+// BudgetReview è un budget portato in decisione, con la versione precedente per il confronto:
+// chi decide vede le righe senza avere il permesso della finanza.
 type BudgetReview struct {
 	Budget   *Budget `json:"budget"`
 	Previous *Budget `json:"previous"`

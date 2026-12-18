@@ -21,7 +21,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Ondata 2, crisi e dal problema all'azione (replica/usabilita.md, proposte 3 e 5; migrazione 0056):
+// Crisi e dal problema all'azione (migrazione 0056):
 //   - la vista di crisi dell'incidente (prossima azione, applicazioni con ultimo rilascio e
 //     vulnerabilità, fornitori, cronologia con le scadenze future, bozza con i campi mancanti);
 //   - il lavoro creato da una vulnerabilità, un blocco del gate, un requisito o un'aderenza

@@ -21,7 +21,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Assistente (replica/ai.md §6 punto 1, primo uso): la persona fa una domanda, l'assistente
+// Assistente (primo uso): la persona fa una domanda, l'assistente
 // usa gli strumenti con i permessi della persona e risponde con i link agli elementi. Le
 // scritture restano proposte da confermare. Ogni chiamata al modello passa da Call (budget e
 // registro); le conversazioni sono private e si cancellano dopo retention_days giorni.
@@ -318,7 +318,7 @@ func (s *Service) AskStream(ctx context.Context, tenantID string, actor engine.A
 		if target, _, err = s.Resolve(ctx, tx, "assistente"); err != nil {
 			return err
 		}
-		// Le pagine pertinenti della wiki personale (ondata 4) entrano come dato con la domanda.
+		// Le pagine pertinenti della wiki personale entrano come dato con la domanda.
 		if wctx, err = wikiContext(ctx, tx, actor.MemberID, in.Question, wiki.Cited(in.Question)); err != nil {
 			return err
 		}
@@ -679,7 +679,7 @@ func (s *Service) Decide(ctx context.Context, tenantID string, actor engine.Acto
 		Outcome: outcome, ConversationID: convID}
 	switch {
 	case feature != "":
-		// Bozze e collegamenti della scheda (ondata 3): la funzione della proposta.
+		// Bozze e collegamenti della scheda: la funzione della proposta.
 		rec.Feature = feature
 	case convID == "":
 		rec.Feature, rec.Kind = FeatureMCP, KindClient

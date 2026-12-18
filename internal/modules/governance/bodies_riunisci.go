@@ -10,7 +10,7 @@ import (
 	"regia/internal/platform/audit"
 )
 
-// «Riunisci questi organi» (verifica di usabilità, A3): un modello d'avvio applicato accanto a organi che c'erano
+// «Riunisci questi organi»: un modello d'avvio applicato accanto a organi che c'erano
 // già lascia due organi dello stesso tipo («CAB» e «Comitato modifiche (CAB)»). Riunirli sposta nel primo tutto ciò
 // che era del secondo, poi archivia il secondo: membri e gruppi, sedute e finestre (con le loro prenotazioni),
 // proposte, passi di approvazione ancora aperti e le regole di «Chi approva» che lo nominano. Con Preview si

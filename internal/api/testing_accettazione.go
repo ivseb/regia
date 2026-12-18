@@ -83,7 +83,7 @@ func (s *Server) approvalStepSign(w http.ResponseWriter, r *http.Request, p *aut
 		if !ok {
 			return engine.ErrForbidden
 		}
-		// C23: riaprendo il collegamento dopo la decisione la pagina dice cosa si è deciso, chi e quando, senza
+		// Riaprendo il collegamento dopo la decisione la pagina dice cosa si è deciso, chi e quando, senza
 		// riproporre i pulsanti (prima ricomparivano e «Firma» rispondeva «la decisione è già stata presa»).
 		decided, err := stepDecided(r.Context(), tx, r.PathValue("id"), actor.MemberID)
 		if err != nil {
@@ -125,7 +125,7 @@ type stepDecision struct {
 	Mine bool `json:"mine"`
 }
 
-// stepAskedBy: chi ha chiesto la firma e quando, per chi deve firmare e vuole prima fare una domanda (C20).
+// stepAskedBy: chi ha chiesto la firma e quando, per chi deve firmare e vuole prima fare una domanda.
 type stepAskedBy struct {
 	By    string    `json:"by"`
 	Email string    `json:"email,omitempty"`

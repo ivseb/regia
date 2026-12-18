@@ -10,7 +10,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Archiviare un team (verifica di usabilità, F20): i doppioni dell'import e i team sciolti
+// Archiviare un team: i doppioni dell'import e i team sciolti
 // escono da elenchi, selettori, board e capacità; la storia (ore, assegnazioni) resta. Un team
 // che possiede ancora applicazioni non si archivia: prima si passano a un altro team.
 // Chi può: come chi modifica i team (architecture.write o l'amministratore).

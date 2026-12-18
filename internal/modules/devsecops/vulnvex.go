@@ -16,7 +16,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Triage riusabile (DevSecOps, passo 2): «ci riguarda?» prima di correggere.
+// Triage riusabile: «ci riguarda?» prima di correggere.
 //
 // Una dichiarazione, nel linguaggio VEX, vale per una CVE su un pacchetto (o su tutti) e su
 // un'applicazione (o su tutte). Si scrive una volta e vale per ogni finding che corrisponde,

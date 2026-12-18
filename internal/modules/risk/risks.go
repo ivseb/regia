@@ -155,7 +155,7 @@ func pair(field string, m *Matrix, l, i *int) (*int16, *int16, error) {
 // CreateRisk crea un rischio nel registro, con la valutazione inerente se c'è.
 //
 // Il risk manager (risk.admin) compila tutto. Chi crea elementi (element.write) lo segnala,
-// come un incidente (verifica di usabilità, F18): titolo, descrizione, categoria, matrice,
+// come un incidente: titolo, descrizione, categoria, matrice,
 // valutazione inerente e le applicazioni, gli asset o i fornitori esposti. Titolare, residuo
 // e trattamento li decide poi il risk manager.
 func (s *Service) CreateRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, in RiskInput) (*RiskView, error) {

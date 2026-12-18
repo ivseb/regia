@@ -1,7 +1,6 @@
 package architecture
 
-// Fatti dell'architettura enterprise per le condizioni di processi e regole
-// (replica/architettura-ea.md §8).
+// Fatti dell'architettura enterprise per le condizioni di processi e regole.
 //
 // Applicazione: capability (nomi e codici, comprese le capability che le contengono),
 // dipendenti (applicazioni che ne dipendono, a tutti i livelli), dipendenti_diretti,

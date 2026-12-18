@@ -1,5 +1,5 @@
 // Package architecture è la parte minima dell'architettura enterprise che serve al
-// ciclo di vita della richiesta (sdlc.md §3-4): asset logici, applicazioni con il team
+// ciclo di vita della richiesta: asset logici, applicazioni con il team
 // owner, composizione, e impatti di una business request sulle applicazioni.
 package architecture
 

@@ -19,7 +19,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// «Non mi serve più» (verifica di usabilità, C16): il richiedente ritira da solo in Bozza e Inviata; dalla
+// «Non mi serve più»: il richiedente ritira da solo in Bozza e Inviata; dalla
 // presa in carico in poi chiede di chiudere la richiesta con il motivo, la decide il demand manager (o
 // l'amministratore, d'ufficio) e la richiesta compare nel suo «Da fare».
 func TestRitiroDelRichiedente(t *testing.T) {

@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Campi personalizzati (sdlc.md §10, "Campi personalizzati e pagina di dettaglio"):
+// Campi personalizzati:
 // configurazione (fields.admin o tenant.admin, verificati dal motore), campi del tipo per i
 // form, collegamenti e gruppi per la pagina di dettaglio.
 

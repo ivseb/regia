@@ -14,7 +14,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Collegare un lavoro che c'è e togliere un collegamento (C18). Stesso permesso di CreateWork.
+// Collegare un lavoro che c'è e togliere un collegamento. Stesso permesso di CreateWork.
 
 // workTypes sono i tipi che contano come «lavoro» di un team.
 var workTypes = []string{"task", "story", "bug", "epic"}

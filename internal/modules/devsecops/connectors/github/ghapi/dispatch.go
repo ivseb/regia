@@ -8,7 +8,7 @@ import (
 	"path"
 )
 
-// Operazioni (DevSecOps, passo 4): Regia legge lo SHA del file del workflow, per la lista
+// Operazioni: Regia legge lo SHA del file del workflow, per la lista
 // consentita della sicurezza, e avvia il workflow con l'evento workflow_dispatch. L'avvio non è
 // idempotente su GitHub: l'idempotenza la garantisce Regia prima di chiamare, e questa
 // chiamata non si ripete da sola.

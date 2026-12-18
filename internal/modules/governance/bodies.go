@@ -1,4 +1,4 @@
-// Package governance è la governance del portafoglio (demand.md §7; piano, passo 9):
+// Package governance è la governance del portafoglio (demand.md §7):
 // organi collegiali (comitato investimenti, steering, CAB...) con presidente, segretario,
 // membri e quorum; sedute con ordine del giorno proposto dalle approvazioni attive,
 // decisioni che chiudono i passi di approvazione dell'organo, presenze e verbale immutabile.
@@ -35,7 +35,7 @@ type Service struct {
 
 func New(eng *engine.Service, ap *approval.Service) *Service {
 	s := &Service{eng: eng, approvals: ap}
-	s.Compose(s.composeRatify) // ondata 4: le decisioni prese fuori seduta tornano in seduta per la ratifica
+	s.Compose(s.composeRatify) // Le decisioni prese fuori seduta tornano in seduta per la ratifica
 	s.OnDecision(PurposeRatify, s.onRatifyDecision)
 	if ap != nil {
 		ap.OnOpened(s.enrollOnOpen)

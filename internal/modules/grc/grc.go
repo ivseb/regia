@@ -1,4 +1,4 @@
-// Package grc è la parte "conformità" del GRC (piano, passo 20; replica/grc.md):
+// Package grc è la parte "conformità" del GRC:
 //   - cataloghi normativi del tenant come dati, versionati, importabili ed esportabili in
 //     OSCAL, CSV e JSON, con i pacchetti di partenza (DORA, NIS2, ISO/IEC 27001 Annex A,
 //     GDPR, una struttura vuota per AgID/ACN) e le corrispondenze tra normative;

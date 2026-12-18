@@ -47,7 +47,7 @@ func start(ctx context.Context, cfg config.Config, log *slog.Logger) (*runtime, 
 		rt.close()
 		return nil, err
 	}
-	// Backup automatico prima di migrazioni nuove su un database già in uso (piano, passo 17).
+	// Backup automatico prima di migrazioni nuove su un database già in uso.
 	binDir := cfg.PGBinDir
 	if rt.pg != nil {
 		binDir = rt.pg.BinDir()

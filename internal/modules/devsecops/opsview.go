@@ -14,7 +14,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Operazioni (DevSecOps, passo 4): cronologia delle richieste, catalogo per la configurazione e
+// Operazioni: cronologia delle richieste, catalogo per la configurazione e
 // disponibilità dei pulsanti («Rilancia l'analisi», «Prepara la correzione»).
 
 // OpItem è una richiesta nella cronologia.

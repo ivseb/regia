@@ -23,13 +23,13 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Terza ondata di correzioni di usabilità, sessione 3B: lavoro, tempo e sicurezza.
-//   - G2: le ore approvate si correggono senza l'amministrazione (richiesta con motivo, riapertura
+// Lavoro, tempo e sicurezza.
+//   - Le ore approvate si correggono senza l'amministrazione (richiesta con motivo, riapertura
 //     di chi ha approvato o del referente, nuova approvazione, registro);
-//   - F7: il periodo chiuso dice a chi chiedere;
-//   - G19: il referente del team in sola lettura gestisce gli sprint del suo team, anche riaprendoli;
-//   - G29: il foglio ore e «Mio lavoro» propongono work package e attività di piano dei progetti;
-//   - G21: chi fa sicurezza agisce sulle vulnerabilità; una critica la chiude solo sicurezza o il
+//   - Il periodo chiuso dice a chi chiedere;
+//   - Il referente del team in sola lettura gestisce gli sprint del suo team, anche riaprendoli;
+//   - Il foglio ore e «Mio lavoro» propongono work package e attività di piano dei progetti;
+//   - Chi fa sicurezza agisce sulle vulnerabilità; una critica la chiude solo sicurezza o il
 //     referente del team owner; una chiusa si riapre con il motivo.
 
 type ondata3bEnv struct {
@@ -206,7 +206,7 @@ func TestOreApprovateSiCorreggono(t *testing.T) {
 	// Chi amministra il tempo riapre comunque, anche senza richiesta.
 	u["fin"].do("POST", "/api/v1/work/timesheet/reopen", map[string]any{"member": dev.member, "week": w1}, http.StatusNoContent)
 
-	// F7: il periodo chiuso dice fino a quando e a chi chiedere.
+	// Il periodo chiuso dice fino a quando e a chi chiedere.
 	admin.do("PUT", "/api/v1/work/time/settings", map[string]any{"locked_until": day(6)}, http.StatusOK)
 	v := dev.do("GET", "/api/v1/work/timesheet?week="+w1, nil, http.StatusOK)
 	contacts, _ := v["lock_contacts"].([]any)
@@ -248,7 +248,7 @@ func TestReferenteGestisceGliSprint(t *testing.T) {
 	lead.do("POST", "/api/v1/work/sprints/"+key+"/reopen", map[string]any{"comment": "Serve ancora"}, http.StatusUnprocessableEntity) // è attivo
 	lead.do("POST", "/api/v1/work/sprints/"+key+"/close", map[string]any{"move_to": "backlog"}, http.StatusOK)
 	b := lead.do("GET", "/api/v1/work/spaces/WEB/backlog", nil, http.StatusOK)
-	// Dalla quinta ondata il referente lavora anche sulle card del suo spazio (can_work).
+	// Il referente lavora anche sulle card del suo spazio (can_work).
 	if closed := b["closed"].([]any); len(closed) != 1 || closed[0].(map[string]any)["key"] != key || b["can_manage"] != true || b["can_work"] != true {
 		t.Fatalf("sprint chiusi da riaprire: %v %v %v", b["closed"], b["can_manage"], b["can_work"])
 	}
@@ -268,7 +268,7 @@ func TestReferenteGestisceGliSprint(t *testing.T) {
 	if who != "Lead" || comment != "Manca la demo al cliente" {
 		t.Fatalf("storia della riapertura: %q %q", who, comment)
 	}
-	// Le card: dalla quinta ondata il referente riempie lo sprint del suo team; chi legge e basta no.
+	// Le card: il referente riempie lo sprint del suo team; chi legge e basta no.
 	lead.do("POST", "/api/v1/work/spaces/WEB/items", map[string]any{"type": "story", "title": "Card"}, http.StatusCreated)
 	lettore.do("POST", "/api/v1/work/spaces/WEB/items", map[string]any{"type": "story", "title": "Card"}, http.StatusForbidden)
 }

@@ -27,7 +27,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// tracEnv: test e accettazione del business (ondata 4, C8): un progetto con la sua referente di business (solo
+// tracEnv: test e accettazione del business: un progetto con la sua referente di business (solo
 // il ruolo «Richiedente»), il responsabile dei test, un tester, il PM e un estraneo.
 type tracEnv struct {
 	t                                     *testing.T
@@ -182,7 +182,7 @@ func TestAccettazioneFirmata(t *testing.T) {
 	if rv["kind"] != "test_acceptance" || obj(review["cycle"])["name"] != "UAT 1.0" || len(list(review["cases"])) != 2 || obj(review["exit"])["met"] != true || rv["decided"] != nil {
 		t.Fatalf("riepilogo da firmare: %s", jsonString(rv))
 	}
-	// C24: la pagina mostra i dati fotografati alla richiesta, e finché non cambiano non avvisa.
+	// La pagina mostra i dati fotografati alla richiesta, e finché non cambiano non avvisa.
 	if review["snapshot_at"] == nil || review["changed"] == true {
 		t.Fatalf("fotografia della richiesta: %v %v", review["snapshot_at"], review["changed"])
 	}
@@ -192,7 +192,7 @@ func TestAccettazioneFirmata(t *testing.T) {
 	// Chi ha chiesto non firma (qui il PM non è assegnatario: il passo non è suo).
 	pm.do("POST", "/api/v1/approvals/steps/"+stepID+"/decision", map[string]any{"decision": "approved"}, http.StatusForbidden)
 	ref.do("POST", "/api/v1/approvals/steps/"+stepID+"/decision", map[string]any{"decision": "approved", "comment": "Provato con il mio team"}, http.StatusNoContent)
-	// C23: riaprendo il collegamento la pagina dice chi ha firmato, quando e con quale nota.
+	// Riaprendo il collegamento la pagina dice chi ha firmato, quando e con quale nota.
 	if dd := obj(ref.do("GET", "/api/v1/approvals/steps/"+stepID+"/firma", nil, http.StatusOK)["decided"]); dd["outcome"] != "approved" || dd["note"] != "Provato con il mio team" || dd["by"] == "" {
 		t.Fatalf("decisione già presa: %v", dd)
 	}

@@ -23,7 +23,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Tempo e team (piano, passo 18): timesheet settimanale con celle, copia, invio e approvazione,
+// Tempo e team: timesheet settimanale con celle, copia, invio e approvazione,
 // periodo chiuso; report per persona e spazio con riservatezza dei costi; comandi in blocco con
 // anteprima, blocchi motivati e annullamento; membri dei team con capacità e assenze.
 func TestTempoETeam(t *testing.T) {
@@ -212,7 +212,7 @@ func TestTempoETeam(t *testing.T) {
 	}
 	dev.do("POST", "/api/v1/work/timesheet/withdraw", map[string]any{"week": w1}, http.StatusUnprocessableEntity)
 	cells(dev, w1, http.StatusUnprocessableEntity, cell(k1, day(w1, 3), "3"))
-	// Chi non l'ha approvata e non decide le settimane della persona non la riapre (G2: il referente sì).
+	// Chi non l'ha approvata e non decide le settimane della persona non la riapre (il referente sì).
 	dev2.do("POST", "/api/v1/work/timesheet/reopen", map[string]any{"member": dev.member, "week": w1}, http.StatusForbidden)
 	admin.do("POST", "/api/v1/work/timesheet/reopen", map[string]any{"member": dev.member, "week": w1}, http.StatusNoContent)
 	cells(dev, w1, http.StatusOK, cell(k1, day(w1, 3), "3"))

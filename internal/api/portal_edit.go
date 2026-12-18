@@ -10,8 +10,8 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Portale: la richiesta tornata in bozza si modifica con il modulo del portale (verifica di usabilità B4) e
-// lo sponsor si sceglie tra le persone (G17).
+// Portale: la richiesta tornata in bozza si modifica con il modulo del portale e
+// lo sponsor si sceglie tra le persone.
 func (s *Server) portalEditRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v1/portal/requests/{ref}", inTenant(s.updatePortalRequest))
 	mux.HandleFunc("GET /api/v1/portal/people", inTenant(s.portalPeople))

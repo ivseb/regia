@@ -76,7 +76,7 @@ type Server struct {
 	demand *demand.Service
 	arch   *architecture.Service
 	plan   *planning.Service
-	// Valutazione e priorità del portafoglio, governance (piano, passi 8 e 9).
+	// Valutazione e priorità del portafoglio, governance.
 	portfolio *portfolio.Service
 	gov       *governance.Service
 	cab       *changemodel.Service
@@ -93,11 +93,11 @@ type Server struct {
 	// Accesso unico (nil = disattivato) e chiave che firma il cookie del flusso OIDC.
 	oidc     *auth.OIDC
 	stateKey []byte
-	// Budget e costi (piano, passi 11 e 12; finance.go).
+	// Budget e costi (finance.go).
 	fin *finance.Service
-	// Valutazioni con questionari (piano, passo 4).
+	// Valutazioni con questionari.
 	reviews *reviews.Service
-	// Work management di base e assegnazione ai team (piano, passi 10 e 18; work.go).
+	// Work management di base e assegnazione ai team (work.go).
 	work *work.Service
 	// Progetti: piano del PM, modi di consegna, Panoramica (projects.go).
 	proj *projects.Service
@@ -105,10 +105,10 @@ type Server struct {
 	rit *ritorno.Service
 	// pdoc: piano documentale dei progetti (modulo pianodoc, api/pianodoc.go).
 	pdoc *pianodoc.Service
-	// Avanzamento: status report, cruscotto e portale (piano, passi 13 e 14; report.go).
+	// Avanzamento: status report, cruscotto e portale (report.go).
 	report *report.Service
 	swr    swrCache
-	// Requisiti, verifica, deroghe e gate di rilascio (piano, passi 5 e 6; requirements.go).
+	// Requisiti, verifica, deroghe e gate di rilascio (requirements.go).
 	req *requirements.Service
 	// Persone e accessi, MFA e webhook (admin.go, mfa.go, webhooks.go).
 	adm adminState
@@ -124,13 +124,13 @@ type Server struct {
 	alm *almconn.Service
 	// DevSecOps: connettore SonarQube in sola lettura (devsecops_sonar.go).
 	sonar *sonarconn.Service
-	// DevSecOps: API di push, pannello dell'asset, configurazione (piano, passo 21; devsecops.go).
+	// DevSecOps: API di push, pannello dell'asset, configurazione (devsecops.go).
 	dso *devsecops.Service
-	// Knowledge: spazi di documentazione e pagine (piano, passo 19; knowledge.go).
+	// Knowledge: spazi di documentazione e pagine (knowledge.go).
 	kb *knowledge.Service
-	// Rischi, fornitori ICT e incidenti (piano, passo 20; risk.go).
+	// Rischi, fornitori ICT e incidenti (risk.go).
 	risk *risk.Service
-	// Conformità: cataloghi, controlli, applicabilità, evidenze (piano, passo 20; grc.go).
+	// Conformità: cataloghi, controlli, applicabilità, evidenze (grc.go).
 	grc      *grc.Service
 	grcFiles *collab.FileStore
 	// Import di progetti da Jira, YouTrack e CSV (imports.go).
@@ -151,7 +151,7 @@ type Server struct {
 	acc *access.Service
 	// Vista DPO (privacy.go).
 	privacy *privacy.Service
-	// AI: impostazioni, assistente e strumenti (ai.go; replica/ai.md).
+	// AI: impostazioni, assistente e strumenti (ai.go).
 	ai                *ai.Service
 	ocr               *OCR
 	localBriefTenants []string
@@ -186,13 +186,13 @@ type Options struct {
 	OIDC *auth.OIDC
 	// StateKey firma il cookie temporaneo del flusso OIDC; vuota = chiave casuale in memoria.
 	StateKey []byte
-	// Reviews sono le valutazioni (piano, passo 4); nil = il server le registra sul motore.
+	// Reviews sono le valutazioni; nil = il server le registra sul motore.
 	Reviews *reviews.Service
-	// Work è il work management (piano, passi 10 e 18); nil = il server lo registra sul motore.
+	// Work è il work management; nil = il server lo registra sul motore.
 	Work *work.Service
-	// Report è l'avanzamento (piano, passi 13 e 14); nil = il server lo registra sul motore.
+	// Report è l'avanzamento; nil = il server lo registra sul motore.
 	Report *report.Service
-	// Requirements sono i requisiti e le deroghe (piano, passi 5 e 6); nil = il server li
+	// Requirements sono i requisiti e le deroghe; nil = il server li
 	// registra sul motore.
 	Requirements *requirements.Service
 	// Persone e accessi, MFA e webhook (admin.go). SecretBox è la chiave applicativa
@@ -226,15 +226,15 @@ type Options struct {
 	// DevSecOps, connettore SonarQube in sola lettura (devsecops_sonar.go).
 	// Sonar nil = servizio creato qui, senza job periodico.
 	Sonar *sonarconn.Service
-	// Devsecops è il modulo DevSecOps (piano, passo 21); nil = il server lo registra sul
+	// Devsecops è il modulo DevSecOps; nil = il server lo registra sul
 	// motore, con la verifica automatica dei requisiti.
 	Devsecops *devsecops.Service
-	// Knowledge è il modulo dei documenti (piano, passo 19); nil = il server lo registra sul motore.
+	// Knowledge è il modulo dei documenti; nil = il server lo registra sul motore.
 	Knowledge *knowledge.Service
-	// Risk sono rischi, fornitori ICT e incidenti (piano, passo 20); nil = il server li
+	// Risk sono rischi, fornitori ICT e incidenti; nil = il server li
 	// registra sul motore.
 	Risk *risk.Service
-	// GRC è la conformità (piano, passo 20); nil = il server la registra sul motore.
+	// GRC è la conformità; nil = il server la registra sul motore.
 	GRC *grc.Service
 	// Import di progetti (imports.go): nil = servizio creato qui; ImportAllowPrivate permette
 	// ai connettori API di raggiungere indirizzi interni (Jira o YouTrack on-premise).
@@ -259,33 +259,33 @@ func New(o Options) *Server {
 	} else {
 		s.fin = finance.New(o.Engine, nil)
 	}
-	// Valutazioni con questionari (piano, passo 4): fatti e azioni delle regole sul motore.
+	// Valutazioni con questionari: fatti e azioni delle regole sul motore.
 	s.reviews = o.Reviews
 	if s.reviews == nil && o.Engine != nil {
 		s.reviews = reviews.Register(o.Engine)
 	}
-	// Work management (piano, passi 10 e 18): fatti, azioni create_epic e degli sprint.
+	// Work management: fatti, azioni create_epic e degli sprint.
 	s.work = o.Work
 	if s.work == nil && o.Engine != nil {
 		s.work = work.Register(o.Engine)
 	}
-	// Avanzamento (piano, passi 13 e 14): campi di query del cruscotto sul motore.
+	// Avanzamento: campi di query del cruscotto sul motore.
 	s.report = o.Report
 	if s.report == nil && o.Engine != nil {
 		s.report = report.Register(o.Engine)
 	}
-	// Requisiti e deroghe (piano, passi 5 e 6): fatti, gate di rilascio, azioni delle regole,
+	// Requisiti e deroghe: fatti, gate di rilascio, azioni delle regole,
 	// requisiti dalle prescrizioni e approvazione delle deroghe.
 	s.req = o.Requirements
 	if s.req == nil && o.Engine != nil {
 		s.req = requirements.Register(o.Engine, o.Approvals)
 	}
-	// DevSecOps (piano, passo 21): fatti sull'applicazione e sulla richiesta, evidenze per i requisiti.
+	// DevSecOps: fatti sull'applicazione e sulla richiesta, evidenze per i requisiti.
 	s.dso = o.Devsecops
 	if s.dso == nil && o.Engine != nil {
 		s.dso = devsecops.Register(o.Engine, s.req)
 	}
-	// Progetti (replica/progetti.md, passi 1 e 2): dopo il lavoro (create_epic) e la finanza (budget).
+	// Progetti: dopo il lavoro (create_epic) e la finanza (budget).
 	s.projectsInit()
 	// Timesheet: la settimana inviata passa dal motore delle approvazioni.
 	if s.work != nil {
@@ -301,7 +301,7 @@ func New(o Options) *Server {
 	}
 	// Persone e accessi, MFA e webhook (admin.go).
 	s.adminInit(o)
-	// Knowledge (piano, passo 19): documento controllato, campo di query "revisione".
+	// Knowledge: documento controllato, campo di query "revisione".
 	s.kb = o.Knowledge
 	if s.kb == nil && o.Engine != nil {
 		s.kb = knowledge.Register(o.Engine, o.Approvals)
@@ -320,12 +320,12 @@ func New(o Options) *Server {
 	s.almInit(o)
 	// DevSecOps: connettore SonarQube in sola lettura (devsecops_sonar.go).
 	s.sonarInit(o)
-	// Rischi, fornitori ICT e incidenti (piano, passo 20): fatti, azioni e accettazione.
+	// Rischi, fornitori ICT e incidenti: fatti, azioni e accettazione.
 	s.risk = o.Risk
 	if s.risk == nil && o.Engine != nil {
 		s.risk = risk.Register(o.Engine, o.Approvals)
 	}
-	// Conformità (piano, passo 20; grc.go).
+	// Conformità (grc.go).
 	s.grcInit(o)
 	// DevSecOps, gate di rilascio (devsecops_gate.go): conformità per le evidenze, approvazioni per gli override.
 	s.gateInit(o)
@@ -345,9 +345,9 @@ func New(o Options) *Server {
 	s.sectestInit(o)
 	// Revisione degli accessi (access.go): dopo la conformità, per le evidenze delle campagne.
 	s.accessInit(o)
-	// Vista DPO (ondata 3): trattamenti, DPIA, violazioni e flussi di dati.
+	// Vista DPO: trattamenti, DPIA, violazioni e flussi di dati.
 	s.privacy = privacy.New()
-	// AI (replica/ai.md, ondata 1): dopo i moduli, perché gli strumenti li usano.
+	// AI: dopo i moduli, perché gli strumenti li usano.
 	s.aiInit(o)
 	s.ocr = o.OCR
 	s.localBriefTenants = o.LocalBriefTenants
@@ -412,11 +412,11 @@ func (s *Server) Handler() http.Handler {
 	// OAuth del server MCP: /.well-known/*, /oauth/*, consenso e app collegate (oauth.go).
 	s.oauthRoutes(mux)
 	s.wikiRoutes(mux)
-	// Configurazione delegata, seconda ondata: «Chi approva», sostituti, riassegnazione dei passi.
+	// Configurazione delegata: «Chi approva», sostituti, riassegnazione dei passi.
 	s.approvalPolicyRoutes(mux)
 	s.delegationRoutes(mux)
 	s.approvalReassignRoutes(mux)
-	// Responsabili della configurazione (terza ondata): chi gestisce un’area o un oggetto.
+	// Responsabili della configurazione: chi gestisce un’area o un oggetto.
 	s.configOwnerRoutes(mux)
 	// Chi concede ruoli e deleghe, per dire a chi chiedere dove manca un permesso.
 	s.grantorRoutes(mux)
@@ -424,17 +424,17 @@ func (s *Server) Handler() http.Handler {
 	s.configAuditRoutes(mux)
 	s.configRestoreRoutes(mux)
 	s.calendarRoutes(mux)
-	// Quattro occhi (quarta ondata): proposte di modifica sensibile e approvazione di un secondo responsabile.
+	// Quattro occhi: proposte di modifica sensibile e approvazione di un secondo responsabile.
 	s.quattroOcchiRoutes(mux)
 	// Avvisi dell'organizzazione: regole di notifica per processo, dei responsabili.
 	s.avvisiOrgRoutes(mux)
-	// Editor dei ruoli nella scheda (verifica di usabilità, N1): persone e gruppi per ruolo.
+	// Editor dei ruoli nella scheda: persone e gruppi per ruolo.
 	s.stakeholderRoutes(mux)
-	// Comitati (verifica di usabilità, terza ondata): correzioni delle decisioni e condizioni (comitati.go).
+	// Comitati: correzioni delle decisioni e condizioni (comitati.go).
 	s.comitatiRoutes(mux)
-	s.proposteRoutes(mux)         // «Proponi al comitato» (C33)
+	s.proposteRoutes(mux)         // «Proponi al comitato»
 	s.condizioniAperteRoutes(mux) // condizioni dell'approvazione aperte (Sintesi, Panoramica)
-	// Quarta ondata, 4B: consegne alla sospensione, eliminazione e archiviazione (usabilita_4b.go).
+	// Consegne alla sospensione, eliminazione e archiviazione (usabilita_4b.go).
 	s.usabilita4bRoutes(mux)
 
 	mux.HandleFunc("GET /api/v1/types/{key}", inTenant(s.getType))
@@ -509,7 +509,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/demand/roadmap", inTenant(s.roadmap))
 	mux.HandleFunc("GET /api/v1/teams/load", inTenant(s.teamLoad))
 
-	// Collaborazione (piano, passo 3): commenti, allegati, osservatori, notifiche.
+	// Collaborazione: commenti, allegati, osservatori, notifiche.
 	mux.HandleFunc("GET /api/v1/elements/{id}/comments", inTenant(s.listComments))
 	mux.HandleFunc("POST /api/v1/elements/{id}/comments", inTenant(s.addComment))
 	mux.HandleFunc("PATCH /api/v1/comments/{id}", inTenant(s.editComment))
@@ -528,8 +528,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/notifications/read-all", inTenant(s.readAllNotifications))
 	mux.HandleFunc("GET /api/v1/me/notification-prefs", inTenant(s.getNotificationPrefs))
 	mux.HandleFunc("PUT /api/v1/me/notification-prefs", inTenant(s.setNotificationPrefs))
-	// Valutazione e priorità del portafoglio (piano, passo 8).
-	// Vista DPO (ondata 3): trattamenti, DPIA, violazioni e flussi di dati.
+	// Valutazione e priorità del portafoglio.
+	// Vista DPO: trattamenti, DPIA, violazioni e flussi di dati.
 	mux.HandleFunc("GET /api/v1/privacy/home", inTenant(s.privacyHome))
 	mux.HandleFunc("GET /api/v1/privacy/treatments", inTenant(s.privacyTreatments))
 	mux.HandleFunc("POST /api/v1/privacy/treatments", inTenant(s.privacyCreateTreatment))
@@ -568,15 +568,15 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/portfolio/sedute/{id}/pacchetto", inTenant(s.getSedutaPackage))
 	mux.HandleFunc("POST /api/v1/portfolio/sedute/{id}/verbale", inTenant(s.generateVerbale))
 
-	// Governance: organi e sedute (piano, passo 9).
+	// Governance: organi e sedute.
 	s.gov = governance.New(s.eng, s.approvals)
 	s.gov.SetBudgets(govBudgets{s.fin})
-	// Modelli di change standard e CAB (ondata 3, C7): dopo la governance, di cui usa l'ordine del giorno.
+	// Modelli di change standard e CAB: dopo la governance, di cui usa l'ordine del giorno.
 	s.cabInit(mux)
-	s.campagnaInit(mux) // campagna di demand per esercizio (ondata 5, C11)
-	// Indicatori e monitoraggio per eccezione (ondata 5, C15): indicatori.go.
+	s.campagnaInit(mux) // campagna di demand per esercizio
+	// Indicatori e monitoraggio per eccezione: indicatori.go.
 	s.indicatoriInit(mux)
-	s.agendaInit(mux) // agenda prenotabile degli organi (ondata 5, C10)
+	s.agendaInit(mux) // agenda prenotabile degli organi
 	mux.HandleFunc("GET /api/v1/governance/bodies", inTenant(s.listBodies))
 	mux.HandleFunc("POST /api/v1/governance/bodies", inTenant(s.createBody))
 	mux.HandleFunc("PATCH /api/v1/governance/bodies/{id}", inTenant(s.updateBody))
@@ -594,21 +594,21 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/v1/governance/meetings/{id}/minutes", inTenant(s.saveMinutes))
 	mux.HandleFunc("POST /api/v1/governance/meetings/{id}/minutes/approve", inTenant(s.approveMinutes))
 
-	// Budget e costi (piano, passi 11 e 12): rotte in finance.go.
+	// Budget e costi: rotte in finance.go.
 	s.financeRoutes(mux)
 	s.budgetRoutes(mux)
-	// Valutazioni con questionari (piano, passo 4): rotte in reviews.go.
+	// Valutazioni con questionari: rotte in reviews.go.
 	s.reviewsHandlers(mux)
 	// Campi personalizzati, collegamenti e gruppi per la pagina di dettaglio (fields.go).
 	s.fieldsRoutes(mux)
 	s.typesRoutes(mux)
 	// Status report, cruscotto di portafoglio e portale del richiedente (report.go).
 	s.reportRoutes(mux)
-	// Requisiti, matrice, verifica, deroghe e gate di rilascio (piano, passi 5 e 6; requirements.go).
+	// Requisiti, matrice, verifica, deroghe e gate di rilascio (requirements.go).
 	s.requirementsRoutes(mux)
 	// Deroghe ed eccezioni uniformi: classi, rinnovi, piani di rimedio, coda delle scadenze (deroghe.go).
 	s.derogheRoutes(mux)
-	// Linguaggio di query: autocompletamento e campi (piano, passo 16; query.go).
+	// Linguaggio di query: autocompletamento e campi (query.go).
 	mux.HandleFunc("GET /api/v1/query/suggest", inTenant(s.querySuggest))
 	mux.HandleFunc("GET /api/v1/query/fields", inTenant(s.queryFields))
 

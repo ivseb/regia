@@ -14,7 +14,7 @@ import (
 	"regia/internal/platform/audit"
 )
 
-// Board per team (ondata 3, replica/usabilita/configurazione.md §3.14): colonne proprie di ogni
+// Board per team: colonne proprie di ogni
 // team con più fasi per colonna (anche diverse per tipo), limite WIP, modelli (Scrum, Kanban,
 // Supporto) e il percorso «modifica → anteprima → pubblica» con una bozza per spazio.
 

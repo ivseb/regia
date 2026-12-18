@@ -84,7 +84,7 @@ type ReleaseDetail struct {
 	Hidden int `json:"hidden"`
 	// Commits: commit legati a un elemento nella finestra (anche quelli degli elementi nascosti).
 	Commits int `json:"commits"`
-	// CanLinkRequest: chi guarda può collegare il change del rilascio a una richiesta (G22).
+	// CanLinkRequest: chi guarda può collegare il change del rilascio a una richiesta.
 	CanLinkRequest bool `json:"can_link_request"`
 	// Plan: il rilascio pianificato (plans.go). Con Plan.Status «planned» la pipeline non l'ha
 	// ancora dichiarato: Release porta i dati del piano e Window non conta.

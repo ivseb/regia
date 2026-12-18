@@ -1,5 +1,5 @@
-// Package devsecops collega a Regia ciò che le pipeline producono (devsecops.md, fase 1;
-// piano, passo 21): servizi associati alle applicazioni del catalogo, esiti dei controlli,
+// Package devsecops collega a Regia ciò che le pipeline producono (fase 1):
+// servizi associati alle applicazioni del catalogo, esiti dei controlli,
 // rilasci con il numero di change, deploy per ambiente, SBOM e vulnerabilità. Regia non
 // esegue pipeline né scansioni: riceve gli oggetti del contratto neutro (sottopacchetto
 // contract) dall'API di push e dai connettori, e li trasforma in un pannello per asset, in

@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// L'agenda prenotabile degli organi (ondata 5, C10; modulo governance/booking.go e slots.go): un organo
+// L'agenda prenotabile degli organi (modulo governance/booking.go e slots.go): un organo
 // pubblica finestre, chi porta un progetto, una richiesta o un work package ne prenota una, e dopo la seduta
 // l'organo promette e consegna l'esito.
 func (s *Server) agendaInit(mux *http.ServeMux) {

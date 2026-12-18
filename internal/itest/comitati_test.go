@@ -13,9 +13,9 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Comitati (verifica di usabilità, terza ondata): l'organo preciso in «Chi approva» (G9), la seduta che si
-// sposta e si annulla con la motivazione (G10), la decisione corretta prima del verbale e rettificata dopo
-// (G11), le condizioni come voci con responsabile e scadenza (G12).
+// Comitati: l'organo preciso in «Chi approva», la seduta che si
+// sposta e si annulla con la motivazione, la decisione corretta prima del verbale e rettificata dopo,
+// le condizioni come voci con responsabile e scadenza.
 
 type comitatiEnv struct {
 	e                        *sgEnv
@@ -86,7 +86,7 @@ func (c *comitatiEnv) heldMeeting(t *testing.T, when string) string {
 	return mid
 }
 
-// G9: con due comitati investimenti la politica che indica il tipo è ambigua; si sceglie l'organo preciso
+// Con due comitati investimenti la politica che indica il tipo è ambigua; si sceglie l'organo preciso
 // e l'approvazione va a quello. Una politica con il solo tipo continua a funzionare.
 func TestComitatiOrganoPreciso(t *testing.T) {
 	c := newComitatiEnv(t, "g9")
@@ -163,7 +163,7 @@ func TestComitatiOrganoPreciso(t *testing.T) {
 	}
 }
 
-// G10: la seduta si sposta tenendo ordine del giorno e presenze; si annulla solo con la motivazione.
+// La seduta si sposta tenendo ordine del giorno e presenze; si annulla solo con la motivazione.
 func TestComitatiSeduta(t *testing.T) {
 	c := newComitatiEnv(t, "g10")
 	id, key := c.toApproval("Nuovo CRM", 300)
@@ -204,7 +204,7 @@ func TestComitatiSeduta(t *testing.T) {
 	}
 }
 
-// G11: prima del verbale la decisione si corregge (il passo si riapre e la richiesta torna indietro);
+// Prima del verbale la decisione si corregge (il passo si riapre e la richiesta torna indietro);
 // dopo, il presidente la rettifica con un atto nuovo, senza toccare il verbale.
 func TestComitatiCorrezioneDecisione(t *testing.T) {
 	c := newComitatiEnv(t, "g11")
@@ -285,7 +285,7 @@ func TestComitatiCorrezioneDecisione(t *testing.T) {
 	_ = id
 }
 
-// G12: le condizioni sono voci con responsabile e scadenza, arrivano in «Da fare» e si segnano come soddisfatte.
+// Le condizioni sono voci con responsabile e scadenza, arrivano in «Da fare» e si segnano come soddisfatte.
 func TestComitatiCondizioni(t *testing.T) {
 	c := newComitatiEnv(t, "g12")
 	_, key := c.toApproval("App mobile", 300)

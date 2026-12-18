@@ -42,7 +42,7 @@ type Space struct {
 	Pages       int        `json:"pages"`
 	UpdatedAt   *time.Time `json:"updated_at"`
 	Rights      Rights     `json:"rights"`
-	// Archived: lo spazio è archiviato (verifica di usabilità, F16). Non compare più
+	// Archived: lo spazio è archiviato. Non compare più
 	// nell'elenco, le sue pagine restano leggibili da chi le vedeva e si può ripristinare.
 	Archived bool `json:"archived"`
 }

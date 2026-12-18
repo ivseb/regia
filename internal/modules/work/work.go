@@ -1,4 +1,4 @@
-// Package work è il work management di base (piano, passi 10 e 18; replica/work.md):
+// Package work è il work management di base:
 // spazi dei team con epic, story, task e bug, board con colonne dalle fasi del processo e
 // limiti WIP, ordinamento manuale con indice frazionario, sprint come elementi con backlog e
 // burndown, ore lavorate che diventano costi (modulo finance) e l'epic che nasce nello spazio
@@ -182,7 +182,7 @@ func leadsSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID stri
 // canManageSprints: creare, modificare, avviare, chiudere e riaprire gli sprint. Chi può
 // lavorare sugli elementi (element.write) o amministra, se gestisce lo spazio; e il referente del
 // team (o il responsabile dello spazio) anche con il solo ruolo di lettura: gli sprint del suo
-// team li pianifica lui (terza ondata di correzioni di usabilità, G19). Le operazioni sugli
+// team li pianifica lui. Le operazioni sugli
 // sprint passano poi da sprintActor.
 func canManageSprints(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
 	if actor.Has("tenant.admin") || actor.Has("element.write") {
@@ -228,7 +228,7 @@ func grantersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]string, e
 // processi senza ruoli: così la board non promette spostamenti che il motore rifiuterebbe.
 // Il referente del team (o il responsabile dello spazio) lavora sul proprio spazio anche con il
 // ruolo di lettura, come per gli sprint: chi crea lo sprint lo deve poter riempire, ordinare il
-// backlog e spostare le card (quinta ondata di correzioni di usabilità). Le operazioni passano
+// backlog e spostare le card. Le operazioni passano
 // poi da workItem o workActor, che gli danno element.write per quell'operazione.
 func canWork(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
 	if actor.Has("element.write") {

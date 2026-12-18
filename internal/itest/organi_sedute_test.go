@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-// Organi e sedute (verifica di usabilità, giro 10/12): consegne con i ruoli negli organi (K18), «Cambia giorno o ora»
-// su una serie di finestre (K20), avviso sulle feste (K22), «Riunisci questi organi» (A3), «Dove interviene» (A9).
+// Organi e sedute: consegne con i ruoli negli organi, «Cambia giorno o ora»
+// su una serie di finestre, avviso sulle feste, «Riunisci questi organi», «Dove interviene».
 
 func TestOrganiConsegneConIRuoliNegliOrgani(t *testing.T) {
 	a := newComitatiEnv(t, "orgcons")

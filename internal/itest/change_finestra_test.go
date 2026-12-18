@@ -105,7 +105,7 @@ func newChgEnv(t *testing.T, prefix string) *chgEnv {
 	return e
 }
 
-// Ondata 3, agente C: la finestra del change nel gate, le condizioni del CAB, i blocchi condivisi e il
+// La finestra del change nel gate, le condizioni del CAB, i blocchi condivisi e il
 // calendario. Il legame col change è changes.element_id; qui punta a una richiesta di demand su cui sono
 // definiti i campi classe_change, finestra_inizio, finestra_fine e modello_standard.
 func TestChangeFinestraEGate(t *testing.T) {

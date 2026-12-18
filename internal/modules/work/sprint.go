@@ -238,8 +238,7 @@ func (s *Service) ReopenSprint(ctx context.Context, tx pgx.Tx, actor engine.Acto
 
 // CancelSprint annulla uno sprint pianificato o attivo (avviato per errore), con il motivo. Gli
 // elementi non chiusi tornano nel backlog: uno sprint annullato non ne tiene. Un processo dello
-// sprint che non prevede l'annullamento di uno sprint attivo (organizzazioni nate prima della
-// quinta ondata) lo dice: chi amministra i processi applica la proposta dalla scheda dello sprint.
+// sprint che non prevede l'annullamento di uno sprint attivo (organizzazioni create prima) lo dice: chi amministra i processi applica la proposta dalla scheda dello sprint.
 func (s *Service) CancelSprint(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, comment string) (*engine.Element, error) {
 	el, err := s.sprint(ctx, tx, actor, ref)
 	if err != nil {

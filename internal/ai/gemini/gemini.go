@@ -1,4 +1,4 @@
-// Package gemini è l'adattatore nativo di Google Gemini (replica/ai.md §3) sull'API
+// Package gemini è l'adattatore nativo di Google Gemini sull'API
 // generateContent: chiamata di strumenti (functionDeclarations con lo schema JSON), livello di
 // ragionamento per livello di Regia (thinkingConfig.thinkingLevel), firme del ragionamento
 // rimandate invariate nel passo successivo (thoughtSignature, obbligatorie con gli strumenti),

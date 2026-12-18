@@ -12,7 +12,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Finestra e classe del change (ondata 3). Il change è un elemento con processo (changes.element_id) e
+// Finestra e classe del change. Il change è un elemento con processo (changes.element_id) e
 // porta i campi classe_change, finestra_inizio, finestra_fine e modello_standard. Il gate li legge dai
 // valori dell'elemento, senza dipendere dal modulo che li definisce: se un campo manca, o ha un formato
 // diverso dall'atteso, vale come non compilato.

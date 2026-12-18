@@ -27,7 +27,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Condizione libera nelle politiche «Chi approva» (C13) e fatti del progetto nelle regole del work package.
+// Condizione libera nelle politiche «Chi approva» e fatti del progetto nelle regole del work package.
 
 type condEnv struct {
 	t           *testing.T

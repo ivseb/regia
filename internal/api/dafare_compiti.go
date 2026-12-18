@@ -14,7 +14,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Verifica per compiti («Partenza e Da fare»): il lavoro che aspetta la persona e che «Da fare» non
+// «Partenza e Da fare»: il lavoro che aspetta la persona e che «Da fare» non
 // mostrava ancora, ognuno con il pulsante che porta dove si fa.
 //
 //	risks       rischi da valutare o da trattare, per il titolare e per il comitato che li valuta
@@ -108,7 +108,7 @@ func (s *Server) todoRisks(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 // Sedute degli organi
 
 // quietWindowDays: una finestra di seduta senza prenotazioni entra in «Da fare» solo quando mancano meno
-// di questi giorni; prima è rumore (verifica di usabilità, P8). Le finestre ancora quiete si contano in una riga.
+// di questi giorni; prima è rumore. Le finestre ancora quiete si contano in una riga.
 const quietWindowDays = 3
 
 func (s *Server) todoMeetings(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]todoItem, int, error) {
@@ -138,7 +138,7 @@ func (s *Server) todoMeetings(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		chair, secretary        bool
 		items                   int
 		minutes                 bool
-		// own: punti messi da una persona e prenotazioni attive; i punti composti dal sistema non contano (P8).
+		// own: punti messi da una persona e prenotazioni attive; i punti composti dal sistema non contano.
 		own int
 	)
 	_, err = pgx.ForEachRow(rows, []any{&id, &title, &body, &status, &at, &held, &chair, &secretary, &items, &minutes, &own}, func() error {
@@ -163,7 +163,7 @@ func (s *Server) todoMeetings(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			it.Kind, it.Late = "meeting_record", true
 		case own == 0 && status == "planned" && at.After(now.AddDate(0, 0, quietWindowDays)):
 			// Finestra pubblicata, senza prenotazioni né punti messi da una persona, ancora lontana: una riga sola
-			// in «Da fare». Anche se il sistema ha già composto l'ordine del giorno, non c'è niente da convocare (P8).
+			// in «Da fare». Anche se il sistema ha già composto l'ordine del giorno, non c'è niente da convocare.
 			quiet++
 			return nil
 		case items == 0:
@@ -183,7 +183,7 @@ func (s *Server) todoMeetings(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	return append(props, out...), quiet, err
 }
 
-// todoCommitteeProposals (C33): le richieste proposte a un organo di cui sono segretario (o presidente, se
+// todoCommitteeProposals: le richieste proposte a un organo di cui sono segretario (o presidente, se
 // manca il segretario) e che attendono di essere messe all'ordine del giorno. Sparisce quando il punto
 // è aggiunto o la proposta è respinta.
 func (s *Server) todoCommitteeProposals(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]todoItem, error) {

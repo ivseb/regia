@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Verifica automatica dalle evidenze delle pipeline (devsecops.md §3.5; piano, passo 21).
+// Verifica automatica dalle evidenze delle pipeline.
 // Un requisito con criterio "da evidenza" e una chiave di controllo (verification_check) si
 // verifica da solo quando il modulo devsecops riceve un rilascio dell'applicazione con quel
 // controllo superato in modalità block. La verifica è firmata come quelle manuali, con

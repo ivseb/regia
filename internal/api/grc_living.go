@@ -9,7 +9,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Controlli vivi (ondata 3, proposta 4): regola e proposta di efficacia, evidenze dal grafo,
+// Controlli vivi: regola e proposta di efficacia, evidenze dal grafo,
 // controlli di un rischio, mappatura guidata. I permessi li verifica il modulo.
 
 func (s *Server) grcLivingRoutes(mux *http.ServeMux) {

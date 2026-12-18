@@ -17,7 +17,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Correzioni giudicate (DevSecOps, passo 3).
+// Correzioni giudicate.
 //
 // Il correttore manda il resoconto di un tentativo (contract.FixAttempt). Regia non rifà il suo
 // lavoro: applica la politica del tenant (FixPolicy), che trasforma strada, controlli prima e
@@ -409,7 +409,7 @@ func (s *Service) PushFixAttempt(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			return nil, err
 		}
 	}
-	// Operazioni (passo 4): il tentativo avviato da Regia si collega alla sua richiesta.
+	// Operazioni: il tentativo avviato da Regia si collega alla sua richiesta.
 	if err := linkFixAttempt(ctx, tx, ref2.ID, ref, in.Branch, id, status, at); err != nil {
 		return nil, err
 	}

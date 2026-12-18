@@ -28,7 +28,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// «Da fare» completo (verifica di usabilità, G1 e G23): le sezioni nuove portano le voci giuste alla
+// «Da fare» completo: le sezioni nuove portano le voci giuste alla
 // persona giusta, e niente voci di altri. Richieste da far avanzare (presa in carico, approvazione da
 // chiedere, esecuzione da avviare, richiesta rimandata al richiedente), anche riservate; SAL e
 // deliverable da accettare con la notifica al PMO quando manca il PM e l'elenco nella Panoramica;
@@ -112,7 +112,7 @@ func (e *dafareEnv) find(who, name, ref string) map[string]any {
 }
 
 // setUpProject: il progetto nato dalla richiesta approvata non ha PM né piano, e «Da fare» propone di
-// impostarlo invece di «Avvia l'esecuzione» (verifica per compiti). Qui gli si danno il PM e una milestone.
+// impostarlo invece di «Avvia l'esecuzione». Qui gli si danno il PM e una milestone.
 func (e *dafareEnv) setUpProject(pm, requestID string) {
 	e.t.Helper()
 	it := e.find(pm, "requests", requestID)
@@ -210,7 +210,7 @@ func TestDaFareRichiesteDaFarAvanzare(t *testing.T) {
 	u["admin"].do("PUT", "/api/v1/elements/"+r1+"/stakeholders/project_manager", map[string]any{"reason": "prova", "member_id": u["pm"].member}, http.StatusOK)
 	e.setUpProject("pm", r1)
 	it = e.find("pm", "requests", r1)
-	// L'esecuzione si avvia sul progetto (P10): la richiesta dice «avanza con il progetto», senza un secondo «Avvia».
+	// L'esecuzione si avvia sul progetto: la richiesta dice «avanza con il progetto», senza un secondo «Avvia».
 	if it == nil || it["kind"] != "project_follow" || it["step"] != nil || it["context_key"] == nil {
 		t.Fatalf("richiesta che avanza con il progetto per il PM: %v", it)
 	}
@@ -382,7 +382,7 @@ func TestDaFareDocumenti(t *testing.T) {
 
 	// Documento in revisione: lo trovano revisore e approvatore, non gli altri.
 	e.move("admin", pageID, "In revisione", "")
-	// Chi deve firmare adesso lo trova tra le decisioni e non anche tra i controlli (K7); chi viene dopo lo
+	// Chi deve firmare adesso lo trova tra le decisioni e non anche tra i controlli; chi viene dopo lo
 	// trova tra i controlli.
 	for _, w := range []string{"altro", "pm"} {
 		inDecisioni := false
@@ -602,7 +602,7 @@ func TestDaFareTestSicurezzaBIA(t *testing.T) {
 			t.Fatalf("%s ha %d test non suoi", w, n)
 		}
 	}
-	// Chi esegue test e non ha casi propri vede i cicli aperti dei colleghi del gruppo (L20): «Hai finito» non è vero.
+	// Chi esegue test e non ha casi propri vede i cicli aperti dei colleghi del gruppo: «Hai finito» non è vero.
 	// Basta il ruolo «Tester», anche senza aver mai avuto un caso.
 	if x := e.section("tester2", "tests"); len(x) != 1 || x[0]["kind"] != "test_cycle" || x[0]["context_id"] != cy["id"] || x[0]["assignee"] != "tester" {
 		t.Fatalf("tester2 vede il ciclo del collega: %v", x)
@@ -699,7 +699,7 @@ func TestDaFareTestSicurezzaBIA(t *testing.T) {
 	}
 }
 
-// P9: i work package di un progetto annullato non sono più da accettare, e nemmeno i SAL in attesa.
+// I work package di un progetto annullato non sono più da accettare, e nemmeno i SAL in attesa.
 func TestDaFareProgettoAnnullatoNonChiedeNiente(t *testing.T) {
 	e := newDafareEnv(t)
 	u := e.users

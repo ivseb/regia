@@ -109,7 +109,7 @@ func testServiceAccount(t *testing.T) string {
 	return string(b)
 }
 
-// Ondata 6 (replica/ai.md §3, §4): fornitori nativi dal pannello alla chiamata. OpenAI e Ollama
+// Ondata 6 (§4): fornitori nativi dal pannello alla chiamata. OpenAI e Ollama
 // contro server finti; Bedrock e Vertex solo configurazione (nessuna chiamata a servizi veri):
 // credenziali cifrate e mai restituite, regione e progetto in chiaro, prova di connessione che
 // segnala i modelli senza strumenti, funzione spostata su un altro fornitore, registro e costo.
@@ -257,7 +257,7 @@ func TestAIOndata6(t *testing.T) {
 	}
 }
 
-// Seguito delle ondate 3-5: alla creazione il form passa i suoi elenchi (probabilità della
+// Alla creazione il form passa i suoi elenchi (probabilità della
 // matrice, applicazioni impattate...) e il modello propone un valore fra quelli dati; ciò che
 // non è fra i valori si scarta. Elenchi non validi rifiutati.
 func TestAITriageFormFields(t *testing.T) {

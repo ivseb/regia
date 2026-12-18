@@ -1,7 +1,7 @@
 package admin
 
 // Spiegazione dei permessi effettivi di un membro: da quale ruolo, assegnato a quale gruppo
-// e attraverso quale catena di gruppi arriva ogni permesso (piano, passo 15).
+// e attraverso quale catena di gruppi arriva ogni permesso.
 
 import (
 	"context"

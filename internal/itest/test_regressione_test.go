@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Regressione per rischio (ondata B): per un ciclo di test Regia propone i casi da aggiungere
+// Regressione per rischio: per un ciclo di test Regia propone i casi da aggiungere
 // senza AI, con i motivi (elementi cambiati nella versione, file in comune con il lavoro passato,
 // fallimenti recenti, bug aperti, applicazioni dipendenti dal grafo); la persona sceglie quali
 // aggiungere; con l'AI accesa il modello ordina e spiega, e gli esiti contano nella resa.

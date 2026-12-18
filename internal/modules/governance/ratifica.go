@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/audit"
 )
 
-// Ratifica in seduta delle decisioni prese fuori seduta (C12). Un organo con ratify_offsession vede tornare alla
+// Ratifica in seduta delle decisioni prese fuori seduta. Un organo con ratify_offsession vede tornare alla
 // seduta successiva i passi di approvazione che ha deciso fuori seduta (da un suo membro, per esempio la presidente
 // con l'urgenza): la seduta li ratifica o no. La non ratifica non annulla nulla da sola: lascia un'attività, una
 // notifica al richiedente e il fatto «ratifica_negata» sull'elemento, e propone di rivedere la deroga.

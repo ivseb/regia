@@ -15,7 +15,7 @@ import (
 	"regia/internal/platform/i18n"
 )
 
-// Editor visuale dei processi (sdlc.md §10, "Editor visuale dei processi").
+// Editor visuale dei processi.
 // Qui ci sono i metadati che servono all'editor (ruoli, gruppi, controlli, politiche
 // di approvazione, fatti disponibili, tipi di azione delle regole), il catalogo per
 // creare un processo (tipi e pacchetti di partenza) e la validazione senza salvataggio.

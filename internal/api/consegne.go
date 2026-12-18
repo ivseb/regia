@@ -15,7 +15,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Passaggio di consegne prima della sospensione (verifica di usabilità, G36).
+// Passaggio di consegne prima della sospensione.
 //
 // Quando una persona lascia l'azienda l'amministratore la sospende. Prima Regia mostra cosa
 // resterebbe senza responsabile: i ruoli sugli elementi aperti (sponsor, PM, titolare del

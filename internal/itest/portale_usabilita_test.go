@@ -18,7 +18,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Portale del richiedente, verifica di usabilità del 10/12: allegati già nel modulo (anche in bozza), come è finita una
+// Portale del richiedente: allegati già nel modulo (anche in bozza), come è finita una
 // richiesta respinta (fase, data, motivo, la fase in cui si è fermata, la richiesta che la riprende), commenti delle
 // automazioni con un autore leggibile.
 func TestPortaleAllegatiInBozzaEdEsito(t *testing.T) {

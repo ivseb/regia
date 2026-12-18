@@ -10,7 +10,7 @@ import (
 	"regia/internal/engine/notify"
 )
 
-// «Ti hanno chiesto un aggiornamento» (verifica per compiti): il PMO o lo sponsor chiede al PM di
+// «Ti hanno chiesto un aggiornamento»: il PMO o lo sponsor chiede al PM di
 // aggiornare lo status report (report/chiedi_aggiornamento.go) e la richiesta arriva come notifica.
 // Qui diventa una voce della sezione «Progetti» del «Da fare» del PM, con la nota e il pulsante
 // «Scrivi lo status report»; sparisce quando sull'elemento si invia uno status report dopo la richiesta.

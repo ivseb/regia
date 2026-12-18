@@ -32,7 +32,7 @@ const Kind = "anthropic"
 // DefaultBaseURL è l'API di Anthropic.
 const DefaultBaseURL = "https://api.anthropic.com/"
 
-// Modelli proposti per i livelli (replica/ai.md §4).
+// Modelli proposti per i livelli.
 const (
 	ModelFast = "claude-haiku-5-5"
 	ModelDeep = "claude-opus-5-5"

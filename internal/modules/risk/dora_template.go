@@ -12,7 +12,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Modello della segnalazione di un incidente ICT grave secondo DORA (ondata 5 dell'AI).
+// Modello della segnalazione di un incidente ICT grave secondo DORA.
 //
 // Fonti ufficiali, verificate su EUR-Lex il 2026-11-27:
 //   - Regolamento di esecuzione (UE) 2025/302 della Commissione (GU L, 2025/302, 20.2.2025), norme

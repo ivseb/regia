@@ -14,7 +14,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Controlli vivi (ondata 3, proposta 4). L'efficacia di un controllo la PROPONE il sistema, con
+// Controlli vivi. L'efficacia di un controllo la PROPONE il sistema, con
 // una regola dichiarativa sui fatti calcolati dal grafo; la CONFERMA una persona con la nota
 // (Decide): lo stato ufficiale (ext_control.effectiveness) non cambia mai da solo. Le evidenze
 // automatiche dai rilasci, dai gate e dagli SBOM si registrano con SyncLiving (collettori

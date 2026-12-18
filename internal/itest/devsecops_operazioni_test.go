@@ -27,7 +27,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// DevSecOps, passo 4: operazioni idempotenti fuori produzione. Regia avvia nel CI solo le
+// DevSecOps: operazioni idempotenti fuori produzione. Regia avvia nel CI solo le
 // azioni del catalogo, con il file del workflow approvato dalla sicurezza e una credenziale di
 // avvio separata; la produzione passa solo dal cancello di rilascio. Qui con il motore
 // simulato (attivo solo in sviluppo): idempotenza, limiti, produzione respinta, file cambiato,

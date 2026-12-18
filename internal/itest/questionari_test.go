@@ -20,7 +20,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Editor dei questionari (piano, passo 7): scala e matrice, punteggio e soglie, sezioni solo
+// Editor dei questionari: scala e matrice, punteggio e soglie, sezioni solo
 // del team, fatti per il costruttore di condizioni, versioni (le valutazioni aperte restano
 // sulla loro) e validazione dal vivo.
 func TestQuestionari(t *testing.T) {

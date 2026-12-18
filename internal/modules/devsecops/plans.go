@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Rilasci pianificati ed elementi collegati a mano (verifica per compiti, tema «Rilasci»;
+// Rilasci pianificati ed elementi collegati a mano (
 // docs/rilasci.md, migrazione 0190).
 //
 // Un rilascio nasce dalla pipeline (POST /api/v1/devsecops/releases) oppure lo pianifica il

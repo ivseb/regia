@@ -18,7 +18,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Progetti (replica/progetti.md, passi 1-4; docs/sviluppo/progetti.md): progetto da
+// Progetti (docs/sviluppo/progetti.md): progetto da
 // richiesta o da zero, piano con fasi, work package, attività, milestone e dipendenze,
 // modi di consegna, avanzamento, Panoramica del PM, baseline e change request, fornitori
 // con SAL e deliverable, conflitti sui componenti condivisi, programmi.
@@ -68,7 +68,7 @@ func (s *Server) retroRequest() projects.RetroRequestFunc {
 	}
 }
 
-// projectBudget è il budget del progetto (passo 5): i totali della finanza sul progetto e sulle
+// projectBudget è il budget del progetto: i totali della finanza sul progetto e sulle
 // richieste confluite. nil se non c'è nulla: nessun budget, nessun costo.
 func (s *Server) projectBudget(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string, requestIDs []string) (*projects.Budget, error) {
 	if s.fin == nil {
@@ -99,7 +99,7 @@ func (s *Server) projectBudget(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	return out, nil
 }
 
-// projectStatusSnapshot fotografa i numeri del progetto per lo status report (passo 5): gli stessi
+// projectStatusSnapshot fotografa i numeri del progetto per lo status report: gli stessi
 // della Panoramica, con gli occhi di chi scrive il report.
 func (s *Server) projectStatusSnapshot(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, asOf time.Time) (*report.Snapshot, error) {
 	n, p, err := s.proj.Numbers(ctx, tx, actor, el.ID)
@@ -110,7 +110,7 @@ func (s *Server) projectStatusSnapshot(ctx context.Context, tx pgx.Tx, actor eng
 	sc := &sn.Schedule
 	sc.Start, sc.End = n.Start, n.End
 	switch n.TargetKind {
-	case "regulatory", "project": // la scadenza del progetto (G27) vale come scadenza
+	case "regulatory", "project": // la scadenza del progetto vale come scadenza
 		sc.Deadline = n.Target
 	case "desired":
 		sc.DesiredDate = n.Target
@@ -256,7 +256,7 @@ func (s *Server) projectRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+b+"/{ref}/items", inTenant(s.createPlanItem))
 	mux.HandleFunc("POST "+b+"/{ref}/phases", inTenant(s.createPhase))
 	mux.HandleFunc("POST "+b+"/{ref}/requests", inTenant(s.attachRequest))
-	// Terza ondata di correzioni di usabilità (progetti e fornitori): progetti_rettifiche.go.
+	// Correzioni di progetti e fornitori: progetti_rettifiche.go.
 	s.projectFixRoutes(mux)
 	s.projectManageRoutes(mux)
 	s.projectHeldRoutes(mux)

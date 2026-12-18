@@ -16,7 +16,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Accesso unico OIDC e token API personali (piano, passo 15). Le verifiche crittografiche
+// Accesso unico OIDC e token API personali. Le verifiche crittografiche
 // stanno in internal/platform/auth; qui ci sono i cookie, i redirect e le risposte.
 
 const (

@@ -9,7 +9,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// L9 e L8 della verifica di usabilità: chi aspetta la firma di un documento controllato sa chi la aspetta, da
+// Chi aspetta la firma di un documento controllato sa chi la aspetta, da
 // quando, può sollecitare (e il sollecito dice a chi è andato), scalare il passo a un'altra persona e ritirare
 // la richiesta; in «Da fare» c'è «In attesa di altri» con le firme chieste da lui.
 func TestFirmaInAttesaDocumento(t *testing.T) {

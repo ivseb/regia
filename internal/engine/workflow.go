@@ -13,7 +13,7 @@ import (
 
 // Workflow è la macchina a stati di un tipo. Ha due origini:
 //   - una versione pubblicata di un processo configurabile (process_versions.definition),
-//     con fasi, gate e regole: è il caso normale (sdlc.md);
+//     con fasi, gate e regole: è il caso normale;
 //   - un workflow semplice (workflows.definition) per i tipi senza processo.
 //
 // Gli stati sono opzioni dell'insieme di stati del tipo, riferiti per nome.

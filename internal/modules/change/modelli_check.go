@@ -14,7 +14,7 @@ import (
 	"regia/internal/modules/governance"
 )
 
-// Collegamento ai modelli di change standard (ondata 3, C7). Un modello vale per un change se è approvato,
+// Collegamento ai modelli di change standard. Un modello vale per un change se è approvato,
 // non scaduto, senza revoca proposta, se la sua condizione è vera sui fatti del change e della sua
 // applicazione e se la finestra del change sta in quella del modello (changemodel.Check).
 

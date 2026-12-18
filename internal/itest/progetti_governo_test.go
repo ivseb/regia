@@ -25,7 +25,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Simulazione Voltaria, governo dei progetti: la change request che chiede una nuova scadenza (e
+// Governo dei progetti: la change request che chiede una nuova scadenza (e
 // dichiara un nuovo budget) la applica all'approvazione; la scadenza passata senza date di piano
 // è rossa con i giorni di ritardo; chi riceve il ruolo di PM dalla richiesta ne è avvisato; lo
 // sponsor con la sola lettura non modifica il piano (e non vede il link alle tolleranze).
@@ -83,7 +83,7 @@ func TestGovernoProgetti(t *testing.T) {
 		return admin.do("GET", "/api/v1/projects/"+pk+"/overview", nil, http.StatusOK)["numbers"].(map[string]any)
 	}
 
-	// --- G14: la change request cambia la scadenza -----------------------------------------
+	// --- La change request cambia la scadenza -----------------------------------------
 	pj := admin.do("POST", "/api/v1/projects", map[string]any{"title": "Seconda finanziaria", "template": "agile", "no_phases": true, "deadline": "2027-01-15"}, http.StatusCreated)
 	pk := pj["key"].(string)
 	admin.do("POST", "/api/v1/projects/"+pk+"/items", map[string]any{"kind": "work_package", "title": "Sviluppo", "delivery_mode": "agile",
@@ -162,7 +162,7 @@ func TestGovernoProgetti(t *testing.T) {
 		t.Fatalf("lo sponsor con scrittura modifica il piano e le tolleranze: %v %v", plan["can_edit"], plan["can_edit_tolerance"])
 	}
 
-	// --- F58: scadenza passata, nessuna data di piano --------------------------------------
+	// --- Scadenza passata, nessuna data di piano --------------------------------------
 	late := admin.do("POST", "/api/v1/projects", map[string]any{"title": "Scaduto senza piano", "template": "agile", "no_phases": true, "deadline": "2026-01-15"}, http.StatusCreated)
 	lk := late["key"].(string)
 	checkLate := func(label string) {
@@ -177,7 +177,7 @@ func TestGovernoProgetti(t *testing.T) {
 	admin.do("POST", "/api/v1/projects/"+lk+"/items", map[string]any{"kind": "work_package", "title": "Da fare", "delivery_mode": "agile"}, http.StatusCreated)
 	checkLate("con una voce senza date")
 
-	// --- F58/F51: dalla richiesta con data desiderata nasce un progetto con la sua scadenza ---
+	// --- Dalla richiesta con data desiderata nasce un progetto con la sua scadenza ---
 	req := admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Nuova app clienti", "sponsor_id": sponsor.member,
 		"desired_date": "2026-10-31", "estimate_high_cents": 1000000}, http.StatusCreated)
 	reqKey := req["key"].(string)
@@ -201,7 +201,7 @@ func TestGovernoProgetti(t *testing.T) {
 	if n := numbers(rk); n["signal"] != "red" || !strings.Contains(strings.Join(toStrings(n["reasons"]), ","), "past_target") {
 		t.Fatalf("il progetto nato da una scadenza passata è rosso: %v %v", n["signal"], n["reasons"])
 	}
-	// F51: il PM ereditato dalla richiesta riceve la notifica di ruolo sul progetto.
+	// Il PM ereditato dalla richiesta riceve la notifica di ruolo sul progetto.
 	found := false
 	for _, it := range pm.do("GET", "/api/v1/notifications", nil, http.StatusOK)["items"].([]any) {
 		m := it.(map[string]any)

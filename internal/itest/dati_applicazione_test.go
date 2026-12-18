@@ -23,7 +23,7 @@ import (
 	"regia/migrations"
 )
 
-// «Dati» dell'applicazione come scelta guidata (verifica di usabilità, G32): l'import e la PATCH
+// «Dati» dell'applicazione come scelta guidata: l'import e la PATCH
 // accettano solo i tipi previsti (con sinonimi) e li salvano in forma fissa; i valori di prima si
 // leggono per parole chiave e la migrazione 0175 li traduce; la privacy riconosce i dati personali
 // anche da «Anagrafica clienti», «PII», «biometrici» o «giudiziari».

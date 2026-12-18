@@ -11,7 +11,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// «Questo è in un'altra organizzazione» (verifica di usabilità C30): chi apre l'indirizzo di un
+// «Questo è in un'altra organizzazione»: chi apre l'indirizzo di un
 // elemento che sta in un'altra delle sue organizzazioni vede «Questo è nell'organizzazione X: vai»,
 // invece di «non trovato».
 //

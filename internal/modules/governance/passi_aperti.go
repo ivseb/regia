@@ -7,7 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Passo d'approvazione aperto di un punto all'ordine del giorno (verifica per compiti, ondata 2).
+// Passo d'approvazione aperto di un punto all'ordine del giorno.
 //
 // Un punto senza un passo attivo dell'organo si decide in seduta, ma la decisione resta agli atti:
 // non sposta la richiesta. Il segretario lo deve sapere prima del clic, con chi deve decidere

@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Story dall'epic (ondata D): con l'AI spenta niente proposte; con l'AI accesa il modello riceve
+// Story dall'epic: con l'AI spenta niente proposte; con l'AI accesa il modello riceve
 // come dato l'epic, l'origine (impatto e richiesta), l'applicazione coinvolta e le story già
 // sotto l'epic; Regia scarta i doppioni (anche con altre parole) e le story senza criteri; la
 // persona crea le story scelte (anche cambiate) come figlie dell'epic con i criteri in Markdown e i

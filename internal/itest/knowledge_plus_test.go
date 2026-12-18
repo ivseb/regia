@@ -236,7 +236,7 @@ func TestKnowledgePlus(t *testing.T) {
 	if n := fact(); n != 1 {
 		t.Fatalf("letture_mancanti = %v", n)
 	}
-	// K7: il nome del documento è un dato delle condizioni, offerto da «Chi approva» e valutato sul documento.
+	// Il nome del documento è un dato delle condizioni, offerto da «Chi approva» e valutato sul documento.
 	if err := d.InTenant(ctx, ten.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		all := engine.Actor{Permissions: []string{"*"}}
 		el, err := eng.Get(ctx, tx, all, key)

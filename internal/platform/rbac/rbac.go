@@ -16,7 +16,7 @@ const (
 	FinanceRead  = "finance.read"       // tariffe e singole voci di costo (apre app.finance)
 	FinanceWrite = "finance.write"      // budget, tariffe, import dei costi
 	PortalSubmit = "portal.submit"      // aprire richieste dal portale
-	ProcessAdmin = "process.admin"      // processi, gate, regole (sdlc.md §1); non serve essere tenant admin
+	ProcessAdmin = "process.admin"      // processi, gate, regole; non serve essere tenant admin
 	ArchWrite    = "architecture.write" // catalogo di asset logici, applicazioni e team
 	// PortfolioAdmin: scorecard, impostazioni della graduatoria e organi di governance.
 	PortfolioAdmin = "portfolio.admin"
@@ -26,10 +26,10 @@ const (
 	// Finisce in .read: un token con solo questo permesso è di sola lettura.
 	ReleaseRead = "release.read"
 	// DevsecopsWrite: inviare a Regia servizi, esiti dei controlli, rilasci, deploy, SBOM e
-	// report delle vulnerabilità (POST /api/v1/devsecops/..., piano, passo 21), per le pipeline.
+	// report delle vulnerabilità (POST /api/v1/devsecops/..., piano), per le pipeline.
 	DevsecopsWrite = "devsecops.write"
-	// DevsecopsGate: chiedere il gate di rilascio prima del deploy (POST /api/v1/devsecops/gate,
-	// piano, passo 21, fase 4). Non è di sola lettura: ogni chiamata registra una decisione.
+	// DevsecopsGate: chiedere il gate di rilascio prima del deploy (POST /api/v1/devsecops/gate).
+	// Non è di sola lettura: ogni chiamata registra una decisione.
 	DevsecopsGate = "devsecops.gate"
 )
 
@@ -57,20 +57,20 @@ var SystemRoles = []SystemRole{
 	// Il revisore legge anche la finanza (mai scrive): FinanceRead, non FinanceWrite (migrazione 0268 per i tenant esistenti).
 	{"auditor", "Auditor", []string{ElementRead, AuditRead, FinanceRead, RiskRead, IncidentRead, ProviderRead, VulnRead}},
 	// «Finanza»: prima «Finanza e PMO», ma il PMO non ha il ruolo e leggeva di gestire un budget che non
-	// poteva aprire (verifica di usabilità; migrazione 0187 per i tenant esistenti).
+	// poteva aprire (migrazione 0187 per i tenant esistenti).
 	{"finance", "Finanza", []string{ElementRead, FinanceRead, FinanceWrite, ProviderRead}}, // i contratti: costo e scadenze
 	{"requester", "Richiedente (portale)", []string{PortalSubmit, CommentWrite}},           // commenta solo ciò che vede
 	{"process_admin", "Amministratore di processo", []string{ElementRead, ProcessAdmin}},
 	{"architect", "Architetto", []string{ElementRead, ElementWrite, CommentWrite, ArchWrite, IncidentRead, ProviderRead, VulnRead}},
 	{"portfolio_manager", "Governo del portafoglio", []string{ElementRead, ElementWrite, CommentWrite, PortfolioAdmin, RiskRead}},
-	// Membro di un team valutatore (piano, passo 4): legge, commenta per i chiarimenti, decide
+	// Membro di un team valutatore: legge, commenta per i chiarimenti, decide
 	// sulle valutazioni del suo team (il permesso di decidere viene dal gruppo del team).
 	{"assessor", "Valutatore", []string{ElementRead, CommentWrite}},
 	// Configura i campi personalizzati senza essere amministratore del tenant.
 	{"fields_admin", "Amministratore dei campi", []string{ElementRead, FieldsAdmin}},
-	// Pipeline di rilascio (piano, passo 6): solo il gate di rilascio, per i token API.
+	// Pipeline di rilascio: solo il gate di rilascio, per i token API.
 	{"release_gate", "Pipeline di rilascio", []string{ReleaseRead}},
-	// Pipeline (piano, passo 21): solo l'invio dei dati DevSecOps, per i token API.
+	// Pipeline: solo l'invio dei dati DevSecOps, per i token API.
 	{"pipeline", "Pipeline", []string{DevsecopsWrite, DevsecopsGate}},
 }
 

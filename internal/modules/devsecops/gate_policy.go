@@ -20,7 +20,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Gate di rilascio (devsecops.md §3.5; piano, passo 21, fase 4): le regole si configurano per
+// Gate di rilascio (docs/sviluppo/devsecops.md): le regole si configurano per
 // ambiente, da Configurazione → Gate di rilascio. Ogni regola ha un tipo, un livello (block:
 // se non è soddisfatta il gate fallisce; warn: avvisa soltanto) e i suoi parametri.
 
@@ -92,7 +92,7 @@ type windowParams struct {
 	To        string     `json:"to"`
 	Timezone  string     `json:"timezone"`
 	Blackouts []blackout `json:"blackouts"`
-	// Finestra del change (ondata 3). UseChangeWindow: un change autorizzato con una sua finestra passa
+	// Finestra del change. UseChangeWindow: un change autorizzato con una sua finestra passa
 	// dentro quella finestra, anche fuori da giorni e ore standard, e non fuori. EmergencyIgnoresWindow:
 	// un change di emergenza autorizzato passa a qualsiasi ora. EmergencyIgnoresBlackout: lo stesso per i
 	// blocchi dei rilasci (spento di default).
@@ -231,7 +231,7 @@ func normRule(r GateRule, i int, now time.Time) (GateRule, error) {
 		default:
 			return r, bad("l'approvazione di ServiceNow è accept (basta), require (serve) o vuota (non conta)")
 		}
-		// Senza fasi basta l'autorizzazione del change (ondata 3), ma solo se il change è richiesto.
+		// Senza fasi basta l'autorizzazione del change, ma solo se il change è richiesto.
 		if len(ph) == 0 && r.Enabled && p.ServiceNow == "" && !p.RequireChange {
 			return r, bad("scegli almeno una fase in cui il change è approvato, oppure chiedi sempre un change autorizzato")
 		}

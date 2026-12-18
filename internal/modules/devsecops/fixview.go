@@ -16,7 +16,7 @@ import (
 )
 
 // Correzioni: elenco, dettaglio come linea del tempo, firme sul giallo e sul rosso, ritiro,
-// blocco per Renovate e debito degli override (DevSecOps, passo 3).
+// blocco per Renovate e debito degli override.
 
 // FixItem è una correzione nell'elenco.
 type FixItem struct {
@@ -50,7 +50,7 @@ type FixItem struct {
 	AskedAt       *time.Time `json:"approval_asked_at"`
 	Approvals     int        `json:"approvals"`
 	Needed        int        `json:"approvals_needed"`
-	// SignBy dice chi firma (L38): security, oppure security_or_lead (anche il responsabile dell'applicazione).
+	// SignBy dice chi firma: security, oppure security_or_lead (anche il responsabile dell'applicazione).
 	SignBy string `json:"sign_by"`
 }
 

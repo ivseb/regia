@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Ciclo di vita delle vulnerabilità (replica/devsecops.md §3.2). Gli stadi:
+// Ciclo di vita delle vulnerabilità. Gli stadi:
 //
 //	open         aperta: nessuno se ne è ancora occupato
 //	taken        presa in carico da una persona
@@ -40,7 +40,7 @@ func canAct(a engine.Actor) bool { return a.Has("element.write") || canSecure(a)
 // CanAct: l'attore lavora le vulnerabilità (le prende in carico, chiede un'eccezione).
 func CanAct(a engine.Actor) bool { return canAct(a) }
 
-// canSecure: chi decide da sicurezza (terza ondata, G21). Chiude anche le critiche e segna i
+// canSecure: chi decide da sicurezza. Chiude anche le critiche e segna i
 // falsi positivi su qualsiasi applicazione; gli altri lo fanno solo sulle applicazioni del team
 // che guidano (reservedFor). Configurare DevSecOps non basta: gli architetti lo fanno per
 // delega di configurazione e non devono chiudere le critiche.

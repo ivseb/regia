@@ -1,5 +1,5 @@
 // Package gitea è il connettore Gitea (e Forgejo, istanze self-hosted comprese) di DevSecOps
-// (replica/prossimi-passi.md, pilota: i repository pubblici su GitHub e quelli di un Gitea
+// (pilota: i repository pubblici su GitHub e quelli di un Gitea
 // locale). Legge da Gitea, con un profilo di pipeline, ciò che le pipeline producono e lo
 // consegna al modulo devsecops come oggetti del contratto neutro (contract.Ingestor), lo
 // stesso dei connettori GitHub e GitLab. Non scrive mai su Gitea.

@@ -22,7 +22,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Portale, ritocchi della verifica di usabilità (C7, C9, B4): chi la segue senza l'amministratore, «Sollecita» al
+// Portale, ritocchi: chi la segue senza l'amministratore, «Sollecita» al
 // massimo una volta al giorno, i campi interni che il richiedente non vede, il prossimo passo con le etichette del portale.
 func TestPortaleSollecitaECampiInterni(t *testing.T) {
 	d := needDB(t)
@@ -75,7 +75,7 @@ func TestPortaleSollecitaECampiInterni(t *testing.T) {
 		return u.do("GET", "/api/v1/portal/requests/"+key, nil, http.StatusOK)
 	}
 
-	// --- C7: tra le persone del gruppo non c'è l'amministratore; c'è «Sollecita» ----------------
+	// --- Tra le persone del gruppo non c'è l'amministratore; c'è «Sollecita» ----------------
 	pr := portalReq(req)
 	sawDemand := false
 	for _, p := range list(pr["followed_by"]) {
@@ -130,7 +130,7 @@ func TestPortaleSollecitaECampiInterni(t *testing.T) {
 	}
 	req.do("POST", "/api/v1/portal/requests/"+key+"/nudge", map[string]any{}, http.StatusOK)
 
-	// --- C9: i campi scritti solo da chi lavora la richiesta non si vedono -----------------------
+	// --- I campi scritti solo da chi lavora la richiesta non si vedono -----------------------
 	data := func() map[string]string {
 		out := map[string]string{}
 		for _, v := range list(portalReq(req)["data"]) {
@@ -147,13 +147,13 @@ func TestPortaleSollecitaECampiInterni(t *testing.T) {
 		t.Fatalf("un campo del richiedente, ritoccato da chi la segue, resta visibile: %v", v)
 	}
 
-	// --- B4: il prossimo passo chiama le fasi come la lista dei passi (appena inviata, la prossima è «Triage») ----
+	// --- Il prossimo passo chiama le fasi come la lista dei passi (appena inviata, la prossima è «Triage») ----
 	if next, _ := portalReq(req)["next_step"].(string); !strings.Contains(next, "«Prima lettura»") || strings.Contains(next, "Triage") {
 		t.Fatalf("prossimo passo con il nome interno della fase: %q", next)
 	}
 }
 
-// C25: quando una richiesta di approvazione si chiude (qui ritirata), gli avvisi «Aspetta la tua decisione» diventano letti
+// Quando una richiesta di approvazione si chiude (qui ritirata), gli avvisi «Aspetta la tua decisione» diventano letti
 // per tutti; l'avviso del ritiro resta da leggere.
 func TestAvvisoDiFirmaSiChiudeConLaRichiesta(t *testing.T) {
 	e := newOndataEnv(t, "avvisofirma")
@@ -183,7 +183,7 @@ func TestAvvisoDiFirmaSiChiudeConLaRichiesta(t *testing.T) {
 	}
 }
 
-// C31: il selettore dell'organizzazione dà, per le altre organizzazioni della persona, solo un numero (le notifiche da
+// Il selettore dell'organizzazione dà, per le altre organizzazioni della persona, solo un numero (le notifiche da
 // leggere sue) e nulla delle organizzazioni a cui non appartiene né delle notifiche di altri.
 func TestSelettoreOrganizzazioneConNumero(t *testing.T) {
 	d := needDB(t)

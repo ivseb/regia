@@ -10,7 +10,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Autorizzazione del change (ondata 3). Il gate «change approvato» accetta un change autorizzato in
+// Autorizzazione del change. Il gate «change approvato» accetta un change autorizzato in
 // Regia anche senza richiesta di demand: correttivi ed emergenze non passano più solo con un override.
 // L'autorizzazione la scrivono il processo del change (responsabile, CAB, CAB ristretto) e i modelli
 // standard; non c'è un'API che la segni a mano.
@@ -129,7 +129,7 @@ const (
 	EventChange = "devsecops.change"
 	// EventChangeInProduction: un rilascio o un deploy riuscito in produzione porta questo change.
 	EventChangeInProduction = "devsecops.change.in_production"
-	// EventChangePlanned: un rilascio pianificato ha trovato o creato questo change (L24). Chi ascolta dà al
+	// EventChangePlanned: un rilascio pianificato ha trovato o creato questo change. Chi ascolta dà al
 	// change chi lo porta avanti (PlannedByOf dice chi ha pianificato e per quale applicazione).
 	EventChangePlanned = "devsecops.change.planned"
 )

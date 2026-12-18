@@ -45,7 +45,7 @@ type ProjectInput struct {
 	Template string `json:"template"` // vuoto = il predefinito del tenant
 	Start    string `json:"start"`    // AAAA-MM-GG, facoltativo
 	End      string `json:"end"`
-	// Deadline: la scadenza del progetto (G27), AAAA-MM-GG, facoltativa. Senza, vale quella delle
+	// Deadline: la scadenza del progetto, AAAA-MM-GG, facoltativa. Senza, vale quella delle
 	// richieste collegate.
 	Deadline  string `json:"deadline"`
 	ProgramID string `json:"program_id"`
@@ -246,7 +246,7 @@ func (s *Service) FromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 }
 
 // RequestRoles sono i ruoli che chi crea il progetto dalla richiesta sceglie nel modulo «Crea il
-// progetto» (verifica di usabilità, N1): il PM e, se la richiesta non lo ha, il referente di business.
+// progetto»: il PM e, se la richiesta non lo ha, il referente di business.
 type RequestRoles struct {
 	ManagerID       string `json:"manager_id"`
 	BusinessOwnerID string `json:"business_owner_id"`
@@ -375,7 +375,7 @@ func (s *Service) fromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, false, err
 	}
 	// Ruoli ereditati dalla richiesta (impostazioni dei progetti).
-	// Chi riceve un ruolo così lo deve sapere come chi lo riceve dall'editor dei ruoli (F51): per
+	// Chi riceve un ruolo così lo deve sapere come chi lo riceve dall'editor dei ruoli: per
 	// ogni titolare nuovo parte la notifica di ruolo, come in engine.SetStakeholder.
 	inh, err := tx.Query(ctx, `with ins as (
 			insert into stakeholders (tenant_id, element_id, role_id, member_id, group_id, org_unit_id)

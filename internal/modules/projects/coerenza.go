@@ -13,8 +13,8 @@ import (
 	"regia/internal/platform/calendar"
 )
 
-// Coerenza tra progetto, work package e richiesta (verifica di usabilità, G28) e scadenza del
-// progetto (G27).
+// Coerenza tra progetto, work package e richiesta e scadenza del
+// progetto.
 //
 // Progetto, work package e richiesta d'origine andavano ognuno per conto suo: PRJ-1 «In
 // pianificazione» con due work package «In corso», la richiesta ferma in Pianificazione con il suo
@@ -309,7 +309,7 @@ func (s *Service) SetDeadline(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	return s.GetPlan(ctx, tx, actor, el.ID)
 }
 
-// RequestCandidate è una richiesta che si può collegare al progetto (F4).
+// RequestCandidate è una richiesta che si può collegare al progetto.
 type RequestCandidate struct {
 	ID    string `json:"id"`
 	Key   string `json:"key"`
@@ -318,7 +318,7 @@ type RequestCandidate struct {
 }
 
 // RequestCandidates elenca le richieste approvate, senza progetto, che l'attore legge: quelle che
-// «Collega una richiesta» propone nel selettore (verifica di usabilità, F4). Solo per chi pianifica.
+// «Collega una richiesta» propone nel selettore. Solo per chi pianifica.
 func (s *Service) RequestCandidates(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, q string) ([]RequestCandidate, error) {
 	el, err := s.project(ctx, tx, actor, ref)
 	if err != nil {

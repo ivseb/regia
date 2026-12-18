@@ -20,7 +20,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Deroghe (sdlc.md §6; piano, passo 6): un requisito che non si realizza per tempo si
+// Deroghe: un requisito che non si realizza per tempo si
 // copre con una deroga motivata, con rischio residuo, scadenza e misure compensative.
 // L'approvazione passa dal motore delle approvazioni con la politica "@exception" a soglie
 // sul punteggio del rischio; chi chiede non approva. In vigore, la deroga copre le celle

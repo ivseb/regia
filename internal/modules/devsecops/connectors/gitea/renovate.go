@@ -16,7 +16,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Renovate governato (DevSecOps, passo 5) su Gitea, come nel connettore GitHub: il connettore
+// Renovate governato su Gitea, come nel connettore GitHub: il connettore
 // legge il file di configurazione di Renovate dal ramo principale e propone quello generato da
 // Regia con una pull request. Un branch nuovo con un commit (una sola chiamata, Gitea ≥ 1.20) e
 // una pull request; mai scritture sul ramo principale, mai unioni. Per scrivere serve che il

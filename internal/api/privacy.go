@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Vista DPO (ondata 3, replica/usabilita/governo.md, C8): registro dei trattamenti, DPIA,
+// Vista DPO: registro dei trattamenti, DPIA,
 // violazioni dei dati personali e flussi di dati. I permessi (privacy.read, privacy.write) li
 // controlla il modulo; qui solo il passaggio da HTTP.
 
@@ -138,7 +138,7 @@ type reportBreachInput struct {
 	TreatmentIDs []string `json:"treatment_ids"`
 }
 
-// privacyReportBreach: «Segnala una violazione» dalla Vista DPO (verifica per compiti, ondata 2).
+// privacyReportBreach: «Segnala una violazione» dalla Vista DPO.
 // Apre l'incidente e lo segna come violazione di dati personali nella stessa transazione: servono
 // i permessi per segnalare un incidente e privacy.write; se ne manca uno non resta nulla a metà.
 func (s *Server) privacyReportBreach(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

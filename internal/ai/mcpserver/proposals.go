@@ -18,7 +18,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Proposte dal client MCP (ondata E): leggi_proposte legge le proposte aperte della persona su
+// Proposte dal client MCP: leggi_proposte legge le proposte aperte della persona su
 // una story, un epic o una richiesta; proponi_casi_di_test, proponi_story e proponi_impatti
 // registrano le proposte scritte dal modello del client, con i controlli delle funzioni A, C e D
 // (internal/ai/mcpproposals.go). Non creano niente: la persona decide nell'interfaccia. Permessi

@@ -10,7 +10,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Simulazione Voltaria (F40/F38/F50, F24): chi decide in seduta vede le decisioni dei passi precedenti con le
+// Chi decide in seduta vede le decisioni dei passi precedenti con le
 // condizioni, il totale del budget in decisione (non la stima) e gli avvisi di conflitto d'interesse; la decisione
 // registrata dopo la conferma lo lascia scritto nell'audit e il verbale lo elenca.
 func TestSeduteContestoDelPunto(t *testing.T) {
@@ -91,7 +91,7 @@ func TestSeduteContestoDelPunto(t *testing.T) {
 	}
 }
 
-// F83: il Registro di audit si esporta in CSV con gli stessi filtri e permessi della lista.
+// Il Registro di audit si esporta in CSV con gli stessi filtri e permessi della lista.
 func TestRegistroAuditEsportaCSV(t *testing.T) {
 	c := newComitatiEnv(t, "auexp")
 	code, h, body := c.admin.get("/api/v1/audit/export")

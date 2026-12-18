@@ -26,7 +26,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Tornare indietro ovunque (seconda ondata di correzioni di usabilità, G3, G13, F5, F9, F14, F15):
+// Tornare indietro ovunque:
 //   - «Correggi la fase» per ogni tipo con processo, anche da una fase in corso (un progetto avviato per
 //     errore torna In pianificazione), al responsabile dell'elemento e non solo a chi amministra i processi;
 //   - i passaggi importanti chiedono conferma (avvio, annullamento);
@@ -171,14 +171,14 @@ func TestTornareIndietro(t *testing.T) {
 	// Non si può forzare la fase di riserva al posto di quella da cui era sospeso.
 	move(admin, pk, "In pianificazione", "", http.StatusUnprocessableEntity)
 
-	// --- Richiesta: sospesa in Valutazione, la riprende lo sponsor e torna in Valutazione (G13) ----------
+	// --- Richiesta: sospesa in Valutazione, la riprende lo sponsor e torna in Valutazione ----------
 	br := req.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Nuovo portale fornitori"}, http.StatusCreated)
 	rk := br["key"].(string)
 	move(req, rk, "Inviata", "", http.StatusOK)
 	move(dm, rk, "Triage", "", http.StatusOK)
 	move(dm, rk, "Valutazione", "", http.StatusOK)
 	setRole(rk, "sponsor", sp)
-	// Il demand manager ritira su domanda del richiedente, con la motivazione (F14).
+	// Il demand manager ritira su domanda del richiedente, con la motivazione.
 	if tr := passage(dm, rk, "Ritira"); tr == nil || tr["to"] != "Ritirata" || tr["comment_required"] != true {
 		t.Fatalf("ritiro su richiesta del richiedente: %v", tr)
 	}
@@ -243,7 +243,7 @@ func TestTornareIndietro(t *testing.T) {
 		t.Fatalf("manca l'audit della proposta (%v)", err)
 	}
 
-	// --- Sprint chiuso per errore: si riapre e tiene l'impegno dell'avvio (F5) ----------------------------
+	// --- Sprint chiuso per errore: si riapre e tiene l'impegno dell'avvio ----------------------------
 	admin.do("POST", "/api/v1/teams", map[string]any{"name": "Web"}, http.StatusCreated)
 	today := time.Now().Format(time.DateOnly)
 	spr := admin.do("POST", "/api/v1/work/spaces/WEB/sprints", map[string]any{"title": "Sprint 1", "start": today,
@@ -268,7 +268,7 @@ func TestTornareIndietro(t *testing.T) {
 		t.Fatalf("sprint riaperto: chiusura %v, impegno %v (prima %v)", closedAt, committed, committedBefore)
 	}
 
-	// --- Documento obsoleto: torna bozza (F15) e il responsabile del processo lo corregge -----------------
+	// --- Documento obsoleto: torna bozza e il responsabile del processo lo corregge -----------------
 	admin.do("POST", "/api/v1/kb/spaces", map[string]any{"key": "DOC", "name": "Documentazione"}, http.StatusCreated)
 	pol := obj(admin.do("POST", "/api/v1/kb/spaces/DOC/pages", map[string]any{"title": "Policy di sicurezza", "template": "policy"}, http.StatusCreated)["page"])
 	dk := pol["key"].(string)

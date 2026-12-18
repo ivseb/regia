@@ -19,7 +19,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Indicatori configurabili (C15, piano §4.13). Il catalogo delle misure sta in measures.go; il pacchetto di
+// Indicatori configurabili (piano §4.13). Il catalogo delle misure sta in measures.go; il pacchetto di
 // partenza in starter/indicatori.json; il calcolo a tempo (ogni ora) in indicator_compute.go.
 
 var (

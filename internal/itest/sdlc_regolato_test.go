@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Modello «SDLC regolato» (ondata 6): applicato a un'organizzazione nuova accende il processo regolato con i
+// Modello «SDLC regolato»: applicato a un'organizzazione nuova accende il processo regolato con i
 // contenuti d'esempio; riapplicato non duplica niente.
 func TestSdlcRegolato(t *testing.T) {
 	d := needDB(t)

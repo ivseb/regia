@@ -51,7 +51,7 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	registerBudgetFacts(eng) // budget_approvato, budget_stato (budget_fatti.go)
 	registerQueryFields(eng) // scadenza:, desiderata: (query.go)
 	// La data desiderata di go-live per le automazioni a tempo (at:data_desiderata:-30), al posto del
-	// campo personalizzato che la ripeteva (verifica di usabilità, G16).
+	// campo personalizzato che la ripeteva.
 	eng.DescribeDate(TypeKey, "data_desiderata", "Data desiderata di go-live",
 		`select element_id, desired_date::timestamptz as at from ext_demand where desired_date is not null`)
 	eng.DescribeFacts(TypeKey,
@@ -194,7 +194,7 @@ type Data struct {
 	PeriodFrom *string `json:"period_from,omitempty"`
 	PeriodTo   *string `json:"period_to,omitempty"`
 	// Reason: perché cambiano i dati. Obbligatoria quando cambia l'obbligo normativo, e quando cambia
-	// la stima di una richiesta già approvata (verifica di usabilità, G5 e G7; dati_modifica.go).
+	// la stima di una richiesta già approvata (dati_modifica.go).
 	// Driver, scadenza normativa e data desiderata "" si svuotano.
 	Reason *string `json:"reason,omitempty"`
 	// Clear: le stime da svuotare, per nome (estimate_low_cents, estimate_high_cents, estimate_effort_days).

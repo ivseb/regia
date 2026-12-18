@@ -304,8 +304,8 @@ func assetReleaseOut(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
 	return out, err
 }
 
-// changeAssetRelease cambia il change (e la richiesta) del rilascio di un asset, finché nessuna voce è uscita
-// (verifica di usabilità, C6). Senza un change nuovo, la richiesta si collega a quello che c'è. Il change passa
+// changeAssetRelease cambia il change (e la richiesta) del rilascio di un asset, finché nessuna voce è uscita.
+// Senza un change nuovo, la richiesta si collega a quello che c'è. Il change passa
 // anche ai piani ancora aperti; ar prende i valori nuovi.
 func (s *Service) changeAssetRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor, ar *assetRelease, in AssetReleaseInput) error {
 	st, err := loadSettings(ctx, tx)

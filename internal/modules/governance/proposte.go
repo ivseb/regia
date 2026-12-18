@@ -14,11 +14,11 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// «Proponi al comitato» (verifica di usabilità, C33). Chi segue la richiesta (demand manager, PMO,
+// «Proponi al comitato». Chi segue la richiesta (demand manager, PMO,
 // amministratore) non può mettere un punto all'ordine del giorno: lo fa il segretario dell'organo. La proposta
 // è quindi una riga con la domanda («che cosa si chiede di decidere»), un avviso al segretario (al presidente
 // se manca) e una voce nel suo «Da fare» con il pulsante che la aggiunge alla prossima seduta. Il punto
-// nasce con la domanda e con la descrizione breve della richiesta (C37).
+// nasce con la domanda e con la descrizione breve della richiesta.
 
 const maxProposalAsk = 2000
 

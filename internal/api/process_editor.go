@@ -11,7 +11,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Editor visuale dei processi (sdlc.md §10): metadati, catalogo per la creazione,
+// Editor visuale dei processi: metadati, catalogo per la creazione,
 // validazione dal vivo senza salvataggio.
 
 func (s *Server) processMeta(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

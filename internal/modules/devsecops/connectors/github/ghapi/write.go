@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// Le uniche chiamate che scrivono su GitHub (adozione guidata, replica/devsecops.md §3.4):
+// Le uniche chiamate che scrivono su GitHub (adozione guidata):
 // un branch, i file di adozione e la pull request. Servono i permessi facoltativi
 // «Contents» e «Pull requests» in scrittura della GitHub App; senza, la procedura offre i
 // file da scaricare. Nessuna di queste chiamate si ripete da sola: una scrittura non è

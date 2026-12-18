@@ -1,4 +1,4 @@
-// Package projects è il progetto sopra le epiche (replica/progetti.md, passi 1 e 2): la
+// Package projects è il progetto sopra le epiche: la
 // richiesta dice perché e quanto, il progetto come, quando e chi, l'epic cosa fa un team.
 //
 // Il progetto è un elemento di tipo project del motore unico, nello spazio PRJ, con il suo
@@ -48,7 +48,7 @@ const (
 	TypeMilestone     = "milestone"
 	TypeDeliverable   = "deliverable"
 	TypeChangeRequest = "change_request"
-	// TypeProgressClaim: SAL, stato di avanzamento lavori di un work package del fornitore (passo 4).
+	// TypeProgressClaim: SAL, stato di avanzamento lavori di un work package del fornitore.
 	TypeProgressClaim = "progress_claim"
 
 	RequestType = "business_request" // modulo demand
@@ -57,14 +57,14 @@ const (
 	RelDependsOn = "depends_on"
 
 	// RoleSupplierContact: il contatto del fornitore sul work package. Se il work package lo
-	// prevede (supplier_updates) dichiara i SAL e consegna i deliverable (decisione 3 del 2026-11-26).
+	// prevede (supplier_updates) dichiara i SAL e consegna i deliverable.
 	RoleSupplierContact = "supplier_contact"
 
 	// SubjectPhaseGate: approvazione del cancello di una fase, nel motore delle approvazioni.
 	SubjectPhaseGate = "phase_gate"
 	// GatePolicyStage: la politica di approvazione dei cancelli (approval_policies.stage).
 	GatePolicyStage = "Cancello di fase"
-	// SubjectChangeRequest: approvazione di una change request (passo 3).
+	// SubjectChangeRequest: approvazione di una change request.
 	SubjectChangeRequest = "change_request"
 	// CRPolicyStage: la politica di approvazione delle change request.
 	CRPolicyStage = "Change request"
@@ -88,7 +88,7 @@ var processFiles = []string{"program_standard.json", "project_standard.json", "w
 	"plan_activity_standard.json", "milestone_standard.json", "change_request_standard.json",
 	"progress_claim_standard.json", "deliverable_standard.json"}
 
-// BudgetFunc restituisce il budget del progetto (passo 5): i budget del progetto e delle richieste
+// BudgetFunc restituisce il budget del progetto: i budget del progetto e delle richieste
 // confluite, con consuntivo e impegnato di tutta la discendenza. Non controlla chi guarda (lo fa
 // budgetVisible); restituisce nil se non c'è niente da mostrare. La imposta il server con il modulo
 // finance.
@@ -102,7 +102,7 @@ type EpicFunc func(ctx context.Context, tx pgx.Tx, actor engine.Actor, wpRef str
 type MissingDoc struct {
 	Name   string `json:"name"`
 	Author string `json:"author"`
-	// PageKey: la pagina del documento, per il collegamento accanto al pulsante del cancello (L4).
+	// PageKey: la pagina del documento, per il collegamento accanto al pulsante del cancello.
 	PageKey string `json:"page_key,omitempty"`
 }
 
@@ -181,10 +181,10 @@ func describe(eng *engine.Service) {
 // ---------------------------------------------------------------------------
 // Permessi
 
-// PermPlan: pianificare tutti i progetti e decidere su SAL e deliverable (rbac.ProjectsPlan, G20).
+// PermPlan: pianificare tutti i progetti e decidere su SAL e deliverable (rbac.ProjectsPlan).
 const PermPlan = "projects.plan"
 
-// canPlan dice chi modifica il piano del progetto (verifica di usabilità, G20). Prima bastava
+// canPlan dice chi modifica il piano del progetto. Prima bastava
 // element.write, su qualsiasi progetto; ora serve una di queste:
 //   - il permesso projects.plan (l'ufficio di PMO; chi ha portfolio.admin lo ha per implicazione);
 //   - un ruolo che pianifica sul progetto (capacità «plans»: di partenza PM e PMO);
@@ -215,7 +215,7 @@ func canPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID strin
 }
 
 // canDecide dice chi accetta, respinge o annulla l'accettazione di SAL e deliverable: il PM e il PMO
-// del progetto e chi ha projects.plan (G20). La decisione conta per i pagamenti: non basta poter
+// del progetto e chi ha projects.plan. La decisione conta per i pagamenti: non basta poter
 // modificare il piano, e resta separata da chi dichiara (il contatto del fornitore).
 func canDecide(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) (bool, error) {
 	if actor.Has(PermPlan) {
@@ -380,7 +380,7 @@ func (s *Service) afterTransition(ctx context.Context, tx pgx.Tx, ev engine.Tran
 	case RequestType:
 		return s.requestMoved(ctx, tx, ev)
 	case TypeProject:
-		// Il progetto in esecuzione o chiuso porta con sé la richiesta (G28, coerenza.go).
+		// Il progetto in esecuzione o chiuso porta con sé la richiesta (coerenza.go).
 		return s.projectMoved(ctx, tx, ev)
 	case TypeProgressClaim, TypeDeliverable:
 		// «Ritira» il SAL o «Annulla» il deliverable dal processo.
@@ -402,7 +402,7 @@ func (s *Service) afterTransition(ctx context.Context, tx pgx.Tx, ev engine.Tran
 				return err
 			}
 		}
-		// Un work package o una milestone annullati escono dal perimetro della baseline (passo 5).
+		// Un work package o una milestone annullati escono dal perimetro della baseline.
 		if el.StateCategory == "cancelled" && el.TypeKey != TypeActivity {
 			if projectID, _, err := itemProject(ctx, tx, el.ID); err == nil {
 				return s.checkTolerances(ctx, tx, sysActor(ev.Actor), projectID)
@@ -447,7 +447,7 @@ func (s *Service) requestMoved(ctx context.Context, tx pgx.Tx, ev engine.Transit
 }
 
 // checkGate: una voce di una fase non parte finché un cancello acceso di una fase precedente
-// non è approvato (decisione 2: cancello facoltativo, per fase). Per le persone il passaggio è
+// non è approvato (cancello facoltativo, per fase). Per le persone il passaggio è
 // già bloccato prima (gateBlocks, cancello_avvio.go); qui restano le regole dei processi.
 func checkGate(ctx context.Context, tx pgx.Tx, el *engine.Element) error {
 	g, err := closedGateOf(ctx, tx, el.ID)

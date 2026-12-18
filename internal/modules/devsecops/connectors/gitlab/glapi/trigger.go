@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-// Operazioni (DevSecOps, passo 4): lo SHA del file della pipeline (blob_id) per la lista
+// Operazioni: lo SHA del file della pipeline (blob_id) per la lista
 // consentita della sicurezza, e l'avvio della pipeline con un token di trigger del progetto.
 // L'avvio non si ripete da solo: l'idempotenza la garantisce Regia prima di chiamare.
 

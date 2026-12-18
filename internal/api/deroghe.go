@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Deroghe ed eccezioni uniformi (C12): classi, rinnovi, piani di rimedio, coda unica delle scadenze, ratifica.
+// Deroghe ed eccezioni uniformi: classi, rinnovi, piani di rimedio, coda unica delle scadenze, ratifica.
 
 func (s *Server) derogheRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/waiver-classes", inTenant(s.waiverClasses))

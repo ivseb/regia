@@ -11,7 +11,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Campagne e ricette gestibili (C13, C14): cambiare titolo, scadenza e responsabile finché la
+// Campagne e ricette gestibili: cambiare titolo, scadenza e responsabile finché la
 // campagna è aperta; togliere una ricetta. Servono gli stessi permessi di chi le crea.
 //
 // La CVE e il pacchetto della campagna NON si cambiano: dai due si calcolano i bersagli, e gli

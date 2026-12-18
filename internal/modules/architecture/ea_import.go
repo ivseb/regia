@@ -1,6 +1,6 @@
 package architecture
 
-// Import ed export del catalogo esteso (replica/architettura-ea.md §7): capability e
+// Import ed export del catalogo esteso: capability e
 // dipendenze in CSV (sul modello dell'import delle applicazioni: prova senza salvare,
 // savepoint per riga) e l'intero catalogo in JSON (formato regia.ea/v1).
 //

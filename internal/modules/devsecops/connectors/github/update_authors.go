@@ -7,7 +7,7 @@ import (
 )
 
 // DefaultUpdateAuthors sono i robot delle dipendenze riconosciuti sempre: le loro pull request
-// aperte diventano aggiornamenti delle dipendenze (DevSecOps, passo 5).
+// aperte diventano aggiornamenti delle dipendenze.
 var DefaultUpdateAuthors = []string{"renovate[bot]", "dependabot[bot]"}
 
 var authorRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,59}(\[bot\])?$`)

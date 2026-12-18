@@ -209,8 +209,7 @@ type AppView struct {
 	CriticalDeclared bool    `json:"critical_declared"`
 	CriticalRequired bool    `json:"critical_required"`
 	// Capabilities: le capability che l'applicazione supporta direttamente, con la loro BIA
-	// (o nessuna): dalla scheda dell'applicazione si apre la BIA o la si avvia (seconda verifica
-	// per compiti, ondata B).
+	// (o nessuna): dalla scheda dell'applicazione si apre la BIA o la si avvia).
 	Capabilities []ServedCap `json:"capabilities"`
 	Dependencies []DepRef    `json:"dependencies"`
 	Plans        []PlanRef   `json:"plans"`

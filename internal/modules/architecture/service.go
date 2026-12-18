@@ -294,7 +294,7 @@ var clearable = []string{"rto_minutes", "rpo_minutes", "hosting", "data_classifi
 func (in *ApplicationInput) clears(field string) bool { return slices.Contains(in.Clear, field) }
 
 // continuityOnly: la modifica tocca solo RTO, RPO e funzione critica, i dati che il responsabile
-// della continuità può scrivere anche senza architecture.write (verifica di usabilità, B2).
+// della continuità può scrivere anche senza architecture.write.
 func (in *ApplicationInput) continuityOnly() bool {
 	if in.Name != nil || in.Description != nil || in.Code != nil || in.Criticality != nil || in.DataClassification != nil || in.Hosting != nil || in.TeamID != nil || in.Origin != nil {
 		return false
@@ -449,7 +449,7 @@ func writeApp(ctx context.Context, tx pgx.Tx, id string, in ApplicationInput) er
 }
 
 // UpdateApplication modifica l'applicazione (architecture.write). RTO, RPO e funzione critica li
-// modifica anche chi ha continuity.write (verifica di usabilità, B2).
+// modifica anche chi ha continuity.write.
 func (s *Service) UpdateApplication(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in ApplicationInput) (*Application, error) {
 	if !actor.Has(PermWrite) && !(actor.Has(rbac.ContinuityWrite) && in.continuityOnly()) {
 		return nil, engine.ErrForbidden

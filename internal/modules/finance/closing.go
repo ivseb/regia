@@ -19,7 +19,7 @@ import (
 )
 
 // ---------------------------------------------------------------------
-// «Ripartisci» (budget.md §6): anteprima e conferma
+// «Ripartisci»: anteprima e conferma
 // ---------------------------------------------------------------------
 
 // Modi di ripartizione.
@@ -467,7 +467,7 @@ func firstNonEmpty(v ...string) string {
 }
 
 // ---------------------------------------------------------------------
-// Fine periodo (budget.md §3)
+// Fine periodo
 // ---------------------------------------------------------------------
 
 type ClosureLine struct {
@@ -757,7 +757,7 @@ type Closure struct {
 }
 
 // CloseInput conferma la chiusura. Se c'è un riporto serve approve_carry: il riporto lo
-// approva esplicitamente chi chiude (budget.md §3).
+// approva esplicitamente chi chiude.
 type CloseInput struct {
 	ApproveCarry bool `json:"approve_carry"`
 }
@@ -982,7 +982,7 @@ func (s *Service) UndoClose(ctx context.Context, tx pgx.Tx, a engine.Actor, peri
 }
 
 // ---------------------------------------------------------------------
-// Trasferimenti tra nodi (budget.md §4)
+// Trasferimenti tra nodi
 // ---------------------------------------------------------------------
 
 type AllocTransfer struct {

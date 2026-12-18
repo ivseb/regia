@@ -11,7 +11,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Viste salvate delle liste (piano, passo 16; modulo views).
+// Viste salvate delle liste (modulo views).
 
 func viewerOf(p *auth.Principal) views.Viewer {
 	return views.Viewer{MemberID: p.MemberID, Admin: p.Can(rbac.TenantAdmin)}

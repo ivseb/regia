@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// Tipi di dati dell'applicazione (G32): ingresso validato, lettura dei valori di prima, fatti.
+// Tipi di dati dell'applicazione: ingresso validato, lettura dei valori di prima, fatti.
 func TestDataKinds(t *testing.T) {
 	for in, want := range map[string]string{
 		"":                        "",

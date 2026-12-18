@@ -2,7 +2,7 @@ package notify
 
 import "regia/internal/platform/i18n"
 
-// Correzione delle ore approvate (terza ondata di correzioni di usabilità, G2): due eventi in più
+// Correzione delle ore approvate: due eventi in più
 // delle notifiche KindTimesheet, in un file a parte per non toccare l'elenco di timesheet.go.
 //   - correction: la persona chiede di correggere la settimana approvata (a chi può riaprirla);
 //   - correction_declined: chi poteva riaprirla la lascia chiusa, con il motivo (alla persona).

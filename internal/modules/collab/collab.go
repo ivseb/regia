@@ -1,5 +1,5 @@
 // Package collab gestisce la collaborazione sugli elementi: commenti in markdown leggero
-// con menzioni, allegati su disco e osservatori (piano, passo 3). Le notifiche le genera
+// con menzioni, allegati su disco e osservatori. Le notifiche le genera
 // il pacchetto notify, nella stessa transazione.
 //
 // Permessi: chi legge l'elemento ne legge commenti e allegati; per scrivere serve

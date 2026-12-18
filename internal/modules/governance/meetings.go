@@ -103,10 +103,10 @@ type Item struct {
 	PurposeName string `json:"purpose_name" db:"-"`
 	TypeKey     string `json:"type"`
 	TypeName    string `json:"type_name"`
-	// Ask e Summary (C37): che cosa si chiede di decidere (dalla proposta) e la descrizione breve della richiesta.
+	// Ask e Summary: che cosa si chiede di decidere (dalla proposta) e la descrizione breve della richiesta.
 	Ask     string `json:"ask"`
 	Summary string `json:"summary"`
-	// Corrections: correzioni prima del verbale e rettifiche dopo, dalla più vecchia (G11, correzioni.go).
+	// Corrections: correzioni prima del verbale e rettifiche dopo, dalla più vecchia (correzioni.go).
 	Corrections []Correction `json:"corrections" db:"-"`
 	// PriorDecisions, Budget, Conflicts: il contesto per chi decide (contesto.go).
 	PriorDecisions []PriorDecision `json:"prior_decisions" db:"-"`
@@ -182,19 +182,19 @@ type Meeting struct {
 	MinutesApprovedAt *time.Time `json:"minutes_approved_at"`
 	MinutesApprovedBy *string    `json:"minutes_approved_by"`
 	MinutesHash       *string    `json:"minutes_hash"`
-	// Notified (C39): quante persone sono state avvisate dall'ultimo punto aggiunto (solo a seduta convocata).
+	// Notified: quante persone sono state avvisate dall'ultimo punto aggiunto (solo a seduta convocata).
 	Notified   int  `json:"notified,omitempty"`
 	CanManage  bool `json:"can_manage"`  // presidente, segretario o governo del portafoglio
 	CanDecide  bool `json:"can_decide"`  // presidente o segretario
 	CanApprove bool `json:"can_approve"` // presidente: approva il verbale
-	// CanCorrect: chi guarda può correggere una decisione (G11): presidente o segretario a seduta
+	// CanCorrect: chi guarda può correggere una decisione: presidente o segretario a seduta
 	// svolta, il solo presidente con una rettifica dopo il verbale.
 	CanCorrect bool `json:"can_correct"`
 	// ByAdmin: chi guarda non presiede né verbalizza ma amministra l'organizzazione: decide, scrive e approva
 	// il verbale d'ufficio, al posto di Officers, con la motivazione (engine/ufficio.go).
 	ByAdmin  bool   `json:"by_admin,omitempty"`
 	Officers string `json:"officers,omitempty"`
-	// Annullamento (G10): perché, chi e quando.
+	// Annullamento: perché, chi e quando.
 	CancelReason  *string    `json:"cancel_reason"`
 	CancelledAt   *time.Time `json:"cancelled_at"`
 	CancelledBy   *string    `json:"cancelled_by"`
@@ -554,7 +554,7 @@ func (s *Service) UpdateMeeting(ctx context.Context, tx pgx.Tx, actor engine.Act
 		id, at, in.Title, in.Location, in.Link); err != nil {
 		return nil, err
 	}
-	// Una seduta spostata: l'ordine del giorno e le presenze restano (G10); la storia delle richieste lo dice
+	// Una seduta spostata: l'ordine del giorno e le presenze restano; la storia delle richieste lo dice
 	// e i partecipanti ricevono l'avviso, anche se cambiano solo il luogo o il collegamento (avvisi.go).
 	moved := !at.Equal(m.ScheduledAt)
 	if moved {
@@ -583,8 +583,8 @@ var transitions = map[string][]string{
 	Convened: {Held, Cancelled},
 }
 
-// SetStatus convoca, segna come svolta o annulla la seduta. Per annullarla serve la motivazione
-// (G10): resta nella seduta, nella storia delle richieste all'ordine del giorno e nell'audit.
+// SetStatus convoca, segna come svolta o annulla la seduta. Per annullarla serve la motivazione:
+// resta nella seduta, nella storia delle richieste all'ordine del giorno e nell'audit.
 func (s *Service) SetStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, to, reason string) (*Meeting, error) {
 	m, err := s.head(ctx, tx, actor, id, true)
 	if err != nil {
@@ -628,7 +628,7 @@ func (s *Service) SetStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		where id = $1`, id, to, nullable(reason), nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
-	// Chi inizia la seduta c'è (verifica per compiti, ondata 2): se siede nell'organo risulta presente,
+	// Chi inizia la seduta c'è: se siede nell'organo risulta presente,
 	// senza doversi segnare a mano prima di contare il quorum.
 	if to == Held && actor.MemberID != "" {
 		if _, err := tx.Exec(ctx, `update meeting_attendance set present = true where meeting_id = $1 and member_id = $2 and not present`,
@@ -731,7 +731,7 @@ func (s *Service) AddItemFor(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"element_id": el.ID, "purpose": purpose}}); err != nil {
 		return nil, err
 	}
-	// C39: a seduta già convocata i membri sanno che l'ordine del giorno è cambiato; prima della convocazione
+	// A seduta già convocata i membri sanno che l'ordine del giorno è cambiato; prima della convocazione
 	// lo leggeranno nella convocazione stessa.
 	notified := 0
 	if m.Status == Convened {
@@ -830,9 +830,9 @@ type DecisionInput struct {
 	Decision   string `json:"decision"` // approved | approved_with_conditions | rejected | deferred | informational
 	Note       string `json:"note"`
 	Conditions string `json:"conditions"`
-	// ConflictConfirmed: chi registra ha confermato dopo l'avviso di conflitto d'interesse (F24): resta nell'audit.
+	// ConflictConfirmed: chi registra ha confermato dopo l'avviso di conflitto d'interesse: resta nell'audit.
 	ConflictConfirmed bool `json:"conflict_confirmed"`
-	// ConditionItems: le condizioni una per una, con responsabile e scadenza (G12). Senza, ogni riga
+	// ConditionItems: le condizioni una per una, con responsabile e scadenza. Senza, ogni riga
 	// di Conditions diventa una voce.
 	ConditionItems []approval.ConditionInput `json:"condition_items"`
 }

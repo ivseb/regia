@@ -15,7 +15,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Spazio dell'auditor (ondata 3, C6; docs/sviluppo/spazio-auditor.md). I permessi li verifica il
+// Spazio dell'auditor (docs/sviluppo/spazio-auditor.md). I permessi li verifica il
 // modulo: l'auditor (grc.audit) scrive incarichi, campioni, richieste, commenti e rilievi.
 
 func (s *Server) grcAuditRoutes(mux *http.ServeMux) {

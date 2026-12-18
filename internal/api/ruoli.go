@@ -16,8 +16,7 @@ import (
 // ruoli del tenant (RBAC, anche tramite i gruppi), ruoli sugli oggetti (stakeholders, anche tramite i
 // gruppi), appartenenza ai team e agli organi. Sola lettura, con i permessi e la RLS di chi chiede.
 
-// Profili, nell'ordine in cui si mostrano (il primo è quello principale). Dalla verifica per compiti
-// i ruoli specialistici hanno ognuno il suo profilo, con il primo passo e la pagina da cui partire:
+// Profili, nell'ordine in cui si mostrano (il primo è quello principale). I ruoli specialistici hanno ognuno il suo profilo, con il primo passo e la pagina da cui partire:
 // prima erano tutti «Sicurezza e conformità», che mandava alle valutazioni anche chi non ne compila.
 const (
 	profAdmin      = "admin"

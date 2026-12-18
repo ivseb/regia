@@ -1,4 +1,4 @@
-// Package ollama è l'adattatore nativo di Ollama (replica/ai.md §3 e §4) sulla sua API
+// Package ollama è l'adattatore nativo di Ollama sulla sua API
 // documentata: /api/chat con gli strumenti e lo streaming a righe JSON, /api/tags per i modelli
 // installati con le loro capacità (/api/show per le versioni che non le elencano), così Regia
 // segnala i modelli che non sanno usare strumenti e propone i livelli: il modello più grande
@@ -299,7 +299,7 @@ func (p *provider) Models(ctx context.Context) ([]ai.ModelInfo, error) {
 
 // proposeTiers segna il modello più grande (approfondito) e il più piccolo (rapido) fra quelli
 // che sanno usare strumenti o non lo dichiarano. Con un solo modello vale per tutti e due i
-// livelli (replica/ai.md §4): lo si propone come approfondito, e il rapido ricade su di lui.
+// livelli: lo si propone come approfondito, e il rapido ricade su di lui.
 func proposeTiers(list []ai.ModelInfo) {
 	big, small := -1, -1
 	for i, m := range list {

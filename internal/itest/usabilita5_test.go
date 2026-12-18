@@ -26,7 +26,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Quinta ondata di correzioni di usabilità:
+// Permessi e ruoli di sicurezza:
 //   - le vulnerabilità le chiude chi fa sicurezza, il referente del team owner e l'amministratore;
 //     l'architetto configura gate e SLA ma non chiude le critiche né segna i falsi positivi;
 //     «Sicurezza operativa» segnala anche rischi e incidenti;

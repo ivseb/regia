@@ -20,7 +20,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Portale del richiedente (demand.md §14 D01, §16 decisione 7). Il richiedente ha
+// Portale del richiedente Il richiedente ha
 // portal.submit e vede solo le proprie richieste (engine.CanRead: segnalatore o
 // stakeholder). Il portale è configurabile per tenant: benvenuto, tipi esposti con i
 // campi mostrati, spiegazione delle fasi in parole semplici.
@@ -84,7 +84,7 @@ type PhaseText struct {
 // afterApproval apre il testo delle fasi che seguono l'approvazione.
 const afterApproval = "È approvata: "
 
-// draftReadOnly: il testo della bozza per chi la legge senza averla aperta (N9).
+// draftReadOnly: il testo della bozza per chi la legge senza averla aperta.
 const draftReadOnly = "La richiesta è ancora una bozza: la completa e la invia chi l'ha aperta."
 
 // defaultPhaseTexts spiegano le fasi del processo standard in parole semplici.
@@ -417,7 +417,7 @@ type MyRequest struct {
 	// Returned: rimandata al richiedente (tornata nella prima fase da un'altra, per mano di qualcun altro):
 	// la home del portale la mette in evidenza, non tra le altre.
 	Returned bool `json:"returned,omitempty"`
-	// Asked: chi la segue ha fatto una domanda a cui il richiedente non ha ancora risposto (C12).
+	// Asked: chi la segue ha fatto una domanda a cui il richiedente non ha ancora risposto.
 	Asked bool `json:"asked,omitempty"`
 	// Role: il ruolo di chi guarda quando non è il richiedente (sponsor, referente di business): B10.
 	Role string `json:"role,omitempty"`
@@ -513,7 +513,7 @@ const mineSQL = `(e.reporter_id = $1 or exists (select 1 from stakeholders sh
 	where sh.element_id = e.id and sh.member_id = $1))`
 
 // involvedSQL: le richieste che la persona $1 vede nel portale. Sono le sue (mineSQL) e quelle in cui ha un
-// ruolo di sponsor o di referente di business, anche se non le ha aperte lei (B10): le legge, senza poterle
+// ruolo di sponsor o di referente di business, anche se non le ha aperte lei: le legge, senza poterle
 // modificare, ritirare o rimandare.
 const involvedSQL = `(` + mineSQL + ` or exists (select 1 from stakeholders sh2
 	join stakeholder_roles r2 on r2.tenant_id = sh2.tenant_id and r2.id = sh2.role_id and r2.key in ('sponsor', 'business_owner')
@@ -571,7 +571,7 @@ func (s *Service) myRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		out[i].Asked = out[i].Asked && out[i].Role == ""
 		out[i].Text = plainText(ps, out[i].Phase, "")
 		if out[i].Role != "" && out[i].Text == defaultPhaseTexts["Bozza"] {
-			out[i].Text = draftReadOnly // N9: chi la legge soltanto non la modifica né la invia
+			out[i].Text = draftReadOnly // chi la legge soltanto non la modifica né la invia
 		}
 	}
 	return out, nil
@@ -607,27 +607,27 @@ type PortalRequest struct {
 	// ContinuesIn: un'altra richiesta del richiedente la riprende («riproposta come DEM-19»).
 	ContinuesIn *KeyTitle `json:"continues_in,omitempty"`
 	NextStep    string    `json:"next_step"`
-	// NextAsk: che cosa serve da chi guarda nel passo che viene (B1).
+	// NextAsk: che cosa serve da chi guarda nel passo che viene.
 	NextAsk    string   `json:"next_ask"`
 	FollowedBy []Person `json:"followed_by"`
-	// Asks: i documenti del progetto collegato che la persona scrive o approva (B2).
+	// Asks: i documenti del progetto collegato che la persona scrive o approva.
 	Asks []DocAsk `json:"asks"`
-	// Clarifications: domande di chi la segue (aperte in cima) e le risposte; anche le domande dei rimandi in bozza (C12, C13).
+	// Clarifications: domande di chi la segue (aperte in cima) e le risposte; anche le domande dei rimandi in bozza.
 	Clarifications []Clarification `json:"clarifications"`
 	// CanAnswer: chi guarda è il richiedente e può rispondere alle domande aperte.
 	CanAnswer bool `json:"can_answer"`
-	// MyRole: il ruolo di chi guarda quando non è il richiedente (sponsor, referente): la pagina è di sola lettura (B10).
+	// MyRole: il ruolo di chi guarda quando non è il richiedente (sponsor, referente): la pagina è di sola lettura.
 	MyRole  string       `json:"my_role,omitempty"`
 	Data    []LabelValue `json:"data"`
 	Actions []Action     `json:"actions"` // passaggi che il richiedente può fare (invia, ritira)
-	// Withdraw: «Non mi serve più» (ritiro subito o richiesta di chiusura), C16.
+	// Withdraw: «Non mi serve più» (ritiro subito o richiesta di chiusura).
 	Withdraw *WithdrawInfo `json:"withdraw,omitempty"`
 	// Returned: l'ultimo passaggio di fase con il commento di chi l'ha fatto (rimandata in bozza,
 	// respinta, sospesa…): il richiedente sa che cosa correggere o perché.
 	Returned *ReturnNote `json:"returned,omitempty"`
 	// Edit: la richiesta è in bozza e il richiedente la modifica con il modulo del portale già compilato.
 	Edit *PortalEdit `json:"edit,omitempty"`
-	// Nudge: «Sollecita» chi la segue (C7); assente se non c'è nessuno a cui scrivere.
+	// Nudge: «Sollecita» chi la segue; assente se non c'è nessuno a cui scrivere.
 	Nudge *NudgeInfo `json:"nudge,omitempty"`
 	// SponsorNote: manca lo sponsor e chi lo indicherà.
 	SponsorNote string    `json:"sponsor_note,omitempty"`
@@ -680,11 +680,11 @@ type Delivered struct {
 type PathStep struct {
 	Name  string `json:"name"`
 	State string `json:"state"` // done | current | stopped | todo (stopped: la fase in cui una richiesta respinta si è fermata)
-	// At: per un passo fatto quando è stato completato, per quello corrente da quando c'è (B7).
+	// At: per un passo fatto quando è stato completato, per quello corrente da quando c'è.
 	At *time.Time `json:"at,omitempty"`
 }
 
-// Contact è una persona da cui farsi rispondere, con l'indirizzo se c'è (C7).
+// Contact è una persona da cui farsi rispondere, con l'indirizzo se c'è.
 type Contact struct {
 	Name  string `json:"name"`
 	Email string `json:"email,omitempty"`
@@ -698,7 +698,7 @@ type Person struct {
 	Group    bool      `json:"group,omitempty"`
 }
 
-// DocAsk è un documento del progetto collegato che la persona scrive o approva («Cosa ti chiederemo», B2).
+// DocAsk è un documento del progetto collegato che la persona scrive o approva («Cosa ti chiederemo»).
 type DocAsk struct {
 	Name         string `json:"name"`
 	Project      string `json:"project"`
@@ -721,7 +721,7 @@ type Action struct {
 	Label           string `json:"label"`
 	CommentRequired bool   `json:"comment_required"`
 	Blocked         string `json:"blocked,omitempty"`
-	// Missing: i campi obbligatori che mancano per il passaggio (B5): il portale li scrive sotto il pulsante spento.
+	// Missing: i campi obbligatori che mancano per il passaggio: il portale li scrive sotto il pulsante spento.
 	Missing []string `json:"missing,omitempty"`
 }
 
@@ -742,7 +742,7 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 			return nil, err
 		}
 	}
-	// Sponsor e referente di business (B10): la richiesta la leggono nel portale, di sola lettura come chi decide.
+	// Sponsor e referente di business: la richiesta la leggono nel portale, di sola lettura come chi decide.
 	if !mine && portale {
 		if err := tx.QueryRow(ctx, `select coalesce(string_agg(distinct r.name, ', ' order by r.name), '') from stakeholders sh
 			join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key in ('sponsor', 'business_owner')
@@ -757,7 +757,7 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 	}
 	// Anche chi deve decidere (o ha deciso) un passo di approvazione sulla richiesta, come lo sponsor che non
-	// l'ha aperta, la apre dal portale: ci trova il riquadro «Tocca a te decidere» (verifica Voltaria, G8), e
+	// l'ha aperta, la apre dal portale: ci trova il riquadro «Tocca a te decidere», e
 	// dopo la decisione la pagina non sparisce. Non ne guadagna altro: i passaggi di fase e la modifica
 	// restano di chi l'ha aperta.
 	if !mine {
@@ -794,7 +794,7 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 	}
 	out.Text = plainText(ps, el.State, desc[el.State])
-	// Chi legge una bozza senza averla aperta (sponsor, referente) non può modificarla né inviarla (N9).
+	// Chi legge una bozza senza averla aperta (sponsor, referente) non può modificarla né inviarla.
 	if onlyDecides && out.Text == defaultPhaseTexts["Bozza"] {
 		out.Text = draftReadOnly
 	}
@@ -805,7 +805,7 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 	}
 	cur := slices.Index(main, el.State)
-	// Le date dei passi (B7): da quando la richiesta è in ogni fase, dalla storia dei passaggi.
+	// Le date dei passi: da quando la richiesta è in ogni fase, dalla storia dei passaggi.
 	entered, err := phaseEntries(ctx, tx, el.ID)
 	if err != nil {
 		return nil, err
@@ -824,7 +824,7 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		if cur < 0 && out.Outcome != nil && el.StateCategory == "cancelled" {
 			stoppedAt = slices.Index(main, out.Outcome.From)
 			// Respinta da una fase fuori percorso («Da ridecidere»): si è fermata nell'ultima fase del percorso in cui è
-			// entrata. È quella che si dice, perché la lista dei passi non ha l'altra (B6).
+			// entrata. È quella che si dice, perché la lista dei passi non ha l'altra.
 			if stoppedAt < 0 {
 				for i, name := range main {
 					if at, ok := entered[name]; ok && (stoppedAt < 0 || !at.Before(entered[main[stoppedAt]])) {
@@ -890,7 +890,7 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 	case el.StateCategory == "done" || el.StateCategory == "cancelled":
 		out.NextStep = "Nessuno: la richiesta è conclusa."
 	// «Inviala» vale per la richiesta del richiedente; per un progetto (o altro) si dice la fase che viene
-	// e cosa vi succede, come per le fasi successive (verifica di usabilità B12).
+	// e cosa vi succede, come per le fasi successive.
 	case cur == 0 && el.StateCategory == "todo" && len(main) > 1 && el.TypeKey == demand.TypeKey:
 		if onlyDecides {
 			out.NextStep = "Quando è completa, la invierà chi l'ha aperta: passerà a «" + portalPhaseName(main[1]) + "»."
@@ -973,7 +973,7 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 			return nil, err
 		}
 		// Con le voci del catalogo salvate, il richiedente rivede solo i campi che un modulo gli chiede: gli altri
-		// (tipo di intervento, programma, stream…) li scrive chi lavora la richiesta (C9).
+		// (tipo di intervento, programma, stream…) li scrive chi lavora la richiesta.
 		offered := map[string]bool{}
 		for _, e := range entries {
 			if e.Type != el.TypeKey {
@@ -1033,7 +1033,7 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 			return nil, err
 		}
 	}
-	// «Non mi serve più» (C16): sempre presente finché la richiesta è aperta; ritira subito dove il processo lo
+	// «Non mi serve più»: sempre presente finché la richiesta è aperta; ritira subito dove il processo lo
 	// lascia fare, altrimenti chiede la chiusura. I passaggi verso una fase annullata escono dall'elenco.
 	if !onlyDecides && canPortal(actor) {
 		if out.Withdraw, trs, err = s.withdrawInfo(ctx, tx, el, trs); err != nil {
@@ -1249,7 +1249,7 @@ func phaseEntries(ctx context.Context, tx pgx.Tx, elementID string) (map[string]
 }
 
 // groupContacts: alcune persone attive del gruppo, con l'indirizzo, da cui farsi rispondere. Chi amministra
-// l'organizzazione non è una persona a cui rivolgersi per una richiesta (C7): compare solo se nel gruppo non c'è nessun altro.
+// l'organizzazione non è una persona a cui rivolgersi per una richiesta: compare solo se nel gruppo non c'è nessun altro.
 func groupContacts(ctx context.Context, tx pgx.Tx, groupID string, limit int) ([]Contact, error) {
 	scan := func(r pgx.CollectableRow) (Contact, error) {
 		var c Contact
@@ -1287,7 +1287,7 @@ func groupContacts(ctx context.Context, tx pgx.Tx, groupID string, limit int) ([
 }
 
 // requestDocs: i documenti del progetto collegato alla richiesta (project_requests) che la persona scrive (autrice
-// indicata dal piano documentale) o approva (revisore della pagina): «Cosa ti chiederemo» (B2). Solo l'elenco: la
+// indicata dal piano documentale) o approva (revisore della pagina): «Cosa ti chiederemo». Solo l'elenco: la
 // scrittura è nell'editor dei documenti del portale (modulo pianodoc).
 func requestDocs(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID string) ([]DocAsk, error) {
 	out := []DocAsk{}
@@ -1331,7 +1331,7 @@ func requestDocs(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID s
 	return out, rows.Err()
 }
 
-// defaultAskTexts: che cosa serve dal richiedente nel passo che viene, quando nessun documento lo dice (B1).
+// defaultAskTexts: che cosa serve dal richiedente nel passo che viene, quando nessun documento lo dice.
 var defaultAskTexts = map[string]string{
 	"Triage":           "Per ora niente: se servono chiarimenti ti scriviamo qui e ti arriva una notifica.",
 	"Valutazione":      "Per ora niente: se servono chiarimenti ti scriviamo qui e ti arriva una notifica.",
@@ -1343,7 +1343,7 @@ var defaultAskTexts = map[string]string{
 }
 
 // askTextsWithDocs: gli stessi passi quando la sezione «Cosa ti chiederemo» c'è davvero (ci sono documenti da scrivere
-// o da approvare): solo allora si rimanda a lei (N10).
+// o da approvare): solo allora si rimanda a lei.
 var askTextsWithDocs = map[string]string{
 	"Pianificazione": "Se serve un tuo documento o una tua firma, lo trovi sotto «Cosa ti chiederemo»; il resto lo organizziamo noi.",
 	"In esecuzione":  "Se serve un tuo documento o una tua firma, lo trovi sotto «Cosa ti chiederemo»; il resto lo fanno i team.",
@@ -1381,7 +1381,7 @@ func nextAsk(ps *PortalSettings, main []string, cur int, desc map[string]string,
 		}
 		return text + "."
 	}
-	// Una bozza: serve che chi l'ha aperta la completi e la invii (N8); chi la legge soltanto non ha niente da fare.
+	// Una bozza: serve che chi l'ha aperta la completi e la invii; chi la legge soltanto non ha niente da fare.
 	if draft {
 		if readOnly {
 			return "Niente da fare da parte tua: la completa e la invia chi l'ha aperta."
@@ -1455,7 +1455,7 @@ func (s *Service) entryForType(ctx context.Context, tx pgx.Tx, actor engine.Acto
 
 // canEditFromPortal: la richiesta non è ancora stata presa in carico: è nella bozza (prima fase del percorso) o
 // inviata (seconda fase, ancora «da fare») e chi guarda l'ha aperta (o scrive gli elementi). Inviata si corregge con
-// lo stesso modulo (C15, «Correggi»): chi la segue riceve l'avviso. Dalla presa in carico in poi si segnala una correzione.
+// lo stesso modulo («Correggi»): chi la segue riceve l'avviso. Dalla presa in carico in poi si segnala una correzione.
 // sent dice che la richiesta è già stata inviata.
 func (s *Service) canEditFromPortal(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) (ok, sent bool, err error) {
 	if el.StateCategory != "todo" {
@@ -1563,8 +1563,8 @@ type PortalEditInput struct {
 	Version int            `json:"version"`
 }
 
-// UpdatePortalRequest salva le modifiche del richiedente alla sua richiesta in bozza (verifica di usabilità
-// B4): gli stessi controlli dell'invio dal portale (campi del modulo, obbligatori visibili), poi titolo,
+// UpdatePortalRequest salva le modifiche del richiedente alla sua richiesta in bozza:
+// Gli stessi controlli dell'invio dal portale (campi del modulo, obbligatori visibili), poi titolo,
 // descrizione, campi, dati della domanda e sponsor. Inviarla resta un passaggio a parte.
 func (s *Service) UpdatePortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in PortalEditInput) (*engine.Element, error) {
 	if !canPortal(actor) {
@@ -1639,7 +1639,7 @@ func (s *Service) UpdatePortalRequest(ctx context.Context, tx pgx.Tx, actor engi
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"entry": entry.Key}}); err != nil {
 		return nil, err
 	}
-	// Corretta dopo l'invio: chi la segue lo sa subito (C15), senza dover rileggere tutta la richiesta.
+	// Corretta dopo l'invio: chi la segue lo sa subito, senza dover rileggere tutta la richiesta.
 	if wasSent {
 		_, members, groups, err := deciders(ctx, tx, el.ID)
 		if err != nil {

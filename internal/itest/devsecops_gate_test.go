@@ -25,7 +25,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// DevSecOps, fase 4 (piano, passo 21): gate di rilascio per le pipeline. Permesso
+// DevSecOps, fase 4: gate di rilascio per le pipeline. Permesso
 // devsecops.gate (ruolo "Pipeline"), regole per ambiente con motivi leggibili e link,
 // modalità warn e block, anteprima di una bozza, decisioni registrate (audit, storia,
 // stesse chiamate ripetute valgono una), override motivato con approvazione, evidenze
@@ -298,7 +298,7 @@ func TestGateRilascio(t *testing.T) {
 	man.do("POST", "/api/v1/devsecops/gate/overrides", map[string]any{"decision": dec1, "reason": "x", "hours": 100}, http.StatusUnprocessableEntity)        // oltre il massimo dell'ambiente
 	man.do("POST", "/api/v1/devsecops/gate/overrides", map[string]any{"decision": g0["decision_id"], "reason": "Non serve"}, http.StatusUnprocessableEntity) // la decisione era pass
 	reader.do("POST", "/api/v1/devsecops/gate/overrides", map[string]any{"decision": dec1, "reason": "Provo"}, http.StatusForbidden)                         // il lettore non vede l'applicazione per scrivere? vedi sotto
-	// L27: il pulsante solo a chi può chiedere; il lettore vede a chi chiederlo, chi può vede la durata massima.
+	// Il pulsante solo a chi può chiedere; il lettore vede a chi chiederlo, chi può vede la durata massima.
 	decOf := func(u *user) map[string]any {
 		t.Helper()
 		for _, x := range list(u.do("GET", "/api/v1/devsecops/gate/decisions?limit=50", nil, http.StatusOK)["items"]) {

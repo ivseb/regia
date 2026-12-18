@@ -9,7 +9,7 @@ import (
 	"regia/internal/modules/governance"
 )
 
-// «Da fare» → «Agenda degli organi» (ondata 5, C10): per chi presiede o verbalizza un organo prenotabile, le
+// «Da fare» → «Agenda degli organi»: per chi presiede o verbalizza un organo prenotabile, le
 // date da promettere dopo una seduta e gli esiti promessi da consegnare, con la scadenza in evidenza.
 func (s *Server) todoAgenda(ctx context.Context, tx pgx.Tx, actor engine.Actor, out *todoResponse, full bool) error {
 	items, err := s.gov.OfficerTodos(ctx, tx, actor)

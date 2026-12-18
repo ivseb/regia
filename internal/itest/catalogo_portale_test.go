@@ -23,7 +23,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Catalogo del portale (ondata 3): una voce con il suo modulo a passi, la bozza di modifica che si pubblica, la
+// Catalogo del portale: una voce con il suo modulo a passi, la bozza di modifica che si pubblica, la
 // condizione di visibilità di un campo, l'instradamento al team, più bozze per voce e utente, «È questa» e
 // l'isolamento tra tenant.
 func TestCatalogoPortale(t *testing.T) {

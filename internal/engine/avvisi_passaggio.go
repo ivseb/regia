@@ -6,7 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Avvisi dei moduli su un passaggio (rifiniture dopo la quarta ondata).
+// Avvisi dei moduli su un passaggio.
 //
 // Un modulo può avvisare prima di un passaggio senza bloccarlo, con dati che il processo non vede: per
 // esempio il modulo dei progetti, all'avvio dell'esecuzione, se la richiesta è stata approvata con

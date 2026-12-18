@@ -16,7 +16,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Valutazione e priorità del portafoglio (demand.md §6; piano, passo 8): scorecard
+// Valutazione e priorità del portafoglio: scorecard
 // versionate, valutazione delle richieste, graduatoria con linea di budget e ordine manuale.
 
 // portfolioError aggiunge ai casi comuni gli errori di validazione della scorecard.

@@ -25,7 +25,7 @@ type Snapshot struct {
 	ReviewsLate    []LateReview    `json:"reviews_late"`
 	ImpactsBlocked []BlockedImpact `json:"impacts_blocked"`
 	Suggested      Suggested       `json:"suggested"`
-	// Project: i numeri del progetto (solo nei report del progetto, passo 5).
+	// Project: i numeri del progetto (solo nei report del progetto).
 	Project *ProjectData `json:"project,omitempty"`
 }
 

@@ -2,7 +2,7 @@ package notify
 
 import "regia/internal/platform/i18n"
 
-// KindAudit: spazio dell'auditor (ondata 3, C6): richieste di evidenza e risposte, commenti,
+// KindAudit: spazio dell'auditor: richieste di evidenza e risposte, commenti,
 // rilievi aperti, piani d'azione e chiusure. L'elemento della notifica è il controllo. Sta in
 // un file a parte per aggiungersi a Kinds senza toccare la lista degli altri moduli.
 const KindAudit = "audit"

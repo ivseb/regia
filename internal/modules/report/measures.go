@@ -15,7 +15,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Catalogo delle misure degli indicatori (C15). Una misura è una funzione scritta qui, con i suoi
+// Catalogo delle misure degli indicatori. Una misura è una funzione scritta qui, con i suoi
 // parametri dichiarati: l'editor li propone, l'utente li compila, il SQL resta nostro. Un indicatore
 // nomina una misura per nome; se la misura non è registrata (per esempio perché il modulo che la porta
 // non c'è) l'indicatore resta definito e lo stato è «nodata» con la nota «measure_missing».

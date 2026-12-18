@@ -9,7 +9,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// «Proponi al comitato» (verifica di usabilità, C33; modulo governance/proposte.go).
+// «Proponi al comitato» (modulo governance/proposte.go).
 func (s *Server) proposteRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/governance/requests/{ref}/proposals", inTenant(s.listCommitteeProposals))
 	mux.HandleFunc("POST /api/v1/governance/requests/{ref}/proposals", inTenant(s.createCommitteeProposal))

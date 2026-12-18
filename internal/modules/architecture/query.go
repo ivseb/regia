@@ -2,7 +2,7 @@ package architecture
 
 import "regia/internal/engine"
 
-// Campi del linguaggio di query offerti dall'architettura (piano, passo 16).
+// Campi del linguaggio di query offerti dall'architettura.
 // Ogni sorgente usa colonne indicizzate su element_id e sul valore.
 func registerQueryFields(eng *engine.Service) {
 	eng.QueryField(engine.QueryField{

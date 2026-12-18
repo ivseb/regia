@@ -2,7 +2,7 @@ package engine
 
 import "context"
 
-// Motivazione dei cambi di ruolo (verifica di usabilità, rifiniture dopo la quarta ondata).
+// Motivazione dei cambi di ruolo.
 //
 // Chi cambia o toglie un ruolo dall'editor della scheda scrive perché: la motivazione finisce nella
 // storia dell'elemento (nella voce «stakeholder» o «stakeholder_removed», campo reason) e nel

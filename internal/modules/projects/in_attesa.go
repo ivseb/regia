@@ -9,7 +9,7 @@ import (
 	"regia/internal/engine"
 )
 
-// SAL e deliverable in attesa (verifica di usabilità, G23): l'elenco di ciò che il fornitore ha
+// SAL e deliverable in attesa: l'elenco di ciò che il fornitore ha
 // dichiarato o consegnato e che aspetta l'accettazione, con il collegamento diretto e la decisione in
 // un passo. Lo leggono la Panoramica del progetto e «Da fare». In «Da fare» le voci vanno ai PM del
 // progetto e, se il progetto non ne ha, al PMO: gli stessi destinatari della notifica (notifyPM).
@@ -73,7 +73,7 @@ func scanWaiting(rows pgx.Rows, amounts, decide bool) ([]Waiting, error) {
 }
 
 // WaitingOf: SAL e deliverable in attesa del progetto, per la Panoramica. Gli importi li vede chi
-// pianifica; decide il PM o il PMO (canDecide, G20).
+// pianifica; decide il PM o il PMO (canDecide).
 func (s *Service) WaitingOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) ([]Waiting, error) {
 	el, err := s.project(ctx, tx, actor, ref)
 	if err != nil {

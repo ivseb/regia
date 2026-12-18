@@ -1,4 +1,4 @@
-// Package webhooks consegna gli eventi del tenant a sistemi esterni (piano, passo 15).
+// Package webhooks consegna gli eventi del tenant a sistemi esterni.
 //
 //   - Configurazione (tenant.admin): URL, eventi scelti, filtro opzionale nel linguaggio
 //     delle condizioni sull'elemento, segreto per la firma (mostrato una volta, cifrato

@@ -31,7 +31,7 @@ import (
 	"regia/migrations"
 )
 
-// Pronti per la produzione (piano, passo 17): migrazioni fuori transazione, backup e
+// Pronti per la produzione: migrazioni fuori transazione, backup e
 // ripristino, backup automatico prima delle migrazioni, doctor.
 
 var quietLog = slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}))

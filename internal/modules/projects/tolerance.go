@@ -10,7 +10,7 @@ import (
 	"regia/internal/platform/audit"
 )
 
-// Tolleranze del singolo progetto (progetti.md §8, passo 5). Il tenant ha le sue in
+// Tolleranze del singolo progetto (docs/sviluppo/progetti.md §8). Il tenant ha le sue in
 // Configurazione → Progetti; un progetto può averne di proprie, per esempio più strette per un
 // progetto normativo. Le cambia chi governa il progetto, non chi lo pianifica: il PMO e lo sponsor
 // del progetto, il governo del portafoglio e l'amministratore. Il PM le vede ma non le allarga da sé.

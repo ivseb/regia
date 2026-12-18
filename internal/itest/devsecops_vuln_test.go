@@ -313,7 +313,7 @@ func TestDevsecopsVulnerabilita(t *testing.T) {
 		t.Fatalf("team di nuovo automatico: %s", jsonString(h))
 	}
 	dm.do("POST", V+"/bulk", map[string]any{"ids": []string{medID}, "action": "false_positive"}, http.StatusUnprocessableEntity)
-	// Il falso positivo lo segna chi fa sicurezza o il referente del team owner (G21): dm guida
+	// Il falso positivo lo segna chi fa sicurezza o il referente del team owner: dm guida
 	// un altro team, la vulnerabilità si salta e si conta tra le riservate.
 	if r := dm.do("POST", V+"/bulk", map[string]any{"ids": []string{medID}, "action": "false_positive", "note": "Il modulo non è raggiungibile"}, http.StatusOK); num(r["changed"]) != 0 || num(r["reserved"]) != 1 {
 		t.Fatalf("falso positivo riservato: %v", r)
@@ -478,7 +478,7 @@ func TestDevsecopsVulnerabilita(t *testing.T) {
 		t.Fatalf("riapertura automatica: %s", jsonString(c))
 	}
 	// Risolta a mano: resta risolta finché è nei report, poi si chiude da sola.
-	// Una critica la chiude chi fa sicurezza o il referente del team owner, non chiunque modifichi (G21).
+	// Una critica la chiude chi fa sicurezza o il referente del team owner, non chiunque modifichi.
 	if r := dm.do("POST", V+"/bulk", map[string]any{"ids": []string{critID}, "action": "resolve", "note": "Aggiornato a 4.17.21"}, http.StatusOK); num(r["changed"]) != 0 || num(r["reserved"]) != 1 {
 		t.Fatalf("critica chiusa senza il permesso: %v", r)
 	}

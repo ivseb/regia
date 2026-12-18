@@ -1,4 +1,4 @@
-// Package change è il change di esercizio come elemento con processo (ondata 3, capacità C6).
+// Package change è il change di esercizio come elemento con processo.
 //
 // Ogni riga dell'anagrafica `changes` (kind «change») ha il suo elemento di tipo «change», nello spazio CHG:
 // classe, impatto ed esposizione (da cui il rischio), finestra, strategia di rollback, osservazione dopo il
@@ -87,7 +87,7 @@ const (
 )
 
 // ModelCheck dice se il change segue un modello standard valido: ok, e il perché in parole (utile quando
-// non lo è). Lo imposta il modulo dei modelli standard (ondata 3, agente B); il predefinito non ne conosce
+// non lo è). Lo imposta il modulo dei modelli standard; il predefinito non ne conosce
 // nessuno. Lo usano il fatto modello_standard_valido e, di conseguenza, il passaggio «Autorizza con il
 // modello standard». Va impostato una volta, all'avvio, prima di servire le richieste.
 var ModelCheck = func(ctx context.Context, tx pgx.Tx, el *engine.Element) (ok bool, why string, err error) {

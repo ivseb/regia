@@ -9,7 +9,7 @@ import (
 	"regia/internal/engine"
 )
 
-// «Prendi in carico» ha un significato solo (verifica di usabilità, G14): sulla richiesta inviata
+// «Prendi in carico» ha un significato solo: sulla richiesta inviata
 // il passaggio che la prende in carico (da «Inviata» a «Triage», o quello che il processo chiama
 // «Prendi in carico») assegna anche il Responsabile a chi lo fa, se non c'è già. Per la sola
 // assegnazione, senza cambiare fase, c'è «Seguo io» nell'elenco delle richieste.

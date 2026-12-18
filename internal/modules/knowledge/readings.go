@@ -850,7 +850,7 @@ func (s *Service) reopenCampaigns(ctx context.Context, tx pgx.Tx, pageID, spaceI
 // campagne attive della pagina; si può usare nelle condizioni del processo (per esempio per
 // non rendere obsoleto un documento finché qualcuno non l'ha letto).
 func (s *Service) facts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	// «titolo»: il nome del documento, per le condizioni di «Chi approva» (K7).
+	// «titolo»: il nome del documento, per le condizioni di «Chi approva».
 	f.Set("titolo", el.Title)
 	var n int
 	if err := tx.QueryRow(ctx, `

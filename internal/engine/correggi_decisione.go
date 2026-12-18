@@ -10,7 +10,7 @@ import (
 	"regia/internal/engine/notify"
 )
 
-// «Correggi la decisione» (verifica di usabilità, G11): una decisione di approvazione registrata per
+// «Correggi la decisione»: una decisione di approvazione registrata per
 // errore aveva portato l'elemento nella fase dell'esito (per esempio da «Approvazione» a «Pianificazione»).
 // Il motore delle approvazioni riapre il passo; qui l'elemento torna nella fase dell'approvazione. Come
 // «Correggi la fase» non è un passaggio del processo: non scattano le regole di ingresso né le reazioni

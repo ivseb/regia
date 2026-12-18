@@ -10,7 +10,7 @@ import (
 	"regia/internal/engine"
 )
 
-// La versione da approvare, letta dal passo (G8, accettazione): chi è assegnato a un passo di revisione o di
+// La versione da approvare, letta dal passo (accettazione): chi è assegnato a un passo di revisione o di
 // approvazione di un documento controllato legge solo la versione che deve decidere, anche se non legge lo spazio
 // (di solito la referente di business ha il solo ruolo «Richiedente»). Chi chiama ha già verificato con
 // approval.StepRequest che l'attore possa vedere la richiesta.

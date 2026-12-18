@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// F84 (simulazione Voltaria): lo sponsor nomina un sostituto e il sostituto decide il budget che ha preparato lui.
+// Lo sponsor nomina un sostituto e il sostituto decide il budget che ha preparato lui.
 //
 // Il motore di approvazione ha già la separazione dei compiti (approval.excludedSQL, mayDecideWhy): chi ha INVIATO la
 // richiesta (approval_requests.requested_by) non decide nessun passo, nemmeno da sostituto. Il controllo guarda però
@@ -46,7 +46,7 @@ func TestSostitutoNonDecideIlBudgetInviatoDaLui(t *testing.T) {
 	e.fin.do("POST", "/api/v1/approvals/steps/"+step+"/decision", map[string]any{"decision": "approved"}, http.StatusForbidden)
 
 	// 2. Il sostituto prepara il budget ma lo invia un altro (qui l'amministratore, dopo il ritiro):
-	// il preparatore da sostituto non lo decide (F84); lo decide lo sponsor.
+	// il preparatore da sostituto non lo decide; lo decide lo sponsor.
 	e.fin.do("POST", "/api/v1/approvals/requests/"+approvalOf(t, e, key)+"/withdraw", map[string]any{"reason": "da rimandare"}, http.StatusNoContent)
 	e.admin.do("POST", "/api/v1/finance/budgets/"+b["id"].(string)+"/submit", nil, http.StatusOK)
 	step = stepOf(e.sponsor, "Budget 2026 · v1")

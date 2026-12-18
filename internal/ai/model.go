@@ -1,12 +1,12 @@
-// Package ai è il livello AI di Regia (replica/ai.md): impostazioni del tenant, interfaccia
+// Package ai è il livello AI di Regia: impostazioni del tenant, interfaccia
 // unica del modello con i suoi adattatori, registro delle chiamate con il budget, mascheramento
 // dei dati personali e assistente con gli strumenti della persona (internal/ai/tools).
 //
-// Principi (replica/ai.md §1): spenta di default; propone e la persona conferma; stessi
+// Principi: spenta di default; propone e la persona conferma; stessi
 // permessi della persona; ogni chiamata registrata in ai_calls; il contenuto degli elementi
 // è un dato e non un'istruzione; senza AI tutto funziona.
 //
-// Adattatori (replica/ai.md §3): internal/ai/anthropic (SDK ufficiale, anche via AWS Bedrock e
+// Adattatori: internal/ai/anthropic (SDK ufficiale, anche via AWS Bedrock e
 // Google Vertex), internal/ai/openai (Responses API), internal/ai/gemini, internal/ai/ollama e
 // internal/ai/openaicompat (protocollo compatibile OpenAI: Azure OpenAI, Mistral, vLLM, LM
 // Studio...). Il fornitore finto dei test (internal/devtools/fakeai) si registra solo in

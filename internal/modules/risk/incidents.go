@@ -144,7 +144,7 @@ type IncidentInput struct {
 	LeadID        *string  `json:"lead_id"`
 	Impacted      []string `json:"impacted"` // solo alla creazione: applicazioni o asset (chiavi o id)
 	// Clear: i numeri da svuotare, per nome (clients_affected, economic_impact_cents…). Un numero che manca resta com'è:
-	// per dire «non lo so più» va detto qui (C15).
+	// per dire «non lo so più» va detto qui.
 	Clear []string `json:"clear"`
 }
 
@@ -268,7 +268,7 @@ func (s *Service) CreateIncident(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := audited(ctx, tx, actor, "incident.create", IncidentType, el.ID, map[string]any{"detected_at": detected.Format(time.RFC3339)}); err != nil {
 		return nil, err
 	}
-	// Dati personali colpiti: il DPO lo sa subito, con la scadenza del Garante (G33).
+	// Dati personali colpiti: il DPO lo sa subito, con la scadenza del Garante.
 	if err := privacy.AlertDPO(ctx, tx, actor, el.ID); err != nil {
 		return nil, err
 	}
@@ -1483,8 +1483,7 @@ type IncidentView struct {
 	// Voluntary: le notifiche volontarie che si possono preparare (notice_templates.go).
 	Voluntary []VoluntaryOption `json:"voluntary"`
 	Can       map[string]bool   `json:"can"`
-	// Privacy: possibile violazione di dati personali, con la scadenza del Garante (verifica di
-	// usabilità, G33); nil se l'incidente non tocca dati personali.
+	// Privacy: possibile violazione di dati personali, con la scadenza del Garante; nil se l'incidente non tocca dati personali.
 	Privacy *privacy.IncidentNotice `json:"privacy"`
 }
 

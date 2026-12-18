@@ -10,7 +10,7 @@ import (
 	"regia/internal/engine/notify"
 )
 
-// Componenti condivisi (passo 4, progetti.md §3 «Componenti condivisi: chi governa»): quando
+// Componenti condivisi: quando
 // due progetti pianificano lavoro sulla stessa applicazione nello stesso periodo, il piano lo
 // mostra sul work package («anche il progetto X modifica IDP fino al 30/04») e il team owner
 // dell'applicazione riceve un avviso, una volta per coppia di work package finché il conflitto dura.

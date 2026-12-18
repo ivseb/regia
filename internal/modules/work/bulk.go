@@ -18,7 +18,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Comandi in blocco (piano, passo 18; replica/work.md «Tempo e team»): la stessa azione su
+// Comandi in blocco: la stessa azione su
 // più elementi di lavoro, dalla board, dal backlog e dalle liste. Ogni elemento è una
 // unità: se un comando è bloccato (gate del processo, ruoli, motivazione, campo non valido)
 // quell'elemento resta com'era, con il motivo, e gli altri proseguono. Il tutto in una

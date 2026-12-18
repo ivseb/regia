@@ -2,7 +2,7 @@ package notify
 
 import "regia/internal/platform/i18n"
 
-// KindVulnerability: vulnerabilità governate (replica/devsecops.md §3.2): scadenze in arrivo
+// KindVulnerability: vulnerabilità governate: scadenze in arrivo
 // o superate con l'escalation, eccezioni decise, in scadenza o scadute. L'elemento della
 // notifica è l'applicazione. Sta in un file a parte per aggiungersi a Kinds senza toccare la
 // lista degli altri moduli.

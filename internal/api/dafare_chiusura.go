@@ -10,7 +10,7 @@ import (
 	"regia/internal/modules/report"
 )
 
-// «Il richiedente chiede di chiuderla» (verifica di usabilità, C16): la richiesta di chiusura
+// «Il richiedente chiede di chiuderla»: la richiesta di chiusura
 // (report/portal_chiusura.go) diventa una voce delle richieste del demand manager, con il motivo e i pulsanti
 // per chiuderla o per rispondere. Se nessuno ha il ruolo, la voce arriva all'amministratore. Sparisce
 // quando la richiesta è decisa. Step è il passaggio che la chiude, se da questa fase c'è.

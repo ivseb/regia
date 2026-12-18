@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Storia ed esportazione delle bozze delle notifiche normative (ondata 5 dell'AI). La notifica
+// Storia ed esportazione delle bozze delle notifiche normative. La notifica
 // non si invia da Regia: ogni versione salvata si scarica in Markdown o in JSON (incident.manage).
 
 func (s *Server) notificationDrafts(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

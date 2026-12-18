@@ -1,4 +1,4 @@
-// Package privacy è la Vista DPO (ondata 3, replica/usabilita/governo.md, C8): registro dei
+// Package privacy è la Vista DPO: registro dei
 // trattamenti (art. 30 GDPR), DPIA (art. 35), violazioni dei dati personali (art. 33) e flussi di
 // dati dalle applicazioni del catalogo. I riferimenti normativi sono da verificare da una persona.
 //
@@ -111,8 +111,8 @@ func checkLen(field, s string, max int) error {
 }
 
 // dataKinds dice quali tipi di dati dichiara la classificazione di un'applicazione (campo «Dati»
-// del catalogo, scelta guidata dalla verifica di usabilità G32): personali (anche particolari e
-// giudiziari, e dalla quinta ondata finanziari e credenziali, salvo l'indicazione «aziendali»:
+// del catalogo, scelta guidata): personali (anche particolari e
+// giudiziari, finanziari e credenziali, salvo l'indicazione «aziendali»:
 // architecture.HasPersonalData), credenziali, finanziari. Un testo libero di prima si legge per
 // parole chiave.
 func dataKinds(class string) (personal, credentials, financial bool) {

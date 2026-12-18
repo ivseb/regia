@@ -10,7 +10,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Simulazione Voltaria, G9: chi chiude la catena può approvare un importo più basso di quello presentato.
+// Chi chiude la catena può approvare un importo più basso di quello presentato.
 func TestBudgetApprovaImportoPiuBasso(t *testing.T) {
 	e := newBudgetEnv(t, "bimp")
 	period, ids := e.baseTree() // Sviluppo: 150.000 €
@@ -147,7 +147,7 @@ func TestBudgetOltreStanziamentoHaSempreIlNomeDellArea(t *testing.T) {
 	}
 }
 
-// F85/G9, punto 3: chi decide in seduta vede i numeri dello stanziamento dell'area senza avere finance.read;
+// Chi decide in seduta vede i numeri dello stanziamento dell'area senza avere finance.read;
 // non per questo legge l'albero.
 func TestSedutaMostraLoStanziamentoAChiDecide(t *testing.T) {
 	c := newComitatiEnv(t, "sedall")

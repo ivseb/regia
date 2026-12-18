@@ -10,7 +10,7 @@ import (
 	"regia/internal/modules/work"
 )
 
-// «In arrivo dai progetti» (progetti.md §6 «Team», passo 5): il team vede il lavoro che i progetti
+// «In arrivo dai progetti»: il team vede il lavoro che i progetti
 // hanno pianificato su di lui nelle prossime settimane, prima che diventi lavoro sulla board. Sono i
 // work package con il suo team e le attività di quei work package, aperti, di progetti aperti, con
 // date che toccano la finestra. Il work package ancora da accettare è «proposto»; quello agile già

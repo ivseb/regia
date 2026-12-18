@@ -1,5 +1,4 @@
-// Package report è l'avanzamento del demand (demand.md §11, §14 D01, D11, D12; piano,
-// passi 13 e 14): status report periodici con semafori precompilati dai dati, dashboard
+// Package report è l'avanzamento del demand: status report periodici con semafori precompilati dai dati, dashboard
 // di portafoglio con numeri che portano alla query corrispondente, portale del richiedente.
 //
 // Riservatezza: il modulo legge solo aggregati del budget e dei costi (budget approvati,
@@ -38,7 +37,7 @@ type Service struct {
 	fin  *finance.Service
 	// Now è l'orologio (sostituibile nei test).
 	Now func() time.Time
-	// Status report del progetto (progetti.md, passo 5): la fotografia viene dai numeri del
+	// Status report del progetto (progetti.md): la fotografia viene dai numeri del
 	// progetto (modulo projects), che il server collega qui; senza, il report resta della sola
 	// richiesta. BudgetVisible dice se chi legge vede il budget del progetto.
 	ProjectSnapshot      func(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, asOf time.Time) (*Snapshot, error)
@@ -292,7 +291,7 @@ func nullable(s string) any {
 }
 
 // ---------------------------------------------------------------------------
-// Campi di query del cruscotto (piano, passo 16): ogni numero porta alla lista con la
+// Campi di query del cruscotto: ogni numero porta alla lista con la
 // query che lo riproduce. I valori senza un id (driver, semaforo, obbligo) si
 // confrontano su un uuid derivato dal testo (md5), con un indice dove serve.
 

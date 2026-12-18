@@ -2,7 +2,7 @@ package notify
 
 import "regia/internal/platform/i18n"
 
-// KindRisk: rischi, fornitori e incidenti (piano, passo 20): accettazione del rischio
+// KindRisk: rischi, fornitori e incidenti: accettazione del rischio
 // decisa, revisione o trattamento in scadenza, contratto ICT in scadenza, incidente grave o
 // significativo, notifica normativa in scadenza o scaduta. Sta in un file a parte per
 // aggiungersi a Kinds senza toccare la lista degli altri moduli.

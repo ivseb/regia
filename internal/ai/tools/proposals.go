@@ -1,6 +1,6 @@
 package tools
 
-// Strumenti delle proposte per il client MCP (ondata E): leggere le proposte aperte di un elemento
+// Strumenti delle proposte per il client MCP: leggere le proposte aperte di un elemento
 // e registrare casi di test, story e impatti scritti dal modello del client. Qui ci sono solo nome,
 // descrizione e schema (per il controllo degli schemi in schema_test.go); li esegue il server MCP
 // (internal/ai/mcpserver) con il livello AI, che applica i controlli delle funzioni A, C e D.

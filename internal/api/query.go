@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Linguaggio di query (piano, passo 16): autocompletamento e catalogo dei campi.
+// Linguaggio di query: autocompletamento e catalogo dei campi.
 
 // querySuggest: GET /api/v1/query/suggest?q=…&pos=… (pos in unità UTF-16, come
 // selectionStart del browser; assente = fine della query).

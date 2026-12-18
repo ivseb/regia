@@ -96,7 +96,7 @@ func (s *Service) RequestTotals(ctx context.Context, tx pgx.Tx, actor engine.Act
 	return t, nil
 }
 
-// ProjectTotals sono i totali del progetto (progetti.md §3, passo 5): i budget del progetto e quelli
+// ProjectTotals sono i totali del progetto (docs/sviluppo/progetti.md): i budget del progetto e quelli
 // delle richieste confluite, con consuntivo e impegnato di tutta la loro discendenza (work package,
 // attività, epic, impatti), contati una volta sola. Non controlla chi guarda: lo fa il modulo dei
 // progetti, che decide chi vede il budget del progetto.

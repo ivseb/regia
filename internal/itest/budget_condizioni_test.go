@@ -26,7 +26,7 @@ func gateOf(t *testing.T, u *user, key, to, gate string) map[string]any {
 	return nil
 }
 
-// N2: il budget entra nelle condizioni dei processi. Nel processo di partenza la richiesta non chiede
+// Il budget entra nelle condizioni dei processi. Nel processo di partenza la richiesta non chiede
 // l'approvazione con un budget non ancora approvato; l'avvio dell'esecuzione chiede conferma; la
 // Sintesi avvisa «budget non approvato»; chi amministra il processo cambia o toglie il controllo.
 func TestBudgetNelleCondizioni(t *testing.T) {
@@ -149,7 +149,7 @@ func TestBudgetNelleCondizioni(t *testing.T) {
 	e.pmo.do("POST", "/api/v1/elements/"+id2+"/transitions", map[string]any{"to": "In esecuzione"}, http.StatusOK)
 }
 
-// G4: gli avvisi di blocco dicono dove si rimedia; gli errori di approvazione usano i nomi, non le
+// Gli avvisi di blocco dicono dove si rimedia; gli errori di approvazione usano i nomi, non le
 // chiavi; «Chi approva» avvisa dei ruoli che le richieste aperte non hanno.
 func TestRimedioDeiControlli(t *testing.T) {
 	e := newOndataEnv(t, "rimedio")

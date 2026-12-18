@@ -10,7 +10,7 @@ import (
 	"regia/internal/platform/i18n"
 )
 
-// Cancello di una fase precedente all'avvio di una voce del piano (verifica di usabilità).
+// Cancello di una fase precedente all'avvio di una voce del piano.
 //
 // Una voce di una fase non parte finché il cancello acceso di una fase precedente non è approvato
 // (checkGate). Il controllo stava solo dopo il passaggio: «Avvia» era attivo e poi falliva, senza dire

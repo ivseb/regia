@@ -16,7 +16,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Domande sul grafo (replica/ai.md §2 punto 3, ondata 2). La persona fa una domanda in
+// Domande sul grafo. La persona fa una domanda in
 // linguaggio naturale («Quali applicazioni critiche hanno vulnerabilità scadute?»); il modello
 // della funzione «domande_grafo» la traduce nel linguaggio di query di Regia, con il catalogo
 // del tenant (tipi, campi, valori). Regia prova la query con il motore e i permessi della

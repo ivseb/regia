@@ -65,7 +65,7 @@ func TestCorreggiFase(t *testing.T) {
 	req.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Ritirata"}, http.StatusOK)
 
 	// Il richiedente non vede la correzione e non la può fare; il demand manager, responsabile della
-	// richiesta, sì (seconda ondata: non solo chi amministra i processi).
+	// richiesta, sì (non solo chi amministra i processi).
 	if c := correction(req, key); c != nil {
 		t.Fatalf("il richiedente non deve vedere la correzione: %v", c)
 	}

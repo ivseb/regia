@@ -286,7 +286,7 @@ func seedBatch(ctx context.Context, d *db.DB, x *ids, r *rand.Rand, from, n int)
 	now := time.Now().UTC()
 	var elems, ext, sh, vals, acts, reqs, steps [][]any
 	// budgeted: le richieste in approvazione o oltre hanno il budget approvato, come vuole il processo di
-	// partenza (la richiesta si approva dopo il budget, verifica di usabilità N2): id e importo.
+	// partenza (la richiesta si approva dopo il budget): id e importo.
 	var budgeted [][2]any
 	for i := 0; i < n; i++ {
 		num := int64(from + i + 1)

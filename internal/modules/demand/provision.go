@@ -1,4 +1,4 @@
-// Package demand è il modulo Demand & Portfolio (replica/demand.md): business request,
+// Package demand è il modulo Demand & Portfolio: business request,
 // stage-gate, ruoli, approvazioni e dati della domanda. Usa il motore degli elementi.
 package demand
 
@@ -23,7 +23,7 @@ const (
 
 // Il processo (fasi, passaggi, gate, regole) non è nel codice: è il pacchetto di
 // partenza starter/demand_standard.json, importato e pubblicato alla creazione del
-// tenant e poi modificabile dalla configurazione dei processi (sdlc.md §1).
+// tenant e poi modificabile dalla configurazione dei processi.
 //
 //go:embed starter/demand_standard.json
 var starterProcess []byte
@@ -32,7 +32,7 @@ var starterProcess []byte
 var roles = []struct{ key, name string }{
 	{"requester", "Richiedente"},
 	{"business_owner", "Referente di business"},
-	// Il referente IT è un ruolo come il referente di business, non un campo (verifica di usabilità, G16).
+	// Il referente IT è un ruolo come il referente di business, non un campo.
 	{"it_contact", "Referente IT"},
 	{"sponsor", "Sponsor"},
 	{"demand_manager", "Demand manager"},

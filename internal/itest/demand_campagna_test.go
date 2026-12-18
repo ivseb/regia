@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// La campagna di demand per esercizio (ondata 5, C11): il censimento fino al plafond con la linea, il budget
+// La campagna di demand per esercizio: il censimento fino al plafond con la linea, il budget
 // approvato al posto della stima, le scadenze per gruppo con i solleciti, la richiesta del portale che entra nella
 // campagna con il gruppo precompilato, il workshop e la chiusura con la baseline immutabile.
 

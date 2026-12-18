@@ -12,8 +12,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// «Chi approva»: politiche di approvazione modificabili (configurazione delegata, seconda ondata;
-// docs/sviluppo/chi-approva.md). Leggere serve element.read; modificare il permesso d'area della
+// «Chi approva»: politiche di approvazione modificabili (configurazione delegata; docs/sviluppo/chi-approva.md). Leggere serve element.read; modificare il permesso d'area della
 // politica (approval.CanAdminister) oppure tenant.admin.
 //
 //	GET  /api/v1/approval-policies[?process=<chiave>|stage=<stage>|area=<area>]  → {items: [riassunto]}

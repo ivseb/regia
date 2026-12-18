@@ -264,7 +264,7 @@ type ManualFindingUpdate struct {
 }
 
 // UpdateManualFinding corregge titolo, gravità, descrizione e applicazione di un rilievo scritto a mano o venuto
-// da un test (verifica di usabilità, C12). Non vale per i rilievi degli scanner (il prossimo report li
+// da un test. Non vale per i rilievi degli scanner (il prossimo report li
 // riscriverebbe) né per quelli già chiusi. L'applicazione di un rilievo di test resta fra quelle del test.
 // Cambiando gravità o applicazione la scadenza si ricalcola dalla politica.
 func (s *Service) UpdateManualFinding(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in ManualFindingUpdate) (*VulnDetail, error) {

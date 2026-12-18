@@ -81,7 +81,7 @@ func (s *Service) CreateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			return nil, err
 		}
 	}
-	// Una voce nuova dopo la baseline è uno scostamento di perimetro (passo 5).
+	// Una voce nuova dopo la baseline è uno scostamento di perimetro.
 	if in.Kind == TypeWorkPackage || in.Kind == TypeMilestone {
 		if err := s.checkTolerances(ctx, tx, actor, p.ID); err != nil {
 			return nil, err
@@ -542,7 +542,7 @@ func (s *Service) DeleteItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}); err != nil {
 		return err
 	}
-	// Una voce della baseline tolta dal piano è uno scostamento di perimetro (passo 5).
+	// Una voce della baseline tolta dal piano è uno scostamento di perimetro.
 	if el.TypeKey == TypeWorkPackage || el.TypeKey == TypeMilestone {
 		return s.checkTolerances(ctx, tx, actor, projectID)
 	}
@@ -640,8 +640,8 @@ func (s *Service) saveChanges(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if len(changes) == 0 {
 		return nil
 	}
-	// Date nuove: conflitti con altri progetti sulle stesse applicazioni (passo 4) e dipendenze tra
-	// progetti oltre la data che serve (passo 6).
+	// Date nuove: conflitti con altri progetti sulle stesse applicazioni e dipendenze tra
+	// progetti oltre la data che serve.
 	if err := s.notifyConflicts(ctx, tx, actor, projectID); err != nil {
 		return err
 	}
@@ -652,7 +652,7 @@ func (s *Service) saveChanges(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"changes": changes}}); err != nil {
 		return err
 	}
-	// Oltre le tolleranze rispetto alla baseline nasce la change request (passo 3).
+	// Oltre le tolleranze rispetto alla baseline nasce la change request.
 	return s.checkTolerances(ctx, tx, actor, projectID)
 }
 

@@ -29,7 +29,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Avanzamento (piano, passi 13 e 14): status report precompilati dai dati, storico e
+// Avanzamento: status report precompilati dai dati, storico e
 // confronto, promemoria; cruscotto di portafoglio coerente con le query di destinazione;
 // riservatezza dei dati finanziari; portale del richiedente; isolamento tra tenant.
 func TestReportDashboardPortal(t *testing.T) {

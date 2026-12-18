@@ -52,7 +52,7 @@ type AcceptanceReview struct {
 	} `json:"matrix"`
 	Status string `json:"status"` // stato dell'accettazione: requested, signed, rejected, none
 	Note   string `json:"note"`
-	// SnapshotAt: quando sono stati fotografati casi, difetti e criteri mostrati (alla richiesta della firma, C24);
+	// SnapshotAt: quando sono stati fotografati casi, difetti e criteri mostrati (alla richiesta della firma);
 	// nil se il ciclo non ha una fotografia (richieste di prima). Changed: da allora i dati veri sono cambiati.
 	SnapshotAt *time.Time `json:"snapshot_at,omitempty"`
 	Changed    bool       `json:"changed,omitempty"`
@@ -65,7 +65,7 @@ type acceptanceSnapshot struct {
 	Defects []ReviewDefect `json:"defects"`
 }
 
-// SnapshotAcceptance fotografa il riepilogo del ciclo al momento della richiesta di firma (C24).
+// SnapshotAcceptance fotografa il riepilogo del ciclo al momento della richiesta di firma.
 func (s *Service) SnapshotAcceptance(ctx context.Context, tx pgx.Tx, cycleID, requestID string) error {
 	rv, err := s.AcceptanceReviewOf(ctx, tx, requestID)
 	if err != nil {

@@ -17,7 +17,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Indicatori configurabili e monitoraggio per eccezione (ondata 5, C15, piano §4.13). Il catalogo delle misure e il
+// Indicatori configurabili e monitoraggio per eccezione. Il catalogo delle misure e il
 // calcolo stanno in internal/modules/report (indicator*.go, measures*.go); qui si collegano le misure che dipendono
 // da altri moduli (vulnerabilità, progetti), le rotte e il compositore dell'ordine del giorno degli organi di
 // monitoraggio. Per aggiungere una misura da un altro modulo basta una chiamata a s.report.RegisterMeasure in
@@ -90,7 +90,7 @@ func (s *Server) indicatoriMisure() {
 			return report.MeasureResult{Count: float64(n)}, nil
 		},
 	})
-	// Test di sicurezza periodici (ondata 4, C9): le coppie applicazione e tipo di test scadute; con «richiedenti»
+	// Test di sicurezza periodici: le coppie applicazione e tipo di test scadute; con «richiedenti»
 	// tutte quelle che hanno una ripetizione configurata, il denominatore; con «mai_fatti» anche quelle mai eseguite.
 	s.report.RegisterMeasure(report.Measure{
 		Name: "test_sicurezza_scaduti", Stock: true,

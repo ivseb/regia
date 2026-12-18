@@ -7,7 +7,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// GRC assistito (replica/ai.md §2 punto 5, ondata 5): proposte di collegamento fra evidenze e
+// GRC assistito: proposte di collegamento fra evidenze e
 // controlli, bozze di policy e runbook, bozza della notifica DORA. Le proposte e le bozze sono
 // letture in POST; solo le decisioni e i salvataggi della persona scrivono, con i suoi permessi.
 

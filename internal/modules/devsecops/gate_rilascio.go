@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/i18n"
 )
 
-// Il gate nei rilasci (verifica di usabilità K12 e L31): per ogni versione di un rilascio, che cosa dice il
+// Il gate nei rilasci: per ogni versione di un rilascio, che cosa dice il
 // gate dell'ambiente di produzione e, se la versione va avanti senza qualcosa che mancava, chi ha accettato di
 // andare avanti (un override, il gate in avviso, la pipeline che non ha atteso).
 
@@ -72,8 +72,8 @@ type ReleaseGate struct {
 	Summary     string        `json:"summary"`
 	Reasons     []GateReason  `json:"reasons"`
 	Accepted    *GateAccepted `json:"accepted,omitempty"`
-	// Recorded: per una versione già installata, la decisione che il gate ha registrato quando è stata installata
-	// (L28): una versione in produzione non si valuta «adesso» e non risulta mai «bloccata».
+	// Recorded: per una versione già installata, la decisione che il gate ha registrato quando è stata installata:
+	// una versione in produzione non si valuta «adesso» e non risulta mai «bloccata».
 	Recorded *GateRecorded `json:"recorded,omitempty"`
 	// Per il rimando alla regola e all'override.
 	CanOverride bool `json:"can_override,omitempty"`

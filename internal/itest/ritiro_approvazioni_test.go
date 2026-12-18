@@ -22,7 +22,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Ambiente della prima ondata di correzioni di usabilità (B1, N2, G4, G5-G8): demand e finanza, con il
+// Ambiente: demand e finanza, con il
 // demand manager e il PMO nei loro gruppi, uno sponsor, la finanza e un curioso che può leggere.
 type ondataEnv struct {
 	t                                 *testing.T
@@ -115,13 +115,13 @@ func (e *ondataEnv) notices(u *user) map[string]map[string]any {
 	return out
 }
 
-// B1: un'approvazione chiesta per errore si ritira. Possono farlo chi l'ha chiesta, il demand manager e
+// Un'approvazione chiesta per errore si ritira. Possono farlo chi l'ha chiesta, il demand manager e
 // il PMO, con una motivazione; la richiesta torna alla fase precedente e chi doveva decidere lo sa.
 // Lo stesso comando vale per i budget inviati e per i trasferimenti.
 func TestRitiroApprovazione(t *testing.T) {
 	e := newOndataEnv(t, "ritiro")
 	key, id := e.request("Portale fornitori", 4_000_000)
-	budgetApprovato(t, id) // si chiede l'approvazione con il budget approvato (N2)
+	budgetApprovato(t, id) // si chiede l'approvazione con il budget approvato
 	e.dm.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Approvazione", "comment": "pronta per lo sponsor"}, http.StatusOK)
 
 	// Chi può ritirarla lo vede; lo sponsor (decide) e un curioso no.
@@ -267,7 +267,7 @@ func decideFirst(t *testing.T, u *user, stage string) {
 	t.Fatalf("nessun passo %q nella posta", stage)
 }
 
-// G8: scadenza, sollecito ed escalation delle approvazioni ferme.
+// Scadenza, sollecito ed escalation delle approvazioni ferme.
 func TestSollecitoEScadenzaApprovazioni(t *testing.T) {
 	e := newOndataEnv(t, "solleciti")
 	ctx := context.Background()
@@ -277,7 +277,7 @@ func TestSollecitoEScadenzaApprovazioni(t *testing.T) {
 		return err
 	})
 	key, id := e.request("Firma digitale", 4_000_000)
-	budgetApprovato(t, id) // si chiede l'approvazione con il budget approvato (N2)
+	budgetApprovato(t, id) // si chiede l'approvazione con il budget approvato
 	e.dm.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Approvazione"}, http.StatusOK)
 	ar := e.approvals(e.dm, key)[0]
 	due, _ := time.Parse(time.RFC3339, ar["due_at"].(string))

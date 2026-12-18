@@ -15,7 +15,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Knowledge (piano, passo 19; replica/knowledge.md): spazi di documentazione, pagine ad
+// Knowledge: spazi di documentazione, pagine ad
 // albero, versioni con confronto e ripristino, blocco di modifica, template, documenti
 // controllati, ricerca nello spazio, collegamenti agli elementi.
 
@@ -32,7 +32,7 @@ func (s *Server) knowledgeRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/kb/spaces/{key}/templates", inTenant(s.kbTemplates))
 	mux.HandleFunc("POST /api/v1/kb/spaces/{key}/templates", inTenant(s.kbCreateTemplate))
 	mux.HandleFunc("PATCH /api/v1/kb/templates/{id}", inTenant(s.kbUpdateTemplate))
-	// Modelli comuni a tutti gli spazi (quinta ondata): amministratore e responsabili dell'area «Documenti».
+	// Modelli comuni a tutti gli spazi: amministratore e responsabili dell'area «Documenti».
 	mux.HandleFunc("GET /api/v1/kb/common-templates", inTenant(s.kbCommonTemplates))
 	mux.HandleFunc("POST /api/v1/kb/common-templates", inTenant(s.kbCreateCommonTemplate))
 	mux.HandleFunc("POST /api/v1/kb/spaces/{key}/pages", inTenant(s.kbCreatePage))

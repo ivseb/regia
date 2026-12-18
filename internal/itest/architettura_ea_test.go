@@ -101,7 +101,7 @@ func eaList(v any) []map[string]any {
 	return out
 }
 
-// Architettura enterprise (piano, passo 20): capability e gerarchia, dipendenze con la
+// Architettura enterprise: capability e gerarchia, dipendenze con la
 // validazione dei tipi, analisi d'impatto a più livelli con cicli, diagrammi, fatti per le
 // condizioni, razionalizzazione, import ed export, isolamento tra tenant.
 func TestArchitetturaEnterprise(t *testing.T) {

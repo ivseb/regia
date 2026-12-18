@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Adozione guidata (replica/devsecops.md §3.4, fase 3): la parte del profilo che dice a
+// Adozione guidata: la parte del profilo che dice a
 // Regia quali template di pipeline proporre a un repository e come richiamarli. Regia
 // genera due file, entrambi generici:
 //

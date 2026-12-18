@@ -224,21 +224,21 @@ type Numbers struct {
 	NextMilestone    *ItemRef   `json:"next_milestone"`
 	Late             []ItemRef  `json:"late"`
 	Blocked          []Blocked  `json:"blocked"`
-	// Fornitori e componenti condivisi (passo 4): SAL da accettare, deliverable consegnati da
+	// Fornitori e componenti condivisi: SAL da accettare, deliverable consegnati da
 	// accettare e conflitti con altri progetti sulla stessa applicazione.
 	ClaimsPending int        `json:"claims_pending"`
 	Conflicts     []Conflict `json:"conflicts"`
-	// ExternalLate (passo 6): dipendenze da milestone di altri progetti previste oltre la data che serve.
+	// ExternalLate: dipendenze da milestone di altri progetti previste oltre la data che serve.
 	ExternalLate []CrossDep `json:"external_late"`
 	// Change request aperte e rischi collegati al progetto o alle sue richieste.
 	OpenChangeRequests int       `json:"open_change_requests"`
 	Risks              []ItemRef `json:"risks"`
 	MissingRoles       []RoleRef `json:"missing_roles"`
-	// Perimetro (passo 5): work package e milestone nati dopo la baseline in vigore (ScopeAdded) e
+	// Perimetro: work package e milestone nati dopo la baseline in vigore (ScopeAdded) e
 	// quelli della baseline poi annullati o tolti dal piano (ScopeRemoved). Contano come scostamento.
 	ScopeAdded   []ItemRef `json:"scope_added"`
 	ScopeRemoved []ItemRef `json:"scope_removed"`
-	// Budget del progetto (passo 5): i budget del progetto e delle sue richieste, con consuntivo e
+	// Budget del progetto: i budget del progetto e delle sue richieste, con consuntivo e
 	// impegnato; nil per chi non lo vede. BudgetVisible dice se l'attore vede il budget, anche vuoto.
 	Budget        *Budget `json:"budget"`
 	BudgetVisible bool    `json:"budget_visible"`
@@ -250,7 +250,7 @@ type Numbers struct {
 	// Quality: semaforo di qualità (green | amber | red | none) e i motivi (quality.go).
 	Quality        string   `json:"quality"`
 	QualityReasons []string `json:"quality_reasons"`
-	// Coherence: ciò che non torna tra progetto, work package, richieste e date (G28, coerenza.go).
+	// Coherence: ciò che non torna tra progetto, work package, richieste e date (coerenza.go).
 	// Solo nella Panoramica (Numbers); altrove resta vuoto.
 	Coherence []Coherence `json:"coherence"`
 }
@@ -264,7 +264,7 @@ type SpendAhead struct {
 	ProgressPct    int `json:"progress_pct"`
 }
 
-// applySpendAhead: si è speso molto più di quanto il lavoro sia avanzato (F60): giallo, mai rosso.
+// applySpendAhead: si è speso molto più di quanto il lavoro sia avanzato: giallo, mai rosso.
 func applySpendAhead(n *Numbers) {
 	if n.Budget == nil || n.Budget.ConsumptionPct == nil || *n.Budget.ConsumptionPct-n.Progress <= spendAheadPoints {
 		return
@@ -313,7 +313,7 @@ type Blocked struct {
 	Kind    string  `json:"dep_kind"`
 }
 
-// Budget è il budget del progetto (passo 5): previsto (approvato), in lavorazione, impegnato,
+// Budget è il budget del progetto: previsto (approvato), in lavorazione, impegnato,
 // speso e previsione a finire, dai budget del progetto e delle richieste confluite. Solo aggregati,
 // senza voci né tariffe.
 type Budget struct {
@@ -496,7 +496,7 @@ func computeNumbers(p *Plan, now time.Time) Numbers {
 		}
 		n.MarginDays = &m
 	}
-	// Scadenza già passata e nessuna fine di piano da confrontare (F58): senza date di piano il
+	// Scadenza già passata e nessuna fine di piano da confrontare: senza date di piano il
 	// margine non si calcola, ma la scadenza è scaduta lo stesso. Il margine dice quanti giorni
 	// lavorativi di ritardo rispetto a oggi.
 	pastTarget := false

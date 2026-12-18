@@ -17,7 +17,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// DevSecOps, fase 3 (replica/devsecops.md §3.3 e §3.4): politica centrale della pipeline,
+// DevSecOps, fase 3: politica centrale della pipeline,
 // aderenza per servizio e applicazione, adozione guidata tramite pull request.
 //
 // La lettura (politica, aderenza, «cosa manca») vale per chi ha element.read; la modifica

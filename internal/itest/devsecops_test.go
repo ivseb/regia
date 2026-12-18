@@ -28,7 +28,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// DevSecOps, fase 1 (piano, passo 21): push con token e permesso devsecops.write (e rifiuto
+// DevSecOps, fase 1: push con token e permesso devsecops.write (e rifiuto
 // senza), idempotenza, SBOM CycloneDX e SPDX (anche gzip e oltre 1 MiB), CVE al rilascio e
 // di oggi con deduplica, change collegato alla richiesta e numero provvisorio come alias,
 // verifica automatica dei requisiti da evidenza, fatti, pannello con il confronto a sette

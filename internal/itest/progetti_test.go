@@ -27,7 +27,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Progetti (replica/progetti.md, passi 1 e 2): la richiesta approvata diventa il progetto con
+// Progetti: la richiesta approvata diventa il progetto con
 // gli impatti come work package agili; il progetto da zero ha fasi, work package agili e a
 // cascata, milestone e dipendenze fs/ss/ff con ritardo; il work package agile genera l'epic e
 // l'avanzamento sale; la Panoramica ha i numeri giusti; il cancello di fase passa dal motore
@@ -96,7 +96,7 @@ func TestProjects(t *testing.T) {
 		t.Fatalf("progetto prima dell'approvazione: %v", got)
 	}
 	admin.do("POST", "/api/v1/demand/requests/"+reqKey+"/project", nil, http.StatusUnprocessableEntity)
-	budgetApprovato(t, br["id"].(string)) // si chiede l'approvazione con il budget approvato (N2)
+	budgetApprovato(t, br["id"].(string)) // si chiede l'approvazione con il budget approvato
 	for _, to := range []string{"Inviata", "Triage", "Valutazione", "Prioritizzazione", "Approvazione"} {
 		admin.do("POST", "/api/v1/elements/"+br["id"].(string)+"/transitions", map[string]any{"to": to}, http.StatusOK)
 	}
@@ -225,7 +225,7 @@ func TestProjects(t *testing.T) {
 		"estimate_effort_days": 8, "start": "2027-01-04", "end": "2027-01-15"})
 	req1 := item(map[string]any{"kind": "plan_activity", "title": "Requisiti", "parent_id": design["key"], "estimate_effort_days": 2})
 	tech := item(map[string]any{"kind": "plan_activity", "title": "Disegno tecnico", "parent_id": design["id"], "estimate_effort_days": 6})
-	// Anche la stima di un'attività si svuota e si rimette (B42).
+	// Anche la stima di un'attività si svuota e si rimette.
 	if it := admin.do("PATCH", "/api/v1/plan-items/"+req1["id"].(string), map[string]any{"clear": []string{"estimate_effort_days"}}, http.StatusOK); it["estimate_effort_days"] != nil {
 		t.Fatalf("stima dell'attività non svuotata: %v", it["estimate_effort_days"])
 	}
@@ -372,7 +372,7 @@ func TestProjects(t *testing.T) {
 	admin.do("PUT", "/api/v1/projects/settings", map[string]any{"auto_from_request": false}, http.StatusOK)
 	br2 := admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Richiesta di prima", "sponsor_id": sponsor.member, "estimate_high_cents": 1000000}, http.StatusCreated)
 	admin.do("POST", "/api/v1/demand/requests/"+br2["key"].(string)+"/impacts", map[string]any{"application_id": apps["BE"], "estimate_effort_days": 3}, http.StatusCreated)
-	budgetApprovato(t, br2["id"].(string)) // si chiede l'approvazione con il budget approvato (N2)
+	budgetApprovato(t, br2["id"].(string)) // si chiede l'approvazione con il budget approvato
 	for _, to := range []string{"Inviata", "Triage", "Valutazione", "Prioritizzazione", "Approvazione"} {
 		admin.do("POST", "/api/v1/elements/"+br2["id"].(string)+"/transitions", map[string]any{"to": to}, http.StatusOK)
 	}

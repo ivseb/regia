@@ -23,8 +23,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Collegare un change a una richiesta dalla certificazione o dal rilascio (verifica di usabilità,
-// G22): lo fa chi lavora sulla richiesta (demand manager, PM, PMO), non solo l'amministratore, e si
+// Collegare un change a una richiesta dalla certificazione o dal rilascio: lo fa chi lavora sulla richiesta (demand manager, PM, PMO), non solo l'amministratore, e si
 // indica il change anche per numero. Chi non ha il ruolo sulla richiesta già collegata non la
 // cambia, chi non ce l'ha su quella scelta non la collega; numero e titolo restano all'amministratore.
 func TestCollegaChangeARichiesta(t *testing.T) {

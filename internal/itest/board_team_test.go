@@ -23,7 +23,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Board per team (ondata 3): colonne proprie con più fasi, spostamento alla prima fase ammessa dal
+// Board per team: colonne proprie con più fasi, spostamento alla prima fase ammessa dal
 // processo, passaggio non ammesso con il motivo, modello applicato (anteprima, bozza, pubblicazione
 // e alla creazione dello spazio), team senza configurazione invariato e isolamento tra tenant.
 func TestBoardTeam(t *testing.T) {

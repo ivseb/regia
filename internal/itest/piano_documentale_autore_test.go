@@ -9,7 +9,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Autore dal portale (esito dell'ondata 6 §5): la referente di business, con il solo ruolo «Richiedente», è l'autrice
+// Autore dal portale: la referente di business, con il solo ruolo «Richiedente», è l'autrice
 // dei requisiti di business secondo il piano documentale. Non legge lo spazio dei documenti, ma scrive la sola pagina
 // del suo documento dal portale: la legge, prende il blocco dell'editor, salva le versioni e la manda in revisione.
 // Chi non è autore non la vede; respinta, torna a lei con la nota; approvata, il documento del piano è a posto.

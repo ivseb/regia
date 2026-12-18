@@ -19,7 +19,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Assistente nella scheda (replica/ai.md §2 punto 2, ondata 3): sulla scheda di un elemento
+// Assistente nella scheda: sulla scheda di un elemento
 // riassunto, «cosa manca per decidere» e bozze di testo; alla creazione duplicati probabili e
 // classificazione proposta. Il modello non usa strumenti: Regia gli passa il contenuto che la
 // persona può leggere (elemento, campi, collegamenti, commenti) delimitato come dato, e controlla
@@ -445,7 +445,7 @@ func (s *Service) Card(ctx context.Context, tenantID string, actor engine.Actor,
 		user += "\n\n" + tools.Data("indicazioni della persona", masker.Mask(in.Hint))
 	}
 	if c.wiki != "" {
-		// Le pagine della wiki personale che citano l'elemento o i suoi collegamenti (ondata 4).
+		// Le pagine della wiki personale che citano l'elemento o i suoi collegamenti.
 		user += "\n\n" + masker.Mask(c.wiki)
 	}
 	// Istruzioni fisse prima (cache del prompt), il compito e i dati dopo.
@@ -862,7 +862,7 @@ Rispondi solo con un oggetto JSON, senza altro testo:
 
 // Triage analizza un elemento in creazione: duplicati probabili e classificazione proposta
 // (funzione «classificazione», livello rapido). Prima la ricerca testuale già esistente, poi il
-// modello rilegge (replica/ai.md §5: niente vettori). La persona accetta campo per campo.
+// modello rilegge (niente vettori). La persona accetta campo per campo.
 func (s *Service) Triage(ctx context.Context, tenantID string, actor engine.Actor, lang string, in TriageInput) (*TriageResult, error) {
 	if actor.MemberID == "" || s.o.Tools == nil || s.o.Tools.Engine == nil {
 		return nil, ErrForbidden

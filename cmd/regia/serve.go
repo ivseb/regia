@@ -71,20 +71,20 @@ func cmdServe(ctx context.Context, args []string) error {
 	approvals := approval.Register(eng)
 	demandSvc := demand.Register(eng, approvals)
 	archSvc := architecture.Register(eng)
-	// Valutazioni (piano, passo 4): fatti, azioni delle regole e job degli SLA.
+	// Valutazioni: fatti, azioni delle regole e job degli SLA.
 	reviewSvc := reviews.Register(eng)
-	// Avanzamento (piano, passi 13 e 14): campi di query del cruscotto e promemoria dei report.
+	// Avanzamento: campi di query del cruscotto e promemoria dei report.
 	reportSvc := report.Register(eng)
-	// Requisiti e deroghe (piano, passi 5 e 6): fatti, gate di rilascio, azioni e scadenze.
+	// Requisiti e deroghe: fatti, gate di rilascio, azioni e scadenze.
 	reqSvc := requirements.Register(eng, approvals)
-	// DevSecOps (piano, passo 21): implementa l'Ingestor del contratto neutro (API di push e
+	// DevSecOps: implementa l'Ingestor del contratto neutro (API di push e
 	// connettori), fatti sull'applicazione e sulla richiesta, evidenze per i requisiti.
 	dsoSvc := devsecops.Register(eng, reqSvc)
-	// Knowledge (piano, passo 19): documento controllato, revisioni periodiche dei documenti.
+	// Knowledge: documento controllato, revisioni periodiche dei documenti.
 	kbSvc := knowledge.Register(eng, approvals)
-	// Rischi, fornitori ICT e incidenti (piano, passo 20): fatti, azioni, accettazione e scadenze.
+	// Rischi, fornitori ICT e incidenti: fatti, azioni, accettazione e scadenze.
 	riskSvc := risk.Register(eng, approvals)
-	// Conformità (piano, passo 20): fatti del controllo e ricalcolo orario dell'applicabilità.
+	// Conformità: fatti del controllo e ricalcolo orario dell'applicabilità.
 	grcSvc := grc.Register(eng)
 	// Chiave applicativa (<data>/keys/secrets.key): cifra i segreti MFA e dei webhook.
 	// Va nel backup insieme al database: senza, quei segreti non si decifrano più.
@@ -97,7 +97,7 @@ func cmdServe(ctx context.Context, args []string) error {
 		return err
 	}
 	authSvc.SetSecretBox(box)
-	// Webhook in uscita (piano, passo 15): worker delle consegne con protezione SSRF.
+	// Webhook in uscita: worker delle consegne con protezione SSRF.
 	allowPrivate := cfg.Dev || config.WebhookAllowPrivate()
 	hooks := webhooks.New(webhooks.Options{DB: rt.db, Eng: eng, Box: box, AllowPrivate: allowPrivate, BaseURL: cfg.Collab.BaseURL, Log: log})
 	go hooks.Run(ctx, 5*time.Second)
@@ -178,7 +178,7 @@ func cmdServe(ctx context.Context, args []string) error {
 	})
 	// AI: conservazione delle conversazioni (retention_days del tenant, 90 di default).
 	go apiSrv.AI().Run(ctx, time.Hour, log)
-	// Wiki personali (ondata 4): aggiornamento con l'AI per chi l'ha acceso o l'ha chiesto.
+	// Wiki personali: aggiornamento con l'AI per chi l'ha acceso o l'ha chiesto.
 	go apiSrv.AI().RunWiki(ctx, 5*time.Minute, log)
 	go grcSvc.RunRecompute(ctx, rt.db, time.Hour, log)
 	// Metriche DORA: ricalcolo orario dei punti di metric_points (DevSecOps, fase 5a).
@@ -189,9 +189,9 @@ func cmdServe(ctx context.Context, args []string) error {
 	// Approvazioni ferme oltre la scadenza dell'iter: escalation una volta sola (approval/solleciti.go).
 	go approvals.RunDeadlines(ctx, rt.db, 15*time.Minute, log)
 	go reportSvc.RunReminders(ctx, rt.db, time.Hour, log)
-	// Campagna di demand: solleciti 7 e 1 giorno prima delle scadenze per gruppo (ondata 5, C11).
+	// Campagna di demand: solleciti 7 e 1 giorno prima delle scadenze per gruppo.
 	go apiSrv.Campaigns().RunReminders(ctx, rt.db, time.Hour, log)
-	// Indicatori (ondata 5, C15): calcolo giornaliero del periodo corrente e chiusura del precedente.
+	// Indicatori: calcolo giornaliero del periodo corrente e chiusura del precedente.
 	go reportSvc.RunIndicators(ctx, rt.db, time.Hour, log)
 	// Versioni dei processi programmate: alla data di entrata in vigore la precedente diventa deprecata e
 	// le richieste previste dalla regola di transizione migrano.
@@ -201,11 +201,11 @@ func cmdServe(ctx context.Context, args []string) error {
 	// Revisione degli accessi: scadenze, promemoria delle campagne, segnalazioni all'IdP verificate.
 	go apiSrv.Access().Run(ctx, 15*time.Minute, log)
 	go riskSvc.RunDeadlines(ctx, rt.db, 15*time.Minute, log)
-	// Esiti promessi dagli organi (agenda prenotabile, ondata 5): sollecito il giorno prima e il giorno dopo.
+	// Esiti promessi dagli organi (agenda prenotabile): sollecito il giorno prima e il giorno dopo.
 	go apiSrv.Governance().RunBookingReminders(ctx, rt.db, 15*time.Minute, log)
 	// Automazioni: regole dei processi a tempo e periodiche (docs/sviluppo/automazioni.md).
 	go eng.RunAutomations(ctx, rt.db, 15*time.Minute, log)
-	// Vulnerabilità governate: scadenze, eccezioni scadute ed escalation (piano, passo 21, fase 2).
+	// Vulnerabilità governate: scadenze, eccezioni scadute ed escalation.
 	go dsoSvc.RunVulnerabilities(ctx, rt.db, 15*time.Minute, log)
 	// Email delle notifiche: solo con un server SMTP configurato, altrimenti restano in app.
 	if smtpCfg := (notify.SMTPConfig{Host: cfg.Collab.SMTPHost, Port: cfg.Collab.SMTPPort, User: cfg.Collab.SMTPUser,
@@ -228,7 +228,7 @@ func cmdServe(ctx context.Context, args []string) error {
 	// Gli import in background si fermano a fine lotto e restano da riprendere.
 	srv.RegisterOnShutdown(apiSrv.CloseImports)
 
-	// Earned value: fotografia giornaliera dei progetti che lo usano (piano, passo 12).
+	// Earned value: fotografia giornaliera dei progetti che lo usano.
 	go finance.RunDaily(ctx, rt.db, log)
 
 	// Manutenzione periodica. Diventerà un job della coda su Postgres con il worker.

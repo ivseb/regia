@@ -324,7 +324,7 @@ func (s *Service) SaveFiscalYear(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	if cur.env != nil && cur.status != "closed" && (action == "fiscal_year.create" || in.EnvelopeCents != nil) {
-		// Il plafond è la radice dell'albero degli stanziamenti (budget.md §2).
+		// Il plafond è la radice dell'albero degli stanziamenti.
 		if err := s.rootFromEnvelope(ctx, tx, actor, id, *cur.env); err != nil {
 			return nil, err
 		}
@@ -500,8 +500,7 @@ type FundingSourcePatch struct {
 	Active *bool   `json:"active"`
 }
 
-// UpdateFundingSource rinomina, ricodifica, disattiva o riattiva una fonte di finanziamento (verifica
-// di usabilità, F13). Una fonte disattivata resta sulle righe di budget che la usano e non si propone
+// UpdateFundingSource rinomina, ricodifica, disattiva o riattiva una fonte di finanziamento. Una fonte disattivata resta sulle righe di budget che la usano e non si propone
 // più per le nuove; non si elimina, così i budget già scritti restano leggibili.
 func (s *Service) UpdateFundingSource(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in FundingSourcePatch) (*FundingSource, error) {
 	if err := requireWrite(actor); err != nil {

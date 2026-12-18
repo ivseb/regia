@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/audit"
 )
 
-// «Sollecita» (verifica di usabilità, C7). Il richiedente che aspetta manda un avviso a chi segue la richiesta (i demand
+// «Sollecita». Il richiedente che aspetta manda un avviso a chi segue la richiesta (i demand
 // manager, persone o gruppi), con un messaggio facoltativo. Come «Chiedi un aggiornamento» è una notifica (tipo
 // «referent», evento «follow_nudge», messaggio in payload.quote) e il limite di uno al giorno si legge dalle notifiche
 // già mandate dalla stessa persona: niente tabelle nuove.

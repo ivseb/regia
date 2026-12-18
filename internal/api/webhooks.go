@@ -7,7 +7,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Configurazione → Integrazioni → Webhook (piano, passo 15). Le regole stanno in
+// Configurazione → Integrazioni → Webhook. Le regole stanno in
 // internal/engine/webhooks; il worker delle consegne parte da serve.go.
 
 func (s *Server) webhookRoutes(mux *http.ServeMux) {

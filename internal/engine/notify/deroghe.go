@@ -2,7 +2,7 @@ package notify
 
 import "regia/internal/platform/i18n"
 
-// Avvisi di deroghe ed eccezioni uniformi (C12): la ratifica in seduta delle decisioni prese fuori seduta e le tappe
+// Avvisi di deroghe ed eccezioni uniformi: la ratifica in seduta delle decisioni prese fuori seduta e le tappe
 // in ritardo dei piani di rimedio. Stanno qui, in un file a parte, per non toccare i testi degli altri avvisi.
 //   - approval / ratified, not_ratified: l'organo ha ratificato (o no) in seduta la decisione presa fuori seduta;
 //     il payload porta stage (cosa si decideva), body (l'organo), note.

@@ -6,7 +6,7 @@ import (
 	"regia/internal/engine"
 )
 
-// K23: la condizione «driver: normativo», scritta con il suggerimento del costruttore, vale anche nel modulo
+// La condizione «driver: normativo», scritta con il suggerimento del costruttore, vale anche nel modulo
 // del portale, che conosce la chiave («regulatory»): prima il campo spariva per tutti.
 func TestDraftFactsDriverInItaliano(t *testing.T) {
 	f := draftFacts(nil, Draft{Type: "business_request", Data: map[string]any{"driver": "regulatory"}})

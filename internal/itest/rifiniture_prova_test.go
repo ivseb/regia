@@ -18,7 +18,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Ambiente di prova e blocchi per fase dei dati (rifiniture dopo la quarta ondata): la prova copia i blocchi
+// Ambiente di prova e blocchi per fase dei dati: la prova copia i blocchi
 // dei dati della richiesta (type_data_locks) e il modo dei predefiniti (type_lock_settings); il confronto
 // li mostra dato per dato; la promozione del tipo li porta nel principale, non solo il «modificabile fino
 // a» dei campi personalizzati.

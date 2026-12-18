@@ -26,7 +26,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Progetti, passo 6 (replica/progetti.md §3, §4, §6): l'applicazione con i progetti che la toccano
+// Progetti: l'applicazione con i progetti che la toccano
 // e i conflitti, le dipendenze tra progetti con il semaforo e l'avviso al PM quando la milestone
 // slitta, la mappa dei semafori del portafoglio, il work package del fornitore collegato a un
 // contratto del registro ICT, il riepilogo degli status report del progetto sulla richiesta.

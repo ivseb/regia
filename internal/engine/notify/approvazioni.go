@@ -8,7 +8,7 @@ import (
 	"regia/internal/platform/i18n"
 )
 
-// Avvisi della prima ondata di correzioni di usabilità:
+// Avvisi:
 //   - il passaggio di fase porta il commento di chi l'ha fatto (chi segue la richiesta legge il perché
 //     senza aprirla; serve anche al portale, che lo mostra al richiedente);
 //   - il ritiro di una richiesta di approvazione avvisa chi doveva decidere;

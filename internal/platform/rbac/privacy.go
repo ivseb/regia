@@ -1,6 +1,6 @@
 package rbac
 
-// Permessi e ruolo della Vista DPO (ondata 3, replica/usabilita/governo.md, C8). Stanno in un file
+// Permessi e ruolo della Vista DPO. Stanno in un file
 // a parte e si aggiungono all'avvio, così gli elenchi comuni non cambiano.
 const (
 	// PrivacyRead: registro dei trattamenti, DPIA, violazioni dei dati e flussi, in sola lettura.

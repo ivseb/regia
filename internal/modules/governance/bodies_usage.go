@@ -10,7 +10,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// «Dove interviene questo organo» (verifica di usabilità, A9): nel modulo dell'organo niente diceva in quali processi
+// «Dove interviene questo organo»: nel modulo dell'organo niente diceva in quali processi
 // entra. Qui si elencano le regole di «Chi approva» che lo nominano, per organo preciso o per tipo (se è l'unico
 // organo attivo di quel tipo), con la fase in cui decide.
 

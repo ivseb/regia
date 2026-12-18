@@ -13,7 +13,7 @@ func TestSchemiValidi(t *testing.T) {
 	for _, tl := range (&Services{}).List() {
 		all = append(all, Spec{Name: tl.Name, Schema: tl.Schema})
 	}
-	// Anche gli strumenti delle proposte del server MCP (ondata E).
+	// Anche gli strumenti delle proposte del server MCP.
 	all = append(all, ProposalSpecs()...)
 	for _, tl := range all {
 		b, err := json.Marshal(tl.Schema)

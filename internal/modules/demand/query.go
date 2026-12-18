@@ -2,7 +2,7 @@ package demand
 
 import "regia/internal/engine"
 
-// Campi del linguaggio di query offerti dal demand (piano, passo 16): le date della
+// Campi del linguaggio di query offerti dal demand: le date della
 // domanda, con gli indici della migrazione 0015.
 func registerQueryFields(eng *engine.Service) {
 	eng.QueryField(engine.QueryField{

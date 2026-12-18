@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/secretbox"
 )
 
-// Configurazione → Integrazioni → GitHub (DevSecOps, fase 1; replica/devsecops.md §2 e §4).
+// Configurazione → Integrazioni → GitHub (DevSecOps, fase 1).
 // Le regole stanno in internal/modules/devsecops/connectors/github; il job periodico parte
 // da serve.go. Lettura con tenant.admin (anche con un token API), modifiche della
 // configurazione solo con una sessione; "Sincronizza ora", scoperta e anteprima anche con

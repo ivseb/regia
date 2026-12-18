@@ -209,7 +209,7 @@ func (s *Service) CreateTemplate(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	return s.createTemplate(ctx, tx, actor, &sp.ID, sp.Key, in)
 }
 
-// CommonTemplates elenca i modelli comuni a tutti gli spazi (quinta ondata: la pagina «Modelli
+// CommonTemplates elenca i modelli comuni a tutti gli spazi (la pagina «Modelli
 // comuni dei documenti» delle impostazioni). Li gestisce l'amministratore e chi è responsabile
 // dell'area «Documenti», anche senza amministrare nessuno spazio.
 func (s *Service) CommonTemplates(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Template, error) {

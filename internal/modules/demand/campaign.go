@@ -17,7 +17,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// La campagna di demand (ondata 5, C11) è il contenitore del ciclo annuale del demand per un esercizio: le
+// La campagna di demand è il contenitore del ciclo annuale del demand per un esercizio: le
 // fasi con le date, le scadenze per programma o stream, gli inviti al portale, il censimento delle richieste
 // fino alla capienza del plafond e, alla chiusura, la baseline del portafoglio. Si appoggia su richieste,
 // scorecard, graduatoria e plafond che esistono già: non li duplica.

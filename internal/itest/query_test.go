@@ -26,7 +26,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Linguaggio di query completo e autocompletamento (piano, passo 16): campi
+// Linguaggio di query completo e autocompletamento: campi
 // personalizzati, operatori, date relative, negazioni, campi dei moduli, ordinamenti
 // con cursore, errori con la posizione, isolamento tra tenant.
 func TestQueryLanguage(t *testing.T) {
@@ -201,7 +201,7 @@ func TestQueryLanguage(t *testing.T) {
 		{br + "fase: chiusa", set()},
 		{br + "segnalatore: me", set(k3)},
 		{br + "-segnalatore: me", set(k1, k2)},
-		// R1 l'ha presa in carico il demand manager (Inviata → Triage): ne è il Responsabile (G14).
+		// R1 l'ha presa in carico il demand manager (Inviata → Triage): ne è il Responsabile.
 		{br + "assegnatario: vuoto", set(k2, k3)},
 		{br + "-assegnatario: me", set(k1, k2, k3)},
 		{"team: nessuno", set(k2, k3, assetKey)},

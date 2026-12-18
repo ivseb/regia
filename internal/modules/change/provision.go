@@ -186,7 +186,7 @@ func (s *Service) defaultPolicy(ctx context.Context, tx pgx.Tx) error {
 	step := func(approver map[string]string) []any {
 		return []any{map[string]any{"approvers": []map[string]string{approver}}}
 	}
-	// Instradamento (ondata 3, C7): l'emergenza la decide il CAB ristretto, un rischio alto il CAB, il resto il
+	// Instradamento: l'emergenza la decide il CAB ristretto, un rischio alto il CAB, il resto il
 	// responsabile dell'applicazione. Se l'organizzazione non ha l'organo, il passo resta senza approvatori e si
 	// sistema in Configurazione, Chi approva.
 	rules, _ := json.Marshal(map[string]any{

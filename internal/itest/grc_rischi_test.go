@@ -25,7 +25,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// GRC, rischi, terze parti e incidenti (piano, passo 20): matrice e livelli, rischio
+// GRC, rischi, terze parti e incidenti: matrice e livelli, rischio
 // residuo e accettazione con l'approvazione (separazione dei compiti, due livelli secondo
 // la soglia, scadenza), heatmap e registro con filtri ed export, fornitore critico calcolato,
 // contratti in scadenza, registro delle informazioni con colonne configurabili,
@@ -156,7 +156,7 @@ func TestGRCRischi(t *testing.T) {
 
 	// --- Rischio: inerente 4×4 = 16 (alto, oltre la soglia), residuo che non supera
 	// l'inerente, titolare che tratta ma non riscrive, permessi.
-	// Chi crea elementi segnala un rischio (verifica di usabilità, F18), ma il titolare lo sceglie il risk manager.
+	// Chi crea elementi segnala un rischio, ma il titolare lo sceglie il risk manager.
 	editor.do("POST", "/api/v1/risks", map[string]any{"title": "x", "owner_id": owner.member}, http.StatusUnprocessableEntity)
 	im.do("POST", "/api/v1/risks", map[string]any{"title": "x", "treatment": "accept"}, http.StatusUnprocessableEntity)
 	r1 := rm1.do("POST", "/api/v1/risks", map[string]any{"title": "Indisponibilità del gateway di pagamento", "category": "Terze parti",
@@ -168,7 +168,7 @@ func TestGRCRischi(t *testing.T) {
 	if len(list(r1["targets"])) != 1 || obj(r1["element"])["state"] != "Identificato" || r1["owner"] != "owner" {
 		t.Fatalf("rischio creato: %s", jsonString(r1))
 	}
-	// Il titolare si toglie (owner_id vuoto, «—» nel modulo); una modifica che non lo cita lo lascia com'è (C31).
+	// Il titolare si toglie (owner_id vuoto, «—» nel modulo); una modifica che non lo cita lo lascia com'è.
 	if x := rm1.do("PATCH", "/api/v1/risks/"+r1Key, map[string]any{"category": "Terze parti"}, http.StatusOK); x["owner"] != "owner" {
 		t.Fatalf("titolare dopo una modifica che non lo cita: %v", x["owner"])
 	}
@@ -340,7 +340,7 @@ func TestGRCRischi(t *testing.T) {
 		"owner_id": owner.member, "applications": []string{apps["PAG"]}}, http.StatusCreated)
 	p2 := rm1.do("POST", "/api/v1/ict/providers", map[string]any{"name": "Archivia Dati", "country": "DE", "applications": []string{apps["REP"]}}, http.StatusCreated)
 	p1Key, p2Key := p1["key"].(string), p2["key"].(string)
-	// Anche il referente del fornitore si toglie e si rimette (C31).
+	// Anche il referente del fornitore si toglie e si rimette.
 	if x := rm1.do("PATCH", "/api/v1/ict/providers/"+p1Key, map[string]any{"owner_id": ""}, http.StatusOK); x["owner"] != nil || x["owner_id"] != nil {
 		t.Fatalf("referente del fornitore non tolto: %v %v", x["owner"], x["owner_id"])
 	}
@@ -377,7 +377,7 @@ func TestGRCRischi(t *testing.T) {
 	if len(list(c1["applications"])) != 1 || c1["expiring"] != false {
 		t.Fatalf("contratto con applicazioni: %s", jsonString(c1))
 	}
-	// Preavviso e costo annuo si svuotano (clear); un numero che manca dalla modifica resta com'è (C32).
+	// Preavviso e costo annuo si svuotano (clear); un numero che manca dalla modifica resta com'è.
 	c1ID := c1["id"].(string)
 	if x := rm1.do("PATCH", "/api/v1/ict/contracts/"+c1ID, map[string]any{"annual_cost_cents": 1_200_000}, http.StatusOK); x["annual_cost_cents"] != float64(1_200_000) || x["notice_days"] != float64(90) {
 		t.Fatalf("costo del contratto: %v, preavviso %v", x["annual_cost_cents"], x["notice_days"])
@@ -509,7 +509,7 @@ func TestGRCRischi(t *testing.T) {
 	}
 	im.do("POST", "/api/v1/regulatory-notifications/"+ns["dora/iniziale"].id+"/submit", map[string]any{"content": "di nuovo"}, http.StatusUnprocessableEntity)
 	// Più clienti in percentuale: l'incidente diventa significativo anche per NIS2.
-	// Un numero scritto per errore si svuota; uno che manca dalla modifica resta com'è (C15).
+	// Un numero scritto per errore si svuota; uno che manca dalla modifica resta com'è.
 	im.do("PATCH", "/api/v1/incidents/"+incKey, map[string]any{"member_states": 3, "clients_affected": 40}, http.StatusOK)
 	if x := im.do("PATCH", "/api/v1/incidents/"+incKey, map[string]any{"clear": []string{"member_states"}}, http.StatusOK); x["member_states"] != nil || x["clients_affected"] != float64(40) {
 		t.Fatalf("svuotare un numero dell'incidente: %v, %v", x["member_states"], x["clients_affected"])
@@ -601,7 +601,7 @@ func TestGRCRischi(t *testing.T) {
 	if m := im.do("GET", "/api/v1/incidents/"+mKey, nil, http.StatusOK); m["major"] != false || len(list(m["notifications"])) != 0 || m["lead"] != "im" {
 		t.Fatalf("incidente minore: %v %v %v", m["major"], len(list(m["notifications"])), m["lead"])
 	}
-	// Il responsabile dell'incidente si toglie e si rimette (C31).
+	// Il responsabile dell'incidente si toglie e si rimette.
 	if x := admin.do("PATCH", "/api/v1/incidents/"+mKey, map[string]any{"lead_id": ""}, http.StatusOK); x["lead"] != nil || x["lead_id"] != nil {
 		t.Fatalf("responsabile dell'incidente non tolto: %v %v", x["lead"], x["lead_id"])
 	}

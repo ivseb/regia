@@ -17,7 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Campi personalizzati (sdlc.md §10, "Campi personalizzati e pagina di dettaglio").
+// Campi personalizzati.
 //
 // Forma salvata in elements.fields (fonte di verità), per tipo di dato:
 //

@@ -11,7 +11,7 @@ import (
 	"regia/internal/platform/secretbox"
 )
 
-// Configurazione → Gitea (DevSecOps; replica/devsecops.md §2 e §4). Le regole
+// Configurazione → Gitea (DevSecOps). Le regole
 // stanno in internal/modules/devsecops/connectors/gitea; il job periodico parte da
 // serve.go. Stessi permessi del connettore GitHub: lettura con tenant.admin (anche con un
 // token API), modifiche della configurazione solo con una sessione; «Sincronizza ora»,

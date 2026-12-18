@@ -15,7 +15,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Percorso della richiesta (ondata «semplicità»; migrazione: nessuna).
+// Percorso della richiesta.
 //
 //	GET /api/v1/elements/{ref}/percorso
 //

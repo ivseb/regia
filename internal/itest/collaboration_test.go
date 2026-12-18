@@ -117,7 +117,7 @@ func pngBytes(t *testing.T, w, h int) []byte {
 	return b.Bytes()
 }
 
-// Commenti, menzioni, allegati, osservatori e notifiche (piano, passo 3).
+// Commenti, menzioni, allegati, osservatori e notifiche.
 func TestCollaboration(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
@@ -410,7 +410,7 @@ func TestCollaboration(t *testing.T) {
 	}
 	man.do("PATCH", "/api/v1/demand/requests/"+id, map[string]any{"estimate_low_cents": 8_000_000, "estimate_high_cents": 12_000_000}, http.StatusNoContent)
 	man.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Prioritizzazione"}, http.StatusOK)
-	budgetApprovato(t, id) // si chiede l'approvazione con il budget approvato (N2)
+	budgetApprovato(t, id) // si chiede l'approvazione con il budget approvato
 	man.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Approvazione"}, http.StatusOK)
 	if k := kinds(spo.notes(), key); k["approval"] != 1 {
 		t.Fatalf("lo sponsor non è stato avvisato dell'approvazione: %v", k)

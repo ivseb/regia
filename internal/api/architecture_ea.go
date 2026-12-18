@@ -14,7 +14,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Architettura enterprise (piano, passo 20; replica/architettura-ea.md): capability,
+// Architettura enterprise: capability,
 // dipendenze tipizzate, grafo e analisi d'impatto, ciclo di vita e razionalizzazione,
 // diagrammi, import ed export del catalogo esteso.
 

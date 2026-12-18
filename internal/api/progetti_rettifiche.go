@@ -11,13 +11,13 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Progetti e fornitori, terza ondata di correzioni di usabilità:
+// Progetti e fornitori:
 //
-//	POST /api/v1/progress-claims/{id}/revoke              annulla l'accettazione di un SAL (G24)
-//	POST /api/v1/deliverables/{id}/revoke                 annulla l'accettazione di un deliverable (G24)
-//	POST /api/v1/plan-items/{id}/supplier/contact-invite  invita il contatto del fornitore (G25)
-//	PUT  /api/v1/projects/{ref}/deadline                  scadenza del progetto (G27)
-//	GET  /api/v1/projects/{ref}/request-candidates        richieste da collegare al progetto (F4)
+//	POST /api/v1/progress-claims/{id}/revoke              annulla l'accettazione di un SAL
+//	POST /api/v1/deliverables/{id}/revoke                 annulla l'accettazione di un deliverable
+//	POST /api/v1/plan-items/{id}/supplier/contact-invite  invita il contatto del fornitore
+//	PUT  /api/v1/projects/{ref}/deadline                  scadenza del progetto
+//	GET  /api/v1/projects/{ref}/request-candidates        richieste da collegare al progetto
 func (s *Server) projectFixRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/progress-claims/{id}/revoke", inTenant(s.revokeClaim))
 	mux.HandleFunc("POST /api/v1/deliverables/{id}/revoke", inTenant(s.revokeDeliverable))

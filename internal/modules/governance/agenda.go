@@ -15,7 +15,7 @@ import (
 	"regia/internal/platform/i18n"
 )
 
-// L'ordine del giorno composto da Regia (ondata 3, C7). Per gli organi con «ordine del giorno automatico»:
+// L'ordine del giorno composto da Regia. Per gli organi con «ordine del giorno automatico»:
 //   - quando nasce un passo di approvazione dell'organo, l'elemento si iscrive alla prossima seduta;
 //   - alla convocazione, Regia aggiunge i punti che dipendono dai dati: li indicano i moduli con Compose
 //     (per esempio le proposte di revoca dei modelli di change, o le emergenze da rivedere a posteriori).
@@ -30,7 +30,7 @@ const (
 	PurposeSample     = "campione"
 	PurposeInfo       = "informazione"
 	PurposeRevoke     = "revoca"
-	// PurposeRatify: decisioni prese dall'organo fuori seduta, da ratificare (ondata 4, ratifica.go).
+	// PurposeRatify: decisioni prese dall'organo fuori seduta, da ratificare (ratifica.go).
 	PurposeRatify = "ratifica"
 )
 

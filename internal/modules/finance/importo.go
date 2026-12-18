@@ -11,7 +11,7 @@ import (
 	"regia/internal/platform/audit"
 )
 
-// Approvare un importo diverso (simulazione Voltaria, G9).
+// Approvare un importo diverso.
 //
 // «Approvata con condizioni: ridurre a 600 mila» impegnava comunque l'importo presentato. Chi decide l'ULTIMO
 // passo della catena (quello che la chiude) può ora indicare, prima della decisione, un importo totale più basso:

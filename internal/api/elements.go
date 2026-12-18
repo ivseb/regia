@@ -484,7 +484,7 @@ func (s *Server) decide(w http.ResponseWriter, r *http.Request, p *auth.Principa
 		Decision   string `json:"decision"`
 		Comment    string `json:"comment"`
 		Conditions string `json:"conditions"`
-		// Le condizioni una per una, con responsabile e scadenza (G12).
+		// Le condizioni una per una, con responsabile e scadenza.
 		ConditionItems []approval.ConditionInput `json:"condition_items"`
 	}
 	if !decodeJSON(w, r, &in) {
@@ -541,11 +541,11 @@ type memberView struct {
 	ID          string `json:"id"`
 	DisplayName string `json:"display_name"`
 	MemberType  string `json:"member_type"`
-	// Email sotto il nome nelle tendine, per distinguere gli omonimi (verifica di usabilità K19); solo per
+	// Email sotto il nome nelle tendine, per distinguere gli omonimi; solo per
 	// chi lavora nell'organizzazione, non per richiedenti e ospiti.
 	Email string `json:"email,omitempty"`
 	// Service: un utente di servizio (ha solo il ruolo «Pipeline»): scrive per conto della pipeline, non è una persona
-	// da mettere in un organo (N22).
+	// da mettere in un organo.
 	Service bool `json:"service,omitempty"`
 }
 

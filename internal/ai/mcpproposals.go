@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Proposte dal client MCP (ondata E): l'assistente esterno della persona (Claude Code, Claude
+// Proposte dal client MCP: l'assistente esterno della persona (Claude Code, Claude
 // Desktop, un IDE) scrive casi di test, story o impatti e li registra con gli strumenti
 // proponi_casi_di_test, proponi_story e proponi_impatti del server MCP. Il lavoro lo fa il modello
 // del client: Regia non chiama nessun fornitore e non spende il budget dell'organizzazione.

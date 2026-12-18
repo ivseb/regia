@@ -57,7 +57,7 @@ var correctionRoles = map[string][]string{
 	"milestone":        {"project_manager", "pmo"},
 	"deliverable":      {"project_manager", "pmo"},
 	"incident":         {"incident_lead"},
-	// Lo sprint avviato per errore torna pianificato (quinta ondata): il referente del team, se ha
+	// Lo sprint avviato per errore torna pianificato: il referente del team, se ha
 	// il ruolo sullo sprint. Dal backlog il referente lo può anche annullare (CancelSprint).
 	"sprint": {"team_lead"},
 }

@@ -11,7 +11,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Correggere un incarico di audit, una richiesta o un rilievo (C20). Sempre con grc.audit e
+// Correggere un incarico di audit, una richiesta o un rilievo. Sempre con grc.audit e
 // finché l'incarico è aperto: un incarico chiuso non si riapre (le conclusioni dell'auditor non si
 // riscrivono dopo la chiusura). Un controllo con campioni, esami, richieste o rilievi già
 // registrati non si toglie dal perimetro: il lavoro fatto non resterebbe senza casa.

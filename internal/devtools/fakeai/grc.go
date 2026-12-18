@@ -10,7 +10,7 @@ import (
 	"regia/internal/ai"
 )
 
-// Regole del GRC assistito (internal/ai/grc.go, ondata 5): proposte di collegamento per parole in
+// Regole del GRC assistito (internal/ai/grc.go): proposte di collegamento per parole in
 // comune, bozze con la struttura chiesta (e una ricerca con gli strumenti, se ci sono), campi
 // descrittivi della notifica DORA dai dati dell'incidente. Con «inventa» nei dati il finto cita
 // apposta un controllo, un'evidenza o un requisito che non esistono, per provare i controlli di Regia.

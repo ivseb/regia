@@ -1,4 +1,4 @@
-// Package mcpserver è il server MCP di Regia (replica/ai.md §2 punto 4, ondata 2): Claude
+// Package mcpserver è il server MCP di Regia: Claude
 // Desktop, Claude Code o un IDE lavorano su Regia con i permessi della persona.
 //
 // Regole:
@@ -13,7 +13,7 @@
 //   - le scritture sui dati condivisi restano proposte: crea, aggiorna, collega, commenta e
 //     registra_ore preparano una proposta con un identificativo; la scrittura avviene solo con
 //     lo strumento separato «conferma», che il client chiama dopo il sì della persona;
-//   - proponi_casi_di_test, proponi_story e proponi_impatti (ondata E, proposals.go) registrano
+//   - proponi_casi_di_test, proponi_story e proponi_impatti (proposals.go) registrano
 //     le proposte scritte dal client nelle tabelle delle funzioni A, C e D, con origine «mcp»:
 //     la persona le decide nell'interfaccia; leggi_proposte le legge;
 //   - ogni chiamata finisce in ai_calls con funzione «mcp» e fornitore «client» (il modello
@@ -175,7 +175,7 @@ func (o Options) server(r *http.Request, c *Caller) *mcp.Server {
 		}
 		srv.AddTool(&mcp.Tool{Name: t.Name, Description: desc, InputSchema: t.Schema, Annotations: ann}, o.toolHandler(base, env, t))
 	}
-	// Proposte di casi di test, story e impatti (ondata E): lettura per tutti, proposte solo se il token scrive.
+	// Proposte di casi di test, story e impatti: lettura per tutti, proposte solo se il token scrive.
 	o.addProposalTools(srv, base, env, c.ReadOnly)
 	srv.AddTool(&mcp.Tool{Name: ToolProposals,
 		Description: "Elenca le proposte preparate da questo client e ancora da decidere: identificativo, strumento e riepilogo.",

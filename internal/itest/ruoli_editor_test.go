@@ -22,7 +22,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Editor dei ruoli nella scheda (verifica di usabilità, N1, G14): chi può cambiare quale ruolo,
+// Editor dei ruoli nella scheda: chi può cambiare quale ruolo,
 // sostituzione e rimozione, il PM tramite SetManager, le richieste riservate, il progetto creato
 // dalla richiesta con il PM scelto e «Prendi in carico» che assegna anche il Responsabile.
 type ruoliEnv struct {
@@ -184,7 +184,7 @@ func TestRuoliEditorRichiesta(t *testing.T) {
 		t.Fatalf("audit: set %d, remove %d", e.auditCount("element.stakeholder.set", id), e.auditCount("element.stakeholder.remove", id))
 	}
 
-	// G14: «Prendi in carico» (Inviata → Triage) assegna anche il Responsabile a chi lo fa.
+	// «Prendi in carico» (Inviata → Triage) assegna anche il Responsabile a chi lo fa.
 	u["admin"].do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Inviata"}, http.StatusOK)
 	u["dm"].do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Triage"}, http.StatusOK)
 	el := u["admin"].do("GET", base, nil, http.StatusOK)["element"].(map[string]any)

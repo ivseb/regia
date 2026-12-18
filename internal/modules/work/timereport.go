@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/calendar"
 )
 
-// Report del tempo (piano, passo 18; replica/work.md «Tempo e team»): le ore di work_logs per
+// Report del tempo: le ore di work_logs per
 // persona, team, spazio, epic, richiesta, elemento, settimana o mese, con raggruppamento a
 // due livelli, confronto con la stima e con la capacità. Ogni riga porta alle registrazioni
 // che la compongono (Entries) con gli stessi filtri. I costi non passano di qui: li aggiunge

@@ -28,7 +28,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Budget e costi (piano, passi 11 e 12): riservatezza con la RLS, ore × tariffa con
+// Budget e costi: riservatezza con la RLS, ore × tariffa con
 // validità, import CSV con prova e idempotenza, valute, versioni del budget con il motore
 // di approvazione, trasferimenti con audit, earned value e isolamento tra tenant.
 func TestFinance(t *testing.T) {

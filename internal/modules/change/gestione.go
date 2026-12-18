@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/audit"
 )
 
-// Applicazioni toccate dal change, da gestire dalla scheda (verifica di usabilità, C3): si aggiungono e si
+// Applicazioni toccate dal change, da gestire dalla scheda: si aggiungono e si
 // tolgono finché il change non è chiuso. Prima la relazione «riguarda» nasceva solo alla creazione.
 
 // fasiFinali: il change non si tocca più (chiuso, respinto, annullato, rollback eseguito).

@@ -23,11 +23,10 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// «Da fare» (replica/usabilita.md, proposta 1): una sola pagina con ciò che aspetta la persona, letto dalle
+// «Da fare»: una sola pagina con ciò che aspetta la persona, letto dalle
 // stesse fonti dei numeri già usati altrove (inbox delle approvazioni, delle valutazioni e dei requisiti,
 // graduatoria, impatti, timesheet, status report, menzioni). Le decisioni portano il contesto (importo,
-// punteggio, posizione in graduatoria, cosa manca); gli impatti la capacità libera del team. Con la verifica
-// di usabilità (G1) la pagina ha anche il resto del lavoro: richieste da far avanzare, progetti, test,
+// punteggio, posizione in graduatoria, cosa manca); gli impatti la capacità libera del team. La pagina ha anche il resto del lavoro: richieste da far avanzare, progetti, test,
 // sicurezza, scadenze normative, auditor, controlli e prese visione (dafare_sezioni.go).
 
 const todoLimit = 100
@@ -58,9 +57,9 @@ type todoDecision struct {
 	ToApprove string `json:"to_approve,omitempty"`
 	ToReject  string `json:"to_reject,omitempty"`
 	ToDefer   string `json:"to_defer,omitempty"`
-	// Context: per override del gate e deroghe ai requisiti, i dati per decidere senza aprire altro (L33).
+	// Context: per override del gate e deroghe ai requisiti, i dati per decidere senza aprire altro.
 	Context *todoContext `json:"context,omitempty"`
-	// Summary: l'inizio della descrizione, perché la scheda dica di cosa si tratta (verifica di usabilità C27).
+	// Summary: l'inizio della descrizione, perché la scheda dica di cosa si tratta.
 	Summary string `json:"summary,omitempty"`
 	// Change: per una change request di progetto, che cosa si chiede e perché.
 	Change *todoChange `json:"change,omitempty"`
@@ -204,7 +203,7 @@ type todoCounts struct {
 	Mentions      int `json:"mentions"`
 	// ConfigChanges: modifiche alla configurazione che aspettano la tua approvazione (quattro occhi).
 	ConfigChanges int `json:"config_changes"`
-	// Sezioni della verifica di usabilità (G1, dafare_sezioni.go).
+	// Altre sezioni (dafare_sezioni.go).
 	Requests  int `json:"requests"`
 	Projects  int `json:"projects"`
 	Tests     int `json:"tests"`
@@ -213,7 +212,7 @@ type todoCounts struct {
 	Audit     int `json:"audit"`
 	Checks    int `json:"checks"`
 	Readings  int `json:"readings"`
-	// Verifica per compiti (dafare_compiti.go). AuditWatch è in sola lettura: non entra nel totale.
+	// Altri compiti (dafare_compiti.go). AuditWatch è in sola lettura: non entra nel totale.
 	Risks      int `json:"risks"`
 	Meetings   int `json:"meetings"`
 	AuditWatch int `json:"audit_watch"`
@@ -222,7 +221,7 @@ type todoCounts struct {
 	Total   int  `json:"total"`
 	More    bool `json:"more"`
 
-	// Conditions: condizioni delle approvazioni da soddisfare (G12, dafare_condizioni.go).
+	// Conditions: condizioni delle approvazioni da soddisfare (dafare_condizioni.go).
 	Conditions int `json:"conditions"`
 	// Agenda: date da promettere ed esiti da consegnare degli organi che presiedi (dafare_agenda.go).
 	Agenda int `json:"agenda"`
@@ -239,7 +238,7 @@ type todoResponse struct {
 	Mentions      []notify.Item  `json:"mentions"`
 	// ConfigProposals: le proposte di modifica sensibile che puoi approvare (docs/sviluppo/quattro-occhi.md).
 	ConfigProposals []engine.Proposal `json:"config_proposals"`
-	// Sezioni della verifica di usabilità (G1, dafare_sezioni.go).
+	// Altre sezioni (dafare_sezioni.go).
 	Requests    []todoItem   `json:"requests"`
 	Projects    []todoItem   `json:"projects"`
 	Tests       []todoItem   `json:"tests"`
@@ -253,12 +252,12 @@ type todoResponse struct {
 	AuditWatch  []todoItem   `json:"audit_watch"`
 	Waiting     []todoItem   `json:"waiting"`
 	NextMeeting *todoMeeting `json:"next_meeting"`
-	// QuietWindows: finestre di seduta pubblicate, senza prenotazioni e ancora lontane: una riga sola (P8).
+	// QuietWindows: finestre di seduta pubblicate, senza prenotazioni e ancora lontane: una riga sola.
 	QuietWindows int `json:"quiet_windows"`
-	// Stalled: approvazioni ferme sui miei progetti, in sola lettura (L1). Releases: rilasci pianificati (L32).
+	// Stalled: approvazioni ferme sui miei progetti, in sola lettura. Releases: rilasci pianificati.
 	Stalled  []todoItem    `json:"stalled"`
 	Releases *todoReleases `json:"releases"`
-	// ToDecide: le cose da decidere del DevSecOps, per chi gestisce i rilasci o il DevSecOps (R11).
+	// ToDecide: le cose da decidere del DevSecOps, per chi gestisce i rilasci o il DevSecOps.
 	ToDecide *todoDecide `json:"to_decide"`
 	// UnownedVulns: vulnerabilità da correggere senza assegnatario, per chi decide da sicurezza.
 	// Non entrano nei conteggi: non sono «tue», ma «Hai finito» non deve nasconderle.
@@ -266,7 +265,7 @@ type todoResponse struct {
 	Silenced     []string                `json:"silenced"`
 	CanTime      bool                    `json:"can_time"`
 
-	// Conditions: condizioni delle approvazioni da soddisfare (G12, dafare_condizioni.go).
+	// Conditions: condizioni delle approvazioni da soddisfare (dafare_condizioni.go).
 	Conditions []approval.ConditionTodo `json:"conditions"`
 	// Agenda: l'agenda prenotabile degli organi (dafare_agenda.go).
 	Agenda []governance.BookingTodo `json:"agenda"`
@@ -279,7 +278,7 @@ func (s *Server) todoRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/me/silenced", inTenant(s.listSilenced))
 	mux.HandleFunc("PUT /api/v1/me/silenced/{id}", inTenant(s.silenceElement))
 	mux.HandleFunc("DELETE /api/v1/me/silenced/{id}", inTenant(s.unsilenceElement))
-	// SAL e deliverable in attesa del progetto, per la Panoramica (G23).
+	// SAL e deliverable in attesa del progetto, per la Panoramica.
 	mux.HandleFunc("GET /api/v1/projects/{ref}/supplier-waiting", inTenant(s.projectWaiting))
 	// «Chiedi il budget alla finanza» dalla richiesta ferma per il budget (dafare_budget.go).
 	mux.HandleFunc("POST /api/v1/elements/{ref}/budget-ask", inTenant(s.askBudget))
@@ -425,7 +424,7 @@ func (s *Server) collectTodo(r *http.Request, p *auth.Principal, tx pgx.Tx, full
 		out.ConfigProposals = props
 	}
 
-	// Le sezioni della verifica di usabilità (G1): richieste, progetti, test, sicurezza, scadenze,
+	// Le altre sezioni: richieste, progetti, test, sicurezza, scadenze,
 	// auditor, controlli e prese visione.
 	smore, err := s.collectSections(ctx, tx, p.TenantID, actor, out, full)
 	if err != nil {
@@ -748,7 +747,7 @@ func (s *Server) todoVulnExceptions(ctx context.Context, tx pgx.Tx, out []todoDe
 }
 
 // todoContext: che cosa si decide in un override del gate o in una deroga a un requisito. Prima la
-// decisione rapida in «Da fare» mostrava il solo titolo (verifica di usabilità L33).
+// decisione rapida in «Da fare» mostrava il solo titolo.
 type todoContext struct {
 	RequestedBy  string `json:"requested_by,omitempty"`
 	Application  string `json:"application,omitempty"`

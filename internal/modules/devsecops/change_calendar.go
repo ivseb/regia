@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Calendario dei change (ondata 3): in un intervallo di date i blocchi dei rilasci, le sedute del CAB e i
+// Calendario dei change: in un intervallo di date i blocchi dei rilasci, le sedute del CAB e i
 // change con la loro finestra, più i conflitti che un responsabile deve guardare: un change dentro un blocco,
 // due change sulla stessa applicazione che si sovrappongono, un change normale senza una seduta prima della finestra.
 

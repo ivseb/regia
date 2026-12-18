@@ -9,7 +9,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Il budget nelle condizioni dei processi (verifica di usabilità, N2). Ivan ha deciso così: «la
+// Il budget nelle condizioni dei processi. Regola: «la
 // richiesta deve essere approvata dopo che il budget è stato approvato». Il budget ha un suo ciclo
 // (bozza → inviato → approvato, finance/budget.go), slegato da quello della richiesta: perché un
 // processo possa aspettarlo, il suo stato diventa un fatto delle condizioni.

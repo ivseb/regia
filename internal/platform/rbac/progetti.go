@@ -1,6 +1,6 @@
 package rbac
 
-// Permesso dei progetti (terza ondata di correzioni di usabilità, G20). Prima bastava
+// Permesso dei progetti. Prima bastava
 // element.write per modificare il piano di qualsiasi progetto e per accettare i SAL del fornitore.
 // Ora il piano lo cambia chi ne è responsabile: il PM e il PMO del progetto, chi ha la delega sul
 // processo dei progetti e chi ha questo permesso, che vale su tutti i progetti (l'ufficio di PMO).

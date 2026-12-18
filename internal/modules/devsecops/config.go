@@ -372,7 +372,7 @@ type ChangeInput struct {
 }
 
 // UpdateChange modifica un change. L'id può essere anche il numero del change o un suo alias. Il numero e il titolo li cambia solo
-// l'amministratore; la richiesta anche chi lavora sulla richiesta (G22): demand manager, PM o PMO
+// l'amministratore; la richiesta anche chi lavora sulla richiesta: demand manager, PM o PMO
 // di quella già collegata e di quella nuova, e il release manager.
 func (s *Service) UpdateChange(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in ChangeInput) (*ChangeRef, error) {
 	admin := CanConfigure(actor)
@@ -431,7 +431,7 @@ func (s *Service) UpdateChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			}
 			req = rid
 		}
-		// Il release manager collega qualunque change (verifica per compiti, tema «Rilasci»).
+		// Il release manager collega qualunque change.
 		if !admin && !CanManageReleases(actor) {
 			cur, err := changeRequestID(ctx, tx, id)
 			if err != nil {

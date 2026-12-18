@@ -23,7 +23,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Fasi del piano e cancelli (verifica di usabilità B3 e F3): si aggiunge, rinomina, sposta ed elimina una
+// Fasi del piano e cancelli: si aggiunge, rinomina, sposta ed elimina una
 // fase; il cancello si accende, si chiede e dice chi decide; spegnendolo o eliminando la fase, l'approvazione
 // aperta si annulla e sparisce da «Da approvare» dello sponsor.
 func TestFasiCancelli(t *testing.T) {
@@ -160,7 +160,7 @@ func TestFasiCancelli(t *testing.T) {
 	}
 	admin.do("POST", "/api/v1/plan-phases/"+pid+"/gate", nil, http.StatusUnprocessableEntity) // già in approvazione
 
-	// --- F3: spegnere il cancello annulla l'approvazione aperta ------------------------------
+	// --- Spegnere il cancello annulla l'approvazione aperta ------------------------------
 	off := admin.do("PATCH", "/api/v1/plan-phases/"+pid, map[string]any{"gate_enabled": false}, http.StatusOK)
 	if off["gate_status"] != "open" || off["gate_request_id"] != nil || off["gate_enabled"] != false {
 		t.Fatalf("cancello spento: %v", off)
@@ -173,7 +173,7 @@ func TestFasiCancelli(t *testing.T) {
 	}
 	admin.do("POST", "/api/v1/plan-phases/"+pid+"/gate", nil, http.StatusUnprocessableEntity) // spento: niente da chiedere
 
-	// --- F3: eliminare la fase annulla l'approvazione aperta ---------------------------------
+	// --- Eliminare la fase annulla l'approvazione aperta ---------------------------------
 	admin.do("PATCH", "/api/v1/plan-phases/"+pid, map[string]any{"gate_enabled": true}, http.StatusOK)
 	second := admin.do("POST", "/api/v1/plan-phases/"+pid+"/gate", nil, http.StatusOK)["gate_request_id"].(string)
 	if second == firstReq || len(inbox()) != 1 {
@@ -212,7 +212,7 @@ func TestFasiCancelli(t *testing.T) {
 		t.Fatalf("Panoramica, chi decide: %v", ov[0])
 	}
 
-	// --- P1/L3: da quando aspetta il cancello in approvazione (e chi decide) -------------------
+	// --- Da quando aspetta il cancello in approvazione (e chi decide) -------------------
 	if again["gate_since"] == nil && byName(first["name"].(string))["gate_since"] == nil {
 		t.Fatalf("il cancello in approvazione dice da quando aspetta: %v", byName(first["name"].(string)))
 	}
@@ -227,7 +227,7 @@ func TestFasiCancelli(t *testing.T) {
 		t.Fatalf("l'elenco dei progetti dice quanti cancelli aspettano: %v", waiting)
 	}
 
-	// --- P4: un cancello voluto dal modello non si spegne senza motivazione --------------------
+	// --- Un cancello voluto dal modello non si spegne senza motivazione --------------------
 	wf := admin.do("POST", "/api/v1/projects", map[string]any{"title": "A cascata", "template": "waterfall"}, http.StatusCreated)
 	wphases := admin.do("GET", "/api/v1/projects/"+wf["key"].(string)+"/plan", nil, http.StatusOK)["phases"].([]any)
 	first0 := wphases[0].(map[string]any)

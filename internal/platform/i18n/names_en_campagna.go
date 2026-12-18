@@ -1,6 +1,6 @@
 package i18n
 
-// Nomi di sistema della campagna di demand (ondata 5, C11): le quattro fasi di partenza. In un file a parte, così
+// Nomi di sistema della campagna di demand: le quattro fasi di partenza. In un file a parte, così
 // chi lavora su altri moduli non tocca le stesse righe di names_en.go. Un nome già tradotto altrove resta com'è.
 func init() {
 	for it, en := range map[string]string{

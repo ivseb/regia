@@ -18,7 +18,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Wiki personale con l'AI (replica/ai.md §2 punto 1 e §7, ondata 4). L'archivio delle pagine
+// Wiki personale con l'AI. L'archivio delle pagine
 // sta in internal/ai/wiki; qui ci sono l'aggiornamento con il modello (funzione «wiki», livello
 // rapido, con strumenti), il lavoro in background che lo avvia e il contesto per l'assistente.
 //
@@ -293,7 +293,7 @@ func (s *Service) UpdateWiki(ctx context.Context, tenantID, memberID string, for
 			if err := wiki.Finish(bg, tx, memberID, run.Outcome, run.Error, len(run.Pages), run.Note); err != nil {
 				return err
 			}
-			// Seguito dell'ondata 4: la persona riceve un avviso quando l'aggiornamento non riesce,
+			// La persona riceve un avviso quando l'aggiornamento non riesce,
 			// una volta sola finché un aggiornamento non torna a riuscire (niente avvisi ripetuti
 			// ogni ora con l'aggiornamento automatico).
 			if run.Outcome == "errore" && prev.LastOutcome != "errore" {

@@ -17,7 +17,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Gate di rilascio (piano, passo 21, fase 4; devsecops.md §3.5): la pipeline chiede il
+// Gate di rilascio (devsecops.md §3.5): la pipeline chiede il
 // permesso prima del deploy con un token API e il permesso devsecops.gate; le regole per
 // ambiente, gli approvatori degli override e la mappatura delle evidenze si configurano da
 // Configurazione → Gate di rilascio. Esempi curl in docs/devsecops-api.md.

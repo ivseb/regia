@@ -20,7 +20,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Le sezioni di «Da fare» aggiunte con la verifica di usabilità (G1): tutto il lavoro di chi guarda,
+// Le sezioni di «Da fare» aggiunte: tutto il lavoro di chi guarda,
 // letto dalle stesse funzioni delle pagine. Ogni voce porta l'azione (il passaggio da fare con un clic,
 // o la pagina giusta). Le sezioni:
 //
@@ -163,7 +163,7 @@ func (s *Server) collectSections(ctx context.Context, tx pgx.Tx, tenantID string
 		{!off["grc"], func() ([]todoItem, error) { return s.todoAudit(ctx, tx, actor) }, &out.Audit, &c.Audit, "audit"},
 		{true, func() ([]todoItem, error) { return s.todoChecks(ctx, tx, actor, off) }, &out.Checks, &c.Checks, "checks"},
 		{!off["knowledge"], func() ([]todoItem, error) { return s.todoReadings(ctx, tx, actor) }, &out.Readings, &c.Readings, "readings"},
-		// Verifica per compiti (dafare_compiti.go): rischi, sedute, richieste dell'auditor nel perimetro.
+		// Altri compiti (dafare_compiti.go): rischi, sedute, richieste dell'auditor nel perimetro.
 		{!off["grc"], func() ([]todoItem, error) { return s.todoRisks(ctx, tx, actor) }, &out.Risks, &c.Risks, "risks"},
 		{!off["demand"], func() ([]todoItem, error) {
 			items, quiet, err := s.todoMeetings(ctx, tx, actor)
@@ -329,7 +329,7 @@ func (s *Server) todoRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			} else if prj, err := projectOfRequest(ctx, tx, el.ID); err != nil {
 				return nil, err
 			} else if prj != nil {
-				// L'esecuzione si avvia sul progetto (P10): la richiesta avanza con lui, senza un secondo «Avvia».
+				// L'esecuzione si avvia sul progetto: la richiesta avanza con lui, senza un secondo «Avvia».
 				it.Kind, it.Step = "project_follow", nil
 				it.Context, it.ContextKey, it.ContextID = prj.Context, prj.ContextKey, prj.ContextID
 			}
@@ -459,7 +459,7 @@ func (s *Server) todoTests(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 		out = append(out, todoItem{Kind: "test", ID: it.ID, Key: it.CaseKey, Title: it.CaseTitle, State: it.Status, Context: it.Cycle.Name, ContextID: it.Cycle.ID,
 			Resume: it.OpenRunID != nil})
 	}
-	// I cicli aperti del mio gruppo con casi non eseguiti dai colleghi (L20): altrimenti «Hai finito» è falso.
+	// I cicli aperti del mio gruppo con casi non eseguiti dai colleghi: altrimenti «Hai finito» è falso.
 	cycles, err := s.todoGroupCycles(ctx, tx, actor, mine)
 	return append(out, cycles...), err
 }
@@ -660,7 +660,7 @@ func (s *Server) todoChecks(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if err != nil {
 			return nil, err
 		}
-		// K7: un documento che aspetta la mia firma è già tra le «Decisioni»: qui non si ripete.
+		// Un documento che aspetta la mia firma è già tra le «Decisioni»: qui non si ripete.
 		decided := map[string]bool{}
 		if len(td.Review) > 0 {
 			inbox, err := s.approvals.Inbox(ctx, tx, actor)
@@ -671,7 +671,7 @@ func (s *Server) todoChecks(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 				decided[it.ElementKey] = true
 			}
 		}
-		// N7: un documento che ho mandato io in approvazione e che aspetta altri sta in «In attesa di altri»: qui no.
+		// Un documento che ho mandato io in approvazione e che aspetta altri sta in «In attesa di altri»: qui no.
 		if len(td.Review) > 0 && s.approvals != nil {
 			asked, err := s.approvals.WaitingOn(ctx, tx, actor)
 			if err != nil {

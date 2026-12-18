@@ -12,7 +12,7 @@ import (
 	"regia/internal/engine"
 )
 
-// In attesa dell'accettazione (verifica per compiti, PM dopo «Coinvolgi il team»; migrazione: nessuna).
+// In attesa dell'accettazione (PM dopo «Coinvolgi il team»; migrazione: nessuna).
 //
 // Il work package proposto resta in una fase «da fare» e il PM vede solo «Annulla»: la scheda deve dire
 // chi deve muoversi. Il work package aspetta il responsabile quando, dalla fase attuale, il passaggio

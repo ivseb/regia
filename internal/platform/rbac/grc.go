@@ -1,6 +1,6 @@
 package rbac
 
-// Permessi e ruoli della conformità (piano, passo 20; replica/grc.md). Stanno in un file a
+// Permessi e ruoli della conformità. Stanno in un file a
 // parte e si aggiungono all'avvio, così gli elenchi comuni non cambiano.
 const (
 	// GRCAdmin: cataloghi normativi, controlli, applicabilità, validazione delle evidenze.

@@ -8,7 +8,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Chi concede ruoli e deleghe (seconda verifica per compiti, ondata B): dove manca un permesso
+// Chi concede ruoli e deleghe: dove manca un permesso
 // l'interfaccia dice «chiedilo a …» con un nome invece di un errore. Ruoli e deleghe della
 // configurazione li assegna chi amministra l'organizzazione: qui i loro nomi, al massimo tre,
 // escluso chi chiede. Lo legge chiunque sia nell'organizzazione, come i responsabili delle aree.

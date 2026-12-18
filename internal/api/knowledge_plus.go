@@ -20,7 +20,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Knowledge, rifiniture (replica/knowledge.md): commenti in linea, conferma di lettura dei
+// Knowledge, rifiniture: commenti in linea, conferma di lettura dei
 // documenti controllati, export e import in Markdown (zip).
 
 func (s *Server) knowledgePlusRoutes(mux *http.ServeMux) {

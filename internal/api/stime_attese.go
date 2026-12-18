@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Stime attese dai team (verifica per compiti, ondata 2). Il passaggio della richiesta fermo per
+// Stime attese dai team. Il passaggio della richiesta fermo per
 // «ci sono impatti sulle applicazioni ancora da stimare» rimandava all'analisi, cioè alla scheda già
 // aperta, senza dire chi deve stimare. Ora il blocco dice, impatto per impatto, quale team e quale
 // referente deve dare la stima («Stima attesa dal team Payments (Davide Costa)»), e chi segue la

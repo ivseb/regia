@@ -9,7 +9,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Approvare un importo diverso (G9; internal/modules/finance/importo.go):
+// Approvare un importo diverso (internal/modules/finance/importo.go):
 //
 //	PUT /api/v1/approvals/steps/{id}/approved-amount  {approved_cents} → {presented_cents, approved_cents}
 //

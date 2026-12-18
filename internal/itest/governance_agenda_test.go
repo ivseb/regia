@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Agenda prenotabile degli organi (ondata 5, C10): l'organo pubblica finestre, chi porta un'iniziativa ne
+// Agenda prenotabile degli organi: l'organo pubblica finestre, chi porta un'iniziativa ne
 // prenota una, il punto compare nella seduta, dopo l'incontro l'organo promette e consegna l'esito.
 
 // agendaEnv: il comitato del banco di prova reso prenotabile.

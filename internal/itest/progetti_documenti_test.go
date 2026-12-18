@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// Scheda «Documenti» del progetto (simulazione Voltaria, G16): la scheda di progetto nasce dal modello,
+// Scheda «Documenti» del progetto: la scheda di progetto nasce dal modello,
 // già collegata al progetto e con le parti note compilate; senza il diritto di scrivere nello spazio non
 // si crea; la pagina compare tra i documenti del progetto.
 func TestProgettoSchedaDiProgetto(t *testing.T) {

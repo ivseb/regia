@@ -72,7 +72,7 @@ type RequestWindow struct {
 	Scheduled          int     `json:"scheduled"`
 	PhaseIndex         int     `json:"phase_index"`
 	PhaseCount         int     `json:"phase_count"`
-	// InProject: la richiesta è confluita in un progetto (progetti, passo 6): la roadmap di
+	// InProject: la richiesta è confluita in un progetto (progetti): la roadmap di
 	// portafoglio la mostra come progetto.
 	InProject bool `json:"in_project"`
 }

@@ -19,7 +19,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Catalogo del portale (replica/usabilita/lavoro.md §1). Ogni voce è una carta che il richiedente sceglie e
+// Catalogo del portale. Ogni voce è una carta che il richiedente sceglie e
 // crea un elemento di un tipo con il suo modulo: passi, campi scelti tra quelli del tipo (con etichetta, aiuto,
 // obbligo e condizione di visibilità per voce) e regole di instradamento «se… allora assegna…».
 // Senza voci salvate il catalogo è quello di prima: una voce per ogni tipo esposto, con il modulo di sempre.
@@ -59,7 +59,7 @@ type EntryForm struct {
 	DescLabel  string     `json:"desc_label,omitempty"`
 	Steps      []FormStep `json:"steps"`
 	Routes     []Route    `json:"routes"`
-	// Sponsor: chi è lo sponsor delle richieste della voce (verifica di usabilità G17).
+	// Sponsor: chi è lo sponsor delle richieste della voce.
 	Sponsor SponsorRule `json:"sponsor"`
 }
 
@@ -1124,7 +1124,7 @@ func (s *Service) Support(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 }
 
 // ---------------------------------------------------------------------------
-// Sponsor delle richieste del portale (verifica di usabilità G17)
+// Sponsor delle richieste del portale
 
 // sponsorText dice al richiedente chi indicherà lo sponsor quando il modulo non glielo chiede.
 func sponsorText(mode string) string {

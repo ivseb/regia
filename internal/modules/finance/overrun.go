@@ -10,8 +10,7 @@ import (
 	"regia/internal/engine/notify"
 )
 
-// Overrun dice che speso e impegnato superano il budget approvato di una richiesta o di un progetto
-// (simulazione Voltaria, B2: prima lo sforamento non lasciava alcun segnale).
+// Overrun dice che speso e impegnato superano il budget approvato di una richiesta o di un progetto.
 type Overrun struct {
 	ElementID    string `json:"element_id"`
 	ElementKey   string `json:"element_key"`

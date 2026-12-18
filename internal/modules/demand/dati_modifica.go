@@ -12,12 +12,12 @@ import (
 	"regia/internal/platform/audit"
 )
 
-// Modifica dei dati della domanda dopo la creazione (verifica di usabilità, G5 e G7).
+// Modifica dei dati della domanda dopo la creazione.
 //
-//   - G7: tutti i dati si cambiano dopo la creazione, non solo la stima (motivazione, obbligo normativo,
+//   - Tutti i dati si cambiano dopo la creazione, non solo la stima (motivazione, obbligo normativo,
 //     scadenza normativa, data desiderata) e le date si svuotano. Un «obbligo» sbagliato resterebbe per
 //     sempre in testa alla graduatoria: chi lo cambia scrive perché.
-//   - G5: una richiesta già approvata ha un importo approvato. Chi ne cambia la stima scrive perché; se
+//   - Una richiesta già approvata ha un importo approvato. Chi ne cambia la stima scrive perché; se
 //     la stima massima supera l'approvato la storia e il registro lo dicono («supera l'approvato di X:
 //     serve una nuova approvazione») e la Sintesi lo mostra a chi decide.
 

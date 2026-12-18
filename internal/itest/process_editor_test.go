@@ -19,7 +19,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Editor visuale dei processi (sdlc.md §10): metadati per l'editor, catalogo per la
+// Editor visuale dei processi: metadati per l'editor, catalogo per la
 // creazione e validazione dal vivo senza salvataggio.
 func TestProcessEditorMeta(t *testing.T) {
 	d := needDB(t)
@@ -107,7 +107,7 @@ func TestProcessEditorMeta(t *testing.T) {
 		}
 		return s
 	}(), ",")
-	// requisiti_rilascio: gate di rilascio dei requisiti (passo 6); bia_completa ed esito_test: continuità operativa.
+	// requisiti_rilascio: gate di rilascio dei requisiti; bia_completa ed esito_test: continuità operativa.
 	// sectest_checklist e sectest_esito: lista di preparazione ed esito dei test di sicurezza.
 	if checks != "bia_completa,esito_test,estimate,requisiti_rilascio,sectest_checklist,sectest_esito,sponsor" {
 		t.Fatalf("controlli: %s", checks)

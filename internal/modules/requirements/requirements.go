@@ -1,5 +1,4 @@
-// Package requirements sono i requisiti del ciclo di vita della richiesta (sdlc.md §6;
-// piano, passi 5 e 6): requisiti nati dalle prescrizioni accettate delle valutazioni,
+// Package requirements sono i requisiti del ciclo di vita della richiesta: requisiti nati dalle prescrizioni accettate delle valutazioni,
 // dalle baseline dei cataloghi o inseriti a mano, di progetto (la richiesta, condivisi da
 // tutti gli impatti) o di singola applicazione (l'impatto); la matrice di tracciabilità
 // requisiti × impatti con lo stato di ogni cella; la verifica con evidenze e firma; le

@@ -25,7 +25,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Spazio dell'auditor (ondata 3, C6): l'auditor apre un incarico, estrae un campione ripetibile,
+// Spazio dell'auditor: l'auditor apre un incarico, estrae un campione ripetibile,
 // chiede un'evidenza, apre un rilievo e lo chiude dopo il piano del responsabile; non può
 // modificare un controllo; il responsabile risponde e riceve le notifiche.
 func TestGRCSpazioAuditor(t *testing.T) {

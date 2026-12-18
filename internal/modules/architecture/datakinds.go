@@ -8,7 +8,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Tipi di dati di un'applicazione (campo «Dati» del catalogo, verifica di usabilità G32): una scelta
+// Tipi di dati di un'applicazione (campo «Dati» del catalogo): una scelta
 // multipla guidata, non più testo libero. Il valore salvato in ext_application.data_classification
 // è l'elenco delle chiavi italiane nell'ordine di DataKinds, separate da ", " (es. «personali,
 // finanziari»): resta leggibile nelle condizioni dei processi («classificazione_dati: personali»),
@@ -25,7 +25,7 @@ const (
 	DataCredentials = "credenziali"
 	// DataCompanyOnly: i dati finanziari o le credenziali sono solo aziendali, non di persone
 	// (conti dell'azienda, chiavi di servizio). Senza questa indicazione contano come personali
-	// (quinta ondata: un'applicazione con soli dati di pagamento non sfugge più alla privacy).
+	// (un'applicazione con soli dati di pagamento non sfugge più alla privacy).
 	DataCompanyOnly = "aziendali"
 	DataNone        = "nessuno"
 )

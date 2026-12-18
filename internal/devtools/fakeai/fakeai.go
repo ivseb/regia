@@ -1,5 +1,5 @@
 // Package fakeai è il fornitore del modello finto, senza chiavi né rete, per i test Go e gli
-// e2e (replica/ai.md §6). Si registra solo in sviluppo (regia serve --dev) e nei test, come i
+// e2e. Si registra solo in sviluppo (regia serve --dev) e nei test, come i
 // finti connettori di internal/devtools: in produzione il tipo «fake» non esiste.
 //
 // Due modi d'uso:
@@ -220,7 +220,7 @@ var (
 	clauseRe     = regexp.MustCompile(`-?[^\s:"]+:\s*(?:"[^"]*"|\S+)|"[^"]*"|\S+`)
 	graphWords   = []struct{ prefix, clause string }{
 		{"applicazion", "tipo: application"},
-		// Relazioni e sottoquery (ondata 3): il campo delle vulnerabilità di DevSecOps.
+		// Relazioni e sottoquery: il campo delle vulnerabilità di DevSecOps.
 		{"vulnerabil", "scadenza_vulnerabilità: <oggi"},
 		{"richiest", "tipo: business_request"},
 		{"rischi", "tipo: risk"},

@@ -32,7 +32,7 @@ const (
 	AreaGovernance   = "governance"
 	// AreaOrganization: il calendario aziendale (area intera, nessun oggetto).
 	AreaOrganization = "organization"
-	// Aree intere della verifica di usabilità (F23, migrazione 0185): conformità, rischi,
+	// Aree intere (migrazione 0185): conformità, rischi,
 	// continuità e documenti. Le prime tre valgono il permesso del modulo (grc.admin,
 	// risk.admin, continuity.admin, internal/platform/auth/config_owners.go); i documenti
 	// danno i modelli di pagina di tutti gli spazi.

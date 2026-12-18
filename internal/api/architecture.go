@@ -16,7 +16,7 @@ import (
 )
 
 // Catalogo di architettura (asset logici, applicazioni, team) e analisi tecnica delle
-// richieste (asset citati, impatti per applicazione): sdlc.md §3-4.
+// richieste (asset citati, impatti per applicazione).
 
 // tenantJSON esegue fn nel tenant e risponde con il risultato in JSON.
 func tenantJSON[T any](s *Server, w http.ResponseWriter, r *http.Request, p *auth.Principal, readOnly bool, status int, fn func(tx pgx.Tx) (T, error)) {

@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Il fascicolo del change (ondata 3): la sezione «Change» della certificazione e la scheda del change.
+// Il fascicolo del change: la sezione «Change» della certificazione e la scheda del change.
 // Si legge da tabelle generiche (elementi, approvazioni, sedute, condizioni, verifiche): il modulo dei
 // change non serve, quindi la certificazione non lo importa. Un change dell'anagrafica senza elemento
 // (le certificazioni di prima) non ha fascicolo: la sezione manca e il documento resta com'era.

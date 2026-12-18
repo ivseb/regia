@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/audit"
 )
 
-// Timesheet nel motore delle approvazioni (replica/work.md «Tempo e team»).
+// Timesheet nel motore delle approvazioni.
 //
 // La settimana inviata apre una richiesta con soggetto «timesheet» (migrazione 0074): senza
 // elemento, con un solo passo il cui insieme di approvatori (approval_step_members) basta che

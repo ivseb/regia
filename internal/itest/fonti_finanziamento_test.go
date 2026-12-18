@@ -21,7 +21,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Fonti di finanziamento (verifica di usabilità, F13): si rinominano, si ricodificano, si disattivano
+// Fonti di finanziamento: si rinominano, si ricodificano, si disattivano
 // e si riattivano; solo chi scrive la finanza; nome vuoto o già usato no; ogni modifica va nel registro.
 func TestFontiDiFinanziamento(t *testing.T) {
 	d := needDB(t)

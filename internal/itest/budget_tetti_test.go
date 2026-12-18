@@ -17,7 +17,7 @@ func (e *budgetEnv) eventi(u *user, event string) []map[string]any {
 	return out
 }
 
-// Simulazione Voltaria, G7 e F42: i budget inviati e non ancora decisi si vedono dagli altri sul nodo; un budget
+// I budget inviati e non ancora decisi si vedono dagli altri sul nodo; un budget
 // respinto non sembra una bozza nuova.
 func TestBudgetInApprovazioneSulNodo(t *testing.T) {
 	e := newBudgetEnv(t, "btet")
@@ -65,7 +65,7 @@ func TestBudgetInApprovazioneSulNodo(t *testing.T) {
 	}
 }
 
-// Simulazione Voltaria, G12: con la base «residuo» il cumulato non ricontano i budget già approvati; una richiesta
+// Con la base «residuo» il cumulato non ricontano i budget già approvati; una richiesta
 // il cui budget è approvato non sta mai sotto la linea di taglio.
 func TestLineaDiTaglioSenzaDoppioConteggio(t *testing.T) {
 	e := newBudgetEnv(t, "btag")
@@ -132,7 +132,7 @@ func TestOreCheFannoSforare(t *testing.T) {
 	}
 }
 
-// Simulazione Voltaria, G11: un trasferimento fra aree senza responsabile sopra e senza soglia vale subito, ma il
+// Un trasferimento fra aree senza responsabile sopra e senza soglia vale subito, ma il
 // responsabile dell'unità che cede lo viene a sapere.
 func TestTrasferimentoSenzaApprovazioneAvvisaChiCede(t *testing.T) {
 	e := newBudgetEnv(t, "btrs")

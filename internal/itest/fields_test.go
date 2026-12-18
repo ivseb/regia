@@ -26,7 +26,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Campi personalizzati gestibili da interfaccia e pagina di dettaglio (sdlc.md §10):
+// Campi personalizzati gestibili da interfaccia e pagina di dettaglio:
 // creazione e associazione, tutti i tipi con la validazione, multipli, visibilità e
 // obbligatorietà per fase (gate implicito), archiviazione, query e fatti, permessi,
 // isolamento tra tenant, export e import.

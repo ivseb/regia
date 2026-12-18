@@ -1,6 +1,6 @@
 package architecture
 
-// Ciclo di vita e razionalizzazione (replica/architettura-ea.md §5): valutazione TIME
+// Ciclo di vita e razionalizzazione: valutazione TIME
 // delle applicazioni, tecnologie con fine supporto e fine vita, vista delle applicazioni
 // da razionalizzare, profilo architetturale di un elemento.
 

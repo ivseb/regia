@@ -13,7 +13,7 @@ import (
 	"strings"
 )
 
-// Le uniche chiamate che scrivono su Gitea (DevSecOps, passi 4 e 5): l'avvio di un workflow di
+// Le uniche chiamate che scrivono su Gitea: l'avvio di un workflow di
 // Gitea Actions (workflow_dispatch, Gitea ≥ 1.23) e la pull request di Renovate (un branch nuovo
 // con un commit, Gitea ≥ 1.20, e la pull request). Servono token con il permesso di scrittura sul
 // repository. Nessuna di queste chiamate si ripete da sola dopo un errore del server.

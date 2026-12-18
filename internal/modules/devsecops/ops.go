@@ -24,7 +24,7 @@ import (
 	"regia/internal/platform/secretbox"
 )
 
-// Operazioni idempotenti fuori produzione (DevSecOps, passo 4; migrazione 0234).
+// Operazioni idempotenti fuori produzione (DevSecOps; migrazione 0234).
 //
 // Regia può avviare nel CI un elenco chiuso di azioni consentite e niente altro: rilanciare
 // l'analisi di un servizio, preparare la correzione di una vulnerabilità. Non scrive codice e

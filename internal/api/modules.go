@@ -20,7 +20,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Moduli accendibili per tenant (replica/usabilita.md, sezione 6 punto 5).
+// Moduli accendibili per tenant (sezione 6 punto 5).
 //
 // Un modulo spento sparisce da barra laterale, ⌘K e cruscotto e le sue API rispondono 404
 // (codice module.disabled); i dati restano. Un modulo senza riga in tenant_modules è acceso:

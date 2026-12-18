@@ -107,7 +107,7 @@ func scanReport(row pgx.Row) (*Report, error) {
 	return r, nil
 }
 
-// request: la richiesta (o il progetto, passo 5 dei progetti) letta dall'attore. Gli status report
+// request: la richiesta (o il progetto) letta dall'attore. Gli status report
 // sono interni: servono i permessi di lettura del tenant (il richiedente del portale non li vede).
 func (s *Service) request(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*engine.Element, error) {
 	if !actor.Has(rbac.ElementRead) {
@@ -185,7 +185,7 @@ type List struct {
 	Items    []*Report `json:"items"`
 	Schedule Schedule  `json:"schedule"`
 	CanEdit  bool      `json:"can_edit"`
-	// Project: la richiesta è confluita in un progetto (progetti, passo 6): gli status report ora
+	// Project: la richiesta è confluita in un progetto (progetti): gli status report ora
 	// sono lì; quelli della richiesta restano consultabili.
 	Project *ProjectLink `json:"project,omitempty"`
 	// Managers: i PM (o i demand manager) a cui va «Chiedi un aggiornamento»; CanAskUpdate: chi guarda
@@ -466,7 +466,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	} else if !ok {
 		return nil, engine.ErrForbidden
 	}
-	// La richiesta confluita in un progetto non ha report nuovi: li scrive il progetto (passo 6).
+	// La richiesta confluita in un progetto non ha report nuovi: li scrive il progetto.
 	if el.TypeKey == requestType {
 		if pid, err := projectOf(ctx, tx, el.ID); err != nil {
 			return nil, err

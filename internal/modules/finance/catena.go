@@ -12,7 +12,7 @@ import (
 	"regia/internal/engine/approval"
 )
 
-// Una catena sola per budget e richiesta (G13).
+// Una catena sola per budget e richiesta.
 //
 // Con «Insieme» (ApprovalTogether) chi approva il budget approva anche la richiesta, una volta sola:
 //   - se la richiesta entra nella fase che chiede un'approvazione e il suo budget è già stato approvato dalla

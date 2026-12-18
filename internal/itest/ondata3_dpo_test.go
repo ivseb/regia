@@ -25,7 +25,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Ondata 3, Vista DPO (replica/usabilita/governo.md, C8; migrazione 0064): registro dei trattamenti,
+// Registro dei trattamenti,
 // DPIA con rischi e controlli, violazioni dei dati come filtro sugli incidenti con la scadenza delle
 // 72 ore, flussi di dati, applicazioni con dati personali senza trattamento e isolamento tra tenant.
 func TestOndata3VistaDPO(t *testing.T) {
@@ -72,7 +72,7 @@ func TestOndata3VistaDPO(t *testing.T) {
 	admin.do("POST", "/api/v1/teams", map[string]any{"name": "Ordini"}, http.StatusCreated)
 	csv := "codice;nome;criticita;funzione_critica;classificazione_dati;team;asset\n" +
 		"ORD;Gestione ordini;alta;sì;personali;Ordini;Commercio elettronico\n" +
-		// Dalla quinta ondata finanziari e credenziali contano come personali, salvo «aziendali».
+		// Finanziari e credenziali contano come personali, salvo «aziendali».
 		"PAY;Pagamenti;alta;no;finanziari, aziendali;Ordini;Commercio elettronico\n" +
 		"AUT;Accessi;media;no;credenziali, aziendali;Ordini;Commercio elettronico\n" +
 		"BLG;Blog;bassa;no;pubblici;Ordini;Commercio elettronico\n"

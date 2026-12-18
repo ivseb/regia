@@ -1,4 +1,4 @@
-// Package openai è l'adattatore nativo di OpenAI (replica/ai.md §3) sulla Responses API, la
+// Package openai è l'adattatore nativo di OpenAI sulla Responses API, la
 // forma che OpenAI indica per i modelli che ragionano: chiamata di strumenti con il
 // ragionamento che resta fra un passo e l'altro (elementi «reasoning» cifrati, store: false),
 // sforzo di ragionamento per livello, cache del prompt automatica (prompt_cache_key, token in

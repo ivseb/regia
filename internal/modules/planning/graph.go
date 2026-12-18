@@ -8,7 +8,7 @@ import (
 	"regia/internal/platform/calendar"
 )
 
-// Tipi di dipendenza tra le voci di un piano (replica/progetti.md §3): fine→inizio (la
+// Tipi di dipendenza tra le voci di un piano: fine→inizio (la
 // predefinita, l'unica degli impatti di una richiesta), inizio→inizio e fine→fine.
 const (
 	DepFS = "fs"

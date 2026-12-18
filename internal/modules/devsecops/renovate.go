@@ -18,7 +18,7 @@ import (
 	"regia/internal/modules/devsecops/contract"
 )
 
-// Renovate governato (DevSecOps, passo 5).
+// Renovate governato.
 //
 // Renovate mal configurato ha rotto applicazioni: versioni appena uscite unite da sole,
 // override proposti dal robot, aggiornamenti che litigano con una correzione in corso. Qui la

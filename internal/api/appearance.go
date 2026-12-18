@@ -16,7 +16,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Aspetto dell'interfaccia (replica/design.md, "Temi e font"): l'utente sceglie tema e font
+// Aspetto dell'interfaccia: l'utente sceglie tema e font
 // per sé; l'amministratore del tenant sceglie il default dell'organizzazione. Ogni scelta
 // vale campo per campo: chi sceglie solo il font tiene il tema dell'organizzazione.
 

@@ -9,7 +9,7 @@ import (
 	"regia/migrations"
 )
 
-// Una catena sola per budget e richiesta (G13): con «Insieme» chi approva il budget approva anche la richiesta.
+// Una catena sola per budget e richiesta: con «Insieme» chi approva il budget approva anche la richiesta.
 
 // avantiFinoAPrioritizzazione porta la richiesta in Prioritizzazione, da dove si chiede l'approvazione.
 func (e *budgetEnv) avantiFinoAPrioritizzazione(id string) {

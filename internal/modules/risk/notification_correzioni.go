@@ -11,7 +11,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Correggere una notifica normativa già registrata (C17). Il motivo è obbligatorio; l'invio di
+// Correggere una notifica normativa già registrata. Il motivo è obbligatorio; l'invio di
 // origine non si perde: la riga della timeline «inviata il …» resta com'è e ne nasce una nuova
 // con i valori di prima e di dopo; l'audit porta gli stessi valori. Stesso permesso di chi
 // registra l'invio (incident.manage).

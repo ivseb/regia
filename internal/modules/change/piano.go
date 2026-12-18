@@ -11,7 +11,7 @@ import (
 	"regia/internal/modules/devsecops"
 )
 
-// Finestra e piano di rollback compilati dalla scheda del change (verifica di usabilità, L24).
+// Finestra e piano di rollback compilati dalla scheda del change.
 //
 // «Dove metto la finestra di giovedì? Chi può farlo?» Il change nato dal rilascio pianificato non si poteva
 // compilare, e nessuno diceva a chi spettava. Ora la finestra (inizio e fine con data e ora) e la strategia di

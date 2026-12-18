@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// Condizioni dell'approvazione e avvio dell'esecuzione (rifiniture dopo la quarta ondata): con condizioni
+// Condizioni dell'approvazione e avvio dell'esecuzione: con condizioni
 // non ancora soddisfatte «Avvia l'esecuzione» chiede conferma, dice quali mancano e si fa solo scrivendo
 // perché; la motivazione resta nella storia e nel registro. Le condizioni aperte si leggono anche per la
 // Sintesi e la Panoramica (GET …/open-conditions).

@@ -22,11 +22,11 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// L'applicazione si modifica dalla scheda (verifica di usabilità, B2): team, criticità, funzione
+// L'applicazione si modifica dalla scheda: team, criticità, funzione
 // critica, dati, hosting, RTO/RPO e codice con la PATCH; RTO, RPO e funzione critica anche dal
 // responsabile della continuità, che non tocca il resto; i minuti si svuotano; un codice corretto
 // non crea doppioni all'import successivo, che riconosce l'applicazione per nome. Fornitori ICT
-// dell'applicazione dalla sua scheda (F19).
+// dell'applicazione dalla sua scheda.
 func TestModificaApplicazione(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
@@ -116,7 +116,7 @@ func TestModificaApplicazione(t *testing.T) {
 	}
 	_ = other
 
-	// --- Fornitori ICT dalla scheda dell'applicazione (F19).
+	// --- Fornitori ICT dalla scheda dell'applicazione.
 	prov := admin.do("POST", "/api/v1/ict/providers", map[string]any{"name": "Cloud Spa", "legal_name": "Cloud S.p.A."}, http.StatusCreated)
 	pv := view.do("GET", "/api/v1/ict/applications/"+id+"/providers", nil, http.StatusOK)
 	if len(pv["providers"].([]any)) != 0 || pv["can_edit"] != false {

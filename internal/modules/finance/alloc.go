@@ -14,7 +14,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Stanziamenti a cascata (budget.md §2): periodi, nodi dell'albero, registro dei movimenti
+// Stanziamenti a cascata: periodi, nodi dell'albero, registro dei movimenti
 // immutabile e numeri di ogni nodo. L'importo di un nodo non si scrive mai: è la somma dei
 // suoi movimenti. La regola «la somma dei figli non supera il padre» è applicata qui, con il
 // periodo bloccato (serializzazione per albero), e ripetuta dal database come rete di
@@ -32,7 +32,7 @@ const (
 )
 
 // ---------------------------------------------------------------------
-// Impostazioni del tenant (budget.md §7)
+// Impostazioni del tenant
 // ---------------------------------------------------------------------
 
 type BudgetSettings struct {
@@ -499,8 +499,8 @@ func forest(nodes []*Node) (ordered []*Node, children map[string][]*Node) {
 	return ordered, children
 }
 
-// computeNumbers è l'unica funzione che calcola i numeri dei nodi di un periodo
-// (budget.md §2): la usano l'albero, l'anteprima della chiusura, i controlli di impegno e
+// computeNumbers è l'unica funzione che calcola i numeri dei nodi di un periodo:
+// la usano l'albero, l'anteprima della chiusura, i controlli di impegno e
 // gli avvisi. I nodi devono arrivare da loadNodes.
 func (s *Service) computeNumbers(ctx context.Context, tx pgx.Tx, p *Period, nodes []*Node) (map[string][]*Node, error) {
 	ordered, children := forest(nodes)

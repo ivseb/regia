@@ -351,7 +351,7 @@ func (s *Service) NotifyBreach(ctx context.Context, tx pgx.Tx, actor engine.Acto
 }
 
 // ---------------------------------------------------------------------------
-// La violazione vista da chi gestisce l'incidente (verifica di usabilità, G33)
+// La violazione vista da chi gestisce l'incidente
 
 // EventBreachPossible: evento della notifica al DPO per un incidente che tocca dati personali.
 const EventBreachPossible = "privacy_breach_possible"
@@ -408,8 +408,8 @@ func dpos(ctx context.Context, tx pgx.Tx) (ids, names []string, err error) {
 }
 
 // IncidentManagers: chi apre e gestisce gli incidenti (un ruolo d'organizzazione con
-// incident.manage). La Vista DPO lo nomina a chi non può aprire un incidente da sé (verifica per
-// compiti, ondata 2): una violazione dei dati si registra su un incidente.
+// incident.manage). La Vista DPO lo nomina a chi non può aprire un incidente da sé:
+// una violazione dei dati si registra su un incidente.
 func IncidentManagers(ctx context.Context, tx pgx.Tx) ([]string, error) {
 	_, names, err := membersWith(ctx, tx, rbac.IncidentManage)
 	return names, err

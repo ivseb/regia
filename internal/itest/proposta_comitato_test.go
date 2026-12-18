@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// «Proponi al comitato» (verifica di usabilità, C33, C37, C39). Chi segue la richiesta la propone a un organo
+// «Proponi al comitato». Chi segue la richiesta la propone a un organo
 // con la domanda da decidere; il segretario la trova nel «Da fare» e la aggiunge alla prossima seduta; il punto
 // porta la domanda e la descrizione breve; a seduta convocata i membri sono avvisati e il conteggio è scritto.
 func TestPropostaAlComitato(t *testing.T) {
@@ -66,7 +66,7 @@ func TestPropostaAlComitato(t *testing.T) {
 	c.dm.do("POST", "/api/v1/governance/proposals/"+pid+"/add", map[string]any{}, http.StatusForbidden)
 	c.mem.do("POST", "/api/v1/governance/proposals/"+pid+"/decline", map[string]any{"note": "no"}, http.StatusForbidden)
 
-	// Il segretario la aggiunge: il punto porta la domanda e la descrizione breve (C37).
+	// Il segretario la aggiunge: il punto porta la domanda e la descrizione breve.
 	m := c.seg.do("POST", "/api/v1/governance/proposals/"+pid+"/add", map[string]any{}, http.StatusOK)
 	items := c.list(m["items"])
 	if m["id"] != mid || len(items) != 1 {
@@ -122,7 +122,7 @@ func TestPropostaAlComitato(t *testing.T) {
 	p3 := c.obj(c.list(c.admin.do("GET", view3, nil, http.StatusOK)["proposals"])[0])["id"].(string)
 	c.admin.do("POST", "/api/v1/governance/proposals/"+p3+"/add", map[string]any{}, http.StatusOK)
 
-	// C39: a seduta convocata, il punto aggiunto avvisa i membri e la risposta dice quanti.
+	// A seduta convocata, il punto aggiunto avvisa i membri e la risposta dice quanti.
 	c.seg.do("POST", "/api/v1/governance/meetings/"+mid+"/status", map[string]any{"status": "convened"}, http.StatusOK)
 	r4 := c.dm.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Intranet", "sponsor_id": c.spo.member,
 		"estimate_low_cents": 1_000_000, "estimate_high_cents": 2_000_000}, http.StatusCreated)

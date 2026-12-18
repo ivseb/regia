@@ -8,7 +8,7 @@ import (
 	"regia/internal/devtools/fakeai"
 )
 
-// Seguito dell'ondata 3 (replica/ai.md, fatto con l'ondata 4): l'analisi alla creazione vale anche
+// L'analisi alla creazione vale anche
 // per il lavoro (task, story, bug) e per le applicazioni: duplicati dello stesso tipo, fra quelli
 // che la persona vede.
 func TestAITriageAltriTipi(t *testing.T) {

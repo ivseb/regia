@@ -16,7 +16,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Editor dei ruoli (verifica di usabilità, N1): nel pannello «Persone e ruoli» di ogni scheda si
+// Editor dei ruoli: nel pannello «Persone e ruoli» di ogni scheda si
 // aggiunge, si sostituisce o si toglie una persona o un gruppo per ruolo.
 //
 // Chi può cambiare un ruolo:
@@ -30,7 +30,7 @@ import (
 // richiesta a chi non la vede già. Prima si aggiunge la persona a «Chi la vede».
 // Il PM del progetto (e il program manager) passa da projects.SetManager, come lo strumento AI.
 //
-// Motivazione (rifiniture dopo la quarta ondata): chi toglie qualcuno da un ruolo, o lo sostituisce
+// Motivazione: chi toglie qualcuno da un ruolo, o lo sostituisce
 // con un altro, scrive perché. La motivazione finisce nella storia (engine.WithRoleReason) e nel
 // registro. Non serve per assegnare un ruolo vuoto o aggiungere un titolare accanto agli altri;
 // le assegnazioni delle regole del processo non passano da qui.
@@ -241,7 +241,7 @@ func (s *Server) elementRolesOf(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	// Gli altri ruoli dell'organizzazione solo per un tipo creato dall'organizzazione che non ne prevede nessuno
 	// (senza processo che li citi): altrimenti il menu offrirebbe i ruoli dei rischi, degli incidenti e delle
-	// deroghe anche su una richiesta o su una story (verifica di usabilità). Non dipende da out.CanEdit: senza
+	// deroghe anche su una richiesta o su una story. Non dipende da out.CanEdit: senza
 	// ruoli previsti quello resterebbe falso e il menu non si aprirebbe mai. Un nome compare una volta sola.
 	if !declared {
 		var custom bool

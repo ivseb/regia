@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// Credenziali dei cloud (replica/ai.md §3: Anthropic via AWS Bedrock e Google Vertex per la
+// Credenziali dei cloud (Anthropic via AWS Bedrock e Google Vertex per la
 // regione UE). Come le chiavi, si cifrano nel database con la chiave applicativa legata al
 // fornitore e non tornano mai indietro: l'API dice solo che ci sono (has_key). Regione e
 // progetto non sono segreti e si vedono.

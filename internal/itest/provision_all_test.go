@@ -29,7 +29,7 @@ func TestProvisionAllModules(t *testing.T) {
 	ctx := context.Background()
 	all := []tenant.Provisioner{demand.Provision, architecture.Provision, portfolio.Provision, finance.Provision,
 		reviews.Provision, work.Provision, requirements.Provision, risk.Provision, grc.Provision}
-	// Knowledge (piano, passo 19): tipo pagina, documento controllato, template.
+	// Knowledge: tipo pagina, documento controllato, template.
 	all = append(all, knowledge.Provision)
 	// Continuità operativa: dopo architettura e Knowledge (tipi della relazione dei piani).
 	all = append(all, continuity.Provision)

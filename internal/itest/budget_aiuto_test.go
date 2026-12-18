@@ -10,7 +10,7 @@ import (
 )
 
 // budgetApprovato prepara un budget approvato per la richiesta (id o chiave): nel processo di partenza
-// la richiesta entra in Approvazione solo con il budget approvato (verifica di usabilità, N2). Scrive
+// la richiesta entra in Approvazione solo con il budget approvato. Scrive
 // direttamente nel database del tenant (esercizio e categoria di prova se mancano), così vale anche nei
 // test che non preparano la finanza. Non spegne il controllo: lo soddisfa.
 func budgetApprovato(t *testing.T, ref string) {

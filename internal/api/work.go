@@ -18,7 +18,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Work management di base (piano, passi 10 e 18; replica/work.md): spazi dei team, board,
+// Work management di base: spazi dei team, board,
 // backlog e sprint, ore lavorate, il mio lavoro, epic dei team su impatti e richieste.
 
 func (s *Server) workRoutes(mux *http.ServeMux) {
@@ -377,7 +377,7 @@ func (s *Server) workMine(w http.ResponseWriter, r *http.Request, p *auth.Princi
 		if err != nil {
 			return nil, err
 		}
-		// Le voci di piano dei progetti in cui lavora (G29); i doppioni con items li toglie l'interfaccia.
+		// Le voci di piano dei progetti in cui lavora; i doppioni con items li toglie l'interfaccia.
 		plan, err := s.work.PlanItems(r.Context(), tx, actorOf(r, p))
 		return map[string]any{"items": items, "plan": plan}, err
 	})

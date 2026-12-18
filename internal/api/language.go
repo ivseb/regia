@@ -18,7 +18,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Lingua dell'interfaccia (replica/lingua.md). Precedenza: scelta del membro, poi default del
+// Lingua dell'interfaccia. Precedenza: scelta del membro, poi default del
 // tenant, poi Accept-Language del browser, poi l'italiano. Le chiavi ammesse coincidono con le
 // cartelle di web/src/i18n e con il controllo della migrazione 0051.
 

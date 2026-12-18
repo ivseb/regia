@@ -1,4 +1,4 @@
-// Package profile è il profilo di pipeline (replica/devsecops.md §2, punto 2): configurazione,
+// Package profile è il profilo di pipeline (punto 2): configurazione,
 // non codice, che spiega a Regia dove una famiglia di template deposita i suoi artefatti
 // e come tradurli negli oggetti del contratto neutro.
 //

@@ -216,8 +216,7 @@ func (s *Service) importRow(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 	}
 	// Codice nuovo (o assente) ma nome già in catalogo: è la stessa applicazione, con il codice
-	// corretto o non ancora assegnato. Si aggiorna invece di crearne un doppione (verifica di
-	// usabilità, B2). Se il nome è di più applicazioni si chiede il codice.
+	// corretto o non ancora assegnato. Si aggiorna invece di crearne un doppione. Se il nome è di più applicazioni si chiede il codice.
 	if appID == "" {
 		var err error
 		if appID, err = appByName(ctx, tx, name); err != nil {

@@ -8,9 +8,9 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Verifica di usabilità, quarta ondata (4B): passaggio di consegne alla sospensione (G36),
-// eliminazione degli elementi di catalogo senza storia e archiviazione dei team (F20), spazi
-// documentali archiviati (F16).
+// Passaggio di consegne alla sospensione,
+// eliminazione degli elementi di catalogo senza storia e archiviazione dei team, spazi
+// documentali archiviati.
 func (s *Server) usabilita4bRoutes(mux *http.ServeMux) {
 	s.handoverRoutes(mux)
 	s.elementDeletionRoutes(mux)

@@ -26,7 +26,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Ondata 3, agente A: il change di esercizio come elemento con processo (C6).
+// Il change di esercizio come elemento con processo.
 
 type changeEnv struct {
 	t      *testing.T

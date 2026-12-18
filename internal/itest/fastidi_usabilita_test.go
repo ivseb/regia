@@ -11,7 +11,7 @@ import (
 	"regia/internal/modules/risk"
 )
 
-// Fastidi di usabilità (terzo giro): «Aggiungi un ruolo…» propone i ruoli del tipo, non tutti quelli
+// Fastidi: «Aggiungi un ruolo…» propone i ruoli del tipo, non tutti quelli
 // dell'organizzazione, e un nome compare una volta sola; chi può sollecitare o ritirare un'approvazione
 // in attesa ha qualcosa da fare nel percorso; un blocco che nomina la fase d'arrivo si scrive una volta.
 

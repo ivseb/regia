@@ -1,6 +1,6 @@
 package i18n
 
-// Nomi di sistema del permesso e del ruolo di chi governa i rilasci (verifica per compiti, tema
+// Nomi di sistema del permesso e del ruolo di chi governa i rilasci (tema
 // «Rilasci»; rbac/rilasci.go): in un file a parte, così chi lavora su altri moduli non tocca le
 // stesse righe di names_en.go.
 func init() {

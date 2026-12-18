@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// «Serve il budget approvato» (verifica di usabilità, N2). Ivan ha deciso che la richiesta si approva
+// «Serve il budget approvato». La richiesta si approva
 // dopo il budget. I processi nuovi hanno il controllo dal pacchetto di partenza; le organizzazioni che
 // esistono già lo ricevono come proposta, non imposto: chi amministra il processo lo vede sulla Sintesi
 // della richiesta e lo accende con un clic, come «Riprendi» (riprendi.go). Lo stesso comando lo spegne

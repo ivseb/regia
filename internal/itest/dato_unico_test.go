@@ -12,7 +12,7 @@ import (
 	"regia/migrations"
 )
 
-// Verifica di usabilità, G16: il «Referente IT» campo personalizzato diventa il ruolo it_contact e la
+// Il «Referente IT» campo personalizzato diventa il ruolo it_contact e la
 // «Data go-live richiesta» confluisce nella data desiderata (migrazione 0186). La migrazione si
 // riapplica dentro il tenant del test (RLS): una seconda volta non cambia nulla.
 func TestDatoUnicoReferenteEGoLive(t *testing.T) {

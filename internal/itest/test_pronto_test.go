@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// F72 (simulazione Voltaria): «Pronto» di un caso di test vuol dire «pronto per essere eseguito»: non è una fase
+// «Pronto» di un caso di test vuol dire «pronto per essere eseguito»: non è una fase
 // finale, il caso resta modificabile e non porta «Chiusa il». «Obsoleto» invece chiude. La migrazione 0275
 // corregge le organizzazioni che avevano «Pronto» come fase finale.
 func TestCasoDiTestProntoNonEChiuso(t *testing.T) {

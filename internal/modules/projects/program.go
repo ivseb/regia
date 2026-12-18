@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/audit"
 )
 
-// Programmi (passo 4, progetti.md §3 «Programma», §6 «Programma e portafoglio»): il programma
+// Programmi: il programma
 // raggruppa progetti con un obiettivo comune (ext_project.program_id). I suoi numeri sono quelli
 // di computeNumbers sulle voci di tutti i suoi progetti, messe in un solo piano: la stessa
 // funzione dei progetti, quindi gli stessi conti ovunque. La roadmap è l'elenco dei progetti con
@@ -61,9 +61,9 @@ type ProgramProject struct {
 	Conflicts     int                `json:"conflicts"`
 	ClaimsPending int                `json:"claims_pending"`
 	Milestones    []RoadmapMilestone `json:"milestones"`
-	// Budget del progetto (passo 5), solo a chi lo vede; senza l'elenco delle versioni.
+	// Budget del progetto, solo a chi lo vede; senza l'elenco delle versioni.
 	Budget *Budget `json:"budget"`
-	// External: dipendenze da milestone di altri progetti (passo 6), per la roadmap.
+	// External: dipendenze da milestone di altri progetti, per la roadmap.
 	External []CrossDep `json:"external"`
 }
 
@@ -171,7 +171,7 @@ func (s *Service) programNumbers(ctx context.Context, tx pgx.Tx, actor engine.Ac
 }
 
 // projectRow carica il piano del progetto con i limiti dell'attore e ne fa la riga della roadmap:
-// numeri, milestone e dipendenze da altri progetti (passo 6).
+// numeri, milestone e dipendenze da altri progetti.
 func (s *Service) projectRow(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, rd *reader, withBudget bool) (ProgramProject, *Plan, *Numbers, error) {
 	p, err := s.loadPlan(ctx, tx, el)
 	if err != nil {

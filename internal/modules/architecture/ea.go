@@ -1,6 +1,6 @@
 package architecture
 
-// Architettura enterprise (piano, passo 20; replica/architettura-ea.md): capability di
+// Architettura enterprise: capability di
 // business, dipendenze tipizzate tra applicazioni, grafo con analisi d'impatto, ciclo di
 // vita (TIME, fine supporto delle tecnologie), diagrammi, import ed export del catalogo.
 // Questo file: tipi, provisioning, impostazioni del tenant e funzioni comuni.
@@ -93,7 +93,7 @@ func provisionEA(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 			return err
 		}
 	}
-	// Tipi del passo 2: la composizione degli asset e la dipendenza generica entrano nel
+	// Tipi aggiunti: la composizione degli asset e la dipendenza generica entrano nel
 	// grafo. "dipende da" resta senza vincoli di tipo: serve anche, per esempio, per
 	// "l'applicazione dipende dal fornitore ICT".
 	if err := exec(`update relation_types set ea_category = 'composition' where key in ('composed_of', 'uses') and ea_category is null`); err != nil {

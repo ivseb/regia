@@ -26,7 +26,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// DevSecOps, passo 2: vedere e smistare. KEV ed EPSS dai report di grype; la vista per CVE;
+// DevSecOps: vedere e smistare. KEV ed EPSS dai report di grype; la vista per CVE;
 // il triage riusabile (dichiarazioni VEX) con chi può dichiarare dove, la dichiarazione più
 // specifica che vince, i finding futuri che la seguono, la revoca e la scadenza che li rimettono
 // da correggere; la coda delle applicazioni senza padrone; l'orologio per fase.

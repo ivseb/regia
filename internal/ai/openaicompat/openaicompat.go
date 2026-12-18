@@ -1,6 +1,6 @@
 // Package openaicompat è l'adattatore generico per i servizi che espongono il protocollo
 // compatibile OpenAI (Chat Completions): OpenAI, Azure OpenAI, Mistral, vLLM, LM Studio, gli
-// endpoint compatibili di Gemini e di Ollama (replica/ai.md §3). Solo libreria standard.
+// endpoint compatibili di Gemini e di Ollama. Solo libreria standard.
 //
 // L'indirizzo base è quello del servizio con il suo prefisso (https://api.openai.com/v1,
 // http://localhost:11434/v1); un indirizzo senza percorso riceve /v1 (Ollama, LM Studio).

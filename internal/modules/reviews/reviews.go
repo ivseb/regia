@@ -1,5 +1,5 @@
-// Package reviews sono le valutazioni con questionari del ciclo di vita della richiesta
-// (sdlc.md §2, §4-5; piano, passo 4): team valutatori con SLA ed escalation, tipi di
+// Package reviews sono le valutazioni con questionari del ciclo di vita della richiesta:
+// team valutatori con SLA ed escalation, tipi di
 // valutazione per richiesta o per impatto, modelli di questionario versionati con
 // condizioni, precompilazioni e regole di derivazione, la valutazione come elemento
 // "review" con il suo processo, la storia delle risposte e le prescrizioni proposte.

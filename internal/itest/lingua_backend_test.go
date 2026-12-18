@@ -33,7 +33,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Lingua, passo 3 (replica/lingua.md): notifiche ed email nella lingua di chi le riceve, nomi dei
+// Lingua: notifiche ed email nella lingua di chi le riceve, nomi dei
 // fatti e delle azioni nella lingua di chi chiama, tenant nuovi in inglese, nomi dei tipi di
 // sistema per lingua nei tenant esistenti.
 

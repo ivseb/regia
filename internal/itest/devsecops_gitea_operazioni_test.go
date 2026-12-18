@@ -28,8 +28,8 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Gitea alla pari di GitHub per le operazioni (DevSecOps, passo 4: workflow_dispatch di Gitea
-// Actions) e per Renovate (passo 5: lettura del renovate.json e proposta con una pull request),
+// Gitea alla pari di GitHub per le operazioni (DevSecOps: workflow_dispatch di Gitea
+// Actions) e per Renovate (lettura del renovate.json e proposta con una pull request),
 // contro un Gitea finto in httptest. Il token di lettura dell'integrazione legge i file; l'avvio
 // usa solo il token di avvio dell'azione; la pull request parte sempre da un branch nuovo.
 

@@ -252,7 +252,7 @@ func TestRilascioRegistratoAMano(t *testing.T) {
 	}
 }
 
-// L24 della verifica di usabilità: il change nato dal rilascio pianificato ha dei ruoli (chi pianifica ne è
+// Il change nato dal rilascio pianificato ha dei ruoli (chi pianifica ne è
 // responsabile, l'applicazione è collegata), si può compilare (finestra e piano) e dice chi può farlo.
 func TestRilascioPianificatoChangeNato(t *testing.T) {
 	e := newAvantiEnv(t, "rpnato")

@@ -9,7 +9,7 @@ import (
 	"regia/internal/engine"
 )
 
-// «In attesa di altri» (verifica di usabilità, L9): le firme e le approvazioni che ho chiesto io e che
+// «In attesa di altri»: le firme e le approvazioni che ho chiesto io e che
 // aspettano qualcuno, ognuna con chi deve decidere, da quando, la scadenza e il «Sollecita». È in sola
 // lettura rispetto al totale di «Da fare» (non è lavoro mio): come le richieste dell'auditor seguite.
 func (s *Server) todoWaiting(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]todoItem, error) {
@@ -22,7 +22,7 @@ func (s *Server) todoWaiting(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 	}
 	out := make([]todoItem, 0, len(list))
 	for _, w := range list {
-		// Se la richiesta aspetta me non sto aspettando altri: sta già tra le decisioni o tra le cose da rivedere (N7).
+		// Se la richiesta aspetta me non sto aspettando altri: sta già tra le decisioni o tra le cose da rivedere.
 		if w.OnMe {
 			continue
 		}

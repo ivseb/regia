@@ -8,7 +8,7 @@ import (
 	"regia/internal/platform/i18n"
 )
 
-// KindMeeting: sedute degli organi di governo (rifiniture dopo la quarta ondata; G10 della terza). Avvisa i
+// KindMeeting: sedute degli organi di governo. Avvisa i
 // partecipanti (le presenze della seduta, il presidente e il segretario) quando la seduta cambia:
 //   - moved: data o ora spostate ({before_date} {before_time} → {date} {time});
 //   - relocated: stessa data, cambiano luogo o collegamento;
@@ -29,7 +29,7 @@ func init() {
 			En: "{actor} cancelled the meeting “{title}” ({body}) on {date} at {time}: {reason}"},
 		"notify.meeting.agenda_added": {It: "{actor} ha aggiunto «{item}» all'ordine del giorno della seduta «{title}» ({body}) del {date} alle {time}",
 			En: "{actor} added “{item}” to the agenda of the meeting “{title}” ({body}) on {date} at {time}"},
-		// Proposta al comitato (C33): evento «proposal» al segretario, «proposal_added» e «proposal_declined» a chi l'ha fatta.
+		// Proposta al comitato: evento «proposal» al segretario, «proposal_added» e «proposal_declined» a chi l'ha fatta.
 		"notify.meeting.proposal": {It: "{actor} propone {key} per «{body}»: {ask}. La mette all'ordine del giorno il segretario.",
 			En: "{actor} proposes {key} for “{body}”: {ask}. The secretary puts it on the agenda."},
 		"notify.meeting.proposal_added": {It: "{key} è stata messa all'ordine del giorno della seduta «{title}» ({body}) del {date}",

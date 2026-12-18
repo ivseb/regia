@@ -14,7 +14,7 @@ import (
 	"regia/internal/platform/audit"
 )
 
-// «Non mi serve più» (verifica di usabilità, C16 e C17). Il richiedente ritira la richiesta da solo finché
+// «Non mi serve più». Il richiedente ritira la richiesta da solo finché
 // il processo glielo lascia (Bozza e Inviata); dalla presa in carico in poi chiede di chiuderla, con il
 // motivo, e la decide chi la segue (il demand manager). La richiesta di chiusura è una riga (request_closures)
 // da cui nascono: l'avviso e la voce del «Da fare» del demand manager, e la frase sulla pagina del portale

@@ -24,7 +24,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Primo avvio guidato (ondata 3, proposta 7B): la checklist è calcolata, l'anteprima di un modello non
+// Primo avvio guidato: la checklist è calcolata, l'anteprima di un modello non
 // scrive niente, l'applicazione porta cataloghi «da verificare» e organi di governo, e un processo di
 // partenza modificato si riporta all'originale.
 func TestAvvioModelloERipristino(t *testing.T) {
@@ -80,7 +80,7 @@ func TestAvvioModelloERipristino(t *testing.T) {
 	if step(st, "persone")["done"] != false || step(st, "persone")["count"] != float64(1) || st["role_gaps"].(float64) == 0 {
 		t.Fatalf("persone: %v, role_gaps %v", step(st, "persone"), st["role_gaps"])
 	}
-	// N11: con colleghi già presenti ma azioni scoperte il passo dice perché è aperto: «Per ora ci sei solo tu»
+	// Con colleghi già presenti ma azioni scoperte il passo dice perché è aperto: «Per ora ci sei solo tu»
 	// sarebbe falso, e la ragione è quella dei ruoli scoperti.
 	if step(st, "persone")["reason"] != "ruoli_scoperti" {
 		t.Fatalf("persone senza motivo dei ruoli scoperti: %v", step(st, "persone"))

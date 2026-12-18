@@ -25,7 +25,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Valutazioni con questionari (piano, passo 4): regole che aprono le valutazioni per la
+// Valutazioni con questionari: regole che aprono le valutazioni per la
 // richiesta e per ogni impatto, modelli versionati e immutabili, condizioni di visibilità,
 // precompilazioni, derivazione delle prescrizioni, permessi (compilano i compilatori,
 // decide solo il team), SLA in giorni lavorativi con sospensione ed escalation, fatti e
@@ -431,7 +431,7 @@ func TestReviews(t *testing.T) {
 	if chk["result"] != true {
 		t.Fatalf("fatti della richiesta: %v", chk["facts"])
 	}
-	budgetApprovato(t, brID) // si chiede l'approvazione con il budget approvato (N2)
+	budgetApprovato(t, brID) // si chiede l'approvazione con il budget approvato
 	move(man, brID, "Approvazione", http.StatusOK)
 
 	// --- Versioni del modello: le pubblicate sono immutabili, le valutazioni restano sulla loro.

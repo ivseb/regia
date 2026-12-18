@@ -13,11 +13,11 @@ import (
 	"regia/internal/platform/audit"
 )
 
-// Correzioni della seduta (verifica di usabilità, terza ondata).
+// Correzioni della seduta.
 //
-// G10. Una seduta spostata o annullata lo dice nella storia delle richieste all'ordine del giorno.
+// Una seduta spostata o annullata lo dice nella storia delle richieste all'ordine del giorno.
 //
-// G11. Una decisione registrata per errore si corregge, sempre con la motivazione:
+// Una decisione registrata per errore si corregge, sempre con la motivazione:
 //   - a seduta svolta, prima dell'approvazione del verbale, il presidente o il segretario (gli stessi
 //     che registrano le decisioni) cambiano la decisione del punto. Il passo di approvazione si riapre
 //     (approval.Service.ReopenStep: se la decisione aveva chiuso la richiesta, la richiesta torna in

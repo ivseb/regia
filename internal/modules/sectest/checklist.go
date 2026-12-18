@@ -270,7 +270,7 @@ func (s *Service) UpdateChecklistItem(ctx context.Context, tx pgx.Tx, actor engi
 	return s.checklist(ctx, tx, el.ID)
 }
 
-// RemoveChecklistItem toglie una voce dalla lista (verifica di usabilità, C11). Le altre tengono il loro numero:
+// RemoveChecklistItem toglie una voce dalla lista. Le altre tengono il loro numero:
 // un numero tolto non si riusa, così chi ha la lista aperta non spunta per errore un'altra voce.
 func (s *Service) RemoveChecklistItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, ordinal int) ([]ChecklistItem, error) {
 	if !canManage(actor) {

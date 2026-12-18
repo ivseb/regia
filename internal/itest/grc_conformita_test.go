@@ -30,7 +30,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Conformità (piano, passo 20): pacchetti di partenza, import ed export OSCAL, CSV e JSON,
+// Conformità: pacchetti di partenza, import ed export OSCAL, CSV e JSON,
 // nuova versione con le mappature che passano per riferimento, corrispondenze tra normative,
 // applicabilità per condizione sui fatti delle applicazioni, controlli che coprono requisiti
 // di più normative, copertura, evidenze con firma, separazione dei compiti e scadenza,

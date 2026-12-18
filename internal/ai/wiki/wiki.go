@@ -1,4 +1,4 @@
-// Package wiki è la wiki personale (replica/ai.md §2 punto 1, ondata 4): le pagine in Markdown
+// Package wiki è la wiki personale: le pagine in Markdown
 // di ogni persona, con la storia di ogni modifica, l'autore («persona» o «assistente»), le
 // differenze e l'annullamento.
 //

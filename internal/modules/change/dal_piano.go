@@ -10,7 +10,7 @@ import (
 	"regia/internal/modules/devsecops"
 )
 
-// Il change nato da un rilascio pianificato (verifica di usabilità, L24).
+// Il change nato da un rilascio pianificato.
 //
 // Scrivendo un numero nuovo nel rilascio pianificato nasceva il change con il suo elemento, ma vuoto: nessun
 // ruolo, nessuna applicazione. Chi aveva pianificato non poteva compilare né la finestra né il piano, e la

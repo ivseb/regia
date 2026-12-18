@@ -1,6 +1,6 @@
-// Package tools è l'insieme di strumenti dell'AI (replica/ai.md §2): cerca, leggi, query,
+// Package tools è l'insieme di strumenti dell'AI: cerca, leggi, query,
 // crea, aggiorna, collega, commenta, registra ore. Lo usano l'assistente di Regia e, così
-// com'è, il server MCP dell'ondata 2.
+// com'è, il server MCP.
 //
 // Regole:
 //   - ogni strumento passa dai servizi esistenti (motore, collaborazione, lavoro, architettura)
@@ -610,7 +610,7 @@ var all = []Tool{
 }
 
 // ---------------------------------------------------------------------
-// Wiki personale (ondata 4): sola lettura, solo le pagine della persona
+// Wiki personale: sola lettura, solo le pagine della persona
 // ---------------------------------------------------------------------
 
 type wikiIn struct {

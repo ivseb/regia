@@ -27,7 +27,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Work management di base e assegnazione ai team (piano, passi 10 e 18): spazi dei team e
+// Work management di base e assegnazione ai team: spazi dei team e
 // tipi, epic creato all'accettazione dell'impatto e avanzamento che risale, board con WIP e
 // passaggi bloccati dai gate, ordinamento manuale, sprint con spostamento degli incompiuti,
 // burndown, ore che diventano costi della richiesta, isolamento tra tenant.
@@ -272,7 +272,7 @@ func TestWorkManagement(t *testing.T) {
 		dev.do("PUT", "/api/v1/work/elements/"+it["key"].(string)+"/sprint", map[string]any{"sprint": sp1["key"]}, http.StatusOK)
 	}
 	// Il referente del team ha il ruolo di sola lettura: gli sprint del suo team li gestisce lui
-	// (terza ondata, G19) e dalla quinta ondata li riempie anche (sposta e ordina le card).
+	// e li riempie anche (sposta e ordina le card).
 	lb := lead.do("GET", "/api/v1/work/spaces/WEB/backlog", nil, http.StatusOK)
 	if lb["can_manage"] != true || lb["can_work"] != true || lb["lead"] != true {
 		t.Fatalf("il referente in sola lettura gestisce e riempie gli sprint: %v %v %v", lb["can_manage"], lb["can_work"], lb["lead"])

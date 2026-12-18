@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/audit"
 )
 
-// «Chiedi un aggiornamento al PM» (verifica per compiti, PMO sulla scheda «Stato»; migrazione: nessuna).
+// «Chiedi un aggiornamento al PM» (PMO sulla scheda «Stato»; migrazione: nessuna).
 //
 // Chi segue il progetto (o la richiesta) senza scriverne gli status report chiede al PM di aggiornarlo,
 // invece di scriverlo al suo posto. La richiesta è un avviso al PM: notifica di tipo «report» con

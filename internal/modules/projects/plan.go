@@ -26,14 +26,14 @@ type Head struct {
 	Start         *string      `json:"start"`
 	End           *string      `json:"end"`
 	Requests      []RequestRef `json:"requests"`
-	// Deadline: la scadenza scritta sul progetto (G27); nil se il progetto non ne ha una sua.
+	// Deadline: la scadenza scritta sul progetto; nil se il progetto non ne ha una sua.
 	Deadline *string `json:"deadline"`
 	// Target: la scadenza che vale. Quella del progetto, se c'è; altrimenti la scadenza normativa
 	// (o, senza, la data desiderata) più vicina delle richieste.
 	Target     *string `json:"target"`
 	TargetKind string  `json:"target_kind"` // project | regulatory | desired | ""
 	// RequestTarget: la scadenza che verrebbe dalle richieste (anche quando il progetto ne ha una sua),
-	// per proporla come valore predefinito e per confrontarla (coerenza, G28).
+	// per proporla come valore predefinito e per confrontarla (coerenza).
 	RequestTarget     *string `json:"request_target"`
 	RequestTargetKind string  `json:"request_target_kind"` // regulatory | desired | ""
 	Program           *Ref    `json:"program"`
@@ -124,13 +124,13 @@ type Item struct {
 	Progress      float64        `json:"progress"`        // 0..100
 	ProgressFrom  string         `json:"progress_source"` // epics | activities | declared | state | none
 	Capacity      float64        `json:"team_capacity"`
-	// Baseline in vigore (passo 3): date della voce nella baseline e scostamento della fine in
+	// Baseline in vigore: date della voce nella baseline e scostamento della fine in
 	// giorni lavorativi (positivo = più tardi). InBaseline è falso per le voci nate dopo.
 	InBaseline    bool    `json:"in_baseline"`
 	BaselineStart *string `json:"baseline_start"`
 	BaselineEnd   *string `json:"baseline_end"`
 	VarianceDays  *int    `json:"variance_days"`
-	// Fornitore (passo 4): il contatto del fornitore dichiara i SAL (supplier_updates); SAL da
+	// Fornitore: il contatto del fornitore dichiara i SAL (supplier_updates); SAL da
 	// accettare, deliverable non annullati e accettati.
 	SupplierUpdates      bool `json:"supplier_updates"`
 	ClaimsPending        int  `json:"claims_pending"`
@@ -159,10 +159,10 @@ type Plan struct {
 	Baseline  *BaselineHead `json:"baseline"`
 	Tolerance Tolerance     `json:"tolerance"`
 	// ProjectTolerance: le tolleranze proprie del progetto (nil = quelle del tenant), e se l'attore
-	// può cambiarle (passo 5).
+	// può cambiarle.
 	ProjectTolerance ProjectTolerance `json:"project_tolerance"`
 	CanEditTolerance bool             `json:"can_edit_tolerance"`
-	// Dipendenze tra progetti (passo 6): da milestone di altri progetti (External) e di altri
+	// Dipendenze tra progetti: da milestone di altri progetti (External) e di altri
 	// progetti dalle milestone di questo (Dependents).
 	External   []CrossDep `json:"external"`
 	Dependents []CrossDep `json:"dependents"`
@@ -184,7 +184,7 @@ type BaselineHead struct {
 	CreatedBy *string `json:"created_by"`
 	// Budget della baseline: lo vede solo chi vede il budget del progetto (numbersOf).
 	budget *Budget
-	// scope: work package e milestone della baseline (passo 5, scostamento di perimetro).
+	// scope: work package e milestone della baseline (scostamento di perimetro).
 	scope []BaselineItem
 }
 

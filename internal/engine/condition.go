@@ -8,7 +8,7 @@ import (
 	"unicode"
 )
 
-// Linguaggio di condizioni (sdlc.md §2): lo stesso stile "campo: valore" delle query,
+// Linguaggio di condizioni: lo stesso stile "campo: valore" delle query,
 // valutato in memoria sui fatti di un elemento. Si usa per gate, regole, passaggi e
 // applicabilità dei processi. Esempi:
 //

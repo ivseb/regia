@@ -12,7 +12,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Storia delle bozze delle notifiche normative (ondata 5 dell'AI, migrazione 0088). La bozza
+// Storia delle bozze delle notifiche normative (migrazione 0088). La bozza
 // preparata dall'assistente e rivista dalla persona si salva come versione, con il testo e i
 // campi del modello; da lì in poi anche le bozze salvate a mano diventano versioni, così la storia
 // resta completa. Senza bozze dell'assistente il modulo resta com'era: SaveDraft non scrive

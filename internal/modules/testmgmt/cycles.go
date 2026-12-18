@@ -221,7 +221,7 @@ type CycleView struct {
 	// lettura degli sprint), per chi apre il ciclo senza poterlo eseguire o modificare. Vuoto altrimenti.
 	AccessFrom []string `json:"access_from"`
 	// ChangeKnown: esiste un change con quel numero (o alias). Un refuso stacca i test dalla
-	// certificazione e dal gate: l'interfaccia lo avvisa (G30). Assente senza numero.
+	// certificazione e dal gate: l'interfaccia lo avvisa. Assente senza numero.
 	ChangeKnown *bool `json:"change_known,omitempty"`
 	// Exit: criteri di uscita con l'esito riga per riga (solo cicli nativi). ExitCriteria: quelli del ciclo (nulli = predefiniti del tipo).
 	Exit         *ExitResult     `json:"exit,omitempty"`

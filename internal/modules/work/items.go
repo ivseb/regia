@@ -109,7 +109,7 @@ func (s *Service) workItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 }
 
 // assignable: gli elementi a cui si può dare un responsabile persona. Oltre al lavoro dei team, le richieste
-// («Prendi in carico», ondata 2).
+// («Prendi in carico»).
 var assignable = []string{anyWork, RequestType}
 
 // Assignable dice se all'elemento si dà un assegnatario con SetAssignee (lavoro dei team e richieste).

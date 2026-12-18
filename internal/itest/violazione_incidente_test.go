@@ -22,7 +22,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Incidente con dati personali (verifica di usabilità, G33): chi gestisce l'incidente vede nella
+// Incidente con dati personali: chi gestisce l'incidente vede nella
 // scheda la scadenza del Garante e se il DPO è stato avvisato, senza accedere alla Vista DPO; il DPO
 // riceve l'avviso una volta sola, alla creazione o al collegamento di un'applicazione con dati
 // personali; dopo la notifica registrata la fascia lo dice; un incidente senza dati personali non ha fascia.

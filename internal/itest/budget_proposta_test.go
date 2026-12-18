@@ -166,7 +166,7 @@ func TestBudgetPropostaNonSposta(t *testing.T) {
 	}
 
 	// Un budget che non sta nel residuo del nodo proposto: l'invio è rifiutato e il nodo resta (prima si scollegava
-	// e il budget proseguiva fuori dai tetti: simulazione Voltaria, B1).
+	// e il budget proseguiva fuori dai tetti).
 	key3, _ := e.richiestaConUnita("Troppo grande per il nodo", e.dsv)
 	b3 := e.nuovoBudget(key3, cat, 90_000_000, nil)
 	if b3["allocation_id"] != ids["dev"] {

@@ -22,7 +22,7 @@ func (e *ondataEnv) aggiungi(name string, roles ...string) *user {
 	return login(e.t, e.dm.base, name+"@"+slug+".test", testPassword)
 }
 
-// G8 (verifica Voltaria): chi ha solo il ruolo «Richiedente» ed è sponsor di una richiesta vede nella sua
+// Chi ha solo il ruolo «Richiedente» ed è sponsor di una richiesta vede nella sua
 // posta il passo di approvazione del budget, ne legge le righe e decide, senza il permesso della finanza.
 // Il portale si appoggia a queste tre chiamate (pages/Portal.tsx, «Tocca a te decidere»).
 func TestPortaleSponsorRichiedenteDecide(t *testing.T) {
@@ -107,7 +107,7 @@ func TestPortaleSponsorRichiedenteDecide(t *testing.T) {
 	rich.do("GET", "/api/v1/portal/requests/"+key, nil, http.StatusOK)
 }
 
-// G17 (verifica Voltaria): il revisore legge la finanza, ma non scrive.
+// Il revisore legge la finanza, ma non scrive.
 func TestRevisoreLeggeLaFinanza(t *testing.T) {
 	e := newOndataEnv(t, "revfin")
 	rev := e.aggiungi("revisore", "auditor")

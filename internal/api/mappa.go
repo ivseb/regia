@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Mappa d'insieme dei processi (ondata «semplicità»): sola lettura, per tutti.
+// Mappa d'insieme dei processi: sola lettura, per tutti.
 //
 //	GET /api/v1/mappa-processi   per ogni processo pubblicato: fasi in fila e, agganciati alle fasi,
 //	                              team coinvolti, valutazioni aperte da regole, approvazioni, gate e azioni.
@@ -281,7 +281,7 @@ func loadMappa(ctx context.Context, tx pgx.Tx) (*mapOut, error) {
 	}); err != nil {
 		return nil, err
 	}
-	// Le politiche possono indicare l'organo preciso per id (G9): si mostra il suo nome.
+	// Le politiche possono indicare l'organo preciso per id: si mostra il suo nome.
 	bodyNames := map[string]string{}
 	br, err := tx.Query(ctx, `select id::text, name from governance_bodies`)
 	if err != nil {

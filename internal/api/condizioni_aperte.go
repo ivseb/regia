@@ -9,7 +9,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Condizioni dell'approvazione non ancora soddisfatte (rifiniture dopo la quarta ondata): la Sintesi della
+// Condizioni dell'approvazione non ancora soddisfatte: la Sintesi della
 // richiesta e la Panoramica del progetto le mostrano; «Avvia l'esecuzione» chiede conferma e motivazione
 // (projects/condizioni_avvio.go).
 //

@@ -16,7 +16,7 @@ import (
 	"regia/internal/platform/calendar"
 )
 
-// Fornitori (passo 4, progetti.md §3 «Modo di consegna», §12 decisione 3): un work package in
+// Fornitori: un work package in
 // modo «fornitore» ha un contratto (riferimento e importo), i deliverable da consegnare e
 // accettare e i SAL. Il SAL dichiara la percentuale complessiva raggiunta oppure l'importo del
 // periodo; lo accetta o lo respinge il PM, e solo i SAL accettati fanno salire l'avanzamento.
@@ -26,9 +26,9 @@ import (
 // come utente esterno, con il solo ruolo sul suo work package, oppure restare fuori da Regia.
 
 // Contract è il contratto del work package. Importi solo a chi pianifica o decide, al contatto del
-// fornitore e alla finanza (finance.read), che può annullare un'accettazione (G24).
+// fornitore e alla finanza (finance.read), che può annullare un'accettazione.
 // Ref, AmountCents e Currency sono quelli che valgono: i dati scritti sul work package e, dove
-// mancano, quelli del contratto collegato del registro ICT (passo 6). OwnRef e OwnAmountCents sono
+// mancano, quelli del contratto collegato del registro ICT. OwnRef e OwnAmountCents sono
 // quelli scritti sul work package.
 type Contract struct {
 	Ref            *string         `json:"ref"`
@@ -39,7 +39,7 @@ type Contract struct {
 	Linked         *LinkedContract `json:"linked"`
 }
 
-// LinkedContract è il contratto del registro ICT collegato al work package (passo 6).
+// LinkedContract è il contratto del registro ICT collegato al work package.
 type LinkedContract struct {
 	ID              string  `json:"id"`
 	Reference       string  `json:"reference"`
@@ -73,7 +73,7 @@ type Claim struct {
 	DecidedBy    *string  `json:"decided_by"`
 	DecidedAt    *string  `json:"decided_at"`
 	DecisionNote string   `json:"decision_note"`
-	// Accettazione annullata (G24): chi, quando e perché. Il SAL torna respinto e non conta più.
+	// Accettazione annullata: chi, quando e perché. Il SAL torna respinto e non conta più.
 	RevokedBy  *string `json:"revoked_by"`
 	RevokedAt  *string `json:"revoked_at"`
 	RevokeNote string  `json:"revoke_note"`
@@ -97,7 +97,7 @@ type Deliverable struct {
 	DecidedBy    *string `json:"decided_by"`
 	DecidedAt    *string `json:"decided_at"`
 	DecisionNote string  `json:"decision_note"`
-	// Accettazione annullata (G24): il deliverable torna da consegnare.
+	// Accettazione annullata: il deliverable torna da consegnare.
 	RevokedBy  *string `json:"revoked_by"`
 	RevokedAt  *string `json:"revoked_at"`
 	RevokeNote string  `json:"revoke_note"`
@@ -130,9 +130,9 @@ type SupplierView struct {
 	AmountsVisible bool   `json:"amounts_visible"`
 	// CanEdit: contratto, contatto, nuovi deliverable (chi pianifica il progetto).
 	CanEdit bool `json:"can_edit"`
-	// CanDecide: accettare o respingere SAL e deliverable (PM e PMO del progetto, projects.plan; G20).
+	// CanDecide: accettare o respingere SAL e deliverable (PM e PMO del progetto, projects.plan).
 	CanDecide bool `json:"can_decide"`
-	// CanRevoke: annullare un'accettazione data per errore (chi decide e la finanza; G24).
+	// CanRevoke: annullare un'accettazione data per errore (chi decide e la finanza).
 	CanRevoke bool `json:"can_revoke"`
 	// CanDeclare: dichiarare un SAL e consegnare un deliverable.
 	CanDeclare bool `json:"can_declare"`
@@ -453,7 +453,7 @@ type SupplierInput struct {
 	ClearAmount     bool    `json:"clear_amount"`
 	Currency        *string `json:"contract_currency"`
 	ContactID       *string `json:"contact_id"`
-	// ContractID: il contratto del registro ICT (passo 6); "" toglie il collegamento.
+	// ContractID: il contratto del registro ICT; "" toglie il collegamento.
 	ContractID *string `json:"contract_id"`
 }
 
@@ -612,7 +612,7 @@ func (s *Service) setContact(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if !engine.IsUUID(memberID) {
 		return engine.InvalidCode("validation.member_not_found", "contact_id", "persona inesistente")
 	}
-	// Una persona invitata che non ha ancora accettato (G25) è già il contatto: il ruolo lo trova
+	// Una persona invitata che non ha ancora accettato è già il contatto: il ruolo lo trova
 	// quando entra. SetStakeholder vuole una persona attiva (e la avvisa, ma ancora non legge).
 	var status string
 	if err := tx.QueryRow(ctx, "select status from members where id = $1", memberID).Scan(&status); err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -1046,7 +1046,7 @@ func supplierCancelled(ctx context.Context, tx pgx.Tx, el *engine.Element) error
 }
 
 // notifyPM avvisa i PM del progetto (SAL dichiarato, deliverable consegnato). Se il progetto non ha
-// un PM l'avviso va al PMO del progetto (verifica di usabilità, G23): altrimenti non lo saprebbe nessuno.
+// un PM l'avviso va al PMO del progetto: altrimenti non lo saprebbe nessuno.
 func (s *Service) notifyPM(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID, elementID, event string, payload map[string]any) error {
 	holders := func(role string) (members, groups []string, err error) {
 		rows, err := tx.Query(ctx, `select sh.member_id::text, sh.group_id::text from stakeholders sh

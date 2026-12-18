@@ -1,6 +1,6 @@
 package architecture
 
-// Grafo dell'architettura e analisi d'impatto (replica/architettura-ea.md §4). I nodi sono
+// Grafo dell'architettura e analisi d'impatto. I nodi sono
 // gli elementi dei tipi indicati nelle impostazioni (applicazioni, asset logici,
 // capability, fornitori ICT...); gli archi sono le relazioni dei tipi dell'architettura
 // tra due nodi, più la gerarchia delle capability. Il browser riceve il grafo intero

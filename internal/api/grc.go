@@ -18,7 +18,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Conformità (piano, passo 20; replica/grc.md): cataloghi normativi, controlli,
+// Conformità: cataloghi normativi, controlli,
 // applicabilità, evidenze, cruscotto e pacchetto per l'audit. I permessi li verifica il
 // modulo (grc.read, grc.admin, grc.collect).
 

@@ -9,7 +9,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Selettore dell'organizzazione: «nell'altra mi aspetta qualcosa?» (verifica di usabilità C31).
+// Selettore dell'organizzazione: «nell'altra mi aspetta qualcosa?».
 //
 //	GET /api/v1/me/da-fare-altrove   per ogni altra organizzazione attiva di cui la persona è membro,
 //	                                  quante cose ha in «Da fare» (lo stesso numero del campanello)

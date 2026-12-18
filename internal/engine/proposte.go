@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Proposte di aggiornamento dei processi di partenza (seconda ondata di correzioni di usabilità).
+// Proposte di aggiornamento dei processi di partenza.
 //
 // I pacchetti di partenza hanno imparato a tornare indietro: «Riprendi» torna alla fase da cui
 // l'elemento era stato sospeso, lo sprint chiuso si riapre, l'incidente chiuso si riapre, il documento
@@ -29,10 +29,10 @@ const (
 	ProposalCancelInc    = "annulla_in_gestione"
 	ProposalReopenSprint = "riapri_sprint"
 	ProposalRestoreDraft = "ripristina_bozza"
-	// ProposalCancelSprint: uno sprint avviato per errore si annulla (quinta ondata).
+	// ProposalCancelSprint: uno sprint avviato per errore si annulla.
 	ProposalCancelSprint = "annulla_sprint_attivo"
 	// ProposalStartNoBudget: l'avvio del progetto nato da zero, senza richieste né budget, non avvisa
-	// più «budget non approvato» (verifica di usabilità): il controllo vale solo per chi un budget ce l'ha.
+	// più «budget non approvato»: il controllo vale solo per chi un budget ce l'ha.
 	ProposalStartNoBudget = "avvio_senza_budget"
 )
 

@@ -25,7 +25,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Progetti, passo 4 (replica/progetti.md §3, §12): il work package del fornitore con contratto,
+// Progetti: il work package del fornitore con contratto,
 // SAL e deliverable; il fornitore come utente esterno (vede solo il suo work package) oppure
 // fuori da Regia (aggiorna il PM); il conflitto tra due progetti sulla stessa applicazione, con
 // l'avviso al team owner; il programma con i numeri aggregati e la roadmap; il lessico.

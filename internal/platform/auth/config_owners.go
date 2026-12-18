@@ -10,7 +10,7 @@ import (
 
 // Responsabili di un'area intera (tabella config_owners, migrazione 0166): per le aree che
 // hanno un permesso proprio, l'incarico vale quel permesso (conformità, rischi e continuità
-// dalla migrazione 0185, verifica di usabilità F23). Così i controlli sincroni del
+// dalla migrazione 0185). Così i controlli sincroni del
 // modulo DevSecOps e i menu dell'interfaccia (che leggono i permessi) non cambiano.
 // Le altre aree (processi, valutazioni, portale, governance) restano fuori: il loro permesso
 // (process.admin, portfolio.admin) è molto più largo dell'incarico, e le decide il motore

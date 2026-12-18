@@ -9,7 +9,7 @@ import (
 	"regia/internal/platform/i18n"
 )
 
-// KindTimesheet: timesheet settimanale (replica/work.md «Tempo e team»). Eventi nel payload:
+// KindTimesheet: timesheet settimanale. Eventi nel payload:
 //   - submitted: la settimana è stata inviata (a chi approva); più settimane inviate dalla stessa
 //     persona restano una sola notifica non letta, con l'elenco in weeks e il numero in count;
 //   - approved, rejected (con il motivo in comment): l'esito, alla persona;

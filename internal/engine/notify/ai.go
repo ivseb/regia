@@ -2,10 +2,10 @@ package notify
 
 import "regia/internal/platform/i18n"
 
-// KindAI: avvisi dell'AI (replica/ai.md §4). Eventi nel payload:
+// KindAI: avvisi dell'AI. Eventi nel payload:
 //   - budget_warning: il consumo del mese ha superato l'80% del budget dell'AI; va una volta
 //     al mese a chi amministra l'organizzazione. Il payload porta la percentuale e il mese;
-//   - wiki_failed: l'aggiornamento della wiki personale non è riuscito (ondata 5, seguito della
+//   - wiki_failed: l'aggiornamento della wiki personale non è riuscito (seguito della
 //     4); va alla persona, una volta finché un aggiornamento non torna a riuscire. Il payload
 //     porta il codice dell'errore (code).
 //

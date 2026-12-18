@@ -9,7 +9,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Campagna di demand per esercizio (ondata 5, C11): fasi, scadenze per gruppo, inviti al portale, censimento
+// Campagna di demand per esercizio: fasi, scadenze per gruppo, inviti al portale, censimento
 // fino al plafond, workshop, chiusura con la baseline. Il servizio sta in internal/modules/demand/campaign*.go.
 
 // Campaigns è il servizio delle campagne (per il lavoro dei solleciti, avviato da serve.go).

@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Documenti da scrivere dal portale (esito dell'ondata 6 §5, modules/pianodoc/autore.go): chi il piano documentale
+// Documenti da scrivere dal portale (modules/pianodoc/autore.go): chi il piano documentale
 // indica come autore scrive la sola pagina del suo documento, senza leggere lo spazio dei documenti.
 //
 //	GET    /api/v1/portal/documents                    i documenti richiesti di cui la persona è autrice
@@ -46,7 +46,7 @@ type portalReview struct {
 	Status    string         `json:"status"` // pending | approved | rejected | …
 	Requested time.Time      `json:"requested_at"`
 	Steps     []portalReStep `json:"steps"`
-	// Sollecito e ritiro (L9): chi ha mandato il documento in revisione li fa dal portale.
+	// Sollecito e ritiro: chi ha mandato il documento in revisione li fa dal portale.
 	DueAt       *time.Time `json:"due_at"`
 	Overdue     bool       `json:"overdue"`
 	RemindedAt  *time.Time `json:"reminded_at"`

@@ -16,7 +16,7 @@ import (
 	"regia/internal/platform/i18n"
 )
 
-// Aderenza alla politica (replica/devsecops.md §3.3, fase 3): per ogni servizio, i controlli
+// Aderenza alla politica: per ogni servizio, i controlli
 // che la pipeline riporta davvero (ultimo check_run del branch predefinito) confrontati con quelli che la
 // politica richiede per la classe dell'applicazione. Niente viene letto dal repository:
 // conta ciò che la pipeline ha dichiarato di eseguire e in quale modalità.

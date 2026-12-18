@@ -15,7 +15,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Politica di SLA delle vulnerabilità (replica/devsecops.md §3.2). Una tabella di giorni per
+// Politica di SLA delle vulnerabilità. Una tabella di giorni per
 // gravità × criticità dell'applicazione, due fattori percentuali (funzione critica DORA ed
 // esposizione su Internet) e le regole di escalation. La scadenza di una vulnerabilità è
 // «prima rilevazione + giorni» e si ricalcola quando cambiano la politica, la criticità o

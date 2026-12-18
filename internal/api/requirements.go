@@ -19,8 +19,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Requisiti, matrice di tracciabilità, verifica, deroghe e gate di rilascio (sdlc.md §6;
-// piano, passi 5 e 6).
+// Requisiti, matrice di tracciabilità, verifica, deroghe e gate di rilascio .
 
 func (s *Server) requirementsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/requirements/inbox", inTenant(s.requirementInbox))
@@ -256,7 +255,7 @@ func (s *Server) requirementConfig(w http.ResponseWriter, r *http.Request, p *au
 		if err != nil {
 			return nil, err
 		}
-		// I controlli DevSecOps da scegliere per la verifica da evidenza (quinta ondata: prima la chiave
+		// I controlli DevSecOps da scegliere per la verifica da evidenza (prima la chiave
 		// si scriveva a mano): quelli che le pipeline hanno mandato, quelli già usati dai requisiti e
 		// quelli del catalogo di partenza.
 		crows, err := tx.Query(ctx, `select k from (

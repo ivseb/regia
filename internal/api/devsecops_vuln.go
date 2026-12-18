@@ -14,7 +14,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Vulnerabilità governate (replica/devsecops.md §3.2): cruscotto, elenco, azioni in blocco,
+// Vulnerabilità governate: cruscotto, elenco, azioni in blocco,
 // eccezioni con approvazione, politica di SLA e di escalation con l'anteprima.
 
 func (s *Server) vulnRoutes(mux *http.ServeMux) {

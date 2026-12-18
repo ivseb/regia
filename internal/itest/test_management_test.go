@@ -76,7 +76,7 @@ func newTMEnvWith(t *testing.T, prefix string, almSvc *almconn.Service) *tmEnv {
 	return e
 }
 
-// Gestione dei test, ondata 1: piano dei test con cartelle, casi con passi versionati,
+// Gestione dei test, piano dei test con cartelle, casi con passi versionati,
 // copertura su story ed epic, permessi.
 func TestGestioneTestPiano(t *testing.T) {
 	e := newTMEnv(t, "tm1")
@@ -210,7 +210,7 @@ func TestGestioneTestPiano(t *testing.T) {
 	viewer.do("GET", base+"/plan?space=WEB", nil, http.StatusNotFound)
 }
 
-// Gestione dei test, ondata 2: ciclo su applicazione, versione, ambiente e change; esecuzione
+// Gestione dei test, ciclo su applicazione, versione, ambiente e change; esecuzione
 // passo per passo; bug dal passo che diventa difetto del change; certificazione e gate leggono
 // il ciclo nativo come un test set di ALM.
 func TestGestioneTestCicli(t *testing.T) {
@@ -237,7 +237,7 @@ func TestGestioneTestCicli(t *testing.T) {
 	if cy["change_number"] != "CHG0045200" || cy["status"] != "open" || cy["application"] == nil || cy["version"] != "2.5.0" {
 		t.Fatalf("ciclo nuovo: %s", jsonString(cy))
 	}
-	// Nessun change con quel numero, ancora: l'interfaccia avvisa del possibile refuso (G30).
+	// Nessun change con quel numero, ancora: l'interfaccia avvisa del possibile refuso.
 	if cy["change_known"] != false {
 		t.Fatalf("change sconosciuto non segnalato: %v", cy["change_known"])
 	}
@@ -443,7 +443,7 @@ const junitXML = `<?xml version="1.0" encoding="UTF-8"?>
   </testsuite>
 </testsuites>`
 
-// Gestione dei test, ondata 3: risultati JUnit dalla pipeline (casi automatici creati per
+// Gestione dei test, risultati JUnit dalla pipeline (casi automatici creati per
 // identificativo, ciclo automatico, file rimandato senza doppioni) e strumento dei test per
 // organizzazione e applicazione, che decide cosa contano certificazione e gate.
 func TestGestioneTestJUnitEStrumento(t *testing.T) {
@@ -532,7 +532,7 @@ func TestGestioneTestJUnitEStrumento(t *testing.T) {
 	}
 }
 
-// Gestione dei test, ondata 4: migrazione da ALM con lo storico (finto ALM): anteprima con le
+// Gestione dei test, migrazione da ALM con lo storico (finto ALM): anteprima con le
 // persone da abbinare, cartelle e casi con i passi dal Test Plan, test set importati con gli
 // esiti, esecuzioni con i passi, difetti (gli aperti come bug), allegati come link; rieseguire
 // non duplica; annullare toglie tutto.

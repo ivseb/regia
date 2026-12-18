@@ -24,7 +24,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Indicatori configurabili e monitoraggio per eccezione (ondata 5, C15): il pacchetto di partenza con le sue misure
+// Indicatori configurabili e monitoraggio per eccezione: il pacchetto di partenza con le sue misure
 // su dati costruiti nel test, soglie e direzione, «nodata» senza parametri o senza misura, idempotenza del
 // pacchetto e del ricalcolo, i permessi e il compositore dell'ordine del giorno degli organi di monitoraggio.
 

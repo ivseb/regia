@@ -318,7 +318,7 @@ func (s *Service) CreateBIA(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	lang := i18n.Lang(ctx)
 	// Chi avvia la BIA ne è il titolare finché non la passa ad altri: senza, la BIA non
-	// compariva nel lavoro di nessuno (seconda verifica per compiti, ondata B).
+	// compariva nel lavoro di nessuno.
 	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: SpaceKey, TypeKey: BIAType,
 		Title: i18n.T(lang, "continuity.bia.title", i18n.P{"capability": c.Title}), AssigneeID: actor.MemberID, DeferStart: true})
 	if err != nil {

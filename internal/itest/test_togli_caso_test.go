@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// Togliere dal ciclo un caso messo per errore (verifica di usabilità, F2): l'interfaccia usa la rotta che
+// Togliere dal ciclo un caso messo per errore: l'interfaccia usa la rotta che
 // c'era già. Si toglie finché non ha esecuzioni; il lettore non può; il caso resta nel catalogo.
 func TestGestioneTestTogliCaso(t *testing.T) {
 	e := newTMEnv(t, "tmtc")

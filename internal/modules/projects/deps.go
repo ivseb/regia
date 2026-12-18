@@ -14,7 +14,7 @@ import (
 	"regia/internal/platform/calendar"
 )
 
-// Dipendenze tra progetti (passo 6, progetti.md §5 e §6 «Programma e portafoglio»): un progetto,
+// Dipendenze tra progetti: un progetto,
 // o una sua voce, ha bisogno di una milestone di un altro progetto entro una data, dentro un
 // programma o fuori. La data che serve è quella impostata (need_by) oppure, senza, l'inizio della
 // voce che dipende. Se la milestone è prevista oltre quella data, o la data è passata e la

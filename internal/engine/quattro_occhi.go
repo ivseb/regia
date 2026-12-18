@@ -74,7 +74,7 @@ type Sensitive struct {
 	// ciò che la rotta rispondeva prima.
 	Apply func(ctx context.Context, tx pgx.Tx, actor Actor, key string, payload json.RawMessage) (any, error)
 	// Rebase (facoltativo): con una proposta ancora in attesa sullo stesso oggetto, la nuova parte
-	// dal contenuto di quella e ci aggiunge la sua modifica (quinta ondata: due esclusioni di
+	// dal contenuto di quella e ci aggiunge la sua modifica (due esclusioni di
 	// perimetro di fila non si cancellano a vicenda). Riceve il payload in attesa e quello nuovo,
 	// costruito sulla configurazione in vigore; restituisce il payload della nuova proposta.
 	Rebase func(ctx context.Context, tx pgx.Tx, key string, pending, proposed json.RawMessage) (json.RawMessage, error)

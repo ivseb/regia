@@ -24,7 +24,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// DevSecOps, passo 3: giudicare le correzioni. Il correttore manda il resoconto; la politica
+// DevSecOps: giudicare le correzioni. Il correttore manda il resoconto; la politica
 // lo trasforma in un verdetto con i motivi; Regia ricontrolla da sé sulla scansione e sullo
 // SBOM della nuova versione; il giallo e il rosso aspettano la firma e il cancello di rilascio
 // blocca la versione finché non c'è; una correzione che rompe si ritira; Renovate legge i
@@ -172,7 +172,7 @@ func TestDevsecopsCorrezioni(t *testing.T) {
 		d1["approval_asked_at"] == nil || d1["can_decide"] != true {
 		t.Fatalf("libreria non dichiarata: %s", jsonString(d1))
 	}
-	// L38: «da firmare (0 di 1)» dice anche da chi (il ruolo), non solo quante firme.
+	// «da firmare (0 di 1)» dice anche da chi (il ruolo), non solo quante firme.
 	if d1["sign_by"] != "security" {
 		t.Fatalf("chi firma il giallo: %v", d1["sign_by"])
 	}

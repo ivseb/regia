@@ -10,7 +10,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Incoerenze da sistemare, per area (ondata «semplicità»). La guida è una sola, «Inizia da qui»
+// Incoerenze da sistemare, per area. La guida è una sola, «Inizia da qui»
 // (avvio.go): i suoi passi sono l'unico elenco e l'unico conteggio. Questo endpoint non è più una
 // seconda guida, ma dà alla guida le incoerenze trovate nei dati veri del tenant (team senza membri,
 // processi non pubblicati, spazi senza responsabile...), mostrate sotto il passo che le riguarda.
@@ -235,7 +235,7 @@ func (s *Server) computePercorso(ctx context.Context, tx pgx.Tx, tenantID string
 	if err != nil {
 		return nil, err
 	}
-	// Due cose diverse, ognuna con la sua pagina (verifica Voltaria, G2): gli spazi di documentazione senza
+	// Due cose diverse, ognuna con la sua pagina: gli spazi di documentazione senza
 	// responsabile si sistemano in «Documenti»; gli spazi di consegna dei team prendono il referente del team,
 	// che si sceglie nella pagina dei team. Gli altri spazi (portafoglio, conformità…) nascono con un responsabile.
 	noLead, err := one(`select count(*) from spaces where not archived and kind = 'knowledge' and lead_id is null`)

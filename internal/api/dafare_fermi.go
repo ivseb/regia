@@ -12,12 +12,12 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Dal giro di usabilità sui «Da fare» di ogni ruolo (P8, L1, L20, L32): ciò che non è lavoro mio ma
+// «Da fare» di ogni ruolo: ciò che non è lavoro mio ma
 // che chi guarda deve sapere, senza gonfiare il totale.
 //
 //	stalled        i progetti di cui sono PM con un'approvazione ferma: quale, da quando, chi deve decidere
 //	releases       rilasci pianificati e quelli in ritardo sulla data prevista (per chi gestisce i rilasci)
-//	to_decide      le cose da decidere del DevSecOps (pannello «Da decidere»), per chi gestisce i rilasci o il DevSecOps (R11)
+//	to_decide      le cose da decidere del DevSecOps (pannello «Da decidere»), per chi gestisce i rilasci o il DevSecOps
 //	test_cycle     cicli di test aperti con casi non eseguiti dai colleghi del mio gruppo
 
 type todoReleases struct {
@@ -30,7 +30,7 @@ type todoDecide struct {
 	Count    int `json:"count"`
 	Products int `json:"products"`
 	// Top: le prime cose da decidere (al massimo 3, già in ordine di urgenza): quale applicazione, quale versione,
-	// che cosa si aspetta, con il pannello dove si decide (L32).
+	// che cosa si aspetta, con il pannello dove si decide.
 	Top []devsecops.Decision `json:"top"`
 }
 
@@ -60,7 +60,7 @@ func (s *Server) todoStalled(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 	return append(out, ask...), nil
 }
 
-// todoGateToAsk (L1): il cancello della fase corrente che si può chiedere e non è stato chiesto, sui progetti di cui
+// todoGateToAsk: il cancello della fase corrente che si può chiedere e non è stato chiesto, sui progetti di cui
 // sono project manager. Vale solo se il progetto è fermo davvero: il lavoro della fase è finito e i documenti richiesti
 // sono approvati (una fase a metà non è «ferma»), oppure il cancello è stato respinto. Note «to_ask» le distingue
 // dalle approvazioni aperte; State è la fase.

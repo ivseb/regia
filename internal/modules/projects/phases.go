@@ -289,7 +289,7 @@ func (s *Service) requestPhase(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			}
 			list := strings.Join(names, ", ")
 			if block {
-				// doc_names e doc_pages (una riga per documento) servono al client per i collegamenti (L4).
+				// doc_names e doc_pages (una riga per documento) servono al client per i collegamenti.
 				return nil, engine.InvalidParams("validation.projects.gate_docs_missing", "gate",
 					map[string]any{"phase": name, "count": len(missing), "documents": list,
 						"doc_names": strings.Join(names, "\n"), "doc_pages": strings.Join(keys, "\n")},
@@ -399,8 +399,8 @@ func gateDetails(ctx context.Context, tx pgx.Tx, projectID string, phases []Phas
 	return nil
 }
 
-// openGateBody completa i cancelli da chiedere con l'organo che li deciderebbe, chi ne fa parte e la sua prossima seduta
-// (L3). Non sta in loadPlan: per scegliere la regola il motore delle approvazioni legge i dati del progetto
+// openGateBody completa i cancelli da chiedere con l'organo che li deciderebbe, chi ne fa parte e la sua prossima seduta.
+// Non sta in loadPlan: per scegliere la regola il motore delle approvazioni legge i dati del progetto
 // (projectFacts), che a loro volta leggono il piano.
 func (s *Service) openGateBody(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, p *Plan) error {
 	phases := p.Phases
@@ -517,7 +517,7 @@ func bodyMembers(ctx context.Context, tx pgx.Tx, bodyID string) ([]string, error
 }
 
 // gateWaiting dice da quando aspetta il cancello in approvazione e, se decide un organo, quale, chi ne fa
-// parte e la prossima seduta in cui il progetto è all'ordine del giorno (verifica di usabilità, L3).
+// parte e la prossima seduta in cui il progetto è all'ordine del giorno.
 func gateWaiting(ctx context.Context, tx pgx.Tx, projectID string, ph *Phase) error {
 	if err := tx.QueryRow(ctx, `select r.requested_at, coalesce(min(s.ordinal) filter(where s.decision='pending'),0), coalesce(max(s.ordinal),0)
 		from approval_requests r left join approval_steps s on s.request_id=r.id and s.tenant_id=r.tenant_id

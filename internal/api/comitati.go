@@ -10,8 +10,8 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Comitati (verifica di usabilità, terza ondata): correzione e rettifica delle decisioni di una seduta
-// (G11) e condizioni delle approvazioni come voci con responsabile e scadenza (G12).
+// Comitati: correzione e rettifica delle decisioni di una seduta
+// e condizioni delle approvazioni come voci con responsabile e scadenza.
 func (s *Server) comitatiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/governance/meetings/{id}/items/{element}/correction", inTenant(s.meetingCorrection))
 	mux.HandleFunc("GET /api/v1/elements/{ref}/approval-conditions", inTenant(s.elementConditions))

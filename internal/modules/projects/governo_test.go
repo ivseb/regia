@@ -2,7 +2,7 @@ package projects
 
 import "testing"
 
-// Simulazione Voltaria, F60: il consumo del budget oltre 25 punti sopra l'avanzamento è un motivo giallo.
+// Il consumo del budget oltre 25 punti sopra l'avanzamento è un motivo giallo.
 func TestSpendAhead(t *testing.T) {
 	pct := func(v float64) *float64 { return &v }
 	cases := []struct {

@@ -127,7 +127,7 @@ func TestPianoDocumentale(t *testing.T) {
 	if r["code"] != "validation.projects.gate_docs_missing" || !strings.Contains(r["detail"].(string), "Analisi dei requisiti") {
 		t.Fatalf("il cancello dice quali documenti mancano: %v", r)
 	}
-	// L4: con i nomi arrivano le pagine dei documenti, per i collegamenti accanto al pulsante.
+	// Con i nomi arrivano le pagine dei documenti, per i collegamenti accanto al pulsante.
 	if pr, _ := r["params"].(map[string]any); !strings.Contains(fmt.Sprint(pr["doc_names"]), "Analisi dei requisiti") || pr["doc_pages"] == nil {
 		t.Fatalf("pagine dei documenti mancanti: %v", pr)
 	}
@@ -135,7 +135,7 @@ func TestPianoDocumentale(t *testing.T) {
 	plan["settings"] = map[string]any{"space_key": "DOC", "gate_mode": "warn"}
 	admin.do("PUT", "/api/v1/projects/document-plan", plan, http.StatusOK)
 	admin.do("POST", "/api/v1/plan-phases/"+analisiPhase+"/gate", nil, http.StatusOK)
-	// Chi decide il cancello legge la fase, i documenti che mancano e chi lo chiede, senza aprire il progetto (L33).
+	// Chi decide il cancello legge la fase, i documenti che mancano e chi lo chiede, senza aprire il progetto.
 	visto := false
 	for _, u := range []*user{spo, pm, admin} {
 		for _, x := range u.do("GET", "/api/v1/todo", nil, http.StatusOK)["decisions"].([]any) {
@@ -192,7 +192,7 @@ func TestPianoDocumentale(t *testing.T) {
 		t.Fatal("il documento senza approvatore conta come mancante finché non è completato")
 	}
 	delID := c["id"].(string)
-	// L5: chi pianifica sollecita l'autore; un secondo sollecito nello stesso giorno non avvisa di nuovo; gli altri non possono.
+	// Chi pianifica sollecita l'autore; un secondo sollecito nello stesso giorno non avvisa di nuovo; gli altri non possono.
 	if c["can_remind"] != true || c["reminded"] != false {
 		t.Fatalf("chi pianifica può sollecitare l'autore: %v", c)
 	}
@@ -311,7 +311,7 @@ func TestPianoDocumentale(t *testing.T) {
 	if strings.Join(names, ",") != "Idea,Analisi,Progettazione,Sviluppo,Test,Rilascio,Esercizio" {
 		t.Fatalf("fasi del modello: %v", names)
 	}
-	// --- Fasi che servono solo ad alcuni progetti (K29) -----------------------------------------------------
+	// --- Fasi che servono solo ad alcuni progetti -----------------------------------------------------
 	fasi := func(key string) string {
 		var n []string
 		for _, p := range admin.do("GET", "/api/v1/projects/"+key+"/plan", nil, http.StatusOK)["phases"].([]any) {

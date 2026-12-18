@@ -18,7 +18,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// DevSecOps (piano, passo 21; replica/devsecops.md): API di push per le pipeline, con un
+// DevSecOps: API di push per le pipeline, con un
 // token API e il permesso devsecops.write, e le letture del pannello, della panoramica e della
 // configurazione. Esempi curl in docs/devsecops-api.md.
 

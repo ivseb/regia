@@ -23,7 +23,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Verifica per compiti, ondata 2 (gruppo A), lato server.
+// Compiti delle persone, lato server.
 //
 // Seduta: chi la inizia risulta presente; un punto senza passo attivo dell'organo porta
 // l'approvazione in corso e chi la decide (la decisione della seduta non sposta la richiesta).

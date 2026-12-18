@@ -24,7 +24,7 @@ import (
 	"regia/internal/platform/textextract"
 )
 
-// GRC assistito (replica/ai.md §2 punto 5, ondata 5): funzione «grc», livello approfondito.
+// GRC assistito: funzione «grc», livello approfondito.
 //   - Collegamento evidenza → controllo: dall'evidenza i controlli che soddisfa, con motivo e
 //     grado di copertura; dal controllo le evidenze esistenti candidate e cosa manca. La persona
 //     accetta proposta per proposta (grc.LinkEvidence con i suoi permessi): nulla si collega da sé.

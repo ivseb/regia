@@ -25,7 +25,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Progetti, passo 5 (replica/progetti.md §3 e §6): budget del progetto sopra la finanza, il budget
+// Progetti: budget del progetto sopra la finanza, il budget
 // oltre la tolleranza apre da solo la change request, una change request in approvazione si ritira,
 // le voci aggiunte dopo la baseline sono uno scostamento di perimetro, le tolleranze del singolo
 // progetto, lo status report del progetto con l'avviso allo sponsor, «In arrivo dai progetti».

@@ -19,7 +19,7 @@ import (
 	"regia/internal/platform/config"
 )
 
-// Accesso unico con OpenID Connect: authorization code con PKCE (S256) e nonce.
+// Accesso unico con OpenID Connect: authorization code con PKCE e nonce.
 // L'ID token è verificato da go-oidc: firma con le chiavi della JWKS dell'IdP,
 // iss uguale all'issuer configurato, aud che contiene il client_id, exp nel futuro.
 // Il nonce si confronta qui con quello salvato all'avvio del flusso.

@@ -9,7 +9,7 @@ import (
 	"regia/internal/engine/approval"
 )
 
-// «Da fare» → «Condizioni da soddisfare» (verifica di usabilità, G12): le condizioni delle approvazioni
+// «Da fare» → «Condizioni da soddisfare»: le condizioni delle approvazioni
 // di cui chi guarda è responsabile, la più urgente prima. Ogni voce apre la richiesta, dove la si segna
 // come soddisfatta (approval/condizioni.go).
 func (s *Server) todoConditions(ctx context.Context, tx pgx.Tx, actor engine.Actor, out *todoResponse, full bool) (bool, error) {

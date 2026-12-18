@@ -18,7 +18,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Timesheet settimanale (piano, passo 18; replica/work.md «Tempo e team»): una griglia
+// Timesheet settimanale: una griglia
 // giorni × elementi sopra le stesse work_logs delle ore rapide. Una cella è la somma delle
 // ore della persona su quell'elemento in quel giorno; scriverla aggiorna o crea le
 // registrazioni. Invio e approvazione del responsabile sono facoltativi, per tenant; un
@@ -239,13 +239,13 @@ type Timesheet struct {
 	WeeklyHrs  float64        `json:"weekly_hours"`
 	Absences   []Absence      `json:"absences"`
 	CanLogHere bool           `json:"can_log"`
-	// Correction: la richiesta di correzione in attesa sulla settimana approvata (G2).
+	// Correction: la richiesta di correzione in attesa sulla settimana approvata.
 	Correction *TSCorrection `json:"correction"`
 	// CanReopen: l'attore può riaprire la settimana approvata (o lasciarla chiusa).
 	CanReopen bool `json:"can_reopen"`
-	// LockContacts: a chi chiedere se un giorno è nel periodo chiuso (F7).
+	// LockContacts: a chi chiedere se un giorno è nel periodo chiuso.
 	LockContacts []string `json:"lock_contacts"`
-	// Projects: work package e attività di piano dei progetti in cui la persona lavora (G29).
+	// Projects: work package e attività di piano dei progetti in cui la persona lavora.
 	Projects []TSSuggestion `json:"projects"`
 }
 
@@ -471,7 +471,7 @@ func (s *Service) GetTimesheet(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}); err != nil {
 		return nil, err
 	}
-	// Le voci di piano dei progetti in cui lavoro (G29).
+	// Le voci di piano dei progetti in cui lavoro.
 	plan, err := planItemsOf(ctx, tx, memberID)
 	if err != nil {
 		return nil, err
@@ -969,7 +969,7 @@ type PendingWeek struct {
 	SubmittedAt string `json:"submitted_at"`
 	Capacity    int    `json:"capacity"`
 	// Correction: settimana approvata di cui la persona chiede la correzione (il motivo), da
-	// riaprire o lasciare chiusa (G2). Vuoto: settimana inviata da approvare.
+	// riaprire o lasciare chiusa. Vuoto: settimana inviata da approvare.
 	Correction *string `json:"correction,omitempty"`
 }
 

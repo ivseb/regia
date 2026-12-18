@@ -8,7 +8,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Il lavoro di Knowledge per «Da fare» (verifica di usabilità, G1): le prese visione obbligatorie che
+// Il lavoro di Knowledge per «Da fare»: le prese visione obbligatorie che
 // toccano alla persona e i documenti in revisione in cui è revisore o approvatore. Le condizioni sono
 // quelle della pagina «Documenti» (indicators.go, Home): cambia solo il limite.
 

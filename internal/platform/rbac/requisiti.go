@@ -1,6 +1,6 @@
 package rbac
 
-// Permesso dei requisiti (configurazione delegata, terza ondata). Prima la configurazione dei
+// Permesso dei requisiti (configurazione delegata). Prima la configurazione dei
 // requisiti stava sotto process.admin: chi ha process.admin continua ad averlo (Implied).
 const (
 	// RequirementsAdmin: cataloghi dei requisiti, baseline, impostazioni e politica delle deroghe.

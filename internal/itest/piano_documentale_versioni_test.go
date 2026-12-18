@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// Versioni del piano documentale e anteprima di «cosa cambia se salvi» (migrazione 0363, K5): la prima modifica conserva
+// Versioni del piano documentale e anteprima di «cosa cambia se salvi» (migrazione 0363): la prima modifica conserva
 // anche il piano di partenza, ogni salvataggio che cambia qualcosa è una versione, uno uguale non ne fa; l'anteprima dice
 // cosa cambia senza scrivere; tornare a una versione precedente la rimette in vigore; solo l'amministratore scrive.
 func TestPianoDocumentaleVersioni(t *testing.T) {

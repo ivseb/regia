@@ -14,9 +14,9 @@ import (
 	"regia/internal/engine"
 )
 
-// Vista per CVE e orologio per fase (DevSecOps, passo 2).
+// Vista per CVE e orologio per fase (DevSecOps).
 //
-// Nelle ondate (una libreria usata ovunque, una CVE critica) si ragiona per CVE, non per
+// Quando un problema tocca molto (una libreria usata ovunque, una CVE critica) si ragiona per CVE, non per
 // finding: quante applicazioni, quante scadute, il triage è fatto? La vista raggruppa i finding
 // per CVE; il dettaglio mostra ogni applicazione colpita e le dichiarazioni di triage.
 //
@@ -46,7 +46,7 @@ type CVERow struct {
 	// closed (niente di aperto: nessun triage da fare).
 	Triage     string `json:"triage"`
 	Statements int    `json:"statements"`
-	// Ready: tra quelle aperte, quante sono già corrette in una versione pronta e aspettano solo il rilascio (N2): la
+	// Ready: tra quelle aperte, quante sono già corrette in una versione pronta e aspettano solo il rilascio: la
 	// pagina Vulnerabilità non le conta tra quelle da correggere, e nemmeno l'elenco.
 	Ready int `json:"ready"`
 }

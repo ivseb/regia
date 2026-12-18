@@ -10,7 +10,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Correggere un'evidenza (C19). Si cambia finché è una bozza, o scaduta (e allora torna bozza e
+// Correggere un'evidenza. Si cambia finché è una bozza, o scaduta (e allora torna bozza e
 // va rivalidata: il contenuto firmato non si riscrive sotto la firma). Un'evidenza valida, cioè
 // approvata e firmata, non si tocca: si revoca e se ne fa una nuova. Stesso permesso di chi la
 // crea: grc.admin, o il responsabile di tutti i suoi controlli.

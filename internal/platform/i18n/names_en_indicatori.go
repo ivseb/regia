@@ -1,6 +1,6 @@
 package i18n
 
-// Testi di sistema del pacchetto di partenza degli indicatori (ondata 5, C15): nomi, descrizioni e fonti.
+// Testi di sistema del pacchetto di partenza degli indicatori: nomi, descrizioni e fonti.
 // In un file a parte, così chi lavora su altri moduli non tocca le stesse righe di names_en.go.
 func init() {
 	for it, en := range map[string]string{

@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/audit"
 )
 
-// Correzione delle ore approvate (terza ondata di correzioni di usabilità, G2; migrazione 0178).
+// Correzione delle ore approvate (migrazione 0178).
 //
 // Una settimana approvata non si scrive più. Chi ha registrato le ore chiede di correggerla con un
 // motivo; la richiesta arriva a chi l'ha approvata e al referente del team. Chi può riaprire (chi
