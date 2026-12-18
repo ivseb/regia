@@ -325,7 +325,7 @@ def fill_review(pk, rtype, answers, compiler, team_user, outcome, note):
 # Il correttivo apre solo la valutazione di sicurezza (la variante del processo la sceglie la metodologia).
 fill_review(CK, "project_security", {"exposure": "internal", "personal_data": False, "uses_cloud": False, "suppliers": False, "criticality": "medium",
                                        "authentication": "sso", "mfa": True, "secrets": "vault", "logging": True, "previous_tests": True,
-                                       "note": "Modifica al solo calcolo degli importi: nessun cambio di accessi o di dati."},
+                                       "notes": "Modifica al solo calcolo degli importi: nessun cambio di accessi o di dati."},
             "pmo", "sicurezza", "favorable", "Nessun impatto sulla sicurezza.")
 for d in admin.call("GET", f"/api/v1/projects/{CK}/document-plan")["items"]:
     if not d["required"] or d["no_longer_required"]:

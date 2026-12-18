@@ -27,7 +27,7 @@ API=$(impact_of $B2B "Backend API clienti"); WEB=$(impact_of $B2B "Frontend area
 
 # Il portale B2B è passato dalla Valutazione prima delle regole: le baseline si applicano a mano.
 call dm POST /api/v1/elements/$B2B/requirements/baseline '{"catalog":"sicurezza_applicativa"}' > /dev/null
-call dm POST /api/v1/elements/$B2B/requirements '{"title":"Manuale operativo del portale aggiornato","text":"Avvio, arresto, ripristino e contatti di reperibilità del portale B2B.","category":"Documentazione","scope":"project","verifier_team":"architetture","verification_criterion":"Manuale pubblicato e collegato al requisito"}' > /dev/null
+call dm POST /api/v1/elements/$B2B/requirements '{"title":"Manuale operativo del portale aggiornato","text":"Avvio, arresto, ripristino e contatti di reperibilità del portale B2B.","category":"Documentazione","scope":"project","verifier_team":"architecture","verification_criterion":"Manuale pubblicato e collegato al requisito"}' > /dev/null
 
 # Backend API: TLS accettato, realizzato e verificato con evidenza; segreti pronti per la verifica.
 read -r TLS TLSID <<<"$(req_of $B2B 'Cifratura dei dati in transito' $API)"

@@ -213,8 +213,8 @@ save arch $POL "Aggiunta la regola sulle intestazioni di sicurezza" <<EOF
 $(call arch GET /api/v1/kb/pages/$POL | py 'd["page"]["body"].replace("conservata per 12 mesi.", "conservata per 12 mesi.\n5. Intestazioni di sicurezza (CSP, HSTS) obbligatorie su tutte le pagine.")')
 EOF
 
-GUIDE=$(page arch "Guida all'accesso dei clienti" parent=$B2BP template=guida </dev/null)
-VERB=$(page arch "Verbale di avvio del Portale B2B" parent=$B2BP template=verbale </dev/null)
+GUIDE=$(page arch "Guida all'accesso dei clienti" parent=$B2BP template=guide </dev/null)
+VERB=$(page arch "Verbale di avvio del Portale B2B" parent=$B2BP template=minutes </dev/null)
 save arch $VERB "Verbale approvato in riunione" <<EOF
 | | |
 |---|---|

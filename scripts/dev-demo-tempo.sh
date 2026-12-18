@@ -34,8 +34,8 @@ while IFS='|' read -r tid tname; do
 done < $T/teams
 
 # Assenze: ferie di Anna la prossima settimana (due giorni), un permesso di Marco.
-call dev POST /api/v1/work/absences "{\"from\":\"$(monday 8)\",\"to\":\"$(monday 9)\",\"kind\":\"ferie\",\"note\":\"Ponte\"}" > /dev/null
-call dev2 POST /api/v1/work/absences "{\"from\":\"$(monday 3)\",\"hours_per_day\":4,\"kind\":\"permesso\",\"note\":\"Visita medica\"}" > /dev/null
+call dev POST /api/v1/work/absences "{\"from\":\"$(monday 8)\",\"to\":\"$(monday 9)\",\"kind\":\"vacation\",\"note\":\"Ponte\"}" > /dev/null
+call dev2 POST /api/v1/work/absences "{\"from\":\"$(monday 3)\",\"hours_per_day\":4,\"kind\":\"leave\",\"note\":\"Visita medica\"}" > /dev/null
 
 # Timesheet: le ore di Anna e Marco sugli elementi che hanno assegnati, due settimane fa e la scorsa.
 cells_for() {  # persona, settimana (offset in giorni dal lunedì corrente), durate per i cinque giorni

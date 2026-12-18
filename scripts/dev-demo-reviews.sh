@@ -17,7 +17,7 @@ me() { call $1 GET /api/v1/me | py 'd["active_tenant"]["member_id"]'; }
 req_key() { call dm GET "/api/v1/elements?q=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote("tipo: business_request " + sys.argv[1]))' "$1")" | py 'd["items"][0]["key"]'; }
 
 # Responsabili dei team valutatori (ricevono le escalation; il DPO decide la DPIA).
-for t in sicurezza:sicurezza architetture:architetture privacy:dpo compliance:compliance; do
+for t in security:sicurezza architecture:architetture privacy:dpo compliance:compliance; do
   call admin PATCH /api/v1/review-config/teams/${t%%:*} "{\"lead_id\":\"$(me ${t##*:})\"}" > /dev/null
 done
 
@@ -32,7 +32,7 @@ impact_of() { call dm GET /api/v1/demand/requests/$1/analysis | py "next(i['key'
 # --- Adeguamento DORA: le regole hanno aperto il parere compliance (funzione critica) e la design review del portale fornitori.
 DORA=$(req_key "registro informazioni fornitori")
 # Sulle istanze dove la richiesta era già in Valutazione prima delle regole, le valutazioni si aprono a mano.
-PAR=$(review_of $DORA parere_compliance "" 2>/dev/null || open $DORA parere_compliance)
+PAR=$(review_of $DORA compliance_opinion "" 2>/dev/null || open $DORA compliance_opinion)
 answers dm $PAR '{"new_supplier": true, "supplier": "Provider SaaS per il registro delle informazioni"}'
 DES=$(review_of $DORA design_review "" 2>/dev/null || open $DORA design_review "$(impact_of $DORA "Portale fornitori")")
 answers lead $DES '{"change_kind": "change", "description": "Nuova sezione del portale fornitori per raccogliere i dati del registro DORA.", "hosting": "eu_cloud", "new_technologies": false, "new_apis": true, "standard_api": false, "volumes": 5000}'
@@ -60,7 +60,7 @@ WDES=$(open $B2B design_review $WEB)
 answers lead $WDES '{"description": "Nuove pagine del profilo cliente e dei contratti."}'
 open $B2B security_review $WEB > /dev/null
 
-DPIA=$(open $B2B dpia_preliminare)
+DPIA=$(open $B2B preliminary_dpia)
 answers dm $DPIA '{"purpose": "Gestione del profilo dei clienti B2B e dei loro contratti.", "data_subjects": ["customers"], "special_data": false, "profiling": false, "large_scale": true, "legal_basis": "contract", "retention_months": 120, "outside_eu": false}'
 move dm $DPIA "Inviata al team"
 
