@@ -16,6 +16,7 @@ import (
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/tenant"
 )
 
 // Lingua dell'interfaccia. Precedenza: scelta del membro, poi default del
@@ -96,8 +97,7 @@ func resolveLanguage(member, tenant *string, accept string) languageView {
 }
 
 func readTenantLanguage(ctx context.Context, tx pgx.Tx) (*string, error) {
-	var l string
-	err := tx.QueryRow(ctx, "select locale from tenant_language").Scan(&l)
+	l, err := tenant.Language(ctx, tx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -106,20 +106,21 @@ func readTenantLanguage(ctx context.Context, tx pgx.Tx) (*string, error) {
 
 // languageFor è la lingua effettiva dell'utente nel tenant attivo (o solo dal browser).
 func (s *Server) languageFor(r *http.Request, p *auth.Principal) (languageView, error) {
-	var member, tenant *string
+	var member, tenantLang *string
 	if p.TenantID != "" {
 		err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 			var err error
-			if tenant, err = readTenantLanguage(r.Context(), tx); err != nil {
+			if tenantLang, err = readTenantLanguage(r.Context(), tx); err != nil {
 				return err
 			}
-			return tx.QueryRow(r.Context(), "select locale from members where id = $1", p.MemberID).Scan(&member)
+			member, err = tenant.MemberLanguage(r.Context(), tx, p.MemberID)
+			return err
 		})
 		if err != nil {
 			return languageView{}, err
 		}
 	}
-	return resolveLanguage(member, tenant, r.Header.Get("Accept-Language")), nil
+	return resolveLanguage(member, tenantLang, r.Header.Get("Accept-Language")), nil
 }
 
 func (s *Server) getLanguage(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -150,8 +151,7 @@ func (s *Server) setMyLanguage(w http.ResponseWriter, r *http.Request, p *auth.P
 		return
 	}
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		_, err := tx.Exec(r.Context(), "update members set locale = $2, updated_at = now() where id = $1", p.MemberID, loc)
-		return err
+		return tenant.SetMemberLanguage(r.Context(), tx, p.MemberID, loc)
 	})
 	if err != nil {
 		s.internal(w, r, err)
@@ -173,13 +173,10 @@ func (s *Server) setTenantLanguage(w http.ResponseWriter, r *http.Request, p *au
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		ctx := r.Context()
 		if loc == nil {
-			if _, err := tx.Exec(ctx, "delete from tenant_language"); err != nil {
+			if err := tenant.ClearLanguage(ctx, tx); err != nil {
 				return err
 			}
-		} else if _, err := tx.Exec(ctx, `insert into tenant_language (tenant_id, locale, updated_by)
-			values (app_tenant(), $1, $2)
-			on conflict (tenant_id) do update set locale = excluded.locale, updated_by = excluded.updated_by, updated_at = now()`,
-			*loc, p.MemberID); err != nil {
+		} else if err := tenant.SetLanguage(ctx, tx, *loc, p.MemberID); err != nil {
 			return err
 		}
 		return audit.Append(ctx, tx, audit.Event{Action: "tenant.language.update", EntityType: "tenant", EntityID: p.TenantID,
