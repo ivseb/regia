@@ -27,7 +27,8 @@ Queste regole valgono per le persone e per gli agenti (Codex, Claude e altri). L
 | Web | `web/src` | interfaccia React | regole che decidono permessi o stati (le decide il server) |
 
 - Le dipendenze vanno in un solo senso: `cmd → api → modules → engine → platform`. Un modulo non importa `internal/api`; il nucleo non importa i moduli.
-- Prima di scrivere una funzione di utilità cerca se esiste già (`internal/platform/...`, `web/src/lib/...`). Non duplicare `nullable`, `deref`, formattazioni di date e durate, debounce.
+- `make lint` blocca l'SQL nuovo in `internal/api` (`scripts/check-api-sql.mjs`): i file rimasti, con il numero massimo di chiamate e il motivo, sono in `scripts/api-sql-allowlist.json`, e i massimi possono solo scendere.
+- Prima di scrivere una funzione di utilità cerca se esiste già. In Go: `internal/platform/sqlval` (`Nullable`, `NullableTrim`, `Deref`), `internal/platform/clip` (tagli di testo). Nel web: `web/src/http.ts` (`q`, `queryString`), `web/src/lib/` (`useDebounced`, `daysSince`), `web/src/i18n/format.ts` (date, numeri, durate), `web/src/routeSearch.ts` (`searchText`, `searchFlag`). Non duplicare `nullable`, `deref`, formattazioni di date e durate, debounce.
 - Strumenti di sviluppo e misura (`internal/devtools`, `internal/bench`) non entrano nel binario di produzione.
 
 ## Dimensioni
