@@ -12,6 +12,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/demand"
+	"regia/internal/modules/setup"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/doctor"
 	"regia/internal/platform/rbac"
@@ -110,47 +111,22 @@ func (s *Server) checkPilot(ctx context.Context, tx pgx.Tx, plan launchPlan, in 
 		doctor.Backups(&backups, s.backupDir, time.Now())
 	}
 	out.add("backups", backups.Count(doctor.OK) > 0, false, -1, "")
-	type pilotCheck struct {
-		key, module, sql string
-		step             int
-		required         bool
-	}
-	checks := []pilotCheck{
-		{"delegation", "", "not exists(select from setup_assignments where state<>'done')", 4, true},
-		{"teamReady", "work", `exists(select from teams t join spaces s on s.id=t.delivery_space_id and not s.archived
- join members lead on lead.id=t.lead_id and lead.status='active'
- join team_members tm on tm.team_id=t.id join members m on m.id=tm.member_id and m.status='active'
- where not t.archived)`, 2, true},
-		{"discoveryCreators", "discovery", "exists(select from discovery_config d join members m on m.id=any(d.creators) and m.tenant_id=d.tenant_id where m.status='active' and m.member_type='standard')", 3, false},
-		{"documents", "knowledge", "exists(select from spaces s join members m on m.id=s.lead_id and m.status='active' where not s.archived and s.kind='knowledge')", 3, true},
-		{"apps", "architecture", "exists(select from ext_application)", 3, false},
-		{"framework", "grc", "exists(select from frameworks f join framework_versions v on v.framework_id=f.id where f.owner_tenant_id=app_tenant() and v.status='published')", 3, false},
-		{"connector", "devsecops", "exists(select from integrations where active and kind in ('github','gitlab','gitea'))", 3, false},
-		{"project", "projects", "exists(select from process_versions v join process_definitions d on d.id=v.process_id join element_types t on t.id=d.type_id where t.key='project' and v.status='published')", 3, true},
-	}
-	if access == "scim" {
-		checks = append(checks, pilotCheck{"sync", "", "exists(select from scim_tokens where revoked_at is null)", 2, true})
-	}
+	checks := setup.PilotChecks(access == "scim")
 	for _, check := range checks {
-		if scope[check.module] {
+		if scope[check.Module] {
 			continue
 		}
-		var ok bool
-		if err := tx.QueryRow(ctx, "select "+check.sql).Scan(&ok); err != nil {
+		ok, err := check.Run(ctx, tx)
+		if err != nil {
 			return err
 		}
-		out.add(check.key, ok, check.required, check.step, "")
+		out.add(check.Key, ok, check.Required, check.Step, "")
 	}
 	people, err := loadDutyHolders(ctx, tx)
 	if err != nil {
 		return err
 	}
-	rows, err := tx.Query(ctx, `select id::text from members where status='active' and member_type in ('standard','requester')
- and account_id is not null and (access_until is null or access_until>now())`)
-	if err != nil {
-		return err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := setup.ActiveStaffIDs(ctx, tx)
 	if err != nil {
 		return err
 	}
@@ -190,8 +166,7 @@ func (s *Server) checkPilot(ctx context.Context, tx pgx.Tx, plan launchPlan, in 
 			break
 		}
 	}
-	var unit, label string
-	err = tx.QueryRow(ctx, "select id::text,name from org_units where not archived and ($1='' or id::text=$1) order by name,id limit 1", in.Unit).Scan(&unit, &label)
+	unit, label, err := setup.FirstOrgUnit(ctx, tx, in.Unit)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
@@ -219,7 +194,7 @@ func (s *Server) simulateDemand(ctx context.Context, parent pgx.Tx, out *launchR
 	actor := engine.Actor{Person: true, MemberID: who.ID}
 	var m auth.Membership
 	m.MemberID = who.ID
-	if err = tx.QueryRow(ctx, "select account_id::text, member_type, tenant_id::text from members where id=$1 and status='active' and (access_until is null or access_until>now())", who.ID).Scan(&actor.AccountID, &m.MemberType, &m.TenantID); err != nil {
+	if actor.AccountID, m.MemberType, m.TenantID, err = setup.ActiveMemberLogin(ctx, tx, who.ID); err != nil {
 		return err
 	}
 	actor.Permissions, err = auth.MemberPermissions(ctx, tx, m)
@@ -265,8 +240,8 @@ func (s *Server) simulateDemand(ctx context.Context, parent pgx.Tx, out *launchR
 	if !submitted || el.ProcessVersionID == nil {
 		return nil
 	}
-	var flow engine.Workflow
-	if err = tx.QueryRow(ctx, "select definition from process_versions where id=$1", *el.ProcessVersionID).Scan(&flow); err != nil {
+	flow, err := setup.ProcessVersionDefinition(ctx, tx, *el.ProcessVersionID)
+	if err != nil {
 		return err
 	}
 	var stages []string
