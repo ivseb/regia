@@ -51,7 +51,7 @@ func TestSavedViews(t *testing.T) {
 
 	// Una vista personale è visibile solo a chi l'ha creata; le impostazioni sono salvate.
 	mine := anna.do("POST", "/api/v1/views", map[string]any{
-		"page": "richieste", "name": "Da triare", "kind": "table", "query": "tipo: business_request fase: Triage",
+		"page": "requests", "name": "Da triare", "kind": "table", "query": "tipo: business_request fase: Triage",
 		"settings": map[string]any{"cols": []string{"key", "title", "state"}, "group": "state"},
 	}, http.StatusCreated)
 	if mine["scope"] != "private" || mine["mine"] != true || mine["can_edit"] != true {
@@ -61,7 +61,7 @@ func TestSavedViews(t *testing.T) {
 		t.Fatalf("impostazioni perse: %v", mine["settings"])
 	}
 	id := mine["id"].(string)
-	if len(viewItems(t, luca, "richieste")) != 0 {
+	if len(viewItems(t, luca, "requests")) != 0 {
 		t.Fatalf("la vista personale è visibile ad altri")
 	}
 	luca.do("GET", "/api/v1/views/"+id, nil, http.StatusNotFound)
@@ -70,35 +70,35 @@ func TestSavedViews(t *testing.T) {
 	admin.do("GET", "/api/v1/views/"+id, nil, http.StatusNotFound)
 
 	// Validazioni: nome, modalità, query lunga, pagina.
-	anna.do("POST", "/api/v1/views", map[string]any{"page": "richieste", "name": " ", "kind": "table"}, http.StatusUnprocessableEntity)
-	anna.do("POST", "/api/v1/views", map[string]any{"page": "richieste", "name": "x", "kind": "gantt"}, http.StatusUnprocessableEntity)
+	anna.do("POST", "/api/v1/views", map[string]any{"page": "requests", "name": " ", "kind": "table"}, http.StatusUnprocessableEntity)
+	anna.do("POST", "/api/v1/views", map[string]any{"page": "requests", "name": "x", "kind": "gantt"}, http.StatusUnprocessableEntity)
 	anna.do("POST", "/api/v1/views", map[string]any{"page": "Pagina storta!", "name": "x", "kind": "table"}, http.StatusUnprocessableEntity)
-	anna.do("POST", "/api/v1/views", map[string]any{"page": "richieste", "name": "x", "kind": "table", "settings": []int{1}}, http.StatusUnprocessableEntity)
+	anna.do("POST", "/api/v1/views", map[string]any{"page": "requests", "name": "x", "kind": "table", "settings": []int{1}}, http.StatusUnprocessableEntity)
 
 	// Condivisione con un gruppo: solo chi ne fa parte; Luca (fuori dal gruppo) non può.
-	luca.do("POST", "/api/v1/views", map[string]any{"page": "richieste", "name": "g", "scope": "group", "group_id": dm}, http.StatusUnprocessableEntity)
-	anna.do("POST", "/api/v1/views", map[string]any{"page": "richieste", "name": "g", "scope": "group"}, http.StatusUnprocessableEntity)
+	luca.do("POST", "/api/v1/views", map[string]any{"page": "requests", "name": "g", "scope": "group", "group_id": dm}, http.StatusUnprocessableEntity)
+	anna.do("POST", "/api/v1/views", map[string]any{"page": "requests", "name": "g", "scope": "group"}, http.StatusUnprocessableEntity)
 	shared := anna.do("PATCH", "/api/v1/views/"+id, map[string]any{"scope": "group", "group_id": dm, "name": "Da triare (DM)"}, http.StatusOK)
 	if shared["scope"] != "group" || shared["group_name"] != "Demand management" {
 		t.Fatalf("condivisione con il gruppo: %v", shared)
 	}
 	// Luca non è nel gruppo: non la vede. L'amministratore sì (è nel gruppo di sistema? no: serve appartenenza).
-	if len(viewItems(t, luca, "richieste")) != 0 {
+	if len(viewItems(t, luca, "requests")) != 0 {
 		t.Fatalf("vista di gruppo visibile a chi non ne fa parte")
 	}
 
 	// Con tutto il tenant: solo l'amministratore. Poi tutti la vedono, ma la cambia solo chi può.
 	anna.do("PATCH", "/api/v1/views/"+id, map[string]any{"scope": "tenant"}, http.StatusUnprocessableEntity)
-	all := admin.do("POST", "/api/v1/views", map[string]any{"page": "richieste", "name": "Tutte le aperte", "kind": "list", "query": "stato: aperta", "scope": "tenant"}, http.StatusCreated)
+	all := admin.do("POST", "/api/v1/views", map[string]any{"page": "requests", "name": "Tutte le aperte", "kind": "list", "query": "stato: aperta", "scope": "tenant"}, http.StatusCreated)
 	allID := all["id"].(string)
-	got := viewItems(t, luca, "richieste")
+	got := viewItems(t, luca, "requests")
 	if len(got) != 1 || got["Tutte le aperte"]["can_edit"] != false || got["Tutte le aperte"]["mine"] != false {
 		t.Fatalf("vista del tenant vista da Luca: %v", got)
 	}
 	luca.do("PATCH", "/api/v1/views/"+allID, map[string]any{"name": "mia"}, http.StatusForbidden)
 	luca.do("DELETE", "/api/v1/views/"+allID, nil, http.StatusForbidden)
 	// Pagine diverse non si mescolano.
-	if len(viewItems(t, luca, "applicazioni")) != 0 {
+	if len(viewItems(t, luca, "applications")) != 0 {
 		t.Fatalf("viste di un'altra pagina")
 	}
 
@@ -118,7 +118,7 @@ func TestSavedViews(t *testing.T) {
 		t.Fatalf("preferiti: %v", favs)
 	}
 	f := favs[0].(map[string]any)
-	if f["name"] != "Tutte le aperte" || f["page"] != "richieste" || f["count"] == nil || num(f["count"]) < 1 {
+	if f["name"] != "Tutte le aperte" || f["page"] != "requests" || f["count"] == nil || num(f["count"]) < 1 {
 		t.Fatalf("contatore del preferito: %v", f)
 	}
 	// Un preferito è personale: Anna non lo ha.
@@ -131,7 +131,7 @@ func TestSavedViews(t *testing.T) {
 		t.Fatalf("query rotta: il contatore deve mancare, non far fallire il menu: %v", favs)
 	}
 	admin.do("PATCH", "/api/v1/views/"+allID, map[string]any{"query": "stato: aperta"}, http.StatusOK)
-	if items := viewItems(t, luca, "richieste"); items["Tutte le aperte"]["favorite"] != true {
+	if items := viewItems(t, luca, "requests"); items["Tutte le aperte"]["favorite"] != true {
 		t.Fatalf("favorite non segnalato nell'elenco")
 	}
 	luca.do("PUT", "/api/v1/views/"+allID+"/favorite", map[string]any{"favorite": false}, http.StatusNoContent)
@@ -140,21 +140,21 @@ func TestSavedViews(t *testing.T) {
 	}
 
 	// Vista predefinita: per sé, e per il tenant solo l'amministratore e solo con una vista condivisa con tutti.
-	luca.do("PUT", "/api/v1/views/default", map[string]any{"page": "richieste", "view_id": dup["id"], "for": "me"}, http.StatusNoContent)
-	luca.do("PUT", "/api/v1/views/default", map[string]any{"page": "richieste", "view_id": allID, "for": "tenant"}, http.StatusUnprocessableEntity)
-	admin.do("PUT", "/api/v1/views/default", map[string]any{"page": "richieste", "view_id": allID, "for": "tenant"}, http.StatusNoContent)
-	admin.do("PUT", "/api/v1/views/default", map[string]any{"page": "applicazioni", "view_id": allID, "for": "me"}, http.StatusUnprocessableEntity) // pagina sbagliata
-	items := viewItems(t, luca, "richieste")
+	luca.do("PUT", "/api/v1/views/default", map[string]any{"page": "requests", "view_id": dup["id"], "for": "me"}, http.StatusNoContent)
+	luca.do("PUT", "/api/v1/views/default", map[string]any{"page": "requests", "view_id": allID, "for": "tenant"}, http.StatusUnprocessableEntity)
+	admin.do("PUT", "/api/v1/views/default", map[string]any{"page": "requests", "view_id": allID, "for": "tenant"}, http.StatusNoContent)
+	admin.do("PUT", "/api/v1/views/default", map[string]any{"page": "applications", "view_id": allID, "for": "me"}, http.StatusUnprocessableEntity) // pagina sbagliata
+	items := viewItems(t, luca, "requests")
 	if items["Le mie aperte"]["default_me"] != true || items["Tutte le aperte"]["default_tenant"] != true || items["Tutte le aperte"]["default_me"] != false {
 		t.Fatalf("predefinite: %v", items)
 	}
 	// Cambiare la predefinita sostituisce la precedente; "nessuna" la toglie.
-	luca.do("PUT", "/api/v1/views/default", map[string]any{"page": "richieste", "view_id": allID, "for": "me"}, http.StatusNoContent)
-	items = viewItems(t, luca, "richieste")
+	luca.do("PUT", "/api/v1/views/default", map[string]any{"page": "requests", "view_id": allID, "for": "me"}, http.StatusNoContent)
+	items = viewItems(t, luca, "requests")
 	if items["Le mie aperte"]["default_me"] != false || items["Tutte le aperte"]["default_me"] != true {
 		t.Fatalf("predefinita sostituita: %v", items)
 	}
-	luca.do("PUT", "/api/v1/views/default", map[string]any{"page": "richieste", "view_id": "", "for": "me"}, http.StatusNoContent)
+	luca.do("PUT", "/api/v1/views/default", map[string]any{"page": "requests", "view_id": "", "for": "me"}, http.StatusNoContent)
 	// Una vista del tenant resa personale perde la predefinita del tenant.
 	admin.do("PATCH", "/api/v1/views/"+allID, map[string]any{"scope": "private"}, http.StatusOK)
 	var n int
@@ -175,7 +175,7 @@ func TestSavedViews(t *testing.T) {
 	// Isolamento: un altro tenant non vede nulla, nemmeno conoscendo l'id.
 	other := newSGEnv(t, "viste-altro")
 	stranger := login(t, other.srv.URL, "admin@"+other.slug+".test", testPassword)
-	if len(viewItems(t, stranger, "richieste")) != 0 {
+	if len(viewItems(t, stranger, "requests")) != 0 {
 		t.Fatalf("viste di un altro tenant")
 	}
 	stranger.do("GET", "/api/v1/views/"+allID, nil, http.StatusNotFound)

@@ -13,7 +13,7 @@ export function Lists() {
   const search = listRoute.useSearch();
   const navigate = useNavigate({ from: listRoute.fullPath });
   const config = LISTS[lista];
-  if (!config || lista === "richieste") {
+  if (!config || lista === "requests") {
     return (
       <div className="px-4 py-10 md:px-7">
         <h1 className="m-0 text-[28px] font-bold">{t("work.lists.notFound")}</h1>
@@ -24,7 +24,7 @@ export function Lists() {
               lists: (
                 <>
                   {Object.values(LISTS)
-                    .filter((c) => c.page !== "richieste")
+                    .filter((c) => c.page !== "requests")
                     .map((c, i) => (
                       <span key={c.page}>
                         {i > 0 && ", "}

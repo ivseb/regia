@@ -162,7 +162,7 @@ function GraphAnswer({ r }: { r: GraphResult }) {
   const save = useSingleSubmission({
     mutationFn: () =>
       viewsApi.create({
-        page: "domande",
+        page: "questions",
         name: name.trim(),
         kind: "table",
         query: run,
@@ -209,7 +209,7 @@ function GraphAnswer({ r }: { r: GraphResult }) {
             {t("ai.graph.run")}
           </button>
           {run && (
-            <Link to="/lists/$list" params={{ list: "domande" }} search={{ q: run }} className="text-[12.5px]">
+            <Link to="/lists/$list" params={{ list: "questions" }} search={{ q: run }} className="text-[12.5px]">
               {t("ai.graph.openList")}
             </Link>
           )}
@@ -257,7 +257,7 @@ function GraphAnswer({ r }: { r: GraphResult }) {
               {save.isSuccess && (
                 <span className="text-[12.5px] text-ok" role="status">
                   {t("ai.graph.saved")}{" "}
-                  <Link to="/lists/$list" params={{ list: "domande" }} search={{ v: save.data.id }}>
+                  <Link to="/lists/$list" params={{ list: "questions" }} search={{ v: save.data.id }}>
                     {t("ai.graph.openView")}
                   </Link>
                 </span>

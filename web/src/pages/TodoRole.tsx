@@ -134,7 +134,7 @@ const PROFILES: Record<string, Profile> = {
     name: "todo.tasks.ruolo.incident.name",
     next: "todo.tasks.ruolo.incident.next",
     link: "todo.tasks.ruolo.incident.link",
-    to: "/lists/incidenti",
+    to: "/lists/incidents",
     module: "grc",
   },
   knowledge: {

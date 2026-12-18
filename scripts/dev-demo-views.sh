@@ -25,17 +25,17 @@ view() {
 DM_GROUP=$(call dm GET /api/v1/views/groups | py 'next(g["id"] for g in d["items"] if g["name"]=="Demand management")')
 
 # Richieste.
-V1=$(view admin richieste "In lavorazione, per fase" table "tipo: business_request stato: aperta ordina per: aggiornata desc" '{"cols":["key","title","state","assignee","updated"],"group":"state"}' private)
-V2=$(view admin richieste "Urgenza alta" table "tipo: business_request stato: aperta urgenza: Alta ordina per: aggiornata desc" '{"cols":["key","title","state","f:urgenza","f:canale","updated"],"group":"f:urgenza"}' tenant)
-V3=$(view dm richieste "Da triare (Demand management)" table "tipo: business_request fase: Inviata, Triage ordina per: creata asc" '{"cols":["key","title","state","reporter","created"]}' group "$DM_GROUP")
+V1=$(view admin requests "In lavorazione, per fase" table "tipo: business_request stato: aperta ordina per: aggiornata desc" '{"cols":["key","title","state","assignee","updated"],"group":"state"}' private)
+V2=$(view admin requests "Urgenza alta" table "tipo: business_request stato: aperta urgenza: Alta ordina per: aggiornata desc" '{"cols":["key","title","state","f:urgenza","f:canale","updated"],"group":"f:urgenza"}' tenant)
+V3=$(view dm requests "Da triare (Demand management)" table "tipo: business_request fase: Inviata, Triage ordina per: creata asc" '{"cols":["key","title","state","reporter","created"]}' group "$DM_GROUP")
 # Applicazioni e impatti.
-V4=$(view admin applicazioni "Applicazioni per fase" table "tipo: application ordina per: titolo asc" '{"cols":["key","title","app_code","app_team","app_criticality","state","updated"],"group":"state"}' tenant)
-V5=$(view admin impatti "Impatti aperti per assegnatario" table "tipo: impact stato: aperta ordina per: aggiornata desc" '{"cols":["key","title","state","assignee","updated"],"group":"assignee"}' private)
+V4=$(view admin applications "Applicazioni per fase" table "tipo: application ordina per: titolo asc" '{"cols":["key","title","app_code","app_team","app_criticality","state","updated"],"group":"state"}' tenant)
+V5=$(view admin impacts "Impatti aperti per assegnatario" table "tipo: impact stato: aperta ordina per: aggiornata desc" '{"cols":["key","title","state","assignee","updated"],"group":"assignee"}' private)
 
 # Preferiti nel menu e predefinite.
 call admin PUT /api/v1/views/$V1/favorite '{"favorite":true}' > /dev/null
 call admin PUT /api/v1/views/$V2/favorite '{"favorite":true}' > /dev/null
 call dm PUT /api/v1/views/$V3/favorite '{"favorite":true}' > /dev/null
-call admin PUT /api/v1/views/default "{\"page\":\"applicazioni\",\"view_id\":\"$V4\",\"for\":\"tenant\"}" > /dev/null
+call admin PUT /api/v1/views/default "{\"page\":\"applications\",\"view_id\":\"$V4\",\"for\":\"tenant\"}" > /dev/null
 rm -rf $T
 echo "Viste salvate di esempio create (personali, di gruppo e dell'organizzazione)."
