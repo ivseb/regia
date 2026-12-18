@@ -255,7 +255,7 @@ func TestIndicatorsStarterPack(t *testing.T) {
 
 	// Il completamento di un parametro dà il valore: il tipo di valutazione, il campo della fase dei difetti.
 	e.admin.do("PATCH", "/api/v1/indicators/prodotti_valutazione_rischio", map[string]any{
-		"numerator": map[string]any{"measure": "applicazioni", "params": map[string]any{"con_valutazione": true, "review_type": "security_review", "giorni": 365}}}, http.StatusOK)
+		"numerator": map[string]any{"measure": "applications", "params": map[string]any{"with_review": true, "review_type": "security_review", "days": 365}}}, http.StatusOK)
 	by = e.byKey()
 	if len(by["prodotti_valutazione_rischio"]["missing"].([]any)) != 0 {
 		t.Fatalf("parametro completato: %v", by["prodotti_valutazione_rischio"]["missing"])
@@ -305,7 +305,7 @@ func TestIndicatorsConfigAndPermissions(t *testing.T) {
 	for _, m := range cat["measures"].([]any) {
 		names[m.(map[string]any)["name"].(string)] = true
 	}
-	for _, n := range []string{"elementi", "celle_requisiti", "rilasci_produzione", "team", "applicazioni", "vulnerabilita_aperte", "progetti_fuori_tolleranza"} {
+	for _, n := range []string{"elements", "requirement_cells", "production_releases", "team", "applications", "vulnerabilita_aperte", "progetti_fuori_tolleranza"} {
 		if !names[n] {
 			t.Fatalf("catalogo senza %s: %v", n, names)
 		}
@@ -317,12 +317,12 @@ func TestIndicatorsConfigAndPermissions(t *testing.T) {
 
 	// Un indicatore proprio: bug aperti sul totale degli elementi, con soglie; la ricerca si prova al salvataggio.
 	body := map[string]any{"key": "bug_aperti", "name": "Bug aperti", "aggregate": "count", "unit": "count", "period": "now", "direction": "lower_better",
-		"target": 0, "warn": 2, "alert": 5, "numerator": map[string]any{"measure": "elementi", "params": map[string]any{"query": "tipo: bug"}}}
+		"target": 0, "warn": 2, "alert": 5, "numerator": map[string]any{"measure": "elements", "params": map[string]any{"query": "tipo: bug"}}}
 	bad := map[string]any{}
 	for k, v := range body {
 		bad[k] = v
 	}
-	bad["numerator"] = map[string]any{"measure": "elementi", "params": map[string]any{"query": "campo_che_non_c_e: x"}}
+	bad["numerator"] = map[string]any{"measure": "elements", "params": map[string]any{"query": "campo_che_non_c_e: x"}}
 	if pr := e.admin.doRaw("POST", "/api/v1/indicators", bad); pr.status != http.StatusUnprocessableEntity || !strings.Contains(pr.body, "validation.indicatori.query_invalid") {
 		t.Fatalf("ricerca non valida: %d %s", pr.status, pr.body)
 	}

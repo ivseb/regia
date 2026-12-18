@@ -79,11 +79,11 @@ const pct = (r: number) => `${fmtNumber(Math.round(r * 100))}%`;
 export function CabinaPage({
   unit,
   period,
-  view = "portafoglio",
+  view = "portfolio",
 }: {
   unit?: string;
   period?: string;
-  view?: "portafoglio" | "scorecard";
+  view?: "portfolio" | "scorecard";
 }) {
   const t = useT();
   const projectsOn = moduleOn(useMe().data, "projects");
@@ -107,7 +107,7 @@ export function CabinaPage({
             {projectsOn && (
               <Link
                 to="/projects"
-                hash="semafori"
+                hash="rag"
                 className="btn btn-quiet no-underline max-sm:hidden"
                 title={t("controlRoom.ranking.projectsHint")}
                 data-testid="stato-progetti"
@@ -117,7 +117,7 @@ export function CabinaPage({
             )}
             <Altro testId="portafoglio-altro">
               {projectsOn && (
-                <Link to="/projects" hash="semafori" className="sm:!hidden">
+                <Link to="/projects" hash="rag" className="sm:!hidden">
                   {t("controlRoom.ranking.projects")}
                 </Link>
               )}
@@ -148,7 +148,7 @@ export function CabinaPage({
               ‹ {t("controlRoom.view.main")}
             </Link>
           </p>
-          <ScorecardConfig scorecardKey={q.data?.ranking.scorecard?.key ?? "portafoglio"} />
+          <ScorecardConfig scorecardKey={q.data?.ranking.scorecard?.key ?? "portfolio"} />
         </>
       ) : (
         <div className="flex flex-col gap-3 px-4 py-3 md:px-7">

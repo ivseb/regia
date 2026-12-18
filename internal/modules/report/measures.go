@@ -170,7 +170,7 @@ func MeasureNum(p map[string]any, k string, def float64) float64 { return pNum(p
 func (s *Service) registerBuiltinMeasures() {
 	reg := func(m Measure) { s.measures.m[m.Name] = m }
 	reg(Measure{
-		Name: "elementi", Breakdown: true,
+		Name: "elements", Breakdown: true,
 		Params: []MeasureParam{
 			{Key: "query", Kind: ParamQuery},
 			{Key: "data", Kind: ParamEnum, Options: []string{"created", "resolved"}, Default: "created"},
@@ -184,36 +184,36 @@ func (s *Service) registerBuiltinMeasures() {
 		Run: s.measureElements,
 	})
 	reg(Measure{
-		Name: "celle_requisiti",
+		Name: "requirement_cells",
 		Params: []MeasureParam{
 			{Key: "outcome", Kind: ParamEnum, Options: []string{"verified", "rejected"}, Default: "verified"},
-			{Key: "rilavorate", Kind: ParamBool},
+			{Key: "reworked", Kind: ParamBool},
 		},
 		Run: measureRequirementCells,
 	})
 	reg(Measure{
-		Name: "rilasci_produzione",
+		Name: "production_releases",
 		Params: []MeasureParam{
-			{Key: "con_incidente", Kind: ParamBool},
-			{Key: "giorni", Kind: ParamNumber, Default: 30},
+			{Key: "with_incident", Kind: ParamBool},
+			{Key: "days", Kind: ParamNumber, Default: 30},
 		},
 		Run: measureProductionReleases,
 	})
 	reg(Measure{
 		Name: "team", Stock: true,
-		Params: []MeasureParam{{Key: "con_ruolo", Kind: ParamText}},
+		Params: []MeasureParam{{Key: "with_role", Kind: ParamText}},
 		Run:    measureTeams,
 	})
 	reg(Measure{
-		Name: "applicazioni", Stock: true,
+		Name: "applications", Stock: true,
 		Params: []MeasureParam{
-			{Key: "criticita", Kind: ParamEnumList, Options: []string{"low", "medium", "high", "critical"}},
-			{Key: "con_valutazione", Kind: ParamBool},
+			{Key: "criticality", Kind: ParamEnumList, Options: []string{"low", "medium", "high", "critical"}},
+			{Key: "with_review", Kind: ParamBool},
 			{Key: "review_type", Kind: ParamReviewType},
-			{Key: "giorni", Kind: ParamNumber, Default: 365},
+			{Key: "days", Kind: ParamNumber, Default: 365},
 		},
 		Missing: func(p map[string]any) []string {
-			if pBool(p, "con_valutazione") && pStr(p, "review_type") == "" {
+			if pBool(p, "with_review") && pStr(p, "review_type") == "" {
 				return []string{"review_type"}
 			}
 			return nil
@@ -338,7 +338,7 @@ func measureRequirementCells(ctx context.Context, tx pgx.Tx, env MeasureEnv, p m
 		outcome = "rejected"
 	}
 	rework := ""
-	if pBool(p, "rilavorate") && outcome == "verified" {
+	if pBool(p, "reworked") && outcome == "verified" {
 		// Rilavorata: prima della verifica positiva ce n'era una respinta, sulla stessa cella.
 		rework = ` and exists (select 1 from requirement_verifications r where r.tenant_id = v.tenant_id and r.requirement_id = v.requirement_id
 			and r.impact_id = v.impact_id and r.outcome = 'rejected' and r.verified_at < v.verified_at)`
@@ -355,9 +355,9 @@ func measureRequirementCells(ctx context.Context, tx pgx.Tx, env MeasureEnv, p m
 
 func measureProductionReleases(ctx context.Context, tx pgx.Tx, env MeasureEnv, p map[string]any) (MeasureResult, error) {
 	from, to := env.periodBounds()
-	days := int(math.Max(1, pNum(p, "giorni", 30)))
+	days := int(math.Max(1, pNum(p, "days", 30)))
 	cond := ""
-	if pBool(p, "con_incidente") {
+	if pBool(p, "with_incident") {
 		// L'incidente è collegato al rilascio, oppure è «causato dal change» del rilascio ed è nato
 		// entro i giorni indicati.
 		cond = ` and (d.caused_incident_element_id is not null or exists (
@@ -385,7 +385,7 @@ func measureProductionReleases(ctx context.Context, tx pgx.Tx, env MeasureEnv, p
 // --- team.
 
 func measureTeams(ctx context.Context, tx pgx.Tx, _ MeasureEnv, p map[string]any) (MeasureResult, error) {
-	role := pStr(p, "con_ruolo")
+	role := pStr(p, "with_role")
 	var n float64
 	err := tx.QueryRow(ctx, `select count(*)::float8 from teams t where not t.archived
 		and ($1 = '' or exists (select 1 from team_members m where m.tenant_id = t.tenant_id and m.team_id = t.id and m.role_key = $1
@@ -396,15 +396,15 @@ func measureTeams(ctx context.Context, tx pgx.Tx, _ MeasureEnv, p map[string]any
 // --- applicazioni.
 
 func measureApplications(ctx context.Context, tx pgx.Tx, _ MeasureEnv, p map[string]any) (MeasureResult, error) {
-	crit := PList(p, "criticita")
+	crit := PList(p, "criticality")
 	if crit == nil {
 		crit = []string{}
 	}
 	review := ""
-	if pBool(p, "con_valutazione") {
+	if pBool(p, "with_review") {
 		review = pStr(p, "review_type")
 	}
-	days := int(math.Max(1, pNum(p, "giorni", 365)))
+	days := int(math.Max(1, pNum(p, "days", 365)))
 	var n float64
 	err := tx.QueryRow(ctx, `select count(*)::float8 from elements e
 		join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id

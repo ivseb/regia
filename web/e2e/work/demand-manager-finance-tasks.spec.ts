@@ -165,7 +165,7 @@ test("PMO: dal portafoglio (anche dal vecchio indirizzo) «Stato dei progetti» 
   await login(page, "pmo");
   await page.goto("/ranking");
   await page.getByTestId("stato-progetti").click();
-  await expect(page).toHaveURL(/\/projects#semafori$/);
+  await expect(page).toHaveURL(/\/projects#rag$/);
   await expect(page.getByRole("tab", { name: "Semafori" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("mappa-semafori")).toBeVisible();
 });

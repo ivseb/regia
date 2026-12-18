@@ -48,9 +48,9 @@ export function ProjectsPage() {
   const [held, setHeld] = useState(false);
   const [attention, setAttention] = useState(false);
   // Passo 6: la scheda «Semafori» (mappa del portafoglio) c'è sempre.
-  // «Stato dei progetti» dalla graduatoria apre /projects#semafori.
-  const [tab, setTab] = useState<"progetti" | "programmi" | "semafori">(() =>
-    window.location.hash === "#semafori" ? "semafori" : "progetti",
+  // «Stato dei progetti» dalla graduatoria apre /projects#rag.
+  const [tab, setTab] = useState<"projects" | "programs" | "rag">(() =>
+    window.location.hash === "#rag" ? "rag" : "projects",
   );
   const settings = useQuery({
     queryKey: ["project-settings-default"],
@@ -65,9 +65,9 @@ export function ProjectsPage() {
   const withPrograms =
     !!settings.data?.programs_enabled ||
     !!programs.data?.items.some((p) => closed || !["cancelled", "done"].includes(p.state_category));
-  const onPrograms = withPrograms && tab === "programmi";
-  const onMap = tab === "semafori";
-  const tabKeys = withPrograms ? (["progetti", "programmi", "semafori"] as const) : (["progetti", "semafori"] as const);
+  const onPrograms = withPrograms && tab === "programs";
+  const onMap = tab === "rag";
+  const tabKeys = withPrograms ? (["projects", "programs", "rag"] as const) : (["projects", "rag"] as const);
   // Si parte dai soli aperti; con «anche i chiusi» l'elenco include i progetti completati o annullati.
   const needle = useDebounced(term.trim(), 240);
   const stateKey = JSON.stringify([closed, needle]);
@@ -122,9 +122,9 @@ export function ProjectsPage() {
               onClick={() => setTab(k)}
               className={`min-h-[44px] cursor-pointer border-0 border-b-2 bg-transparent px-0 pb-2.5 md:min-h-0 ${tab === k ? "border-fg font-semibold text-fg" : "border-transparent text-muted hover:text-fg"}`}
             >
-              {k === "progetti"
+              {k === "projects"
                 ? tn.plural("project", t("projects.programmi.tabProjects"))
-                : k === "programmi"
+                : k === "programs"
                   ? tn.plural("program", t("projects.programmi.tabPrograms"))
                   : t("projects.passo6.map.tab")}
             </button>
@@ -144,9 +144,9 @@ export function ProjectsPage() {
       )}
       {onMap && (
         <div
-          id="prj-panel-semafori"
+          id="prj-panel-rag"
           role="tabpanel"
-          aria-labelledby="prj-tab-semafori"
+          aria-labelledby="prj-tab-rag"
           className="flex flex-col gap-4 px-4 py-5 md:px-7"
         >
           <PortfolioMap />
@@ -155,9 +155,9 @@ export function ProjectsPage() {
       {!onPrograms && !onMap && <MyParts />}
       {!onPrograms && !onMap && (
         <div
-          id="prj-panel-progetti"
+          id="prj-panel-projects"
           role="tabpanel"
-          aria-labelledby="prj-tab-progetti"
+          aria-labelledby="prj-tab-projects"
           className="@container/elenco flex min-w-0 flex-col gap-4 px-4 py-5 md:px-7"
         >
           <div className="ux-project-filter flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px]">
@@ -387,9 +387,9 @@ function ProgramsTab({
     );
   return (
     <div
-      id="prj-panel-programmi"
+      id="prj-panel-programs"
       role="tabpanel"
-      aria-labelledby="prj-tab-programmi"
+      aria-labelledby="prj-tab-programs"
       className="@container/elenco flex min-w-0 flex-col gap-4 px-4 py-5 md:px-7"
     >
       {canWrite && !open && (

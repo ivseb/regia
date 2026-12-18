@@ -69,10 +69,10 @@ func TestRecordableMeasures(t *testing.T) {
 	if _, ok := s.MeasureByName("test_sicurezza_scaduti"); !ok {
 		t.Fatal("RegisterMeasure non ha registrato la misura")
 	}
-	if m, _ := s.MeasureByName("elementi"); len(m.Missing(map[string]any{})) != 1 || len(m.Missing(map[string]any{"query": "tipo: bug"})) != 0 {
+	if m, _ := s.MeasureByName("elements"); len(m.Missing(map[string]any{})) != 1 || len(m.Missing(map[string]any{"query": "tipo: bug"})) != 0 {
 		t.Fatal("la misura elementi chiede la ricerca")
 	}
-	if m, _ := s.MeasureByName("applicazioni"); len(m.Missing(map[string]any{"con_valutazione": true})) != 1 || len(m.Missing(map[string]any{"con_valutazione": true, "review_type": "x"})) != 0 {
-		t.Fatal("la misura applicazioni chiede il tipo di valutazione solo con «con_valutazione»")
+	if m, _ := s.MeasureByName("applications"); len(m.Missing(map[string]any{"with_review": true})) != 1 || len(m.Missing(map[string]any{"with_review": true, "review_type": "x"})) != 0 {
+		t.Fatal("la misura applications chiede il tipo di valutazione solo con «with_review»")
 	}
 }
